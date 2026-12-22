@@ -40,6 +40,10 @@ fn ms(d: Duration) -> u64 {
 struct StepOk {
     effect: Effect,
     data: Option<Value>,
+    /// The element an `act` step acted on (its ref, role and name).
+    target: Option<Value>,
+    /// What proved the effect. Kept separate from `target`: for a click with an
+    /// expectation the evidence is about the expected element, not the button.
     evidence: Option<Value>,
     warnings: Vec<Warning>,
 }
@@ -51,6 +55,7 @@ async fn run_step(session: &Session, step: &Step, mark: &DispatchMark, deadline:
             Ok(StepOk {
                 effect: Effect::Verified,
                 data: Some(n.data),
+                target: None,
                 evidence: Some(json!({"kind": "documentReady"})),
                 warnings: Vec::new(),
             })
@@ -61,22 +66,27 @@ async fn run_step(session: &Session, step: &Step, mark: &DispatchMark, deadline:
                 View::Semantic => session.observe_semantic(a.max_bytes, a.max_nodes, a.include_text, deadline).await,
             }
             .map_err(|e| e.phase("observe"))?;
-            Ok(StepOk { effect: Effect::None, data: Some(data), evidence: None, warnings: Vec::new() })
+            Ok(StepOk { effect: Effect::None, data: Some(data), target: None, evidence: None, warnings: Vec::new() })
         }
         StepKind::Act(a) => {
             let r = session.act(a, mark, deadline).await?;
-            let mut evidence = r.evidence;
-            evidence["target"] = r.target.clone();
             Ok(StepOk {
                 effect: if r.verified { Effect::Verified } else { Effect::Dispatched },
                 data: Some(json!({"target": r.target})),
-                evidence: Some(evidence),
+                target: Some(r.target),
+                evidence: Some(r.evidence),
                 warnings: r.warnings,
             })
         }
         StepKind::Wait(a) => {
             session.wait_predicate(&a.until, deadline).await.map_err(|e| e.phase("wait"))?;
-            Ok(StepOk { effect: Effect::None, data: None, evidence: Some(json!({"kind": "condition", "met": true})), warnings: Vec::new() })
+            Ok(StepOk {
+                effect: Effect::None,
+                data: None,
+                target: None,
+                evidence: Some(json!({"kind": "condition", "met": true})),
+                warnings: Vec::new(),
+            })
         }
     }
 }
@@ -198,6 +208,7 @@ pub async fn run_job(job: Job, cfg: &RunConfig, mut cancel: watch::Receiver<bool
                     ok: true,
                     effect: ok.effect,
                     elapsed_ms,
+                    target: ok.target,
                     evidence: ok.evidence,
                     error: None,
                 });
@@ -222,6 +233,7 @@ pub async fn run_job(job: Job, cfg: &RunConfig, mut cancel: watch::Receiver<bool
                     ok: false,
                     effect,
                     elapsed_ms,
+                    target: None,
                     evidence: None,
                     error: Some(body.clone()),
                 });

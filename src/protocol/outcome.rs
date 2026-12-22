@@ -126,6 +126,9 @@ pub struct StepRecord {
     pub ok: bool,
     pub effect: Effect,
     pub elapsed_ms: u64,
+    /// For `act`: the element acted on (`ref`, `role`, `name`; page-derived).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub evidence: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
