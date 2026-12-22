@@ -1,0 +1,13 @@
+{
+  "effect": "none",
+  "error": {
+    "code": "invalid_request",
+    "message": "`fill` needs `text`.",
+    "next": "read_schema",
+    "phase": "validate",
+    "retryable": false
+  },
+  "id": "g-invalid",
+  "ok": false,
+  "v": 1
+}

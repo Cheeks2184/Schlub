@@ -1,0 +1,13 @@
+{
+  "name": "schlub-mcp-client-node",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Independent MCP client check for Schlub using the official TypeScript SDK",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3"
+  }
+}

@@ -1,8 +1,10 @@
 //! Black-box runner: spawns the real `schlub` executable on one job and observes it
 //! from outside (process tree, memory, listening sockets, temporary files).
 //!
-//! Used by the integration tests and by the S1 gate runner so both grade exactly the
-//! same way.
+//! Used by the integration tests and by the S1 and S2 gate runners so all grade
+//! exactly the same way. A [`Transport`] selects the interface: the one-shot CLI,
+//! or one complete lifetime of a persistent adapter (`stdio`, `mcp`, or the Rust
+//! client example) carrying the same single request.
 
 use std::collections::BTreeSet;
 use std::ffi::CString;
@@ -30,9 +32,81 @@ pub enum Disturbance {
     SignalController { after: Duration, signal: i32 },
 }
 
+/// How the request reaches the controller.
+#[derive(Debug, Clone, Default)]
+pub enum Transport {
+    /// `schlub run --json`, request on stdin, one result line on stdout.
+    #[default]
+    Cli,
+    /// `schlub stdio`: one `schlub.call`, then stdin closes (end of lifetime).
+    Stdio,
+    /// `schlub mcp`: one modern-era `tools/call`, then stdin closes.
+    Mcp,
+    /// The Rust client: this example binary (`examples/client_run.rs`) reads the
+    /// request on stdin, sends it through `schlub::client::Client` (which runs
+    /// `schlub stdio`) and prints the outcome line.
+    Client(PathBuf),
+}
+
+impl Transport {
+    pub fn name(&self) -> &'static str {
+        match self {
+            Transport::Cli => "cli",
+            Transport::Stdio => "stdio",
+            Transport::Mcp => "mcp",
+            Transport::Client(_) => "client",
+        }
+    }
+
+    fn persistent(&self) -> bool {
+        matches!(self, Transport::Stdio | Transport::Mcp)
+    }
+}
+
+/// Frame the request for a persistent adapter. The MCP form maps `op` to the
+/// `schlub_<op>` tool, with the op's args plus `id` and `timeoutMs`.
+fn frame(transport: &Transport, job: &Value) -> Vec<u8> {
+    let msg = match transport {
+        Transport::Mcp => {
+            let mut args = job.get("args").and_then(Value::as_object).cloned().unwrap_or_default();
+            for k in ["id", "timeoutMs"] {
+                if let Some(v) = job.get(k) {
+                    args.insert(k.into(), v.clone());
+                }
+            }
+            let name = format!("schlub_{}", job.get("op").and_then(Value::as_str).unwrap_or(""));
+            serde_json::json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+                "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28"},
+                "name": name, "arguments": args}})
+        }
+        _ => serde_json::json!({"jsonrpc": "2.0", "id": 1, "method": "schlub.call", "params": job}),
+    };
+    let mut b = serde_json::to_vec(&msg).expect("serialize frame");
+    b.push(b'\n');
+    b
+}
+
+/// Extract the outcome from a persistent adapter's single response line; `None`
+/// if it is not exactly the expected response.
+fn unframe(transport: &Transport, line: &Value) -> Option<Value> {
+    if line.get("jsonrpc")? != "2.0" || line.get("id")? != 1 {
+        return None;
+    }
+    let result = line.get("result")?;
+    match transport {
+        Transport::Mcp => {
+            let structured = result.get("structuredContent")?.clone();
+            let text: Value = serde_json::from_str(result.get("content")?.get(0)?.get("text")?.as_str()?).ok()?;
+            (text == structured).then_some(structured)
+        }
+        _ => Some(result.clone()),
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct RunSpec {
     pub exe: PathBuf,
+    pub transport: Transport,
     /// Origins granted with `--allow-origin` (operator grant, not part of the job).
     pub allow: Vec<String>,
     /// Explicit `--engine` path, if any.
@@ -148,8 +222,23 @@ fn browser_main(controller: i32) -> Option<i32> {
 
 pub async fn run(fixture: &Fixture, spec: RunSpec) -> RunOutcome {
     let tmp = make_temp_dir();
-    let mut cmd = Command::new(&spec.exe);
-    cmd.arg("run").arg("--json");
+    let mut cmd = match &spec.transport {
+        Transport::Cli => {
+            let mut c = Command::new(&spec.exe);
+            c.arg("run").arg("--json");
+            c
+        }
+        Transport::Stdio | Transport::Mcp => {
+            let mut c = Command::new(&spec.exe);
+            c.arg(spec.transport.name());
+            c
+        }
+        Transport::Client(example) => {
+            let mut c = Command::new(example);
+            c.arg("--schlub").arg(&spec.exe);
+            c
+        }
+    };
     for o in &spec.allow {
         cmd.arg("--allow-origin").arg(o);
     }
@@ -171,9 +260,10 @@ pub async fn run(fixture: &Fixture, spec: RunSpec) -> RunOutcome {
     let started = Instant::now();
     let mut child = cmd.spawn().expect("spawn schlub");
     let pid = child.id().expect("child pid") as i32;
-    let bytes = match &spec.job {
-        JobInput::Json(v) => serde_json::to_vec(v).expect("serialize job"),
-        JobInput::Raw(b) => b.clone(),
+    let bytes = match (&spec.job, spec.transport.persistent()) {
+        (JobInput::Json(v), true) => frame(&spec.transport, v),
+        (JobInput::Json(v), false) => serde_json::to_vec(v).expect("serialize job"),
+        (JobInput::Raw(b), _) => b.clone(),
     };
     let mut stdin = child.stdin.take().expect("stdin");
     // The controller stops reading at its request limit and exits, so an oversized
@@ -183,12 +273,32 @@ pub async fn run(fixture: &Fixture, spec: RunSpec) -> RunOutcome {
         Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => {}
         Err(e) => panic!("write job: {e}"),
     }
-    drop(stdin);
+    // A persistent adapter's lifetime ends when its input does, which cancels
+    // work in flight, so its stdin stays open until the response line arrives.
+    let mut held_stdin = if spec.transport.persistent() {
+        Some(stdin)
+    } else {
+        drop(stdin);
+        None
+    };
+    let (first_line_tx, mut first_line) = tokio::sync::oneshot::channel::<()>();
     let mut stdout = child.stdout.take().expect("stdout");
     let mut stderr = child.stderr.take().expect("stderr");
     let out_task = tokio::spawn(async move {
         let mut b = Vec::new();
-        let _ = stdout.read_to_end(&mut b).await;
+        let mut tx = Some(first_line_tx);
+        let mut chunk = [0u8; 16 * 1024];
+        while let Ok(n) = stdout.read(&mut chunk).await {
+            if n == 0 {
+                break;
+            }
+            b.extend_from_slice(&chunk[..n]);
+            if b.contains(&b'\n')
+                && let Some(tx) = tx.take()
+            {
+                let _ = tx.send(());
+            }
+        }
         b
     });
     let err_task = tokio::spawn(async move {
@@ -234,6 +344,10 @@ pub async fn run(fixture: &Fixture, spec: RunSpec) -> RunOutcome {
         }
         tokio::select! {
             st = child.wait() => break st.ok(),
+            Ok(()) = &mut first_line, if held_stdin.is_some() => {
+                // Response received: end the lifetime.
+                held_stdin = None;
+            }
             Some(_) = async { match commits.as_mut() { Some(rx) => rx.recv().await, None => std::future::pending().await } } => {
                 // The write is committed server-side. Kill the browser before the
                 // confirmation can render: the controller must report an unknown effect.
@@ -265,12 +379,25 @@ pub async fn run(fixture: &Fixture, spec: RunSpec) -> RunOutcome {
     let leftover = count_entries(&tmp);
     let _ = std::fs::remove_dir_all(&tmp);
 
+    drop(held_stdin);
     let text = String::from_utf8_lossy(&out);
     let trimmed = text.trim_end_matches('\n');
-    let (result, stdout_clean) = match serde_json::from_str::<Value>(trimmed) {
+    let (mut result, stdout_clean) = match serde_json::from_str::<Value>(trimmed) {
         Ok(v) => (v, !trimmed.contains('\n') && text.ends_with('\n')),
         Err(_) => (Value::Null, false),
     };
+    // Persistent adapters: stdout must be exactly the one response, carrying
+    // the outcome in the transport's documented place.
+    let mut stdout_clean = stdout_clean;
+    if spec.transport.persistent() {
+        match unframe(&spec.transport, &result) {
+            Some(o) => result = o,
+            None => {
+                result = Value::Null;
+                stdout_clean = false;
+            }
+        }
+    }
     RunOutcome {
         result,
         stdout_clean,

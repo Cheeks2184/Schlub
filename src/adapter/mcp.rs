@@ -245,7 +245,10 @@ impl Server {
                     }),
                 ))
             }
-            "ping" => Some(rpc_result(&id, if modern { complete(json!({})) } else { json!({}) })),
+            // The modern era removed ping; liveness is a cheap request such as
+            // server/discover.
+            "ping" if modern => Some(rpc_error(Some(&id), METHOD_NOT_FOUND, "ping is not part of protocol version 2026-07-28.", None)),
+            "ping" => Some(rpc_result(&id, json!({}))),
             "tools/list" => {
                 // A single page holds every tool; any cursor is past the end.
                 let tools = if params.get("cursor").is_some() { Vec::new() } else { tools() };

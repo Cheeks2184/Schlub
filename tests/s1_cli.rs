@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use schlub_fixture::grader::{self, Observed};
-use schlub_fixture::runner::{self, Disturbance, JobInput, RunOutcome, RunSpec, fixture_job};
+use schlub_fixture::runner::{self, Disturbance, JobInput, RunOutcome, RunSpec, Transport, fixture_job};
 use schlub_fixture::{Fixture, Variant};
 use serde_json::{Value, json};
 
@@ -20,6 +20,7 @@ const CLEANUP_GRACE_MS: f64 = 5000.0;
 
 fn spec(fx: &Fixture, job: Value) -> RunSpec {
     RunSpec {
+        transport: Transport::Cli,
         exe: PathBuf::from(env!("CARGO_BIN_EXE_schlub")),
         allow: vec![fx.allowed_origin()],
         engine: std::env::var_os("SCHLUB_TEST_ENGINE").map(PathBuf::from),

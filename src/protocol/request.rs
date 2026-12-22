@@ -17,6 +17,7 @@ use std::time::Duration;
 
 use serde::Deserialize;
 use serde::de::IgnoredAny;
+use serde_json::Value;
 use serde_json::value::RawValue;
 
 use super::outcome::ErrorCode;
@@ -449,6 +450,24 @@ pub fn valid_id(id: &str) -> bool {
     (1..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
 }
 
+/// Path of the first array anywhere except directly as the value of `steps`
+/// (whose items must themselves be objects).
+fn list_outside_steps(v: &Value, path: &str) -> Option<String> {
+    match v {
+        Value::Array(_) => Some(path.to_string()),
+        Value::Object(m) => m.iter().find_map(|(k, child)| {
+            let here = if path == "request" { k.clone() } else { format!("{path}.{k}") };
+            match (k.as_str(), child) {
+                ("steps", Value::Array(items)) => {
+                    items.iter().enumerate().find_map(|(i, item)| list_outside_steps(item, &format!("{here}[{i}]")))
+                }
+                _ => list_outside_steps(child, &here),
+            }
+        }),
+        _ => None,
+    }
+}
+
 /// Best-effort recovery of a well-formed `id` for echoing in an error result.
 fn recover_id(input: &[u8]) -> Option<String> {
     #[derive(Deserialize)]
@@ -460,7 +479,18 @@ fn recover_id(input: &[u8]) -> Option<String> {
 
 fn serde_message(e: &serde_json::Error) -> String {
     // serde's messages are about the caller's own input; they never contain page data.
-    format!("The request is not valid JSON for this operation: {e}")
+    // A position helps only for malformed JSON text. For a well-formed request with
+    // a wrong field, it depends on how the adapter serialized the request (MCP and
+    // the client re-encode arguments), so it is dropped: the same mistake gets the
+    // same message through every interface.
+    let text = e.to_string();
+    let text = match e.classify() {
+        serde_json::error::Category::Data if e.line() > 0 => {
+            text.strip_suffix(&format!(" at line {} column {}", e.line(), e.column())).unwrap_or(&text).to_string()
+        }
+        _ => text,
+    };
+    format!("The request is not valid JSON for this operation: {text}")
 }
 
 /// Session and tab handles look like `s1` and `t1`.
@@ -482,6 +512,14 @@ pub fn parse_request(input: &[u8]) -> Result<Request, RequestError> {
         e.id = recover_id(input);
         e
     };
+    // serde lets a JSON array stand in for a struct (fields by position), which
+    // would quietly open the closed contract: `[1, "a", "describe", {}]` would
+    // parse. Lists are legal only as `steps`, so check the shape first.
+    let shape: Value = serde_json::from_slice(input).map_err(|e| with_id(RequestError::invalid(serde_message(&e))))?;
+    if let Some(path) = list_outside_steps(&shape, "request") {
+        return Err(with_id(RequestError::invalid(format!("Expected an object, not a list, at `{path}`. Only `steps` takes a list."))));
+    }
+    drop(shape);
     let env: WireEnvelope<'_> = serde_json::from_slice(input).map_err(|e| with_id(RequestError::invalid(serde_message(&e))))?;
     if !valid_id(&env.id) {
         return Err(RequestError::invalid("`id` must be 1-64 characters from letters, digits, '.', '_' and '-'."));
@@ -922,6 +960,21 @@ mod tests {
         assert!(matches!(&r.op, Op::Request(RequestQuery::Recent(n)) if *n == limits::DEFAULT_RECENT));
         let r = parse_request(br#"{"v":1,"id":"s","op":"session","session":"s2","args":{"kind":"close"}}"#).unwrap();
         assert!(matches!(r.op, Op::Session(SessionKind::Close)));
+    }
+
+    #[test]
+    fn lists_are_accepted_only_as_steps() {
+        // serde would otherwise map these onto struct fields by position.
+        let e = err(r#"[1,"a","describe",{}]"#);
+        assert_eq!(e.code, ErrorCode::InvalidRequest);
+        assert!(e.message.contains("at `request`"), "{}", e.message);
+        let e = err(r#"{"v":1,"id":"a","op":"navigate","args":["go","http://a.test/"]}"#);
+        assert!(e.message.contains("at `args`"), "{}", e.message);
+        let e = err(r#"{"v":1,"id":"a","op":"act","args":{"kind":"click","target":["button","Save"]}}"#);
+        assert!(e.message.contains("at `args.target`"), "{}", e.message);
+        let e = err(r#"{"v":1,"id":"a","op":"batch","args":{"steps":[["observe",{"view":"text"}]]}}"#);
+        assert!(e.message.contains("at `args.steps[0]`"), "{}", e.message);
+        assert!(parse_request(br#"{"v":1,"id":"a","op":"batch","args":{"steps":[{"op":"observe","args":{"view":"text"}}]}}"#).is_ok());
     }
 
     #[test]

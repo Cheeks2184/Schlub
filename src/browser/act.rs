@@ -116,13 +116,19 @@ impl Session {
     /// Wait until a condition holds or the deadline passes.
     pub async fn wait_predicate(&self, p: &Predicate, deadline: Instant) -> Res<()> {
         let mut rx = self.state.subscribe();
+        let not_met = || BrowserError::deadline("The condition did not become true before the deadline.");
         loop {
             rx.borrow_and_update();
-            if self.eval_predicate(p, deadline).await? {
-                return Ok(());
+            match self.eval_predicate(p, deadline).await {
+                Ok(true) => return Ok(()),
+                Ok(false) => {}
+                // A probe cut off by this wait's own deadline means the condition
+                // was still unmet, not that the browser stalled.
+                Err(e) if e.code == ErrorCode::Deadline && Instant::now() >= deadline => return Err(not_met()),
+                Err(e) => return Err(e),
             }
             if Instant::now() >= deadline {
-                return Err(BrowserError::deadline("The condition was not met in time."));
+                return Err(not_met());
             }
             let nap = (Instant::now() + SAMPLE).min(deadline);
             let _ = tokio::time::timeout_at(nap, rx.changed()).await;

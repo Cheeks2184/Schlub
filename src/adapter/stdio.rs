@@ -76,6 +76,12 @@ where
                     writer.send(&rpc_error(Some(&id), INVALID_PARAMS, "schlub.call needs params: the request object.", None)).await;
                     continue;
                 };
+                // JSON-RPC allows positional (array) params; this method takes
+                // exactly one request object.
+                if !params.get().trim_start().starts_with('{') {
+                    writer.send(&rpc_error(Some(&id), INVALID_PARAMS, "schlub.call params must be the request object.", None)).await;
+                    continue;
+                }
                 let body = params.get().as_bytes().to_vec();
                 let (c, w) = (controller.clone(), writer.clone());
                 tasks.spawn(async move {

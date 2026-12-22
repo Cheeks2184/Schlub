@@ -382,6 +382,20 @@ pub fn classify(product: &str, protocol: Option<&str>, m: &Manifest) -> Assessme
         };
         return a;
     }
+    // Identity before version: Schlub drives only Chrome and Chromium builds (D1).
+    // Both CDP products ("Chrome/…", "HeadlessChrome/…") and `--version` lines
+    // ("Google Chrome …", "Chromium …", "Google Chrome for Testing …") say so.
+    if !product.is_empty() && !product.to_ascii_lowercase().contains("chrom") {
+        a.status = Status::Incompatible;
+        a.policy = RunPolicy::Refuse;
+        a.version = None;
+        a.reason = format!("The selected program reports \"{}\", which is not Chrome or Chromium.", product.trim());
+        a.remedy = Remedy {
+            action: RemedyAction::SelectBrowser,
+            message: "Select a Chrome or Chromium installation with --engine; `schlub doctor` lists the ones it found.".into(),
+        };
+        return a;
+    }
     let Some(v) = version else {
         a.reason = "The browser did not report a recognizable version. Schlub will run it only if every capability check passes.".into();
         a.remedy = Remedy {
@@ -511,7 +525,16 @@ mod tests {
         assert!(c("Chrome/165.0.1.1").schlub_outdated);
         let proto = classify("Chrome/170.0.1.1", Some("2.0"), &m);
         assert_eq!((proto.status, proto.remedy.action), (Status::Incompatible, RemedyAction::UpdateSchlub));
-        assert_eq!(c("Weird/xyz").status, Status::Unverified);
+        // Chromium that reports no parseable version may still run after checks…
+        assert_eq!(c("HeadlessChrome/dev").status, Status::Unverified);
+        assert_eq!(c("Google Chrome for Testing 159.0.8154.112").status, Status::Tested);
+        // …but a program that is not Chrome or Chromium is refused outright.
+        let other = c("Mozilla Firefox 140.0.1.0");
+        assert_eq!(
+            (other.status, other.policy, other.remedy.action),
+            (Status::Incompatible, RunPolicy::Refuse, RemedyAction::SelectBrowser)
+        );
+        assert_eq!(other.version, None);
     }
 
     #[test]

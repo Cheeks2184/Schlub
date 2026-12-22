@@ -189,6 +189,21 @@ impl Engine {
         if matches!(e, CdpError::Timeout) && Instant::now() >= deadline {
             return EngineError::Deadline;
         }
+        // A browser too old (or too foreign) to start with Schlub's flags never
+        // answers over CDP, so its version is unknown here. Ask the binary itself
+        // (about 20 ms, failure path only) so the operator gets "update the
+        // browser" rather than a bare startup failure.
+        let path = self.selected.path.clone();
+        let line =
+            tokio::task::spawn_blocking(move || compat::detect::version_of(&path, std::time::Duration::from_secs(2))).await.ok().flatten();
+        if let Some(line) = line {
+            let manifest = Manifest::embedded();
+            let mut a = compat::classify(&line, None, manifest);
+            if a.policy == RunPolicy::Refuse {
+                a.suggest(compat::detect::alternatives(&self.selected.path, manifest));
+                return EngineError::Incompatible(Box::new(a));
+            }
+        }
         EngineError::LaunchFailed("The browser exited during startup.".into())
     }
 

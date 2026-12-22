@@ -1,0 +1,594 @@
+//! S2 adapter contract tests.
+//!
+//! The same requests are replayed through every interface — one-shot CLI
+//! (`schlub run --json`), the persistent subprocess (`schlub stdio`), the MCP
+//! server (`schlub mcp`) and the Rust client — and each normalized outcome must
+//! equal the golden file in `tests/golden/s2/`. Normalization removes only what
+//! legitimately varies between runs: durations (`elapsedMs`, `timings`), process
+//! cleanup counters (`cleanup`), the per-session sequence number (`seq`) and the
+//! fixture's random port. Everything else — `ok`, `effect`, error codes, phases,
+//! messages, step records, targets, evidence, warnings and observed text — must
+//! match exactly.
+//!
+//! After an intended contract change, regenerate with `SCHLUB_BLESS=1` and review
+//! the diff like code.
+//!
+//! The second half covers framing and protocol negotiation: malformed lines,
+//! duplicate keys, oversized frames, notifications, JSON-RPC batches, MCP
+//! version handling and stdout/stderr cleanliness.
+//!
+//! Requires a supported Chromium, like the S1 tests; set SCHLUB_TEST_ENGINE to
+//! select one. Never silently skipped.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::time::{Duration, Instant};
+
+use schlub::client::{Call, Client};
+use schlub_fixture::{Fixture, Variant};
+use serde_json::{Map, Value, json};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader, Lines};
+use tokio::process::{Child, ChildStdin, ChildStdout, Command};
+
+const MODERN: &str = "2026-07-28";
+/// How long to let a cancellable `wait` run before cancelling it. Long enough
+/// for a cold launch to finish, so the cancel lands inside the wait itself.
+const CANCEL_AFTER: Duration = Duration::from_millis(1500);
+
+fn exe() -> PathBuf {
+    PathBuf::from(env!("CARGO_BIN_EXE_schlub"))
+}
+
+fn engine() -> Option<String> {
+    std::env::var("SCHLUB_TEST_ENGINE").ok().filter(|v| !v.is_empty())
+}
+
+fn golden_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/s2")
+}
+
+// ---------------------------------------------------------------------------
+// The replayed cases. Every request carries an explicit ID so outcomes are
+// comparable across adapters (MCP would otherwise generate `mcp-N`).
+
+fn success(form: &str) -> Value {
+    json!({"v": 1, "id": "g-success", "op": "batch", "args": {"return": "last", "steps": [
+        {"op": "navigate", "args": {"kind": "go", "url": form}},
+        {"op": "act", "args": {"kind": "fill", "target": {"label": "City"}, "text": "Lisbon"}},
+        {"op": "act", "args": {"kind": "click", "target": {"role": "button", "name": "Save"},
+            "expect": {"kind": "visible", "target": {"role": "heading", "name": "Saved"}}}},
+        {"op": "observe", "args": {"view": "text", "maxBytes": 1024}}
+    ]}})
+}
+
+fn invalid() -> Value {
+    // `fill` without the text to type.
+    json!({"v": 1, "id": "g-invalid", "op": "act", "args": {"kind": "fill", "target": {"label": "City"}}})
+}
+
+fn unsupported() -> Value {
+    // A planned navigation kind: well-formed, recognized, not available yet.
+    json!({"v": 1, "id": "g-unsupported", "op": "navigate", "args": {"kind": "back"}})
+}
+
+fn never(id: &str, timeout_ms: u64) -> Value {
+    json!({"v": 1, "id": id, "op": "wait", "timeoutMs": timeout_ms,
+        "args": {"until": {"kind": "visible", "target": {"role": "heading", "name": "Never"}}}})
+}
+
+fn timeout() -> Value {
+    never("g-timeout", 1500)
+}
+
+fn cancellable() -> Value {
+    never("g-cancel", 30_000)
+}
+
+/// Same ID as the success case, different request.
+fn conflicting() -> Value {
+    json!({"v": 1, "id": "g-success", "op": "observe", "args": {"view": "text"}})
+}
+
+// ---------------------------------------------------------------------------
+// Normalization and golden comparison.
+
+fn strip(v: &mut Value) {
+    match v {
+        Value::Object(m) => {
+            for k in ["elapsedMs", "timings", "cleanup", "seq"] {
+                m.remove(k);
+            }
+            m.values_mut().for_each(strip);
+        }
+        Value::Array(a) => a.iter_mut().for_each(strip),
+        _ => {}
+    }
+}
+
+fn normalize(mut v: Value, origin: &str) -> Value {
+    strip(&mut v);
+    let text = serde_json::to_string(&v).unwrap().replace(origin, "http://allowed.test");
+    serde_json::from_str(&text).unwrap()
+}
+
+/// Compare each case with its golden file (or write it under SCHLUB_BLESS=1).
+fn check_golden(adapter: &str, outcomes: &BTreeMap<&'static str, Value>) {
+    let bless = std::env::var_os("SCHLUB_BLESS").is_some();
+    let dir = golden_dir();
+    let mut failures = Vec::new();
+    for (case, got) in outcomes {
+        let path = dir.join(format!("{case}.json"));
+        let pretty = serde_json::to_string_pretty(got).unwrap() + "\n";
+        if bless {
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(&path, &pretty).unwrap();
+            continue;
+        }
+        let want: Value = match std::fs::read(&path) {
+            Ok(b) => serde_json::from_slice(&b).unwrap(),
+            Err(e) => panic!("missing golden file {} ({e}); run with SCHLUB_BLESS=1 and review", path.display()),
+        };
+        if *got != want {
+            failures.push(format!(
+                "--- {adapter} / {case}\nwant: {}\ngot:  {}",
+                serde_json::to_string(&want).unwrap(),
+                serde_json::to_string(got).unwrap()
+            ));
+        }
+    }
+    assert!(failures.is_empty(), "golden mismatches:\n{}", failures.join("\n"));
+}
+
+async fn fixture() -> Fixture {
+    Fixture::start().await.expect("fixture")
+}
+
+fn assert_saved_once(fx: &Fixture) {
+    assert_eq!(fx.snapshot().writes, vec!["Lisbon".to_string()], "the fixture must record exactly one save");
+    assert_eq!(fx.snapshot().denied_arrivals, 0);
+}
+
+// ---------------------------------------------------------------------------
+// One-shot CLI.
+
+async fn cli_spawn(origin: &str, request: &Value) -> Child {
+    let mut cmd = Command::new(exe());
+    cmd.args(["run", "--json", "--allow-origin", origin]);
+    if let Some(e) = engine() {
+        cmd.args(["--engine", &e]);
+    }
+    let mut child = cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true).spawn().unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    stdin.write_all(&serde_json::to_vec(request).unwrap()).await.unwrap();
+    drop(stdin);
+    child
+}
+
+async fn cli_finish(child: Child) -> Value {
+    let out = tokio::time::timeout(Duration::from_secs(90), child.wait_with_output()).await.expect("cli hung").unwrap();
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(text.matches('\n').count(), 1, "stdout must be exactly one line: {text:?}");
+    assert!(out.stderr.is_empty(), "stderr must be empty: {}", String::from_utf8_lossy(&out.stderr));
+    serde_json::from_str(&text).unwrap()
+}
+
+async fn cli(origin: &str, request: &Value) -> Value {
+    cli_finish(cli_spawn(origin, request).await).await
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn golden_cli() {
+    let fx = fixture().await;
+    let origin = fx.allowed_origin();
+    let mut got = BTreeMap::new();
+    got.insert("success", normalize(cli(&origin, &success(&fx.form_url(Variant::Default))).await, &origin));
+    assert_saved_once(&fx);
+    got.insert("invalid", normalize(cli(&origin, &invalid()).await, &origin));
+    got.insert("unsupported", normalize(cli(&origin, &unsupported()).await, &origin));
+    got.insert("timeout", normalize(cli(&origin, &timeout()).await, &origin));
+    // Cancellation from the CLI is a termination signal.
+    let child = cli_spawn(&origin, &cancellable()).await;
+    tokio::time::sleep(CANCEL_AFTER).await;
+    // SAFETY: plain kill(2) on our own live child.
+    unsafe { libc::kill(child.id().unwrap() as i32, libc::SIGTERM) };
+    let started = Instant::now();
+    got.insert("cancel", normalize(cli_finish(child).await, &origin));
+    assert!(started.elapsed() < Duration::from_secs(8), "cancellation must be prompt");
+    check_golden("cli", &got);
+}
+
+// ---------------------------------------------------------------------------
+// Persistent JSON-RPC peers (`stdio` and `mcp`).
+
+struct Peer {
+    child: Child,
+    stdin: ChildStdin,
+    lines: Lines<BufReader<ChildStdout>>,
+    stderr: tokio::task::JoinHandle<Vec<u8>>,
+    next: i64,
+}
+
+impl Peer {
+    async fn spawn(mode: &str, origin: &str) -> Peer {
+        let mut cmd = Command::new(exe());
+        cmd.args([mode, "--allow-origin", origin]);
+        if let Some(e) = engine() {
+            cmd.args(["--engine", &e]);
+        }
+        let mut child = cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true).spawn().unwrap();
+        let stdin = child.stdin.take().unwrap();
+        let lines = BufReader::new(child.stdout.take().unwrap()).lines();
+        let mut err = child.stderr.take().unwrap();
+        let stderr = tokio::spawn(async move {
+            let mut buf = Vec::new();
+            let _ = err.read_to_end(&mut buf).await;
+            buf
+        });
+        Peer { child, stdin, lines, stderr, next: 1 }
+    }
+
+    fn id(&mut self) -> i64 {
+        self.next += 1;
+        self.next
+    }
+
+    async fn send_raw(&mut self, bytes: &[u8]) {
+        self.stdin.write_all(bytes).await.unwrap();
+        self.stdin.write_all(b"\n").await.unwrap();
+        self.stdin.flush().await.unwrap();
+    }
+
+    async fn send(&mut self, msg: &Value) {
+        self.send_raw(&serde_json::to_vec(msg).unwrap()).await;
+    }
+
+    /// Next stdout line. Every line must be one JSON-RPC 2.0 message (or a
+    /// batch of them): stdout carries nothing else.
+    async fn recv(&mut self) -> Value {
+        let line = tokio::time::timeout(Duration::from_secs(90), self.lines.next_line())
+            .await
+            .expect("no response within 90 s")
+            .unwrap()
+            .expect("unexpected end of output");
+        let v: Value = serde_json::from_str(&line).unwrap_or_else(|e| panic!("stdout line is not JSON ({e}): {line:?}"));
+        let msgs = v.as_array().cloned().unwrap_or_else(|| vec![v.clone()]);
+        for m in &msgs {
+            assert_eq!(m["jsonrpc"], "2.0", "not JSON-RPC 2.0: {line}");
+            assert!(m.get("result").is_some() != m.get("error").is_some(), "exactly one of result/error: {line}");
+        }
+        v
+    }
+
+    /// Send a request and return its response, which must be the next line.
+    async fn request(&mut self, method: &str, params: Value) -> Value {
+        let id = self.id();
+        self.send(&json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params})).await;
+        let r = self.recv().await;
+        assert_eq!(r["id"], id, "responses must not interleave here: {r}");
+        r
+    }
+
+    /// Close stdin; the peer must exit 0 promptly with nothing on stderr and
+    /// nothing more on stdout.
+    async fn close(mut self) {
+        drop(self.stdin);
+        let status = tokio::time::timeout(Duration::from_secs(15), self.child.wait()).await.expect("peer did not exit").unwrap();
+        assert!(status.success(), "exit status {status}");
+        let rest = self.lines.next_line().await.unwrap();
+        assert_eq!(rest, None, "unexpected trailing output");
+        let err = self.stderr.await.unwrap();
+        assert!(err.is_empty(), "stderr must be empty: {}", String::from_utf8_lossy(&err));
+    }
+}
+
+async fn stdio_call(p: &mut Peer, req: &Value) -> Value {
+    let r = p.request("schlub.call", req.clone()).await;
+    r.get("result").cloned().unwrap_or_else(|| panic!("schlub.call failed at the protocol level: {r}"))
+}
+
+/// Start `req` and cancel it from a second request; returns (cancelled
+/// outcome, cancel request's outcome).
+async fn stdio_cancel(p: &mut Peer, req: &Value) -> (Value, Value) {
+    let first = p.id();
+    p.send(&json!({"jsonrpc": "2.0", "id": first, "method": "schlub.call", "params": req})).await;
+    tokio::time::sleep(CANCEL_AFTER).await;
+    let second = p.id();
+    let cancel = json!({"v": 1, "id": "g-cancel-req", "op": "request", "args": {"kind": "cancel", "requestId": req["id"]}});
+    p.send(&json!({"jsonrpc": "2.0", "id": second, "method": "schlub.call", "params": cancel})).await;
+    let started = Instant::now();
+    let (mut a, mut b) = (None, None);
+    while a.is_none() || b.is_none() {
+        let r = p.recv().await;
+        if r["id"] == first {
+            a = Some(r["result"].clone());
+        } else if r["id"] == second {
+            b = Some(r["result"].clone());
+        } else {
+            panic!("unexpected response {r}");
+        }
+    }
+    assert!(started.elapsed() < Duration::from_secs(8), "cancellation must be prompt");
+    (a.unwrap(), b.unwrap())
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn golden_stdio() {
+    let fx = fixture().await;
+    let origin = fx.allowed_origin();
+    let mut p = Peer::spawn("stdio", &origin).await;
+    let mut got = BTreeMap::new();
+    let ok = success(&fx.form_url(Variant::Default));
+    got.insert("success", normalize(stdio_call(&mut p, &ok).await, &origin));
+    // An identical repeat is answered from the ledger, not run again.
+    got.insert("replay", normalize(stdio_call(&mut p, &ok).await, &origin));
+    assert_saved_once(&fx);
+    got.insert("id_conflict", normalize(stdio_call(&mut p, &conflicting()).await, &origin));
+    got.insert("invalid", normalize(stdio_call(&mut p, &invalid()).await, &origin));
+    got.insert("unsupported", normalize(stdio_call(&mut p, &unsupported()).await, &origin));
+    got.insert("timeout", normalize(stdio_call(&mut p, &timeout()).await, &origin));
+    let (cancelled, cancel) = stdio_cancel(&mut p, &cancellable()).await;
+    assert_eq!(cancel["ok"], true, "{cancel}");
+    got.insert("cancel", normalize(cancelled, &origin));
+    p.close().await;
+    check_golden("stdio", &got);
+}
+
+// ---------------------------------------------------------------------------
+// MCP (modern era).
+
+fn meta() -> Value {
+    json!({"io.modelcontextprotocol/protocolVersion": MODERN})
+}
+
+/// Map a request onto its MCP tool call: `schlub_<op>` with the op's args plus
+/// `id` and `timeoutMs`.
+fn tool_call(req: &Value) -> Value {
+    let mut args: Map<String, Value> = req["args"].as_object().cloned().unwrap_or_default();
+    args.insert("id".into(), req["id"].clone());
+    if let Some(t) = req.get("timeoutMs") {
+        args.insert("timeoutMs".into(), t.clone());
+    }
+    json!({"_meta": meta(), "name": format!("schlub_{}", req["op"].as_str().unwrap()), "arguments": args})
+}
+
+/// Check the tool-result envelope and return the outcome it carries.
+fn tool_outcome(r: &Value) -> Value {
+    let res = r.get("result").unwrap_or_else(|| panic!("tools/call failed at the protocol level: {r}"));
+    assert_eq!(res["resultType"], "complete", "{res}");
+    let structured = res["structuredContent"].clone();
+    let text: Value = serde_json::from_str(res["content"][0]["text"].as_str().expect("text content")).unwrap();
+    assert_eq!(text, structured, "text and structured content must carry the same outcome");
+    assert_eq!(res["isError"], json!(structured["ok"] != json!(true)), "isError must equal !ok");
+    structured
+}
+
+async fn mcp_call(p: &mut Peer, req: &Value) -> Value {
+    tool_outcome(&p.request("tools/call", tool_call(req)).await)
+}
+
+async fn mcp_status(p: &mut Peer, request_id: &str) -> Value {
+    let o = mcp_call(
+        p,
+        &json!({"v": 1, "id": format!("status-{}", p.next), "op": "request", "args": {"kind": "status", "requestId": request_id}}),
+    )
+    .await;
+    assert_eq!(o["ok"], true, "{o}");
+    o["data"].clone()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn golden_mcp() {
+    let fx = fixture().await;
+    let origin = fx.allowed_origin();
+    let mut p = Peer::spawn("mcp", &origin).await;
+    let mut got = BTreeMap::new();
+    let ok = success(&fx.form_url(Variant::Default));
+    got.insert("success", normalize(mcp_call(&mut p, &ok).await, &origin));
+    got.insert("replay", normalize(mcp_call(&mut p, &ok).await, &origin));
+    assert_saved_once(&fx);
+    got.insert("id_conflict", normalize(mcp_call(&mut p, &conflicting()).await, &origin));
+    got.insert("invalid", normalize(mcp_call(&mut p, &invalid()).await, &origin));
+    got.insert("unsupported", normalize(mcp_call(&mut p, &unsupported()).await, &origin));
+    got.insert("timeout", normalize(mcp_call(&mut p, &timeout()).await, &origin));
+
+    // MCP cancellation: notifications/cancelled, after which the server must
+    // send no response for that call. The outcome is read back from the ledger.
+    let call_id = p.id();
+    p.send(&json!({"jsonrpc": "2.0", "id": call_id, "method": "tools/call", "params": tool_call(&cancellable())})).await;
+    tokio::time::sleep(CANCEL_AFTER).await;
+    p.send(&json!({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": call_id, "reason": "test"}})).await;
+    let started = Instant::now();
+    let status = loop {
+        let s = mcp_status(&mut p, "g-cancel").await;
+        if s["state"] == "done" || started.elapsed() > Duration::from_secs(8) {
+            break s;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    };
+    assert_eq!(status["state"], "done", "{status}");
+    assert_eq!(status["receipt"]["error"], "cancelled", "{status}");
+    assert_eq!(status["receipt"]["effect"], "none", "{status}");
+    // `request` (above) asserts each response matches its own call, so a late
+    // response for the cancelled call would have failed it; one more round trip
+    // makes sure nothing is still queued behind.
+    mcp_call(&mut p, &json!({"v": 1, "id": "g-describe", "op": "describe", "args": {}})).await;
+    p.close().await;
+    check_golden("mcp", &got);
+}
+
+// ---------------------------------------------------------------------------
+// Rust client.
+
+fn as_call(req: &Value) -> Call {
+    let mut c = Call::new(req["op"].as_str().unwrap(), req["args"].clone()).with_id(req["id"].as_str().unwrap());
+    if let Some(t) = req["timeoutMs"].as_u64() {
+        c = c.with_timeout(Duration::from_millis(t));
+    }
+    c
+}
+
+async fn client_call(c: &Client, req: &Value) -> Value {
+    serde_json::to_value(c.call(as_call(req)).await.expect("transport")).unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn golden_client() {
+    let fx = fixture().await;
+    let origin = fx.allowed_origin();
+    let mut b = Client::builder(exe()).allow_origin(&origin);
+    if let Some(e) = engine() {
+        b = b.engine(&e);
+    }
+    let c = b.spawn().await.expect("spawn");
+    let mut got = BTreeMap::new();
+    let ok = success(&fx.form_url(Variant::Default));
+    got.insert("success", normalize(client_call(&c, &ok).await, &origin));
+    got.insert("replay", normalize(client_call(&c, &ok).await, &origin));
+    assert_saved_once(&fx);
+    got.insert("id_conflict", normalize(client_call(&c, &conflicting()).await, &origin));
+    got.insert("invalid", normalize(client_call(&c, &invalid()).await, &origin));
+    got.insert("unsupported", normalize(client_call(&c, &unsupported()).await, &origin));
+    got.insert("timeout", normalize(client_call(&c, &timeout()).await, &origin));
+    let to_cancel = cancellable();
+    let (cancelled, cancel) = tokio::join!(client_call(&c, &to_cancel), async {
+        tokio::time::sleep(CANCEL_AFTER).await;
+        client_call(&c, &json!({"v": 1, "id": "g-cancel-req", "op": "request", "args": {"kind": "cancel", "requestId": "g-cancel"}})).await
+    });
+    assert_eq!(cancel["ok"], true, "{cancel}");
+    got.insert("cancel", normalize(cancelled, &origin));
+
+    // Dropping a call future cancels the request; its receipt says so.
+    let dropped = tokio::time::timeout(CANCEL_AFTER, c.call(as_call(&never("g-dropped", 30_000)))).await;
+    assert!(dropped.is_err(), "the wait must still be running when dropped");
+    let started = Instant::now();
+    loop {
+        let s = c.call(Call::status("g-dropped")).await.expect("transport");
+        let d = s.data.clone().unwrap_or_default();
+        if d["state"] == "done" {
+            assert_eq!(d["receipt"]["error"], "cancelled", "{d}");
+            break;
+        }
+        assert!(started.elapsed() < Duration::from_secs(8), "drop did not cancel: {d}");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    c.close().await.expect("close");
+    check_golden("client", &got);
+}
+
+// ---------------------------------------------------------------------------
+// Framing and negotiation. No browser is started by these requests except
+// where noted, so they also show that protocol handling never needs one.
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn stdio_framing_is_strict() {
+    let mut p = Peer::spawn("stdio", "http://127.0.0.1:9").await;
+    let code = |r: &Value| r["error"]["code"].as_i64().unwrap_or_else(|| panic!("expected an error: {r}"));
+
+    p.send_raw(b"{not json").await;
+    let r = p.recv().await;
+    assert_eq!((code(&r), r["id"].clone()), (-32700, Value::Null));
+
+    p.send_raw(br#"{"jsonrpc":"2.0","id":5,"id":6,"method":"schlub.call","params":{}}"#).await;
+    assert_eq!(code(&p.recv().await), -32600, "duplicate envelope keys");
+
+    p.send_raw(br#"{"jsonrpc":"2.0","id":null,"method":"schlub.call","params":{}}"#).await;
+    assert_eq!(code(&p.recv().await), -32600, "null id");
+
+    p.send_raw(br#"[{"jsonrpc":"2.0","id":1,"method":"schlub.call","params":{}}]"#).await;
+    assert_eq!(code(&p.recv().await), -32600, "batches are not part of the stdio protocol");
+
+    p.send_raw(br#"{"jsonrpc":"2.0","id":7,"method":"schlub.call","params":{},"extra":true}"#).await;
+    let r = p.recv().await;
+    assert_eq!((code(&r), r["id"].clone()), (-32600, json!(7)), "unknown members are rejected, the id is echoed");
+
+    let r = p.request("schlub.run", json!({})).await;
+    assert_eq!(code(&r), -32601);
+
+    let r = p.request("schlub.call", json!([1, 2])).await;
+    assert_eq!(code(&r), -32602, "params must be the request object");
+
+    // Duplicate keys inside the request are a request-level failure.
+    p.send_raw(br#"{"jsonrpc":"2.0","id":8,"method":"schlub.call","params":{"v":1,"id":"a","id":"b","op":"describe","args":{}}}"#).await;
+    let r = p.recv().await;
+    assert_eq!(r["result"]["error"]["code"], "invalid_request", "{r}");
+
+    // Notifications get no response; the next response belongs to the next call.
+    p.send(&json!({"jsonrpc": "2.0", "method": "schlub.call", "params": {"v": 1, "id": "n", "op": "describe", "args": {}}})).await;
+
+    // An oversized frame is refused without being parsed, and the stream recovers.
+    let mut big = br#"{"jsonrpc":"2.0","id":9,"method":"schlub.call","params":{"pad":""#.to_vec();
+    big.extend(std::iter::repeat_n(b'x', schlub::limits::MAX_FRAME_BYTES));
+    big.extend_from_slice(br#""}}"#);
+    p.send_raw(&big).await;
+    let r = p.recv().await;
+    assert_eq!((code(&r), r["id"].clone()), (-32600, Value::Null), "{r}");
+
+    let r = p.request("schlub.call", json!({"v": 1, "id": "d", "op": "describe", "args": {}})).await;
+    assert_eq!(r["result"]["ok"], true, "{r}");
+    assert!(r["result"]["data"]["operations"].is_array(), "{r}");
+    p.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn mcp_negotiates_both_eras() {
+    let code = |r: &Value| r["error"]["code"].as_i64().unwrap_or_else(|| panic!("expected an error: {r}"));
+
+    // Modern era: discovery, caching hints, version errors, no ping.
+    let mut p = Peer::spawn("mcp", "http://127.0.0.1:9").await;
+    let d = p.request("server/discover", json!({"_meta": meta()})).await;
+    assert_eq!(d["result"]["resultType"], "complete", "{d}");
+    assert!(d["result"]["supportedVersions"].as_array().unwrap().contains(&json!(MODERN)));
+    assert_eq!(code(&p.request("server/discover", json!({})).await), -32602);
+    let bad = p.request("tools/list", json!({"_meta": {"io.modelcontextprotocol/protocolVersion": "1999-01-01"}})).await;
+    assert_eq!(code(&bad), -32022);
+    assert_eq!(bad["error"]["data"]["requested"], "1999-01-01");
+    assert!(bad["error"]["data"]["supported"].as_array().unwrap().contains(&json!("2025-06-18")));
+    let tools = p.request("tools/list", json!({"_meta": meta()})).await;
+    let list = tools["result"]["tools"].as_array().unwrap();
+    assert_eq!(list.len(), 8);
+    assert!(tools["result"]["ttlMs"].is_u64());
+    for t in list {
+        assert_eq!(t["inputSchema"]["type"], "object", "{t}");
+        assert_eq!(t["inputSchema"]["additionalProperties"], false, "{t}");
+    }
+    assert_eq!(code(&p.request("ping", json!({"_meta": meta()})).await), -32601, "ping is not part of the modern era");
+    assert_eq!(code(&p.request("tools/call", json!({"_meta": meta(), "name": "schlub_extract", "arguments": {}})).await), -32602);
+    let r = p.request("tools/call", json!({"_meta": meta(), "name": "schlub_describe", "arguments": {"op": "act"}})).await;
+    assert_eq!(tool_outcome(&r)["ok"], true);
+    p.close().await;
+
+    // Legacy era via initialize.
+    for (asked, chosen, structured) in
+        [("2025-06-18", "2025-06-18", true), ("2024-11-05", "2024-11-05", false), ("2023-01-01", "2025-11-25", true)]
+    {
+        let mut p = Peer::spawn("mcp", "http://127.0.0.1:9").await;
+        let init = p
+            .request("initialize", json!({"protocolVersion": asked, "capabilities": {}, "clientInfo": {"name": "t", "version": "0"}}))
+            .await;
+        assert_eq!(init["result"]["protocolVersion"], chosen, "{init}");
+        assert!(init["result"].get("resultType").is_none(), "legacy results carry no resultType");
+        p.send(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"})).await;
+        assert_eq!(p.request("ping", json!({})).await["result"], json!({}));
+        let r = p.request("tools/call", json!({"name": "schlub_describe", "arguments": {}})).await;
+        assert_eq!(r["result"].get("structuredContent").is_some(), structured, "{asked}: {r}");
+        assert!(r["result"].get("resultType").is_none());
+        p.close().await;
+    }
+
+    // 2025-03-26 allows JSON-RPC batches.
+    let mut p = Peer::spawn("mcp", "http://127.0.0.1:9").await;
+    p.request("initialize", json!({"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "t", "version": "0"}}))
+        .await;
+    p.send(&json!([
+        {"jsonrpc": "2.0", "id": 100, "method": "ping"},
+        {"jsonrpc": "2.0", "method": "notifications/initialized"},
+        {"jsonrpc": "2.0", "id": 101, "method": "tools/list"}
+    ]))
+    .await;
+    let batch = p.recv().await;
+    let ids: Vec<_> = batch.as_array().expect("batch response").iter().map(|m| m["id"].clone()).collect();
+    assert_eq!(ids.len(), 2, "one response per request, none for the notification: {batch}");
+    assert!(ids.contains(&json!(100)) && ids.contains(&json!(101)));
+    p.close().await;
+}
