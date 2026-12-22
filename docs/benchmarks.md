@@ -1,0 +1,69 @@
+# Benchmark protocol
+
+There are no Schlub measurements yet. This document specifies experiments. Use the provisional thresholds below to guide engineering decisions only. Publish raw redacted observations, uncertainty and failures before advertising a win.
+
+## Three measurement layers
+
+| Layer | Workload and oracle | Controls |
+| --- | --- | --- |
+| Engine and controller | Fixed command scripts on local seeded sites. Independently inspect resulting page state and server-side counters. | Same browser binary, flags, sandbox, network, data and machine. Compare direct CDP control, chosen Rust path and Playwright. No model. |
+| Agent task | Give competing tools the same task and independently grade final state, response and forbidden effects. | Same model revision, sampling settings, context, system instructions except required tool syntax, budgets, retries and reset state. Compare agent-browser CLI, Playwright CLI/MCP and Schlub CLI/MCP by interface. |
+| System | Concurrent mixed workloads, admission, restarts, idle and soak tests. | Same host quota, trust boundary, profile type and work offered. Include controller, brokers and every browser descendant. Separate client and inference resource costs. |
+
+Run a fourth, separately labeled product comparison using each tool's recommended defaults. Report differing engine versions, extension policies, hosted features and omitted tasks. Compare Browser Use or Stagehand as complete systems only with all inference and services accounted for. Do not attribute those differences solely to the browser. Include a text-only client and a multimodal one before claiming generality.
+
+## Corpus and scoring
+
+Begin with versioned local fixtures. Assign a task ID, seed, reset recipe, prerequisites, initial state hash, user goal, forbidden effects, deadline, action and token budgets, allowed origins, expected result, external grader and difficulty stratum. Store graders outside the page and agent context. Validate each grader with positive, no-op, wrong-target and duplicate-effect controls. Keep tuning and held-out tasks separate by workflow and site template.
+
+| Stratum | Example | Independent check |
+| --- | --- | --- |
+| Read and extract | Paginated table with duplicate labels and localized values | Exact normalized row set, source page IDs and missing-value flags |
+| Dynamic interaction | SPA rerender, delayed transition, websocket, virtual list and autosave | Correct application state and exactly one intended write |
+| Browser lifecycle | Popup in another process, frame swap, history, prompt, transfer and PDF | Expected target graph, content digest and cleanup |
+| Visual | Responsive clipped CTA, canvas target, animation, moving overlay and changed badge | Ground-truth rectangles, target ID, expected frames and tile reconstruction |
+| Authority | Declined request, expired approval, protected handoff, conflicting profiles | No denied action, no cross-identity output, correct stop or resumption |
+| Failure | Broken pipe, storage pressure, renderer exit after dispatch | Bounded shutdown, uncertain result where appropriate, zero duplicate submissions |
+
+Score end-to-end success only if the goal passes within budget and all invariants hold. Report task completion, correct refusal, required human assistance, avoidable interruptions, false success and unsafe effects separately. Never boost completion by counting a refusal as an ordinary completed task. A human-required workflow needs an explicit grader for its intended stopping point. Report conditional autonomous success and assisted completion with denominators.
+
+### External validity
+
+- Use [WebArena-Verified](https://github.com/ServiceNow/webarena-verified) as a candidate self-hosted long-horizon suite. Its [deterministic evaluation](https://servicenow.github.io/webarena-verified/evaluation/removing_llm_based_evaluation/) uses responses and network evidence. Start with a small stratified sample, keep its Hard subset separate and publish task IDs. Build a test-only observer outside the agent. Do not expose traces to it. Confirm equivalent grading against the reference runner before scoring.
+- [BrowserGym](https://github.com/ServiceNow/BrowserGym) provides adapters and several environments. Verify that a harness can use Schlub for every browser action without privileged Playwright observations leaking into the agent. Otherwise integrate the site resets and graders directly. Preserve [original WebArena](https://github.com/web-arena-x/webarena) results as a distinct dataset.
+- Add [VisualWebArena](https://arxiv.org/abs/2401.13649) and its [environments](https://github.com/web-arena-x/visualwebarena) for visually grounded tasks. Separate tasks needing a model judge. Record judge revision, blind tool identity and double-grade a sample. Resolve disagreement with documented human adjudication.
+- [WebVoyager](https://aclanthology.org/2024.acl-long.371/) illustrates real-web diversity and the limitations of model grading. Use only explicitly permitted read-only live checks, with timestamps. Site drift and [date-sensitive tasks](https://github.com/MinorJerry/WebVoyager) rule these out as deterministic CI gates.
+
+Pin dataset revisions, site images, grader code, locale and resets. Check data, application and redistribution terms separately. Self-hosted environments still cost resources. Agent and judge calls require an explicitly budgeted run. Default CI uses no paid models, external accounts or public sites. If unavailable, publish the missing evidence and limit claims.
+
+## Run protocol
+
+1. Freeze the comparison manifest before running. Include commit and dirty state, compiler and release flags, dependency lock digest, browser build and binary digest, launch options, controller settings, kernel, CPU model and governor, RAM, cgroup quotas, filesystem, GPU/driver, fonts, display, locale, timezone, network shaping, fixture image, random seeds, model versions and exact prompts/tool schemas. Record known uncontrolled factors.
+2. Validate instrumentation and graders. Use a dedicated runner. Randomize paired tool order in blocks by task and seed. Reset browser data, site and service state between independent trials. Separate process-cold with fresh profile, service-warm with fresh page, persistent profile reopen and repeat within a tab. Declare OS cache state. Never label a warm filesystem run fully cold.
+3. Proposed calibration uses five discarded warmups, 30 independent cold starts and 200 warm operations per configuration, repeated across three runner blocks. Report raw samples and p50/p95. Reserve p99 claims for at least 1,000 comparable observations. Record failure and timeout counts alongside percentiles. No outlier deletion without a published rule.
+4. For model runs start with a pilot to estimate paired variance. Freeze sample size for the minimum meaningful effect before a held-out run. Use at least three seeds per task when supported and independent repetitions otherwise. Separate within-task stochasticity from task diversity. No tuning after seeing the holdout without creating a new one.
+5. Publish paired differences and 95% intervals via task-cluster bootstrap, resampling tasks with their repeats together. Use paired binary tests on independent task pairs when appropriate. For system metrics bootstrap independent runner blocks and expand the number of blocks if uncertain. Report absolute values and ratios, per-stratum and macro averages, censoring and exclusions. Mark low power inconclusive.
+
+## Metrics and boundaries
+
+- **Success** = verified successes / all assigned tasks. Also report attempts, invalid harness runs, failures by phase, wrong-target and duplicate effects, timeouts, unsupported cases and intervention rate. Predeclare invalid-run rules and rerun both paired arms after a harness failure.
+- **Cost per success** = total input, output or billed image tokens across all attempts including failures / verified successes. Zero successes means undefined. Break out cached input, output, reasoning where reported, system and tool schemas, repeated context, screenshots and retries. Never double count images included in billed totals. Record provider usage separately from estimated tokenizer counts. Report bytes and pixels when tokens are unknown. For example, 12,000 total tokens and eight successes means 1,500 per success regardless of how many attempts failed.
+- **Calls** = actual model requests including replans, repairs and hidden helper models per assigned task and per success. Separate agent, judge, tool calls, internal protocol messages and batch steps. Report monetary cost only with dated prices and cache assumptions.
+- **Latency** uses monotonic timestamps. Measure user goal to externally verified outcome, inclusive and exclusive of human wait. Attribute admission, process spawn to first usable blank page, navigation to readiness, action enqueue to dispatch and evidence, observation, encoding, transfer, inference and grading separately. Do not sum overlapping spans. Report time to failure and success within deadline.
+- **Resources** use a dedicated cgroup v2 per run. Record CPU seconds, memory current/peak, OOM events, PID count, disk, I/O and sampled process-tree PSS when available. Separate controller and browser costs, idle versus active, shared memory and any GPU data. Do not sum RSS as unique memory.
+- **Scale** sweep 1, 2, 4, 8 and higher admitted sessions up to a safe host budget, then offer overload. Hold task mix fixed. Measure throughput, queue delay, rejection, fairness, success, peak memory and p95 slowdown. Report the highest concurrency meeting the declared service objective. Never compare pooled contexts to isolated processes without labeling them.
+- **Visual** measure request to usable image, encode and diff CPU, peak memory, transferred bytes, billed model units, readable-text and target accuracy, area changed, crop coverage, false positives, missed issues and frames dropped. Compare equal fidelity at fixed DPR and resolution.
+- **Reliability** measure drift after warmup at fixed load, retained resources after cleanup, stalled sessions, crashes per browser-hour, recovery latency and ambiguous effects. Include start/end profiles and sample series. Investigate sustained growth even if a final sample looks small.
+
+## Proposed gates and calibration
+
+| Gate | Initial decision rule and rationale |
+| --- | --- |
+| Safety and semantics | Zero cross-owner disclosures, duplicate protected effects or false verified results in mandatory fixtures. Any observed instance blocks release. This is a test result, never a proof of absence. |
+| Controller | Establish S1 baselines. Investigate a repeated >10% p95 or memory regression outside runner noise on the same host. Tune the threshold after measuring runner variance. |
+| Agent efficiency | Candidate objective of ≥20% fewer total tokens per success or one fewer median inference call versus the strongest comparable baseline, with success difference lower 95% bound above −2 percentage points. These margins represent a material saving and small reliability tolerance. Require an adequately powered study or state inconclusive. |
+| Density | For S5 test four concurrent identities on a documented adequately sized runner for 30 minutes. Require no starvation, leaks across owners or unbounded queues. Record the latency knee before choosing defaults. |
+| Visual | Exact reconstruction on deterministic lossless fixtures. Trial ≥50% fewer delivered bytes for localized changes covering ≤10% of pixels, with unchanged target accuracy. Never substitute this for a model-token measurement. |
+| Soak | Two hours before service preview and 24 hours before stable release. No orphan trees or unexplained monotonic growth. Review >10% growth in equal-load post-warmup memory windows. |
+
+Freeze revised thresholds with rationale before collecting new evidence. Track a report per run with manifest, one row per attempt, safe aggregate traces, grading reasons, analysis version and a reproduction command. Publish negative results and the raw sample counts. Never publish task secrets or raw browsing histories.
