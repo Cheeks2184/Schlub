@@ -44,12 +44,16 @@ fi
 
 pcap=$raw/lo.pcap
 rm -f "$pcap"
+# tcpdump's AppArmor profile may refuse paths under hidden home directories, so it
+# writes into a private temporary directory and the file is moved afterwards.
+cap_dir=$(mktemp -d)
+trap 'rm -rf "$cap_dir"' EXIT
 # Everything inside the quoted script runs in the new namespace. Values are passed
 # through the environment so nothing is re-parsed by the inner shell.
 sudo -n env \
   UIDV="$(id -u)" GIDV="$(id -g)" USERV="$(id -un)" HOMEV="$HOME" \
   PATHV="$HOME/.cargo/bin:/usr/local/bin:/usr/bin:/bin" \
-  REPO="$repo" OUT="$out" RAW="$raw" PCAP="$pcap" \
+  REPO="$repo" OUT="$out" RAW="$raw" PCAP="$cap_dir/lo.pcap" \
   RUNS="${RUNS:-30}" WARMUPS="${WARMUPS:-5}" TESTS="${TESTS:-1}" \
   unshare --net -- bash -s -- "${ref_args[@]}" <<'INNER' || echo "gate run exited non-zero; see $out/gate.json" >&2
 set -uo pipefail
@@ -67,7 +71,8 @@ rc=0
 as_user ./target/release/s1-gate run --exe target/release/schlub --out "$OUT" \
   --runs "$RUNS" --warmups "$WARMUPS" "$@" || rc=$?
 sleep 0.5
-kill -INT "$td"; wait "$td"
+kill -INT "$td" || echo "packet capture had already stopped: $(cat "$RAW/tcpdump.log")" >&2
+wait "$td"
 if [ "$TESTS" != 0 ]; then
   as_user bash -c 'cargo test --workspace --locked --offline >"$1" 2>&1; echo "exit $?" >>"$1"' _ "$RAW/tests.log"
   echo "workspace tests in namespace: $(tail -1 "$RAW/tests.log")" >&2
@@ -75,4 +80,5 @@ fi
 chown "$UIDV:$GIDV" "$RAW/tcpdump.log"
 exit "$rc"
 INNER
+mv "$cap_dir/lo.pcap" "$pcap" || echo "no packet capture was written; the gate stays blocked" >&2
 ./target/release/s1-gate verify-capture --pcap "$pcap" --report "$out/gate.json"

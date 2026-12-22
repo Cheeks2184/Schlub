@@ -222,7 +222,10 @@ impl Engine {
             graceful = self.process.wait_exit(d).await;
         }
         let mut c = self.teardown().await;
-        c.graceful = graceful || c.graceful;
+        // `graceful` means exactly "exited in response to our close request". A
+        // browser that crashed or was killed before close is never graceful, even
+        // if all its helpers then exited by themselves.
+        c.graceful = graceful;
         self.cleanup = Some(c.clone());
         c
     }
@@ -231,7 +234,8 @@ impl Engine {
         self.conn.shutdown();
         let t = self.process.teardown(limits::CLEANUP_GRACE.saturating_sub(limits::GRACEFUL_CLOSE)).await;
         let data_removed = self.root.remove();
-        let c = Cleanup { graceful: t.exited_on_its_own, killed: t.killed, remaining: t.remaining, data_removed };
+        // No close request was answered here; `close` sets `graceful` when one was.
+        let c = Cleanup { graceful: false, killed: t.killed, remaining: t.remaining, data_removed };
         self.cleanup = Some(c.clone());
         c
     }
