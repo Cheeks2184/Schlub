@@ -1,0 +1,580 @@
+{
+ "meta": {
+  "node": "/usr/local/bin/node",
+  "python": "3.12.3",
+  "ci_env": null,
+  "usage_env_preset": null,
+  "tiktoken": "not installed (not installed by this run)"
+ },
+ "configs": [
+  {
+   "id": "playwright-mcp-default",
+   "pkg": "@playwright/mcp",
+   "ver": "0.0.88",
+   "flags": "(none)",
+   "argv": [
+    "/usr/local/bin/node",
+    "$WORK/pkgs/node_modules/@playwright/mcp/cli.js"
+   ],
+   "env_added": {},
+   "license": "Apache-2.0",
+   "status": "OK",
+   "errors": [],
+   "server_info": {
+    "name": "Playwright",
+    "version": "1.67.0-alpha-2026-12-17"
+   },
+   "protocolVersion": "2025-06-18",
+   "server_capabilities": {
+    "tools": {
+     "listChanged": true
+    }
+   },
+   "metrics": {
+    "tool_count": 25,
+    "bytes": 21857,
+    "bytes_no_output_annotations": 19162,
+    "est_tokens": 5464,
+    "est_tokens_no_output_annotations": 4790,
+    "with_outputSchema": 0,
+    "with_annotations": 25,
+    "top3": [
+     {
+      "name": "browser_take_screenshot",
+      "bytes": 1981
+     },
+     {
+      "name": "browser_find",
+      "bytes": 1345
+     },
+     {
+      "name": "browser_evaluate",
+      "bytes": 1254
+     }
+    ]
+   },
+   "tools_identical_across_runs": true,
+   "tool_names": [
+    "browser_close",
+    "browser_resize",
+    "browser_console_messages",
+    "browser_handle_dialog",
+    "browser_emulate_media",
+    "browser_evaluate",
+    "browser_file_upload",
+    "browser_drop",
+    "browser_find",
+    "browser_fill_form",
+    "browser_press_key",
+    "browser_type",
+    "browser_navigate",
+    "browser_navigate_back",
+    "browser_network_requests",
+    "browser_network_request",
+    "browser_run_code_unsafe",
+    "browser_take_screenshot",
+    "browser_snapshot",
+    "browser_click",
+    "browser_drag",
+    "browser_hover",
+    "browser_select_option",
+    "browser_tabs",
+    "browser_wait_for"
+   ],
+   "median_wall_ms": 184.4,
+   "wall_ms_runs": [
+    186.0,
+    184.4,
+    179.9
+   ],
+   "pages": 1,
+   "stdout_clean_all_runs": true,
+   "stdout_non_jsonrpc_run1": [],
+   "stderr_bytes_runs": [
+    0,
+    0,
+    0
+   ],
+   "browser_procs_at_tools_list": [],
+   "net_at_tools_list_run1": [],
+   "server_requests_run1": [],
+   "server_notifications_run1": [],
+   "leftover_after_stop": [],
+   "stop_steps_runs": [
+    [
+     "exited-on-stdin-eof"
+    ],
+    [
+     "exited-on-stdin-eof"
+    ],
+    [
+     "exited-on-stdin-eof"
+    ]
+   ]
+  },
+  {
+   "id": "playwright-mcp-all-caps",
+   "pkg": "@playwright/mcp",
+   "ver": "0.0.88",
+   "flags": "--caps=vision,pdf,devtools,config,network,storage,testing",
+   "argv": [
+    "/usr/local/bin/node",
+    "$WORK/pkgs/node_modules/@playwright/mcp/cli.js",
+    "--caps=vision,pdf,devtools,config,network,storage,testing"
+   ],
+   "env_added": {},
+   "license": "Apache-2.0",
+   "status": "OK",
+   "errors": [],
+   "server_info": {
+    "name": "Playwright",
+    "version": "1.67.0-alpha-2026-12-17"
+   },
+   "protocolVersion": "2025-06-18",
+   "server_capabilities": {
+    "tools": {
+     "listChanged": true
+    }
+   },
+   "metrics": {
+    "tool_count": 72,
+    "bytes": 48807,
+    "bytes_no_output_annotations": 40961,
+    "est_tokens": 12202,
+    "est_tokens_no_output_annotations": 10240,
+    "with_outputSchema": 0,
+    "with_annotations": 72,
+    "top3": [
+     {
+      "name": "browser_route",
+      "bytes": 2209
+     },
+     {
+      "name": "browser_take_screenshot",
+      "bytes": 1981
+     },
+     {
+      "name": "browser_video_show_actions",
+      "bytes": 1682
+     }
+    ]
+   },
+   "tools_identical_across_runs": true,
+   "tool_names": [
+    "browser_close",
+    "browser_resize",
+    "browser_get_config",
+    "browser_console_messages",
+    "browser_cookie_list",
+    "browser_cookie_get",
+    "browser_cookie_set",
+    "browser_cookie_delete",
+    "browser_cookie_clear",
+    "browser_resume",
+    "browser_highlight",
+    "browser_hide_highlight",
+    "browser_annotate",
+    "browser_handle_dialog",
+    "browser_emulate_media",
+    "browser_evaluate",
+    "browser_file_upload",
+    "browser_drop",
+    "browser_find",
+    "browser_fill_form",
+    "browser_press_key",
+    "browser_type",
+    "browser_mouse_move_xy",
+    "browser_mouse_click_xy",
+    "browser_mouse_drag_xy",
+    "browser_mouse_down",
+    "browser_mouse_up",
+    "browser_mouse_wheel",
+    "browser_navigate",
+    "browser_navigate_back",
+    "browser_network_requests",
+    "browser_network_request",
+    "browser_network_state_set",
+    "browser_pdf_save",
+    "browser_start_recording",
+    "browser_stop_recording",
+    "browser_route",
+    "browser_route_list",
+    "browser_unroute",
+    "browser_run_code_unsafe",
+    "browser_take_screenshot",
+    "browser_snapshot",
+    "browser_click",
+    "browser_drag",
+    "browser_hover",
+    "browser_select_option",
+    "browser_generate_locator",
+    "browser_storage_state",
+    "browser_set_storage_state",
+    "browser_tabs",
+    "browser_start_tracing",
+    "browser_stop_tracing",
+    "browser_verify_element_visible",
+    "browser_verify_text_visible",
+    "browser_verify_list_visible",
+    "browser_verify_value",
+    "browser_start_video",
+    "browser_stop_video",
+    "browser_video_chapter",
+    "browser_video_show_actions",
+    "browser_video_hide_actions",
+    "browser_wait_for",
+    "browser_localstorage_list",
+    "browser_localstorage_get",
+    "browser_localstorage_set",
+    "browser_localstorage_delete",
+    "browser_localstorage_clear",
+    "browser_sessionstorage_list",
+    "browser_sessionstorage_get",
+    "browser_sessionstorage_set",
+    "browser_sessionstorage_delete",
+    "browser_sessionstorage_clear"
+   ],
+   "median_wall_ms": 184.2,
+   "wall_ms_runs": [
+    183.4,
+    184.2,
+    186.4
+   ],
+   "pages": 1,
+   "stdout_clean_all_runs": true,
+   "stdout_non_jsonrpc_run1": [],
+   "stderr_bytes_runs": [
+    0,
+    0,
+    0
+   ],
+   "browser_procs_at_tools_list": [],
+   "net_at_tools_list_run1": [],
+   "server_requests_run1": [],
+   "server_notifications_run1": [],
+   "leftover_after_stop": [],
+   "stop_steps_runs": [
+    [
+     "exited-on-stdin-eof"
+    ],
+    [
+     "exited-on-stdin-eof"
+    ],
+    [
+     "exited-on-stdin-eof"
+    ]
+   ]
+  },
+  {
+   "id": "chrome-devtools-mcp-default",
+   "pkg": "chrome-devtools-mcp",
+   "ver": "1.17.0",
+   "flags": "--no-usage-statistics --no-performance-crux",
+   "argv": [
+    "/usr/local/bin/node",
+    "$WORK/pkgs/node_modules/chrome-devtools-mcp/out/Default/gen/src/bin/chrome-devtools-mcp.js",
+    "--no-usage-statistics",
+    "--no-performance-crux"
+   ],
+   "env_added": {
+    "CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS": "1",
+    "CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS": "1"
+   },
+   "license": "BSD-3-Clause",
+   "status": "OK",
+   "errors": [],
+   "server_info": {
+    "name": "chrome_devtools",
+    "title": "Chrome DevTools MCP server",
+    "version": "1.17.0"
+   },
+   "protocolVersion": "2025-06-18",
+   "server_capabilities": {
+    "logging": {},
+    "tools": {
+     "listChanged": true
+    }
+   },
+   "metrics": {
+    "tool_count": 38,
+    "bytes": 38292,
+    "bytes_no_output_annotations": 35841,
+    "est_tokens": 9573,
+    "est_tokens_no_output_annotations": 8960,
+    "with_outputSchema": 0,
+    "with_annotations": 38,
+    "top3": [
+     {
+      "name": "emulate",
+      "bytes": 2482
+     },
+     {
+      "name": "set_logpoints",
+      "bytes": 2196
+     },
+     {
+      "name": "get_css_styles",
+      "bytes": 2169
+     }
+    ]
+   },
+   "tools_identical_across_runs": true,
+   "tool_names": [
+    "click",
+    "close_page",
+    "drag",
+    "emulate",
+    "evaluate_script",
+    "fill",
+    "fill_form",
+    "get_console_message",
+    "get_css_styles",
+    "get_devtools_comments",
+    "get_network_request",
+    "handle_dialog",
+    "hover",
+    "lighthouse_audit",
+    "list_console_messages",
+    "list_network_requests",
+    "list_pages",
+    "navigate_page",
+    "new_page",
+    "open_devtools",
+    "performance_analyze_custom_track",
+    "performance_analyze_insight",
+    "performance_start_trace",
+    "performance_stop_trace",
+    "press_key",
+    "resize_page",
+    "resolve_devtools_comment",
+    "reveal_in_devtools",
+    "screencast_start",
+    "screencast_stop",
+    "select_page",
+    "set_logpoints",
+    "take_heapsnapshot",
+    "take_screenshot",
+    "take_snapshot",
+    "type_text",
+    "upload_file",
+    "wait_for"
+   ],
+   "median_wall_ms": 134.0,
+   "wall_ms_runs": [
+    130.5,
+    134.5,
+    134.0
+   ],
+   "pages": 1,
+   "stdout_clean_all_runs": true,
+   "stdout_non_jsonrpc_run1": [],
+   "stderr_bytes_runs": [
+    637,
+    637,
+    637
+   ],
+   "browser_procs_at_tools_list": [
+    "chrome-devtools"
+   ],
+   "net_at_tools_list_run1": [],
+   "server_requests_run1": [],
+   "server_notifications_run1": [],
+   "leftover_after_stop": [],
+   "stop_steps_runs": [
+    [
+     "exited-on-stdin-eof"
+    ],
+    [
+     "exited-on-stdin-eof"
+    ],
+    [
+     "exited-on-stdin-eof"
+    ]
+   ]
+  },
+  {
+   "id": "chrome-devtools-mcp-slim",
+   "pkg": "chrome-devtools-mcp",
+   "ver": "1.17.0",
+   "flags": "--no-usage-statistics --no-performance-crux --slim",
+   "argv": [
+    "/usr/local/bin/node",
+    "$WORK/pkgs/node_modules/chrome-devtools-mcp/out/Default/gen/src/bin/chrome-devtools-mcp.js",
+    "--no-usage-statistics",
+    "--no-performance-crux",
+    "--slim"
+   ],
+   "env_added": {
+    "CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS": "1",
+    "CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS": "1"
+   },
+   "license": "BSD-3-Clause",
+   "status": "OK",
+   "errors": [],
+   "server_info": {
+    "name": "chrome_devtools",
+    "title": "Chrome DevTools MCP server",
+    "version": "1.17.0"
+   },
+   "protocolVersion": "2025-06-18",
+   "server_capabilities": {
+    "logging": {},
+    "tools": {
+     "listChanged": true
+    }
+   },
+   "metrics": {
+    "tool_count": 3,
+    "bytes": 1201,
+    "bytes_no_output_annotations": 931,
+    "est_tokens": 300,
+    "est_tokens_no_output_annotations": 233,
+    "with_outputSchema": 0,
+    "with_annotations": 3,
+    "top3": [
+     {
+      "name": "screenshot",
+      "bytes": 459
+     },
+     {
+      "name": "evaluate",
+      "bytes": 397
+     },
+     {
+      "name": "navigate",
+      "bytes": 341
+     }
+    ]
+   },
+   "tools_identical_across_runs": true,
+   "tool_names": [
+    "evaluate",
+    "navigate",
+    "screenshot"
+   ],
+   "median_wall_ms": 127.7,
+   "wall_ms_runs": [
+    122.0,
+    127.7,
+    128.4
+   ],
+   "pages": 1,
+   "stdout_clean_all_runs": true,
+   "stdout_non_jsonrpc_run1": [],
+   "stderr_bytes_runs": [
+    637,
+    637,
+    637
+   ],
+   "browser_procs_at_tools_list": [
+    "chrome-devtools"
+   ],
+   "net_at_tools_list_run1": [],
+   "server_requests_run1": [],
+   "server_notifications_run1": [],
+   "leftover_after_stop": [],
+   "stop_steps_runs": [
+    [
+     "exited-on-stdin-eof"
+    ],
+    [
+     "exited-on-stdin-eof"
+    ],
+    [
+     "exited-on-stdin-eof"
+    ]
+   ]
+  },
+  {
+   "id": "schlub-mcp",
+   "pkg": "schlub (repo target/release)",
+   "ver": null,
+   "flags": "--allow-origin http://127.0.0.1:9",
+   "argv": [
+    "$REPO/target/release/schlub",
+    "mcp",
+    "--allow-origin",
+    "http://127.0.0.1:9"
+   ],
+   "env_added": {},
+   "license": "MIT",
+   "status": "OK",
+   "errors": [],
+   "server_info": {
+    "name": "schlub",
+    "title": "Schlub browser",
+    "version": "0.2.0"
+   },
+   "protocolVersion": "2025-06-18",
+   "server_capabilities": {
+    "tools": {
+     "listChanged": false
+    }
+   },
+   "metrics": {
+    "tool_count": 8,
+    "bytes": 8714,
+    "bytes_no_output_annotations": 7877,
+    "est_tokens": 2178,
+    "est_tokens_no_output_annotations": 1969,
+    "with_outputSchema": 0,
+    "with_annotations": 8,
+    "top3": [
+     {
+      "name": "schlub_act",
+      "bytes": 2385
+     },
+     {
+      "name": "schlub_wait",
+      "bytes": 1392
+     },
+     {
+      "name": "schlub_batch",
+      "bytes": 1027
+     }
+    ]
+   },
+   "tools_identical_across_runs": true,
+   "tool_names": [
+    "schlub_navigate",
+    "schlub_observe",
+    "schlub_act",
+    "schlub_wait",
+    "schlub_batch",
+    "schlub_session",
+    "schlub_request",
+    "schlub_describe"
+   ],
+   "median_wall_ms": 1.9,
+   "wall_ms_runs": [
+    5.5,
+    1.7,
+    1.9
+   ],
+   "pages": 1,
+   "stdout_clean_all_runs": true,
+   "stdout_non_jsonrpc_run1": [],
+   "stderr_bytes_runs": [
+    0,
+    0,
+    0
+   ],
+   "browser_procs_at_tools_list": [],
+   "net_at_tools_list_run1": [],
+   "server_requests_run1": [],
+   "server_notifications_run1": [],
+   "leftover_after_stop": [],
+   "stop_steps_runs": [
+    [
+     "exited-on-stdin-eof"
+    ],
+    [
+     "exited-on-stdin-eof"
+    ],
+    [
+     "exited-on-stdin-eof"
+    ]
+   ]
+  }
+ ]
+}

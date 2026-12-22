@@ -74,6 +74,19 @@ The S1 controller (`schlub run --json`) applies these controls. The [S1 gate](..
   - As the table above says, CDP interception is not a network boundary. S1 therefore runs its gate in a loopback-only network namespace with a packet capture (`scripts/s1-gate.sh`).
 - **Output.** Results never carry raw protocol errors, engine stderr or host paths. URLs are reduced to origin plus path. The semantic view never includes input values. Password fields return `human_required`. Results are capped at 64 KiB.
 
+## S2 implementation
+
+S2 keeps every S1 control and adds long-lived adapters (`schlub stdio`, `schlub mcp`, the Rust client). These checks are in `tests/s2_adapters.rs`, `tests/s2_compat.rs` and the [S2 gate](../evidence/s2/README.md).
+
+- **Same policy on every adapter.** All four adapters hand the same typed request to one controller, which applies the same validation, origin grants, deadlines and output caps. No adapter has extra operations or a raw protocol route. MCP tools are generated from the same registry as the CLI schema.
+- **Grants are fixed per process.** Origins come only from the operator's command line. No request, tool argument or MCP message can add an origin, choose a browser or change a limit.
+- **Disposable session per lifetime.** A persistent adapter holds at most one browser session. It ends with `session close`, loss of the browser, a signal or end of input. A new session after a close starts from a fresh data root; nothing carries over except the font cache.
+- **Strict framing.** stdio and MCP refuse an oversized frame before parsing it (260 KiB), and refuse duplicate keys, unknown members, batches where the revision forbids them and non-object params. Stdout carries protocol messages only; diagnostics go to stderr. The adapter tests require every stdout line to be a protocol message, including in the error and framing cases.
+- **Bounded memory.** At most 16 operations wait for the session; the ledger holds 4,096 IDs and full results for only the latest 32.
+- **No silent browser changes.** Browser compatibility is decided by the manifest compiled into the binary and by capability checks that cannot change page or server state ([compatibility](compatibility.md)). Schlub never downloads, installs, downgrades or switches a browser, and a browser that cannot start its sandbox is refused, whatever its version. An explicit `--engine` choice is never replaced.
+- **No host paths to agents.** `describe`, `session info`, warnings and errors identify the browser by product and version only. Paths appear only in `schlub doctor`, which is for operators.
+- **Uncertain writes are not repeated.** A repeated request ID replays the recorded result without touching the page. A different request under a used ID is refused.
+
 ## Information release and retention
 
 - Suppress input values by default, including accessible names derived from sensitive fields. Minimize URLs, titles, query strings, fragments, request data, console output, errors and file metadata. A protected interval produces no screenshots, recordings, DOM exports, downloads, trace bodies, logs of page state, model prompts or network diagnostics for agents. No preview thumbnails or comparison baselines either.

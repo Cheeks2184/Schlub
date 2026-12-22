@@ -146,6 +146,66 @@ Warnings are advisory and never change `ok`:
 - `result_truncated`: the result would exceed 64 KiB, so `data.last` was dropped.
 - `cleanup_incomplete`: something survived cleanup.
 
+## S2 implemented subset
+
+S2 serves the same request and result types through four adapters, all built on one controller (`src/controller.rs`) and one operation registry (`src/protocol/registry.rs`). The registry is the single source for the CLI schema, the MCP tool list and `describe`, so they cannot drift apart. The rationale and measurements are in [D10](decisions/D10-contract-and-adapters.md).
+
+| Adapter | Command | Lifetime | Framing |
+| --- | --- | --- | --- |
+| CLI | `schlub run --json` | One request, one browser | One request on stdin, one result on stdout, [exit codes](#adapter-conformance) |
+| JSON-RPC | `schlub stdio` | One disposable session per process | NDJSON JSON-RPC 2.0, method `schlub.call`, params are the request |
+| MCP | `schlub mcp` | One disposable session per process | MCP over stdio, tools `schlub_<op>` |
+| Rust | `schlub::client::Client` | One `schlub stdio` child per client | Async `call`, typed helpers, drop-to-cancel |
+
+**Operations.** All of them run on every adapter, except that `session` and `request` need a persistent lifetime and are `unsupported` under `run --json`.
+
+| `op` | S2 behavior |
+| --- | --- |
+| `navigate`, `observe`, `act`, `wait` | The [S1 subset](#s1-implemented-subset), now usable as top-level requests. The first one opens the session. |
+| `batch` | Unchanged from S1: up to 16 steps, stopping at the first failure. |
+| `session` | `kind: "open" \| "info" \| "close"`. `info` reports `state`, `session`, `tab`, `operations`, the redacted URL and the browser's compatibility status. |
+| `request` | `kind: "status"` with `requestId`: `pending` (with `cancelRequested`), `done` with the receipt, or `unknown`. `kind: "cancel"` with `requestId`. `kind: "recent"` with an optional `limit` (1–32, default 8). |
+| `describe` | Without args: operations, limits, granted origins, lifetime, contract revision and the browser's compatibility assessment. With `op`: that operation's schema, defaults and examples. Never includes host paths. |
+
+**Envelope.**
+
+- `v: 1` is the only version. `describe` reports `contract.versions` and `contract.revision`. Any other `v` is `unsupported`.
+- `session` and `tab` are optional. When given, they must match the live session (`s1`, `s2`, …) and `t1`. A stale session is `session_lost`; another mismatch is `invalid_request`.
+- `timeoutMs` is 1–60,000. Defaults: 30 s for `navigate`, 10 s for other single operations, 60 s for `batch`.
+- The contract is closed. Unknown members, duplicate keys and arrays anywhere except `steps` are `invalid_request`. Planned fields such as `ifRevision` and `when`, and planned operations, are `unsupported` before anything reaches the browser.
+- Validation messages are plain text without parser positions, so identical mistakes give identical results.
+
+**Ledger.** Each lifetime keeps a ledger of request IDs.
+
+- An identical repeat of a finished request returns the recorded result with a `replayed` warning. Nothing is sent to the page.
+- A different request under a used ID is `id_conflict`. A repeat of a running ID is `busy`.
+- The ledger holds 4,096 IDs, with full results for the most recent 32 and a receipt for the rest. Past the budget, new IDs get `budget_exceeded`.
+- Invalid requests, `describe` and `request` are not recorded.
+
+**Cancellation and ending.** `request cancel`, MCP `notifications/cancelled`, dropping a Rust call future and a termination signal all stop work at its next safe point. The result reports what was applied, and nothing is undone. Closing stdin ends the lifetime after admitted requests finish; a signal cancels them instead.
+
+**Warnings added in S2.**
+
+- `replayed`: see the ledger.
+- `engine_unverified`: the browser passed every capability check but its version has not been tested with this Schlub ([compatibility](compatibility.md)).
+
+**Bounds.**
+
+| Limit | Value |
+| --- | --- |
+| Request | 256 KiB (stdio frame 260 KiB, checked before parsing) |
+| Result | 64 KiB; larger data is dropped with `result_truncated` |
+| Operations waiting for the session | 16, then `busy` |
+| Request IDs per lifetime | 4,096 |
+
+**MCP specifics.**
+
+- Revisions 2026-07-28 (discovery through `server/discover`, version in `_meta`) and 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05 (`initialize`).
+- Structured content from 2025-06-18 on, with a compact text copy for older clients.
+- An outcome that is not `ok` is a tool result with `isError: true`. Malformed calls are protocol errors.
+- When the caller omits `id`, Schlub generates `mcp-<n>` and reports it in the result, so receipts stay addressable.
+- The tool list is 8 tools and 8,714 bytes compact, about 2,200 tokens ([comparison](comparison.md#tool-list-cost)).
+
 ## Adapter conformance
 
 - **CLI** emits one result on stdout for `run --json` and `call --json`. Human help and redacted diagnostics use stderr during machine operation. Exit 0 success, 2 invalid input, 3 policy or handoff required, 4 browser/session failure, 5 timeout, cancellation or uncertain effect, 1 other failure (including refused targets such as `not_found` or `stale_ref`). Trust the structured effect field for recovery.
