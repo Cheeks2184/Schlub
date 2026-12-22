@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # S1 gate (docs/roadmap.md#s1--one-complete-browser-task).
 #
-# 1. Builds the locked release workspace.
+# 1. Builds the locked release controller (alone) and the test fixture.
 # 2. Creates a fresh network namespace that has only loopback (no route out), starts
 #    a header-only packet capture on `lo`, and drops back to the invoking user.
 # 3. Runs `s1-gate run` there: 5 warmups + 30 fresh graded runs, every negative and
@@ -25,7 +25,12 @@ out=${OUT:-evidence/s1}
 raw=$out/raw
 mkdir -p "$raw"
 
-cargo build --release --locked --workspace
+# Two builds on purpose: a workspace build would unify the fixture's extra tokio
+# features into the controller, so the gate would not test the shipped binary.
+# The fixture crate does not depend on the controller, so neither build touches
+# the other's artifact.
+cargo build --release --locked -p schlub-fixture
+cargo build --release --locked -p schlub
 
 ref_args=()
 if [ "${REFERENCE:-1}" != 0 ]; then
