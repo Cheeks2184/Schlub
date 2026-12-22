@@ -20,6 +20,10 @@ Bind an isolated loopback site to an allocated port. Supply its exact origin thr
 
 For S1 use a test-owned isolated network with only loopback enabled and enforce access to just the fixture listener for the browser tree, for example through a preconfigured test runner with an outbound port allowlist. Do not build the managed network service yet. Run a second local listener on a different port as a denied origin. Confirm the listener works from the grader, reset its counter, then exercise a redirect and an embedded resource from the allowed fixture. Require a policy denial or network block for each, zero arrivals and no traffic leaving the isolated network. Keep the grader outside the browser's restriction. If the runner cannot enforce or observe this boundary, mark the gate blocked.
 
+**S1 implementation.** The fixture, grader and black-box runner are in `fixture/`. The gate runner is `fixture/src/bin/s1-gate.rs`, driven by `scripts/s1-gate.sh`, and its results are in [evidence/s1](../evidence/s1/README.md). The runner enforces the outer boundary with a fresh network namespace that contains only loopback. It observes the inner boundary with a header-only packet capture, plus raw-TCP arrival counters on the denied listener. Every packet must be fixture traffic, and the only connections to the denied port may be the grader's own probes.
+
+Deviation: inside the namespace, the browser could still connect to the denied loopback port. Schlub's own request policy refuses it, and the capture would expose a failure, but no separate per-port firewall enforces it. An owner-matched packet filter belongs to the S5 network boundary, which must not rely on the controller's policy.
+
 ## Required regression families
 
 - **Navigation and event ordering.** Redirect chains, same-document routing, history cache, refresh, canceled requests, persistent connections, service workers, event bursts, prerender/activation where supported, dialog during navigation and target replacement. Include an event before the matching command reply.

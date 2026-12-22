@@ -39,22 +39,22 @@ Host: Ubuntu 24.04.5, kernel 7.0.0-44, AMD Ryzen AI 7 445 (12 logical CPUs), 15 
 | Peak builder memory | 393 MB | 571 MB |
 | Stripped binary | 1,399,320 bytes (`-p schlub`) | 1,736,144 bytes |
 | Crates in the normal dependency graph | 63 (5 direct: libc, serde, serde_json, tokio, url) | 85 (3 direct) |
-| `unsafe` blocks in our code | 23 (process supervision, pipes, pidfd, `mkdtemp`) | 8 in the spike harness, plus the library's own |
+| `unsafe` | 23 blocks in our code (process supervision, pipes, pidfd, `mkdtemp`) | 8 occurrences in the library source |
 | Product source, including unit tests and comments | about 4,800 lines | library 0.17.0, not counted |
 
 The build figures come from `CARGO_TARGET_DIR=<fresh> /usr/bin/time -v cargo build --release --locked --offline -p schlub` and the spike's own [commands](../../experiments/d1-fluxwright/RESULTS.md#exact-commands).
 
 ### Runtime
 
-The direct adapter row comes from the [S1 gate](../../evidence/s1/gate.json) at commit `221a358`. It ran inside an isolated network namespace through the external runner and grader. Wall time runs from process spawn to exit, so it includes reading the job and writing the result. The spike measured inside its own process, from launch until it had reaped the browser.
+The direct adapter row comes from the [S1 gate](../../evidence/s1/gate.json) at commit `1a67186`. It ran inside an isolated network namespace through the external runner and grader. Wall time runs from process spawn to exit, so it includes reading the job and writing the result. The spike measured inside its own process, from launch until it had reaped the browser.
 
 | | Direct adapter (S1 gate) | fluxwright-cdp spike | Playwright reference (S1 gate) |
 | --- | --- | --- | --- |
 | Fixture task passed | 30/30 | 30/30 | 30/30 |
-| End to end, ms | 825 / 957 (wall) | 880 / 992 (launch→reap) | 1,325 / 1,353 (wall) |
-| Launch, ms | 149 / 226 † | 112 / 132 ‡ | 72 / 75 ‡ |
-| Steps, ms | 561 / 602 | — | 951 / 1,011 |
-| Close and cleanup, ms | 130 / 150 | 109 / 221 | 103 / 135 |
+| End to end, ms | 841 / 904 (wall) | 880 / 992 (launch→reap) | 1,343 / 1,441 (wall) |
+| Launch, ms | 130 / 191 † | 112 / 132 ‡ | 73 / 77 ‡ |
+| Steps, ms | 569 / 620 | — | 957 / 1,017 |
+| Close and cleanup, ms | 123 / 166 | 109 / 221 | 111 / 184 |
 | Peak process-tree PSS | 409 MiB / 410 MiB | 462 MB p50 | 417 MiB / 418 MiB |
 | Controller PSS | 1.6 MiB | — | 82 MiB (Node) |
 | Processes at peak | 16 | 15–16 | 10 |
@@ -62,11 +62,11 @@ The direct adapter row comes from the [S1 gate](../../evidence/s1/gate.json) at 
 † Spawn to a blank page that is attached, sandbox-verified and under policy (browser-wide request interception, downloads denied).
 ‡ Spawn until the browser answers. The page is created later and counted in the steps.
 
-Per step (direct adapter, p50 / p95, ms): navigate 68 / 107, fill 11 / 21, click with expectation 480 / 481 (mostly the fixture's delay), text observation under 1 ms. Across the three passing gate runs on this host, p50 wall time ranged from 771 to 825 ms. Treat differences below about 10% as runner noise until benchmark variance is measured.
+Per step (direct adapter, p50 / p95, ms): navigate 74 / 117, fill 10 / 20, click with expectation 480 / 482 (mostly the fixture's delay), text observation under 1 ms. Four passing gate runs followed the font-cache change, on commits `4adf5f5`, `7069cb6`, `221a358` and `1a67186`. Across them, p50 wall time ranged from 771 to 861 ms and p50 launch from 130 to 149 ms. Only the final report and [`7069cb6`](../../evidence/s1/archive/gate-7069cb6.json) were kept; the other two were overwritten. Treat differences below about 10% as runner noise until benchmark variance is measured.
 
 ## Findings that changed the implementation
 
-- **Font cache.** Chrome bundles a fontconfig whose cache format is newer than the distribution's. With a fresh `XDG_CACHE_HOME` per job, every launch rebuilt the whole font cache before Chrome answered its first command. That cost about 230 ms and 1.5 MB of writes, and launch p50 was 371 ms ([archived gate](../../evidence/s1/archive/gate-f5917d1-per-job-font-cache.json)). Schlub now shares only that cache, in `$XDG_CACHE_HOME/schlub/fontconfig` (mode 0700, ownership checked), through a generated `FONTCONFIG_FILE`. Launch p50 fell to 133–149 ms. The cache describes installed fonts only. Web fonts never pass through fontconfig, and only the unsandboxed browser process writes it. Every other cache stays in the disposable data root. See [security](../security.md#s1-implementation).
+- **Font cache.** Chrome bundles a fontconfig whose cache format is newer than the distribution's. With a fresh `XDG_CACHE_HOME` per job, every launch rebuilt the whole font cache before Chrome answered its first command. That cost about 230 ms and 1.5 MB of writes, and launch p50 was 371 ms ([archived gate](../../evidence/s1/archive/gate-f5917d1-per-job-font-cache.json)). Schlub now shares only that cache, in `$XDG_CACHE_HOME/schlub/fontconfig` (mode 0700, ownership checked), through a generated `FONTCONFIG_FILE`. Launch p50 fell to 130–149 ms. The cache describes installed fonts only. Web fonts never pass through fontconfig, and only the unsandboxed browser process writes it. Every other cache stays in the disposable data root. See [security](../security.md#s1-implementation).
 - **Late subresources.** In release builds, an off-origin image could be refused after navigation had already reported ready. Blocked requests are now summarized once per job, in a `blocked_requests` warning.
 - **Socket path length.** Chrome aborts if `$TMPDIR/com.google.Chrome.XXXXXX/SingletonSocket` exceeds the 107-byte Unix socket limit. Schlub refuses a temporary directory path longer than 48 bytes before launch, with an actionable message.
 - **Playwright defaults** (reference only). By default, Playwright passes `--no-sandbox`, and the Chrome it launched resolved `content-autofill.googleapis.com` and `www.gstatic.com` on every run (seen in the namespace packet capture). With `HOME` set, it also updated the operator's real `~/.config/google-chrome/Crash Reports/settings.dat`. With `HOME` unset, it left `.config/google-chrome` in `TMPDIR`. The reference therefore runs with the sandbox on, origin routing and the same resolver rules, so the comparison measures the tools rather than their defaults. Schlub replaces the browser's whole environment, so none of these writes or lookups can occur.
@@ -81,6 +81,12 @@ Other S1 choices recorded here:
 - **Minimum engine.** Chrome or Chromium 132 or newer, checked through `Browser.getVersion`. Only 159 has been tested. The support matrix is S12 work.
 - **Error codes.** S1 adds `not_actionable` (the target can never accept the action, such as filling a checkbox) and `navigation_failed` (a network-level load failure, named by its Chromium net error). Both are recorded in [interface](../interface.md#s1-implemented-subset).
 - **Semantic observation** uses `Accessibility.getFullAXTree` on each call, capped by the 16 MiB frame limit. Incremental views and very large pages belong to [D11](../decisions.md).
+
+## Tradeoffs, fallback and review
+
+- **Accepted tradeoffs.** We maintain our own protocol client and process supervisor, including 23 `unsafe` blocks around `fork`/`exec`, pipes, pidfds and `mkdtemp`, each with a safety comment. Launch also takes longer than a bare start, because Schlub verifies the sandbox and installs request policy before returning. That trade is deliberate.
+- **Operational fallback.** If a Chrome release breaks the adapter, pin the last tested engine with `--engine` while the adapter is fixed. Schlub never falls back silently to another engine or an unsandboxed mode. The spike harness under `experiments/d1-fluxwright/` can re-run the library comparison.
+- **Review.** Implemented and measured by the S1 implementer. It has not yet been reviewed by a maintainer. The decision changes no public behavior beyond the documented S1 subset.
 
 ## Reconsider when
 
