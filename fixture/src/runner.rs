@@ -156,8 +156,13 @@ pub async fn run(fixture: &Fixture, spec: RunSpec) -> RunOutcome {
     if let Some(e) = &spec.engine {
         cmd.arg("--engine").arg(e);
     }
-    cmd.env_clear()
-        .env("TMPDIR", &tmp)
+    // HOME is passed through as an operator's shell would: the controller keeps its
+    // shared font cache under it (src/engine/launch.rs `font_cache_dir`).
+    cmd.env_clear();
+    if let Some(home) = std::env::var_os("HOME") {
+        cmd.env("HOME", home);
+    }
+    cmd.env("TMPDIR", &tmp)
         .env("PATH", std::env::var_os("PATH").unwrap_or_default())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

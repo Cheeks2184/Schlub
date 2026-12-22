@@ -9,6 +9,8 @@
 //! * The environment is replaced, not inherited: no session bus, display, proxy,
 //!   credentials or `LD_*` variables reach the browser. `HOME`, XDG and `TMPDIR`
 //!   point inside the job's private data root.
+//! * One deliberate exception to "nothing outlives the job": the fontconfig cache
+//!   (see [`font_cache_dir`]). It describes the host's installed fonts only.
 //! * The browser starts in its own session and process group with a parent-death
 //!   signal, so a killed controller cannot leave it running.
 //! * The sandbox is never disabled. There is deliberately no flag for it.
@@ -225,6 +227,54 @@ pub fn browser_args(root: &Path, policy: &OriginPolicy) -> Vec<OsString> {
 }
 
 /// Spawn the browser. The caller owns cleanup of the returned process.
+/// Persistent fontconfig cache shared by all jobs of this user.
+///
+/// Chrome bundles its own fontconfig, whose cache format is newer than most
+/// distributions' system caches. With an empty `XDG_CACHE_HOME` every fresh data
+/// root rebuilt the whole font cache before the browser answered its first
+/// command: about 230 ms and 1.5 MB of writes per launch on the reference host
+/// (docs/decisions/D1-backend.md). The cache holds font file metadata derived from
+/// the host's installed fonts, nothing from pages or jobs: web fonts never pass
+/// through fontconfig, and only the browser process (not a sandboxed renderer)
+/// writes it. Every other cache stays inside the disposable data root.
+///
+/// Location: `$XDG_CACHE_HOME/schlub/fontconfig`, else `$HOME/.cache/schlub/fontconfig`,
+/// created with mode 0700. If neither variable gives an absolute path, or the
+/// directory is not a real directory owned by us and closed to other users, no
+/// shared cache is used and launches are simply slower.
+pub fn font_cache_dir() -> Option<PathBuf> {
+    font_cache_dir_from(std::env::var_os("XDG_CACHE_HOME"), std::env::var_os("HOME"))
+}
+
+fn font_cache_dir_from(xdg_cache: Option<OsString>, home: Option<OsString>) -> Option<PathBuf> {
+    use std::os::unix::fs::{DirBuilderExt, MetadataExt};
+    let base = match (xdg_cache.map(PathBuf::from), home.map(PathBuf::from)) {
+        (Some(x), _) if x.is_absolute() => x,
+        (_, Some(h)) if h.is_absolute() => h.join(".cache"),
+        _ => return None,
+    };
+    let dir = base.join("schlub").join("fontconfig");
+    std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&dir).ok()?;
+    let meta = std::fs::symlink_metadata(&dir).ok()?;
+    // SAFETY: geteuid has no preconditions.
+    let me = unsafe { libc::geteuid() };
+    (meta.is_dir() && meta.uid() == me && meta.mode() & 0o022 == 0).then_some(dir)
+}
+
+fn xml_escape(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&apos;")
+}
+
+/// A fontconfig file that puts the shared cache first (fontconfig writes to the
+/// first writable `cachedir`) and otherwise loads the system configuration
+/// unchanged. `None` if the path is not UTF-8.
+fn font_config_xml(cache: &Path) -> Option<String> {
+    let cache = xml_escape(cache.to_str()?);
+    Some(format!(
+        "<?xml version=\"1.0\"?>\n<!DOCTYPE fontconfig SYSTEM \"urn:fontconfig:fonts.dtd\">\n<!-- Written by Schlub for one browser job. -->\n<fontconfig>\n  <cachedir>{cache}</cachedir>\n  <include ignore_missing=\"yes\">/etc/fonts/fonts.conf</include>\n</fontconfig>\n"
+    ))
+}
+
 pub fn spawn(engine: &Path, root: &DataRoot, policy: &OriginPolicy) -> std::io::Result<Spawned> {
     // Parent writes commands -> child reads on fd 3.
     let (cmd_child_read, cmd_parent_write) = cloexec_pipe()?;
@@ -284,6 +334,11 @@ pub fn spawn(engine: &Path, root: &DataRoot, policy: &OriginPolicy) -> std::io::
             Ok(())
         });
     }
+    if let Some(xml) = font_cache_dir().as_deref().and_then(font_config_xml) {
+        let conf = r.join("config").join("fonts.conf");
+        std::fs::write(&conf, xml)?;
+        cmd.env("FONTCONFIG_FILE", conf);
+    }
     let child = cmd.spawn()?;
     // Drop our copies of the child's ends so EOF is observed when the browser exits.
     drop(cmd_child_read);
@@ -304,6 +359,27 @@ mod tests {
         assert!(matches!(e, LaunchError::EngineMissing(_)));
         let e = resolve_engine(Some(Path::new("/etc/hostname"))).unwrap_err();
         assert!(matches!(e, LaunchError::EngineMissing(_)));
+    }
+
+    #[test]
+    fn font_cache_is_private_and_config_is_escaped() {
+        use std::os::unix::fs::PermissionsExt;
+        let base = DataRoot::create().unwrap();
+        let home = base.path().join("home");
+        let dir = font_cache_dir_from(None, Some(home.clone().into())).expect("cache dir");
+        assert_eq!(dir, home.join(".cache/schlub/fontconfig"));
+        assert_eq!(std::fs::metadata(&dir).unwrap().permissions().mode() & 0o777, 0o700);
+        // XDG_CACHE_HOME wins when absolute; relative values are ignored.
+        let x = base.path().join("cache");
+        assert_eq!(font_cache_dir_from(Some(x.clone().into()), None), Some(x.join("schlub/fontconfig")));
+        assert_eq!(font_cache_dir_from(Some("rel".into()), Some(home.clone().into())), Some(dir.clone()));
+        assert_eq!(font_cache_dir_from(None, None), None);
+        // A directory others can write is refused.
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o777)).unwrap();
+        assert_eq!(font_cache_dir_from(None, Some(home.into())), None);
+        let xml = font_config_xml(Path::new("/a&b/<c>")).unwrap();
+        assert!(xml.contains("<cachedir>/a&amp;b/&lt;c&gt;</cachedir>"));
+        assert!(xml.find("<cachedir>").unwrap() < xml.find("<include").unwrap(), "shared cache must come first");
     }
 
     #[test]
