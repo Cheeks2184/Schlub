@@ -13,6 +13,23 @@ pub const DEFAULT_STEP_TIMEOUT: Duration = Duration::from_secs(10);
 pub const DEFAULT_NAVIGATE_TIMEOUT: Duration = Duration::from_secs(30);
 pub const MAX_BATCH_STEPS: usize = 16;
 
+/// Per-lifetime request ledger (persistent modes). Every ID is remembered for the
+/// whole client lifetime so a reused ID can never dispatch twice; past this many
+/// IDs the client must start a new lifetime.
+pub const MAX_LEDGER_IDS: usize = 4096;
+/// Full results kept for exact replay of a repeated request; older ones keep a
+/// compact receipt only.
+pub const LEDGER_FULL_RESULTS: usize = 32;
+/// Page operations waiting behind the running one, per session.
+pub const MAX_QUEUED_OPS: usize = 16;
+/// `request recent` page size.
+pub const DEFAULT_RECENT: usize = 8;
+pub const MAX_RECENT: usize = 32;
+
+/// Persistent subprocess framing: one JSON-RPC message per line, checked before
+/// parsing. Leaves room for the envelope around a maximum-size request.
+pub const MAX_FRAME_BYTES: usize = MAX_REQUEST_BYTES + 4 * 1024;
+
 pub const DEFAULT_OBSERVE_BYTES: usize = 8 * 1024;
 pub const MIN_OBSERVE_BYTES: usize = 64;
 pub const MAX_OBSERVE_BYTES: usize = 32 * 1024;

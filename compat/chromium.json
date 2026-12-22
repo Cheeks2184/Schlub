@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "revision": 1,
+  "updated": "2026-12-22",
+  "engine": "chromium",
+  "protocolVersion": "1.3",
+  "minimumMajor": 132,
+  "newestKnownMajor": 159,
+  "staleAfterMajors": 4,
+  "builds": [
+    {
+      "version": "159.0.8154.112",
+      "status": "tested",
+      "channel": "stable",
+      "platform": "ubuntu-24.04 x86_64",
+      "date": "2026-12-22",
+      "evidence": "evidence/s1/README.md"
+    }
+  ],
+  "ranges": [],
+  "incompatible": []
+}

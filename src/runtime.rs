@@ -1,0 +1,134 @@
+//! A live browser session: one engine process tree plus its attached page.
+//!
+//! [`open`] is the only way to obtain one. It launches the selected browser,
+//! applies the compatibility verdict (running capability checks when the manifest
+//! cannot vouch for the build), attaches the page with request policy installed
+//! and returns everything a caller needs to report honestly: launch time, cleanup
+//! record on failure, and any compatibility warning.
+
+use std::sync::Arc;
+
+use serde_json::json;
+use tokio::sync::watch;
+use tokio::time::Instant;
+
+use crate::browser::session::Session;
+use crate::compat::detect::Choice;
+use crate::compat::{self, Manifest, RunPolicy};
+use crate::engine::{Engine, EngineError};
+use crate::exec::{cancelled, ms};
+use crate::policy::OriginPolicy;
+use crate::protocol::outcome::{Cleanup, ErrorBody, ErrorCode, Warning};
+
+/// Operator configuration for a lifetime. Nothing here comes from a request.
+#[derive(Debug, Clone)]
+pub struct RunConfig {
+    pub engine: Choice,
+    pub policy: Arc<OriginPolicy>,
+    /// Run every capability check even for builds the manifest vouches for
+    /// (`doctor`). Otherwise checks run only for unverified builds.
+    pub always_check: bool,
+}
+
+/// An open session.
+#[derive(Debug)]
+pub struct Live {
+    pub engine: Engine,
+    pub page: Session,
+    pub launch_ms: u64,
+    /// Compatibility warning to deliver with the result that opened the session.
+    pub warning: Option<Warning>,
+}
+
+/// Why a session could not be opened, with whatever cleanup already happened.
+#[derive(Debug)]
+pub struct OpenFailure {
+    pub error: ErrorBody,
+    pub cleanup: Option<Cleanup>,
+    pub launch_ms: u64,
+}
+
+/// Map an engine failure to an agent-safe error body.
+pub fn engine_error_body(e: EngineError) -> ErrorBody {
+    match e {
+        EngineError::Missing(m) => ErrorBody::new(ErrorCode::EngineMissing, m),
+        EngineError::Incompatible(a) => incompatible_body(&a),
+        EngineError::SandboxUnavailable(m) => ErrorBody::new(ErrorCode::SandboxUnavailable, m),
+        EngineError::LaunchFailed(m) => ErrorBody::new(ErrorCode::Internal, m),
+        EngineError::Deadline => ErrorBody::new(ErrorCode::Deadline, "The browser did not start before the deadline."),
+    }
+    .phase("launch")
+}
+
+/// `engine_incompatible` with the structured diagnosis under `detail.compatibility`.
+pub fn incompatible_body(a: &compat::Assessment) -> ErrorBody {
+    ErrorBody::new(ErrorCode::EngineIncompatible, format!("{} {}", a.reason, a.remedy.message))
+        .detail(json!({"compatibility": a.to_value()}))
+}
+
+/// Launch, verify and attach a fresh disposable browser.
+pub async fn open(cfg: &RunConfig, deadline: Instant, cancel: &mut watch::Receiver<bool>) -> Result<Live, OpenFailure> {
+    let started = Instant::now();
+    let launched = tokio::select! {
+        r = Engine::launch(&cfg.engine, &cfg.policy, deadline) => Some(r),
+        // Dropping the launch future runs BrowserProcess/DataRoot drop cleanup.
+        _ = cancelled(cancel) => None,
+    };
+    let mut engine = match launched {
+        None => {
+            return Err(OpenFailure {
+                error: ErrorBody::new(ErrorCode::Cancelled, "The request was cancelled while the browser was starting.").phase("launch"),
+                cleanup: Some(Cleanup {
+                    remaining: crate::engine::process::own_children().len(),
+                    data_removed: true,
+                    ..Default::default()
+                }),
+                launch_ms: ms(started.elapsed()),
+            });
+        }
+        Some(Err((e, cleanup))) => return Err(OpenFailure { error: engine_error_body(e), cleanup, launch_ms: ms(started.elapsed()) }),
+        Some(Ok(e)) => e,
+    };
+    let events = engine.take_events().expect("fresh engine has its event stream");
+    let attach_deadline = deadline.min(Instant::now() + crate::limits::LAUNCH_BUDGET);
+    let page = match Session::attach(engine.conn.clone(), events, cfg.policy.clone(), attach_deadline).await {
+        Ok(s) => s,
+        Err(e) => {
+            let mut body = e.phase("launch").into_body();
+            if body.code == ErrorCode::EngineIncompatible {
+                body.detail = Some(json!({"compatibility": engine.assessment.to_value()}));
+            }
+            let cleanup = engine.close().await;
+            return Err(OpenFailure { error: body, cleanup: Some(cleanup), launch_ms: ms(started.elapsed()) });
+        }
+    };
+    // Builds the manifest cannot vouch for must prove every capability first.
+    if cfg.always_check || engine.assessment.policy == RunPolicy::AllowAfterChecks {
+        let checks = compat::probe::run(&page, attach_deadline).await;
+        engine.assessment.apply_checks(checks, Manifest::embedded());
+        if engine.assessment.policy == RunPolicy::Refuse {
+            let body = incompatible_body(&engine.assessment).phase("launch");
+            drop(page);
+            let cleanup = engine.close().await;
+            return Err(OpenFailure { error: body, cleanup: Some(cleanup), launch_ms: ms(started.elapsed()) });
+        }
+    }
+    let warning = engine
+        .assessment
+        .warning_message()
+        .map(|m| Warning::new("engine_unverified", m).detail(json!({"compatibility": engine.assessment.to_value()})));
+    Ok(Live { engine, page, launch_ms: ms(started.elapsed()), warning })
+}
+
+impl Live {
+    /// Whether the browser or page has gone away underneath us.
+    pub fn is_lost(&self) -> bool {
+        self.engine.browser_exited() || self.page.check_alive().is_err_and(|e| e.code == ErrorCode::SessionLost)
+    }
+
+    /// Close politely, then make sure. Consumes the session.
+    pub async fn close(mut self) -> Cleanup {
+        drop(self.page);
+        self.engine.close().await
+    }
+}

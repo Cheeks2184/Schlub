@@ -60,7 +60,14 @@ pub enum CdpError {
     Closed(CloseReason),
     /// Too many outstanding calls.
     Busy,
+    /// The browser does not implement this method (JSON-RPC "method not found").
+    /// Carries our own method name, never engine text, so it is safe to report:
+    /// it means the engine lacks a capability Schlub needs.
+    Unsupported(String),
 }
+
+/// JSON-RPC "method not found", which Chromium uses for unknown protocol methods.
+const METHOD_NOT_FOUND: i64 = -32601;
 
 /// An event from the browser.
 #[derive(Debug, Clone)]
@@ -225,6 +232,7 @@ impl Connection {
             }
         }
         match tokio::time::timeout_at(deadline, rx).await {
+            Ok(Ok(Err(CdpError::Protocol { code: METHOD_NOT_FOUND, .. }))) => Err(CdpError::Unsupported(method.to_string())),
             Ok(Ok(reply)) => reply,
             Ok(Err(_)) => Err(CdpError::Closed(self.close_reason().unwrap_or(CloseReason::Shutdown))),
             Err(_) => {

@@ -1,0 +1,699 @@
+//! The controller: one request in, one typed result out, for every adapter.
+//!
+//! A controller owns one client lifetime:
+//!
+//! * **One-shot** (`schlub run --json`): a single request. Page operations launch a
+//!   fresh browser, run, and always tear it down; the result carries `timings` and
+//!   `cleanup`. Session and request operations need a persistent lifetime and are
+//!   refused as `unsupported`.
+//! * **Persistent** (`schlub stdio`, `schlub mcp`, the Rust client): many requests
+//!   over one lifetime, at most one disposable browser session at a time. The first
+//!   page operation opens it; it lives until `session close`, browser loss or the
+//!   end of the lifetime. Every executed request is recorded in the
+//!   [ledger](crate::ledger) so a reused ID never dispatches twice.
+//!
+//! Ordering and concurrency. Page operations on the session run one at a time in
+//! arrival order behind a fair async mutex, with at most `MAX_QUEUED_OPS` waiting;
+//! queue time counts against each request's deadline. `describe` and `request`
+//! never queue, so a running operation can always be inspected or cancelled.
+
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, OnceLock};
+
+use serde_json::{Value, json};
+use tokio::sync::watch;
+use tokio::time::Instant;
+
+use crate::compat::{self, Manifest};
+use crate::exec::{self, cancelled, ms};
+use crate::ledger::{Admit, Digester, Ledger, canonical};
+use crate::limits;
+use crate::policy::redact_url;
+use crate::protocol::outcome::{Cleanup, Effect, ErrorBody, ErrorCode, Outcome, Timings, Warning};
+use crate::protocol::registry;
+use crate::protocol::request::{Op, Request, RequestError, RequestQuery, SessionKind, parse_request};
+use crate::runtime::{self, Live, RunConfig};
+
+/// Which lifetime this controller serves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mode {
+    OneShot,
+    Persistent,
+}
+
+#[derive(Debug)]
+enum SlotState {
+    /// No session has been opened yet (or the last open attempt failed).
+    Empty,
+    Open(Box<Live>),
+    /// The session was closed or lost. Page operations fail with `session_lost`
+    /// until `session open` starts a new one: work never silently moves to a new
+    /// browser.
+    Ended {
+        reason: &'static str,
+    },
+}
+
+#[derive(Debug)]
+struct Slot {
+    /// Generation of the current or last session; handles are `s<generation>`.
+    generation: u64,
+    state: SlotState,
+    /// Operations executed in the current session (the result's `seq`).
+    seq: u64,
+}
+
+/// One client lifetime.
+#[derive(Debug)]
+pub struct Controller {
+    cfg: RunConfig,
+    mode: Mode,
+    /// Adapter name reported by `describe` ("cli", "stdio", "mcp").
+    adapter: &'static str,
+    ledger: Mutex<Ledger>,
+    digester: Digester,
+    slot: tokio::sync::Mutex<Slot>,
+    /// Page operations running or waiting for the slot.
+    queued: AtomicUsize,
+    /// Pre-launch browser assessment for `describe`, computed once.
+    browser_hint: OnceLock<Value>,
+}
+
+const TAB: &str = "t1";
+
+fn session_handle(generation: u64) -> String {
+    format!("s{generation}")
+}
+
+/// Request-level failure helpers. All carry `effect: none` unless stated.
+fn fail(id: &str, body: ErrorBody, started: Instant) -> Outcome {
+    Outcome::failure(Some(id.to_string()), body, ms(started.elapsed()))
+}
+
+pub fn validation_failure(e: RequestError, started: Instant) -> Outcome {
+    let mut body = ErrorBody::new(e.code, e.message).phase("validate");
+    body.step = e.step;
+    Outcome::failure(e.id, body, ms(started.elapsed()))
+}
+
+impl Controller {
+    pub fn new(cfg: RunConfig, mode: Mode, adapter: &'static str) -> Controller {
+        Controller {
+            cfg,
+            mode,
+            adapter,
+            ledger: Mutex::new(Ledger::default()),
+            digester: Digester::default(),
+            slot: tokio::sync::Mutex::new(Slot { generation: 0, state: SlotState::Empty, seq: 0 }),
+            queued: AtomicUsize::new(0),
+            browser_hint: OnceLock::new(),
+        }
+    }
+
+    pub fn mode(&self) -> Mode {
+        self.mode
+    }
+
+    /// Handle one request document. Never panics on input; always one result.
+    /// `cancel` is used by one-shot mode (signals); persistent mode cancels through
+    /// the ledger (`request cancel`, MCP cancellation, end of lifetime).
+    pub async fn call(&self, input: &[u8], cancel: Option<watch::Receiver<bool>>) -> Outcome {
+        let started = Instant::now();
+        let req = match parse_request(input) {
+            Ok(r) => r,
+            Err(e) => return validation_failure(e, started),
+        };
+        let outcome = match self.mode {
+            Mode::OneShot => {
+                let cancel = cancel.unwrap_or_else(never_cancelled);
+                self.execute(req, cancel, started).await
+            }
+            Mode::Persistent if matches!(req.op, Op::Describe(_) | Op::Request(_)) => {
+                self.execute(req, cancel.unwrap_or_else(never_cancelled), started).await
+            }
+            Mode::Persistent => {
+                let canonical = canonical(input).unwrap_or_else(|| input.to_vec());
+                let digest = self.digester.digest(&canonical);
+                let id = req.id.clone();
+                let admit = self.ledger.lock().expect("ledger poisoned").admit(&id, digest, req.op_name());
+                match admit {
+                    Admit::Run(rx) => {
+                        let o = self.execute(req, rx, started).await.bounded(limits::MAX_RESULT_BYTES);
+                        self.ledger.lock().expect("ledger poisoned").finish(&id, &o);
+                        return o;
+                    }
+                    Admit::Pending => fail(
+                        &id,
+                        ErrorBody::new(ErrorCode::Busy, "A request with this ID is still running. Check it with `request status`.")
+                            .phase("admit"),
+                        started,
+                    ),
+                    Admit::Conflict => fail(
+                        &id,
+                        ErrorBody::new(
+                            ErrorCode::IdConflict,
+                            "This ID was already used for a different request in this session. Use a new ID; check the earlier one with `request status`.",
+                        )
+                        .phase("admit"),
+                        started,
+                    ),
+                    Admit::Full => fail(
+                        &id,
+                        ErrorBody::new(
+                            ErrorCode::BudgetExceeded,
+                            format!("This client has used {} request IDs. Start a new client to continue.", limits::MAX_LEDGER_IDS),
+                        )
+                        .phase("admit"),
+                        started,
+                    ),
+                    Admit::Replay { full, receipt } => {
+                        let mut o = match full {
+                            Some(o) => (*o).clone(),
+                            None => {
+                                // Only the compact receipt survives for old IDs.
+                                let mut o = Outcome::success(Some(id.clone()), receipt.effect, None, receipt.elapsed_ms);
+                                o.ok = receipt.ok;
+                                o.seq = receipt.seq;
+                                if let Some(code) = receipt.error {
+                                    o.error = Some(ErrorBody::new(code, "The original request failed; only its receipt is retained."));
+                                }
+                                o
+                            }
+                        };
+                        o.warnings.push(Warning::new(
+                            "replayed",
+                            "This ID already ran. This is its recorded result; nothing was sent to the page again.",
+                        ));
+                        o
+                    }
+                }
+            }
+        };
+        outcome.bounded(limits::MAX_RESULT_BYTES)
+    }
+
+    /// Ask a running request to stop (persistent mode). Returns false if unknown.
+    pub fn cancel(&self, id: &str) -> bool {
+        self.ledger.lock().expect("ledger poisoned").cancel(id).is_some()
+    }
+
+    /// End of lifetime: cancel everything and close the session. Idempotent.
+    pub async fn shutdown(&self) -> Option<Cleanup> {
+        self.ledger.lock().expect("ledger poisoned").cancel_all();
+        let mut slot = self.slot.lock().await;
+        match std::mem::replace(&mut slot.state, SlotState::Ended { reason: "closed" }) {
+            SlotState::Open(live) => Some(live.close().await),
+            other => {
+                slot.state = other;
+                None
+            }
+        }
+    }
+
+    async fn execute(&self, req: Request, cancel: watch::Receiver<bool>, started: Instant) -> Outcome {
+        match &req.op {
+            Op::Describe(d) => self.describe(&req.id, d.op.as_deref(), started).await,
+            Op::Request(q) => self.request_query(&req.id, q, started),
+            Op::Session(_) | Op::Batch(_) | Op::Page(_) if self.mode == Mode::OneShot => {
+                if let Op::Session(_) = req.op {
+                    return fail(
+                        &req.id,
+                        ErrorBody::new(
+                            ErrorCode::Unsupported,
+                            "Sessions span several requests; use `schlub stdio`, `schlub mcp` or the Rust client. `run` always uses a fresh session.",
+                        )
+                        .phase("validate"),
+                        started,
+                    );
+                }
+                self.one_shot(req, cancel, started).await
+            }
+            Op::Session(kind) => {
+                let kind = *kind;
+                let mut cancel = cancel;
+                match self.admit_to_slot(&req, &mut cancel, started).await {
+                    Ok(mut slot) => self.session_op(kind, &mut slot, req, cancel, started).await,
+                    Err(o) => o,
+                }
+            }
+            Op::Batch(_) | Op::Page(_) => {
+                let mut cancel = cancel;
+                match self.admit_to_slot(&req, &mut cancel, started).await {
+                    Ok(mut slot) => self.page_op(&mut slot, req, cancel, started).await,
+                    Err(o) => o,
+                }
+            }
+        }
+    }
+
+    // ---- one-shot ---------------------------------------------------------------
+
+    async fn one_shot(&self, req: Request, mut cancel: watch::Receiver<bool>, started: Instant) -> Outcome {
+        let deadline = started + req.budget();
+        let mut timings = Timings::default();
+        let live = match runtime::open(&self.cfg, deadline, &mut cancel).await {
+            Ok(l) => l,
+            Err(f) => {
+                let mut o = fail(&req.id, f.error, started);
+                timings.launch_ms = f.launch_ms;
+                o.timings = Some(timings);
+                o.cleanup = f.cleanup;
+                return o;
+            }
+        };
+        timings.launch_ms = live.launch_ms;
+        let mut o = run_on(&live, &req, deadline, &mut cancel, started).await;
+        o.session = Some(session_handle(1));
+        o.tab = Some(TAB.into());
+        o.seq = Some(1);
+        timings.steps_ms = o.timings.as_ref().map_or(0, |t| t.steps_ms);
+        if let Some(w) = &live.warning {
+            o.warnings.insert(0, w.clone());
+        }
+        let close_started = Instant::now();
+        let cleanup = live.close().await;
+        timings.close_ms = ms(close_started.elapsed());
+        if cleanup.remaining > 0 || !cleanup.data_removed {
+            o.warnings.push(cleanup_warning(&cleanup));
+        }
+        o.timings = Some(timings);
+        o.cleanup = Some(cleanup);
+        o.elapsed_ms = ms(started.elapsed());
+        o
+    }
+
+    // ---- persistent ---------------------------------------------------------------
+
+    /// Admit a session-bound request to the ordered slot. Queue time counts against
+    /// the request's deadline; cancellation while queued means nothing was sent.
+    async fn admit_to_slot(
+        &self,
+        req: &Request,
+        cancel: &mut watch::Receiver<bool>,
+        started: Instant,
+    ) -> Result<tokio::sync::MutexGuard<'_, Slot>, Outcome> {
+        let deadline = started + req.budget();
+        if self.queued.fetch_add(1, Ordering::SeqCst) > limits::MAX_QUEUED_OPS {
+            self.queued.fetch_sub(1, Ordering::SeqCst);
+            return Err(fail(
+                &req.id,
+                ErrorBody::new(ErrorCode::Busy, format!("{} operations are already waiting for this session.", limits::MAX_QUEUED_OPS))
+                    .phase("queue"),
+                started,
+            ));
+        }
+        let guard = tokio::select! {
+            g = tokio::time::timeout_at(deadline, self.slot.lock()) => g.ok(),
+            _ = cancelled(cancel) => {
+                self.queued.fetch_sub(1, Ordering::SeqCst);
+                return Err(fail(&req.id, ErrorBody::new(ErrorCode::Cancelled, "The request was cancelled before it started.").phase("queue"), started));
+            }
+        };
+        self.queued.fetch_sub(1, Ordering::SeqCst);
+        guard.ok_or_else(|| {
+            fail(
+                &req.id,
+                ErrorBody::new(ErrorCode::Deadline, "The request's deadline passed while earlier operations were still running.")
+                    .phase("queue"),
+                started,
+            )
+        })
+    }
+
+    /// Check optional `session` / `tab` handles against the slot.
+    fn check_handles(slot: &Slot, req: &Request, started: Instant) -> Result<(), Box<Outcome>> {
+        if let Some(h) = &req.session {
+            let open = matches!(slot.state, SlotState::Open(_));
+            let current = session_handle(slot.generation);
+            let next = session_handle(slot.generation + 1);
+            let ok = (open && *h == current) || (!open && *h == next && !matches!(req.op, Op::Session(SessionKind::Close)));
+            if !ok {
+                let generation: u64 = h[1..].parse().unwrap_or(u64::MAX);
+                let body = if generation <= slot.generation {
+                    ErrorBody::new(ErrorCode::SessionLost, format!("Session {h} has ended."))
+                } else {
+                    ErrorBody::new(ErrorCode::InvalidRequest, format!("There is no session {h}."))
+                };
+                return Err(Box::new(fail(&req.id, body.phase("validate"), started)));
+            }
+        }
+        if let Some(t) = &req.tab
+            && t != TAB
+        {
+            let body = ErrorBody::new(ErrorCode::InvalidRequest, format!("There is no tab {t}; each session has one tab, {TAB}."));
+            return Err(Box::new(fail(&req.id, body.phase("validate"), started)));
+        }
+        Ok(())
+    }
+
+    /// Open a new session generation in the slot.
+    async fn open_into(&self, slot: &mut Slot, deadline: Instant, cancel: &mut watch::Receiver<bool>) -> Result<(), runtime::OpenFailure> {
+        let live = runtime::open(&self.cfg, deadline, cancel).await?;
+        slot.generation += 1;
+        slot.seq = 0;
+        slot.state = SlotState::Open(Box::new(live));
+        Ok(())
+    }
+
+    /// If the open session's browser is gone, close it and mark the slot ended.
+    async fn reap_if_lost(slot: &mut Slot) -> Option<Cleanup> {
+        let lost = matches!(&slot.state, SlotState::Open(l) if l.is_lost());
+        if !lost {
+            return None;
+        }
+        match std::mem::replace(&mut slot.state, SlotState::Ended { reason: "lost" }) {
+            SlotState::Open(live) => Some(live.close().await),
+            _ => None,
+        }
+    }
+
+    async fn page_op(&self, slot: &mut Slot, req: Request, mut cancel: watch::Receiver<bool>, started: Instant) -> Outcome {
+        if let Err(o) = Self::check_handles(slot, &req, started) {
+            return *o;
+        }
+        let deadline = started + req.budget();
+        let mut opened = None;
+        if let Some(cleanup) = Self::reap_if_lost(slot).await {
+            let mut o = fail(&req.id, lost_body(), started);
+            o.cleanup = Some(cleanup);
+            return o;
+        }
+        match &slot.state {
+            SlotState::Ended { reason } => {
+                return fail(
+                    &req.id,
+                    ErrorBody::new(
+                        ErrorCode::SessionLost,
+                        format!(
+                            "The browser session was {reason}. Nothing was sent. Start a new one with `session open`; refs from the old session no longer apply."
+                        ),
+                    )
+                    .phase("validate"),
+                    started,
+                );
+            }
+            SlotState::Empty => {
+                if let Err(f) = self.open_into(slot, deadline, &mut cancel).await {
+                    let mut o = fail(&req.id, f.error, started);
+                    o.timings = Some(Timings { launch_ms: f.launch_ms, ..Default::default() });
+                    o.cleanup = f.cleanup;
+                    return o;
+                }
+                if let SlotState::Open(l) = &slot.state {
+                    opened = Some((l.launch_ms, l.warning.clone()));
+                }
+            }
+            SlotState::Open(_) => {}
+        }
+        let SlotState::Open(live) = &slot.state else { unreachable!("slot was just opened") };
+        let mut o = run_on(live, &req, deadline, &mut cancel, started).await;
+        slot.seq += 1;
+        o.session = Some(session_handle(slot.generation));
+        o.tab = Some(TAB.into());
+        o.seq = Some(slot.seq);
+        match opened {
+            Some((launch_ms, warning)) => {
+                // This call paid for the launch: say so, and deliver the
+                // compatibility warning once.
+                let steps_ms = o.timings.as_ref().map_or(0, |t| t.steps_ms);
+                o.timings = Some(Timings { launch_ms, steps_ms, close_ms: 0 });
+                if let Some(w) = warning {
+                    o.warnings.insert(0, w);
+                }
+            }
+            None => o.timings = None,
+        }
+        if let Some(e) = &mut o.error
+            && e.code == ErrorCode::EngineIncompatible
+            && e.detail.is_none()
+        {
+            e.detail = Some(json!({"compatibility": live.engine.assessment.to_value()}));
+        }
+        if let Some(cleanup) = Self::reap_if_lost(slot).await {
+            o.cleanup = Some(cleanup);
+        }
+        o.elapsed_ms = ms(started.elapsed());
+        o
+    }
+
+    async fn session_op(
+        &self,
+        kind: SessionKind,
+        slot: &mut Slot,
+        req: Request,
+        mut cancel: watch::Receiver<bool>,
+        started: Instant,
+    ) -> Outcome {
+        if let Err(o) = Self::check_handles(slot, &req, started) {
+            return *o;
+        }
+        let reaped = Self::reap_if_lost(slot).await;
+        let mut o = match kind {
+            SessionKind::Open => {
+                if let SlotState::Open(_) = slot.state {
+                    return fail(
+                        &req.id,
+                        ErrorBody::new(
+                            ErrorCode::Unsupported,
+                            format!(
+                                "Session {} is already open. One session per client is available; close it first.",
+                                session_handle(slot.generation)
+                            ),
+                        )
+                        .phase("validate"),
+                        started,
+                    );
+                }
+                let deadline = started + req.budget();
+                if let Err(f) = self.open_into(slot, deadline, &mut cancel).await {
+                    let mut o = fail(&req.id, f.error, started);
+                    o.timings = Some(Timings { launch_ms: f.launch_ms, ..Default::default() });
+                    o.cleanup = f.cleanup;
+                    return o;
+                }
+                let SlotState::Open(live) = &slot.state else { unreachable!() };
+                let mut o = Outcome::success(Some(req.id.clone()), Effect::None, Some(session_info(slot)), 0);
+                o.timings = Some(Timings { launch_ms: live.launch_ms, ..Default::default() });
+                if let Some(w) = &live.warning {
+                    o.warnings.push(w.clone());
+                }
+                o
+            }
+            SessionKind::Info => Outcome::success(Some(req.id.clone()), Effect::None, Some(session_info(slot)), 0),
+            SessionKind::Close => match std::mem::replace(&mut slot.state, SlotState::Ended { reason: "closed" }) {
+                SlotState::Open(live) => {
+                    let t = Instant::now();
+                    let cleanup = live.close().await;
+                    let mut o = Outcome::success(Some(req.id.clone()), Effect::None, Some(session_info(slot)), 0);
+                    o.timings = Some(Timings { close_ms: ms(t.elapsed()), ..Default::default() });
+                    if cleanup.remaining > 0 || !cleanup.data_removed {
+                        o.warnings.push(cleanup_warning(&cleanup));
+                    }
+                    o.cleanup = Some(cleanup);
+                    o
+                }
+                other => {
+                    slot.state = other;
+                    Outcome::success(Some(req.id.clone()), Effect::None, Some(session_info(slot)), 0)
+                }
+            },
+        };
+        if let SlotState::Open(_) = slot.state {
+            o.session = Some(session_handle(slot.generation));
+            o.tab = Some(TAB.into());
+        }
+        if reaped.is_some() && o.cleanup.is_none() {
+            o.cleanup = reaped;
+        }
+        o.elapsed_ms = ms(started.elapsed());
+        o
+    }
+
+    // ---- controls -----------------------------------------------------------------
+
+    fn request_query(&self, id: &str, q: &RequestQuery, started: Instant) -> Outcome {
+        if self.mode == Mode::OneShot {
+            return fail(
+                id,
+                ErrorBody::new(
+                    ErrorCode::Unsupported,
+                    "Request history spans several requests; use `schlub stdio`, `schlub mcp` or the Rust client.",
+                )
+                .phase("validate"),
+                started,
+            );
+        }
+        let mut ledger = self.ledger.lock().expect("ledger poisoned");
+        let data = match q {
+            RequestQuery::Status(rid) => match ledger.status(rid) {
+                Some(v) => json!(v),
+                None => json!({"requestId": rid, "state": "unknown"}),
+            },
+            RequestQuery::Cancel(rid) => match ledger.cancel(rid) {
+                Some(v) => json!(v),
+                None => json!({"requestId": rid, "state": "unknown"}),
+            },
+            RequestQuery::Recent(n) => json!({"requests": ledger.recent(*n), "total": ledger.len()}),
+        };
+        Outcome::success(Some(id.to_string()), Effect::None, Some(data), ms(started.elapsed()))
+    }
+
+    async fn describe(&self, id: &str, op: Option<&str>, started: Instant) -> Outcome {
+        if let Some(name) = op {
+            return match registry::focused(name) {
+                Some(v) => Outcome::success(Some(id.to_string()), Effect::None, Some(v), ms(started.elapsed())),
+                None => fail(
+                    id,
+                    ErrorBody::new(ErrorCode::InvalidRequest, format!("There is no operation `{name}`.")).phase("validate"),
+                    started,
+                ),
+            };
+        }
+        // Report the live session's verdict when there is one; never wait for a
+        // busy session to answer `describe`.
+        let (session, browser) = match self.slot.try_lock() {
+            Ok(slot) => {
+                let browser = match &slot.state {
+                    SlotState::Open(l) => Some(browser_live(l)),
+                    _ => None,
+                };
+                (session_info(&slot), browser)
+            }
+            Err(_) => (json!({"state": "busy"}), None),
+        };
+        let browser = match browser {
+            Some(b) => b,
+            None => self.browser_hint.get_or_init(|| browser_prelaunch(&self.cfg)).clone(),
+        };
+        let mut origins: Vec<String> = self.cfg.policy.origins().collect();
+        origins.sort();
+        let data = json!({
+            "schlub": env!("CARGO_PKG_VERSION"),
+            "contract": {"versions": crate::protocol::request::SUPPORTED_VERSIONS, "revision": registry::SCHEMA_REVISION},
+            "adapter": self.adapter,
+            "lifetime": match self.mode { Mode::OneShot => "one_shot", Mode::Persistent => "persistent" },
+            "operations": registry::catalog(),
+            "grants": {"origins": origins},
+            "limits": {
+                "requestBytes": limits::MAX_REQUEST_BYTES,
+                "resultBytes": limits::MAX_RESULT_BYTES,
+                "maxTimeoutMs": limits::MAX_JOB_TIMEOUT.as_millis() as u64,
+                "batchSteps": limits::MAX_BATCH_STEPS,
+                "observeBytes": limits::MAX_OBSERVE_BYTES,
+                "observeNodes": limits::MAX_OBSERVE_NODES,
+                "queuedOperations": limits::MAX_QUEUED_OPS,
+                "requestIds": limits::MAX_LEDGER_IDS,
+            },
+            "browser": browser,
+            "session": session,
+        });
+        Outcome::success(Some(id.to_string()), Effect::None, Some(data), ms(started.elapsed()))
+    }
+}
+
+fn never_cancelled() -> watch::Receiver<bool> {
+    // The sender is dropped immediately; `exec::cancelled` treats that as "never".
+    watch::channel(false).1
+}
+
+fn lost_body() -> ErrorBody {
+    ErrorBody::new(
+        ErrorCode::SessionLost,
+        "The browser session was lost (the browser exited or crashed). Nothing was sent. Start a new one with `session open`.",
+    )
+    .phase("validate")
+}
+
+fn cleanup_warning(c: &Cleanup) -> Warning {
+    Warning::new("cleanup_incomplete", "Some browser processes or temporary files could not be removed.")
+        .detail(json!({"remaining": c.remaining, "dataRemoved": c.data_removed}))
+}
+
+/// Run a batch or a single page operation on a live session and shape the result.
+async fn run_on(live: &Live, req: &Request, deadline: Instant, cancel: &mut watch::Receiver<bool>, started: Instant) -> Outcome {
+    let before = live.page.denials();
+    let mut o = match &req.op {
+        Op::Batch(b) => {
+            let r = exec::run_batch(&live.page, &b.steps, b.return_mode, deadline, cancel).await;
+            let mut o = Outcome::success(Some(req.id.clone()), r.effect, Some(r.data), 0);
+            o.ok = r.ok;
+            o.error = r.error;
+            o.warnings = r.warnings;
+            o.timings = Some(Timings { steps_ms: r.steps_ms, ..Default::default() });
+            o
+        }
+        Op::Page(kind) => {
+            let t = Instant::now();
+            let r = exec::run_step(&live.page, kind, req.budget(), deadline, cancel).await;
+            let mut o = match r {
+                Ok(ok) => {
+                    let mut o = Outcome::success(Some(req.id.clone()), ok.effect, ok.data, 0);
+                    o.target = ok.target;
+                    o.evidence = ok.evidence;
+                    o.warnings = ok.warnings;
+                    o
+                }
+                Err(f) => {
+                    let mut o = Outcome::failure(Some(req.id.clone()), f.error, 0);
+                    o.effect = f.effect;
+                    o
+                }
+            };
+            o.timings = Some(Timings { steps_ms: ms(t.elapsed()), ..Default::default() });
+            o
+        }
+        _ => unreachable!("only page operations run on a session"),
+    };
+    // Requests refused by origin policy during this request (subresources can be
+    // refused at any time, so this is read after the work, not during navigation).
+    let after = live.page.denials();
+    let new_origins: Vec<String> = after.origins.iter().filter(|o| !before.origins.contains(o)).cloned().collect();
+    if let Some(w) = exec::blocked_warning(after.count - before.count, &new_origins) {
+        o.warnings.push(w);
+    }
+    o.elapsed_ms = ms(started.elapsed());
+    o
+}
+
+fn session_info(slot: &Slot) -> Value {
+    match &slot.state {
+        SlotState::Empty => json!({"state": "none", "next": session_handle(slot.generation + 1)}),
+        SlotState::Ended { reason } => json!({"state": reason, "session": session_handle(slot.generation)}),
+        SlotState::Open(l) => json!({
+            "state": "open",
+            "session": session_handle(slot.generation),
+            "tab": TAB,
+            "operations": slot.seq,
+            "url": redact_url(&l.page.state.with(|s| s.url.clone())),
+            "browser": {"engine": l.engine.product, "status": l.engine.assessment.status},
+        }),
+    }
+}
+
+/// Browser facts for `describe` from the live session. No host paths.
+fn browser_live(l: &Live) -> Value {
+    json!({
+        "selected": l.engine.selected.id,
+        "channel": l.engine.selected.channel,
+        "checked": if l.engine.assessment.checks.is_empty() { "launch" } else { "capabilities" },
+        "compatibility": l.engine.assessment.to_value(),
+    })
+}
+
+/// Browser facts before any launch: the selection and its version-based verdict.
+fn browser_prelaunch(cfg: &RunConfig) -> Value {
+    let m = Manifest::embedded();
+    match compat::detect::select(&cfg.engine) {
+        Err(message) => json!({"status": "missing", "message": message}),
+        Ok(sel) => {
+            let line = compat::detect::version_of(&sel.path, std::time::Duration::from_secs(5));
+            let a = compat::classify(line.as_deref().unwrap_or(""), None, m);
+            json!({
+                "selected": sel.id,
+                "channel": sel.channel,
+                "checked": "version",
+                "compatibility": a.to_value(),
+            })
+        }
+    }
+}

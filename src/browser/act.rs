@@ -152,12 +152,10 @@ impl Session {
                 evidence = json!({"kind": "value", "matches": matches});
                 if !matches {
                     action_verified = false;
-                    warnings.push(Warning {
-                        code: "value_changed",
-                        message: "The field holds a different value than the text sent (the site may have reformatted or rejected it)."
-                            .into(),
-                        detail: None,
-                    });
+                    warnings.push(Warning::new(
+                        "value_changed",
+                        "The field holds a different value than the text sent (the site may have reformatted or rejected it).",
+                    ));
                 }
             }
         }
@@ -175,11 +173,10 @@ impl Session {
             ev["valueMatches"] = json!(action_verified);
         }
         if before {
-            warnings.push(Warning {
-                code: "expectation_already_met",
-                message: "The expected condition was already true before the action, so it does not show that the action worked.".into(),
-                detail: None,
-            });
+            warnings.push(Warning::new(
+                "expectation_already_met",
+                "The expected condition was already true before the action, so it does not show that the action worked.",
+            ));
         }
         Ok(ActResult { verified: !before && action_verified, evidence: ev, target: target_json, warnings })
     }

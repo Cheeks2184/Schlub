@@ -1,13 +1,17 @@
-//! Request parsing and validation for the S1 job surface.
+//! Request parsing and validation: the single wire contract for every adapter.
 //!
-//! Parsing is two-phase so that every object is closed and duplicate keys are
-//! rejected: each level is deserialized into a `#[derive(Deserialize)]` struct with
+//! The CLI (`run --json`), the persistent subprocess (`stdio`), MCP and the Rust
+//! client all hand the same request object to [`parse_request`]. Parsing is
+//! two-phase so that every object is closed and duplicate keys are rejected: each
+//! level is deserialized into a `#[derive(Deserialize)]` struct with
 //! `deny_unknown_fields` (serde's derive rejects duplicate fields), and nested
 //! payloads are kept as raw JSON until their discriminator is known.
 //!
 //! Inputs that name a capability from the planned interface (docs/interface.md) but
-//! not implemented in S1 fail with `unsupported`, never `invalid_request`, so a
-//! caller can tell "not yet" from "malformed".
+//! not implemented yet fail with `unsupported`, never `invalid_request`, so a caller
+//! can tell "not yet" from "malformed". The operation registry
+//! (`protocol::registry`) describes the same surface for discovery and schemas;
+//! tests keep the two in step.
 
 use std::time::Duration;
 
@@ -21,12 +25,82 @@ use crate::limits;
 /// Supported request major versions.
 pub const SUPPORTED_VERSIONS: &[u32] = &[1];
 
-/// A validated one-shot job: a straight-line batch on an implicit fresh session.
+/// One validated request.
 #[derive(Debug, Clone)]
-pub struct Job {
+pub struct Request {
+    pub v: u32,
     pub id: String,
-    /// Whole-job budget, including browser launch and every step.
-    pub timeout: Duration,
+    /// Explicit `timeoutMs`, if given. [`Request::budget`] applies the default.
+    pub timeout: Option<Duration>,
+    /// Optional session and tab handles. When given they must name the current
+    /// session and tab (checked by the controller); omitted means "the only one".
+    pub session: Option<String>,
+    pub tab: Option<String>,
+    pub op: Op,
+}
+
+/// The operation and its validated arguments.
+#[derive(Debug, Clone)]
+pub enum Op {
+    Describe(DescribeArgs),
+    Session(SessionKind),
+    Request(RequestQuery),
+    /// A straight-line batch of page steps.
+    Batch(BatchArgs),
+    /// One page operation (navigate, observe, act or wait) on the session.
+    Page(StepKind),
+}
+
+impl Request {
+    pub fn op_name(&self) -> &'static str {
+        match &self.op {
+            Op::Describe(_) => "describe",
+            Op::Session(_) => "session",
+            Op::Request(_) => "request",
+            Op::Batch(_) => "batch",
+            Op::Page(k) => k.op_name(),
+        }
+    }
+
+    /// Whether the operation needs the browser session.
+    pub fn needs_session(&self) -> bool {
+        matches!(self.op, Op::Batch(_) | Op::Page(_) | Op::Session(SessionKind::Open))
+    }
+
+    /// Whole-request budget: the explicit `timeoutMs`, or the operation default.
+    pub fn budget(&self) -> Duration {
+        self.timeout.unwrap_or(match &self.op {
+            Op::Batch(_) => limits::MAX_JOB_TIMEOUT,
+            Op::Page(k) => k.default_timeout(),
+            Op::Session(_) => limits::LAUNCH_BUDGET + limits::CLEANUP_GRACE,
+            Op::Describe(_) | Op::Request(_) => limits::DEFAULT_STEP_TIMEOUT,
+        })
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct DescribeArgs {
+    /// Return the focused schema of one operation.
+    pub op: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SessionKind {
+    Open,
+    Info,
+    Close,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RequestQuery {
+    Status(String),
+    Cancel(String),
+    /// The most recent requests of this client lifetime, newest first.
+    Recent(usize),
+}
+
+#[derive(Debug, Clone)]
+pub struct BatchArgs {
     pub return_mode: ReturnMode,
     pub steps: Vec<Step>,
 }
@@ -48,19 +122,11 @@ pub struct Step {
 
 impl Step {
     pub fn op_name(&self) -> &'static str {
-        match self.kind {
-            StepKind::Navigate(_) => "navigate",
-            StepKind::Observe(_) => "observe",
-            StepKind::Act(_) => "act",
-            StepKind::Wait(_) => "wait",
-        }
+        self.kind.op_name()
     }
 
     pub fn default_timeout(&self) -> Duration {
-        match self.kind {
-            StepKind::Navigate(_) => limits::DEFAULT_NAVIGATE_TIMEOUT,
-            _ => limits::DEFAULT_STEP_TIMEOUT,
-        }
+        self.kind.default_timeout()
     }
 }
 
@@ -70,6 +136,24 @@ pub enum StepKind {
     Observe(ObserveArgs),
     Act(ActArgs),
     Wait(WaitArgs),
+}
+
+impl StepKind {
+    pub fn op_name(&self) -> &'static str {
+        match self {
+            StepKind::Navigate(_) => "navigate",
+            StepKind::Observe(_) => "observe",
+            StepKind::Act(_) => "act",
+            StepKind::Wait(_) => "wait",
+        }
+    }
+
+    pub fn default_timeout(&self) -> Duration {
+        match self {
+            StepKind::Navigate(_) => limits::DEFAULT_NAVIGATE_TIMEOUT,
+            _ => limits::DEFAULT_STEP_TIMEOUT,
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -188,13 +272,44 @@ struct WireEnvelope<'a> {
     #[serde(default)]
     timeout_ms: Option<u64>,
     #[serde(default)]
-    session: Option<IgnoredAny>,
+    session: Option<String>,
     #[serde(default)]
-    tab: Option<IgnoredAny>,
+    tab: Option<String>,
     #[serde(default)]
     if_revision: Option<IgnoredAny>,
     #[serde(borrow)]
     args: &'a RawValue,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WireDescribe {
+    #[serde(default)]
+    op: Option<String>,
+    #[serde(default)]
+    group: Option<IgnoredAny>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct WireSession {
+    kind: String,
+    #[serde(default)]
+    profile: Option<IgnoredAny>,
+    #[serde(default)]
+    viewport: Option<IgnoredAny>,
+    #[serde(default)]
+    ttl_ms: Option<IgnoredAny>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct WireRequestQuery {
+    kind: String,
+    #[serde(default)]
+    request_id: Option<String>,
+    #[serde(default)]
+    limit: Option<u64>,
 }
 
 #[derive(Deserialize)]
@@ -303,11 +418,8 @@ struct WireWait {
     stable_ms: Option<IgnoredAny>,
 }
 
-/// Operations from the planned registry that S1 does not offer as a one-shot job.
-const PLANNED_OPS: &[&str] = &[
-    "describe", "session", "tab", "navigate", "observe", "act", "wait", "extract", "events", "dialog", "file", "capture", "inspect",
-    "record", "artifact", "human", "request",
-];
+/// Operations from the planned registry that are not available yet.
+pub const PLANNED_OPS: &[&str] = &["tab", "extract", "events", "dialog", "file", "capture", "inspect", "record", "artifact", "human"];
 const PLANNED_STEP_OPS: &[&str] = &["extract"];
 const PLANNED_NAV_KINDS: &[&str] = &["back", "forward", "reload", "stop"];
 const PLANNED_VIEWS: &[&str] = &["structure", "delta"];
@@ -333,7 +445,7 @@ pub fn normalize_ws(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-fn valid_id(id: &str) -> bool {
+pub fn valid_id(id: &str) -> bool {
     (1..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
 }
 
@@ -351,8 +463,13 @@ fn serde_message(e: &serde_json::Error) -> String {
     format!("The request is not valid JSON for this operation: {e}")
 }
 
-/// Parse and validate a complete job document.
-pub fn parse_job(input: &[u8]) -> Result<Job, RequestError> {
+/// Session and tab handles look like `s1` and `t1`.
+fn valid_handle(h: &str, prefix: char) -> bool {
+    h.len() >= 2 && h.len() <= 21 && h.starts_with(prefix) && h[1..].bytes().all(|b| b.is_ascii_digit())
+}
+
+/// Parse and validate one request document.
+pub fn parse_request(input: &[u8]) -> Result<Request, RequestError> {
     if input.len() > limits::MAX_REQUEST_BYTES {
         return Err(RequestError {
             code: ErrorCode::BudgetExceeded,
@@ -380,42 +497,111 @@ pub fn parse_job(input: &[u8]) -> Result<Job, RequestError> {
             env.v, SUPPORTED_VERSIONS
         ))));
     }
-    if env.session.is_some() || env.tab.is_some() || env.if_revision.is_some() {
-        return Err(tag(RequestError::unsupported(
-            "One-shot jobs run on a fresh implicit session; `session`, `tab` and `ifRevision` are not available yet.",
-        )));
+    if env.if_revision.is_some() {
+        return Err(tag(RequestError::unsupported("`ifRevision` is not available yet.")));
     }
-    if env.op != "batch" {
-        return Err(tag(if PLANNED_OPS.contains(&env.op.as_str()) {
-            RequestError::unsupported(format!("`{}` is not available as a one-shot job yet. Use `batch`.", env.op))
-        } else {
-            RequestError::invalid(format!("Unknown operation `{}`.", env.op))
-        }));
+    if env.session.as_deref().is_some_and(|h| !valid_handle(h, 's')) {
+        return Err(tag(RequestError::invalid("`session` must be a session handle such as \"s1\".")));
+    }
+    if env.tab.as_deref().is_some_and(|h| !valid_handle(h, 't')) {
+        return Err(tag(RequestError::invalid("`tab` must be a tab handle such as \"t1\".")));
     }
     let timeout = match env.timeout_ms {
-        None => limits::MAX_JOB_TIMEOUT,
-        Some(ms) if (1..=limits::MAX_JOB_TIMEOUT.as_millis() as u64).contains(&ms) => Duration::from_millis(ms),
+        None => None,
+        Some(ms) if (1..=limits::MAX_JOB_TIMEOUT.as_millis() as u64).contains(&ms) => Some(Duration::from_millis(ms)),
         Some(_) => {
             return Err(tag(RequestError::invalid(format!("`timeoutMs` must be between 1 and {}.", limits::MAX_JOB_TIMEOUT.as_millis()))));
         }
     };
-    let batch: WireBatch<'_> = serde_json::from_str(env.args.get()).map_err(|e| tag(RequestError::invalid(serde_message(&e))))?;
+    let op = parse_op(&env.op, env.args, timeout).map_err(tag)?;
+    if matches!(op, Op::Describe(_) | Op::Request(_)) && (env.session.is_some() || env.tab.is_some()) {
+        return Err(tag(RequestError::invalid(format!("`{}` does not take `session` or `tab`.", env.op))));
+    }
+    if matches!(op, Op::Session(_)) && env.tab.is_some() {
+        return Err(tag(RequestError::invalid("`session` does not take `tab`.")));
+    }
+    Ok(Request { v: env.v, id: env.id, timeout, session: env.session, tab: env.tab, op })
+}
+
+fn parse_op(op: &str, args: &RawValue, timeout: Option<Duration>) -> Result<Op, RequestError> {
+    Ok(match op {
+        "batch" => Op::Batch(parse_batch(parse_args(args)?, timeout.unwrap_or(limits::MAX_JOB_TIMEOUT))?),
+        "navigate" => Op::Page(StepKind::Navigate(parse_navigate(parse_args(args)?)?)),
+        "observe" => Op::Page(StepKind::Observe(parse_observe(parse_args(args)?)?)),
+        "act" => Op::Page(StepKind::Act(parse_act(parse_args(args)?)?)),
+        "wait" => Op::Page(StepKind::Wait(parse_wait(parse_args(args)?)?)),
+        "describe" => {
+            let w: WireDescribe = parse_args(args)?;
+            if w.group.is_some() {
+                return Err(RequestError::unsupported("Operation groups are not available yet; every operation is listed."));
+            }
+            if let Some(name) = &w.op
+                && (name.is_empty() || name.len() > 32)
+            {
+                return Err(RequestError::invalid("`op` must name an operation."));
+            }
+            Op::Describe(DescribeArgs { op: w.op })
+        }
+        "session" => {
+            let w: WireSession = parse_args(args)?;
+            if w.profile.is_some() || w.viewport.is_some() || w.ttl_ms.is_some() {
+                return Err(RequestError::unsupported("Named profiles, viewports and session lifetimes are not available yet."));
+            }
+            Op::Session(match w.kind.as_str() {
+                "open" => SessionKind::Open,
+                "info" => SessionKind::Info,
+                "close" => SessionKind::Close,
+                "list" => return Err(RequestError::unsupported("There is one session per client; use `info`.")),
+                k => return Err(RequestError::invalid(format!("Unknown session kind `{k}`."))),
+            })
+        }
+        "request" => {
+            let w: WireRequestQuery = parse_args(args)?;
+            let rid = |w: &WireRequestQuery| -> Result<String, RequestError> {
+                if w.limit.is_some() {
+                    return Err(RequestError::invalid("`limit` applies only to `recent`."));
+                }
+                match &w.request_id {
+                    Some(r) if valid_id(r) => Ok(r.clone()),
+                    Some(_) => Err(RequestError::invalid("`requestId` must be a request ID.")),
+                    None => Err(RequestError::invalid(format!("`{}` needs `requestId`.", w.kind))),
+                }
+            };
+            Op::Request(match w.kind.as_str() {
+                "status" => RequestQuery::Status(rid(&w)?),
+                "cancel" => RequestQuery::Cancel(rid(&w)?),
+                "recent" => {
+                    if w.request_id.is_some() {
+                        return Err(RequestError::invalid("`recent` does not take `requestId`."));
+                    }
+                    RequestQuery::Recent(bounded(w.limit, limits::DEFAULT_RECENT, 1, limits::MAX_RECENT, "limit")?)
+                }
+                k => return Err(RequestError::invalid(format!("Unknown request kind `{k}`."))),
+            })
+        }
+        other if PLANNED_OPS.contains(&other) => {
+            return Err(RequestError::unsupported(format!("`{other}` is not available yet.")));
+        }
+        other => return Err(RequestError::invalid(format!("Unknown operation `{other}`."))),
+    })
+}
+
+fn parse_batch(batch: WireBatch<'_>, budget: Duration) -> Result<BatchArgs, RequestError> {
     let return_mode = match batch.return_mode.as_deref() {
         None | Some("last") => ReturnMode::Last,
         Some("summary") => ReturnMode::Summary,
         Some(other) => {
-            return Err(tag(RequestError::invalid(format!("`return` must be \"last\" or \"summary\", not {other:?}."))));
+            return Err(RequestError::invalid(format!("`return` must be \"last\" or \"summary\", not {other:?}.")));
         }
     };
     if batch.steps.is_empty() || batch.steps.len() > limits::MAX_BATCH_STEPS {
-        return Err(tag(RequestError::invalid(format!("A batch needs between 1 and {} steps.", limits::MAX_BATCH_STEPS))));
+        return Err(RequestError::invalid(format!("A batch needs between 1 and {} steps.", limits::MAX_BATCH_STEPS)));
     }
     let mut steps = Vec::with_capacity(batch.steps.len());
     for (i, ws) in batch.steps.iter().enumerate() {
-        let step = parse_step(ws, timeout).map_err(|e| tag(e.at_step(i)))?;
-        steps.push(step);
+        steps.push(parse_step(ws, budget).map_err(|e| e.at_step(i))?);
     }
-    Ok(Job { id: env.id, timeout, return_mode, steps })
+    Ok(BatchArgs { return_mode, steps })
 }
 
 fn parse_args<'a, T: Deserialize<'a>>(raw: &'a RawValue) -> Result<T, RequestError> {
@@ -603,7 +789,7 @@ mod tests {
     const NAV: &str = r#"{"op":"navigate","args":{"kind":"go","url":"http://127.0.0.1:8400/form"}}"#;
 
     fn err(input: &str) -> RequestError {
-        parse_job(input.as_bytes()).expect_err("should fail")
+        parse_request(input.as_bytes()).expect_err("should fail")
     }
 
     #[test]
@@ -620,8 +806,10 @@ mod tests {
             ]
           }
         }"#;
-        let j = parse_job(input.as_bytes()).expect("valid");
-        assert_eq!(j.id, "fixture1");
+        let r = parse_request(input.as_bytes()).expect("valid");
+        assert_eq!(r.id, "fixture1");
+        assert_eq!(r.budget(), limits::MAX_JOB_TIMEOUT);
+        let Op::Batch(j) = &r.op else { panic!() };
         assert_eq!(j.steps.len(), 4);
         assert_eq!(j.return_mode, ReturnMode::Last);
         let StepKind::Act(a) = &j.steps[2].kind else { panic!() };
@@ -649,6 +837,9 @@ mod tests {
     fn distinguishes_unsupported_from_invalid() {
         assert_eq!(err(r#"{"v":2,"id":"a","op":"batch","args":{}}"#).code, ErrorCode::Unsupported);
         assert_eq!(err(r#"{"v":1,"id":"a","op":"capture","args":{}}"#).code, ErrorCode::Unsupported);
+        assert_eq!(err(r#"{"v":1,"id":"a","op":"session","args":{"kind":"open","profile":"work"}}"#).code, ErrorCode::Unsupported);
+        assert_eq!(err(r#"{"v":1,"id":"a","op":"describe","args":{"group":"files"}}"#).code, ErrorCode::Unsupported);
+        assert_eq!(err(r#"{"v":1,"id":"a","op":"batch","ifRevision":"r1","args":{"steps":[]}}"#).code, ErrorCode::Unsupported);
         assert_eq!(err(r#"{"v":1,"id":"a","op":"explode","args":{}}"#).code, ErrorCode::InvalidRequest);
         assert_eq!(err(&job(r#"{"op":"observe","args":{"view":"delta"}}"#)).code, ErrorCode::Unsupported);
         assert_eq!(err(&job(r#"{"op":"act","args":{"kind":"drag","target":{"ref":"e1"}}}"#)).code, ErrorCode::Unsupported);
@@ -688,7 +879,7 @@ mod tests {
         assert_eq!(err(&job(&many)).code, ErrorCode::InvalidRequest);
         assert_eq!(err(&job("")).code, ErrorCode::InvalidRequest);
         let big = vec![b' '; limits::MAX_REQUEST_BYTES + 1];
-        assert_eq!(parse_job(&big).unwrap_err().code, ErrorCode::BudgetExceeded);
+        assert_eq!(parse_request(&big).unwrap_err().code, ErrorCode::BudgetExceeded);
         let e = err(&job(r#"{"op":"observe","args":{"view":"text","maxBytes":99999999}}"#));
         assert_eq!(e.code, ErrorCode::InvalidRequest);
         let e = err(
@@ -700,7 +891,8 @@ mod tests {
     #[test]
     fn normalizes_names() {
         assert_eq!(normalize_ws("  Save \n draft\t"), "Save draft");
-        let j = parse_job(job(r#"{"op":"act","args":{"kind":"fill","target":{"label":"  City "},"text":"x"}}"#).as_bytes()).unwrap();
+        let r = parse_request(job(r#"{"op":"act","args":{"kind":"fill","target":{"label":"  City "},"text":"x"}}"#).as_bytes()).unwrap();
+        let Op::Batch(j) = &r.op else { panic!() };
         let StepKind::Act(a) = &j.steps[0].kind else { panic!() };
         assert_eq!(a.target, Selector::Label("City".into()));
     }
@@ -710,5 +902,38 @@ mod tests {
         assert_eq!(err("{").code, ErrorCode::InvalidRequest);
         assert_eq!(err("[]").code, ErrorCode::InvalidRequest);
         assert_eq!(err("\u{0}").code, ErrorCode::InvalidRequest);
+    }
+
+    #[test]
+    fn parses_single_operations_and_controls() {
+        let r = parse_request(br#"{"v":1,"id":"n1","op":"navigate","session":"s1","tab":"t1","args":{"kind":"go","url":"http://a/"}}"#)
+            .unwrap();
+        assert!(matches!(r.op, Op::Page(StepKind::Navigate(_))));
+        assert_eq!(r.budget(), limits::DEFAULT_NAVIGATE_TIMEOUT);
+        assert!(r.needs_session());
+        let r = parse_request(br#"{"v":1,"id":"o1","op":"observe","timeoutMs":500,"args":{"view":"semantic"}}"#).unwrap();
+        assert_eq!(r.budget(), Duration::from_millis(500));
+        let r = parse_request(br#"{"v":1,"id":"d1","op":"describe","args":{"op":"act"}}"#).unwrap();
+        assert!(matches!(&r.op, Op::Describe(d) if d.op.as_deref() == Some("act")));
+        assert!(!r.needs_session());
+        let r = parse_request(br#"{"v":1,"id":"q1","op":"request","args":{"kind":"cancel","requestId":"save.3"}}"#).unwrap();
+        assert!(matches!(&r.op, Op::Request(RequestQuery::Cancel(id)) if id == "save.3"));
+        let r = parse_request(br#"{"v":1,"id":"q2","op":"request","args":{"kind":"recent"}}"#).unwrap();
+        assert!(matches!(&r.op, Op::Request(RequestQuery::Recent(n)) if *n == limits::DEFAULT_RECENT));
+        let r = parse_request(br#"{"v":1,"id":"s","op":"session","session":"s2","args":{"kind":"close"}}"#).unwrap();
+        assert!(matches!(r.op, Op::Session(SessionKind::Close)));
+    }
+
+    #[test]
+    fn validates_handles_and_control_arguments() {
+        assert_eq!(err(r#"{"v":1,"id":"a","op":"observe","session":"x","args":{"view":"text"}}"#).code, ErrorCode::InvalidRequest);
+        assert_eq!(err(r#"{"v":1,"id":"a","op":"observe","tab":"s1","args":{"view":"text"}}"#).code, ErrorCode::InvalidRequest);
+        assert_eq!(err(r#"{"v":1,"id":"a","op":"describe","session":"s1","args":{}}"#).code, ErrorCode::InvalidRequest);
+        assert_eq!(err(r#"{"v":1,"id":"a","op":"session","tab":"t1","args":{"kind":"info"}}"#).code, ErrorCode::InvalidRequest);
+        assert_eq!(err(r#"{"v":1,"id":"a","op":"request","args":{"kind":"status"}}"#).code, ErrorCode::InvalidRequest);
+        assert_eq!(err(r#"{"v":1,"id":"a","op":"request","args":{"kind":"status","requestId":"bad id"}}"#).code, ErrorCode::InvalidRequest);
+        assert_eq!(err(r#"{"v":1,"id":"a","op":"request","args":{"kind":"recent","limit":99}}"#).code, ErrorCode::InvalidRequest);
+        assert_eq!(err(r#"{"v":1,"id":"a","op":"session","args":{"kind":"list"}}"#).code, ErrorCode::Unsupported);
+        assert_eq!(err(r#"{"v":1,"id":"a","op":"describe"}"#).code, ErrorCode::InvalidRequest);
     }
 }

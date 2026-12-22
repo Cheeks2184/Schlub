@@ -1,0 +1,317 @@
+//! Async Rust client over the persistent subprocess protocol (`schlub stdio`).
+//!
+//! ```no_run
+//! # async fn demo() -> Result<(), schlub::client::ClientError> {
+//! use schlub::client::{Call, Client, Target};
+//! let client = Client::builder("/usr/local/bin/schlub").allow_origin("http://127.0.0.1:8400").spawn().await?;
+//! client.call(Call::navigate("http://127.0.0.1:8400/form")).await?;
+//! client.call(Call::fill(Target::label("City"), "Leeds")).await?;
+//! let saved = client
+//!     .call(Call::click(Target::role("button", "Save")).expect_visible(Target::role("heading", "Saved")))
+//!     .await?;
+//! assert!(saved.ok);
+//! client.close().await?;
+//! # Ok(()) }
+//! ```
+//!
+//! The client runs the controller as a child process rather than in-process: the
+//! controller supervises browser process trees (child subreaper, signal handling),
+//! which must not leak into the caller's process. One client is one lifetime with
+//! one disposable browser session and one request ledger.
+//!
+//! Semantics. [`Client::call`] returns the typed [`Outcome`] for every request
+//! the controller answered, including failed operations. `Err` means the
+//! transport failed; after a request was written that is **indeterminate** (it may
+//! have run). Dropping a `call` future before it completes asks the controller to
+//! cancel that request; cancellation cannot undo effects already dispatched. The
+//! request's receipt stays available through [`Call::status`].
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::process::Stdio;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use serde_json::{Value, json};
+use tokio::io::AsyncWriteExt;
+use tokio::process::{Child, Command};
+use tokio::sync::{mpsc, oneshot};
+
+use crate::adapter::{Frame, LineReader, RpcId};
+use crate::limits;
+pub use crate::protocol::outcome::{Effect, ErrorCode, Outcome};
+
+/// Transport failures. Operation failures are `Ok(Outcome { ok: false, .. })`.
+#[derive(Debug)]
+pub enum ClientError {
+    /// The controller could not be started.
+    Spawn(std::io::Error),
+    /// The connection is closed (controller exited or was closed). If a request
+    /// was in flight its effect is unknown.
+    Closed,
+    /// The controller answered with a protocol error (a client bug).
+    Protocol(Value),
+}
+
+impl std::fmt::Display for ClientError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ClientError::Spawn(e) => write!(f, "could not start schlub: {e}"),
+            ClientError::Closed => write!(f, "the schlub connection is closed; any in-flight request has an unknown effect"),
+            ClientError::Protocol(v) => write!(f, "protocol error from schlub: {v}"),
+        }
+    }
+}
+
+impl std::error::Error for ClientError {}
+
+/// A strict target. Exactly one form, as in the wire contract.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Target(Value);
+
+impl Target {
+    pub fn label(label: &str) -> Target {
+        Target(json!({"label": label}))
+    }
+    pub fn role(role: &str, name: &str) -> Target {
+        Target(json!({"role": role, "name": name}))
+    }
+    pub fn role_any(role: &str) -> Target {
+        Target(json!({"role": role}))
+    }
+    pub fn reference(r: &str) -> Target {
+        Target(json!({"ref": r}))
+    }
+    pub fn to_value(&self) -> Value {
+        self.0.clone()
+    }
+}
+
+/// One request. Build with the constructors, adjust with the `with_*` methods.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Call {
+    /// Operation ID. Generated when `None`.
+    pub id: Option<String>,
+    pub op: String,
+    pub args: Value,
+    pub timeout_ms: Option<u64>,
+}
+
+impl Call {
+    pub fn new(op: &str, args: Value) -> Call {
+        Call { id: None, op: op.to_string(), args, timeout_ms: None }
+    }
+    pub fn navigate(url: &str) -> Call {
+        Call::new("navigate", json!({"kind": "go", "url": url}))
+    }
+    pub fn observe_semantic() -> Call {
+        Call::new("observe", json!({"view": "semantic"}))
+    }
+    pub fn observe_text(max_bytes: usize) -> Call {
+        Call::new("observe", json!({"view": "text", "maxBytes": max_bytes}))
+    }
+    pub fn click(target: Target) -> Call {
+        Call::new("act", json!({"kind": "click", "target": target.0}))
+    }
+    pub fn fill(target: Target, text: &str) -> Call {
+        Call::new("act", json!({"kind": "fill", "target": target.0, "text": text}))
+    }
+    pub fn wait_visible(target: Target) -> Call {
+        Call::new("wait", json!({"until": {"kind": "visible", "target": target.0}}))
+    }
+    /// A batch of `(op, args)` steps.
+    pub fn batch(steps: Vec<(&str, Value)>) -> Call {
+        let steps: Vec<Value> = steps.into_iter().map(|(op, args)| json!({"op": op, "args": args})).collect();
+        Call::new("batch", json!({"steps": steps}))
+    }
+    pub fn describe() -> Call {
+        Call::new("describe", json!({}))
+    }
+    pub fn session(kind: &str) -> Call {
+        Call::new("session", json!({"kind": kind}))
+    }
+    pub fn status(request_id: &str) -> Call {
+        Call::new("request", json!({"kind": "status", "requestId": request_id}))
+    }
+    pub fn recent(limit: usize) -> Call {
+        Call::new("request", json!({"kind": "recent", "limit": limit}))
+    }
+    /// For `act`: require this element to become visible as evidence.
+    pub fn expect_visible(mut self, target: Target) -> Call {
+        self.args["expect"] = json!({"kind": "visible", "target": target.0});
+        self
+    }
+    pub fn with_id(mut self, id: &str) -> Call {
+        self.id = Some(id.to_string());
+        self
+    }
+    pub fn with_timeout(mut self, d: Duration) -> Call {
+        self.timeout_ms = Some(d.as_millis() as u64);
+        self
+    }
+}
+
+/// Configuration for [`Client::spawn`].
+#[derive(Debug, Clone)]
+pub struct ClientBuilder {
+    exe: PathBuf,
+    allow: Vec<String>,
+    engine: Option<String>,
+}
+
+impl ClientBuilder {
+    /// Grant an exact origin (operator decision; requests cannot widen it).
+    pub fn allow_origin(mut self, origin: &str) -> Self {
+        self.allow.push(origin.to_string());
+        self
+    }
+    /// Select a browser: an installation ID (`chrome`, `chrome-beta`, …) or a path.
+    pub fn engine(mut self, engine: &str) -> Self {
+        self.engine = Some(engine.to_string());
+        self
+    }
+    pub async fn spawn(self) -> Result<Client, ClientError> {
+        Client::spawn(self).await
+    }
+}
+
+type Pending = Arc<Mutex<HashMap<u64, oneshot::Sender<Result<Outcome, ClientError>>>>>;
+
+#[derive(Debug)]
+struct Inner {
+    tx: mpsc::Sender<Vec<u8>>,
+    pending: Pending,
+    next_rpc: AtomicU64,
+    next_op: AtomicU64,
+    child: tokio::sync::Mutex<Option<Child>>,
+}
+
+/// A connection to one `schlub stdio` lifetime. Cheap to clone.
+#[derive(Debug, Clone)]
+pub struct Client {
+    inner: Arc<Inner>,
+}
+
+/// Sends `request cancel` for an operation if its call future is dropped early.
+struct CancelOnDrop {
+    inner: Arc<Inner>,
+    rpc: u64,
+    op_id: String,
+    armed: bool,
+}
+
+impl Drop for CancelOnDrop {
+    fn drop(&mut self) {
+        if !self.armed {
+            return;
+        }
+        self.inner.pending.lock().expect("pending poisoned").remove(&self.rpc);
+        let rpc = self.inner.next_rpc.fetch_add(1, Ordering::Relaxed);
+        let msg = json!({"jsonrpc": "2.0", "id": rpc, "method": "schlub.call",
+            "params": {"v": 1, "id": format!("{}.cancel", self.op_id), "op": "request", "args": {"kind": "cancel", "requestId": self.op_id}}});
+        // Best effort and non-blocking: the reply is discarded by the reader.
+        let _ = self.inner.tx.try_send(serde_json::to_vec(&msg).expect("serializes"));
+    }
+}
+
+impl Client {
+    pub fn builder(exe: impl Into<PathBuf>) -> ClientBuilder {
+        ClientBuilder { exe: exe.into(), allow: Vec::new(), engine: None }
+    }
+
+    async fn spawn(b: ClientBuilder) -> Result<Client, ClientError> {
+        let mut cmd = Command::new(&b.exe);
+        cmd.arg("stdio");
+        for o in &b.allow {
+            cmd.arg("--allow-origin").arg(o);
+        }
+        if let Some(e) = &b.engine {
+            cmd.arg("--engine").arg(e);
+        }
+        cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit()).kill_on_drop(true);
+        let mut child = cmd.spawn().map_err(ClientError::Spawn)?;
+        let mut stdin = child.stdin.take().expect("piped stdin");
+        let stdout = child.stdout.take().expect("piped stdout");
+        let (tx, mut rx) = mpsc::channel::<Vec<u8>>(64);
+        let pending: Pending = Arc::default();
+
+        // Writer: one line per message; closing the channel closes stdin, which
+        // ends the controller's lifetime.
+        tokio::spawn(async move {
+            while let Some(mut line) = rx.recv().await {
+                line.push(b'\n');
+                if stdin.write_all(&line).await.is_err() || stdin.flush().await.is_err() {
+                    break;
+                }
+            }
+        });
+        // Reader: route responses by JSON-RPC id; fail everything on EOF.
+        let p = pending.clone();
+        tokio::spawn(async move {
+            let mut reader = LineReader::new(stdout, limits::MAX_RESULT_BYTES * 2);
+            while let Ok(Some(frame)) = reader.next().await {
+                let Frame::Line(line) = frame else { continue };
+                let Ok(msg) = serde_json::from_slice::<Value>(&line) else { continue };
+                let Some(RpcId::Num(id)) = msg.get("id").and_then(|i| serde_json::from_value::<RpcId>(i.clone()).ok()) else { continue };
+                let Some(tx) = p.lock().expect("pending poisoned").remove(&(id as u64)) else { continue };
+                let reply = match (msg.get("result"), msg.get("error")) {
+                    (Some(r), _) => serde_json::from_value::<Outcome>(r.clone()).map_err(|_| ClientError::Protocol(r.clone())),
+                    (_, Some(e)) => Err(ClientError::Protocol(e.clone())),
+                    _ => Err(ClientError::Protocol(msg.clone())),
+                };
+                let _ = tx.send(reply);
+            }
+            for (_, tx) in p.lock().expect("pending poisoned").drain() {
+                let _ = tx.send(Err(ClientError::Closed));
+            }
+        });
+        Ok(Client {
+            inner: Arc::new(Inner {
+                tx,
+                pending,
+                next_rpc: AtomicU64::new(1),
+                next_op: AtomicU64::new(1),
+                child: tokio::sync::Mutex::new(Some(child)),
+            }),
+        })
+    }
+
+    /// Send one request and wait for its result. See the module docs for
+    /// cancellation and transport-error semantics.
+    pub async fn call(&self, call: Call) -> Result<Outcome, ClientError> {
+        let op_id = call.id.clone().unwrap_or_else(|| format!("rs-{}", self.inner.next_op.fetch_add(1, Ordering::Relaxed)));
+        let mut req = json!({"v": 1, "id": op_id, "op": call.op, "args": call.args});
+        if let Some(t) = call.timeout_ms {
+            req["timeoutMs"] = json!(t);
+        }
+        let rpc = self.inner.next_rpc.fetch_add(1, Ordering::Relaxed);
+        let msg = json!({"jsonrpc": "2.0", "id": rpc, "method": "schlub.call", "params": req});
+        let (tx, rx) = oneshot::channel();
+        self.inner.pending.lock().expect("pending poisoned").insert(rpc, tx);
+        let mut guard = CancelOnDrop { inner: self.inner.clone(), rpc, op_id, armed: false };
+        if self.inner.tx.send(serde_json::to_vec(&msg).expect("serializes")).await.is_err() {
+            self.inner.pending.lock().expect("pending poisoned").remove(&rpc);
+            return Err(ClientError::Closed);
+        }
+        guard.armed = true;
+        let r = rx.await.unwrap_or(Err(ClientError::Closed));
+        guard.armed = false;
+        r
+    }
+
+    /// End the lifetime: close stdin, let the controller close the browser, and
+    /// wait (bounded) for it to exit.
+    pub async fn close(self) -> Result<(), ClientError> {
+        let Some(mut child) = self.inner.child.lock().await.take() else { return Ok(()) };
+        // Dropping our sender ends the writer task, which closes stdin. Other
+        // clones of this client lose their connection.
+        drop(self);
+        let grace = limits::CLEANUP_GRACE + Duration::from_secs(2);
+        if tokio::time::timeout(grace, child.wait()).await.is_err() {
+            let _ = child.start_kill();
+            let _ = child.wait().await;
+        }
+        Ok(())
+    }
+}

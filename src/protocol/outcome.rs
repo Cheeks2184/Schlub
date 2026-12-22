@@ -9,11 +9,22 @@
 //! * `unknown`    – something was sent and the outcome cannot be known (lost
 //!   browser, deadline or cancellation after dispatch). Never retry blindly.
 
-use serde::Serialize;
+//!
+//! The same types serialize results on the server side and deserialize them in
+//! the Rust client. Deserialization is deliberately tolerant in one direction only:
+//! an effect this build does not recognize is read as `unknown` (the safe reading),
+//! and an unrecognized error code as `unrecognized`, so an older client never
+//! mistakes a newer server's result for a clean one.
+
+use std::borrow::Cow;
+
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
+/// Shared text that is usually static on the server and owned in the client.
+pub type Text = Cow<'static, str>;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Effect {
     None,
     Dispatched,
@@ -22,31 +33,96 @@ pub enum Effect {
     Unknown,
 }
 
-/// Closed error taxonomy (docs/interface.md, plus the S1 additions
-/// `not_actionable` and `navigation_failed`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ErrorCode {
-    InvalidRequest,
-    Unsupported,
-    BudgetExceeded,
-    StaleRef,
-    Ambiguous,
-    NotFound,
-    Occluded,
-    NotActionable,
-    Deadline,
-    Cancelled,
-    DialogPending,
-    HumanRequired,
-    Denied,
-    NavigationFailed,
-    SessionLost,
-    OutcomeUnknown,
-    EngineMissing,
-    SandboxUnavailable,
-    EngineIncompatible,
-    Internal,
+impl Effect {
+    pub const ALL: &[Effect] = &[Effect::None, Effect::Dispatched, Effect::Verified, Effect::Partial, Effect::Unknown];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Effect::None => "none",
+            Effect::Dispatched => "dispatched",
+            Effect::Verified => "verified",
+            Effect::Partial => "partial",
+            Effect::Unknown => "unknown",
+        }
+    }
+}
+
+impl Serialize for Effect {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for Effect {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let s = Cow::<str>::deserialize(d)?;
+        // An effect from a newer server that this client does not know is treated
+        // as unknown: never assume nothing happened.
+        Ok(Effect::ALL.iter().copied().find(|e| e.as_str() == s).unwrap_or(Effect::Unknown))
+    }
+}
+
+macro_rules! error_codes {
+    ($($variant:ident => $name:literal),* $(,)?) => {
+        /// Closed error taxonomy (docs/interface.md, plus the S1 additions
+        /// `not_actionable` and `navigation_failed`).
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        pub enum ErrorCode {
+            $($variant,)*
+            /// Client side only: a code this build does not know.
+            Unrecognized,
+        }
+
+        impl ErrorCode {
+            /// Every code this build can produce, in documentation order.
+            pub const ALL: &[ErrorCode] = &[$(ErrorCode::$variant,)*];
+
+            pub fn as_str(self) -> &'static str {
+                match self {
+                    $(ErrorCode::$variant => $name,)*
+                    ErrorCode::Unrecognized => "unrecognized",
+                }
+            }
+        }
+    };
+}
+
+error_codes! {
+    InvalidRequest => "invalid_request",
+    Unsupported => "unsupported",
+    BudgetExceeded => "budget_exceeded",
+    IdConflict => "id_conflict",
+    StaleRef => "stale_ref",
+    Ambiguous => "ambiguous",
+    NotFound => "not_found",
+    Occluded => "occluded",
+    NotActionable => "not_actionable",
+    Deadline => "deadline",
+    Busy => "busy",
+    Cancelled => "cancelled",
+    DialogPending => "dialog_pending",
+    HumanRequired => "human_required",
+    Denied => "denied",
+    NavigationFailed => "navigation_failed",
+    SessionLost => "session_lost",
+    OutcomeUnknown => "outcome_unknown",
+    EngineMissing => "engine_missing",
+    SandboxUnavailable => "sandbox_unavailable",
+    EngineIncompatible => "engine_incompatible",
+    Internal => "internal",
+}
+
+impl Serialize for ErrorCode {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for ErrorCode {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let s = Cow::<str>::deserialize(d)?;
+        Ok(ErrorCode::ALL.iter().copied().find(|c| c.as_str() == s).unwrap_or(ErrorCode::Unrecognized))
+    }
 }
 
 impl ErrorCode {
@@ -55,13 +131,15 @@ impl ErrorCode {
         match self {
             ErrorCode::InvalidRequest | ErrorCode::Unsupported => "read_schema",
             ErrorCode::BudgetExceeded => "narrow_request",
+            ErrorCode::IdConflict => "inspect_receipt",
+            ErrorCode::Busy => "check_state",
             ErrorCode::StaleRef | ErrorCode::Ambiguous | ErrorCode::NotFound | ErrorCode::Occluded | ErrorCode::NotActionable => "observe",
             ErrorCode::Deadline | ErrorCode::Cancelled => "check_state",
             ErrorCode::DialogPending | ErrorCode::HumanRequired | ErrorCode::Denied => "stop",
             ErrorCode::NavigationFailed => "check_site",
             ErrorCode::SessionLost | ErrorCode::OutcomeUnknown => "inspect_receipt",
             ErrorCode::EngineMissing | ErrorCode::SandboxUnavailable | ErrorCode::EngineIncompatible => "fix_environment",
-            ErrorCode::Internal => "report",
+            ErrorCode::Internal | ErrorCode::Unrecognized => "report",
         }
     }
 
@@ -72,21 +150,24 @@ impl ErrorCode {
     }
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ErrorBody {
     pub code: ErrorCode,
-    /// Where it failed: validate, launch, navigate, resolve, actionability, dispatch, verify, observe, close.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub phase: Option<&'static str>,
+    /// Where it failed: validate, queue, launch, navigate, resolve, actionability, dispatch, verify, observe, close.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phase: Option<Text>,
     pub retryable: bool,
-    pub next: &'static str,
+    pub next: Text,
     pub message: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub step: Option<usize>,
     /// Bounded list of competing matches for `ambiguous`.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub candidates: Vec<Value>,
+    /// Structured diagnostics, e.g. `{"compatibility": {...}}` for engine problems.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<Value>,
 }
 
 impl ErrorBody {
@@ -95,51 +176,69 @@ impl ErrorBody {
             code,
             phase: None,
             retryable: code.retryable(),
-            next: code.next(),
+            next: Cow::Borrowed(code.next()),
             message: message.into(),
             step: None,
             candidates: Vec::new(),
+            detail: None,
         }
     }
 
     pub fn phase(mut self, phase: &'static str) -> Self {
-        self.phase = Some(phase);
+        self.phase = Some(Cow::Borrowed(phase));
+        self
+    }
+
+    pub fn detail(mut self, detail: Value) -> Self {
+        self.detail = Some(detail);
         self
     }
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Warning {
-    pub code: &'static str,
+    pub code: Text,
     pub message: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detail: Option<Value>,
 }
 
+impl Warning {
+    pub fn new(code: &'static str, message: impl Into<String>) -> Self {
+        Warning { code: Cow::Borrowed(code), message: message.into(), detail: None }
+    }
+
+    pub fn detail(mut self, detail: Value) -> Self {
+        self.detail = Some(detail);
+        self
+    }
+}
+
 /// Per-step record inside a batch result.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StepRecord {
     pub index: usize,
-    pub op: &'static str,
+    pub op: Text,
     pub ok: bool,
     pub effect: Effect,
     pub elapsed_ms: u64,
     /// For `act`: the element acted on (`ref`, `role`, `name`; page-derived).
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target: Option<Value>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub evidence: Option<Value>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<ErrorBody>,
 }
 
 /// Phase timings for one disposable job, in milliseconds (monotonic clock).
-#[derive(Debug, Clone, Default, Serialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Timings {
-    /// Process spawn to an attached, sandbox-verified blank page.
+    /// Process spawn to an attached, sandbox-verified blank page (0 when this call
+    /// reused an open session).
     pub launch_ms: u64,
     /// All steps.
     pub steps_ms: u64,
@@ -148,7 +247,7 @@ pub struct Timings {
 }
 
 /// What cleanup did and observed. Present whenever a browser was started.
-#[derive(Debug, Clone, Default, Serialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Cleanup {
     /// The browser left on its own after a close request.
@@ -160,41 +259,87 @@ pub struct Cleanup {
     pub data_removed: bool,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Outcome {
     pub v: u32,
     /// Echo of the request ID, or null if it could not be recovered.
     pub id: Option<String>,
     pub ok: bool,
+    /// Session and tab the operation ran in, when it used the browser.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tab: Option<String>,
+    /// Position of this operation in the session's order of execution.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seq: Option<u64>,
     pub effect: Effect,
+    /// For single `act` operations: the element acted on (page-derived).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<Value>,
+    /// What proved the effect, for single operations.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evidence: Option<Value>,
     pub elapsed_ms: u64,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub data: Option<Value>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<ErrorBody>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub warnings: Vec<Warning>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timings: Option<Timings>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cleanup: Option<Cleanup>,
 }
 
 impl Outcome {
     pub fn failure(id: Option<String>, error: ErrorBody, elapsed_ms: u64) -> Self {
+        Outcome { error: Some(error), ..Outcome::success(id, Effect::None, None, elapsed_ms) }.failed()
+    }
+
+    pub fn success(id: Option<String>, effect: Effect, data: Option<Value>, elapsed_ms: u64) -> Self {
         Outcome {
             v: 1,
             id,
-            ok: false,
-            effect: Effect::None,
+            ok: true,
+            session: None,
+            tab: None,
+            seq: None,
+            effect,
+            target: None,
+            evidence: None,
             elapsed_ms,
-            data: None,
-            error: Some(error),
+            data,
+            error: None,
             warnings: Vec::new(),
             timings: None,
             cleanup: None,
         }
+    }
+
+    fn failed(mut self) -> Self {
+        self.ok = false;
+        self
+    }
+
+    /// Enforce the inline result cap. Observations are bounded well below it, so
+    /// this is a last guard: drop the bulky parts (`data.last`, then `data`) with a
+    /// `result_truncated` warning rather than emit an oversized document.
+    pub fn bounded(mut self, max: usize) -> Self {
+        let size = |o: &Outcome| serde_json::to_vec(o).map(|v| v.len()).unwrap_or(usize::MAX);
+        if size(&self) <= max {
+            return self;
+        }
+        if let Some(m) = self.data.as_mut().and_then(Value::as_object_mut) {
+            m.remove("last");
+        }
+        self.warnings.push(Warning::new("result_truncated", "The result was too large to include in full."));
+        if size(&self) > max {
+            self.data = None;
+        }
+        self
     }
 
     /// CLI exit status (docs/interface.md, adapter conformance). An uncertain effect
@@ -207,7 +352,7 @@ impl Outcome {
             return 5;
         }
         match self.error.as_ref().map(|e| e.code) {
-            Some(ErrorCode::InvalidRequest | ErrorCode::Unsupported | ErrorCode::BudgetExceeded) => 2,
+            Some(ErrorCode::InvalidRequest | ErrorCode::Unsupported | ErrorCode::BudgetExceeded | ErrorCode::IdConflict) => 2,
             Some(ErrorCode::Denied | ErrorCode::HumanRequired | ErrorCode::DialogPending) => 3,
             Some(
                 ErrorCode::SessionLost

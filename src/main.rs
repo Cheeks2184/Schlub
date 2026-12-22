@@ -1,211 +1,276 @@
-//! `schlub` command-line entry point (S1).
+//! `schlub` command-line entry point.
 //!
 //! ```text
-//! schlub run --json --allow-origin ORIGIN [--allow-origin ORIGIN ...] [--engine PATH] < job.json
-//! schlub --version
-//! schlub --help
+//! schlub run --json [OPTIONS] < request.json     one request, fresh browser, one JSON result
+//! schlub stdio [OPTIONS]                         persistent JSON-RPC subprocess (schlub.call)
+//! schlub mcp [OPTIONS]                           MCP server over stdio
+//! schlub doctor [--json] [--no-launch] [--engine BROWSER]
+//! schlub schema [request | result | mcp-tools | OPERATION]
+//! schlub --version | --help
 //! ```
 //!
-//! stdout carries exactly one JSON outcome line for `run --json`; human-readable
-//! usage errors go to stderr. Exit codes follow docs/interface.md: 0 success,
+//! Machine output only ever goes to stdout; usage errors and diagnostics go to
+//! stderr. `run --json` exit codes follow docs/interface.md: 0 success,
 //! 2 invalid input, 3 policy or person required, 4 browser/session failure,
-//! 5 timeout or uncertain effect, 1 anything else. Trust the outcome's `effect`
-//! field, not the exit code, for recovery decisions.
+//! 5 timeout, cancellation or uncertain effect, 1 anything else. Trust the
+//! result's `effect` field, not the exit code, for recovery decisions.
 //!
-//! Argument parsing is hand-written because S1 has three flags; a full CLI
-//! framework is planned for S2 when the surface grows (docs/decisions/D1-backend.md).
+//! Argument parsing is hand-written: the CLI has five commands and a handful of
+//! options, and clap would add 14 crates and about 0.34 MB to the binary
+//! (docs/decisions/D10-contract-and-adapters.md).
 
 use std::io::{Read, Write};
-use std::path::PathBuf;
 use std::sync::Arc;
 
-use schlub::job::{RunConfig, run_job};
-use schlub::limits;
+use schlub::compat::detect::Choice;
+use schlub::controller::{Controller, Mode};
 use schlub::policy::OriginPolicy;
-use schlub::protocol::outcome::{ErrorBody, Outcome, Warning};
-use schlub::protocol::request::parse_job;
+use schlub::protocol::outcome::{ErrorBody, ErrorCode, Outcome};
+use schlub::protocol::registry;
+use schlub::runtime::RunConfig;
+use schlub::{doctor, limits};
 
 const USAGE: &str = "\
 Usage:
-  schlub run --json --allow-origin ORIGIN [--allow-origin ORIGIN ...] [--engine PATH] < job.json
-  schlub --version
-  schlub --help
-
-Runs one browser job in a fresh, sandboxed, disposable browser and prints one JSON result.
+  schlub run --json [OPTIONS] < request.json   Run one request in a fresh browser; print one JSON result.
+  schlub stdio [OPTIONS]                       Serve requests over stdin/stdout (JSON-RPC, method schlub.call).
+  schlub mcp [OPTIONS]                         Serve the browser tools over stdin/stdout (MCP).
+  schlub doctor [--json] [--no-launch] [--engine BROWSER]
+                                               Check this computer and the browser, and say how to fix problems.
+  schlub schema [request|result|mcp-tools|OPERATION]
+                                               Print a JSON Schema, the MCP tool list, or one operation's details.
+  schlub --version | --help
 
 Options:
-  --json                 Machine-readable mode (required in this version).
-  --allow-origin ORIGIN  Let the job open pages and load resources from exactly this
-                         origin, e.g. http://127.0.0.1:8400. Repeat for more. Everything
-                         else is blocked.
-  --engine PATH          Use this Chrome or Chromium binary instead of a system install.
+  --allow-origin ORIGIN  Let pages load from exactly this origin, e.g. http://127.0.0.1:8400.
+                         Repeat for more. Everything else is blocked.
+  --engine BROWSER       Browser to use: an installed ID (chrome, chrome-beta, chrome-dev,
+                         chrome-canary, chromium, chromium-browser) or a path to the binary.
+                         Defaults to $SCHLUB_ENGINE, then the first installed stable browser.
+                         `schlub doctor` lists what is installed and compatible.
 
-Use only with sites and data you control. See docs/guide.md.";
+Use only with sites and data you control. Docs: docs/guide.md, docs/interface.md.";
 
-struct Cli {
+#[derive(Debug)]
+struct Common {
     allow: Vec<String>,
-    engine: Option<PathBuf>,
+    engine: Option<String>,
 }
 
+#[derive(Debug)]
 enum Command {
-    Run(Cli),
+    Run(Common),
+    Stdio(Common),
+    Mcp(Common),
+    Doctor { json: bool, launch: bool, engine: Option<String> },
+    Schema(Option<String>),
     Help,
     Version,
 }
 
+/// Options shared by `run`, `stdio` and `mcp`. `--json` is accepted only by `run`.
+fn parse_common(args: &[String], allow_json: bool) -> Result<(Common, bool), String> {
+    let mut json = false;
+    let mut c = Common { allow: Vec::new(), engine: None };
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--json" if allow_json => json = true,
+            "--allow-origin" => c.allow.push(it.next().ok_or("--allow-origin needs a value")?.clone()),
+            "--engine" => {
+                if c.engine.is_some() {
+                    return Err("--engine given twice".into());
+                }
+                c.engine = Some(it.next().ok_or("--engine needs a value")?.clone());
+            }
+            other => return Err(format!("unknown option {other:?}")),
+        }
+    }
+    Ok((c, json))
+}
+
 fn parse_args(args: &[String]) -> Result<Command, String> {
+    let rest = args.get(1..).unwrap_or(&[]);
     match args.first().map(String::as_str) {
         None => Err("missing command".into()),
         Some("--help" | "-h" | "help") => Ok(Command::Help),
         Some("--version" | "-V" | "version") => Ok(Command::Version),
         Some("run") => {
-            let mut json = false;
-            let mut cli = Cli { allow: Vec::new(), engine: None };
-            let mut it = args[1..].iter();
+            let (c, json) = parse_common(rest, true)?;
+            if !json {
+                return Err("`run` needs --json (the only output format)".into());
+            }
+            Ok(Command::Run(c))
+        }
+        Some("stdio") => Ok(Command::Stdio(parse_common(rest, false)?.0)),
+        Some("mcp") => Ok(Command::Mcp(parse_common(rest, false)?.0)),
+        Some("doctor") => {
+            let (mut json, mut launch, mut engine) = (false, true, None);
+            let mut it = rest.iter();
             while let Some(a) = it.next() {
                 match a.as_str() {
                     "--json" => json = true,
-                    "--allow-origin" => cli.allow.push(it.next().ok_or("--allow-origin needs a value")?.clone()),
-                    "--engine" => {
-                        if cli.engine.is_some() {
-                            return Err("--engine given twice".into());
-                        }
-                        cli.engine = Some(PathBuf::from(it.next().ok_or("--engine needs a value")?));
-                    }
+                    "--no-launch" => launch = false,
+                    "--engine" => engine = Some(it.next().ok_or("--engine needs a value")?.clone()),
                     other => return Err(format!("unknown option {other:?}")),
                 }
             }
-            if !json {
-                return Err("only `run --json` is available in this version".into());
-            }
-            Ok(Command::Run(cli))
+            Ok(Command::Doctor { json, launch, engine })
         }
+        Some("schema") => match rest {
+            [] => Ok(Command::Schema(None)),
+            [one] => Ok(Command::Schema(Some(one.clone()))),
+            _ => Err("`schema` takes at most one argument".into()),
+        },
         Some(other) => Err(format!("unknown command {other:?}")),
     }
 }
 
+/// Browser selection: the flag wins, then `SCHLUB_ENGINE`, then the default
+/// search order. An invalid value is a usage error, never a silent default.
+fn engine_choice(flag: Option<&str>) -> Result<Choice, String> {
+    let env = std::env::var("SCHLUB_ENGINE").ok().filter(|v| !v.is_empty());
+    match flag.or(env.as_deref()) {
+        Some(v) => Choice::parse(v),
+        None => Ok(Choice::Default),
+    }
+}
+
+fn config(c: &Common) -> Result<RunConfig, String> {
+    let mut origins = Vec::new();
+    for o in &c.allow {
+        origins.push(OriginPolicy::parse_grant(o).map_err(|e| format!("--allow-origin {e}"))?);
+    }
+    Ok(RunConfig { engine: engine_choice(c.engine.as_deref())?, policy: Arc::new(OriginPolicy::new(origins)), always_check: false })
+}
+
+fn usage_error(e: &str) -> ! {
+    eprintln!("schlub: {e}\n\n{USAGE}");
+    std::process::exit(2);
+}
+
+fn runtime() -> tokio::runtime::Runtime {
+    tokio::runtime::Builder::new_current_thread().enable_all().build().expect("tokio runtime")
+}
+
+fn print_json(v: &serde_json::Value) {
+    let mut out = std::io::stdout().lock();
+    let _ = serde_json::to_writer_pretty(&mut out, v).map(|_| out.write_all(b"\n"));
+}
+
+/// Orphaned browser helpers must be re-parented to this process, not to init,
+/// so cleanup can find and reap them (engine::process).
+fn supervise_or_exit() {
+    if let Err(e) = schlub::engine::process::become_subreaper() {
+        eprintln!("schlub: process supervision is unavailable: {e}");
+        std::process::exit(4);
+    }
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let cmd = parse_args(&args).unwrap_or_else(|e| usage_error(&e));
+    match cmd {
+        Command::Help => println!("{USAGE}"),
+        Command::Version => println!("schlub {}", env!("CARGO_PKG_VERSION")),
+        Command::Schema(what) => std::process::exit(schema(what.as_deref())),
+        Command::Doctor { json, launch, engine } => {
+            let choice = engine_choice(engine.as_deref()).unwrap_or_else(|e| usage_error(&e));
+            if launch {
+                supervise_or_exit();
+            }
+            let rt = runtime();
+            let report = rt.block_on(doctor::run(&choice, launch));
+            rt.shutdown_background();
+            if json {
+                print_json(&serde_json::to_value(&report).expect("report serializes"));
+            } else {
+                print!("{}", doctor::render(&report));
+            }
+            std::process::exit(report.exit_code());
+        }
+        Command::Run(c) => std::process::exit(run_once(&c)),
+        Command::Stdio(c) => serve(&c, false),
+        Command::Mcp(c) => serve(&c, true),
+    }
+}
+
+/// `stdio` and `mcp`: one persistent controller (one disposable session at a
+/// time) for the lifetime of this process. The adapters return on end of input
+/// or a termination signal, after the session has been cleaned up.
+fn serve(c: &Common, mcp: bool) {
+    let cfg = config(c).unwrap_or_else(|e| usage_error(&e));
+    supervise_or_exit();
+    let controller = Arc::new(Controller::new(cfg, Mode::Persistent, if mcp { "mcp" } else { "stdio" }));
+    let rt = runtime();
+    rt.block_on(async move {
+        let (input, output) = (tokio::io::stdin(), tokio::io::stdout());
+        if mcp {
+            schlub::adapter::mcp::serve(controller, input, output).await;
+        } else {
+            schlub::adapter::stdio::serve(controller, input, output).await;
+        }
+    });
+    // tokio's stdin reader is a blocking thread that cannot be interrupted;
+    // don't wait for it.
+    rt.shutdown_background();
+}
+
+fn schema(what: Option<&str>) -> i32 {
+    let v = match what {
+        None | Some("request") => registry::request_schema(),
+        Some("result") => registry::outcome_schema(),
+        Some("mcp-tools") => serde_json::Value::Array(schlub::adapter::mcp::tools()),
+        Some(op) => match registry::focused(op) {
+            Some(v) => v,
+            None => {
+                eprintln!("schlub: unknown schema or operation {op:?}; try `schlub schema` or an operation such as `act`");
+                return 2;
+            }
+        },
+    };
+    print_json(&v);
+    0
+}
+
+/// `run --json`: one request, one result line on stdout.
+fn run_once(c: &Common) -> i32 {
+    let cfg = config(c).unwrap_or_else(|e| usage_error(&e));
+    // Bounded stdin: read one byte past the cap so an oversized request is detected.
+    let mut input = Vec::new();
+    if let Err(e) = std::io::stdin().take(limits::MAX_REQUEST_BYTES as u64 + 1).read_to_end(&mut input) {
+        eprintln!("schlub: could not read the request from stdin: {e}");
+        return 2;
+    }
+    let rt = runtime();
+    let code = rt.block_on(async move {
+        if let Err(e) = schlub::engine::process::become_subreaper() {
+            let body = ErrorBody::new(ErrorCode::Internal, format!("Process supervision is unavailable: {e}")).phase("launch");
+            return emit(&Outcome::failure(None, body, 0));
+        }
+        let (cancel_tx, cancel_rx) = tokio::sync::watch::channel(false);
+        // SIGINT/SIGTERM/SIGHUP request cancellation; the request then stops at the
+        // next safe point, reports what was applied and still cleans up.
+        tokio::spawn(async move {
+            schlub::adapter::termination_signal().await;
+            let _ = cancel_tx.send(true);
+        });
+        let controller = Controller::new(cfg, Mode::OneShot, "cli");
+        let outcome = controller.call(&input, Some(cancel_rx)).await;
+        emit(&outcome)
+    });
+    // Leave the runtime without waiting on background tasks (the signal listener).
+    rt.shutdown_background();
+    code
+}
+
 fn emit(outcome: &Outcome) -> i32 {
     let mut line = serde_json::to_vec(outcome).expect("outcome serializes");
-    if line.len() > limits::MAX_RESULT_BYTES {
-        // Observations are bounded well below the cap; this is a last guard so the
-        // caller never receives an oversized document.
-        let mut o = outcome.clone();
-        if let Some(d) = o.data.as_mut()
-            && let Some(m) = d.as_object_mut()
-        {
-            m.remove("last");
-        }
-        o.warnings.push(Warning {
-            code: "result_truncated",
-            message: "The final observation was too large to include.".into(),
-            detail: None,
-        });
-        line = serde_json::to_vec(&o).expect("outcome serializes");
-    }
     line.push(b'\n');
     let mut out = std::io::stdout().lock();
     // A closed stdout (EPIPE) is not something we can report anywhere else.
     let _ = out.write_all(&line).and_then(|_| out.flush());
     outcome.exit_code()
-}
-
-fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let cli = match parse_args(&args) {
-        Ok(Command::Help) => {
-            println!("{USAGE}");
-            return;
-        }
-        Ok(Command::Version) => {
-            println!("schlub {}", env!("CARGO_PKG_VERSION"));
-            return;
-        }
-        Ok(Command::Run(cli)) => cli,
-        Err(e) => {
-            eprintln!("schlub: {e}\n\n{USAGE}");
-            std::process::exit(2);
-        }
-    };
-    let started = tokio::time::Instant::now();
-
-    let mut origins = Vec::new();
-    for o in &cli.allow {
-        match OriginPolicy::parse_grant(o) {
-            Ok(origin) => origins.push(origin),
-            Err(e) => {
-                eprintln!("schlub: --allow-origin {e}");
-                std::process::exit(2);
-            }
-        }
-    }
-
-    // Bounded stdin: read one byte past the cap so an oversized job is detected.
-    let mut input = Vec::new();
-    if let Err(e) = std::io::stdin().take(limits::MAX_REQUEST_BYTES as u64 + 1).read_to_end(&mut input) {
-        eprintln!("schlub: could not read the job from stdin: {e}");
-        std::process::exit(2);
-    }
-
-    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("tokio runtime");
-    let code = runtime.block_on(async move {
-        let job = match parse_job(&input) {
-            Ok(j) => j,
-            Err(e) => {
-                let mut body = ErrorBody::new(e.code, e.message).phase("validate");
-                body.step = e.step;
-                return emit(&Outcome::failure(e.id, body, started.elapsed().as_millis() as u64));
-            }
-        };
-        // Orphaned browser helpers must be re-parented to us, not to init, so that
-        // cleanup can find and reap them (engine::process).
-        if let Err(e) = schlub::engine::process::become_subreaper() {
-            let body = ErrorBody::new(schlub::protocol::outcome::ErrorCode::Internal, format!("Process supervision is unavailable: {e}"))
-                .phase("launch");
-            return emit(&Outcome::failure(Some(job.id), body, started.elapsed().as_millis() as u64));
-        }
-        let (cancel_tx, cancel_rx) = tokio::sync::watch::channel(false);
-        // SIGINT/SIGTERM/SIGHUP request cancellation; the job then stops at the next
-        // safe point, reports what was applied and still cleans up.
-        let mut signals = Vec::new();
-        for kind in [
-            tokio::signal::unix::SignalKind::interrupt(),
-            tokio::signal::unix::SignalKind::terminate(),
-            tokio::signal::unix::SignalKind::hangup(),
-        ] {
-            if let Ok(s) = tokio::signal::unix::signal(kind) {
-                signals.push(s);
-            }
-        }
-        let tx = cancel_tx.clone();
-        tokio::spawn(async move {
-            let waits = signals.iter_mut().map(|s| Box::pin(s.recv()));
-            let _ = futures_select_any(waits.collect()).await;
-            let _ = tx.send(true);
-        });
-        let cfg = RunConfig { engine: cli.engine, policy: Arc::new(OriginPolicy::new(origins)) };
-        let outcome = run_job(job, &cfg, cancel_rx, started).await;
-        drop(cancel_tx);
-        emit(&outcome)
-    });
-    // Leave the runtime without waiting on background tasks (the signal listener).
-    runtime.shutdown_background();
-    std::process::exit(code);
-}
-
-/// Resolve when the first of several futures resolves (avoids a futures dependency).
-async fn futures_select_any<F: std::future::Future + Unpin>(mut futs: Vec<F>) {
-    if futs.is_empty() {
-        return std::future::pending().await;
-    }
-    std::future::poll_fn(|cx| {
-        for f in futs.iter_mut() {
-            if std::pin::Pin::new(&mut *f).poll(cx).is_ready() {
-                return std::task::Poll::Ready(());
-            }
-        }
-        std::task::Poll::Pending
-    })
-    .await
 }
 
 #[cfg(test)]
@@ -217,10 +282,16 @@ mod tests {
     }
 
     #[test]
-    fn parses_run() {
-        let Ok(Command::Run(c)) = parse_args(&args(&["run", "--json", "--allow-origin", "http://a:1", "--engine", "/x"])) else { panic!() };
+    fn parses_commands() {
+        let Ok(Command::Run(c)) = parse_args(&args(&["run", "--json", "--allow-origin", "http://a:1", "--engine", "/x"])) else {
+            panic!("run should parse")
+        };
         assert_eq!(c.allow, vec!["http://a:1"]);
-        assert_eq!(c.engine, Some(PathBuf::from("/x")));
+        assert_eq!(c.engine.as_deref(), Some("/x"));
+        assert!(matches!(parse_args(&args(&["stdio", "--allow-origin", "http://a:1"])), Ok(Command::Stdio(_))));
+        assert!(matches!(parse_args(&args(&["mcp", "--engine", "chrome-beta"])), Ok(Command::Mcp(_))));
+        assert!(matches!(parse_args(&args(&["doctor", "--json", "--no-launch"])), Ok(Command::Doctor { json: true, launch: false, .. })));
+        assert!(matches!(parse_args(&args(&["schema", "act"])), Ok(Command::Schema(Some(_)))));
     }
 
     #[test]
@@ -228,7 +299,16 @@ mod tests {
         assert!(parse_args(&args(&["run"])).is_err());
         assert!(parse_args(&args(&["run", "--json", "--no-sandbox"])).is_err());
         assert!(parse_args(&args(&["run", "--json", "--allow-origin"])).is_err());
+        assert!(parse_args(&args(&["run", "--json", "--engine", "a", "--engine", "b"])).is_err());
+        assert!(parse_args(&args(&["stdio", "--json"])).is_err());
         assert!(parse_args(&args(&["serve"])).is_err());
+        assert!(parse_args(&args(&["schema", "a", "b"])).is_err());
         assert!(parse_args(&args(&[])).is_err());
+    }
+
+    #[test]
+    fn engine_choice_prefers_the_flag() {
+        assert_eq!(engine_choice(Some("chrome-beta")), Ok(Choice::Id("chrome-beta".into())));
+        assert!(engine_choice(Some("firefox")).is_err());
     }
 }

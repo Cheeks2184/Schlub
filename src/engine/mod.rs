@@ -6,7 +6,6 @@ pub mod process;
 pub mod sandbox;
 
 use std::collections::VecDeque;
-use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use serde_json::json;
@@ -16,20 +15,20 @@ use tokio::sync::mpsc;
 use tokio::time::Instant;
 
 use crate::cdp::{CdpError, Connection, Event};
+use crate::compat::detect::{Choice, Selected};
+use crate::compat::{self, Assessment, Manifest, RunPolicy};
 use crate::limits;
 use crate::policy::OriginPolicy;
 use crate::protocol::outcome::Cleanup;
-use launch::{DataRoot, LaunchError};
+use launch::DataRoot;
 use process::BrowserProcess;
-
-/// Oldest engine major version accepted. New headless mode and the CDP methods used
-/// here are present from 132 on. Only the versions listed in STATUS.md are tested.
-pub const MIN_ENGINE_MAJOR: u32 = 132;
 
 #[derive(Debug, Clone)]
 pub enum EngineError {
     Missing(String),
-    Incompatible(String),
+    /// The build is refused. The assessment carries the structured diagnosis and
+    /// remedy for `error.detail.compatibility`.
+    Incompatible(Box<Assessment>),
     SandboxUnavailable(String),
     LaunchFailed(String),
     Deadline,
@@ -45,6 +44,11 @@ pub struct Engine {
     stderr_tail: Arc<Mutex<VecDeque<u8>>>,
     /// Engine product string, e.g. "Chrome/159.0.8154.112".
     pub product: String,
+    /// Which installation was launched.
+    pub selected: Selected,
+    /// Compatibility judgement from the manifest; capability checks may refine it
+    /// after attach (see `runtime::open`).
+    pub assessment: Assessment,
     pub sandbox: sandbox::SandboxEvidence,
     cleanup: Option<Cleanup>,
 }
@@ -70,22 +74,12 @@ fn spawn_stderr_ring(fd: std::os::fd::OwnedFd) -> Arc<Mutex<VecDeque<u8>>> {
     ring
 }
 
-fn parse_major(product: &str) -> Option<u32> {
-    product.split('/').nth(1)?.split('.').next()?.parse().ok()
-}
-
 impl Engine {
     /// Launch and verify a fresh browser. On any failure after spawning, everything
     /// is torn down before returning, and the cleanup record is returned with the error.
-    pub async fn launch(
-        explicit: Option<&Path>,
-        policy: &OriginPolicy,
-        deadline: Instant,
-    ) -> Result<Engine, (EngineError, Option<Cleanup>)> {
-        let path = launch::resolve_engine(explicit).map_err(|e| match e {
-            LaunchError::EngineMissing(m) => (EngineError::Missing(m), None),
-            LaunchError::Io(m) => (EngineError::LaunchFailed(m), None),
-        })?;
+    pub async fn launch(choice: &Choice, policy: &OriginPolicy, deadline: Instant) -> Result<Engine, (EngineError, Option<Cleanup>)> {
+        let selected = compat::detect::select(choice).map_err(|m| (EngineError::Missing(m), None))?;
+        let path = selected.path.clone();
         let root = DataRoot::create()
             .map_err(|e| (EngineError::LaunchFailed(format!("Could not create a private data directory: {e}.")), None))?;
         let spawned = launch::spawn(&path, &root, policy)
@@ -106,12 +100,13 @@ impl Engine {
         let (reader, writer) = match (reader, writer) {
             (Ok(r), Ok(w)) => (r, w),
             _ => {
-                let mut eng = Engine::partial(process, root, stderr_tail);
+                let mut eng = Engine::partial(process, root, stderr_tail, selected);
                 let c = eng.teardown().await;
                 return Err((EngineError::LaunchFailed("Could not open the browser pipe.".into()), Some(c)));
             }
         };
         let (conn, events) = Connection::start(reader, writer);
+        let manifest = Manifest::embedded();
         let mut eng = Engine {
             conn,
             events: Some(events),
@@ -119,6 +114,8 @@ impl Engine {
             root,
             stderr_tail,
             product: String::new(),
+            selected,
+            assessment: compat::classify("", None, manifest),
             sandbox: Default::default(),
             cleanup: None,
         };
@@ -126,6 +123,8 @@ impl Engine {
         match eng.conn.call("Browser.getVersion", json!({}), None, launch_deadline).await {
             Ok(v) => {
                 eng.product = v.get("product").and_then(|p| p.as_str()).unwrap_or_default().to_string();
+                let protocol = v.get("protocolVersion").and_then(|p| p.as_str());
+                eng.assessment = compat::classify(&eng.product, protocol, manifest);
             }
             Err(e) => {
                 let err = eng.classify_launch_failure(&e, deadline).await;
@@ -133,17 +132,13 @@ impl Engine {
                 return Err((err, Some(c)));
             }
         }
-        match parse_major(&eng.product) {
-            Some(m) if m >= MIN_ENGINE_MAJOR => {}
-            _ => {
-                let msg = format!(
-                    "This browser ({}) is not supported. Use Chrome or Chromium {} or newer.",
-                    if eng.product.is_empty() { "unknown version" } else { &eng.product },
-                    MIN_ENGINE_MAJOR
-                );
-                let c = eng.close().await;
-                return Err((EngineError::Incompatible(msg), Some(c)));
-            }
+        // Version gate first: a build the manifest refuses is never used, whatever
+        // its capabilities. Alternatives are surveyed only on this (rare) path.
+        if eng.assessment.policy == RunPolicy::Refuse {
+            let mut a = eng.assessment.clone();
+            let c = eng.close().await;
+            a.suggest(compat::detect::alternatives(&path, manifest));
+            return Err((EngineError::Incompatible(Box::new(a)), Some(c)));
         }
         match sandbox::verify(eng.process.pid(), launch_deadline).await {
             Ok(ev) => eng.sandbox = ev,
@@ -163,7 +158,7 @@ impl Engine {
         Ok(eng)
     }
 
-    fn partial(process: BrowserProcess, root: DataRoot, stderr_tail: Arc<Mutex<VecDeque<u8>>>) -> Engine {
+    fn partial(process: BrowserProcess, root: DataRoot, stderr_tail: Arc<Mutex<VecDeque<u8>>>, selected: Selected) -> Engine {
         let (closed_conn, _) = Connection::start(tokio::io::empty(), tokio::io::sink());
         Engine {
             conn: closed_conn,
@@ -172,6 +167,8 @@ impl Engine {
             root,
             stderr_tail,
             product: String::new(),
+            selected,
+            assessment: compat::classify("", None, Manifest::embedded()),
             sandbox: Default::default(),
             cleanup: None,
         }

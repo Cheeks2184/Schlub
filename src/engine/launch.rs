@@ -3,7 +3,8 @@
 //! Launch rules (docs/architecture.md, docs/security.md):
 //!
 //! * Only a trusted engine path is executed: an explicit operator `--engine`, or a
-//!   known system install. No `$PATH` search, no download, no wrapper scripts.
+//!   known system install (`compat::detect`). No `$PATH` search, no download, no
+//!   wrapper scripts.
 //! * The child inherits exactly stdin=/dev/null, stdout=/dev/null, stderr=private
 //!   pipe, fd 3 (commands) and fd 4 (replies). Every other descriptor is closed.
 //! * The environment is replaced, not inherited: no session bus, display, proxy,
@@ -24,49 +25,6 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use crate::policy::OriginPolicy;
-
-/// System install locations checked when no `--engine` is given, in order.
-/// Only real binaries: distro wrapper scripts and snap launchers are excluded
-/// because they rewrite flags or confine the process differently.
-pub const SYSTEM_ENGINES: &[&str] = &[
-    "/opt/google/chrome/chrome",
-    "/opt/google/chrome-beta/chrome",
-    "/usr/lib/chromium/chromium",
-    "/usr/lib64/chromium-browser/chromium-browser",
-    "/usr/lib/chromium-browser/chromium-browser",
-];
-
-#[derive(Debug)]
-pub enum LaunchError {
-    EngineMissing(String),
-    Io(String),
-}
-
-/// Pick the engine binary: an explicit operator path, or the first system install.
-pub fn resolve_engine(explicit: Option<&Path>) -> Result<PathBuf, LaunchError> {
-    if let Some(p) = explicit {
-        return if is_executable_file(p) {
-            Ok(p.to_path_buf())
-        } else {
-            Err(LaunchError::EngineMissing(format!("The browser at {} is missing or not executable.", p.display())))
-        };
-    }
-    SYSTEM_ENGINES.iter().map(PathBuf::from).find(|p| is_executable_file(p)).ok_or_else(|| {
-        LaunchError::EngineMissing(
-            "No supported Chromium browser was found. Install Google Chrome or Chromium, or pass --engine /path/to/chrome.".to_string(),
-        )
-    })
-}
-
-fn is_executable_file(p: &Path) -> bool {
-    let Ok(meta) = std::fs::metadata(p) else { return false };
-    if !meta.is_file() {
-        return false;
-    }
-    let Ok(c) = CString::new(p.as_os_str().as_bytes()) else { return false };
-    // SAFETY: `c` is a valid NUL-terminated path; access(2) has no other requirements.
-    unsafe { libc::access(c.as_ptr(), libc::X_OK) == 0 }
-}
 
 /// A private, uniquely named directory holding the browser profile and every
 /// file the browser writes. Created with mode 0700 by `mkdtemp`. Only this exact
@@ -352,14 +310,6 @@ pub fn spawn(engine: &Path, root: &DataRoot, policy: &OriginPolicy) -> std::io::
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn explicit_missing_engine_is_reported() {
-        let e = resolve_engine(Some(Path::new("/nonexistent/chrome"))).unwrap_err();
-        assert!(matches!(e, LaunchError::EngineMissing(_)));
-        let e = resolve_engine(Some(Path::new("/etc/hostname"))).unwrap_err();
-        assert!(matches!(e, LaunchError::EngineMissing(_)));
-    }
 
     #[test]
     fn font_cache_is_private_and_config_is_escaped() {

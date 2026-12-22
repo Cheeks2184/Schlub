@@ -89,7 +89,7 @@ pub struct Session {
 }
 
 impl Session {
-    /// Requests refused by origin policy so far in this job (page loads, redirects
+    /// Requests refused by origin policy so far in this session (page loads, redirects
     /// and subresources). Read at the end of the job for the `blocked_requests`
     /// warning: a subresource can be refused at any time, not only during navigation.
     pub fn denials(&self) -> Denials {

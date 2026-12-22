@@ -5,14 +5,20 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use schlub::compat::detect::Choice;
 use schlub::engine::process::{become_subreaper, own_children};
 use schlub::engine::{Engine, sandbox};
 use schlub::policy::OriginPolicy;
 use serde_json::json;
 use tokio::time::Instant;
 
-fn engine_path() -> Option<std::path::PathBuf> {
-    std::env::var_os("SCHLUB_TEST_ENGINE").map(Into::into)
+/// `SCHLUB_TEST_ENGINE` selects the browser (an installation ID or a path), as
+/// `--engine` does; unset means the default search order.
+fn engine() -> Choice {
+    match std::env::var("SCHLUB_TEST_ENGINE") {
+        Ok(v) if !v.is_empty() => Choice::parse(&v).expect("SCHLUB_TEST_ENGINE"),
+        _ => Choice::Default,
+    }
 }
 
 // Both tests share the process-wide subreaper state and count this process's
@@ -27,7 +33,7 @@ async fn lifecycle() {
 async fn repeated_close_is_idempotent() {
     let policy = Arc::new(OriginPolicy::default());
     let deadline = Instant::now() + Duration::from_secs(20);
-    let mut eng = Engine::launch(engine_path().as_deref(), &policy, deadline).await.expect("launch");
+    let mut eng = Engine::launch(&engine(), &policy, deadline).await.expect("launch");
     assert!(eng.sandbox.sandboxed > 0, "renderer sandbox must be observed");
     assert!(eng.product.starts_with("Chrome/") || eng.product.starts_with("HeadlessChrome/"), "{}", eng.product);
     let pid = eng.pid();
@@ -45,7 +51,7 @@ async fn repeated_close_is_idempotent() {
 async fn killed_browser_fails_calls_promptly() {
     let policy = Arc::new(OriginPolicy::default());
     let deadline = Instant::now() + Duration::from_secs(20);
-    let mut eng = Engine::launch(engine_path().as_deref(), &policy, deadline).await.expect("launch");
+    let mut eng = Engine::launch(&engine(), &policy, deadline).await.expect("launch");
     let ev = sandbox::inspect(eng.pid());
     assert!(ev.sandboxed > 0);
     // SAFETY: killing our own child for the test.

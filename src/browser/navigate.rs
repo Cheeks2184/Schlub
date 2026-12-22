@@ -26,9 +26,7 @@ impl Session {
                 return Err(BrowserError::new(ErrorCode::Denied, "Only http and https pages can be opened.").phase("validate"));
             }
             Err(Refusal::Origin) => {
-                return Err(
-                    BrowserError::new(ErrorCode::Denied, "That site is not on the operator's allowed list for this job.").phase("validate")
-                );
+                return Err(BrowserError::new(ErrorCode::Denied, "That site is not on the operator's allowed list.").phase("validate"));
             }
         }
         let denials_before = self.state.with(|s| s.denials.clone());
