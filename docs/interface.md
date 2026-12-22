@@ -120,9 +120,35 @@ The fixture origin needs an explicit local test grant. S1 supports just this str
 | `session_lost`, `outcome_unknown`, `partial`, `id_conflict` | Inspect the receipt and external state. Never resend the applied prefix or assume failure meant no effect. |
 | `engine_missing`, `sandbox_unavailable`, `engine_incompatible`, `internal` | Operator remedy via doctor or safe incident ID. Never include raw protocol errors. |
 
+## S1 implemented subset
+
+`schlub run --json --allow-origin ORIGIN [--allow-origin ORIGIN ...] [--engine PATH]` implements only what the S1 fixture task needs. Every other field from this proposal is recognized and refused with `unsupported` before a browser starts, rather than silently ignored. Unknown fields are `invalid_request`. The [guide](guide.md) shows a full run.
+
+| Part | S1 behavior |
+| --- | --- |
+| Envelope | `v: 1`, `id`, `op: "batch"`, optional `timeoutMs` (1–60,000, default 60,000). `session`, `tab` and `ifRevision` are `unsupported`. |
+| Batch | `steps` (1–16), optional `return: "last" \| "summary"`. A step is `{op, args, timeoutMs?}`. Its timeout may not exceed the job's. `when` is `unsupported`. |
+| `navigate` | `kind: "go"`, `url`, optional `until: "domContentLoaded" \| "load"`. The URL must be on a granted origin. It is checked before dispatch, and again for the committed page. |
+| `observe` | `view: "text"` with `maxBytes` (64–32,768, default 8,192), or `view: "semantic"` with `maxBytes`, `maxNodes` (1–500, default 100) and `interactive: false` to include static text. Semantic records carry refs for interactive and context roles. They never include input values. |
+| `act` | `kind: "click"` or `"fill"` (with `text`, at most 16 KiB), a `target` and an optional `expect`. Fill replaces the value with inserted text and reads it back. Password fields return `human_required`. |
+| `wait` | `until` with a predicate. |
+| Targets | Exactly one of `{ref}`, `{role, name?}` or `{label}`, resolved strictly in the top document. Names are whitespace-normalized exact matches. Refs (`e1`, `e2`, …) are issued by observations and actions in the same job. They are retired when the document changes, and a replaced element returns `stale_ref`. |
+| Predicates | `visible` or `hidden` with a target. An expectation that was already true before the action is not evidence: the step reports `dispatched` with an `expectation_already_met` warning. |
+| Result | The fields above, plus `data.steps` (per step: `index`, `op`, `ok`, `effect`, `elapsedMs`, `target` for actions, `evidence`, `error`) and `data.last` for `return: "last"`. Also `warnings`, `timings` (`launchMs`, `stepsMs`, `closeMs`) and `cleanup` (`graceful`, `killed`, `remaining`, `dataRemoved`). |
+
+S1 adds two error codes to the recovery table. Callers should `observe` after `not_actionable`, for a target that can never take the action, such as filling a checkbox. They should `check_site` after `navigation_failed`, for a network-level load failure named by its Chromium net error. Each `error.next` is one of `read_schema`, `narrow_request`, `observe`, `check_state`, `stop`, `check_site`, `inspect_receipt`, `fix_environment` or `report`.
+
+Warnings are advisory and never change `ok`:
+
+- `blocked_requests`: requests to other origins were refused during the job. Gives a count and up to 8 origins.
+- `expectation_already_met`: see Predicates above.
+- `value_changed`: the field holds a different value than the text sent.
+- `result_truncated`: the result would exceed 64 KiB, so `data.last` was dropped.
+- `cleanup_incomplete`: something survived cleanup.
+
 ## Adapter conformance
 
-- **CLI** emits one result on stdout for `run --json` and `call --json`. Human help and redacted diagnostics use stderr during machine operation. Exit 0 success, 2 invalid input, 3 policy or handoff required, 4 browser/session failure, 5 timeout or uncertain effect, 1 other failure. Trust the structured effect field for recovery.
+- **CLI** emits one result on stdout for `run --json` and `call --json`. Human help and redacted diagnostics use stderr during machine operation. Exit 0 success, 2 invalid input, 3 policy or handoff required, 4 browser/session failure, 5 timeout, cancellation or uncertain effect, 1 other failure (including refused targets such as `not_found` or `stale_ref`). Trust the structured effect field for recovery.
 - **Rust** exposes an async `Client::call(Request) -> Result<Outcome, TransportError>` plus typed convenience methods and cancellable event reads. A transport error after send is indeterminate. Dropping a future requests cancellation. No promise of rollback.
 - **MCP** uses the negotiated [transport](https://modelcontextprotocol.io/specification/latest/basic/transports) and [tools contract](https://modelcontextprotocol.io/specification/latest/server/tools). Offer stable `schlub_*` names matching operations, small core preset and opt-in file, visual and human groups. Project `op` from the tool name and inject version and unique call ID when omitted. Surface that ID for receipts. Keep schemas deterministic per authorized preset. Use structured content and a bounded compatible text representation, no duplicate large images. Tool failures use `isError`. Protocol errors remain protocol errors. Honor cancellation and capability negotiation. No non-protocol stdout, implicit sampling or secret elicitation through chat.
 - **Remote** maps the same contract to authenticated Streamable HTTP or a managed local stdio bridge at S10. Negotiate supported revisions, validate origins and bind authorization per request. A transport session ID never grants access.
