@@ -300,18 +300,32 @@ impl Client {
         r
     }
 
-    /// End the lifetime: close stdin, let the controller close the browser, and
-    /// wait (bounded) for it to exit.
+    /// End the lifetime: close stdin, let the controller finish or cancel what
+    /// is in flight and close the browser, and wait (bounded) for it to exit.
+    ///
+    /// Escalation, each step bounded by the cleanup grace: end of input (calls
+    /// still running from other clones may finish), then SIGTERM (cancel at the
+    /// next safe point, still clean up), then SIGKILL (the browser dies with the
+    /// controller, but its data directory may remain).
     pub async fn close(self) -> Result<(), ClientError> {
         let Some(mut child) = self.inner.child.lock().await.take() else { return Ok(()) };
         // Dropping our sender ends the writer task, which closes stdin. Other
         // clones of this client lose their connection.
         drop(self);
         let grace = limits::CLEANUP_GRACE + Duration::from_secs(2);
-        if tokio::time::timeout(grace, child.wait()).await.is_err() {
-            let _ = child.start_kill();
-            let _ = child.wait().await;
+        if tokio::time::timeout(grace, child.wait()).await.is_ok() {
+            return Ok(());
         }
+        if let Some(pid) = child.id() {
+            // SAFETY: plain kill(2) on our own child, which has not been reaped
+            // (we hold it and have not observed its exit).
+            unsafe { libc::kill(pid as i32, libc::SIGTERM) };
+            if tokio::time::timeout(grace, child.wait()).await.is_ok() {
+                return Ok(());
+            }
+        }
+        let _ = child.start_kill();
+        let _ = child.wait().await;
         Ok(())
     }
 }

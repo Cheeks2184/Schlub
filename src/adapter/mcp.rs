@@ -28,8 +28,8 @@ use serde_json::{Map, Value, json};
 use tokio::task::JoinSet;
 
 use super::{
-    Frame, INVALID_PARAMS, INVALID_REQUEST, LineReader, METHOD_NOT_FOUND, Parsed, RpcId, Writer, finish, parse_line, rpc_error, rpc_result,
-    termination_signal,
+    Frame, INVALID_PARAMS, INVALID_REQUEST, LineReader, METHOD_NOT_FOUND, Parsed, RpcId, Stop, Writer, finish, parse_line, rpc_error,
+    rpc_result, termination_signal,
 };
 use crate::controller::Controller;
 use crate::limits;
@@ -88,11 +88,11 @@ where
     let mut tasks = JoinSet::new();
     let signal = termination_signal();
     tokio::pin!(signal);
-    loop {
+    let stop = loop {
         let frame = tokio::select! {
             f = reader.next() => f,
-            _ = &mut signal => break,
-            _ = out_closed.wait_for(|c| *c) => break,
+            _ = &mut signal => break Stop::Signal,
+            _ = out_closed.wait_for(|c| *c) => break Stop::OutputClosed,
             Some(_) = tasks.join_next(), if !tasks.is_empty() => continue,
         };
         let line = match frame {
@@ -101,7 +101,7 @@ where
                 writer.send(&rpc_error(None, INVALID_REQUEST, "Message too large; it was discarded.", None)).await;
                 continue;
             }
-            Ok(None) | Err(_) => break,
+            Ok(None) | Err(_) => break Stop::EndOfInput,
         };
         if line.iter().all(u8::is_ascii_whitespace) {
             continue;
@@ -125,8 +125,8 @@ where
                 });
             }
         }
-    }
-    finish(&controller, &mut tasks).await;
+    };
+    finish(&controller, &mut tasks, stop, &mut signal, &mut out_closed).await;
     drop(writer);
     let _ = writer_task.await;
 }

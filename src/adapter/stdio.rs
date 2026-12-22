@@ -19,7 +19,7 @@ use std::sync::Arc;
 use tokio::task::JoinSet;
 
 use super::{
-    Frame, INVALID_PARAMS, INVALID_REQUEST, LineReader, METHOD_NOT_FOUND, Parsed, Writer, finish, parse_line, rpc_error, rpc_result,
+    Frame, INVALID_PARAMS, INVALID_REQUEST, LineReader, METHOD_NOT_FOUND, Parsed, Stop, Writer, finish, parse_line, rpc_error, rpc_result,
     termination_signal,
 };
 use crate::controller::Controller;
@@ -38,11 +38,11 @@ where
     let mut tasks = JoinSet::new();
     let signal = termination_signal();
     tokio::pin!(signal);
-    loop {
+    let stop = loop {
         let frame = tokio::select! {
             f = reader.next() => f,
-            _ = &mut signal => break,
-            _ = out_closed.wait_for(|c| *c) => break,
+            _ = &mut signal => break Stop::Signal,
+            _ = out_closed.wait_for(|c| *c) => break Stop::OutputClosed,
             // Reap finished calls so the set stays small.
             Some(_) = tasks.join_next(), if !tasks.is_empty() => continue,
         };
@@ -59,7 +59,7 @@ where
                     .await;
                 continue;
             }
-            Ok(None) | Err(_) => break,
+            Ok(None) | Err(_) => break Stop::EndOfInput,
         };
         if line.iter().all(u8::is_ascii_whitespace) {
             continue;
@@ -90,8 +90,8 @@ where
                 });
             }
         }
-    }
-    finish(&controller, &mut tasks).await;
+    };
+    finish(&controller, &mut tasks, stop, &mut signal, &mut out_closed).await;
     drop(writer);
     let _ = writer_task.await;
 }

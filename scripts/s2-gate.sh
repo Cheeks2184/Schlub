@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# S2 gate (docs/roadmap.md#s2--usable-contract-and-local-adapters).
+# S2 gate (docs/roadmap.md#s2--one-contract-across-clients).
 #
 # 1. Builds the locked release controller, the Rust client example and the
 #    test fixture (separately, so the shipped binary is built alone).

@@ -234,9 +234,45 @@ pub async fn termination_signal() {
     .await
 }
 
-/// End a persistent lifetime: cancel all work, close the browser, give in-flight
-/// tasks a bounded grace to deliver their (cancelled) results, then stop writing.
-pub async fn finish(controller: &Arc<Controller>, tasks: &mut tokio::task::JoinSet<()>) {
+/// Why a persistent adapter stopped reading.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stop {
+    /// stdin reached end of file: no more requests.
+    EndOfInput,
+    /// SIGINT, SIGTERM or SIGHUP.
+    Signal,
+    /// stdout can no longer be written: nobody is listening.
+    OutputClosed,
+}
+
+/// End a persistent lifetime.
+///
+/// End of input means "no more requests", not "abandon what was asked":
+/// admitted requests run to completion first. Each is bounded by its own
+/// deadline (queue time included), so the drain is bounded too, and `printf
+/// '…' | schlub stdio` works as expected. A signal or a closed stdout, before or
+/// during the drain, cancels everything promptly instead.
+///
+/// Then: cancel whatever remains, close the browser, give in-flight tasks a
+/// bounded grace to deliver their (cancelled) results, and stop writing.
+pub async fn finish<S>(
+    controller: &Arc<Controller>,
+    tasks: &mut tokio::task::JoinSet<()>,
+    stop: Stop,
+    signal: &mut S,
+    out_closed: &mut watch::Receiver<bool>,
+) where
+    S: std::future::Future<Output = ()> + Unpin,
+{
+    if stop == Stop::EndOfInput {
+        loop {
+            tokio::select! {
+                r = tasks.join_next() => if r.is_none() { break },
+                _ = &mut *signal => break,
+                _ = out_closed.wait_for(|c| *c) => break,
+            }
+        }
+    }
     let _ = controller.shutdown().await;
     let grace = tokio::time::sleep(limits::CLEANUP_GRACE + Duration::from_millis(500));
     tokio::pin!(grace);

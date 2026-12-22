@@ -108,6 +108,15 @@ fn strip(v: &mut Value) {
 
 fn normalize(mut v: Value, origin: &str) -> Value {
     strip(&mut v);
+    // `engine_unverified` depends on which browser build runs the suite (a beta
+    // or canary build carries it on the first result of each session), not on
+    // the adapter. Every other warning is compared.
+    if let Some(Value::Array(w)) = v.get_mut("warnings") {
+        w.retain(|w| w["code"] != "engine_unverified");
+        if w.is_empty() {
+            v.as_object_mut().unwrap().remove("warnings");
+        }
+    }
     let text = serde_json::to_string(&v).unwrap().replace(origin, "http://allowed.test");
     serde_json::from_str(&text).unwrap()
 }
@@ -203,7 +212,7 @@ async fn golden_cli() {
 
 struct Peer {
     child: Child,
-    stdin: ChildStdin,
+    stdin: Option<ChildStdin>,
     lines: Lines<BufReader<ChildStdout>>,
     stderr: tokio::task::JoinHandle<Vec<u8>>,
     next: i64,
@@ -225,7 +234,7 @@ impl Peer {
             let _ = err.read_to_end(&mut buf).await;
             buf
         });
-        Peer { child, stdin, lines, stderr, next: 1 }
+        Peer { child, stdin: Some(stdin), lines, stderr, next: 1 }
     }
 
     fn id(&mut self) -> i64 {
@@ -234,9 +243,15 @@ impl Peer {
     }
 
     async fn send_raw(&mut self, bytes: &[u8]) {
-        self.stdin.write_all(bytes).await.unwrap();
-        self.stdin.write_all(b"\n").await.unwrap();
-        self.stdin.flush().await.unwrap();
+        let stdin = self.stdin.as_mut().expect("input already closed");
+        stdin.write_all(bytes).await.unwrap();
+        stdin.write_all(b"\n").await.unwrap();
+        stdin.flush().await.unwrap();
+    }
+
+    /// Close stdin: the end of this client's input.
+    fn close_input(&mut self) {
+        drop(self.stdin.take());
     }
 
     async fn send(&mut self, msg: &Value) {
@@ -272,7 +287,7 @@ impl Peer {
     /// Close stdin; the peer must exit 0 promptly with nothing on stderr and
     /// nothing more on stdout.
     async fn close(mut self) {
-        drop(self.stdin);
+        self.close_input();
         let status = tokio::time::timeout(Duration::from_secs(15), self.child.wait()).await.expect("peer did not exit").unwrap();
         assert!(status.success(), "exit status {status}");
         let rest = self.lines.next_line().await.unwrap();
@@ -591,4 +606,52 @@ async fn mcp_negotiates_both_eras() {
     assert_eq!(ids.len(), 2, "one response per request, none for the notification: {batch}");
     assert!(ids.contains(&json!(100)) && ids.contains(&json!(101)));
     p.close().await;
+}
+
+// ---------------------------------------------------------------------------
+// Lifetime end: end of input drains, a signal cancels.
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn end_of_input_lets_admitted_requests_finish() {
+    let fx = fixture().await;
+    let origin = fx.allowed_origin();
+    for mode in ["stdio", "mcp"] {
+        fx.reset();
+        let mut p = Peer::spawn(mode, &origin).await;
+        let req = success(&fx.form_url(Variant::Default));
+        let msg = if mode == "mcp" {
+            json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": tool_call(&req)})
+        } else {
+            json!({"jsonrpc": "2.0", "id": 1, "method": "schlub.call", "params": req})
+        };
+        // Write the request and close stdin at once, like `printf … | schlub stdio`.
+        p.send(&msg).await;
+        p.close_input();
+        let r = p.recv().await;
+        let outcome = if mode == "mcp" { tool_outcome(&r) } else { r["result"].clone() };
+        assert_eq!(outcome["ok"], true, "{mode}: {outcome}");
+        assert_eq!(outcome["effect"], "verified", "{mode}");
+        assert_saved_once(&fx);
+        let status = tokio::time::timeout(Duration::from_secs(15), p.child.wait()).await.expect("exit after drain").unwrap();
+        assert!(status.success());
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_signal_cancels_persistent_work_promptly() {
+    let fx = fixture().await;
+    let mut p = Peer::spawn("stdio", &fx.allowed_origin()).await;
+    p.send(&json!({"jsonrpc": "2.0", "id": 1, "method": "schlub.call", "params": never("sig", 30_000)})).await;
+    tokio::time::sleep(CANCEL_AFTER).await;
+    // SAFETY: plain kill(2) on our own live child.
+    unsafe { libc::kill(p.child.id().unwrap() as i32, libc::SIGTERM) };
+    let started = Instant::now();
+    let r = p.recv().await;
+    assert_eq!(r["result"]["error"]["code"], "cancelled", "{r}");
+    assert_eq!(r["result"]["effect"], "none");
+    let status = tokio::time::timeout(Duration::from_secs(10), p.child.wait()).await.expect("exit").unwrap();
+    assert!(status.success());
+    assert!(started.elapsed() < Duration::from_secs(8), "cancellation must be prompt");
+    let err = p.stderr.await.unwrap();
+    assert!(err.is_empty(), "{}", String::from_utf8_lossy(&err));
 }

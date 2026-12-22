@@ -74,6 +74,12 @@ fn spawn_stderr_ring(fd: std::os::fd::OwnedFd) -> Arc<Mutex<VecDeque<u8>>> {
     ring
 }
 
+/// Survey compatible alternatives (one `--version` per installed browser) on
+/// a blocking thread, so a refusal never stalls other requests on the executor.
+async fn alternatives_off_executor(current: std::path::PathBuf) -> Vec<serde_json::Value> {
+    tokio::task::spawn_blocking(move || compat::detect::alternatives(&current, Manifest::embedded())).await.unwrap_or_default()
+}
+
 impl Engine {
     /// Launch and verify a fresh browser. On any failure after spawning, everything
     /// is torn down before returning, and the cleanup record is returned with the error.
@@ -137,7 +143,7 @@ impl Engine {
         if eng.assessment.policy == RunPolicy::Refuse {
             let mut a = eng.assessment.clone();
             let c = eng.close().await;
-            a.suggest(compat::detect::alternatives(&path, manifest));
+            a.suggest(alternatives_off_executor(path.clone()).await);
             return Err((EngineError::Incompatible(Box::new(a)), Some(c)));
         }
         match sandbox::verify(eng.process.pid(), launch_deadline).await {
@@ -200,7 +206,7 @@ impl Engine {
             let manifest = Manifest::embedded();
             let mut a = compat::classify(&line, None, manifest);
             if a.policy == RunPolicy::Refuse {
-                a.suggest(compat::detect::alternatives(&self.selected.path, manifest));
+                a.suggest(alternatives_off_executor(self.selected.path.clone()).await);
                 return EngineError::Incompatible(Box::new(a));
             }
         }

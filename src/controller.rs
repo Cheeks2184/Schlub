@@ -563,7 +563,18 @@ impl Controller {
         };
         let browser = match browser {
             Some(b) => b,
-            None => self.browser_hint.get_or_init(|| browser_prelaunch(&self.cfg)).clone(),
+            // `--version` is a blocking child process (normally ~20 ms, bounded at
+            // 5 s): run it off the executor so a slow binary cannot stall other
+            // requests or their cancellation. Computed once per lifetime.
+            None => match self.browser_hint.get() {
+                Some(v) => v.clone(),
+                None => {
+                    let cfg = self.cfg.clone();
+                    let v =
+                        tokio::task::spawn_blocking(move || browser_prelaunch(&cfg)).await.unwrap_or_else(|_| json!({"status": "unknown"}));
+                    self.browser_hint.get_or_init(|| v).clone()
+                }
+            },
         };
         let mut origins: Vec<String> = self.cfg.policy.origins().collect();
         origins.sort();

@@ -1,0 +1,187 @@
+//! Browser selection and compatibility refusals, through every interface.
+//!
+//! Fake "browsers" are tiny shell scripts that answer `--version` and then fail
+//! to start, which is all the refusal paths need: a build below the supported
+//! floor, a far-future build, a program that is not Chromium, and a missing
+//! path. The real-browser paths (tested, unverified-but-capable) are covered by
+//! the other suites and by the compatibility lab (docs/compatibility.md).
+//!
+//! What must hold everywhere: the refusal is `engine_incompatible` (or
+//! `engine_missing`) with effect `none`, the same structured
+//! `error.detail.compatibility` reaches CLI, stdio and MCP callers, and nothing
+//! is ever silently swapped for another browser.
+
+use std::io::Write;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+use serde_json::{Value, json};
+
+fn exe() -> PathBuf {
+    PathBuf::from(env!("CARGO_BIN_EXE_schlub"))
+}
+
+/// A private directory with fake browsers; removed on drop.
+struct Fakes(PathBuf);
+
+impl Fakes {
+    fn new(tag: &str) -> Fakes {
+        let dir = std::env::temp_dir().join(format!("schlub-compat-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        Fakes(dir)
+    }
+
+    /// A script that prints `version_line` for `--version` and fails otherwise.
+    fn browser(&self, name: &str, version_line: &str) -> PathBuf {
+        let p = self.0.join(name);
+        std::fs::write(&p, format!("#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo \"{version_line}\"; exit 0; fi\nexit 1\n"))
+            .unwrap();
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+        p
+    }
+}
+
+impl Drop for Fakes {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn navigate() -> Value {
+    json!({"v": 1, "id": "c1", "op": "navigate", "args": {"kind": "go", "url": "http://127.0.0.1:9/"}})
+}
+
+/// Run `schlub <args>` with `stdin`; returns (exit code, stdout, stderr).
+fn run(args: &[&str], env: &[(&str, &str)], stdin: &str) -> (i32, String, String) {
+    let mut cmd = Command::new(exe());
+    cmd.args(args).env_remove("SCHLUB_ENGINE").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    for (k, v) in env {
+        cmd.env(k, v);
+    }
+    let mut child = cmd.spawn().unwrap();
+    child.stdin.take().unwrap().write_all(stdin.as_bytes()).unwrap();
+    let out = child.wait_with_output().unwrap();
+    (out.status.code().unwrap_or(-1), String::from_utf8(out.stdout).unwrap(), String::from_utf8(out.stderr).unwrap())
+}
+
+fn cli(engine: &Path) -> (i32, Value) {
+    let (code, out, err) = run(&["run", "--json", "--engine", engine.to_str().unwrap()], &[], &navigate().to_string());
+    assert!(err.is_empty(), "stderr: {err}");
+    (code, serde_json::from_str(&out).unwrap())
+}
+
+fn compat(o: &Value) -> &Value {
+    &o["error"]["detail"]["compatibility"]
+}
+
+#[test]
+fn too_old_is_refused_with_an_update_remedy() {
+    let f = Fakes::new("old");
+    let old = f.browser("chrome", "Google Chrome 120.0.6099.109");
+    let (code, o) = cli(&old);
+    assert_eq!(code, 4, "{o}");
+    assert_eq!(
+        (o["ok"].clone(), o["effect"].clone(), o["error"]["code"].clone()),
+        (json!(false), json!("none"), json!("engine_incompatible"))
+    );
+    let c = compat(&o);
+    assert_eq!(c["status"], "too_old", "{c}");
+    assert_eq!(c["version"], "120.0.6099.109");
+    // update_browser, or select_browser when a compatible one is installed here.
+    assert!(["update_browser", "select_browser"].contains(&c["remedy"]["action"].as_str().unwrap()), "{c}");
+    assert!(o["error"]["message"].as_str().unwrap().contains("Update the browser"), "{o}");
+    // Never a silent switch: the refusal stands even if alternatives exist.
+    assert!(c["alternatives"].as_array().is_none_or(|a| a.iter().all(|x| x["engine"].is_string())));
+}
+
+#[test]
+fn a_program_that_is_not_chromium_is_refused() {
+    let f = Fakes::new("other");
+    let other = f.browser("firefox", "Mozilla Firefox 140.0");
+    let (code, o) = cli(&other);
+    assert_eq!(code, 4);
+    let c = compat(&o);
+    assert_eq!((c["status"].clone(), c["remedy"]["action"].clone()), (json!("incompatible"), json!("select_browser")), "{o}");
+}
+
+#[test]
+fn doctor_reports_versions_without_launching() {
+    let f = Fakes::new("doctor");
+    let future = f.browser("chrome-future", "Chromium 175.0.9000.1");
+    let (code, out, _) = run(&["doctor", "--json", "--no-launch", "--engine", future.to_str().unwrap()], &[], "");
+    let d: Value = serde_json::from_str(&out).unwrap();
+    // Far newer than this Schlub knows: unverified, runs only after checks, and
+    // the remedy is to update Schlub, not the browser.
+    assert_eq!(code, 0, "{d}");
+    assert_eq!(d["status"], "warn");
+    let c = &d["compatibility"];
+    assert_eq!(
+        (c["status"].clone(), c["schlubOutdated"].clone(), c["remedy"]["action"].clone()),
+        (json!("unverified"), json!(true), json!("update_schlub")),
+        "{c}"
+    );
+    assert!(d["manifest"]["revision"].as_u64().is_some());
+
+    let old = f.browser("chrome-old", "Chromium 100.0.1.1");
+    let (code, out, _) = run(&["doctor", "--json", "--no-launch", "--engine", old.to_str().unwrap()], &[], "");
+    let d: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!((code, d["status"].clone(), d["compatibility"]["status"].clone()), (4, json!("fail"), json!("too_old")));
+
+    // Human-readable form says the same thing.
+    let (code, text, _) = run(&["doctor", "--no-launch", "--engine", old.to_str().unwrap()], &[], "");
+    assert_eq!(code, 4);
+    assert!(text.contains("older than the oldest supported version"), "{text}");
+}
+
+#[test]
+fn selection_errors_are_explicit() {
+    // Unknown ID: a usage error before anything runs.
+    let (code, out, err) = run(&["run", "--json", "--engine", "netscape"], &[], &navigate().to_string());
+    assert_eq!((code, out.as_str()), (2, ""));
+    assert!(err.contains("unknown browser"), "{err}");
+    // Missing path: engine_missing, never a fallback to an installed browser.
+    let (code, out, _) = run(&["run", "--json", "--engine", "/nonexistent/chrome"], &[], &navigate().to_string());
+    let o: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!((code, o["error"]["code"].clone()), (4, json!("engine_missing")), "{o}");
+    // SCHLUB_ENGINE is honoured, and the flag wins over it.
+    let f = Fakes::new("env");
+    let old = f.browser("chrome", "Google Chrome 120.0.6099.109");
+    let (_, out, _) = run(&["run", "--json"], &[("SCHLUB_ENGINE", old.to_str().unwrap())], &navigate().to_string());
+    let o: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(o["error"]["detail"]["compatibility"]["status"], "too_old", "{o}");
+    let (_, out, _) =
+        run(&["run", "--json", "--engine", "/nonexistent/chrome"], &[("SCHLUB_ENGINE", old.to_str().unwrap())], &navigate().to_string());
+    let o: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(o["error"]["code"], "engine_missing", "{o}");
+}
+
+/// The same refusal, with the same structured detail, through stdio and MCP.
+#[test]
+fn refusals_carry_the_same_detail_through_persistent_adapters() {
+    let f = Fakes::new("adapters");
+    let old = f.browser("chrome", "Google Chrome 120.0.6099.109");
+    let engine = old.to_str().unwrap();
+    let (_, cli_o) = cli(&old);
+
+    let call = json!({"jsonrpc": "2.0", "id": 1, "method": "schlub.call", "params": navigate()});
+    let (code, out, err) = run(&["stdio", "--engine", engine], &[], &format!("{call}\n"));
+    assert_eq!((code, err.as_str()), (0, ""));
+    let stdio_o = serde_json::from_str::<Value>(out.lines().next().unwrap()).unwrap()["result"].clone();
+
+    let tool = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+        "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28"},
+        "name": "schlub_navigate", "arguments": {"kind": "go", "url": "http://127.0.0.1:9/", "id": "c1"}}});
+    let (code, out, err) = run(&["mcp", "--engine", engine], &[], &format!("{tool}\n"));
+    assert_eq!((code, err.as_str()), (0, ""));
+    let r: Value = serde_json::from_str(out.lines().next().unwrap()).unwrap();
+    assert_eq!(r["result"]["isError"], true);
+    let mcp_o = r["result"]["structuredContent"].clone();
+
+    for (name, o) in [("stdio", &stdio_o), ("mcp", &mcp_o)] {
+        assert_eq!(o["error"]["code"], "engine_incompatible", "{name}: {o}");
+        assert_eq!(o["effect"], "none", "{name}");
+        assert_eq!(compat(o), compat(&cli_o), "{name}: compatibility detail must match the CLI's");
+    }
+}

@@ -395,6 +395,35 @@ mod tests {
     use super::*;
 
     #[test]
+    fn results_never_exceed_the_cap() {
+        let make = |last: usize, steps: usize| -> Outcome {
+            serde_json::from_value(serde_json::json!({
+                "v": 1, "id": "a", "ok": true, "effect": "verified", "elapsedMs": 1,
+                "data": {
+                    "steps": (0..steps).map(|i| serde_json::json!({"index": i, "op": "observe", "ok": true, "effect": "none", "elapsedMs": 0, "evidence": {"kind": "x".repeat(100)}})).collect::<Vec<_>>(),
+                    "last": {"view": "text", "text": "x".repeat(last)}
+                }
+            }))
+            .unwrap()
+        };
+        let cap = 4096;
+        let size = |o: &Outcome| serde_json::to_vec(o).unwrap().len();
+        // Within the cap: untouched.
+        let small = make(100, 2).bounded(cap);
+        assert!(small.warnings.is_empty() && small.data.as_ref().unwrap().get("last").is_some());
+        // An oversized final observation is dropped first; the step records stay.
+        let big_last = make(10_000, 2).bounded(cap);
+        assert!(size(&big_last) <= cap);
+        assert_eq!(big_last.warnings[0].code, "result_truncated");
+        let d = big_last.data.as_ref().unwrap();
+        assert!(d.get("last").is_none() && d["steps"].as_array().unwrap().len() == 2);
+        // If that is not enough, all data goes; ok and effect are never changed.
+        let huge = make(10_000, 100).bounded(cap);
+        assert!(size(&huge) <= cap);
+        assert!(huge.data.is_none() && huge.ok && huge.effect == Effect::Verified);
+    }
+
+    #[test]
     fn combine_effects() {
         use Effect::*;
         assert_eq!(combine(&[Verified, Verified, None], false), Verified);

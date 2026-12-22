@@ -1,0 +1,42 @@
+# Format, lint and the full test suite (unit, S1 black-box, S2 adapter/golden)
+# against the runner's packaged Google Chrome. The runner's network is used only
+# to fetch crates and the toolchain; the tests themselves use loopback fixtures.
+# Actions are pinned by commit; the comment gives the release.
+name: ci
+
+on:
+  push:
+    branches: [main, "t3/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo build --locked -p schlub
+      # Shows which browser the suite will use and whether this Schlub accepts it.
+      # A refusal here fails the job before the browser tests, with the remedy.
+      - name: Doctor
+        run: ./target/debug/schlub doctor
+      - run: cargo test --workspace --locked
