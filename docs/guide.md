@@ -15,7 +15,11 @@ There is no daemon, network listener, account or telemetry. Nothing is downloade
 
 ## Install on a clean host
 
-The steps below were tested on Ubuntu 24.04 x86-64.
+The steps below were tested on Ubuntu 24.04 x86-64, on a desktop install and in a fresh `ubuntu:24.04` container. On a minimal system, first install the basic tools as root:
+
+```sh
+apt-get update && apt-get install -y curl gnupg ca-certificates sudo
+```
 
 1. **A browser.** Install Google Chrome from Google's signed repository (stable, or beta, dev or canary for testing upcoming releases):
 
@@ -27,13 +31,22 @@ The steps below were tested on Ubuntu 24.04 x86-64.
    ```
 
    Distribution Chromium packages in the known locations also work (see [browser selection](#choosing-a-browser)). Snap packages and wrapper scripts are not used.
-2. **Rust**, through [rustup](https://rustup.rs). The repository pins 1.95.0 in `rust-toolchain.toml`, and rustup installs it on first use.
+2. **Rust**, through [rustup](https://rustup.rs), and a C linker. The repository pins 1.95.0 in `rust-toolchain.toml`, and rustup installs it on first use.
+
+   ```sh
+   sudo apt-get install -y build-essential
+   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+   . ~/.cargo/env
+   ```
 3. **Build and install** the controller. It is a single binary of about 1.9 MB.
 
    ```sh
    cargo build --release --locked -p schlub
+   mkdir -p ~/.local/bin
    install -m 0755 target/release/schlub ~/.local/bin/schlub     # or /usr/local/bin with sudo
    ```
+
+   Ubuntu adds `~/.local/bin` to `PATH` at login only if it already exists, so after creating it, log in again or run `. ~/.profile`.
 
    Build with `-p schlub`. A workspace build also compiles the test fixture, and Cargo would then merge the fixture's extra `tokio` features into the controller.
 4. **Check** the result:
@@ -42,7 +55,7 @@ The steps below were tested on Ubuntu 24.04 x86-64.
    schlub doctor
    ```
 
-   Doctor starts the browser once on a blank page, with every site blocked, then removes it. It reports the platform, the sandbox, the temporary directory, the installed browsers and their compatibility, and the result of every capability check. Exit status is 0 if Schlub can run (possibly with warnings) and 4 if it cannot. Add `--json` for machine-readable output and `--no-launch` to skip starting the browser.
+   Doctor starts the browser once on a blank page, with every site blocked, then removes it. It reports the platform, the sandbox, the temporary directory, the installed browsers and their compatibility, and the result of every capability check. Exit status is 0 if Schlub can run (possibly with warnings) and 4 if it cannot. Add `--json` for machine-readable output and `--no-launch` to skip starting the browser. `--no-launch` checks the installation only; it says "the browser was not started" and does not prove the sandbox works. In a container, see [containers](#containers).
 
 **Uninstall.** Delete the binary and, if you like, the font cache in `~/.cache/schlub`. Schlub keeps no other state: every browser profile is created in a private temporary directory and removed after use.
 
@@ -77,7 +90,7 @@ The [compatibility page](compatibility.md) has the policy and the tested version
 
 ## Run one request (CLI)
 
-The test fixture is a tiny local site with an allowed and a denied origin. Start it in one terminal. It prints its origins and runs until its stdin closes.
+The test fixture is a tiny local site with an allowed and a denied origin. Start it in one terminal, from the repository. It picks free ports, prints its origins and runs until its stdin closes.
 
 ```sh
 cargo build --release --locked -p schlub-fixture
@@ -85,10 +98,10 @@ target/release/schlub-fixture
 # {"admin":"http://127.0.0.1:36579","allowed":"http://127.0.0.1:46109","denied":"http://127.0.0.1:42945"}
 ```
 
-In another terminal:
+In another terminal, set `ORIGIN` to the `allowed` address it printed (the port differs on every start):
 
 ```sh
-ORIGIN=http://127.0.0.1:46109
+ORIGIN=http://127.0.0.1:46109     # use the port your fixture printed
 cat > job.json <<EOF
 {"v": 1, "id": "fixture1", "op": "batch",
  "args": {"return": "last", "steps": [
@@ -121,6 +134,8 @@ The result is one line, shown reformatted here with the step records abbreviated
  "cleanup": {"graceful": true, "killed": 0, "remaining": 0, "dataRemoved": true}}
 ```
 
+`cleanup.killed` counts browser helper processes that were still exiting when cleanup ran; on a slower machine it is often above zero even when `graceful` is true. `remaining` and `dataRemoved` are what show a clean finish.
+
 `GET <admin>/state` shows the fixture's server-side ledger (`"writes": ["Leeds"]`). `POST <admin>/reset` clears it.
 
 ## Keep a session open (stdio)
@@ -128,10 +143,14 @@ The result is one line, shown reformatted here with the step records abbreviated
 `schlub stdio` keeps one browser session for as long as its stdin stays open, so an agent can observe, act and check across several calls. Write one JSON-RPC request per line, and read one response per line. Responses can arrive in any order; match them by `id`.
 
 ```sh
-schlub stdio --allow-origin "$ORIGIN"
-{"jsonrpc":"2.0","id":1,"method":"schlub.call","params":{"v":1,"id":"open","op":"navigate","args":{"kind":"go","url":"http://127.0.0.1:46109/form"}}}
+cat > requests.jsonl <<EOF
+{"jsonrpc":"2.0","id":1,"method":"schlub.call","params":{"v":1,"id":"open","op":"navigate","args":{"kind":"go","url":"$ORIGIN/form"}}}
 {"jsonrpc":"2.0","id":2,"method":"schlub.call","params":{"v":1,"id":"look","op":"observe","args":{"view":"semantic"}}}
+EOF
+schlub stdio --allow-origin "$ORIGIN" < requests.jsonl
 ```
+
+With a file, the session ends when the file ends, after both requests finish. An agent or program instead keeps stdin open and writes requests as it goes; typing them into `schlub stdio --allow-origin "$ORIGIN"` works too.
 
 Key behaviour:
 
@@ -242,6 +261,17 @@ scripts/compat-lab.sh    # several Chrome builds side by side; see docs/compatib
 
 The gate scripts create a loopback-only network namespace and capture its packets. They need passwordless `sudo` for `unshare`, `ip` and `tcpdump` only, and report the gate as blocked without it. Everything else, including the browser, runs as you. Options are set through the environment (`RUNS`, `OUT`, `TESTS=0`, `CLIENTS=0`, `ENGINE`). The MCP client checks need a one-time install with network access ([reference/mcp-clients](../reference/mcp-clients/)).
 
+## Containers
+
+Chrome's sandbox creates unprivileged user namespaces. Docker's default seccomp profile refuses that, so in a default container `schlub doctor` fails its launch check with `sandbox_unavailable` and names the container's filter as the cause. Schlub will not fall back to running the browser unsandboxed.
+
+Allow user namespaces at the container level instead. Either:
+
+- start the container with a seccomp profile that adds `unshare` and namespace-creating `clone` calls to Docker's default (this keeps the rest of the default filter, but the project has not tested it yet), or
+- start it with `--security-opt seccomp=unconfined`, which was tested with `ubuntu:24.04` and Chrome 159. This removes the container's system-call filter entirely, while the browser's own sandbox stays on. Keep the container otherwise locked down: no `--privileged`, no added capabilities.
+
+Never use `--privileged`, `--cap-add SYS_ADMIN` or a browser flag that disables the sandbox to work around this.
+
 ## Troubleshooting
 
 | Result | Cause and fix |
@@ -249,7 +279,7 @@ The gate scripts create a loopback-only network namespace and capture its packet
 | `engine_missing` | No supported browser was found, or the selected one is not installed. Run `schlub doctor` to see what was found. |
 | `engine_incompatible` | `error.detail.compatibility` gives the reason and `remedy.action`: `update_browser`, `update_schlub` or `select_browser`. See [compatibility](compatibility.md). |
 | `engine_unverified` warning | The browser is newer than this Schlub has been tested with. It passed the capability checks, so it runs, but update Schlub when you can. |
-| `sandbox_unavailable` | The browser could not start its sandbox. Use Google's package or a distribution package. A downloaded build needs its `chrome-sandbox` helper installed root-owned with mode 4755. Never use `--no-sandbox`; Schlub has no such option. |
+| `sandbox_unavailable` | The browser could not start its sandbox. `schlub doctor` names the likely cause. Use Google's package or a distribution package. A downloaded build needs its `chrome-sandbox` helper installed root-owned with mode 4755. In a container, see [containers](#containers). Never use `--no-sandbox`; Schlub has no such option. |
 | `internal` with "temporary directory path is too long" | Set `TMPDIR` to a shorter directory, such as `/tmp`. |
 | `denied` | The URL, a redirect or the final page was outside the `--allow-origin` grants. |
 | `navigation_failed` | The site could not be reached. The message includes the Chromium network error name. |

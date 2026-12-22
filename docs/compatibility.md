@@ -84,7 +84,7 @@ Every assessment has the same machine-readable shape. It appears in `schlub doct
 | --- | --- |
 | Platform | Linux x86-64. Tested on Ubuntu 24.04. |
 | Browser | Google Chrome or Chromium from a distribution package, with a working sandbox, major `minimumMajor` (132) or newer. Builds marked `tested` or `supported` in the manifest are promised; newer builds are accepted after their checks pass and are best effort until tested. |
-| Sandbox | Required. Downloaded builds (Chrome for Testing, Playwright's browsers) need a setuid `chrome-sandbox` helper or an AppArmor profile on hosts that restrict user namespaces. Schlub never adds `--no-sandbox`. |
+| Sandbox | Required. Downloaded builds (Chrome for Testing, Playwright's browsers) need a setuid `chrome-sandbox` helper or an AppArmor profile on hosts that restrict user namespaces. Containers must allow user namespaces ([guide](guide.md#containers)). Schlub never adds `--no-sandbox`. |
 | Protocol | DevTools protocol 1.3 over `--remote-debugging-pipe`. No debugging port is opened. |
 | MCP | Revisions 2026-07-28, 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05 over stdio. |
 | Rust | 1.95.0 (pinned in `rust-toolchain.toml`) for building from source and for the `schlub::client` library. |

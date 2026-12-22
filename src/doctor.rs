@@ -52,6 +52,9 @@ pub struct Report {
     /// check when it ran.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub compatibility: Option<Value>,
+    /// Whether the launch check ran. Without it (`--no-launch`, or a refusal
+    /// before launch), an `ok` status says nothing about the sandbox.
+    pub launch_checked: bool,
 }
 
 impl Report {
@@ -74,8 +77,57 @@ fn platform() -> Item {
     }
 }
 
+/// Whether this process runs inside a container (Docker, Podman, Kubernetes, LXC).
+fn in_container() -> bool {
+    if std::path::Path::new("/.dockerenv").exists() || std::path::Path::new("/run/.containerenv").exists() {
+        return true;
+    }
+    std::fs::read_to_string("/proc/1/cgroup").is_ok_and(|c| cgroup_says_container(&c))
+}
+
+fn cgroup_says_container(cgroup: &str) -> bool {
+    ["docker", "kubepods", "containerd", "libpod", "lxc"].iter().any(|k| cgroup.contains(k))
+}
+
+/// Whether a seccomp filter applies to this process (`Seccomp: 2`). Docker's
+/// default filter refuses unprivileged user-namespace creation, which Chrome's
+/// sandbox needs; the browser inherits the filter from us.
+fn seccomp_filtered() -> bool {
+    std::fs::read_to_string("/proc/self/status").is_ok_and(|s| status_says_filtered(&s))
+}
+
+fn status_says_filtered(status: &str) -> bool {
+    status.lines().any(|l| l.starts_with("Seccomp:") && l.split_whitespace().nth(1) == Some("2"))
+}
+
+/// Remedy for a browser that could not start its sandbox. In a filtered container
+/// the browser is usually fine and the container's system-call filter is the
+/// cause, so pointing at the browser would send the operator in a circle.
+fn sandbox_remedy() -> String {
+    if in_container() && seccomp_filtered() {
+        "This is a container whose system-call filter blocks the user namespaces the browser sandbox needs. \
+         Start it with a seccomp profile that allows them (or --security-opt seccomp=unconfined); see docs/guide.md#containers. \
+         Never disable the browser sandbox itself."
+            .into()
+    } else {
+        "Use a packaged Google Chrome or distribution Chromium whose sandbox works on this host (see docs/guide.md#troubleshooting). \
+         Never disable the sandbox."
+            .into()
+    }
+}
+
 fn user_namespaces() -> Item {
     let read = |p: &str| std::fs::read_to_string(p).ok().map(|s| s.trim().to_string());
+    if in_container() && seccomp_filtered() {
+        // Informational: some runtimes' filters allow user namespaces. The launch
+        // check decides, and its remedy names the container when it fails.
+        return item(
+            "user_namespaces",
+            Level::Info,
+            "Running in a container with a system-call filter. Docker's default filter blocks the user namespaces the browser sandbox needs; the launch check will tell.",
+            None,
+        );
+    }
     match read("/proc/sys/kernel/apparmor_restrict_unprivileged_userns").as_deref() {
         Some("1") => item(
             "user_namespaces",
@@ -165,6 +217,14 @@ pub async fn run(choice: &Choice, launch: bool) -> Report {
     assessment.suggest(others);
     if assessment.policy == RunPolicy::Refuse || !launch {
         checks.push(version_item(&assessment, launch));
+        if !launch && assessment.policy != RunPolicy::Refuse {
+            checks.push(item(
+                "launch",
+                Level::Info,
+                "Not started (--no-launch), so the sandbox and capability checks did not run.",
+                Some("Run `schlub doctor` without --no-launch to test them.".into()),
+            ));
+        }
         return finish(checks, browsers, Some(assessment.to_value()), m);
     }
 
@@ -201,10 +261,7 @@ pub async fn run(choice: &Choice, launch: bool) -> Report {
         Err(f) => {
             let detail = f.error.detail.as_ref().and_then(|d| d.get("compatibility")).cloned();
             let remedy = match f.error.code {
-                crate::protocol::outcome::ErrorCode::SandboxUnavailable => Some(
-                    "Use a packaged Google Chrome or distribution Chromium whose sandbox works on this host. Never disable the sandbox."
-                        .into(),
-                ),
+                crate::protocol::outcome::ErrorCode::SandboxUnavailable => Some(sandbox_remedy()),
                 crate::protocol::outcome::ErrorCode::EngineIncompatible => {
                     detail.as_ref().and_then(|d| d["remedy"]["message"].as_str()).map(str::to_string)
                 }
@@ -232,7 +289,8 @@ fn version_item(a: &compat::Assessment, launched: bool) -> Item {
 
 fn finish(checks: Vec<Item>, browsers: Vec<Value>, compatibility: Option<Value>, m: &Manifest) -> Report {
     let status = checks.iter().map(|c| c.level).filter(|l| *l != Level::Info).max().unwrap_or(Level::Ok);
-    Report { status, schlub: env!("CARGO_PKG_VERSION"), manifest: m.summary(), checks, browsers, compatibility }
+    let launch_checked = checks.iter().any(|c| c.name == "launch" && c.level != Level::Info);
+    Report { status, schlub: env!("CARGO_PKG_VERSION"), manifest: m.summary(), checks, browsers, compatibility, launch_checked }
 }
 
 /// Human-readable rendering for the terminal.
@@ -267,10 +325,39 @@ pub fn render(r: &Report) -> String {
     out.push_str(&format!(
         "\nResult: {}\n",
         match r.status {
+            Level::Ok | Level::Info if !r.launch_checked => "installation looks ready; the browser was not started",
+            Level::Warn if !r.launch_checked => "installation looks ready, with warnings; the browser was not started",
             Level::Ok | Level::Info => "ready",
             Level::Warn => "ready, with warnings",
             Level::Fail => "not ready",
         }
     ));
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn recognizes_a_filtered_container() {
+        assert!(status_says_filtered("Name:\tschlub\nSeccomp:\t2\nSeccomp_filters:\t1\n"));
+        assert!(!status_says_filtered("Seccomp:\t0\n"));
+        assert!(!status_says_filtered("Name:\tschlub\n"));
+        assert!(cgroup_says_container("0::/system.slice/docker-3f2a.scope\n"));
+        assert!(cgroup_says_container("12:pids:/kubepods/burstable/pod1\n"));
+        assert!(!cgroup_says_container("0::/init.scope\n"));
+    }
+
+    #[test]
+    fn a_skipped_launch_never_reads_as_ready() {
+        let m = Manifest::embedded();
+        let checks = vec![item("launch", Level::Info, "Not started", None)];
+        let r = finish(checks, Vec::new(), None, m);
+        assert!(!r.launch_checked);
+        assert!(render(&r).contains("the browser was not started"));
+        let r = finish(vec![item("launch", Level::Ok, "started", None)], Vec::new(), None, m);
+        assert!(r.launch_checked);
+        assert!(render(&r).ends_with("Result: ready\n"));
+    }
 }

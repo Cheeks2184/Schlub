@@ -188,7 +188,7 @@ impl Engine {
         let tail = String::from_utf8_lossy(&tail);
         if tail.contains("No usable sandbox") || tail.contains("sandbox") && tail.contains("FATAL") {
             return EngineError::SandboxUnavailable(
-                "The browser could not start its sandbox on this system. Schlub will not run it unsandboxed. See docs/guide.md for host requirements."
+                "The browser could not start its sandbox on this system. Schlub will not run it unsandboxed. Run `schlub doctor` for the cause and remedy."
                     .into(),
             );
         }
