@@ -123,7 +123,15 @@ fn doctor(exe: &PathBuf, engine: Option<&str>) -> Value {
     if let Some(e) = engine {
         cmd.args(["--engine", e]);
     }
-    cmd.output().ok().and_then(|o| serde_json::from_slice(&o.stdout).ok()).unwrap_or(Value::Null)
+    // Doctor is operator-facing and names local paths (the font cache under
+    // $HOME). The report is committed evidence, so the home directory is
+    // replaced with `~` before it is parsed.
+    let Ok(o) = cmd.output() else { return Value::Null };
+    let mut text = String::from_utf8_lossy(&o.stdout).into_owned();
+    if let Some(home) = std::env::var_os("HOME").and_then(|h| h.into_string().ok()).filter(|h| h.len() > 1) {
+        text = text.replace(&home, "~");
+    }
+    serde_json::from_str(&text).unwrap_or(Value::Null)
 }
 
 fn run_cmd(args: &[String]) -> i32 {

@@ -133,6 +133,11 @@ pub async fn run(choice: &Choice, launch: bool) -> Report {
     let selected = match detect::select(choice) {
         Ok(s) => s,
         Err(message) => {
+            // Doctor is operator-facing, so it may name the path the operator chose.
+            let message = match choice {
+                Choice::Path(p) => format!("There is no executable browser program at {}.", p.display()),
+                _ => message,
+            };
             checks.push(item(
                 "browser",
                 Level::Fail,

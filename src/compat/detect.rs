@@ -113,7 +113,8 @@ pub fn select(choice: &Choice) -> Result<Selected, String> {
                     channel: known.map_or("custom", |k| k.channel),
                 })
             } else {
-                Err(format!("The browser at {} is missing or not executable.", p.display()))
+                // Agent-facing: no host path. `schlub doctor` adds it for the operator.
+                Err("The selected browser program is missing or not executable. Run `schlub doctor` to list installed browsers.".into())
             }
         }
         Choice::Id(id) => installed()
