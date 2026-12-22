@@ -1,0 +1,2 @@
+ad98244848d05cbb081a2bb07ae7dbde8504ecf182c1d675bfc02d04e392b7a8  target/release/d1-run
+228280eb6b91f804654ec7f5b8ee5fc57f671c0079f838da881296657dcc1779  target/release/harness

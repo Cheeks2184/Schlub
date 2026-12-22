@@ -1,0 +1,20 @@
+[package]
+name = "schlub-fixture"
+version = "0.1.0"
+description = "Test-only loopback fixture, grader and S1 gate runner for Schlub. Never shipped."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+libc = "=0.2.191"
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = "=1.0.157"
+tokio = { version = "=1.54.1", default-features = false, features = ["rt", "rt-multi-thread", "macros", "time", "sync", "io-util", "io-std", "net", "process"] }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"

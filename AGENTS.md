@@ -7,7 +7,7 @@ This is an MIT-licensed, Linux-first Rust browser project for software agents. T
 1. Read [README.md](README.md), [STATUS.md](STATUS.md), the applicable [roadmap stage](docs/roadmap.md) and its predecessors' evidence. Check the worktree, branch, latest commit and existing changes. Preserve concurrent edits.
 2. Read [vision](docs/vision.md), [architecture](docs/architecture.md), [interface](docs/interface.md) and [security](docs/security.md) before changing behavior. Consult [technology](docs/technology.md) and [open decisions](docs/decisions.md) for unsettled choices. Use [research](docs/research.md) as a starting point. Verify current versions at adoption.
 3. Find the first unpassed prerequisite for the assigned capability. Identify the smallest testable increment, its independent success oracle, limits and negative cases. Resolve routine details within the accepted design. Record significant decisions with evidence.
-4. If implementation is authorized and no stage has begun, start with the [first fixture](docs/validation.md#first-fixture-and-grader). There are no existing Rust commands to run in the planning baseline. Avoid scaffolding future services or speculative abstractions.
+4. If implementation is authorized and no stage has begun, start with the [first fixture](docs/validation.md#first-fixture-and-grader). The build, test and gate commands are in the [guide](docs/guide.md#checks). Avoid scaffolding future services or speculative abstractions.
 5. Keep implementation, regression cases and documentation together. Update status after each pass, including partial and blocked work. Leave enough detail to resume without conversation history.
 
 ## Engineering rules

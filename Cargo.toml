@@ -1,0 +1,52 @@
+[workspace]
+members = [".", "fixture"]
+# Backend comparison spikes keep their own lockfiles so they never enter the product graph.
+exclude = ["experiments"]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.95"
+license = "MIT"
+repository = "https://github.com/Cheeks2184/Schlub"
+
+[package]
+name = "schlub"
+version = "0.1.0"
+description = "A Linux-native browser controller for software agents (S1: one disposable job)."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[[bin]]
+name = "schlub"
+path = "src/main.rs"
+
+[dependencies]
+# Keep this list short: every entry is reviewed in docs/decisions/D1-backend.md.
+libc = "=0.2.191"
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = { version = "=1.0.157", features = ["raw_value"] }
+tokio = { version = "=1.54.1", default-features = false, features = ["rt", "macros", "time", "sync", "io-util", "net", "signal"] }
+url = "=2.5.9"
+
+[dev-dependencies]
+# Test-only: the fixture, grader and black-box runner. Never linked into the binary.
+schlub-fixture = { path = "fixture" }
+tokio = { version = "=1.54.1", default-features = false, features = ["rt", "rt-multi-thread", "macros", "time"] }
+
+[profile.release]
+# Small, self-contained controller. Measurements in evidence/s1 use this profile.
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"

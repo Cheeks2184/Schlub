@@ -1,0 +1,98 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running unittests src/lib.rs (target/debug/deps/schlub-cdfe97051ffb3e57)
+
+running 39 tests
+test browser::observe::tests::cuts_on_char_boundaries ... ok
+test browser::locate::tests::quad_area_and_truncation ... ok
+test browser::refs::tests::same_node_same_fingerprint_keeps_ref ... ok
+test browser::locate::tests::label_sources_are_recognized ... ok
+test browser::refs::tests::changed_semantics_issue_a_new_ref_and_retire_the_old ... ok
+test browser::refs::tests::document_change_retires_and_never_reuses ... ok
+test engine::launch::tests::args_never_disable_the_sandbox_or_open_a_port ... ok
+test cdp::tests::disconnect_fails_pending_calls_with_reason ... ok
+test cdp::tests::sessions_are_serialized_into_commands ... ok
+test cdp::tests::malformed_frame_closes_the_connection ... ok
+test engine::launch::tests::long_temp_dirs_are_refused_before_launch ... ok
+test engine::launch::tests::explicit_missing_engine_is_reported ... ok
+test policy::tests::empty_policy_denies_everything ... ok
+test cdp::tests::out_of_order_replies_reach_the_right_caller ... ok
+test policy::tests::grants_are_exact_origins ... ok
+test policy::tests::idn_hosts_compare_in_ascii_form ... ok
+test engine::launch::tests::font_cache_is_private_and_config_is_escaped ... ok
+test policy::tests::matching_uses_scheme_host_and_effective_port ... ok
+test policy::tests::non_http_schemes_are_refused ... ok
+test policy::tests::resolver_rules_exclude_only_granted_hosts ... ok
+test policy::tests::redaction_drops_query_and_fragment ... ok
+test protocol::outcome::tests::combine_effects ... ok
+test protocol::outcome::tests::exit_codes_prioritize_uncertainty ... ok
+test protocol::outcome::tests::serializes_with_interface_field_names ... ok
+test protocol::request::tests::malformed_json_is_invalid ... ok
+test protocol::request::tests::accepts_the_interface_fixture_request ... ok
+test engine::launch::tests::data_root_is_private_and_removed ... ok
+test protocol::request::tests::rejects_unknown_fields ... ok
+test protocol::request::tests::distinguishes_unsupported_from_invalid ... ok
+test protocol::request::tests::normalizes_names ... ok
+test protocol::request::tests::validates_ids_and_echoes_recoverable_ones ... ok
+test protocol::request::tests::rejects_duplicate_keys_at_every_level ... ok
+test protocol::request::tests::selectors_need_exactly_one_form ... ok
+test protocol::request::tests::enforces_budgets ... ok
+test cdp::tests::event_overflow_invalidates_instead_of_dropping ... ok
+test browser::refs::tests::live_refs_are_bounded ... ok
+test cdp::tests::routes_replies_and_events_across_fragmented_reads ... ok
+test cdp::tests::oversized_message_is_refused_before_parsing ... ok
+test cdp::tests::timeout_removes_pending_and_late_reply_is_discarded ... ok
+
+test result: ok. 39 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running unittests src/main.rs (target/debug/deps/schlub-6d2f93ca927ee2b4)
+
+running 2 tests
+test tests::parses_run ... ok
+test tests::rejects_unknown_and_incomplete ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/engine_lifecycle.rs (target/debug/deps/engine_lifecycle-4c1a37843ff867f8)
+
+running 1 test
+test lifecycle ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.40s
+
+     Running tests/s1_cli.rs (target/debug/deps/s1_cli-1615ffe5d8ab1cf9)
+
+running 17 tests
+test missing_engine_fails_fast_and_cleanly ... ok
+test engine_that_exits_immediately_is_a_launch_failure ... ok
+test invalid_requests_never_start_a_browser ... FAILED
+test ambiguous_button_is_refused_with_candidates ... ok
+test browser_lost_after_dispatch_is_an_uncertain_effect ... ok
+test prerendered_confirmation_is_not_claimed_as_verification ... ok
+test redirect_to_another_origin_is_blocked_with_zero_arrivals ... ok
+test delayed_success_writes_exactly_once ... ok
+test off_origin_subresource_is_blocked_and_task_still_completes ... ok
+test wrong_label_is_not_found_and_writes_nothing ... ok
+test cancellation_before_dispatch_has_no_effect ... ok
+test cancellation_after_dispatch_reports_unknown_and_cleans_up ... ok
+test direct_navigation_to_ungranted_origin_is_denied_before_dispatch ... ok
+test ref_targeting_works_on_a_stable_page ... ok
+test replaced_element_ref_is_stale_and_writes_nothing ... ok
+test engine_that_hangs_at_launch_respects_the_job_deadline ... ok
+test stalled_response_reports_unknown_effect_within_deadline ... ok
+
+failures:
+
+---- invalid_requests_never_start_a_browser stdout ----
+
+thread 'invalid_requests_never_start_a_browser' (1409853) panicked at fixture/src/runner.rs:179:35:
+write job: Os { code: 32, kind: BrokenPipe, message: "Broken pipe" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    invalid_requests_never_start_a_browser
+
+test result: FAILED. 16 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.49s
+
+error: test failed, to rerun pass `-p schlub --test s1_cli`
+exit 101

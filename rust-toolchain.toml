@@ -1,0 +1,6 @@
+# Pinned so builds, lints and measurements are reproducible. Update deliberately
+# and record the change in STATUS.md together with fresh baseline numbers.
+[toolchain]
+channel = "1.95.0"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

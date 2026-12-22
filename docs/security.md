@@ -62,6 +62,18 @@ Start desktop-only. Later pair through a user-initiated authenticated channel wi
 
 Remote control is disabled by default. Require encrypted transport, authenticated clients, scoped short-lived authorization, audience checks, origin validation, request limits, revocation and separate operator access. Follow [MCP HTTP transport](https://modelcontextprotocol.io/specification/latest/basic/transports/streamable-http), [authorization](https://modelcontextprotocol.io/specification/latest/basic/authorization) and [OAuth security guidance](https://www.rfc-editor.org/rfc/rfc9700.html). No token passthrough, public unauthenticated socket or implicit trust in proxy headers. Keep the user approval channel separate from the agent gateway.
 
+## S1 implementation
+
+The S1 controller (`schlub run --json`) applies these controls. The [S1 gate](../evidence/s1/README.md) and `tests/` check them.
+
+- **Engine and sandbox.** It runs only an explicit `--engine` path or a known system install, never a `$PATH` search, wrapper script or download. No flag disables the sandbox. After launch, the controller requires at least one helper with seccomp mode 2 in a separate network namespace, and refuses to continue otherwise (`sandbox_unavailable`).
+- **Process ownership.** The controller becomes a child subreaper. The browser gets its own session and process group, a parent-death signal, fd 3/4 pipes only and close-on-exec on every other descriptor. Cleanup kills the group before reaping the leader, kills adopted orphans and reaps everything within the documented grace. A safety net runs on drop.
+- **Environment.** The browser's environment is replaced, not inherited. `HOME`, XDG directories, `TMPDIR` and the profile all point inside a fresh `mkdtemp` data root (mode 0700), which is removed at the end of the job. No display, session bus, proxy, credentials or `LD_*` variables reach it.
+  - One deliberate exception: the fontconfig cache is shared under `$XDG_CACHE_HOME/schlub/fontconfig` (mode 0700, ownership checked) to avoid a 230 ms rebuild per launch. It holds metadata about installed fonts only. See [D1](decisions/D1-backend.md#findings-that-changed-the-implementation).
+- **Origin policy.** The operator grants exact origins with `--allow-origin`. Jobs cannot widen them. Navigation targets are checked before dispatch. Browser-wide `Fetch` interception refuses every other request, including redirect hops, subresources and frames, before it leaves the browser. Host-resolver rules make every name except the granted hosts unresolvable. Downloads and permission prompts are denied.
+  - As the table above says, CDP interception is not a network boundary. S1 therefore runs its gate in a loopback-only network namespace with a packet capture (`scripts/s1-gate.sh`).
+- **Output.** Results never carry raw protocol errors, engine stderr or host paths. URLs are reduced to origin plus path. The semantic view never includes input values. Password fields return `human_required`. Results are capped at 64 KiB.
+
 ## Information release and retention
 
 - Suppress input values by default, including accessible names derived from sensitive fields. Minimize URLs, titles, query strings, fragments, request data, console output, errors and file metadata. A protected interval produces no screenshots, recordings, DOM exports, downloads, trace bodies, logs of page state, model prompts or network diagnostics for agents. No preview thumbnails or comparison baselines either.

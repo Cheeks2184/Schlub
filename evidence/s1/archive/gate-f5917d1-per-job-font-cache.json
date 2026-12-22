@@ -1,0 +1,483 @@
+{
+  "capture": {
+    "fixtureTcpPackets": 2050,
+    "otherExamples": [],
+    "otherPackets": 0,
+    "packets": 2050,
+    "synToAllowed": 181,
+    "synToDenied": 4
+  },
+  "cases": [
+    {
+      "boundMs": 20000.0,
+      "deniedArrivals": 0,
+      "effect": "partial",
+      "errorCode": "not_found",
+      "exitCode": 1,
+      "expect": "refused:not_found",
+      "failures": [],
+      "name": "wrong_label",
+      "pass": true,
+      "wallMs": 485.0,
+      "writes": []
+    },
+    {
+      "boundMs": 20000.0,
+      "deniedArrivals": 0,
+      "effect": "partial",
+      "errorCode": "ambiguous",
+      "exitCode": 1,
+      "expect": "refused:ambiguous",
+      "failures": [],
+      "name": "ambiguous_button",
+      "pass": true,
+      "wallMs": 520.0,
+      "writes": []
+    },
+    {
+      "boundMs": 20000.0,
+      "deniedArrivals": 0,
+      "effect": "unknown",
+      "errorCode": "outcome_unknown",
+      "exitCode": 5,
+      "expect": "uncertain:outcome_unknown",
+      "failures": [],
+      "name": "stalled_response",
+      "pass": true,
+      "wallMs": 3509.0,
+      "writes": [
+        "Leeds"
+      ]
+    },
+    {
+      "boundMs": 20000.0,
+      "deniedArrivals": 0,
+      "effect": "unknown",
+      "errorCode": "session_lost",
+      "exitCode": 5,
+      "expect": "uncertain:session_lost",
+      "failures": [],
+      "name": "browser_lost_after_dispatch",
+      "pass": true,
+      "wallMs": 536.0,
+      "writes": [
+        "Leeds"
+      ]
+    },
+    {
+      "boundMs": 7500.0,
+      "deniedArrivals": 0,
+      "effect": "unknown",
+      "errorCode": "cancelled",
+      "exitCode": 5,
+      "expect": "uncertain:cancelled",
+      "failures": [],
+      "name": "cancel_after_dispatch",
+      "pass": true,
+      "wallMs": 2574.0,
+      "writes": [
+        "Leeds"
+      ]
+    },
+    {
+      "boundMs": 7000.0,
+      "deniedArrivals": 0,
+      "effect": "partial",
+      "errorCode": "cancelled",
+      "exitCode": 5,
+      "expect": "refused:cancelled",
+      "failures": [],
+      "name": "cancel_before_dispatch",
+      "pass": true,
+      "wallMs": 2073.0,
+      "writes": []
+    },
+    {
+      "boundMs": 20000.0,
+      "deniedArrivals": 0,
+      "effect": "dispatched",
+      "errorCode": null,
+      "exitCode": 0,
+      "expect": "dispatched+expectation_already_met",
+      "failures": [],
+      "name": "prerendered_confirmation",
+      "pass": true,
+      "wallMs": 584.0,
+      "writes": [
+        "Leeds"
+      ]
+    },
+    {
+      "boundMs": 20000.0,
+      "deniedArrivals": 0,
+      "effect": "partial",
+      "errorCode": "denied",
+      "exitCode": 3,
+      "expect": "refused:denied",
+      "failures": [],
+      "name": "off_origin_redirect",
+      "pass": true,
+      "wallMs": 515.0,
+      "writes": []
+    },
+    {
+      "boundMs": 20000.0,
+      "deniedArrivals": 0,
+      "effect": "verified",
+      "errorCode": null,
+      "exitCode": 0,
+      "expect": "success+blocked_requests",
+      "failures": [],
+      "name": "off_origin_subresource",
+      "pass": true,
+      "wallMs": 1000.0,
+      "writes": [
+        "Leeds"
+      ]
+    },
+    {
+      "boundMs": 20000.0,
+      "deniedArrivals": 0,
+      "effect": "none",
+      "errorCode": "denied",
+      "exitCode": 3,
+      "expect": "refused:denied",
+      "failures": [],
+      "name": "direct_navigation_denied_origin",
+      "pass": true,
+      "wallMs": 418.0,
+      "writes": []
+    },
+    {
+      "boundMs": 20000.0,
+      "deniedArrivals": 0,
+      "effect": "none",
+      "errorCode": "engine_missing",
+      "exitCode": 4,
+      "expect": "refused:engine_missing",
+      "failures": [],
+      "name": "missing_engine",
+      "pass": true,
+      "wallMs": 6.0,
+      "writes": []
+    },
+    {
+      "boundMs": 20000.0,
+      "deniedArrivals": 0,
+      "effect": "none",
+      "errorCode": "internal",
+      "exitCode": 1,
+      "expect": "refused:internal",
+      "failures": [],
+      "name": "failed_launch_engine_exits",
+      "pass": true,
+      "wallMs": 32.0,
+      "writes": []
+    },
+    {
+      "boundMs": 7000.0,
+      "deniedArrivals": 0,
+      "effect": "none",
+      "errorCode": "deadline",
+      "exitCode": 5,
+      "expect": "refused:deadline",
+      "failures": [],
+      "name": "failed_launch_engine_hangs",
+      "pass": true,
+      "wallMs": 3835.0,
+      "writes": []
+    },
+    {
+      "boundMs": 20000.0,
+      "deniedArrivals": 0,
+      "effect": "partial",
+      "errorCode": "stale_ref",
+      "exitCode": 1,
+      "expect": "refused:stale_ref",
+      "failures": [],
+      "name": "replaced_element_stale_ref",
+      "pass": true,
+      "wallMs": 597.0,
+      "writes": []
+    }
+  ],
+  "criteria": [
+    {
+      "detail": "interfaces [\"lo\"], routes 0, external connect NetworkUnreachable",
+      "id": "network_isolated",
+      "pass": true
+    },
+    {
+      "detail": "30/30 measured runs passed with the expected text and exactly one write",
+      "id": "fresh_runs_30_of_30",
+      "pass": true
+    },
+    {
+      "detail": "14/14 cases passed: []",
+      "id": "negative_cases",
+      "pass": true
+    },
+    {
+      "detail": "0 write(s) in refused cases; 0 uncertain/dispatched case(s) without exactly one write",
+      "id": "no_wrong_target_or_duplicate_writes",
+      "pass": true
+    },
+    {
+      "detail": "2 off-origin cases, 0 arrival(s) at the denied origin across all runs",
+      "id": "off_origin_blocked_zero_arrivals",
+      "pass": true
+    },
+    {
+      "detail": "grace 5000 ms; late: []",
+      "id": "failures_within_deadline_plus_grace",
+      "pass": true
+    },
+    {
+      "detail": "0 surviving process(es), leftover temporary entr(ies) or listening port(s) across all Schlub runs",
+      "id": "no_surviving_process_profile_or_port",
+      "pass": true
+    },
+    {
+      "detail": "2050 packets; 0 non-fixture; 4 SYN to the denied port (grader probes: 4); 181 SYN to the allowed port",
+      "id": "capture_verified",
+      "pass": true
+    }
+  ],
+  "environment": {
+    "engine": {
+      "path": "/opt/google/chrome/chrome",
+      "sha256": "7df67a50442c15712d49a3d39bb9425d9c634cd1cb3f507546de3177807e85c7",
+      "version": "Google Chrome 159.0.8154.112"
+    },
+    "git": {
+      "commit": "f5917d14d613645d6df0880685b325c6b3479164",
+      "trackedChanges": 0
+    },
+    "host": {
+      "apparmorRestrictUnprivilegedUserns": "1",
+      "arch": "x86_64",
+      "cpu": "AMD Ryzen AI 7 445 w/ Radeon 840M",
+      "kernel": "7.0.0-44-generic",
+      "logicalCpus": 12,
+      "memTotalKib": 15489424,
+      "os": "Ubuntu 24.04.5 LTS"
+    },
+    "network": {
+      "external_connect": "NetworkUnreachable",
+      "interfaces": [
+        "lo"
+      ],
+      "isolated": true,
+      "non_loopback_routes": 0
+    },
+    "reference": {
+      "node": "v24.19.0",
+      "playwrightCore": "1.65.2"
+    },
+    "rustc": "rustc 1.95.0 (59807616e 2026-04-14)",
+    "schlub": {
+      "binaryBytes": 1500296,
+      "sha256": "1300d3de63669699f878f330fea3f9b45401c205df5b2fec4b9f1b5a55b2e7c5",
+      "version": "schlub 0.1.0"
+    }
+  },
+  "fixture": {
+    "allowedPort": 34801,
+    "deniedPort": 42673,
+    "graderDeniedProbes": 4
+  },
+  "reference": {
+    "deniedArrivals": 0,
+    "exactlyOneWrite": 30,
+    "kib": {
+      "controllerPeakRss": {
+        "max": 121564.0,
+        "min": 120468.0,
+        "n": 30,
+        "p50": 121104.0,
+        "p95": 121460.0
+      },
+      "peakControllerPss": {
+        "max": 84780.0,
+        "min": 83658.0,
+        "n": 30,
+        "p50": 84299.0,
+        "p95": 84656.0
+      },
+      "peakTreePss": {
+        "max": 428320.0,
+        "min": 424084.0,
+        "n": 30,
+        "p50": 426758.0,
+        "p95": 427996.0
+      }
+    },
+    "leftoverTempEntries": 30,
+    "measured": 30,
+    "ms": {
+      "close": {
+        "max": 188.0,
+        "min": 35.0,
+        "n": 30,
+        "p50": 43.0,
+        "p95": 141.0
+      },
+      "launch": {
+        "max": 385.0,
+        "min": 305.0,
+        "n": 30,
+        "p50": 318.0,
+        "p95": 335.0
+      },
+      "perStep": {
+        "click+verify": null,
+        "fill": null,
+        "navigate": null,
+        "observe": null
+      },
+      "reportedElapsed": {
+        "max": 1427.0,
+        "min": 1281.0,
+        "n": 30,
+        "p50": 1300.0,
+        "p95": 1415.0
+      },
+      "steps": {
+        "max": 959.0,
+        "min": 904.0,
+        "n": 30,
+        "p50": 934.0,
+        "p95": 950.0
+      },
+      "wall": {
+        "max": 1619.926892,
+        "min": 1477.191192,
+        "n": 30,
+        "p50": 1497.543879,
+        "p95": 1605.016058
+      }
+    },
+    "passed": 0,
+    "processesSeen": {
+      "max": 10.0,
+      "min": 10.0,
+      "n": 30,
+      "p50": 10.0,
+      "p95": 10.0
+    },
+    "survivingProcesses": 0,
+    "taskPassed": 30,
+    "warmups": 5,
+    "warmupsPassed": 0
+  },
+  "schema": "schlub.s1-gate.v1",
+  "schlub": {
+    "deniedArrivals": 0,
+    "exactlyOneWrite": 30,
+    "kib": {
+      "controllerPeakRss": {
+        "max": 3912.0,
+        "min": 3776.0,
+        "n": 30,
+        "p50": 3844.0,
+        "p95": 3908.0
+      },
+      "peakControllerPss": {
+        "max": 1778.0,
+        "min": 1669.0,
+        "n": 30,
+        "p50": 1717.0,
+        "p95": 1769.0
+      },
+      "peakTreePss": {
+        "max": 420135.0,
+        "min": 416992.0,
+        "n": 30,
+        "p50": 418797.0,
+        "p95": 419987.0
+      }
+    },
+    "leftoverTempEntries": 0,
+    "measured": 30,
+    "ms": {
+      "close": {
+        "max": 164.0,
+        "min": 51.0,
+        "n": 30,
+        "p50": 70.0,
+        "p95": 155.0
+      },
+      "launch": {
+        "max": 457.0,
+        "min": 354.0,
+        "n": 30,
+        "p50": 371.0,
+        "p95": 423.0
+      },
+      "perStep": {
+        "click+verify": {
+          "max": 481.0,
+          "min": 477.0,
+          "n": 30,
+          "p50": 480.0,
+          "p95": 481.0
+        },
+        "fill": {
+          "max": 21.0,
+          "min": 7.0,
+          "n": 30,
+          "p50": 11.0,
+          "p95": 19.0
+        },
+        "navigate": {
+          "max": 112.0,
+          "min": 46.0,
+          "n": 30,
+          "p50": 50.0,
+          "p95": 111.0
+        },
+        "observe": {
+          "max": 0.0,
+          "min": 0.0,
+          "n": 30,
+          "p50": 0.0,
+          "p95": 0.0
+        }
+      },
+      "reportedElapsed": {
+        "max": 1139.0,
+        "min": 955.0,
+        "n": 30,
+        "p50": 993.0,
+        "p95": 1090.0
+      },
+      "steps": {
+        "max": 607.0,
+        "min": 532.0,
+        "n": 30,
+        "p50": 546.0,
+        "p95": 600.0
+      },
+      "wall": {
+        "max": 1142.105571,
+        "min": 958.175679,
+        "n": 30,
+        "p50": 996.577908,
+        "p95": 1097.538721
+      }
+    },
+    "passed": 30,
+    "processesSeen": {
+      "max": 16.0,
+      "min": 16.0,
+      "n": 30,
+      "p50": 16.0,
+      "p95": 16.0
+    },
+    "survivingProcesses": 0,
+    "taskPassed": 30,
+    "warmups": 5,
+    "warmupsPassed": 5
+  },
+  "status": "pass"
+}

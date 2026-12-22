@@ -1,0 +1,37 @@
+fixture allowed=http://127.0.0.1:43429 admin=http://127.0.0.1:37751
+warmup-01: ok=true writes_ok=true survivors=0 total_ms=836.0 pss_peak_mb=463.1 err=-
+warmup-02: ok=true writes_ok=true survivors=0 total_ms=967.3 pss_peak_mb=463.7 err=-
+warmup-03: ok=true writes_ok=true survivors=0 total_ms=836.9 pss_peak_mb=462.8 err=-
+warmup-04: ok=true writes_ok=true survivors=0 total_ms=794.0 pss_peak_mb=463.1 err=-
+warmup-05: ok=true writes_ok=true survivors=0 total_ms=899.1 pss_peak_mb=461.3 err=-
+measured-01: ok=true writes_ok=true survivors=0 total_ms=963.4 pss_peak_mb=462.6 err=-
+measured-02: ok=true writes_ok=true survivors=0 total_ms=860.0 pss_peak_mb=463.1 err=-
+measured-03: ok=true writes_ok=true survivors=0 total_ms=894.4 pss_peak_mb=461.2 err=-
+measured-04: ok=true writes_ok=true survivors=0 total_ms=904.0 pss_peak_mb=461.8 err=-
+measured-05: ok=true writes_ok=true survivors=0 total_ms=801.3 pss_peak_mb=461.8 err=-
+measured-06: ok=true writes_ok=true survivors=0 total_ms=841.6 pss_peak_mb=461.3 err=-
+measured-07: ok=true writes_ok=true survivors=0 total_ms=879.6 pss_peak_mb=462.4 err=-
+measured-08: ok=true writes_ok=true survivors=0 total_ms=910.7 pss_peak_mb=461.5 err=-
+measured-09: ok=true writes_ok=true survivors=0 total_ms=801.5 pss_peak_mb=461.3 err=-
+measured-10: ok=true writes_ok=true survivors=0 total_ms=802.5 pss_peak_mb=461.0 err=-
+measured-11: ok=true writes_ok=true survivors=0 total_ms=810.6 pss_peak_mb=462.4 err=-
+measured-12: ok=true writes_ok=true survivors=0 total_ms=796.0 pss_peak_mb=462.2 err=-
+measured-13: ok=true writes_ok=true survivors=0 total_ms=1009.6 pss_peak_mb=461.7 err=-
+measured-14: ok=true writes_ok=true survivors=0 total_ms=850.1 pss_peak_mb=465.4 err=-
+measured-15: ok=true writes_ok=true survivors=0 total_ms=902.4 pss_peak_mb=461.8 err=-
+measured-16: ok=true writes_ok=true survivors=0 total_ms=992.3 pss_peak_mb=462.2 err=-
+measured-17: ok=true writes_ok=true survivors=0 total_ms=933.6 pss_peak_mb=462.3 err=-
+measured-18: ok=true writes_ok=true survivors=0 total_ms=894.5 pss_peak_mb=463.5 err=-
+measured-19: ok=true writes_ok=true survivors=0 total_ms=911.1 pss_peak_mb=462.1 err=-
+measured-20: ok=true writes_ok=true survivors=0 total_ms=963.1 pss_peak_mb=461.9 err=-
+measured-21: ok=true writes_ok=true survivors=0 total_ms=914.7 pss_peak_mb=468.4 err=-
+measured-22: ok=true writes_ok=true survivors=0 total_ms=804.8 pss_peak_mb=463.6 err=-
+measured-23: ok=true writes_ok=true survivors=0 total_ms=802.0 pss_peak_mb=461.9 err=-
+measured-24: ok=true writes_ok=true survivors=0 total_ms=920.2 pss_peak_mb=463.2 err=-
+measured-25: ok=true writes_ok=true survivors=0 total_ms=797.9 pss_peak_mb=462.7 err=-
+measured-26: ok=true writes_ok=true survivors=0 total_ms=803.3 pss_peak_mb=461.7 err=-
+measured-27: ok=true writes_ok=true survivors=0 total_ms=980.1 pss_peak_mb=463.5 err=-
+measured-28: ok=true writes_ok=true survivors=0 total_ms=824.8 pss_peak_mb=460.4 err=-
+measured-29: ok=true writes_ok=true survivors=0 total_ms=948.6 pss_peak_mb=462.6 err=-
+measured-30: ok=true writes_ok=true survivors=0 total_ms=804.3 pss_peak_mb=462.5 err=-
+wrote results.json and raw/runs.jsonl

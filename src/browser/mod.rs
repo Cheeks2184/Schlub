@@ -1,0 +1,94 @@
+//! Page-level operations over one attached page: navigation, observation, strict
+//! targeting and actions. Engine protocol details stay inside this module tree; the
+//! job layer sees only typed results and [`BrowserError`].
+
+pub mod act;
+pub mod locate;
+pub mod navigate;
+pub mod observe;
+pub mod refs;
+pub mod session;
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use serde_json::Value;
+
+use crate::cdp::CdpError;
+use crate::protocol::outcome::{ErrorBody, ErrorCode};
+
+pub type Res<T> = Result<T, BrowserError>;
+
+/// A typed failure with an agent-safe message. Engine error text is never copied in.
+#[derive(Debug, Clone)]
+pub struct BrowserError {
+    pub code: ErrorCode,
+    pub message: String,
+    pub phase: Option<&'static str>,
+    pub candidates: Vec<Value>,
+}
+
+impl BrowserError {
+    pub fn new(code: ErrorCode, message: impl Into<String>) -> Self {
+        BrowserError { code, message: message.into(), phase: None, candidates: Vec::new() }
+    }
+
+    pub fn internal(what: &str) -> Self {
+        Self::new(ErrorCode::Internal, format!("Unexpected browser response: {what}."))
+    }
+
+    pub fn session_lost() -> Self {
+        Self::new(ErrorCode::SessionLost, "The browser page was lost (it crashed, exited or was closed).")
+    }
+
+    pub fn dialog() -> Self {
+        Self::new(ErrorCode::DialogPending, "A page dialog is open and blocks further actions. Dialog handling is not available yet.")
+    }
+
+    pub fn deadline(message: impl Into<String>) -> Self {
+        Self::new(ErrorCode::Deadline, message)
+    }
+
+    pub fn phase(mut self, phase: &'static str) -> Self {
+        if self.phase.is_none() {
+            self.phase = Some(phase);
+        }
+        self
+    }
+
+    pub fn into_body(self) -> ErrorBody {
+        let mut b = ErrorBody::new(self.code, self.message);
+        b.phase = self.phase;
+        b.candidates = self.candidates;
+        b
+    }
+}
+
+impl From<CdpError> for BrowserError {
+    fn from(e: CdpError) -> Self {
+        match e {
+            CdpError::Timeout => BrowserError::deadline("The browser did not answer in time."),
+            CdpError::Closed(_) => BrowserError::session_lost(),
+            CdpError::Busy => BrowserError::new(ErrorCode::Internal, "Too many browser requests are outstanding."),
+            // Protocol errors carry engine text; keep it out of agent output.
+            CdpError::Protocol { .. } => BrowserError::internal("the browser rejected a command"),
+        }
+    }
+}
+
+/// Records whether a step crossed its dispatch boundary: the first moment at which
+/// something with possible side effects (input, a navigation request) was handed to
+/// the browser. Shared with the job layer so that a step interrupted by a deadline
+/// or cancellation can still report an honest effect.
+#[derive(Debug, Clone, Default)]
+pub struct DispatchMark(Arc<AtomicBool>);
+
+impl DispatchMark {
+    pub fn mark(&self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+
+    pub fn dispatched(&self) -> bool {
+        self.0.load(Ordering::SeqCst)
+    }
+}
