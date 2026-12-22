@@ -75,9 +75,35 @@ pub struct DataRoot {
     removed: bool,
 }
 
+/// Longest path a Unix domain socket can bind (`sun_path` is 108 bytes with NUL).
+const SUN_PATH_MAX: usize = 107;
+
+/// The deepest socket the browser creates under our data root: Chrome's process
+/// singleton lives at `$TMPDIR/com.google.Chrome.XXXXXX/SingletonSocket`, and we
+/// point `TMPDIR` at `<root>/tmp`.
+const DEEPEST_SOCKET_SUFFIX: &str = "/tmp/com.google.Chrome.XXXXXX/SingletonSocket";
+
+/// Whether a data root created from `template` leaves room for the browser's local
+/// sockets. Chrome aborts at startup if a socket path is too long, which would
+/// otherwise surface only as an unexplained launch failure.
+fn socket_paths_fit(template: &Path) -> bool {
+    template.as_os_str().len() + DEEPEST_SOCKET_SUFFIX.len() <= SUN_PATH_MAX
+}
+
 impl DataRoot {
     pub fn create() -> std::io::Result<DataRoot> {
         let template = std::env::temp_dir().join("schlub-XXXXXX");
+        // Fail before spawning anything, with an actionable message. The path itself
+        // is not echoed: results never carry host paths.
+        if !socket_paths_fit(&template) {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                format!(
+                    "the temporary directory path is too long for the browser's local sockets; set TMPDIR to a directory whose path is at most {} bytes",
+                    SUN_PATH_MAX - DEEPEST_SOCKET_SUFFIX.len() - "/schlub-XXXXXX".len()
+                ),
+            ));
+        }
         let mut buf = CString::new(template.as_os_str().as_bytes())
             .map_err(|_| std::io::Error::other("temporary directory path contains NUL"))?
             .into_bytes_with_nul();
@@ -278,6 +304,19 @@ mod tests {
         assert!(matches!(e, LaunchError::EngineMissing(_)));
         let e = resolve_engine(Some(Path::new("/etc/hostname"))).unwrap_err();
         assert!(matches!(e, LaunchError::EngineMissing(_)));
+    }
+
+    #[test]
+    fn long_temp_dirs_are_refused_before_launch() {
+        assert!(socket_paths_fit(Path::new("/tmp/schlub-XXXXXX")));
+        let long = format!("/{}/schlub-XXXXXX", "d".repeat(60));
+        assert!(!socket_paths_fit(Path::new(&long)));
+        // The documented limit is exactly the boundary.
+        let max = SUN_PATH_MAX - DEEPEST_SOCKET_SUFFIX.len() - "/schlub-XXXXXX".len();
+        let fits = format!("/{}/schlub-XXXXXX", "d".repeat(max - 1));
+        assert!(socket_paths_fit(Path::new(&fits)));
+        let over = format!("/{}/schlub-XXXXXX", "d".repeat(max));
+        assert!(!socket_paths_fit(Path::new(&over)));
     }
 
     #[test]

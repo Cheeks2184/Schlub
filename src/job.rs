@@ -52,7 +52,7 @@ async fn run_step(session: &Session, step: &Step, mark: &DispatchMark, deadline:
                 effect: Effect::Verified,
                 data: Some(n.data),
                 evidence: Some(json!({"kind": "documentReady"})),
-                warnings: n.warnings,
+                warnings: Vec::new(),
             })
         }
         StepKind::Observe(a) => {
@@ -231,6 +231,18 @@ pub async fn run_job(job: Job, cfg: &RunConfig, mut cancel: watch::Receiver<bool
         }
     }
     timings.steps_ms = ms(steps_started.elapsed());
+
+    // Requests the page made to sites outside the grant were refused before they
+    // left the browser. Report them once for the whole job, after the last step, so
+    // a late subresource is never missed. Origins only; no paths or queries.
+    let denials = session.denials();
+    if denials.count > 0 {
+        warnings.push(Warning {
+            code: "blocked_requests",
+            message: format!("{} request(s) to sites outside the allowed list were blocked.", denials.count),
+            detail: Some(json!({"count": denials.count, "origins": denials.origins, "source": "untrusted_page"})),
+        });
+    }
 
     // ---- teardown (always) --------------------------------------------------------
     drop(session);

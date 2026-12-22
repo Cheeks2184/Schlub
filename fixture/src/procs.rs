@@ -163,12 +163,16 @@ pub struct NetBoundary {
 /// only interface, that no IPv4/IPv6 route leaves the host and that a connection to
 /// a public address fails locally with "network unreachable".
 pub fn net_boundary() -> NetBoundary {
-    let mut interfaces: Vec<String> =
-        fs::read_dir("/sys/class/net").map(|d| d.filter_map(|e| e.ok()?.file_name().into_string().ok()).collect()).unwrap_or_default();
+    // /proc/self/net/* always reflects the reader's network namespace. (/sys/class/net
+    // does not: it shows the namespace sysfs was mounted in, i.e. usually the host's.)
+    let mut interfaces: Vec<String> = fs::read_to_string("/proc/self/net/dev")
+        .map(|d| d.lines().skip(2).filter_map(|l| l.split_once(':').map(|(n, _)| n.trim().to_string())).collect())
+        .unwrap_or_default();
     interfaces.sort();
-    let non_loopback_routes =
-        fs::read_to_string("/proc/net/route").map(|r| r.lines().skip(1).filter(|l| !l.starts_with("lo")).count()).unwrap_or(0)
-            + fs::read_to_string("/proc/net/ipv6_route").map(|r| r.lines().filter(|l| !l.trim_end().ends_with("lo")).count()).unwrap_or(0);
+    let non_loopback_routes = fs::read_to_string("/proc/self/net/route")
+        .map(|r| r.lines().skip(1).filter(|l| !l.starts_with("lo")).count())
+        .unwrap_or(0)
+        + fs::read_to_string("/proc/self/net/ipv6_route").map(|r| r.lines().filter(|l| !l.trim_end().ends_with("lo")).count()).unwrap_or(0);
     // 192.0.2.1 is TEST-NET-1 (RFC 5737): never a real host, so this probe cannot
     // contact anyone even on a non-isolated machine. We only look at the local error.
     let external_connect =

@@ -1,0 +1,11 @@
+{
+  "name": "schlub-s1-playwright-reference",
+  "private": true,
+  "description": "Test-only Playwright reference run for the Schlub S1 fixture. Never shipped.",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "playwright-core": "1.65.2"
+  }
+}

@@ -6,13 +6,12 @@ use tokio::time::Instant;
 use super::session::{Session, wait_state};
 use super::{BrowserError, DispatchMark, Res};
 use crate::policy::{Refusal, redact_url};
-use crate::protocol::outcome::{ErrorCode, Warning};
+use crate::protocol::outcome::ErrorCode;
 use crate::protocol::request::NavigateArgs;
 
 #[derive(Debug)]
 pub struct Navigated {
     pub data: Value,
-    pub warnings: Vec<Warning>,
 }
 
 impl Session {
@@ -67,22 +66,15 @@ impl Session {
             .await
             .map_err(|e| e.phase("navigate"))?;
         }
-        let (url, loader, denials) = self.state.with(|s| (s.url.clone(), s.loader.clone(), s.denials.clone()));
+        let (url, loader) = self.state.with(|s| (s.url.clone(), s.loader.clone()));
         if !self.policy.allows(&url) {
             return Err(BrowserError::new(ErrorCode::Denied, "The page ended up on a site outside the allowed list.").phase("navigate"));
         }
         if let Some(l) = &loader {
             self.refs.lock().expect("refs poisoned").retire_other_documents(l);
         }
-        let mut warnings = Vec::new();
-        let blocked = denials.count - denials_before.count;
-        if blocked > 0 {
-            warnings.push(Warning {
-                code: "blocked_requests",
-                message: format!("{blocked} request(s) from this page to other sites were blocked."),
-                detail: Some(json!({"origins": denials.origins, "source": "untrusted_page"})),
-            });
-        }
+        // Blocked subresources are reported once per job (see `Session::denials`),
+        // because a page's requests can still be in flight when it is "ready".
         let title = self
             .page(
                 "Runtime.evaluate",
@@ -94,7 +86,6 @@ impl Session {
             .and_then(|v| v["result"]["value"].as_str().map(|t| super::locate::truncate(t, 200)));
         Ok(Navigated {
             data: json!({"url": redact_url(&url), "title": title, "until": args.until.lifecycle_event(), "source": "untrusted_page"}),
-            warnings,
         })
     }
 }

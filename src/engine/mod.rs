@@ -86,8 +86,8 @@ impl Engine {
             LaunchError::EngineMissing(m) => (EngineError::Missing(m), None),
             LaunchError::Io(m) => (EngineError::LaunchFailed(m), None),
         })?;
-        let root =
-            DataRoot::create().map_err(|e| (EngineError::LaunchFailed(format!("Could not create a private data directory: {e}")), None))?;
+        let root = DataRoot::create()
+            .map_err(|e| (EngineError::LaunchFailed(format!("Could not create a private data directory: {e}.")), None))?;
         let spawned = launch::spawn(&path, &root, policy)
             .map_err(|e| (EngineError::LaunchFailed(format!("Could not start the browser at {}: {e}", path.display())), None))?;
         let process = match BrowserProcess::adopt(spawned.pid) {
