@@ -1,0 +1,238 @@
+//! One disposable browser: launch, verify, close. Owns the process tree, the private
+//! pipe connection and the data root, and guarantees teardown on every path.
+
+pub mod launch;
+pub mod process;
+pub mod sandbox;
+
+use std::collections::VecDeque;
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+
+use serde_json::json;
+use tokio::io::AsyncReadExt;
+use tokio::net::unix::pipe;
+use tokio::sync::mpsc;
+use tokio::time::Instant;
+
+use crate::cdp::{CdpError, Connection, Event};
+use crate::limits;
+use crate::policy::OriginPolicy;
+use crate::protocol::outcome::Cleanup;
+use launch::{DataRoot, LaunchError};
+use process::BrowserProcess;
+
+/// Oldest engine major version accepted. New headless mode and the CDP methods used
+/// here are present from 132 on. Only the versions listed in STATUS.md are tested.
+pub const MIN_ENGINE_MAJOR: u32 = 132;
+
+#[derive(Debug, Clone)]
+pub enum EngineError {
+    Missing(String),
+    Incompatible(String),
+    SandboxUnavailable(String),
+    LaunchFailed(String),
+    Deadline,
+}
+
+/// A running, verified browser.
+#[derive(Debug)]
+pub struct Engine {
+    pub conn: Connection,
+    events: Option<mpsc::Receiver<Event>>,
+    process: BrowserProcess,
+    root: DataRoot,
+    stderr_tail: Arc<Mutex<VecDeque<u8>>>,
+    /// Engine product string, e.g. "Chrome/159.0.8154.112".
+    pub product: String,
+    pub sandbox: sandbox::SandboxEvidence,
+    cleanup: Option<Cleanup>,
+}
+
+fn spawn_stderr_ring(fd: std::os::fd::OwnedFd) -> Arc<Mutex<VecDeque<u8>>> {
+    let ring = Arc::new(Mutex::new(VecDeque::with_capacity(limits::STDERR_RING_BYTES)));
+    if let Ok(mut rx) = pipe::Receiver::from_owned_fd(fd) {
+        let r = ring.clone();
+        tokio::spawn(async move {
+            let mut buf = [0u8; 4096];
+            // Keep only the most recent bytes; this never reaches agents or logs.
+            while let Ok(n) = rx.read(&mut buf).await {
+                if n == 0 {
+                    break;
+                }
+                let mut q = r.lock().expect("stderr ring poisoned");
+                q.extend(&buf[..n]);
+                let excess = q.len().saturating_sub(limits::STDERR_RING_BYTES);
+                q.drain(..excess);
+            }
+        });
+    }
+    ring
+}
+
+fn parse_major(product: &str) -> Option<u32> {
+    product.split('/').nth(1)?.split('.').next()?.parse().ok()
+}
+
+impl Engine {
+    /// Launch and verify a fresh browser. On any failure after spawning, everything
+    /// is torn down before returning, and the cleanup record is returned with the error.
+    pub async fn launch(
+        explicit: Option<&Path>,
+        policy: &OriginPolicy,
+        deadline: Instant,
+    ) -> Result<Engine, (EngineError, Option<Cleanup>)> {
+        let path = launch::resolve_engine(explicit).map_err(|e| match e {
+            LaunchError::EngineMissing(m) => (EngineError::Missing(m), None),
+            LaunchError::Io(m) => (EngineError::LaunchFailed(m), None),
+        })?;
+        let root =
+            DataRoot::create().map_err(|e| (EngineError::LaunchFailed(format!("Could not create a private data directory: {e}")), None))?;
+        let spawned = launch::spawn(&path, &root, policy)
+            .map_err(|e| (EngineError::LaunchFailed(format!("Could not start the browser at {}: {e}", path.display())), None))?;
+        let process = match BrowserProcess::adopt(spawned.pid) {
+            Ok(p) => p,
+            Err(e) => {
+                // Without a pidfd we cannot supervise safely; kill the group directly
+                // (the leader is our unreaped child) and give up.
+                // SAFETY: plain killpg on our own unreaped child's group.
+                unsafe { libc::killpg(spawned.pid, libc::SIGKILL) };
+                return Err((EngineError::LaunchFailed(format!("Could not supervise the browser: {e}")), None));
+            }
+        };
+        let stderr_tail = spawn_stderr_ring(spawned.stderr);
+        let reader = pipe::Receiver::from_owned_fd(spawned.replies);
+        let writer = pipe::Sender::from_owned_fd(spawned.commands);
+        let (reader, writer) = match (reader, writer) {
+            (Ok(r), Ok(w)) => (r, w),
+            _ => {
+                let mut eng = Engine::partial(process, root, stderr_tail);
+                let c = eng.teardown().await;
+                return Err((EngineError::LaunchFailed("Could not open the browser pipe.".into()), Some(c)));
+            }
+        };
+        let (conn, events) = Connection::start(reader, writer);
+        let mut eng = Engine {
+            conn,
+            events: Some(events),
+            process,
+            root,
+            stderr_tail,
+            product: String::new(),
+            sandbox: Default::default(),
+            cleanup: None,
+        };
+        let launch_deadline = deadline.min(Instant::now() + limits::LAUNCH_BUDGET);
+        match eng.conn.call("Browser.getVersion", json!({}), None, launch_deadline).await {
+            Ok(v) => {
+                eng.product = v.get("product").and_then(|p| p.as_str()).unwrap_or_default().to_string();
+            }
+            Err(e) => {
+                let err = eng.classify_launch_failure(&e, deadline).await;
+                let c = eng.close().await;
+                return Err((err, Some(c)));
+            }
+        }
+        match parse_major(&eng.product) {
+            Some(m) if m >= MIN_ENGINE_MAJOR => {}
+            _ => {
+                let msg = format!(
+                    "This browser ({}) is not supported. Use Chrome or Chromium {} or newer.",
+                    if eng.product.is_empty() { "unknown version" } else { &eng.product },
+                    MIN_ENGINE_MAJOR
+                );
+                let c = eng.close().await;
+                return Err((EngineError::Incompatible(msg), Some(c)));
+            }
+        }
+        match sandbox::verify(eng.process.pid(), launch_deadline).await {
+            Ok(ev) => eng.sandbox = ev,
+            Err(_) if Instant::now() >= deadline => {
+                let c = eng.close().await;
+                return Err((EngineError::Deadline, Some(c)));
+            }
+            Err(ev) => {
+                let msg = format!(
+                    "The browser started without an active sandbox ({} helper processes inspected). Schlub will not run it unsandboxed.",
+                    ev.inspected
+                );
+                let c = eng.close().await;
+                return Err((EngineError::SandboxUnavailable(msg), Some(c)));
+            }
+        }
+        Ok(eng)
+    }
+
+    fn partial(process: BrowserProcess, root: DataRoot, stderr_tail: Arc<Mutex<VecDeque<u8>>>) -> Engine {
+        let (closed_conn, _) = Connection::start(tokio::io::empty(), tokio::io::sink());
+        Engine {
+            conn: closed_conn,
+            events: None,
+            process,
+            root,
+            stderr_tail,
+            product: String::new(),
+            sandbox: Default::default(),
+            cleanup: None,
+        }
+    }
+
+    async fn classify_launch_failure(&self, e: &CdpError, deadline: Instant) -> EngineError {
+        // Let a dying browser finish writing its last stderr lines.
+        let _ = self.process.wait_exit(Instant::now() + std::time::Duration::from_millis(300)).await;
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        let tail: Vec<u8> = self.stderr_tail.lock().expect("stderr ring poisoned").iter().copied().collect();
+        let tail = String::from_utf8_lossy(&tail);
+        if tail.contains("No usable sandbox") || tail.contains("sandbox") && tail.contains("FATAL") {
+            return EngineError::SandboxUnavailable(
+                "The browser could not start its sandbox on this system. Schlub will not run it unsandboxed. See docs/guide.md for host requirements."
+                    .into(),
+            );
+        }
+        if matches!(e, CdpError::Timeout) && Instant::now() >= deadline {
+            return EngineError::Deadline;
+        }
+        EngineError::LaunchFailed("The browser exited during startup.".into())
+    }
+
+    /// Take the event stream (once) for the session's event pump.
+    pub fn take_events(&mut self) -> Option<mpsc::Receiver<Event>> {
+        self.events.take()
+    }
+
+    pub fn pid(&self) -> i32 {
+        self.process.pid()
+    }
+
+    pub fn browser_exited(&self) -> bool {
+        self.process.has_exited()
+    }
+
+    /// Close politely, then make sure. Idempotent: a second call returns the first
+    /// call's record without doing anything.
+    pub async fn close(&mut self) -> Cleanup {
+        if let Some(c) = &self.cleanup {
+            return c.clone();
+        }
+        let started = Instant::now();
+        let mut graceful = false;
+        if !self.conn.is_closed() && !self.process.has_exited() {
+            let d = started + limits::GRACEFUL_CLOSE;
+            let _ = self.conn.call("Browser.close", json!({}), None, d).await;
+            graceful = self.process.wait_exit(d).await;
+        }
+        let mut c = self.teardown().await;
+        c.graceful = graceful || c.graceful;
+        self.cleanup = Some(c.clone());
+        c
+    }
+
+    async fn teardown(&mut self) -> Cleanup {
+        self.conn.shutdown();
+        let t = self.process.teardown(limits::CLEANUP_GRACE.saturating_sub(limits::GRACEFUL_CLOSE)).await;
+        let data_removed = self.root.remove();
+        let c = Cleanup { graceful: t.exited_on_its_own, killed: t.killed, remaining: t.remaining, data_removed };
+        self.cleanup = Some(c.clone());
+        c
+    }
+}

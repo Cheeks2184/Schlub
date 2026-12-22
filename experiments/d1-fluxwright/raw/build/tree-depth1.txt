@@ -1,0 +1,4 @@
+d1-fluxwright v0.0.0 ($HOME/.t3/worktrees/Schlub/t3-3dbfe7bd-5537b977129c2494/experiments/d1-fluxwright)
+├── fluxwright-cdp v0.17.0
+├── serde_json v1.0.157
+└── tokio v1.55.0

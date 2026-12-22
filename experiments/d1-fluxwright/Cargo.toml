@@ -1,0 +1,36 @@
+# D1 measurement spike for fluxwright-cdp (decision record D1). Evidence only; never shipped.
+# The empty [workspace] table detaches this crate from the root workspace (which excludes
+# `experiments`), so it resolves and locks on its own.
+[workspace]
+
+[package]
+name = "d1-fluxwright"
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.95"
+publish = false
+description = "Schlub D1 spike: fluxwright-cdp pipe transport on the S1 fixture task. Not shipped."
+
+[[bin]]
+name = "d1-run"
+path = "src/bin/d1-run.rs"
+
+[[bin]]
+name = "harness"
+path = "src/bin/harness.rs"
+
+[dependencies]
+# Pinned exact version under evaluation. Its transitive graph is what D1 measures.
+fluxwright-cdp = "=0.17.0"
+serde_json = "1"
+# Same feature set the product controller uses (current-thread runtime), so timings reflect a
+# realistic embedding rather than the fluxwright default `full` feature set alone.
+tokio = { version = "1", default-features = false, features = ["rt", "macros", "time"] }
+
+# Product profile (matches the root Cargo.toml [profile.release]) so build and binary-size numbers
+# are comparable with the controller's.
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"

@@ -1,0 +1,342 @@
+//! Black-box runner: spawns the real `schlub` executable on one job and observes it
+//! from outside (process tree, memory, listening sockets, temporary files).
+//!
+//! Used by the integration tests and by the S1 gate runner so both grade exactly the
+//! same way.
+
+use std::collections::BTreeSet;
+use std::ffi::CString;
+use std::os::unix::ffi::OsStrExt;
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::time::{Duration, Instant};
+
+use serde::Serialize;
+use serde_json::Value;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::process::Command;
+
+use crate::procs::{self, TreeWatch};
+use crate::server::Fixture;
+
+/// What to do to the run while it is in flight.
+#[derive(Debug, Clone, Copy, Default)]
+pub enum Disturbance {
+    #[default]
+    None,
+    /// SIGKILL the browser main process as soon as the fixture commits a `crash` write.
+    KillBrowserOnCommit,
+    /// Send a signal to the controller after a delay (cancellation tests).
+    SignalController { after: Duration, signal: i32 },
+}
+
+#[derive(Debug, Clone)]
+pub struct RunSpec {
+    pub exe: PathBuf,
+    /// Origins granted with `--allow-origin` (operator grant, not part of the job).
+    pub allow: Vec<String>,
+    /// Explicit `--engine` path, if any.
+    pub engine: Option<PathBuf>,
+    /// The job written to stdin. `Raw` lets tests send malformed input.
+    pub job: JobInput,
+    pub disturbance: Disturbance,
+    /// Sample PSS memory while the run is in flight (adds a little overhead).
+    pub sample_memory: bool,
+    /// Hard ceiling for the whole run, after which the test kills everything and fails.
+    pub hard_timeout: Duration,
+}
+
+#[derive(Debug, Clone)]
+pub enum JobInput {
+    Json(Value),
+    Raw(Vec<u8>),
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct RunOutcome {
+    /// Parsed stdout, or `Value::Null` if stdout was not exactly one JSON document.
+    pub result: Value,
+    pub stdout_clean: bool,
+    pub exit_code: Option<i32>,
+    /// Wall time from spawn to controller exit, measured by the runner.
+    pub wall_ms: f64,
+    pub hard_timeout_hit: bool,
+    pub processes_seen: usize,
+    pub surviving_processes: usize,
+    pub leftover_temp_entries: usize,
+    pub unexpected_listeners: usize,
+    pub peak_tree_pss_kib: u64,
+    pub peak_controller_pss_kib: u64,
+    pub controller_peak_rss_kib: u64,
+    pub stderr_bytes: usize,
+}
+
+/// Create a private empty directory (mode 0700) for the controller's TMPDIR.
+fn make_temp_dir() -> PathBuf {
+    let template = std::env::temp_dir().join("schlub-test-XXXXXX");
+    let c = CString::new(template.as_os_str().as_bytes()).expect("temp path has no NUL");
+    let mut buf = c.into_bytes_with_nul();
+    // SAFETY: `buf` is a writable, NUL-terminated template as mkdtemp requires.
+    let p = unsafe { libc::mkdtemp(buf.as_mut_ptr().cast()) };
+    assert!(!p.is_null(), "mkdtemp failed: {}", std::io::Error::last_os_error());
+    buf.pop();
+    PathBuf::from(<std::ffi::OsString as std::os::unix::ffi::OsStringExt>::from_vec(buf))
+}
+
+fn count_entries(dir: &Path) -> usize {
+    std::fs::read_dir(dir).map(|d| d.count()).unwrap_or(0)
+}
+
+/// Socket inodes in LISTEN state in this network namespace.
+fn listening_inodes() -> BTreeSet<u64> {
+    let mut out = BTreeSet::new();
+    for file in ["/proc/net/tcp", "/proc/net/tcp6"] {
+        let Ok(raw) = std::fs::read_to_string(file) else { continue };
+        for line in raw.lines().skip(1) {
+            let cols: Vec<&str> = line.split_whitespace().collect();
+            if cols.len() > 9
+                && cols[3] == "0A"
+                && let Ok(inode) = cols[9].parse()
+            {
+                out.insert(inode);
+            }
+        }
+    }
+    out
+}
+
+/// Listening sockets held open by any process in the controller's tree.
+fn tree_listeners(root: i32) -> usize {
+    let listening = listening_inodes();
+    if listening.is_empty() {
+        return 0;
+    }
+    let mut pids: Vec<i32> = procs::descendants(root).into_iter().map(|p| p.pid).collect();
+    pids.push(root);
+    let mut owned = BTreeSet::new();
+    for pid in pids {
+        let Ok(fds) = std::fs::read_dir(format!("/proc/{pid}/fd")) else { continue };
+        for fd in fds.flatten() {
+            if let Ok(target) = std::fs::read_link(fd.path()) {
+                let t = target.to_string_lossy();
+                if let Some(inode) = t.strip_prefix("socket:[").and_then(|s| s.strip_suffix(']'))
+                    && let Ok(i) = inode.parse::<u64>()
+                    && listening.contains(&i)
+                {
+                    owned.insert(i);
+                }
+            }
+        }
+    }
+    owned.len()
+}
+
+/// The browser main process: the controller's direct child.
+fn browser_main(controller: i32) -> Option<i32> {
+    procs::descendants(controller)
+        .into_iter()
+        .find(|p| {
+            std::fs::read_to_string(format!("/proc/{}/stat", p.pid))
+                .ok()
+                .and_then(|s| s.rsplit_once(')').map(|(_, r)| r.split_whitespace().nth(1).map(str::to_string)))
+                .flatten()
+                .and_then(|pp| pp.parse::<i32>().ok())
+                == Some(controller)
+        })
+        .map(|p| p.pid)
+}
+
+pub async fn run(fixture: &Fixture, spec: RunSpec) -> RunOutcome {
+    let tmp = make_temp_dir();
+    let mut cmd = Command::new(&spec.exe);
+    cmd.arg("run").arg("--json");
+    for o in &spec.allow {
+        cmd.arg("--allow-origin").arg(o);
+    }
+    if let Some(e) = &spec.engine {
+        cmd.arg("--engine").arg(e);
+    }
+    cmd.env_clear()
+        .env("TMPDIR", &tmp)
+        .env("PATH", std::env::var_os("PATH").unwrap_or_default())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    let started = Instant::now();
+    let mut child = cmd.spawn().expect("spawn schlub");
+    let pid = child.id().expect("child pid") as i32;
+    let bytes = match &spec.job {
+        JobInput::Json(v) => serde_json::to_vec(v).expect("serialize job"),
+        JobInput::Raw(b) => b.clone(),
+    };
+    let mut stdin = child.stdin.take().expect("stdin");
+    stdin.write_all(&bytes).await.expect("write job");
+    drop(stdin);
+    let mut stdout = child.stdout.take().expect("stdout");
+    let mut stderr = child.stderr.take().expect("stderr");
+    let out_task = tokio::spawn(async move {
+        let mut b = Vec::new();
+        let _ = stdout.read_to_end(&mut b).await;
+        b
+    });
+    let err_task = tokio::spawn(async move {
+        let mut b = Vec::new();
+        let _ = stderr.read_to_end(&mut b).await;
+        b
+    });
+
+    let mut commits = match spec.disturbance {
+        Disturbance::KillBrowserOnCommit => fixture.take_commit_notifications(),
+        _ => None,
+    };
+    let signal_at = match spec.disturbance {
+        Disturbance::SignalController { after, signal } => Some((started + after, signal)),
+        _ => None,
+    };
+    let mut signalled = false;
+
+    let mut watch = TreeWatch::default();
+    let mut peak_tree = 0u64;
+    let mut peak_ctrl = 0u64;
+    let mut ctrl_hwm = 0u64;
+    let mut listeners = 0usize;
+    let interval = if spec.sample_memory { Duration::from_millis(40) } else { Duration::from_millis(20) };
+    let deadline = started + spec.hard_timeout;
+    let mut hard_timeout_hit = false;
+
+    let status = loop {
+        watch.observe(pid);
+        listeners = listeners.max(tree_listeners(pid));
+        if spec.sample_memory {
+            peak_tree = peak_tree.max(procs::tree_pss_kib(pid));
+            peak_ctrl = peak_ctrl.max(procs::pss_kib(pid));
+        }
+        ctrl_hwm = ctrl_hwm.max(procs::peak_rss_kib(pid));
+        if let Some((at, sig)) = signal_at
+            && !signalled
+            && Instant::now() >= at
+        {
+            // SAFETY: plain syscall on our own unreaped child.
+            unsafe { libc::kill(pid, sig) };
+            signalled = true;
+        }
+        tokio::select! {
+            st = child.wait() => break st.ok(),
+            Some(_) = async { match commits.as_mut() { Some(rx) => rx.recv().await, None => std::future::pending().await } } => {
+                // The write is committed server-side. Kill the browser before the
+                // confirmation can render: the controller must report an unknown effect.
+                if let Some(b) = browser_main(pid) {
+                    // SAFETY: plain syscall; `b` is a live child of our live child.
+                    unsafe { libc::kill(b, libc::SIGKILL) };
+                }
+                commits = None;
+            }
+            _ = tokio::time::sleep(interval) => {}
+        }
+        if Instant::now() > deadline {
+            hard_timeout_hit = true;
+            let _ = child.start_kill();
+            break child.wait().await.ok();
+        }
+    };
+    let wall_ms = started.elapsed().as_secs_f64() * 1000.0;
+    let out = out_task.await.unwrap_or_default();
+    let err = err_task.await.unwrap_or_default();
+
+    // Give the kernel a moment to finish tearing down sandboxed namespaces before
+    // judging survivors; anything still alive after this is a real leak.
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let survivors = watch.survivors();
+    if !survivors.is_empty() {
+        watch.kill_survivors();
+    }
+    let leftover = count_entries(&tmp);
+    let _ = std::fs::remove_dir_all(&tmp);
+
+    let text = String::from_utf8_lossy(&out);
+    let trimmed = text.trim_end_matches('\n');
+    let (result, stdout_clean) = match serde_json::from_str::<Value>(trimmed) {
+        Ok(v) => (v, !trimmed.contains('\n') && text.ends_with('\n')),
+        Err(_) => (Value::Null, false),
+    };
+    RunOutcome {
+        result,
+        stdout_clean,
+        exit_code: status.and_then(|s| s.code()),
+        wall_ms,
+        hard_timeout_hit,
+        processes_seen: watch.seen(),
+        surviving_processes: survivors.len(),
+        leftover_temp_entries: leftover,
+        unexpected_listeners: listeners,
+        peak_tree_pss_kib: peak_tree,
+        peak_controller_pss_kib: peak_ctrl,
+        controller_peak_rss_kib: ctrl_hwm,
+        stderr_bytes: err.len(),
+    }
+}
+
+/// The canonical S1 job from docs/interface.md, pointed at a fixture URL.
+pub fn fixture_job(id: &str, form_url: &str, city: &str) -> Value {
+    serde_json::json!({
+        "v": 1, "id": id, "op": "batch",
+        "args": {
+            "return": "last",
+            "steps": [
+                {"op": "navigate", "args": {"kind": "go", "url": form_url}},
+                {"op": "act", "args": {"kind": "fill", "target": {"label": "City"}, "text": city}},
+                {"op": "act", "args": {"kind": "click", "target": {"role": "button", "name": "Save"},
+                    "expect": {"kind": "visible", "target": {"role": "heading", "name": "Saved"}}}},
+                {"op": "observe", "args": {"view": "text", "maxBytes": 1024}}
+            ]
+        }
+    })
+}
+
+#[cfg(test)]
+mod oracle_tests {
+    //! Negative controls for the grader's own observations: each must detect the
+    //! failure it exists to catch, or a passing S1 result would mean nothing.
+    use super::*;
+
+    #[test]
+    fn detects_a_listening_socket_in_the_tree() {
+        let mut child = std::process::Command::new("python3")
+            .args([
+                "-I",
+                "-c",
+                "import socket,time; s=socket.socket(); s.bind(('127.0.0.1',0)); s.listen(); print('up', flush=True); time.sleep(30)",
+            ])
+            .stdout(Stdio::piped())
+            .spawn()
+            .expect("python3");
+        let mut line = String::new();
+        std::io::BufRead::read_line(&mut std::io::BufReader::new(child.stdout.as_mut().unwrap()), &mut line).unwrap();
+        let n = tree_listeners(child.id() as i32);
+        let _ = child.kill();
+        let _ = child.wait();
+        assert_eq!(n, 1, "listener held by the root process must be counted");
+    }
+
+    #[test]
+    fn detects_a_surviving_orphan() {
+        // The shell exits at once, leaving `sleep` behind: a classic leaked helper.
+        let mut sh = std::process::Command::new("sh").args(["-c", "sleep 30 & sleep 0.3"]).spawn().expect("sh");
+        let mut watch = TreeWatch::default();
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        watch.observe(sh.id() as i32);
+        let _ = sh.wait();
+        let survivors = watch.survivors();
+        watch.kill_survivors();
+        assert_eq!(survivors.len(), 1, "the orphaned sleep must be reported");
+    }
+
+    #[test]
+    fn counts_temp_leftovers() {
+        let d = make_temp_dir();
+        std::fs::write(d.join("leak"), b"x").unwrap();
+        assert_eq!(count_entries(&d), 1);
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+}

@@ -1,0 +1,518 @@
+//! Minimal Chrome DevTools Protocol client over the private `--remote-debugging-pipe`.
+//!
+//! Wire format: JSON messages separated by a NUL byte, in both directions, on two
+//! anonymous pipes inherited only by the browser (fd 3 = commands, fd 4 = replies).
+//! Nothing listens on a port and no other process can attach.
+//!
+//! Design (docs/architecture.md, "Launch and transport"):
+//!
+//! * **One reader** owns the inbound pipe. It enforces [`MAX_CDP_MESSAGE`] *before*
+//!   parsing, routes replies to their pending call by ID and forwards events to a
+//!   bounded queue. A full event queue closes the connection (the session is then
+//!   invalid) instead of silently dropping an event.
+//! * **One writer** drains a bounded outbound queue; callers wait for space.
+//! * Calls are registered in the pending table **before** the frame is queued, and
+//!   removed on deadline. Late replies for removed IDs are discarded.
+//! * Any transport failure fails every pending call with the close reason and is
+//!   permanent: a closed connection never reopens.
+//!
+//! The protocol types used are deliberately loose (`serde_json::Value`): we read
+//! only the fields we need, tolerate new optional fields and treat a missing
+//! required field as an engine incompatibility at the call site.
+
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+
+use serde::Deserialize;
+use serde_json::{Value, json};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use tokio::sync::{mpsc, oneshot, watch};
+use tokio::time::Instant;
+
+use crate::limits::{CDP_EVENT_QUEUE, CDP_MAX_PENDING, CDP_WRITE_QUEUE, MAX_CDP_MESSAGE};
+
+/// Why a connection ended. The first reason wins.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CloseReason {
+    /// The browser closed its end (exit or crash).
+    Eof,
+    ReadFailed,
+    WriteFailed,
+    /// A single message exceeded [`MAX_CDP_MESSAGE`].
+    MessageTooLarge,
+    /// A frame was not valid protocol JSON.
+    Malformed,
+    /// The event consumer fell behind and the bounded queue filled.
+    EventOverflow,
+    /// We closed it.
+    Shutdown,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum CdpError {
+    /// The browser answered with a protocol error. The message comes from the engine
+    /// and is never shown to agents verbatim.
+    Protocol { code: i64, message: String },
+    /// No reply before the deadline. The command may still have been executed.
+    Timeout,
+    /// The connection is gone. The command may or may not have been executed.
+    Closed(CloseReason),
+    /// Too many outstanding calls.
+    Busy,
+}
+
+/// An event from the browser.
+#[derive(Debug, Clone)]
+pub struct Event {
+    pub method: String,
+    pub session_id: Option<String>,
+    pub params: Value,
+}
+
+type Reply = Result<Value, CdpError>;
+
+#[derive(Debug)]
+struct Shared {
+    next_id: AtomicU64,
+    pending: Mutex<HashMap<u64, oneshot::Sender<Reply>>>,
+    closed: watch::Sender<Option<CloseReason>>,
+}
+
+impl Shared {
+    /// Close once: record the reason and fail every pending call.
+    fn close(&self, reason: CloseReason) {
+        let first = self.closed.send_if_modified(|cur| {
+            if cur.is_none() {
+                *cur = Some(reason);
+                true
+            } else {
+                false
+            }
+        });
+        if first {
+            let drained: Vec<_> = self.pending.lock().expect("pending poisoned").drain().collect();
+            for (_, tx) in drained {
+                let _ = tx.send(Err(CdpError::Closed(reason)));
+            }
+        }
+    }
+
+    fn close_reason(&self) -> Option<CloseReason> {
+        *self.closed.borrow()
+    }
+}
+
+/// Handle used to issue commands. Cheap to clone.
+#[derive(Debug, Clone)]
+pub struct Connection {
+    shared: Arc<Shared>,
+    out: mpsc::Sender<Vec<u8>>,
+}
+
+#[derive(Deserialize)]
+struct Incoming {
+    #[serde(default)]
+    id: Option<u64>,
+    #[serde(default)]
+    method: Option<String>,
+    #[serde(default, rename = "sessionId")]
+    session_id: Option<String>,
+    #[serde(default)]
+    result: Option<Value>,
+    #[serde(default)]
+    error: Option<IncomingError>,
+    #[serde(default)]
+    params: Option<Value>,
+}
+
+#[derive(Deserialize)]
+struct IncomingError {
+    #[serde(default)]
+    code: i64,
+    #[serde(default)]
+    message: String,
+}
+
+impl Connection {
+    /// Start reader and writer tasks on the given pipe ends. Returns the command
+    /// handle and the bounded event stream.
+    pub fn start<R, W>(reader: R, writer: W) -> (Connection, mpsc::Receiver<Event>)
+    where
+        R: AsyncRead + Unpin + Send + 'static,
+        W: AsyncWrite + Unpin + Send + 'static,
+    {
+        let (closed, _) = watch::channel(None);
+        let shared = Arc::new(Shared { next_id: AtomicU64::new(1), pending: Mutex::new(HashMap::new()), closed });
+        let (out_tx, out_rx) = mpsc::channel::<Vec<u8>>(CDP_WRITE_QUEUE);
+        let (ev_tx, ev_rx) = mpsc::channel::<Event>(CDP_EVENT_QUEUE);
+        tokio::spawn(read_loop(reader, shared.clone(), ev_tx));
+        tokio::spawn(write_loop(writer, out_rx, shared.clone()));
+        (Connection { shared, out: out_tx }, ev_rx)
+    }
+
+    pub fn close_reason(&self) -> Option<CloseReason> {
+        self.shared.close_reason()
+    }
+
+    pub fn is_closed(&self) -> bool {
+        self.close_reason().is_some()
+    }
+
+    /// Resolves when the connection closes.
+    pub async fn closed(&self) -> CloseReason {
+        let mut rx = self.shared.closed.subscribe();
+        loop {
+            if let Some(r) = *rx.borrow_and_update() {
+                return r;
+            }
+            if rx.changed().await.is_err() {
+                return CloseReason::Shutdown;
+            }
+        }
+    }
+
+    /// Close from our side. Pending calls fail with `Closed(Shutdown)`; dropping the
+    /// writer (when every handle is gone) closes the browser's command pipe.
+    pub fn shutdown(&self) {
+        self.shared.close(CloseReason::Shutdown);
+    }
+
+    fn frame(id: u64, method: &str, params: Value, session: Option<&str>) -> Vec<u8> {
+        let mut msg = json!({ "id": id, "method": method, "params": params });
+        if let Some(s) = session {
+            msg["sessionId"] = Value::String(s.to_string());
+        }
+        let mut bytes = serde_json::to_vec(&msg).expect("serializing a Value cannot fail");
+        bytes.push(0);
+        bytes
+    }
+
+    /// Send a command and wait for its reply until `deadline`.
+    ///
+    /// A `Timeout` or `Closed` error after this returns does **not** mean the command
+    /// was not executed; callers that dispatch side effects must record the dispatch
+    /// boundary before calling.
+    pub async fn call(&self, method: &str, params: Value, session: Option<&str>, deadline: Instant) -> Result<Value, CdpError> {
+        if let Some(r) = self.close_reason() {
+            return Err(CdpError::Closed(r));
+        }
+        let id = self.shared.next_id.fetch_add(1, Ordering::Relaxed);
+        let (tx, rx) = oneshot::channel();
+        {
+            let mut pending = self.shared.pending.lock().expect("pending poisoned");
+            if pending.len() >= CDP_MAX_PENDING {
+                return Err(CdpError::Busy);
+            }
+            pending.insert(id, tx);
+        }
+        // Re-check after registering: a close between the first check and insert
+        // would otherwise leave this entry unfailed until the deadline.
+        if let Some(r) = self.close_reason() {
+            self.forget(id);
+            return Err(CdpError::Closed(r));
+        }
+        let frame = Self::frame(id, method, params, session);
+        match tokio::time::timeout_at(deadline, self.out.send(frame)).await {
+            Ok(Ok(())) => {}
+            Ok(Err(_)) => {
+                self.forget(id);
+                return Err(CdpError::Closed(self.close_reason().unwrap_or(CloseReason::WriteFailed)));
+            }
+            Err(_) => {
+                self.forget(id);
+                return Err(CdpError::Timeout);
+            }
+        }
+        match tokio::time::timeout_at(deadline, rx).await {
+            Ok(Ok(reply)) => reply,
+            Ok(Err(_)) => Err(CdpError::Closed(self.close_reason().unwrap_or(CloseReason::Shutdown))),
+            Err(_) => {
+                self.forget(id);
+                Err(CdpError::Timeout)
+            }
+        }
+    }
+
+    /// Queue a command whose reply we do not need (policy decisions on paused
+    /// requests). The reply is discarded by the reader as an unknown ID. Never blocks:
+    /// if the outbound queue is full the connection is overloaded and is closed.
+    pub fn send_detached(&self, method: &str, params: Value, session: Option<&str>) {
+        if self.is_closed() {
+            return;
+        }
+        let id = self.shared.next_id.fetch_add(1, Ordering::Relaxed);
+        if self.out.try_send(Self::frame(id, method, params, session)).is_err() {
+            self.shared.close(CloseReason::WriteFailed);
+        }
+    }
+
+    fn forget(&self, id: u64) {
+        self.shared.pending.lock().expect("pending poisoned").remove(&id);
+    }
+}
+
+/// Resolves once the connection is marked closed. The watch guard is dropped before
+/// returning so the loops stay `Send`.
+async fn wait_closed(rx: &mut watch::Receiver<Option<CloseReason>>) {
+    let closed = rx.wait_for(|r| r.is_some()).await.is_ok();
+    if !closed {
+        std::future::pending::<()>().await;
+    }
+}
+
+async fn write_loop<W: AsyncWrite + Unpin>(mut writer: W, mut rx: mpsc::Receiver<Vec<u8>>, shared: Arc<Shared>) {
+    let mut closed_rx = shared.closed.subscribe();
+    loop {
+        tokio::select! {
+            frame = rx.recv() => {
+                let Some(frame) = frame else { break };
+                if writer.write_all(&frame).await.is_err() || writer.flush().await.is_err() {
+                    shared.close(CloseReason::WriteFailed);
+                    break;
+                }
+            }
+            _ = wait_closed(&mut closed_rx) => break,
+        }
+    }
+    // Dropping the writer closes the browser's command pipe, which makes it exit.
+    let _ = writer.shutdown().await;
+}
+
+async fn read_loop<R: AsyncRead + Unpin>(mut reader: R, shared: Arc<Shared>, events: mpsc::Sender<Event>) {
+    let mut buf: Vec<u8> = Vec::with_capacity(64 * 1024);
+    let mut chunk = vec![0u8; 64 * 1024];
+    let mut closed_rx = shared.closed.subscribe();
+    // Index up to which `buf` is known to contain no NUL, so large partial frames are
+    // not rescanned on every read.
+    let mut scanned = 0usize;
+    loop {
+        let n = tokio::select! {
+            r = reader.read(&mut chunk) => match r {
+                Ok(0) => { shared.close(CloseReason::Eof); return; }
+                Ok(n) => n,
+                Err(_) => { shared.close(CloseReason::ReadFailed); return; }
+            },
+            _ = wait_closed(&mut closed_rx) => return,
+        };
+        buf.extend_from_slice(&chunk[..n]);
+        // NUL never occurs inside UTF-8 text, so splitting on it is safe even when a
+        // multi-byte character straddles two reads.
+        let mut start = 0usize;
+        while let Some(off) = buf[scanned.max(start)..].iter().position(|&b| b == 0) {
+            let end = scanned.max(start) + off;
+            if end - start > MAX_CDP_MESSAGE {
+                shared.close(CloseReason::MessageTooLarge);
+                return;
+            }
+            if let Err(reason) = dispatch(&buf[start..end], &shared, &events) {
+                shared.close(reason);
+                return;
+            }
+            start = end + 1;
+            scanned = start;
+        }
+        buf.drain(..start);
+        scanned = buf.len();
+        if buf.len() > MAX_CDP_MESSAGE {
+            shared.close(CloseReason::MessageTooLarge);
+            return;
+        }
+    }
+}
+
+fn dispatch(frame: &[u8], shared: &Shared, events: &mpsc::Sender<Event>) -> Result<(), CloseReason> {
+    if frame.is_empty() {
+        return Ok(());
+    }
+    let msg: Incoming = serde_json::from_slice(frame).map_err(|_| CloseReason::Malformed)?;
+    if let Some(id) = msg.id {
+        let tx = shared.pending.lock().expect("pending poisoned").remove(&id);
+        if let Some(tx) = tx {
+            let reply = match msg.error {
+                Some(e) => Err(CdpError::Protocol { code: e.code, message: e.message }),
+                None => Ok(msg.result.unwrap_or(Value::Null)),
+            };
+            let _ = tx.send(reply);
+        }
+        // Unknown ID: a late reply to a call that already timed out, or a detached
+        // command. Discard.
+        return Ok(());
+    }
+    let Some(method) = msg.method else {
+        return Err(CloseReason::Malformed);
+    };
+    let ev = Event { method, session_id: msg.session_id, params: msg.params.unwrap_or(Value::Null) };
+    match events.try_send(ev) {
+        Ok(()) => Ok(()),
+        Err(mpsc::error::TrySendError::Full(_)) => Err(CloseReason::EventOverflow),
+        // Nobody is listening any more (shutdown in progress); dropping is harmless.
+        Err(mpsc::error::TrySendError::Closed(_)) => Ok(()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    //! Scripted-transport tests: fragmented reads, split UTF-8, oversized and
+    //! malformed messages, out-of-order and late replies, disconnects, overflow.
+    use super::*;
+    use std::time::Duration;
+    use tokio::io::{AsyncBufReadExt, BufReader, DuplexStream, duplex};
+
+    /// A fake browser: the test reads our commands and writes replies byte by byte.
+    struct Fake {
+        from_ctrl: BufReader<DuplexStream>,
+        to_ctrl: DuplexStream,
+    }
+
+    fn pair() -> (Connection, mpsc::Receiver<Event>, Fake) {
+        let (ctrl_w, fake_r) = duplex(1 << 20);
+        let (fake_w, ctrl_r) = duplex(1 << 20);
+        let (c, ev) = Connection::start(ctrl_r, ctrl_w);
+        (c, ev, Fake { from_ctrl: BufReader::new(fake_r), to_ctrl: fake_w })
+    }
+
+    impl Fake {
+        async fn next_command(&mut self) -> Value {
+            let mut buf = Vec::new();
+            self.from_ctrl.read_until(0, &mut buf).await.unwrap();
+            buf.pop();
+            serde_json::from_slice(&buf).unwrap()
+        }
+        async fn send_raw(&mut self, bytes: &[u8]) {
+            self.to_ctrl.write_all(bytes).await.unwrap();
+            self.to_ctrl.flush().await.unwrap();
+        }
+    }
+
+    fn soon() -> Instant {
+        Instant::now() + Duration::from_secs(2)
+    }
+
+    #[tokio::test]
+    async fn routes_replies_and_events_across_fragmented_reads() {
+        let (c, mut ev, mut fake) = pair();
+        let call = tokio::spawn({
+            let c = c.clone();
+            async move { c.call("Browser.getVersion", json!({}), None, soon()).await }
+        });
+        let cmd = fake.next_command().await;
+        assert_eq!(cmd["method"], "Browser.getVersion");
+        let id = cmd["id"].as_u64().unwrap();
+        // An event arrives before the reply; "é" is split across two writes.
+        let ev_frame = "{\"method\":\"Page.loadEventFired\",\"params\":{\"name\":\"caf\u{e9}\"},\"sessionId\":\"S\"}\0";
+        let bytes = ev_frame.as_bytes();
+        let split = ev_frame.find('\u{e9}').unwrap() + 1; // inside the 2-byte sequence
+        fake.send_raw(&bytes[..split]).await;
+        tokio::time::sleep(Duration::from_millis(10)).await;
+        fake.send_raw(&bytes[split..]).await;
+        let reply = format!("{{\"id\":{id},\"result\":{{\"product\":\"Chrome/1\",\"futureField\":[1]}}}}\0");
+        for b in reply.as_bytes() {
+            fake.send_raw(&[*b]).await;
+        }
+        let r = call.await.unwrap().unwrap();
+        assert_eq!(r["product"], "Chrome/1");
+        let e = ev.recv().await.unwrap();
+        assert_eq!(e.method, "Page.loadEventFired");
+        assert_eq!(e.session_id.as_deref(), Some("S"));
+        assert_eq!(e.params["name"], "café");
+    }
+
+    #[tokio::test]
+    async fn out_of_order_replies_reach_the_right_caller() {
+        let (c, _ev, mut fake) = pair();
+        let a = tokio::spawn({
+            let c = c.clone();
+            async move { c.call("A", json!({}), None, soon()).await }
+        });
+        let ida = fake.next_command().await["id"].as_u64().unwrap();
+        let b = tokio::spawn({
+            let c = c.clone();
+            async move { c.call("B", json!({}), None, soon()).await }
+        });
+        let idb = fake.next_command().await["id"].as_u64().unwrap();
+        fake.send_raw(
+            format!("{{\"id\":{idb},\"result\":{{\"who\":\"b\"}}}}\0{{\"id\":{ida},\"error\":{{\"code\":-32000,\"message\":\"nope\"}}}}\0")
+                .as_bytes(),
+        )
+        .await;
+        assert_eq!(b.await.unwrap().unwrap()["who"], "b");
+        assert!(matches!(a.await.unwrap(), Err(CdpError::Protocol { code: -32000, .. })));
+    }
+
+    #[tokio::test]
+    async fn timeout_removes_pending_and_late_reply_is_discarded() {
+        let (c, _ev, mut fake) = pair();
+        let r = c.call("Slow", json!({}), None, Instant::now() + Duration::from_millis(50)).await;
+        assert_eq!(r, Err(CdpError::Timeout));
+        let id = fake.next_command().await["id"].as_u64().unwrap();
+        assert!(c.shared.pending.lock().unwrap().is_empty());
+        fake.send_raw(format!("{{\"id\":{id},\"result\":{{}}}}\0").as_bytes()).await;
+        // The connection stays healthy after a late reply.
+        let ok = tokio::spawn({
+            let c = c.clone();
+            async move { c.call("Next", json!({}), None, soon()).await }
+        });
+        let id2 = fake.next_command().await["id"].as_u64().unwrap();
+        fake.send_raw(format!("{{\"id\":{id2},\"result\":{{\"ok\":true}}}}\0").as_bytes()).await;
+        assert_eq!(ok.await.unwrap().unwrap()["ok"], true);
+        assert!(!c.is_closed());
+    }
+
+    #[tokio::test]
+    async fn disconnect_fails_pending_calls_with_reason() {
+        let (c, _ev, mut fake) = pair();
+        let call = tokio::spawn({
+            let c = c.clone();
+            async move { c.call("X", json!({}), None, soon()).await }
+        });
+        fake.next_command().await;
+        drop(fake);
+        assert_eq!(call.await.unwrap(), Err(CdpError::Closed(CloseReason::Eof)));
+        assert_eq!(c.close_reason(), Some(CloseReason::Eof));
+        assert_eq!(c.call("Y", json!({}), None, soon()).await, Err(CdpError::Closed(CloseReason::Eof)));
+    }
+
+    #[tokio::test]
+    async fn malformed_frame_closes_the_connection() {
+        let (c, _ev, mut fake) = pair();
+        fake.send_raw(b"{not json}\0").await;
+        assert_eq!(c.closed().await, CloseReason::Malformed);
+    }
+
+    #[tokio::test]
+    async fn oversized_message_is_refused_before_parsing() {
+        let (c, _ev, mut fake) = pair();
+        let big = vec![b' '; MAX_CDP_MESSAGE + 1024];
+        let writer = tokio::spawn(async move {
+            let _ = fake.to_ctrl.write_all(&big).await;
+            fake
+        });
+        assert_eq!(c.closed().await, CloseReason::MessageTooLarge);
+        drop(writer);
+    }
+
+    #[tokio::test]
+    async fn event_overflow_invalidates_instead_of_dropping() {
+        let (c, ev, mut fake) = pair();
+        let mut burst = Vec::new();
+        for _ in 0..(CDP_EVENT_QUEUE + 1) {
+            burst.extend_from_slice(b"{\"method\":\"E\",\"params\":{}}\0");
+        }
+        fake.send_raw(&burst).await;
+        assert_eq!(c.closed().await, CloseReason::EventOverflow);
+        drop(ev);
+    }
+
+    #[tokio::test]
+    async fn sessions_are_serialized_into_commands() {
+        let (c, _ev, mut fake) = pair();
+        let _call = tokio::spawn({
+            let c = c.clone();
+            async move { c.call("DOM.getDocument", json!({"depth":0}), Some("SID"), soon()).await }
+        });
+        let cmd = fake.next_command().await;
+        assert_eq!(cmd["sessionId"], "SID");
+        assert_eq!(cmd["params"]["depth"], 0);
+    }
+}

@@ -1,0 +1,4 @@
+/target
+/experiments/*/target
+/reference/playwright/node_modules
+/evidence/**/raw/
