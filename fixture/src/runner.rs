@@ -176,7 +176,13 @@ pub async fn run(fixture: &Fixture, spec: RunSpec) -> RunOutcome {
         JobInput::Raw(b) => b.clone(),
     };
     let mut stdin = child.stdin.take().expect("stdin");
-    stdin.write_all(&bytes).await.expect("write job");
+    // The controller stops reading at its request limit and exits, so an oversized
+    // job can legitimately end in a broken pipe. Anything else is a harness failure.
+    match stdin.write_all(&bytes).await {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => {}
+        Err(e) => panic!("write job: {e}"),
+    }
     drop(stdin);
     let mut stdout = child.stdout.take().expect("stdout");
     let mut stderr = child.stderr.take().expect("stderr");
