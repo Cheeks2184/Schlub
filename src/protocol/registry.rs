@@ -286,7 +286,7 @@ fn predicate_at(levels: usize, d: Detail) -> Value {
         "kind": {"type": "string", "enum": kinds, "description": "visible/hidden/enabled/checked/textEquals/count need target. Absent targets are not visible; ambiguous ones make the condition unknown."},
         "target": selector(d),
         "value": {"type": "boolean", "description": "enabled, checked: the wanted state. Default true."},
-        "text": {"type": "string", "maxLength": limits::MAX_NAME_BYTES, "description": "textEquals: exact visible text after collapsing whitespace."},
+        "text": {"type": "string", "maxLength": limits::MAX_NAME_BYTES, "description": "textEquals: exact visible text after collapsing whitespace; a field's value."},
         "equals": {"type": "integer", "minimum": 0, "description": "count: exact number of matches."},
         "min": {"type": "integer", "minimum": 0, "description": "count: at least."},
         "max": {"type": "integer", "minimum": 0, "description": "count: at most."},
@@ -372,7 +372,7 @@ fn args_schema_inner(op: &str, d: Detail) -> Option<Value> {
         ),
         "observe" => closed(
             json!({
-                "view": {"type": "string", "enum": ["semantic", "structure", "text", "delta"], "description": "semantic: controls and context with refs. structure: plus landmarks, lists, tables and rows, with depth. text: visible text. delta: only changes since `since`. Omit with `cursor`."},
+                "view": {"type": "string", "enum": ["semantic", "structure", "text", "delta"], "description": "semantic: controls and context with refs; `scroll` marks a panel with more content that way. structure: plus landmarks, lists, tables and rows, with depth. text: visible text. delta: only changes since `since`. Omit with `cursor`."},
                 "maxBytes": {"type": "integer", "minimum": limits::MIN_OBSERVE_BYTES, "maximum": limits::MAX_OBSERVE_BYTES, "description": "Output budget in UTF-8 bytes. Default 8192."},
                 "maxNodes": {"type": "integer", "minimum": 1, "maximum": limits::MAX_OBSERVE_NODES, "description": "Record views: records per answer. Default 100."},
                 "interactive": {"type": "boolean", "description": "semantic, structure: false also lists static text. Default true."},
@@ -401,7 +401,7 @@ fn args_schema_inner(op: &str, d: Detail) -> Option<Value> {
                 }), &["kind"]), "description": "pointer: a press-move-release sequence within the target's box."},
                 "dx": {"type": "integer", "minimum": -limits::MAX_SCROLL_DELTA, "maximum": limits::MAX_SCROLL_DELTA, "description": "scroll: pixels right."},
                 "dy": {"type": "integer", "minimum": -limits::MAX_SCROLL_DELTA, "maximum": limits::MAX_SCROLL_DELTA, "description": "scroll: pixels down."},
-                "to": if d == Detail::Compact { json!({"type": "object", "description": "drag: drop target. scroll: scroll until this target exists."}) } else { selector(d) },
+                "to": if d == Detail::Compact { json!({"type": "object", "description": "drag: drop target. scroll: scroll until this target exists; without target, the page then its scrolling panels."}) } else { selector(d) },
                 "expect": predicate(d),
                 "return": {"type": "string", "enum": ["summary", "delta", "none"], "description": "summary (default): URL, document and whether the page changed. delta: changes since the newest view of this page (or `since`)."},
                 "since": {"type": "string", "pattern": "^r[0-9]{1,20}$", "description": "With return delta: the base revision."}

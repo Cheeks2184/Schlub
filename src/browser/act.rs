@@ -341,25 +341,60 @@ const ARIA_SELECTED_FN: &str =
 
 const CENTER_FN: &str = "function() { this.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'}); return true; }";
 
-/// Scroll position and extent of an element, or of the page.
-const SCROLL_STATE_FN: &str = r#"function() {
-  const e = (this === document || this === document.documentElement || this === document.body) ? (document.scrollingElement || document.documentElement) : this;
-  return {top: e.scrollTop, left: e.scrollLeft, height: e.scrollHeight, width: e.scrollWidth, ch: e.clientHeight, cw: e.clientWidth};
-}"#;
+/// The element that actually scrolls for a scroll aimed at `this`: `this` if it
+/// can scroll, else its nearest scrollable ancestor (through shadow hosts), else
+/// the page. This is what a mouse wheel over the element would move, so a
+/// scroll aimed at a row, a heading or a list's wrapper still moves the list.
+macro_rules! scroll_box_js {
+    () => {
+        r#"const box = (t) => {
+    const root = document.scrollingElement || document.documentElement;
+    const ok = (v) => v === 'auto' || v === 'scroll' || v === 'overlay';
+    for (let e = t; e && e.nodeType === 1; e = e.parentElement || (e.getRootNode().host || null)) {
+      if (e === document.documentElement || e === document.body) return root;
+      const cs = getComputedStyle(e);
+      if ((ok(cs.overflowY) && e.scrollHeight > e.clientHeight + 1) || (ok(cs.overflowX) && e.scrollWidth > e.clientWidth + 1)) return e;
+    }
+    return root;
+  };"#
+    };
+}
 
-const SCROLL_BY_FN: &str = r#"function(dx, dy) {
-  const e = (this === document || this === document.documentElement || this === document.body) ? (document.scrollingElement || document.documentElement) : this;
+/// Scroll position and extent of the element that scrolls (see `scroll_box_js`).
+const SCROLL_STATE_FN: &str = concat!(
+    "function() {\n  ",
+    scroll_box_js!(),
+    r#"
+  const e = box(this);
+  return {top: e.scrollTop, left: e.scrollLeft, height: e.scrollHeight, width: e.scrollWidth, ch: e.clientHeight, cw: e.clientWidth};
+}"#
+);
+
+const SCROLL_BY_FN: &str = concat!(
+    "function(dx, dy) {\n  ",
+    scroll_box_js!(),
+    r#"
+  const e = box(this);
   const t0 = e.scrollTop, l0 = e.scrollLeft;
   e.scrollBy({left: dx, top: dy, behavior: 'instant'});
   return {dx: e.scrollLeft - l0, dy: e.scrollTop - t0,
           atEnd: e.scrollTop + e.clientHeight >= e.scrollHeight - 1, atStart: e.scrollTop <= 0};
-}"#;
+}"#
+);
 
-const SCROLL_TOP_FN: &str = r#"function() {
-  const e = (this === document || this === document.documentElement || this === document.body) ? (document.scrollingElement || document.documentElement) : this;
+const SCROLL_TOP_FN: &str = concat!(
+    "function() {\n  ",
+    scroll_box_js!(),
+    r#"
+  const e = box(this);
   e.scrollTo({top: 0, left: e.scrollLeft, behavior: 'instant'});
   return true;
-}"#;
+}"#
+);
+
+/// Time a scroll-to-find search keeps in hand before its deadline, so it can
+/// answer `not_found` instead of being cut off mid-scroll.
+const SCROLL_SEARCH_MARGIN: std::time::Duration = std::time::Duration::from_millis(750);
 
 /// What an action needs from its target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1418,6 +1453,13 @@ impl Session {
         };
         // Scroll-to-find: look, then scroll by most of a screen, until the element
         // exists, the end is reached twice (once from the top), or the deadline.
+        // Without a container the page goes first; once it is exhausted, each of
+        // the page's scroll containers that hides content is searched the same way
+        // (a virtual list inside a fixed-height panel is the common case), so a
+        // caller need not know which panel holds the element.
+        let mut boxes: Vec<Option<i64>> = vec![on(&container)];
+        let mut looked_for_panels = container.is_some();
+        let mut current = 0usize;
         let mut steps = 0usize;
         let mut wrapped = false;
         loop {
@@ -1434,24 +1476,47 @@ impl Session {
                 Err(e) if e.code == ErrorCode::NotFound && !to.is_ref() => {}
                 Err(e) => return Err(e.phase("resolve")),
             }
-            if steps >= limits::MAX_SCROLL_STEPS || Instant::now() >= deadline {
-                return Err(BrowserError::new(ErrorCode::NotFound, "The element did not appear while scrolling.")
-                    .phase("resolve")
-                    .detail(json!({"steps": steps})));
+            // Stop with time to spare: running into the deadline mid-scroll would
+            // turn a plain "not there" into an unknown outcome.
+            if steps >= limits::MAX_SCROLL_STEPS || Instant::now() + SCROLL_SEARCH_MARGIN >= deadline {
+                return Err(BrowserError::new(
+                    ErrorCode::NotFound,
+                    "The element did not appear while scrolling, before the step or time limit. Give the action more time (timeoutMs) or a narrower container.",
+                )
+                .phase("resolve")
+                .detail(json!({"steps": steps, "containers": boxes.len(), "searched": current + 1})));
             }
-            let st = self.scroll_state(on(&container), deadline).await?;
+            let at = boxes[current];
+            let st = self.scroll_state(at, deadline).await?;
             let page = st["ch"].as_f64().unwrap_or(600.0).max(50.0);
             mark.mark();
-            let moved = self.scroll_by(on(&container), 0.0, (page * 0.85).round(), deadline).await?;
+            let moved = self.scroll_by(at, 0.0, (page * 0.85).round(), deadline).await?;
             steps += 1;
             if moved["dy"].as_f64().unwrap_or(0.0).abs() < 1.0 {
                 if wrapped {
-                    return Err(BrowserError::new(ErrorCode::NotFound, "Scrolled through the whole list without finding the element.")
-                        .phase("resolve")
-                        .detail(json!({"steps": steps})));
+                    // This container is exhausted: move to the next one.
+                    if !looked_for_panels {
+                        looked_for_panels = true;
+                        let mut panels: Vec<i64> = self.scrollers(deadline).await?.into_keys().collect();
+                        panels.sort_unstable();
+                        boxes.extend(panels.into_iter().map(Some));
+                    }
+                    current += 1;
+                    wrapped = false;
+                    if current >= boxes.len() {
+                        let msg = if boxes.len() > 1 {
+                            "Scrolled through the page and each of its scrolling panels without finding the element."
+                        } else {
+                            "Scrolled through the whole list without finding the element."
+                        };
+                        return Err(BrowserError::new(ErrorCode::NotFound, msg)
+                            .phase("resolve")
+                            .detail(json!({"steps": steps, "containers": boxes.len()})));
+                    }
+                    continue;
                 }
                 wrapped = true;
-                self.scroll_top(on(&container), deadline).await?;
+                self.scroll_top(at, deadline).await?;
             }
             self.settle(deadline).await;
         }

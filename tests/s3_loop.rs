@@ -423,6 +423,38 @@ async fn nested_scroll_under_sticky_header() {
     h.close().await;
 }
 
+/// The accessibility tree has no scroll state, so a virtual list showing 14 of
+/// its rows looks complete there. Views must mark the container that hides
+/// content, scroll-to-find must search it without being told which panel holds
+/// the row, and a scroll aimed inside the list must move the list.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn hidden_content_is_marked_and_found() {
+    let h = H::start().await;
+    h.go("list?seed=1").await;
+    let (_, nodes) = h.full(json!({"view": "semantic"})).await;
+    let list = nodes.iter().find(|r| r["role"] == "list").expect("the scrolling list is a record of the semantic view");
+    assert_eq!((list["name"].as_str(), &list["scroll"]), (Some("Results"), &json!(["down"])), "{list}");
+    // No container named: the page cannot scroll, so the list is searched.
+    let row = json!({"role": "listitem", "hasText": "Item 0047"});
+    let o = h.call("act", json!({"kind": "scroll", "to": row})).await;
+    assert!(o.ok && o.evidence.as_ref().is_some_and(|e| e["steps"].as_u64().unwrap_or(0) > 0), "{}", show(&o));
+    h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Delete", "within": row}})).await;
+    let l = h.ledger_settled(1, Duration::from_secs(3)).await;
+    assert_eq!(entries(&l), vec![pair("delete", "0047")]);
+    let (_, nodes) = h.full(json!({"view": "semantic"})).await;
+    let list = nodes.iter().find(|r| r["role"] == "list").expect("still hides content");
+    assert_eq!(list["scroll"], json!(["up", "down"]), "{list}");
+    // A scroll aimed at a button inside the list moves the list (as a wheel would).
+    let inner = json!({"role": "button", "name": "Delete", "within": {"role": "listitem", "hasText": "Item 0048"}});
+    let o = h.call("act", json!({"kind": "scroll", "target": inner, "dy": -100000})).await;
+    assert!(o.ok && o.evidence.as_ref().is_some_and(|e| e["moved"]["dy"].as_f64().unwrap_or(0.0) < 0.0), "{}", show(&o));
+    // Something that is nowhere: an explicit not_found after searching, no guess.
+    let o = h.call("act", json!({"kind": "scroll", "to": {"role": "listitem", "hasText": "Item 9999"}})).await;
+    assert_eq!(code(&o), "not_found", "{}", show(&o));
+    assert_eq!(h.ledger().len(), 1, "scrolling never writes");
+    h.close().await;
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn layout_shift_never_misclicks() {
     let h = H::start().await;
@@ -493,11 +525,22 @@ async fn controlled_fields_report_their_real_value() {
     assert!(o.warnings.iter().any(|w| w.code == "value_changed") || !o.ok, "a rejected character is not hidden: {}", show(&o));
     h.ok("act", json!({"kind": "fill", "target": {"label": "Quantity"}, "text": "12"})).await;
     h.ok("act", json!({"kind": "fill", "target": {"label": "Name"}, "text": "Zoë"})).await;
-    h.ok(
-        "act",
-        json!({"kind": "click", "target": {"role": "button", "name": "Save"}, "expect": {"kind": "visible", "target": {"role": "status"}}}),
-    )
-    .await;
+    // textEquals on a field compares its value, as a person would read it.
+    let phone = json!({"label": "Phone"});
+    let w = h.call("wait", json!({"until": {"kind": "textEquals", "target": phone, "text": "(555) 123-4567"}})).await;
+    assert!(w.ok && w.elapsed_ms < 1000, "the formatted value is already there: {}", show(&w));
+    let (rev, _) = h.full(json!({"view": "semantic"})).await;
+    // The status line is a record with its words, so the save is visible in a
+    // plain semantic view and `changedSince` sees it.
+    let o = h
+        .call(
+            "act",
+            json!({"kind": "click", "target": {"role": "button", "name": "Save"}, "expect": {"kind": "changedSince", "revision": rev}}),
+        )
+        .await;
+    assert_eq!(o.effect.as_str(), "verified", "{}", show(&o));
+    let (_, nodes) = h.full(json!({"view": "semantic"})).await;
+    assert!(nodes.iter().any(|r| r["role"] == "status" && r["text"] == "Saved"), "{nodes:?}");
     let l = h.ledger_settled(1, Duration::from_secs(3)).await;
     assert_eq!(l.len(), 1);
     let saved: Value = serde_json::from_str(&l[0].item).unwrap();

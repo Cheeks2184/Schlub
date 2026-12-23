@@ -378,10 +378,18 @@ impl PageIndex {
     /// `max` bytes with an ellipsis.
     pub fn place(&self, i: usize, max: usize) -> Option<String> {
         let text = match self.item_of(i) {
+            // The item's text without the text of its controls (its own and its
+            // siblings'): "Item 0007", not "Item 0007 Delete Open".
             Some(item) if item != i => {
-                let own = &self.nodes[i].text;
-                let t = &self.nodes[item].text;
-                if own.is_empty() { t.clone() } else { normalize_ws(&t.replacen(own.as_str(), " ", 1)) }
+                let mut t = self.nodes[item].text.clone();
+                for k in item + 1..self.nodes[item].end {
+                    let n = &self.nodes[k];
+                    if !n.text.is_empty() && INTERACTIVE.contains(&n.role.as_str()) {
+                        t = t.replacen(n.text.as_str(), " ", 1);
+                    }
+                }
+                let t = normalize_ws(&t);
+                if t.is_empty() { self.nodes[item].text.clone() } else { t }
             }
             Some(item) => self.nodes[item].text.clone(),
             None => self.section(i).map(|h| self.nodes[h].name.clone()).unwrap_or_default(),

@@ -97,12 +97,15 @@ impl OriginPolicy {
     }
 }
 
-/// A URL reduced to what an agent needs: origin and path, without query or fragment
-/// (which may carry tokens or personal data).
+/// A URL reduced to what an agent needs: origin and path. A query or fragment
+/// (which may carry tokens or personal data) is replaced by `?…` or `#…`, so the
+/// reader can tell it was withheld and not mistake the address for a redirect.
 pub fn redact_url(url: &str) -> String {
     match Url::parse(url) {
         Ok(u) if matches!(u.scheme(), "http" | "https") => {
-            format!("{}{}", u.origin().ascii_serialization(), u.path())
+            let q = if u.query().is_some() { "?…" } else { "" };
+            let f = if u.fragment().is_some() { "#…" } else { "" };
+            format!("{}{}{q}{f}", u.origin().ascii_serialization(), u.path())
         }
         Ok(u) => format!("{}:", u.scheme()),
         Err(_) => "(unparseable)".to_string(),
@@ -199,7 +202,9 @@ mod tests {
 
     #[test]
     fn redaction_drops_query_and_fragment() {
-        assert_eq!(redact_url("http://127.0.0.1:8400/form?token=abc#f"), "http://127.0.0.1:8400/form");
+        assert_eq!(redact_url("http://127.0.0.1:8400/form?token=abc#f"), "http://127.0.0.1:8400/form?…#…");
+        assert_eq!(redact_url("http://127.0.0.1:8400/form#f"), "http://127.0.0.1:8400/form#…");
+        assert_eq!(redact_url("http://127.0.0.1:8400/form"), "http://127.0.0.1:8400/form");
         assert_eq!(redact_url("data:text/html,secret"), "data:");
     }
 

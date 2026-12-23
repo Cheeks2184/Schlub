@@ -23,7 +23,7 @@ use tokio::time::Instant;
 use super::index::PageIndex;
 use super::locate::{RefState, Target, fresh_index, truncate};
 use super::session::Session;
-use super::view::{self, Snapshot, Unusable, ViewKind, ViewSpec};
+use super::view::{self, Scrollers, Snapshot, Unusable, ViewKind, ViewSpec};
 use super::{BrowserError, Res};
 use crate::policy::redact_url;
 use crate::protocol::outcome::ErrorCode;
@@ -53,7 +53,8 @@ impl Session {
                     }
                 };
                 let spec = ViewSpec { kind, include_text: a.include_text, scope: scope_ref, depth: a.depth };
-                let snap = self.store_view(&idx, &loader, &spec, scope);
+                let scrollers = self.scrollers(deadline).await?;
+                let snap = self.store_view(&idx, &loader, &spec, scope, &scrollers);
                 let mut out = self.record_page(&snap, 0, a.max_bytes, a.max_nodes)?;
                 out.insert("title".into(), json!(truncate(idx.title(), MAX_TITLE)));
                 Ok(Value::Object(out))
@@ -72,10 +73,10 @@ impl Session {
     }
 
     /// Build the records of `spec`, store them as a revision and return it.
-    fn store_view(&self, idx: &PageIndex, loader: &str, spec: &ViewSpec, scope: Option<usize>) -> Snapshot {
+    fn store_view(&self, idx: &PageIndex, loader: &str, spec: &ViewSpec, scope: Option<usize>, scrollers: &Scrollers) -> Snapshot {
         let (records, complete) = {
             let mut refs = self.refs.lock().expect("refs poisoned");
-            view::build(idx, spec, scope, loader, &mut refs)
+            view::build(idx, spec, scope, loader, scrollers, &mut refs)
         };
         let mut views = self.views.lock().expect("views poisoned");
         let rev = views.store(loader, spec, records, complete);
@@ -162,7 +163,8 @@ impl Session {
                 }
             },
         };
-        let snap = self.store_view(&idx, &loader, &base.spec, scope);
+        let scrollers = self.scrollers(deadline).await?;
+        let snap = self.store_view(&idx, &loader, &base.spec, scope, &scrollers);
         if !snap.complete {
             return Err(BrowserError::new(
                 ErrorCode::StaleView,
@@ -227,6 +229,109 @@ impl Session {
         out.insert("text".into(), json!(text));
         out.insert("truncated".into(), json!(truncated));
         Ok(Value::Object(out))
+    }
+}
+
+/// Most scroll containers reported per read (document order). Pages rarely
+/// have more than a handful; a cap keeps one read bounded on pathological ones.
+const MAX_SCROLLERS: usize = 16;
+
+/// Finds visible elements that scroll (overflow auto/scroll/overlay) and have
+/// content beyond their box, in document order, through open shadow roots.
+/// The page itself (root and body) is not included: every page may scroll.
+/// Returns `{els, dirs}`; `els` is read by reference to get backend node IDs.
+const SCROLLERS_FN: &str = r#"(max) => {
+  const els = [], dirs = [];
+  const root = document.scrollingElement || document.documentElement;
+  const scrolls = (v) => v === 'auto' || v === 'scroll' || v === 'overlay';
+  const visit = (start) => {
+    const w = document.createTreeWalker(start, NodeFilter.SHOW_ELEMENT);
+    for (let e = w.currentNode; e && els.length < max; e = w.nextNode()) {
+      if (e.nodeType === 1 && e !== root && e !== document.body && e !== document.documentElement) {
+        const y = e.scrollHeight > e.clientHeight + 1, x = e.scrollWidth > e.clientWidth + 1;
+        if ((y || x) && e.clientHeight > 0 && e.clientWidth > 0) {
+          const cs = getComputedStyle(e);
+          const d = [];
+          if (y && scrolls(cs.overflowY)) {
+            if (e.scrollTop > 0) d.push('up');
+            if (e.scrollTop + e.clientHeight < e.scrollHeight - 1) d.push('down');
+          }
+          if (x && scrolls(cs.overflowX)) {
+            if (Math.abs(e.scrollLeft) > 0) d.push('left');
+            if (Math.abs(e.scrollLeft) + e.clientWidth < e.scrollWidth - 1) d.push('right');
+          }
+          if (d.length && cs.visibility !== 'hidden') { els.push(e); dirs.push(d); }
+        }
+      }
+      if (e.shadowRoot) visit(e.shadowRoot);
+    }
+  };
+  visit(document.documentElement);
+  return {els, dirs};
+}"#;
+
+impl Session {
+    /// Read the page's scroll containers ([`Scrollers`]). Costs one evaluation
+    /// plus one lookup per container found (at most [`MAX_SCROLLERS`]); used only
+    /// where a record view is built, not on every action.
+    pub async fn scrollers(&self, deadline: Instant) -> Res<Scrollers> {
+        let ctx = self.world(deadline).await?;
+        let expr = format!("({SCROLLERS_FN})({MAX_SCROLLERS})");
+        let r = self
+            .page(
+                "Runtime.evaluate",
+                json!({"expression": expr, "contextId": ctx, "objectGroup": "schlub", "returnByValue": false}),
+                deadline,
+            )
+            .await?;
+        if r.get("exceptionDetails").is_some() {
+            return Err(BrowserError::internal("the scroll container read failed"));
+        }
+        let Some(obj) = r["result"]["objectId"].as_str() else { return Ok(Scrollers::new()) };
+        // Directions by value, elements by reference.
+        let dirs = self
+            .page(
+                "Runtime.callFunctionOn",
+                json!({"functionDeclaration": "function() { return this.dirs; }", "objectId": obj, "returnByValue": true}),
+                deadline,
+            )
+            .await?;
+        let dirs = dirs["result"]["value"].as_array().cloned().unwrap_or_default();
+        let els = self
+            .page(
+                "Runtime.callFunctionOn",
+                json!({"functionDeclaration": "function() { return this.els; }", "objectId": obj, "objectGroup": "schlub", "returnByValue": false}),
+                deadline,
+            )
+            .await?;
+        let mut out = Scrollers::new();
+        let Some(arr) = els["result"]["objectId"].as_str() else { return Ok(out) };
+        let props = self.page("Runtime.getProperties", json!({"objectId": arr, "ownProperties": true}), deadline).await?;
+        for p in props["result"].as_array().map(Vec::as_slice).unwrap_or(&[]) {
+            let Some(k) = p["name"].as_str().and_then(|n| n.parse::<usize>().ok()) else { continue };
+            let Some(id) = p["value"]["objectId"].as_str() else { continue };
+            let d = self.page("DOM.describeNode", json!({"objectId": id}), deadline).await?;
+            let Some(backend) = d["node"]["backendNodeId"].as_i64() else { continue };
+            let names: Vec<&'static str> = dirs
+                .get(k)
+                .and_then(Value::as_array)
+                .map(|v| {
+                    v.iter()
+                        .filter_map(|s| match s.as_str() {
+                            Some("up") => Some("up"),
+                            Some("down") => Some("down"),
+                            Some("left") => Some("left"),
+                            Some("right") => Some("right"),
+                            _ => None,
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            if !names.is_empty() {
+                out.insert(backend, names);
+            }
+        }
+        Ok(out)
     }
 }
 

@@ -25,6 +25,14 @@ use serde_json::{Map, Value, json};
 use super::index::{PageIndex, cap};
 use super::refs::RefTable;
 
+/// Scroll containers that hide content, by DOM backend node: the directions in
+/// which more content is reachable by scrolling ("up", "down", "left", "right").
+/// The accessibility tree carries no scroll state, so a virtual list that
+/// renders 14 of 500 rows looks complete in it; views mark such containers so
+/// an agent knows there is more and what to scroll (`scroll` in a record).
+/// Read by [`Session::scrollers`](super::session::Session::scrollers).
+pub type Scrollers = HashMap<i64, Vec<&'static str>>;
+
 /// Records kept per revision. A larger view is stored up to this many records
 /// and marked incomplete; deltas from or to it are refused.
 pub const MAX_SNAPSHOT_RECORDS: usize = 2000;
@@ -131,9 +139,16 @@ pub struct Snapshot {
 }
 
 /// Decide whether node `i` is a record of `spec`, and with which role label.
-fn wanted(idx: &PageIndex, i: usize, spec: &ViewSpec) -> Option<&'static str> {
+fn wanted(idx: &PageIndex, i: usize, spec: &ViewSpec, scrollers: &Scrollers) -> Option<&'static str> {
     let n = &idx.nodes[i];
-    if n.ignored || n.backend.is_none() {
+    let backend = n.backend?;
+    // A container that hides content behind scrolling is always a record, in
+    // every record view and even when the accessibility tree ignores it: it is
+    // the only sign that more rows exist and the handle to scroll them.
+    if scrollers.contains_key(&backend) && !n.is_text() {
+        return Some(INTERACTIVE.iter().chain(CONTEXT).chain(STRUCTURE).find(|r| **r == n.role).copied().unwrap_or("scrollable"));
+    }
+    if n.ignored {
         return None;
     }
     let role = n.role.as_str();
@@ -190,6 +205,10 @@ fn named_by_ancestor(idx: &PageIndex, i: usize) -> bool {
     let mut p = idx.nodes[i].parent;
     while let Some(a) = p {
         let n = &idx.nodes[a];
+        // A message record shows its text already (see `MESSAGE_ROLES`).
+        if !n.ignored && n.name.is_empty() && MESSAGE_ROLES.contains(&n.role.as_str()) && !n.text.is_empty() {
+            return n.text.contains(text.as_str());
+        }
         if !n.ignored && !n.name.is_empty() && !n.is_text() {
             return n.name == *text || (NAME_FROM_CONTENT.contains(&n.role.as_str()) && n.name.contains(text.as_str()));
         }
@@ -200,7 +219,14 @@ fn named_by_ancestor(idx: &PageIndex, i: usize) -> bool {
 
 /// Build the records of `spec` from an index. `scope` is the index of the scope
 /// node (already resolved). Refs are issued or reused through `refs`.
-pub fn build(idx: &PageIndex, spec: &ViewSpec, scope: Option<usize>, loader: &str, refs: &mut RefTable) -> (Vec<Value>, bool) {
+pub fn build(
+    idx: &PageIndex,
+    spec: &ViewSpec,
+    scope: Option<usize>,
+    loader: &str,
+    scrollers: &Scrollers,
+    refs: &mut RefTable,
+) -> (Vec<Value>, bool) {
     let range = match scope {
         Some(s) => s..idx.nodes[s].end,
         None => 0..idx.len(),
@@ -212,7 +238,7 @@ pub fn build(idx: &PageIndex, spec: &ViewSpec, scope: Option<usize>, loader: &st
     let mut nodes: Vec<usize> = Vec::new();
     let mut complete = !idx.incomplete;
     for i in range {
-        let Some(role) = wanted(idx, i, spec) else { continue };
+        let Some(role) = wanted(idx, i, spec, scrollers) else { continue };
         while open.last().is_some_and(|&end| i >= end) {
             open.pop();
         }
@@ -227,7 +253,11 @@ pub fn build(idx: &PageIndex, spec: &ViewSpec, scope: Option<usize>, loader: &st
         let n = &idx.nodes[i];
         let backend = n.backend.expect("wanted() requires a backend");
         let r = refs.alias(loader, backend, &n.role, &n.name, idx.context(i));
-        out.push(record(idx, i, role, &r, (spec.kind == ViewKind::Structure).then_some(depth)));
+        let mut rec = record(idx, i, role, &r, (spec.kind == ViewKind::Structure).then_some(depth));
+        if let Some(dirs) = scrollers.get(&backend) {
+            rec.as_object_mut().expect("records are objects").insert("scroll".into(), json!(dirs));
+        }
+        out.push(rec);
         nodes.push(i);
         if spec.kind == ViewKind::Structure {
             open.push(n.end);
@@ -266,6 +296,12 @@ fn mark_duplicates(idx: &PageIndex, out: &mut [Value], nodes: &[usize]) {
     }
 }
 
+/// Message roles whose content is the point: a status line ("Saved"), an alert
+/// or a tooltip is usually unnamed, and a record without its words would tell
+/// an agent nothing and hide the change an action caused. Such records carry
+/// their visible text as `text` (capped like names).
+const MESSAGE_ROLES: &[&str] = &["status", "alert", "tooltip"];
+
 fn record(idx: &PageIndex, i: usize, role: &str, r: &str, depth: Option<u32>) -> Value {
     let n = &idx.nodes[i];
     let mut rec = Map::new();
@@ -275,6 +311,10 @@ fn record(idx: &PageIndex, i: usize, role: &str, r: &str, depth: Option<u32>) ->
         let name = cap(&n.name, MAX_RECORD_NAME);
         let name = if name.len() < n.name.len() { format!("{name}…") } else { name };
         rec.insert("name".into(), json!(name));
+    } else if MESSAGE_ROLES.contains(&role) && !n.text.is_empty() {
+        let text = cap(&n.text, MAX_RECORD_NAME);
+        let text = if text.len() < n.text.len() { format!("{text}…") } else { text };
+        rec.insert("text".into(), json!(text));
     }
     if let Some(d) = depth {
         rec.insert("depth".into(), json!(d));
@@ -601,24 +641,62 @@ mod tests {
     fn records_carry_refs_states_and_depth() {
         let idx = PageIndex::from_ax(&rows()).unwrap();
         let mut refs = RefTable::default();
-        let (sem, complete) = build(&idx, &spec(), None, "L", &mut refs);
+        let (sem, complete) = build(&idx, &spec(), None, "L", &Scrollers::new(), &mut refs);
         assert!(complete);
         assert_eq!(sem.len(), 2);
         assert_ne!(sem[0]["ref"], sem[1]["ref"]);
         let st = ViewSpec { kind: ViewKind::Structure, ..spec() };
-        let (tree, _) = build(&idx, &st, None, "L", &mut refs);
+        let (tree, _) = build(&idx, &st, None, "L", &Scrollers::new(), &mut refs);
         let shape: Vec<(String, u64)> =
             tree.iter().map(|r| (r["role"].as_str().unwrap().to_string(), r["depth"].as_u64().unwrap())).collect();
         assert_eq!(shape, [("list", 0), ("listitem", 1), ("button", 2), ("listitem", 1), ("button", 2)].map(|(a, b)| (a.to_string(), b)));
         // Same node, same semantics: the same ref in both views.
         assert_eq!(tree[2]["ref"], sem[0]["ref"]);
         let shallow = ViewSpec { depth: Some(1), ..st };
-        assert_eq!(build(&idx, &shallow, None, "L", &mut refs).0.len(), 3);
+        assert_eq!(build(&idx, &shallow, None, "L", &Scrollers::new(), &mut refs).0.len(), 3);
         // Scope: the second row only.
         let row2 = idx.by_backend(6).unwrap();
-        let (scoped, _) = build(&idx, &spec(), Some(row2), "L", &mut refs);
+        let (scoped, _) = build(&idx, &spec(), Some(row2), "L", &Scrollers::new(), &mut refs);
         assert_eq!(scoped.len(), 1);
         assert_eq!(scoped[0]["ref"], sem[1]["ref"]);
+    }
+
+    #[test]
+    fn scroll_containers_are_records_with_their_directions() {
+        let idx = PageIndex::from_ax(&rows()).unwrap();
+        let mut refs = RefTable::default();
+        let scrollers: Scrollers = [(2, vec!["down"])].into_iter().collect();
+        // Semantic views leave lists out, except one that hides content.
+        let (sem, _) = build(&idx, &spec(), None, "L", &scrollers, &mut refs);
+        assert_eq!(sem.len(), 3);
+        assert_eq!((sem[0]["role"].as_str(), &sem[0]["scroll"]), (Some("list"), &json!(["down"])));
+        // Scrolling changes only that field, so a delta reports one change.
+        let up: Scrollers = [(2, vec!["up"])].into_iter().collect();
+        let (after, _) = build(&idx, &spec(), None, "L", &up, &mut refs);
+        let d = diff(&sem, &after);
+        assert_eq!((d.changed.len(), d.added.len(), d.removed.len()), (1, 0, 0));
+        assert_eq!(apply(&sem, &d).unwrap(), after);
+        // Nothing hidden: no record, as before.
+        assert_eq!(build(&idx, &spec(), None, "L", &Scrollers::new(), &mut refs).0.len(), 2);
+    }
+
+    #[test]
+    fn message_records_carry_their_words() {
+        use crate::browser::index::tests::{ax, with_parent};
+        let raw = vec![
+            ax("1", "RootWebArea", "", &["s", "b"], Some(1)),
+            with_parent(ax("s", "status", "", &["t"], Some(2)), "1"),
+            with_parent(ax("t", "StaticText", "Saved", &[], Some(3)), "s"),
+            with_parent(ax("b", "button", "Save", &[], Some(4)), "1"),
+        ];
+        let idx = PageIndex::from_ax(&raw).unwrap();
+        let mut refs = RefTable::default();
+        let (sem, _) = build(&idx, &spec(), None, "L", &Scrollers::new(), &mut refs);
+        assert_eq!(sem[0]["text"], "Saved", "{sem:?}");
+        // With static text included, the words are not repeated as a text record.
+        let with_text = ViewSpec { include_text: true, ..spec() };
+        let (all, _) = build(&idx, &with_text, None, "L", &Scrollers::new(), &mut refs);
+        assert_eq!(all.len(), 2, "{all:?}");
     }
 
     #[test]

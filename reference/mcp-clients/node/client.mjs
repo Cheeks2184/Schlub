@@ -11,7 +11,7 @@
  *
  * 1. Discovery. The SDK negotiates by `initialize`. This SDK version does not speak the
  *    2026-07-28 modern protocol, so the expected version is 2025-11-25. A transport hook
- *    records the handshake bytes. The tool list must be exactly the eight `schlub_*` tools, each
+ *    records the handshake bytes. The tool list must be exactly the ten `schlub_*` tools, each
  *    with an object `inputSchema`, and `schlub_describe` must succeed.
  * 2. Task. `schlub_batch` opens the allowed form, fills City with "Lisbon", clicks Save, waits
  *    for the "Saved" heading and reads the page. The outcome must be `ok` with effect `verified`
@@ -40,6 +40,7 @@ const REPO_ROOT = resolve(HERE, '..', '..', '..');
 const DEFAULT_SCHLUB = resolve(REPO_ROOT, 'target', 'release', 'schlub');
 const DEFAULT_FIXTURE = resolve(REPO_ROOT, 'target', 'release', 'schlub-fixture');
 
+// The exact tool contract (src/protocol/registry.rs). S3 added extract and events.
 const EXPECTED_TOOLS = [
   'schlub_navigate',
   'schlub_observe',
@@ -49,6 +50,8 @@ const EXPECTED_TOOLS = [
   'schlub_session',
   'schlub_request',
   'schlub_describe',
+  'schlub_extract',
+  'schlub_events',
 ];
 const REQUEST_ID = 'cancel-me';
 const CANCEL_AFTER_MS = 500; // the client abandons schlub_wait after this long
@@ -203,7 +206,7 @@ async function runSession({ schlubBin, allowed, admin, checks, summary }) {
     const names = listed.tools.map((tool) => tool.name);
     checks.expect(
       names.length === EXPECTED_TOOLS.length && EXPECTED_TOOLS.every((name) => names.includes(name)),
-      `tool names ${JSON.stringify([...names].sort())} are not exactly the expected eight`,
+      `tool names ${JSON.stringify([...names].sort())} are not exactly the expected ${EXPECTED_TOOLS.length}`,
     );
     const nonObject = listed.tools.filter((tool) => tool.inputSchema?.type !== 'object').map((tool) => tool.name);
     checks.expect(nonObject.length === 0, `tools without an object inputSchema: ${JSON.stringify(nonObject)}`);

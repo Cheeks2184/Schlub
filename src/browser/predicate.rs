@@ -117,9 +117,23 @@ const CHECKED_FN: &str = r#"function() {
 }"#;
 
 /// Visible text of an element, whitespace-normalized (values of fields excluded).
+/// The text a person sees in an element: for an editable field its current
+/// value (an `<input>` has no inner text), for a `<select>` its selected
+/// options, otherwise its rendered text. A password field is never read and
+/// answers `{secret: true}`: comparing it with a guess would leak it bit by bit.
 pub const TEXT_FN: &str = r#"function(max) {
   if (!this.isConnected) return null;
-  const t = (typeof this.innerText === 'string' ? this.innerText : this.textContent) || '';
+  let t;
+  if (this instanceof HTMLInputElement) {
+    if (this.type === 'password') return {secret: true};
+    t = ['checkbox', 'radio', 'button', 'submit', 'reset', 'image', 'file', 'hidden'].includes(this.type) ? '' : this.value;
+  } else if (this instanceof HTMLTextAreaElement) {
+    t = this.value;
+  } else if (this instanceof HTMLSelectElement) {
+    t = Array.from(this.selectedOptions).map(o => o.text).join(' ');
+  } else {
+    t = (typeof this.innerText === 'string' ? this.innerText : this.textContent) || '';
+  }
   return t.replace(/\s+/g, ' ').trim().slice(0, max);
 }"#;
 
@@ -203,6 +217,9 @@ impl Session {
                     let max = json!(text.len() + 1);
                     match self.call_on(t.backend, TEXT_FN, vec![json!({"value": max})], deadline).await? {
                         Some(Value::String(actual)) => Tri::from_bool(actual == *text),
+                        Some(Value::Object(o)) if o.contains_key("secret") => {
+                            Tri::Unknown("Password fields are never read, so their text cannot be compared.".into())
+                        }
                         _ => Tri::False,
                     }
                 }
@@ -287,9 +304,10 @@ impl Session {
                 _ => return Ok(Tri::True),
             },
         };
+        let scrollers = self.scrollers(deadline).await?;
         let (records, complete) = {
             let mut refs = self.refs.lock().expect("refs poisoned");
-            view::build(idx, &base.spec, scope, loader, &mut refs)
+            view::build(idx, &base.spec, scope, loader, &scrollers, &mut refs)
         };
         if !complete {
             return Ok(Tri::Unknown("The view is too large to compare.".into()));

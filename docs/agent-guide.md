@@ -20,11 +20,15 @@ Observe once, act by meaning with an expectation, read only the delta, and obser
 ```json
 {"ok":true,"effect":"none","data":{"view":"semantic","revision":"r1","document":"d1","title":"Items",
  "nodes":[{"ref":"e1","role":"heading","name":"Items","level":1},
-  {"ref":"e2","role":"button","name":"Like"},{"ref":"e3","role":"button","name":"Like"},{"ref":"e4","role":"button","name":"Like"},
+  {"ref":"e2","role":"button","name":"Like","in":"Item A"},{"ref":"e3","role":"button","name":"Like","in":"Item B"},
+  {"ref":"e4","role":"button","name":"Like","in":"Item C"},
   {"ref":"e5","role":"button","name":"Re-render"},{"ref":"e6","role":"button","name":"Rename B"}],
  "omitted":0,"truncated":false,"source":"untrusted_page"}}
 ```
 
+- Records that share a role and name get `in`: the text of their list item or row, or else their section heading. It tells identical controls apart without a second read.
+- A panel that holds more than it shows (a virtual list, a scrolling inbox) is a record with `scroll`: `{"ref":"e2","role":"list","name":"Results","scroll":["down"]}`. The rows you see are not all the rows.
+- Status lines and alerts carry their words: `{"ref":"e6","role":"status","text":"Saved"}`.
 - `interactive: false` adds the static text. Text that only repeats a button's or heading's name is left out.
 - `view: "structure"` adds landmarks, lists, tables and rows, with `depth`.
 - `view: "text"` is plain visible text for reading, without refs.
@@ -44,13 +48,14 @@ Observe once, act by meaning with an expectation, read only the delta, and obser
  "target":{"ref":"e6","role":"button","name":"Rename B"},
  "data":{"view":{"view":"delta","base":"r1","revision":"r2","unchanged":false,
   "removed":["e3"],
-  "added":[{"at":2,"ref":"e8","role":"button","name":"Like"}],
+  "added":[{"at":2,"ref":"e8","role":"button","name":"Like","in":"Item B2"}],
   "changed":[{"ref":"e6","role":"button","name":"Rename B","states":{"focused":true}}]}}}
 ```
 
 - `verified` means the expectation was false before and true after. Without `expect` the best an action can say is `dispatched`.
 - The delta is against the newest view of this page, or the revision in `since`. Apply it in order: drop `removed`, replace `changed`, then place `added` and `moved` at their `at` positions. The result is exactly what a fresh read with the same filters would show. The S3 gate checks this on 160 deltas.
-- Row B was renamed, so the Like button in row B got a new ref (`e3` → `e8`). Its old ref now fails instead of pressing whatever row B has become. The other rows' buttons and the toolbar kept their refs.
+- Row B was renamed, so the Like button in row B got a new ref (`e3` → `e8`). Its old ref now fails instead of pressing whatever row B has become. The other rows' buttons, the heading and the toolbar kept their refs: a ref's identity covers its own list item or row, or else its section, not the whole page.
+- `focused` appears in `changed` here because the click focused the button. Focus alone never satisfies a `changedSince` expectation.
 
 `return: "summary"` (the default) is enough when you only need to know whether the page changed or navigated: `{"changed": true, "navigated": false, "url": ...}`.
 
@@ -75,9 +80,9 @@ Matching is exact after collapsing whitespace, except `hasText`, which looks for
 ```json
 {"ok":false,"effect":"none","error":{"code":"ambiguous","phase":"resolve","next":"observe",
  "message":"3 elements match button named \"Like\". Choose one by ref, or narrow the target with `within` or `hasText`.",
- "candidates":[{"ref":"e2","role":"button","name":"Like","context":"Item A Like"},
-  {"ref":"e9","role":"button","name":"Like","context":"Item B2 Like"},
-  {"ref":"e4","role":"button","name":"Like","context":"Item C Like"}]}}
+ "candidates":[{"ref":"e2","role":"button","name":"Like","context":"Item A"},
+  {"ref":"e8","role":"button","name":"Like","context":"Item B2"},
+  {"ref":"e4","role":"button","name":"Like","context":"Item C"}]}}
 ```
 
 Pick a candidate's ref, or narrow the target with `within`. Nothing was sent (`effect: none`).
@@ -96,9 +101,9 @@ Use a semantic target, or observe again. The same happens when a virtual list re
 **Overlays.** A dialog that covers the target is reported after one second, with its ref, rather than waited out:
 
 ```json
-{"ok":false,"effect":"none","elapsedMs":1059,"error":{"code":"occluded","phase":"actionability","next":"observe",
+{"ok":false,"effect":"none","elapsedMs":1065,"error":{"code":"occluded","phase":"actionability","next":"observe",
  "message":"Something else covers the target (a dialog named \"Cookie consent\"), so it cannot be clicked safely. Close or move it first.",
- "detail":{"occludedBy":{"ref":"e21","role":"dialog","name":"Cookie consent"}}}}
+ "detail":{"occludedBy":{"ref":"e49","role":"dialog","name":"Cookie consent"}}}}
 ```
 
 Decide what to do with the dialog (accept, reject, close), then retry the action. Sticky headers and footers, elements that shift while loading and covers that go away by themselves within the deadline are handled automatically.
@@ -114,7 +119,9 @@ Decide what to do with the dialog (accept, reject, close), then retry the action
  "warnings":[{"code":"value_changed","message":"The field holds a different value than the text sent (the site may have reformatted or rejected it)."}]}
 ```
 
-**Scrolling, waiting and stability** need no calls of their own. Actions scroll the target into view (including inside scrolled panels), wait for it to stop moving and to be uncovered, and check it is still the same element just before the input. Use `scroll` with `to` only for content that loads as you scroll.
+**Scrolling, waiting and stability** need no calls of their own. Actions scroll the target into view (including inside scrolled panels), wait for it to stop moving and to be uncovered, and check it is still the same element just before the input. Use `scroll` with `to` for content that only exists once scrolled to, such as a row far down a virtual list: `{"kind":"scroll","to":{"role":"listitem","hasText":"Item 0047"}}`. Without a `target` it searches the page and then each scrolling panel, so you need not know which panel holds the row. It answers `not_found` if the row never appears.
+
+**Last-moment changes.** If the page swaps or moves the target between Schlub's final check and the input, the input is stopped before it reaches any page code. When Schlub can prove nothing reached the page, it checks again and retries within the deadline, and reports `"attempts": 2` (or more) in `evidence`. When it cannot prove that, it answers `stale_ref` in phase `dispatch` with `effect: unknown`, and you must look at the page before deciding to retry.
 
 ## Conditional work in one request
 
@@ -132,8 +139,8 @@ A batch runs up to 16 steps. A step's `when` is checked at the moment the step w
 ```
 
 ```json
-{"ok":true,"effect":"dispatched","elapsedMs":475,"data":{"steps":[
- {"index":0,"op":"act","ok":true,"effect":"dispatched","target":{"ref":"e16","role":"button","name":"Accept all"}},
+{"ok":true,"effect":"dispatched","elapsedMs":468,"data":{"steps":[
+ {"index":0,"op":"act","ok":true,"effect":"dispatched","target":{"ref":"e44","role":"button","name":"Accept all"}},
  {"index":1,"op":"act","ok":true,"effect":"verified","evidence":{"kind":"selected","values":["M"],"matches":true}},
  {"index":2,"op":"act","ok":true,"effect":"verified","evidence":{"kind":"textEquals","before":false,"after":true}}]}}
 ```
@@ -178,11 +185,11 @@ Extraction reads rows into typed columns without a model reading the page. Field
 
 ```json
 {"ok":true,"data":{"next":5,"more":true,"gap":false,"events":[
- {"seq":1,"type":"navigation","document":"d1","url":"http://127.0.0.1:8400/s3/stale","sameDocument":false,"atMs":34},
- {"seq":2,"type":"document","document":"d1","state":"domContentLoaded","atMs":40},
- {"seq":3,"type":"document","document":"d1","state":"load","atMs":42},
- {"seq":4,"type":"navigation","document":"d2","url":"http://127.0.0.1:8400/s3/table","sameDocument":false,"atMs":429},
- {"seq":5,"type":"document","document":"d2","state":"domContentLoaded","atMs":434}]}}
+ {"seq":1,"type":"navigation","document":"d1","url":"http://127.0.0.1:8400/s3/stale","sameDocument":false,"atMs":64},
+ {"seq":2,"type":"document","document":"d1","state":"domContentLoaded","atMs":72},
+ {"seq":3,"type":"document","document":"d1","state":"load","atMs":72},
+ {"seq":4,"type":"navigation","document":"d2","url":"http://127.0.0.1:8400/s3/table","sameDocument":false,"atMs":463},
+ {"seq":5,"type":"document","document":"d2","state":"domContentLoaded","atMs":469}]}}
 ```
 
 ## Recovery at a glance
@@ -203,4 +210,4 @@ Extraction reads rows into typed columns without a model reading the page. Field
 
 ## Costs
 
-The S3 gate reports the bytes of every request, response and observation for each workflow ([evidence](../evidence/s3/README.md)). Rough guide: about 4 bytes per token. The S3 fixture workflows average 2 to 6.5 calls and well under 4 KB of answers. The [comparison](comparison.md) measures the same tasks against other browser tools.
+The S3 gate reports the bytes of every request, response and observation for each workflow ([evidence](../evidence/s3/README.md)). Rough guide: about 4 bytes per token. The 16 S3 fixture workflows average 2 to 9 calls and under 4 KB of answers each. The [comparison](comparison.md) runs eight of these tasks through Schlub, Playwright MCP and agent-browser, both as fixed scripts and with a model choosing the calls.
