@@ -42,7 +42,7 @@ use serde_json::{Value, json};
 use tokio::time::Instant;
 
 use super::index::PageIndex;
-use super::locate::{RefState, Target, fresh_index};
+use super::locate::{RefState, Target, anchor_key, fresh_index, is_page_too_large};
 use super::session::Session;
 use super::view::{self, Unusable};
 use super::{BrowserError, Res};
@@ -134,6 +134,12 @@ pub const MAX_OBSERVED_VALUE: usize = 256;
 #[derive(Default)]
 struct Pass {
     index: Option<(PageIndex, String)>,
+    /// The page is too large to read whole (S4a scale): targets are looked up
+    /// in the part they are confined to (`within`, or the part a ref came
+    /// from), each part read once per pass. `changedSince` and unconfined
+    /// targets keep the page-too-large refusal.
+    too_large: bool,
+    parts: Vec<(String, (PageIndex, String))>,
     /// Sampling before input: record the view each `changedSince` compares.
     capture: Option<Bases>,
     /// Verifying after input: compare `changedSince` with these views.
@@ -156,6 +162,47 @@ impl Pass {
             self.index = Some(fresh_index(s, deadline).await?);
         }
         Ok(self.index.as_ref().expect("just set"))
+    }
+
+    /// An index in which target `sel` can be resolved: the whole page, or on
+    /// a page too large to read whole, the part `sel` is confined to.
+    async fn index_for<'a>(&'a mut self, s: &Session, sel: &Selector, deadline: Instant) -> Res<&'a (PageIndex, String)> {
+        // `--experiment scoped-reads`: a target confined to a countable part
+        // is looked up in that part even when the whole page would fit.
+        let confined = match (&sel.kind, &sel.within) {
+            (SelectorKind::Ref(r), _) => s.ref_root(r).is_some(),
+            (_, Some(w)) => s.countable(w),
+            _ => false,
+        };
+        if s.experiments.scoped_reads && confined {
+            return self.part(s, sel, deadline).await;
+        }
+        if !self.too_large && self.index.is_none() {
+            match fresh_index(s, deadline).await {
+                Ok(v) => self.index = Some(v),
+                Err(e) if is_page_too_large(&e) => self.too_large = true,
+                Err(e) => return Err(e),
+            }
+        }
+        if !self.too_large {
+            return Ok(self.index.as_ref().expect("read above"));
+        }
+        self.part(s, sel, deadline).await
+    }
+
+    /// The part `sel` is confined to, read once per pass.
+    async fn part<'a>(&'a mut self, s: &Session, sel: &Selector, deadline: Instant) -> Res<&'a (PageIndex, String)> {
+        let key = match (&sel.kind, &sel.within) {
+            (SelectorKind::Ref(r), _) => format!("ref {r}"),
+            (_, Some(w)) => anchor_key(w),
+            (_, None) => String::new(),
+        };
+        if let Some(i) = self.parts.iter().position(|(k, _)| *k == key && !key.is_empty()) {
+            return Ok(&self.parts[i].1);
+        }
+        let part = s.index_for(sel, deadline).await?;
+        self.parts.push((key, part));
+        Ok(&self.parts.last().expect("just pushed").1)
     }
 }
 
@@ -396,7 +443,7 @@ impl Session {
                         other => return Ok(undecided(other, kind, target, pass)),
                     },
                     _ => {
-                        let (idx, loader) = pass.index(self, deadline).await?;
+                        let (idx, loader) = pass.index_for(self, target, deadline).await?;
                         match self.matches(idx, loader, target, deadline).await {
                             // CSS matches stop one past the cap: the count is
                             // then only a lower bound, which decides `min` and a
@@ -441,7 +488,7 @@ impl Session {
     /// Resolve a condition's target strictly, mapping failures to absent or
     /// undecided. Only transport-level failures are errors.
     async fn find(&self, sel: &Selector, pass: &mut Pass, deadline: Instant) -> Res<Found> {
-        let (idx, loader) = pass.index(self, deadline).await?;
+        let (idx, loader) = pass.index_for(self, sel, deadline).await?;
         if let SelectorKind::Ref(r) = &sel.kind {
             return Ok(match self.ref_state(idx, loader, r, deadline).await? {
                 RefState::Live(t) => Found::One(t),

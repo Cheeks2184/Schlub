@@ -40,7 +40,7 @@ use tokio::time::Instant;
 
 use super::index::PageIndex;
 use super::keys::{Chord, KeyDef, char_key, parse_chord};
-use super::locate::{Target, fresh_index, quad_area, truncate};
+use super::locate::{Target, quad_area, truncate};
 use super::predicate::{MAX_OBSERVED_VALUE, Sample, Tri};
 use super::session::Session;
 use super::view::{INTERACTIVE, STRUCTURE};
@@ -670,11 +670,18 @@ pub(super) struct Gate<'a> {
     mark: &'a DispatchMark,
     expect: Option<&'a Predicate>,
     sample: std::sync::Mutex<Option<Sample>>,
+    /// When input was first marked as sent (for `--experiment network-hints`,
+    /// which reports requests the page started from then on).
+    marked_at: std::sync::Mutex<Option<Instant>>,
 }
 
 impl<'a> Gate<'a> {
     fn new(mark: &'a DispatchMark, expect: Option<&'a Predicate>) -> Gate<'a> {
-        Gate { mark, expect, sample: std::sync::Mutex::new(None) }
+        Gate { mark, expect, sample: std::sync::Mutex::new(None), marked_at: std::sync::Mutex::new(None) }
+    }
+
+    fn marked_at(&self) -> Option<Instant> {
+        *self.marked_at.lock().expect("marked_at poisoned")
     }
 
     fn dispatched(&self) -> bool {
@@ -684,6 +691,7 @@ impl<'a> Gate<'a> {
     /// Mark the boundary (after [`Gate::sample`]).
     fn mark(&self) {
         self.mark.mark();
+        self.marked_at.lock().expect("marked_at poisoned").get_or_insert_with(Instant::now);
     }
 
     /// Undo the boundary: only for input the guard proved never arrived.
@@ -718,6 +726,15 @@ impl Session {
     /// Perform one action, verify it and shape its answer.
     pub async fn act(&self, args: &ActArgs, mark: &DispatchMark, deadline: Instant) -> Res<ActResult> {
         self.check_alive()?;
+        // S4a experiment #9 (`--experiment write-delta`, off by default): an
+        // action that can write and names no `return` answers with a delta.
+        let with_delta;
+        let args = if self.experiments.write_delta && !args.return_given && args.action.can_write() {
+            with_delta = ActArgs { return_mode: ActReturn::Delta, ..args.clone() };
+            &with_delta
+        } else {
+            args
+        };
         self.disarm_unread_guard(deadline).await?;
         let pre_loader = self.current_loader();
         let pre_changes = self.state.with(|s| s.changes);
@@ -784,7 +801,11 @@ impl Session {
                     // has not answered): that stays an unknown outcome even
                     // when the input itself provably arrived.
                     let loading = self.state.with(|s| s.nav_pending);
-                    return Err(unmet(e, &done, expect, loading));
+                    let mut err = unmet(e, &done, expect, loading);
+                    if let (Some(n), Some(d)) = (self.network_note(gate.marked_at()), err.detail.as_mut()) {
+                        d["network"] = n;
+                    }
+                    return Err(err);
                 }
                 let was = sample.tri;
                 // Only a condition known to be false just before the input makes
@@ -860,6 +881,9 @@ impl Session {
         self.after_payload(args, &pre, &mut data, &mut warnings, deadline).await;
         if self.state.with(|s| s.dialog.is_some()) {
             data["dialog"] = json!(true);
+        }
+        if let Some(n) = self.network_note(gate.marked_at()) {
+            evidence["network"] = n;
         }
         Ok(ActResult { dispatched: done.dispatched, verified, evidence, target, data, warnings })
     }
@@ -1054,7 +1078,9 @@ impl Session {
         deadline: Instant,
     ) -> Res<Result<Ready, Pending>> {
         let t0 = self.activity_total(deadline).await?;
-        let (idx, loader) = fresh_index(self, deadline).await?;
+        // `index_for`: the whole page, or on a page too large to read whole the
+        // part the target is confined to (S4a scale).
+        let (idx, loader) = self.index_for(sel, deadline).await?;
         let t = match self.resolve_in(&idx, &loader, sel, deadline).await {
             Ok(t) => t,
             // A semantic target may not have appeared yet; keep waiting for it.
@@ -1130,7 +1156,7 @@ impl Session {
         // (same fingerprint) is still the target and has not moved.
         let t1 = self.activity_total(deadline).await?;
         if t0.is_none() || t0 != t1 {
-            let (idx2, loader2) = fresh_index(self, deadline).await?;
+            let (idx2, loader2) = self.index_for(sel, deadline).await?;
             let again = match self.resolve_in(&idx2, &loader2, sel, deadline).await {
                 Ok(a) => a,
                 Err(e) if e.code == ErrorCode::NotFound && !sel.is_ref() => return Ok(Err(Pending::Missing(e.phase("resolve")))),
@@ -1269,8 +1295,14 @@ impl Session {
                     || matches!(n.role.as_str(), "dialog" | "alertdialog" | "banner" | "contentinfo" | "navigation" | "alert" | "status")
                     || (STRUCTURE.contains(&n.role.as_str()) && !n.name.is_empty()));
             if meaningful {
-                let r =
-                    self.refs.lock().expect("refs poisoned").alias(loader, n.backend.expect("checked"), &n.role, &n.name, idx.context(i));
+                let r = self.refs.lock().expect("refs poisoned").alias(
+                    loader,
+                    n.backend.expect("checked"),
+                    &n.role,
+                    &n.name,
+                    idx.context(i),
+                    idx.subtree.as_ref().map(|s| s.backend),
+                );
                 return json!({"ref": r, "role": n.role, "name": truncate(&n.name, 80), "source": "untrusted_page"});
             }
             match n.parent {
@@ -1994,7 +2026,7 @@ impl Session {
         let mut steps = 0usize;
         let mut wrapped = false;
         loop {
-            let (idx, loader) = fresh_index(self, deadline).await?;
+            let (idx, loader) = self.index_for(to, deadline).await?;
             match self.resolve_in(&idx, &loader, to, deadline).await {
                 Ok(t) => {
                     let in_view = self.call_on(t.backend, IN_VIEW_FN, vec![], deadline).await? == Some(Value::Bool(true));
@@ -2286,6 +2318,34 @@ fn protected_entry(t: Target, delivered: bool) -> Done {
             "value_protected",
             "This looks like a protected field (password, code or card number), so its value is never read back or shown.",
         )],
+    }
+}
+
+/// Same-origin requests listed by the `network-hints` experiment.
+const MAX_NETWORK_NOTES: usize = 4;
+
+impl Session {
+    /// `--experiment network-hints` (S4a #6, off by default): the requests the
+    /// page started after the input, as hints only. A request, its timing or
+    /// a success status never verifies an action (docs/s4a.md#experiments);
+    /// the field exists so a benchmark can measure whether agents recover with
+    /// fewer turns when they see it. Same-origin XHR, fetch and document
+    /// requests are listed (method, type, coarse route); others only counted.
+    fn network_note(&self, since: Option<Instant>) -> Option<Value> {
+        if !self.experiments.network_hints {
+            return None;
+        }
+        let since = since?;
+        let notes: Vec<_> = self.state.with(|s| s.requests.iter().filter(|r| r.at >= since).cloned().collect());
+        let (same, other): (Vec<_>, Vec<_>) = notes.into_iter().partition(|r| r.same_origin);
+        let shown: Vec<Value> =
+            same.iter().take(MAX_NETWORK_NOTES).map(|r| json!({"method": r.method, "type": r.kind, "route": r.route})).collect();
+        Some(json!({
+            "requests": shown,
+            "more": same.len().saturating_sub(MAX_NETWORK_NOTES),
+            "otherOrigins": other.len(),
+            "source": "untrusted_page",
+        }))
     }
 }
 

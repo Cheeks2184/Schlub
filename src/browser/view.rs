@@ -288,7 +288,7 @@ pub fn build(
         }
         let n = &idx.nodes[i];
         let backend = n.backend.expect("wanted() requires a backend");
-        let r = refs.alias(loader, backend, &n.role, &n.name, idx.context(i));
+        let r = refs.alias(loader, backend, &n.role, &n.name, idx.context(i), idx.subtree.as_ref().map(|s| s.backend));
         let mut rec = record(idx, i, role, &r, (spec.kind == ViewKind::Structure).then_some(depth));
         annotate_field(idx, i, role, backend, marks, &mut rec);
         if let Some(dirs) = marks.scrollers.get(&backend) {

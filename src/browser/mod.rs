@@ -124,6 +124,12 @@ impl From<CdpError> for BrowserError {
             CdpError::Timeout => BrowserError::deadline("The browser did not answer in time."),
             CdpError::Closed(_) => BrowserError::session_lost(),
             CdpError::Busy => BrowserError::new(ErrorCode::Internal, "Too many browser requests are outstanding."),
+            // Callers that read something potentially large (the accessibility
+            // tree) turn this into specific advice; see `locate::fresh_index`.
+            CdpError::TooLarge => BrowserError::new(
+                ErrorCode::BudgetExceeded,
+                "The browser's answer was larger than Schlub accepts (16 MiB). Ask for less at a time.",
+            ),
             // A missing protocol method is a compatibility problem, not a bug: report
             // it as such so the caller gets the compatibility remedy.
             CdpError::Unsupported(method) => BrowserError::new(

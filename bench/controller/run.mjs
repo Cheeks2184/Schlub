@@ -31,6 +31,7 @@ import { Recorder } from "../lib/recorder.mjs";
 import { newRunId, wrap, readStats, listProcesses, stopSlice, sliceDir } from "../lib/cgroup.mjs";
 import { stopper, STOPPED_EXIT } from "../lib/stop.mjs";
 import { repoFacts, hostFacts, chromeFacts, browserMainArgv, assertNoSandboxFlag, sha256File } from "../lib/manifest.mjs";
+import { parseExperiments } from "../lib/experiments.mjs";
 import { buildSummary, toMarkdown } from "../lib/report.mjs";
 import { expectedWritesOf, recoveryFields, resultsFromCallLog, finalCallFailed } from "../lib/measures.mjs";
 
@@ -51,6 +52,8 @@ const CFG = {
   // workspace cannot change them mid-run. BENCH_SCHLUB_BIN / BENCH_FIXTURE_BIN select the source.
   schlubBin: process.env.BENCH_SCHLUB_BIN ?? join(REPO, "target/release/schlub"),
   fixtureBin: process.env.BENCH_FIXTURE_BIN ?? join(REPO, "target/release/schlub-fixture"),
+  // Experiment arms for Schlub only (bench/lib/experiments.mjs); empty is the default arm.
+  schlubExperiments: parseExperiments(process.env.BENCH_SCHLUB_EXPERIMENTS),
   chrome: "/usr/bin/google-chrome",
   nodeBin: process.execPath,
   // No defaults: these are installed per machine (see bench/README.md). Preflight fails
@@ -228,6 +231,7 @@ async function main() {
     fixture: { source: srcFixture, sha256: sha256File(CFG.fixtureBin) },
   };
   manifest.schlubBinarySha256 = manifest.binaries.schlub.sha256;
+  manifest.schlubExperiments = CFG.schlubExperiments;
   manifest.fixtureBinarySha256 = manifest.binaries.fixture.sha256;
 
   const fx = await startFixture(CFG.fixtureBin);

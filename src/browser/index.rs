@@ -124,6 +124,23 @@ pub struct PageIndex {
     by_backend: HashMap<i64, usize>,
     /// The tree had more than [`MAX_INDEX_NODES`] nodes.
     pub incomplete: bool,
+    /// Set when only part of the page was read: one element's subtree plus
+    /// its chain of ancestors (S4a scale, `locate::subtree_index`). Nothing
+    /// outside that element is known, so a search may only run inside it.
+    pub subtree: Option<Subtree>,
+}
+
+/// The part of a page a partial index covers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Subtree {
+    /// Index position of the element whose subtree was read.
+    pub root: usize,
+    /// Its DOM node (refs issued inside remember it, so acting on them reads
+    /// the same part again and their identity is computed the same way).
+    pub backend: i64,
+    /// What selected it: `ref` or the canonical form of the `scope`/`within`
+    /// selector ([`super::locate::anchor_key`]).
+    pub anchor: String,
 }
 
 impl PageIndex {

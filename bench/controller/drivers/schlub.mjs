@@ -7,6 +7,7 @@
 // It never reads the DOM, the ledger or the truth endpoints.
 
 import { listItemFor, orderKey } from "../../tasks.mjs";
+import { experimentArgs } from "../../lib/experiments.mjs";
 
 export const TOOL_ID = "schlub";
 export const TOOL_LABEL = "Schlub MCP";
@@ -20,9 +21,10 @@ export const REPORTS_ERROR_CODES = true;
  * Full argv for the Schlub MCP server, before the systemd-run wrapper is applied.
  * `--engine` is the same Chrome binary the other tools launch; the server adds
  * headless mode, a fresh profile and the sandbox itself (see src/engine/launch.rs).
+ * `cfg.schlubExperiments` (from BENCH_SCHLUB_EXPERIMENTS) adds experiment arms.
  */
 export function serverArgv({ cfg, allowedOrigin }) {
-  return [cfg.schlubBin, "mcp", "--allow-origin", allowedOrigin, "--engine", cfg.chrome];
+  return [cfg.schlubBin, "mcp", "--allow-origin", allowedOrigin, "--engine", cfg.chrome, ...experimentArgs(cfg.schlubExperiments ?? [])];
 }
 
 /**

@@ -27,7 +27,7 @@ use schlub::controller::{Controller, Mode};
 use schlub::policy::OriginPolicy;
 use schlub::protocol::outcome::{ErrorBody, ErrorCode, Outcome};
 use schlub::protocol::registry;
-use schlub::runtime::RunConfig;
+use schlub::runtime::{Experiments, RunConfig};
 use schlub::{doctor, limits};
 
 const USAGE: &str = "\
@@ -48,6 +48,8 @@ Options:
                          chrome-canary, chromium, chromium-browser) or a path to the binary.
                          Defaults to $SCHLUB_ENGINE, then the first installed stable browser.
                          `schlub doctor` lists what is installed and compatible.
+  --experiment NAME      Operator-only measurement switch, off by default: write-delta,
+                         network-hints or scoped-reads (docs/s4a.md#experiments). Repeatable.
 
 Use only with sites and data you control. Docs: docs/guide.md, docs/interface.md.";
 
@@ -55,6 +57,7 @@ Use only with sites and data you control. Docs: docs/guide.md, docs/interface.md
 struct Common {
     allow: Vec<String>,
     engine: Option<String>,
+    experiments: Vec<String>,
 }
 
 #[derive(Debug)]
@@ -71,12 +74,13 @@ enum Command {
 /// Options shared by `run`, `stdio` and `mcp`. `--json` is accepted only by `run`.
 fn parse_common(args: &[String], allow_json: bool) -> Result<(Common, bool), String> {
     let mut json = false;
-    let mut c = Common { allow: Vec::new(), engine: None };
+    let mut c = Common { allow: Vec::new(), engine: None, experiments: Vec::new() };
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
             "--json" if allow_json => json = true,
             "--allow-origin" => c.allow.push(it.next().ok_or("--allow-origin needs a value")?.clone()),
+            "--experiment" => c.experiments.push(it.next().ok_or("--experiment needs a value")?.clone()),
             "--engine" => {
                 if c.engine.is_some() {
                     return Err("--engine given twice".into());
@@ -141,7 +145,16 @@ fn config(c: &Common) -> Result<RunConfig, String> {
     for o in &c.allow {
         origins.push(OriginPolicy::parse_grant(o).map_err(|e| format!("--allow-origin {e}"))?);
     }
-    Ok(RunConfig { engine: engine_choice(c.engine.as_deref())?, policy: Arc::new(OriginPolicy::new(origins)), always_check: false })
+    let mut experiments = Experiments::default();
+    for e in &c.experiments {
+        experiments.enable(e).map_err(|m| format!("--experiment: {m}"))?;
+    }
+    Ok(RunConfig {
+        engine: engine_choice(c.engine.as_deref())?,
+        policy: Arc::new(OriginPolicy::new(origins)),
+        always_check: false,
+        experiments,
+    })
 }
 
 fn usage_error(e: &str) -> ! {

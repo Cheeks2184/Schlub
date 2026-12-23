@@ -48,6 +48,7 @@ import { startFixture } from "../lib/fixture.mjs";
 import { wrap, newRunId, stopSlice, readStats, liveProcessCount, versionOf } from "../lib/cgroup.mjs";
 import { shuffle, deriveSeed } from "../lib/prng.mjs";
 import { repoFacts, sha256File } from "../lib/manifest.mjs";
+import { parseExperiments, experimentArgs } from "../lib/experiments.mjs";
 import { stopper, STOPPED_EXIT } from "../lib/stop.mjs";
 import { measure } from "../lib/transcript.mjs";
 import { summarizeRows, toMarkdown } from "../lib/agent-report.mjs";
@@ -61,6 +62,8 @@ const SETTLE_MS = 250;
 const CFG = {
   schlubBin: process.env.BENCH_SCHLUB ?? join(REPO, "target/release/schlub"),
   fixtureBin: process.env.BENCH_FIXTURE ?? join(REPO, "target/release/schlub-fixture"),
+  // Experiment arms for Schlub only (bench/lib/experiments.mjs); empty is the default arm.
+  schlubExperiments: parseExperiments(process.env.BENCH_SCHLUB_EXPERIMENTS),
   chrome: process.env.BENCH_CHROME ?? "/usr/bin/google-chrome",
   nodeBin: process.execPath,
   claudeBin: process.env.BENCH_CLAUDE ?? "claude",
@@ -82,7 +85,7 @@ const TOOLS = {
   schlub: {
     label: "Schlub (MCP)",
     builtin: "",
-    mcp: (fx) => ({ browser: { command: CFG.schlubBin, args: ["mcp", "--allow-origin", fx.allowed, "--engine", CFG.chrome] } }),
+    mcp: (fx) => ({ browser: { command: CFG.schlubBin, args: ["mcp", "--allow-origin", fx.allowed, "--engine", CFG.chrome, ...experimentArgs(CFG.schlubExperiments)] } }),
     allowed: ["mcp__browser"],
     expectTools: (t) => t.length > 0 && t.every((n) => n.startsWith("mcp__browser__")),
     extraPrompt: () => "",
@@ -327,6 +330,7 @@ async function main() {
     maxTurns: a.maxTurns,
     timeoutMs: a.timeoutMs,
     masterSeed: MASTER_SEED,
+    schlubExperiments: CFG.schlubExperiments,
     startedAt: new Date().toISOString(),
     repo: repoFacts(REPO),
     binaries: {

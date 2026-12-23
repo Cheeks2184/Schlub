@@ -14,7 +14,7 @@
 use serde_json::{Value, json};
 use tokio::time::Instant;
 
-use super::index::PageIndex;
+use super::index::{PageIndex, Subtree};
 use super::refs::{Lookup, Retirement};
 use super::session::Session;
 use super::{BrowserError, Res};
@@ -53,11 +53,32 @@ impl Target {
 
 /// A fresh index of the current document, with its loader. If the document was
 /// replaced while the tree was read, read once more; a second race is reported.
+///
+/// A document whose tree is too large for one protocol message (about 5,000
+/// table rows on the S4a `huge` fixture; see `evidence/s4a`) is refused with
+/// `budget_exceeded` and advice to read part of it ([`Session::page_too_large`]).
+/// The refusal is remembered for that document, so later whole-page reads fail
+/// at once instead of making the browser serialize tens of megabytes again.
+/// Operations that can be confined to one part of the page use
+/// [`Session::index_for`] or [`Session::scope_index`] instead.
 pub async fn fresh_index(session: &Session, deadline: Instant) -> Res<(PageIndex, String)> {
     for _ in 0..2 {
         session.check_alive()?;
         let before = session.current_loader().ok_or_else(|| BrowserError::new(ErrorCode::NotFound, "No page is loaded yet."))?;
-        let r = session.page("Accessibility.getFullAXTree", json!({}), deadline).await?;
+        if session.state.with(|s| s.too_large.as_deref() == Some(before.as_str())) {
+            return Err(session.page_too_large(deadline).await);
+        }
+        let r = match session.page("Accessibility.getFullAXTree", json!({}), deadline).await {
+            Ok(r) => r,
+            Err(CdpError::TooLarge) => {
+                if session.current_loader().as_deref() != Some(before.as_str()) {
+                    continue;
+                }
+                session.state.quietly(|s| s.too_large = Some(before.clone()));
+                return Err(session.page_too_large(deadline).await);
+            }
+            Err(e) => return Err(e.into()),
+        };
         let after = session.current_loader();
         if after.as_deref() != Some(before.as_str()) {
             continue;
@@ -70,6 +91,333 @@ pub async fn fresh_index(session: &Session, deadline: Instant) -> Res<(PageIndex
         ErrorCode::NotActionable,
         "The page kept loading new documents while it was being read. Try again when it has settled.",
     ))
+}
+
+/// Whether an error is the whole-page refusal of [`fresh_index`].
+pub fn is_page_too_large(e: &BrowserError) -> bool {
+    e.code == ErrorCode::BudgetExceeded && e.detail.as_ref().is_some_and(|d| d["reason"] == "page_too_large")
+}
+
+/// Canonical form of a selector that chose a partial read, so a later
+/// resolution can tell that its `within` is exactly the part that was read.
+pub fn anchor_key(sel: &Selector) -> String {
+    format!("{sel:?}")
+}
+
+/// Explicitly labelled landmarks and containers, offered as scopes when a page
+/// is too large to read whole. Only elements named by `aria-label` (or a
+/// heading-free `aria-labelledby`) are listed, because only those names are
+/// known to match the accessible name a `scope` is resolved by. Runs in the
+/// isolated world; page text, so the caller tags it untrusted.
+const SCOPES_FN: &str = r#"(max) => {
+  const implicit = { MAIN: 'main', NAV: 'navigation', ASIDE: 'complementary', FORM: 'form', SECTION: 'region', TABLE: 'table', UL: 'list', OL: 'list', DIALOG: 'dialog' };
+  const sel = 'main,nav,aside,form,section,table,ul,ol,dialog,[role]';
+  const out = [];
+  for (const el of document.querySelectorAll(sel)) {
+    let name = el.getAttribute('aria-label');
+    if (!name && el.hasAttribute('aria-labelledby')) {
+      name = el.getAttribute('aria-labelledby').split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? '').join(' ');
+    }
+    name = (name ?? '').replace(/\s+/g, ' ').trim();
+    const role = el.getAttribute('role') || implicit[el.tagName];
+    if (!name || !role) continue;
+    out.push({ role, name: name.length > 80 ? name.slice(0, 80) : name });
+    if (out.length >= max) break;
+  }
+  return out;
+}"#;
+
+/// Most scopes suggested in a page-too-large refusal.
+const MAX_SUGGESTED_SCOPES: usize = 8;
+
+impl Session {
+    /// The refusal for a whole-page read of a page too large to read at once:
+    /// `budget_exceeded` (next `narrow_request`) with `detail.reason:
+    /// page_too_large` and up to eight labelled parts of the page to scope to.
+    pub async fn page_too_large(&self, deadline: Instant) -> BrowserError {
+        let mut scopes = Vec::new();
+        if let Ok(ctx) = self.world(deadline).await {
+            let expr = format!("({SCOPES_FN})({MAX_SUGGESTED_SCOPES})");
+            if let Ok(r) =
+                self.page("Runtime.evaluate", json!({"expression": expr, "contextId": ctx, "returnByValue": true}), deadline).await
+                && let Some(list) = r["result"]["value"].as_array()
+            {
+                for s in list.iter().take(MAX_SUGGESTED_SCOPES) {
+                    if let (Some(role), Some(name)) = (s["role"].as_str(), s["name"].as_str()) {
+                        scopes.push(json!({"role": truncate(role, 40), "name": truncate(name, 80), "source": "untrusted_page"}));
+                    }
+                }
+            }
+        }
+        BrowserError::new(
+            ErrorCode::BudgetExceeded,
+            "This page is too large to read whole. Read one part of it: observe with a `scope` (a role and name, css or a ref), \
+             then act on the refs it returns, or give a target `within` that part.",
+        )
+        .detail(json!({"reason": "page_too_large", "limitBytes": crate::limits::MAX_CDP_MESSAGE, "scopes": scopes}))
+    }
+
+    /// An index in which `sel` can be resolved. Normally the whole page. On a
+    /// page too large to read whole: the subtree a ref was issued in, or the
+    /// subtree of the target's `within`, which must be exactly one element
+    /// counted over the whole document. A semantic target with no `within`
+    /// cannot be resolved there: being the only match in part of a page says
+    /// nothing about the rest, so it is refused rather than guessed.
+    pub async fn index_for(&self, sel: &Selector, deadline: Instant) -> Res<(PageIndex, String)> {
+        // `--experiment scoped-reads`: read the part directly even when the
+        // whole page would fit (docs/s4a.md#experiments).
+        if self.experiments.scoped_reads {
+            if let SelectorKind::Ref(r) = &sel.kind
+                && self.ref_root(r).is_some()
+            {
+                let e = self.page_too_large(deadline).await;
+                return self.ref_subtree(r, e, deadline).await;
+            }
+            if let Some(w) = &sel.within
+                && self.countable(w)
+            {
+                return self.scope_index_partial(w, deadline).await;
+            }
+        }
+        match fresh_index(self, deadline).await {
+            Err(e) if is_page_too_large(&e) => {
+                if let SelectorKind::Ref(r) = &sel.kind {
+                    return self.ref_subtree(r, e, deadline).await;
+                }
+                match &sel.within {
+                    Some(w) => self.scope_index_partial(w, deadline).await,
+                    None => Err(e),
+                }
+            }
+            other => other,
+        }
+    }
+
+    /// An index for an observation scope: the whole page, or on a page too
+    /// large to read whole, the scope's own subtree.
+    pub async fn scope_index(&self, sel: &Selector, deadline: Instant) -> Res<(PageIndex, String)> {
+        if self.experiments.scoped_reads && self.countable(sel) {
+            return self.scope_index_partial(sel, deadline).await;
+        }
+        match fresh_index(self, deadline).await {
+            Err(e) if is_page_too_large(&e) => self.scope_index_partial(sel, deadline).await,
+            other => other,
+        }
+    }
+
+    async fn scope_index_partial(&self, sel: &Selector, deadline: Instant) -> Res<(PageIndex, String)> {
+        if let SelectorKind::Ref(r) = &sel.kind {
+            let e = self.page_too_large(deadline).await;
+            return self.ref_subtree(r, e, deadline).await;
+        }
+        let root = self.one_in_document(sel, deadline).await?;
+        self.subtree_index(root, anchor_key(sel), deadline).await
+    }
+
+    /// Whether a scope can be read on its own: a role with an exact name or
+    /// css (both counted over the whole document), or a ref that came from
+    /// such a read. Anything else needs the whole page to resolve.
+    pub fn countable(&self, sel: &Selector) -> bool {
+        match (&sel.kind, &sel.within) {
+            (SelectorKind::Role { name: Some(_), has_text: None, .. }, None) | (SelectorKind::Css(_), None) => true,
+            (SelectorKind::Ref(r), _) => self.ref_root(r).is_some(),
+            _ => false,
+        }
+    }
+
+    /// The part a live ref was issued in, if it came from a partial read.
+    pub fn ref_root(&self, r: &str) -> Option<i64> {
+        match self.refs.lock().expect("refs poisoned").lookup(r) {
+            Lookup::Live(e) => e.root,
+            _ => None,
+        }
+    }
+
+    /// The subtree a ref was issued in. A ref from a whole-page read has no
+    /// part to return to, so the page-too-large refusal stands.
+    async fn ref_subtree(&self, r: &str, refusal: BrowserError, deadline: Instant) -> Res<(PageIndex, String)> {
+        let root = match self.refs.lock().expect("refs poisoned").lookup(r) {
+            Lookup::Live(e) => e.root,
+            _ => None,
+        };
+        match root {
+            Some(b) => self.subtree_index(b, "ref".into(), deadline).await,
+            None => Err(refusal),
+        }
+    }
+
+    /// The one element a scope selector names, counted over the whole document
+    /// without reading its tree: `Accessibility.queryAXTree` for a role and
+    /// name, `DOM.querySelectorAll` for css. Other forms need the whole tree.
+    async fn one_in_document(&self, sel: &Selector, deadline: Instant) -> Res<i64> {
+        // Counting over the whole document costs about 30 ms per 1,000 rows on
+        // the huge fixture. Reuse the last answer while nothing in the page has
+        // changed since (same document, same DOM activity total); any mutation
+        // means counting again, so uniqueness is never assumed from old data.
+        let loader = self.current_loader().unwrap_or_default();
+        let key = anchor_key(sel);
+        let total = self.activity_total(deadline).await?;
+        if let Some(t) = total
+            && let Some(b) = self.state.with(|s| match &s.scope_cache {
+                Some((l, k, at, b)) if *l == loader && *k == key && *at == t => Some(*b),
+                _ => None,
+            })
+        {
+            return Ok(b);
+        }
+        let found = self.count_in_document(sel, deadline).await?;
+        match found.len() {
+            0 => Err(BrowserError::new(ErrorCode::NotFound, format!("No {} was found on the page.", Self::describe(sel)))),
+            1 => {
+                if let Some(t) = total {
+                    self.state.quietly(|s| s.scope_cache = Some((loader, key, t, found[0])));
+                }
+                Ok(found[0])
+            }
+            n => Err(BrowserError::new(
+                ErrorCode::Ambiguous,
+                format!("{n} elements match {}. On a page this large, choose a part with a unique name.", Self::describe(sel)),
+            )),
+        }
+    }
+
+    /// Every element `sel` names in the whole document (for css, at most two:
+    /// enough to tell one from many).
+    async fn count_in_document(&self, sel: &Selector, deadline: Instant) -> Res<Vec<i64>> {
+        let doc = self.page("DOM.getDocument", json!({"depth": 0}), deadline).await?;
+        let doc_backend = doc["root"]["backendNodeId"].as_i64().ok_or_else(|| BrowserError::internal("no document node"))?;
+        let found: Vec<i64> = match (&sel.kind, &sel.within) {
+            (SelectorKind::Role { role, name: Some(name), has_text: None }, None) => {
+                let r = self
+                    .page(
+                        "Accessibility.queryAXTree",
+                        json!({"backendNodeId": doc_backend, "role": role, "accessibleName": name}),
+                        deadline,
+                    )
+                    .await
+                    .map_err(|e| match e {
+                        CdpError::TooLarge => BrowserError::new(
+                            ErrorCode::BudgetExceeded,
+                            format!(
+                                "Too many elements match {} to count them. Choose a more specific part of the page.",
+                                Self::describe(sel)
+                            ),
+                        ),
+                        e => e.into(),
+                    })?;
+                let nodes = r["nodes"].as_array().cloned().unwrap_or_default();
+                nodes.iter().filter(|n| n["ignored"] != true).filter_map(|n| n["backendDOMNodeId"].as_i64()).collect()
+            }
+            (SelectorKind::Css(css), None) => {
+                let root = doc["root"]["nodeId"].as_i64().ok_or_else(|| BrowserError::internal("no document node"))?;
+                let r = match self.page("DOM.querySelectorAll", json!({"nodeId": root, "selector": css}), deadline).await {
+                    Ok(v) => v,
+                    Err(CdpError::Protocol { .. }) => {
+                        return Err(BrowserError::new(ErrorCode::InvalidRequest, "The `css` selector is not valid CSS.").phase("resolve"));
+                    }
+                    Err(e) => return Err(e.into()),
+                };
+                let ids: Vec<i64> = r["nodeIds"].as_array().map(|a| a.iter().filter_map(Value::as_i64).collect()).unwrap_or_default();
+                let mut out = Vec::new();
+                for id in ids.into_iter().take(2) {
+                    let d = self.page("DOM.describeNode", json!({"nodeId": id}), deadline).await?;
+                    out.extend(d["node"]["backendNodeId"].as_i64());
+                }
+                out
+            }
+            _ => {
+                return Err(BrowserError::new(
+                    ErrorCode::BudgetExceeded,
+                    "This page is too large to read whole, so a part of it must be named by a role and exact name, by css, or by a ref from a scoped observe.",
+                )
+                .detail(json!({"reason": "page_too_large"})));
+            }
+        };
+        Ok(found)
+    }
+
+    /// A partial index: the subtree of DOM node `root` (`Accessibility.queryAXTree`
+    /// with no filter returns every node under it) plus its chain of ancestors
+    /// (`Accessibility.getPartialAXTree` with relatives), so roles, names and
+    /// the identity context of everything inside read the same on every call.
+    /// Siblings of the ancestors are left out; the index records which part it
+    /// covers ([`PageIndex::subtree`]).
+    pub async fn subtree_index(&self, root: i64, anchor: String, deadline: Instant) -> Res<(PageIndex, String)> {
+        for _ in 0..2 {
+            self.check_alive()?;
+            let before = self.current_loader().ok_or_else(|| BrowserError::new(ErrorCode::NotFound, "No page is loaded yet."))?;
+            let sub = match self.page("Accessibility.queryAXTree", json!({"backendNodeId": root}), deadline).await {
+                Ok(v) => v,
+                Err(CdpError::TooLarge) => {
+                    return Err(BrowserError::new(
+                        ErrorCode::BudgetExceeded,
+                        "The part of the page you chose is itself too large to read. Choose a smaller part (a section, a form, one row).",
+                    )
+                    .detail(json!({"reason": "scope_too_large"})));
+                }
+                Err(CdpError::Protocol { .. }) => {
+                    return Err(BrowserError::new(ErrorCode::NotFound, "The chosen part of the page is no longer there. Observe again."));
+                }
+                Err(e) => return Err(e.into()),
+            };
+            let rel = match self
+                .page("Accessibility.getPartialAXTree", json!({"backendNodeId": root, "fetchRelatives": true}), deadline)
+                .await
+            {
+                Ok(v) => v,
+                Err(CdpError::Protocol { .. }) => {
+                    return Err(BrowserError::new(ErrorCode::NotFound, "The chosen part of the page is no longer there. Observe again."));
+                }
+                Err(e) => return Err(e.into()),
+            };
+            if self.current_loader().as_deref() != Some(before.as_str()) {
+                continue;
+            }
+            let mut nodes: Vec<Value> = sub["nodes"].as_array().cloned().unwrap_or_default();
+            let Some(top) = nodes.iter().find(|n| n["backendDOMNodeId"].as_i64() == Some(root)).cloned() else {
+                return Err(BrowserError::new(
+                    ErrorCode::NotFound,
+                    "The chosen part of the page is not rendered, so there is nothing to read in it.",
+                ));
+            };
+            // The ancestor chain, from the root's parent up to the document.
+            let related: Vec<Value> = rel["nodes"].as_array().cloned().unwrap_or_default();
+            let by_id: std::collections::HashMap<&str, &Value> = related.iter().filter_map(|n| Some((n["nodeId"].as_str()?, n))).collect();
+            let mut parent = top["parentId"].as_str().map(str::to_string);
+            let mut chain = Vec::new();
+            while let Some(p) = parent.take() {
+                let Some(n) = by_id.get(p.as_str()) else { break };
+                chain.push((*n).clone());
+                parent = n["parentId"].as_str().map(str::to_string);
+                if chain.len() > 256 {
+                    break;
+                }
+            }
+            nodes.extend(chain);
+            let mut idx = PageIndex::from_ax(&nodes).ok_or_else(|| BrowserError::internal("empty accessibility tree"))?;
+            let Some(pos) = idx.by_backend(root) else {
+                return Err(BrowserError::new(ErrorCode::NotFound, "The chosen part of the page is not in its accessibility tree."));
+            };
+            idx.subtree = Some(Subtree { root: pos, backend: root, anchor });
+            return Ok((idx, before));
+        }
+        Err(BrowserError::new(
+            ErrorCode::NotActionable,
+            "The page kept loading new documents while it was being read. Try again when it has settled.",
+        ))
+    }
+}
+
+/// The refusal for a search outside the part of a too-large page that was read.
+fn not_in_part(sel: &Selector) -> BrowserError {
+    BrowserError::new(
+        ErrorCode::BudgetExceeded,
+        format!(
+            "This page is too large to read whole, so the {} can only be looked for inside one part of it. Give the target `within` a part (a role and name, css or a ref), or use a ref from a scoped observe.",
+            Session::describe(sel)
+        ),
+    )
+    .detail(json!({"reason": "page_too_large"}))
 }
 
 /// What a ref points at now (see [`Session::ref_state`]).
@@ -120,6 +468,23 @@ impl Session {
     /// Every element a non-ref selector matches in `idx`, in document order.
     /// `within` is applied (and must itself match exactly one element).
     pub async fn matches(&self, idx: &PageIndex, loader: &str, sel: &Selector, deadline: Instant) -> Res<Vec<Hit>> {
+        // A partial index (a page too large to read whole) may only be searched
+        // inside the part that was read: the `within` that chose it. Anything
+        // else would infer uniqueness from partial data.
+        if let Some(sub) = &idx.subtree {
+            return match &sel.within {
+                Some(w) if anchor_key(w) == sub.anchor => self.matches_in(idx, sel, Some(sub.root), deadline).await,
+                Some(w) if w.is_ref() => {
+                    let t = Box::pin(self.resolve_in(idx, loader, w, deadline)).await?;
+                    match t.node {
+                        Some(i) if idx.within(i, sub.root) => self.matches_in(idx, sel, Some(i), deadline).await,
+                        _ => Err(not_in_part(w)),
+                    }
+                }
+                Some(w) => Err(not_in_part(w)),
+                None => Err(not_in_part(sel)),
+            };
+        }
         let scope = match &sel.within {
             None => None,
             Some(w) => match self.resolve_in(idx, loader, w, deadline).await? {
@@ -252,7 +617,8 @@ impl Session {
                 let n = &idx.nodes[i];
                 let own = n.backend.expect("matches only yield nodes with a DOM node");
                 let ctx = idx.context(i);
-                let r = self.refs.lock().expect("refs poisoned").alias(loader, own, &n.role, &n.name, ctx);
+                let root = idx.subtree.as_ref().map(|s| s.backend);
+                let r = self.refs.lock().expect("refs poisoned").alias(loader, own, &n.role, &n.name, ctx, root);
                 Target {
                     backend: dom_backend(idx, i).unwrap_or(own),
                     node: Some(i),

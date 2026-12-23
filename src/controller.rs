@@ -759,14 +759,23 @@ fn session_info(slot: &Slot) -> Value {
     match &slot.state {
         SlotState::Empty => json!({"state": "none", "next": session_handle(slot.generation + 1)}),
         SlotState::Ended { reason } => json!({"state": reason, "session": session_handle(slot.generation)}),
-        SlotState::Open(l) => json!({
-            "state": "open",
-            "session": session_handle(slot.generation),
-            "tab": TAB,
-            "operations": slot.seq,
-            "url": redact_url(&l.page.state.with(|s| s.url.clone())),
-            "browser": {"engine": l.engine.product, "status": l.engine.assessment.status},
-        }),
+        SlotState::Open(l) => {
+            let mut v = json!({
+                "state": "open",
+                "session": session_handle(slot.generation),
+                "tab": TAB,
+                "operations": slot.seq,
+                "url": redact_url(&l.page.state.with(|s| s.url.clone())),
+                "browser": {"engine": l.engine.product, "status": l.engine.assessment.status},
+            });
+            // Present only when the operator turned measurement switches on,
+            // so an experimental run is never mistaken for the default.
+            let on = l.page.experiments.enabled();
+            if !on.is_empty() {
+                v["experiments"] = json!(on);
+            }
+            v
+        }
     }
 }
 

@@ -308,6 +308,7 @@ pub fn page_html(name: &str, query: &str) -> Result<String, PageError> {
         "nav" => nav_page(query, seed)?,
         "focus" => focus_page(seed),
         "protected" => protected_page(seed),
+        "huge" => huge_page(query, seed)?,
         _ => return Err(PageError::NotFound),
     };
     Ok(html)
@@ -1349,6 +1350,63 @@ fn protected_page(seed: u32) -> String {
     document("protected", "Account", seed, "", body, PROTECTED_JS)
 }
 
+// ---------------------------------------------------------------------------------------
+// huge: S4a scale coverage
+// ---------------------------------------------------------------------------------------
+
+const HUGE_CSS: &str = r##"
+table { border-collapse: collapse; }
+td { border: 1px solid #ddd; padding: 2px 6px; }
+"##;
+
+const HUGE_JS: &str = r##"
+// Every row is a real, rendered element (no virtualization): the page is large
+// in the accessibility tree, not only in its scroll height. Each row has a
+// Delete button with the same name, so a page-wide "Delete" is ambiguous far
+// beyond any candidate cutoff and `within` a row is the only way to name one.
+const body = document.getElementById('rows');
+const frag = document.createDocumentFragment();
+for (let k = 1; k <= ROWS; k++) {
+  const tr = document.createElement('tr');
+  const label = document.createElement('td');
+  label.textContent = 'Order #' + k;
+  const cell = document.createElement('td');
+  const del = document.createElement('button');
+  del.type = 'button';
+  del.textContent = 'Delete';
+  del.addEventListener('click', () => ledger('delete', String(k)));
+  cell.append(del);
+  tr.append(label, cell);
+  frag.append(tr);
+}
+body.append(frag);
+// The small Billing form sits after the whole table: in a document too big to
+// read at once it is the part a cut-off read would miss.
+document.getElementById('save').addEventListener('click', () => {
+  ledger('save', document.getElementById('city').value);
+  document.getElementById('status').textContent = 'Saved';
+});
+"##;
+
+/// `huge?rows=N` (default 1000, max 60000): a table of N orders, each with an
+/// identically named Delete button, followed by a small Billing region (City,
+/// Save, a status line). Used for S4a scale checks: large and incomplete
+/// accessibility reads, cursors, duplicate names beyond cutoffs and a known
+/// small scope in a huge document. Records `delete <k>` and `save <city>`.
+fn huge_page(query: &str, seed: u32) -> Result<String, PageError> {
+    let rows = param_u32(query, "rows", 1000, 60_000)?;
+    let body = r##"<h1>Orders archive</h1>
+<table aria-label="Orders"><tbody id="rows"></tbody></table>
+<section aria-label="Billing">
+<h2>Billing</h2>
+<div class="field"><label for="city">City</label><input id="city" type="text" value="Leeds" autocomplete="off"></div>
+<button type="button" id="save">Save</button>
+<p role="status" id="status"></p>
+</section>"##;
+    let script = format!("const ROWS = {rows};\n{HUGE_JS}");
+    Ok(document("huge", "Orders archive", seed, HUGE_CSS, body, &script))
+}
+
 fn cart_page(seed: u32) -> String {
     let flags = cart_flags(seed);
     let dialog = if flags.banner { consent_html(false) } else { String::new() };
@@ -1591,6 +1649,7 @@ mod tests {
             "settle",
             "focus",
             "protected",
+            "huge",
         ];
         let queries = ["seed=3", "seed=3&mutate=1", "seed=3&banner=now", "seed=3&n=2", "seed=3"];
         for name in names {
@@ -1616,6 +1675,8 @@ mod tests {
         assert_eq!(page_html("nav", "n=4").unwrap_err(), PageError::NotFound);
         assert!(page_html("nav", "n=3").unwrap().contains("Page 3"));
         assert!(!page_html("nav", "n=3").unwrap().contains("Next"));
+        assert!(page_html("huge", "rows=60000").unwrap().contains("const ROWS = 60000;"));
+        assert_eq!(page_html("huge", "rows=60001").unwrap_err(), PageError::BadRequest);
     }
 
     #[test]

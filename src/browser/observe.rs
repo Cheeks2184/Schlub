@@ -21,7 +21,7 @@ use serde_json::{Map, Value, json};
 use tokio::time::Instant;
 
 use super::index::PageIndex;
-use super::locate::{RefState, Target, fresh_index, truncate};
+use super::locate::{Hit, RefState, Target, anchor_key, fresh_index, truncate};
 use super::session::Session;
 use super::view::{self, PageMarks, Scrollers, Snapshot, Unusable, ViewKind, ViewSpec};
 use super::{BrowserError, Res};
@@ -44,7 +44,12 @@ impl Session {
             (_, Some((rev, offset))) => self.observe_page(rev, offset, a.max_bytes, a.max_nodes),
             (View::Semantic | View::Structure, None) => {
                 let kind = if a.view == View::Structure { ViewKind::Structure } else { ViewKind::Semantic };
-                let (idx, loader) = fresh_index(self, deadline).await?;
+                // With a scope, a page too large to read whole is read only in
+                // that part (S4a scale); without one it is refused with advice.
+                let (idx, loader) = match &a.scope {
+                    Some(sel) => self.scope_index(sel, deadline).await?,
+                    None => fresh_index(self, deadline).await?,
+                };
                 let (scope_ref, scope) = match &a.scope {
                     None => (None, None),
                     Some(sel) => {
@@ -65,6 +70,15 @@ impl Session {
     /// Resolve an observation scope: exactly one rendered element. Returns its
     /// ref (stored in the view spec) and index position.
     async fn scope_node(&self, idx: &PageIndex, loader: &str, sel: &Selector, deadline: Instant) -> Res<(String, usize)> {
+        // A partial read chosen by this very scope: its root is the scope.
+        if let Some(sub) = &idx.subtree
+            && sub.anchor == anchor_key(sel)
+        {
+            let t = self.target_for(idx, loader, Hit::Node(sub.root));
+            if let Some(r) = t.r#ref {
+                return Ok((r, sub.root));
+            }
+        }
         let t = self.resolve_in(idx, loader, sel, deadline).await?;
         match (t.node, t.r#ref) {
             (Some(i), Some(r)) => Ok((r, i)),

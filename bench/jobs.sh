@@ -38,6 +38,10 @@
 #                            (default evidence/s3/bench; an S4a run uses evidence/s4a/bench)
 #      VARIANTS              "visible" adds the visible-result variants to the controller job
 #                            (job name controller-visible); empty (default) keeps the matrix
+#      EXPERIMENTS           comma-separated Schlub experiments (write-delta, network-hints,
+#                            scoped-reads; docs/s4a.md#experiments) for the controller and agent
+#                            jobs. The job gets its own name, e.g. agent+write-delta, so the
+#                            default arm for the commit is untouched. Only Schlub changes.
 #      SEEDS                 agent seeds per task (default 3)
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 9
@@ -51,6 +55,19 @@ case "${VARIANTS:-}" in
   *) echo "VARIANTS must be empty or 'visible' (got '$VARIANTS')" >&2; exit 2 ;;
 esac
 [ -n "$evidence" ] || { echo "EVIDENCE must not be empty" >&2; exit 2; }
+# Experiment arms: each name is checked here as well as by the binary, so a typo
+# fails before any run instead of producing a mislabelled arm.
+experiments=${EXPERIMENTS:-}
+arm=""
+if [ -n "$experiments" ]; then
+  IFS=, read -ra names <<< "$experiments"
+  for n in "${names[@]}"; do
+    case "$n" in
+      write-delta|network-hints|scoped-reads) arm="$arm+$n" ;;
+      *) echo "EXPERIMENTS: unknown experiment '$n' (known: write-delta, network-hints, scoped-reads)" >&2; exit 2 ;;
+    esac
+  done
+fi
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 all_jobs=(selfcheck controller agent)
@@ -64,8 +81,14 @@ state() { # done | partial | pending
 case "${1:-}" in
   status)
     echo "results: $out"
-    for j in "${all_jobs[@]}" controller-visible; do
-      [ "$j" = controller-visible ] && [ ! -d "$out/$j" ] && continue
+    jobs_seen=("${all_jobs[@]}")
+    for d in "$out"/*/; do
+      [ -d "$d" ] || continue
+      j=$(basename "$d")
+      case " ${jobs_seen[*]} " in *" $j "*) ;; *) jobs_seen+=("$j") ;; esac
+    done
+    for j in "${jobs_seen[@]}"; do
+      case "$j" in *.partial-*|bin) continue ;; esac
       extra=""
       [ -f "$out/$j/runs.jsonl" ] && extra=" ($(wc -l < "$out/$j/runs.jsonl") runs recorded)"
       [ -f "$out/$j/rows.jsonl" ] && extra=" ($(wc -l < "$out/$j/rows.jsonl") runs recorded)"
@@ -73,7 +96,7 @@ case "${1:-}" in
     done
     exit 0 ;;
   stop)
-    for j in "${all_jobs[@]}" controller-visible; do [ -d "$out/$j" ] && [ ! -f "$out/$j/DONE" ] && touch "$out/$j/STOP"; done
+    for d in "$out"/*/; do [ -d "$d" ] && [ ! -f "$d/DONE" ] && touch "$d/STOP"; done
     echo "stop requested; running jobs finish their current run and exit"
     exit 0 ;;
 esac
@@ -153,13 +176,16 @@ overall=0
 for job in "${jobs_to_run[@]}"; do
   [ $stopping = 1 ] && break
   # VARIANTS=visible: the controller job becomes controller-visible (own directory and DONE marker).
-  if [ "$job" = controller ] && [ "${VARIANTS:-}" = visible ]; then job=controller-visible; fi
+  base=$job
+  if [ "$job" = controller ] && [ "${VARIANTS:-}" = visible ]; then job=controller-visible; base=controller-visible; fi
+  # EXPERIMENTS: the controller and agent jobs become e.g. agent+write-delta.
+  if [ -n "$arm" ] && [ "$job" != selfcheck ]; then job="$job$arm"; fi
   if [ "$(state "$job")" = done ]; then echo "$job: done for $commit (results in $out/$job)"; continue; fi
   build || { echo "build failed" >&2; exit 1; }
   dir="$out/$job"
   rm -f "$dir/STOP"
   echo "== $job -> $dir ($(date +%T))"
-  case "$job" in
+  case "$base" in
     selfcheck)
       mkdir -p "$dir"
       run_detached "$dir/selfcheck.txt" node bench/lib/selfcheck.mjs --exe "$bin/schlub-fixture"
@@ -168,13 +194,13 @@ for job in "${jobs_to_run[@]}"; do
     controller|controller-visible)
       need_tools || exit 2
       tasks=T1,T2,T3,T4,T5,T6,T7,T8,T2-now,T2-fast
-      [ "$job" = controller-visible ] && tasks=$tasks,T6-visible,T7-visible,T8-visible
+      [ "$base" = controller-visible ] && tasks=$tasks,T6-visible,T7-visible,T8-visible
       # Not resumable at run level (its blocks are randomized as a whole), and short:
       # a partial matrix is kept aside, then the job starts over.
       [ -d "$dir" ] && mv "$dir" "$dir.partial-$(date +%Y%m%d-%H%M%S)"
       run_detached "$out/$job.log" env BENCH_SCHLUB_BIN="$bin/schlub" \
         BENCH_FIXTURE_BIN="$bin/schlub-fixture" BENCH_BUILD_REVISION="$(git rev-parse HEAD)" \
-        node bench/controller/run.mjs --out "$dir" --tasks "$tasks"
+        BENCH_SCHLUB_EXPERIMENTS="$experiments" node bench/controller/run.mjs --out "$dir" --tasks "$tasks"
       rc=$?
       if [ $rc = 0 ]; then touch "$dir/DONE"; publish "$job" summary.md summary.json rows.jsonl schedule.json manifest.json; fi ;;
     agent)
@@ -182,7 +208,7 @@ for job in "${jobs_to_run[@]}"; do
       command -v claude > /dev/null || { echo "the agent job needs the claude CLI" >&2; exit 2; }
       mkdir -p "$dir"
       run_detached "$out/agent.log" env BENCH_SCHLUB="$bin/schlub" \
-        BENCH_FIXTURE="$bin/schlub-fixture" \
+        BENCH_FIXTURE="$bin/schlub-fixture" BENCH_SCHLUB_EXPERIMENTS="$experiments" \
         node bench/agent/run.mjs --out "$dir" --seeds "${SEEDS:-3}"
       rc=$?
       if [ $rc = 0 ]; then touch "$dir/DONE"; publish "$job" summary.md summary.json runs.jsonl manifest.json; fi ;;
@@ -190,7 +216,7 @@ for job in "${jobs_to_run[@]}"; do
   esac
   case $rc in
     0) echo "$job: done" ;;
-    3) if [ "$job" = controller ] || [ "$job" = controller-visible ]; then
+    3) if [ "$base" = controller ] || [ "$base" = controller-visible ]; then
          echo "$job: stopped; completed runs kept in $dir; a rerun moves them aside and starts the matrix again"
        else
          echo "$job: stopped; completed runs kept in $dir; rerun to continue"
