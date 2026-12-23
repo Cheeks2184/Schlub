@@ -1,10 +1,10 @@
 {
   "capture": {
-    "fixtureTcpPackets": 2119,
+    "fixtureTcpPackets": 2124,
     "otherExamples": [],
     "otherPackets": 0,
-    "packets": 2119,
-    "synToAllowed": 191,
+    "packets": 2124,
+    "synToAllowed": 192,
     "synToDenied": 4
   },
   "cases": [
@@ -18,7 +18,7 @@
       "failures": [],
       "name": "wrong_label",
       "pass": true,
-      "wallMs": 10262.0,
+      "wallMs": 10241.0,
       "writes": []
     },
     {
@@ -31,7 +31,7 @@
       "failures": [],
       "name": "ambiguous_button",
       "pass": true,
-      "wallMs": 456.0,
+      "wallMs": 381.0,
       "writes": []
     },
     {
@@ -44,7 +44,7 @@
       "failures": [],
       "name": "stalled_response",
       "pass": true,
-      "wallMs": 3576.0,
+      "wallMs": 3264.0,
       "writes": [
         "Leeds"
       ]
@@ -59,7 +59,7 @@
       "failures": [],
       "name": "browser_lost_after_dispatch",
       "pass": true,
-      "wallMs": 423.0,
+      "wallMs": 412.0,
       "writes": [
         "Leeds"
       ]
@@ -74,7 +74,7 @@
       "failures": [],
       "name": "cancel_after_dispatch",
       "pass": true,
-      "wallMs": 2635.0,
+      "wallMs": 2560.0,
       "writes": [
         "Leeds"
       ]
@@ -89,7 +89,7 @@
       "failures": [],
       "name": "cancel_before_dispatch",
       "pass": true,
-      "wallMs": 2147.0,
+      "wallMs": 2072.0,
       "writes": []
     },
     {
@@ -102,7 +102,7 @@
       "failures": [],
       "name": "prerendered_confirmation",
       "pass": true,
-      "wallMs": 529.0,
+      "wallMs": 587.0,
       "writes": [
         "Leeds"
       ]
@@ -117,7 +117,7 @@
       "failures": [],
       "name": "off_origin_redirect",
       "pass": true,
-      "wallMs": 467.0,
+      "wallMs": 344.0,
       "writes": []
     },
     {
@@ -130,7 +130,7 @@
       "failures": [],
       "name": "off_origin_subresource",
       "pass": true,
-      "wallMs": 1042.0,
+      "wallMs": 917.0,
       "writes": [
         "Leeds"
       ]
@@ -145,7 +145,7 @@
       "failures": [],
       "name": "direct_navigation_denied_origin",
       "pass": true,
-      "wallMs": 258.0,
+      "wallMs": 195.0,
       "writes": []
     },
     {
@@ -158,7 +158,7 @@
       "failures": [],
       "name": "missing_engine",
       "pass": true,
-      "wallMs": 8.0,
+      "wallMs": 5.0,
       "writes": []
     },
     {
@@ -171,7 +171,7 @@
       "failures": [],
       "name": "failed_launch_engine_exits",
       "pass": true,
-      "wallMs": 38.0,
+      "wallMs": 41.0,
       "writes": []
     },
     {
@@ -184,7 +184,7 @@
       "failures": [],
       "name": "failed_launch_engine_hangs",
       "pass": true,
-      "wallMs": 3845.0,
+      "wallMs": 3836.0,
       "writes": []
     },
     {
@@ -197,7 +197,7 @@
       "failures": [],
       "name": "replaced_element_stale_ref",
       "pass": true,
-      "wallMs": 429.0,
+      "wallMs": 447.0,
       "writes": []
     }
   ],
@@ -238,7 +238,7 @@
       "pass": true
     },
     {
-      "detail": "2119 packets; 0 non-fixture; 4 SYN to the denied port (grader probes: 4); 191 SYN to the allowed port",
+      "detail": "2124 packets; 0 non-fixture; 4 SYN to the denied port (grader probes: 4); 192 SYN to the allowed port",
       "id": "capture_verified",
       "pass": true
     }
@@ -250,8 +250,8 @@
       "version": "Google Chrome 159.0.8154.112"
     },
     "git": {
-      "commit": "018a0a1c924cce200c301f8ecea66b88d8dd0ad4",
-      "trackedChanges": 8
+      "commit": "fe3bdee8daca2311e5060ff02fc9a7da481fc2c8",
+      "trackedChanges": 1
     },
     "host": {
       "apparmorRestrictUnprivilegedUserns": "1",
@@ -276,14 +276,14 @@
     },
     "rustc": "rustc 1.95.0 (59807616e 2026-04-14)",
     "schlub": {
-      "binaryBytes": 2595056,
-      "sha256": "9eeec3bd7a9cea887b65d50278b8a25b85c0cb99b6c77d3e54b2c0505bc42914",
+      "binaryBytes": 2600160,
+      "sha256": "14fb7de76bd31ea7c15fd05d6e9ff284b32fdf24f262f0334308f8c6a986cd70",
       "version": "schlub 0.2.0"
     }
   },
   "fixture": {
-    "allowedPort": 42919,
-    "deniedPort": 34721,
+    "allowedPort": 36287,
+    "deniedPort": 34777,
     "graderDeniedProbes": 4
   },
   "reference": {
@@ -291,43 +291,43 @@
     "exactlyOneWrite": 30,
     "kib": {
       "controllerPeakRss": {
-        "max": 121264.0,
-        "min": 120736.0,
+        "max": 121472.0,
+        "min": 120660.0,
         "n": 30,
-        "p50": 120980.0,
-        "p95": 121236.0
+        "p50": 120936.0,
+        "p95": 121168.0
       },
       "peakControllerPss": {
-        "max": 81961.0,
-        "min": 81225.0,
+        "max": 81691.0,
+        "min": 81033.0,
         "n": 30,
-        "p50": 81488.0,
-        "p95": 81721.0
+        "p50": 81321.0,
+        "p95": 81516.0
       },
       "peakTreePss": {
-        "max": 425185.0,
-        "min": 420073.0,
+        "max": 430215.0,
+        "min": 419785.0,
         "n": 30,
-        "p50": 422638.0,
-        "p95": 425025.0
+        "p50": 422438.0,
+        "p95": 429662.0
       }
     },
     "leftoverTempEntries": 0,
     "measured": 30,
     "ms": {
       "close": {
-        "max": 233.0,
-        "min": 43.0,
+        "max": 129.0,
+        "min": 42.0,
         "n": 30,
-        "p50": 111.0,
-        "p95": 143.0
+        "p50": 47.0,
+        "p95": 124.0
       },
       "launch": {
-        "max": 110.0,
-        "min": 75.0,
+        "max": 86.0,
+        "min": 76.0,
         "n": 30,
-        "p50": 82.0,
-        "p95": 89.0
+        "p50": 81.0,
+        "p95": 86.0
       },
       "perStep": {
         "click+verify": null,
@@ -336,25 +336,25 @@
         "observe": null
       },
       "reportedElapsed": {
-        "max": 1269.0,
-        "min": 1079.0,
+        "max": 1138.0,
+        "min": 1062.0,
         "n": 30,
-        "p50": 1151.0,
-        "p95": 1207.0
+        "p50": 1078.0,
+        "p95": 1137.0
       },
       "steps": {
-        "max": 1033.0,
-        "min": 942.0,
+        "max": 992.0,
+        "min": 931.0,
         "n": 30,
-        "p50": 952.0,
-        "p95": 1008.0
+        "p50": 944.0,
+        "p95": 979.0
       },
       "wall": {
-        "max": 1494.0519700000002,
-        "min": 1288.9307030000002,
+        "max": 1351.5746740000002,
+        "min": 1268.99247,
         "n": 30,
-        "p50": 1368.306323,
-        "p95": 1412.742487
+        "p50": 1287.388202,
+        "p95": 1347.054144
       }
     },
     "passed": 30,
@@ -376,65 +376,65 @@
     "exactlyOneWrite": 30,
     "kib": {
       "controllerPeakRss": {
-        "max": 4808.0,
-        "min": 4668.0,
+        "max": 4768.0,
+        "min": 4676.0,
         "n": 30,
-        "p50": 4760.0,
-        "p95": 4804.0
+        "p50": 4732.0,
+        "p95": 4760.0
       },
       "peakControllerPss": {
-        "max": 2988.0,
-        "min": 2895.0,
+        "max": 2944.0,
+        "min": 2851.0,
         "n": 30,
-        "p50": 2935.0,
-        "p95": 2980.0
+        "p50": 2916.0,
+        "p95": 2935.0
       },
       "peakTreePss": {
-        "max": 393881.0,
-        "min": 389761.0,
+        "max": 393126.0,
+        "min": 387915.0,
         "n": 30,
-        "p50": 392035.0,
-        "p95": 393549.0
+        "p50": 391136.0,
+        "p95": 393084.0
       }
     },
     "leftoverTempEntries": 0,
     "measured": 30,
     "ms": {
       "close": {
-        "max": 192.0,
-        "min": 55.0,
+        "max": 158.0,
+        "min": 52.0,
         "n": 30,
         "p50": 83.0,
-        "p95": 178.0
+        "p95": 146.0
       },
       "launch": {
-        "max": 261.0,
-        "min": 119.0,
+        "max": 210.0,
+        "min": 118.0,
         "n": 30,
         "p50": 150.0,
-        "p95": 209.0
+        "p95": 206.0
       },
       "perStep": {
         "click+verify": {
-          "max": 515.0,
-          "min": 418.0,
+          "max": 619.0,
+          "min": 614.0,
           "n": 30,
-          "p50": 513.0,
-          "p95": 515.0
+          "p50": 617.0,
+          "p95": 618.0
         },
         "fill": {
-          "max": 128.0,
-          "min": 111.0,
+          "max": 26.0,
+          "min": 11.0,
           "n": 30,
-          "p50": 121.0,
-          "p95": 128.0
+          "p50": 18.0,
+          "p95": 26.0
         },
         "navigate": {
-          "max": 131.0,
-          "min": 36.0,
+          "max": 103.0,
+          "min": 40.0,
           "n": 30,
           "p50": 53.0,
-          "p95": 108.0
+          "p95": 100.0
         },
         "observe": {
           "max": 0.0,
@@ -445,25 +445,25 @@
         }
       },
       "reportedElapsed": {
-        "max": 1048.0,
-        "min": 781.0,
+        "max": 1097.0,
+        "min": 892.0,
         "n": 30,
-        "p50": 938.0,
-        "p95": 1045.0
+        "p50": 934.0,
+        "p95": 1028.0
       },
       "steps": {
-        "max": 761.0,
-        "min": 576.0,
+        "max": 741.0,
+        "min": 672.0,
         "n": 30,
-        "p50": 687.0,
-        "p95": 741.0
+        "p50": 689.0,
+        "p95": 735.0
       },
       "wall": {
-        "max": 1049.783852,
-        "min": 782.882788,
+        "max": 1098.587561,
+        "min": 894.194149,
         "n": 30,
-        "p50": 940.078501,
-        "p95": 1046.3885340000002
+        "p50": 939.688322,
+        "p95": 1029.6541
       }
     },
     "passed": 30,

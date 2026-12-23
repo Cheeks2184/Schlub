@@ -1,15 +1,15 @@
 # Development state
 
-**S3 gate passes, pending review (2026-12-22).** The action and observation loop is implemented on branch `t3/schlub-s3-loop`: one page index per read, exact deltas against cached revisions, refs that keep their identity through re-renders, actionability with an in-page dispatch guard, scrolling into panels, conditions, bounded batches, typed extraction and event replay ([evidence](evidence/s3/README.md)). The S1 and S2 gates still pass on the S3 build. **Implementation readiness and comparative benchmarks are reported separately:** the correctness gates above decide readiness; the benchmark jobs against Playwright MCP and agent-browser on the final commit are **pending** (deferred to an overnight run, `bench/jobs.sh`). S4 waits for review of S3.
+**S3 approved and merged (2026-12-22); comparative benchmarks pending.** The action and observation loop (one page index per read, exact deltas against cached revisions, refs that keep their identity through re-renders, actionability with an in-page dispatch guard, scrolling into panels, conditions, bounded batches, typed extraction and event replay) passed its gate, was approved by the maintainer subject to optimizing the post-action settle, and was merged into `main` in PR #5 after that change passed every gate again ([evidence](evidence/s3/README.md)). The S1 and S2 gates still pass on it. **Comparative benchmarks against Playwright MCP and agent-browser on the final S3 build are pending**, deferred to a separate overnight run (`bench/jobs.sh`); they inform D12 and do not affect the stage's readiness. **Stop before S4:** S4 has not started.
 
-S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was approved and merged in PR #2.
+S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was approved and merged in PR #2. S3 was provisionally approved on 2026-12-22 on three conditions: optimize the 100 ms settle, rerun the affected gates and record the measurements, and keep the benchmark tooling and earlier results with the full comparison deferred. All three are met below.
 
 | Stage | State | Evidence |
 | --- | --- | --- |
 | S1 Local browser | **Passed and approved** at `1a67186`, merged in PR #2 | [Gate report](evidence/s1/README.md), [D1](docs/decisions/D1-backend.md) |
 | S2 Contracts and clients | **Passed and approved** at `983f377`, merged in PR #4 | [Gate report](evidence/s2/README.md), [D10](docs/decisions/D10-contract-and-adapters.md), [compatibility](docs/compatibility.md) |
-| S3 Reliable actions and observation | **Gate passes** at `018a0a1`; awaiting review. Benchmarks on that commit pending | [Gate report](evidence/s3/README.md), [D11](docs/decisions/D11-observation-loop.md), [comparison](docs/comparison.md#s3-task-benchmarks) |
-| S4 Browser surfaces and files | Pending; needs S3 review | — |
+| S3 Reliable actions and observation | **Passed and approved** at `fe3bdee`, merged in PR #5. Comparative benchmarks pending | [Gate report](evidence/s3/README.md), [D11](docs/decisions/D11-observation-loop.md), [comparison](docs/comparison.md#s3-task-benchmarks) |
+| S4 Browser surfaces and files | Pending; not started | — |
 | S5 Service and identities | Pending | — |
 | S6 Visual capture | Pending | — |
 | S7 Visual analysis | Pending | — |
@@ -23,7 +23,7 @@ No release exists or is authorized. **Release prerequisite:** independent securi
 
 ## S3 record
 
-**Tested revision.** Code at commit `018a0a1` on branch `t3/schlub-s3-loop` (the following commit adds only evidence and documentation). Same host and browser as S1 and S2: Ubuntu 24.04.5, kernel 7.0.0-44, x86-64, packaged Google Chrome 159.0.8154.112. Rust 1.95.0.
+**Tested revision.** Code at commit `fe3bdee` on branch `t3/schlub-s3-loop` (later commits add only evidence and documentation). The review fixes were first gated at `018a0a1`; the settling change in `fe3bdee` was gated again in full. Same host and browser as S1 and S2: Ubuntu 24.04.5, kernel 7.0.0-44, x86-64, packaged Google Chrome 159.0.8154.112. Rust 1.95.0.
 
 **Work completed.**
 
@@ -48,8 +48,8 @@ bench/jobs.sh                                     # benchmarks (separate; see be
 
 **Results (implementation readiness).**
 
-- **S3 gate: pass** on all eight criteria, offline. 16 workflows × 10 seeds; 100-seed mutation run with 0 wrong-node actions (89 `ok`, each one correct write; 11 `stale_ref`, no write); 160/160 deltas exact (130/130 also against a fresh read); 14/14 stale bases and scopes explicit; conditional cart task in one request on 10/10 seeds; observation bytes and estimated tokens per workflow; `tests/s3_loop.rs` 21/21; workspace 177/177 ([report](evidence/s3/README.md)).
-- **S1 gate on the S3 build: pass.** 30/30 runs, 14/14 negative cases, 0 denied-origin arrivals, nothing left behind. Wall p50 / p95 940 / 1,046 ms against 841 / 904 ms at S1: a deliberate settle of up to 100 ms of page quiet after each action that sends input (`fill` 10 → 121 ms). Peak tree memory 392 MiB (409 at S1). Flagged for review ([details](evidence/s3/README.md#regression-gates-on-the-s3-build)).
+- **S3 gate: pass** on all eight criteria, offline. 16 workflows × 10 seeds; 100-seed mutation run with 0 wrong-node actions (90 `ok`, each one correct write; 10 `stale_ref`, no write); 160/160 deltas exact (130/130 also against a fresh read); 14/14 stale bases and scopes explicit; conditional cart task in one request on 10/10 seeds; observation bytes and estimated tokens per workflow; `tests/s3_loop.rs` 22/22; workspace 178/178 ([report](evidence/s3/README.md)).
+- **S1 gate on the S3 build: pass.** 30/30 runs, 14/14 negative cases, 0 denied-origin arrivals, nothing left behind. Wall p50 / p95 940 / 1,030 ms (S1 build 841 / 904). `fill` fell from 121 to 18 ms with the settle owed instead of paid; the scripted click that follows at once pays it instead (click with verification 617 ms, before 513), so the whole run is unchanged by design. Peak tree memory 382 MiB (409 at S1) ([settling and latency](evidence/s3/README.md#regression-gates-on-the-s3-build)).
 - **S2 gate on the S3 build: pass**, all 9 criteria, including both independent MCP SDKs 3/3.
 - **Formatting and lints** clean (`cargo fmt --check`, `clippy -D warnings`).
 - **Context cost.** Ten MCP tools, 14,779 bytes (about 3,700 tokens), plus 481 bytes of server instructions.
@@ -58,13 +58,15 @@ bench/jobs.sh                                     # benchmarks (separate; see be
 
 - **Completed, at `032b8d2`:** the controller benchmark, 120/120 measured runs and 30/30 diagnostics. Schlub averaged 2.9 calls and 1,717 response bytes per task, against 3.7 and 3,662 for Playwright MCP and 4.0 and 2,221 for agent-browser, with the lowest CPU and memory. agent-browser returned fewer bytes on 5 of 8 tasks ([comparison](docs/comparison.md#s3-task-benchmarks)).
 - **Partial, at `032b8d2`:** the model-driven pilot, 35 of 72 runs. Schlub 8/11, Playwright MCP 11/12, agent-browser 12/12, no false successes. Schlub's T1 failures and slow T3 led to fixes in `d0b5549` (scroll containers, panel search, field values, message text).
-- **Pending, on `018a0a1`:** `bench/jobs.sh controller agent`. The agent job needs a logged-in `claude` CLI and spends model usage. Until it runs, no task-success comparison exists for the reviewed build.
+- **Pending, on the merged S3 build:** `bench/jobs.sh controller agent`, as a separate overnight run. The agent job needs a logged-in `claude` CLI and spends model usage. Until it runs, no task-success comparison exists for the reviewed build.
 
 **Deviations from the plan, with reasons.**
 
 - **Frames are not reached.** Observation and locators cover the top document and open shadow roots. Frames, popups and dialogs beyond detection move to S4, which owns browser surfaces.
 - **No touch gestures beyond tap.** `pointer` covers multi-step mouse gestures; multi-touch is not implemented.
 - **Dialogs are detected, not handled.** An open dialog fails actions with `dialog_pending`; handling is S4 work.
+
+**Changes at review.** The maintainer approved S3 on condition that the 100 ms post-action settle be optimized without trading away correctness. `fe3bdee` samples the expectation from the moment of input and makes the settle owed: an answer waits only when its content depends on a settled page (unverified outcome, requested delta, pending navigation); otherwise the next operation on the page settles first, measured from the input ([settling](docs/actionability.md#settling), D11 item 9). A new fixture page and test prove that a batch `when` and a later observation still see the page's full reaction (the test fails 3/3 with the owed settle disabled). Review also found D11 claiming that the model-driven pilot had been rerun; it had not, and the record was corrected.
 
 **Defects found and fixed during S3.**
 
@@ -80,13 +82,14 @@ bench/jobs.sh                                     # benchmarks (separate; see be
 - **Large pages.** Every observation and actionability pass reads the full accessibility tree. Pages near the 16 MiB frame limit fail to observe.
 - **Guard limits.** CSS `:hover` changes cannot be stopped. Keyboard input is guarded by focus identity only. In the first blank page the guard's listeners run after the page's, so blocks there are never retried.
 - **Drag needs both ends on screen together.** Otherwise it is refused (`not_actionable`).
-- **Benchmarks unproven for the reviewed build.** See above. The pilot is not powered for success differences in any case.
+- **Benchmarks unproven for the final build.** See above. The pilot is not powered for success differences in any case.
+- **Settling is a heuristic.** A reaction that starts more than 100 ms after the page's last activity is not waited for, by an answer or by the next operation (as before the change). Verified answers no longer report `page_busy`; the next operation settles instead.
 - **Shared host.** Other workloads ran during the gates; timing differences under about 10% are noise.
-- **Not merged or reviewed.** No maintainer review of S3 yet. No release exists or is authorized.
+- **No release.** S3 is approved and merged; no release exists or is authorized.
 
-**Open decisions.** D11's S3 part is decided and awaits review. D12 has controller evidence but no powered task-success comparison. D10 records the larger tool list (10 tools, 14,779 bytes).
+**Open decisions.** D11's S3 part is decided and approved, with item 9 (owed settling) added at review. D12 has controller evidence but no powered task-success comparison. D10 records the larger tool list (10 tools, 14,779 bytes).
 
-**Next smallest unblocked task (after S3 review).** Run the pending benchmark jobs on the reviewed commit. Then start S4 with the target-lifecycle fixture: tabs and popups opened by a click, with the same strict ref and guard rules extended to frames.
+**Next smallest unblocked task.** Run the pending benchmark jobs on the merged S3 build (`bench/jobs.sh`, overnight). S4 waits for the maintainer: when authorized, start with the target-lifecycle fixture (tabs and popups opened by a click, with the same strict ref and guard rules extended to frames).
 
 ## S2 record
 
@@ -152,10 +155,10 @@ scripts/compat-lab.sh                             # installs builds under /opt/s
 - **Slow sandbox refusal.** A browser running without its sandbox is refused only after the 15 s launch budget, because the verifier waits for evidence until then.
 - **Controller memory.** The controller grew from 1.6 to 2.1 MiB PSS, tracking the binary's growth from 1.40 to 1.96 MB.
 - **Shared host during measurements.** Another project's tests ran on the host during the gate runs. Differences under about 10% are noise.
-- **Not merged or reviewed.** The S2 branch has no maintainer review yet and is not merged. No release exists or is authorized.
+- **Not merged or reviewed.** The S2 branch has no maintainer review yet and is not merged. No release exists or is authorized. *Resolved 2026-12-22: approved and merged in PR #4. No release exists.*
 - **S1 limitations carried forward.** All S1 limitations below still apply, except where noted there.
 
-**Open decisions.** D10's S2 part is decided and awaits review. D12 has comparison evidence but no task-success comparison yet; that needs S3 fixtures. D13 gained the per-build manifest.
+**Open decisions.** D10's S2 part is decided and awaits review (*approved with S2*). D12 has comparison evidence but no task-success comparison yet; that needs S3 fixtures. D13 gained the per-build manifest.
 
 **Approval.** The maintainer approved S2 on 2026-12-22. PR #4 merged it.
 
