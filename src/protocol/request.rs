@@ -50,6 +50,39 @@ pub enum Op {
     Batch(BatchArgs),
     /// One page operation on the session (boxed: it is much larger than the rest).
     Page(Box<StepKind>),
+    /// Tabs and windows (S4b): list, open, bring to the front, close.
+    Tab(TabArgs),
+    /// A tab's open JavaScript dialog (S4b): read, accept or dismiss.
+    Dialog(DialogArgs),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TabArgs {
+    List,
+    /// A blank tab, in a new window when asked, brought to the front unless
+    /// `focus` is false; `url` is then loaded as by `navigate`.
+    New {
+        focus: bool,
+        new_window: bool,
+        url: Option<String>,
+        until: Readiness,
+    },
+    Focus,
+    Close,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DialogArgs {
+    Info,
+    /// `dialog` is the handle (`g<n>`) the caller saw: it must still name the
+    /// open dialog, so a different one is never answered by mistake.
+    Accept {
+        dialog: String,
+        text: Option<String>,
+    },
+    Dismiss {
+        dialog: String,
+    },
 }
 
 impl Request {
@@ -60,12 +93,14 @@ impl Request {
             Op::Request(_) => "request",
             Op::Batch(_) => "batch",
             Op::Page(k) => k.op_name(),
+            Op::Tab(_) => "tab",
+            Op::Dialog(_) => "dialog",
         }
     }
 
     /// Whether the operation needs the browser session.
     pub fn needs_session(&self) -> bool {
-        matches!(self.op, Op::Batch(_) | Op::Page(_) | Op::Session(SessionKind::Open))
+        matches!(self.op, Op::Batch(_) | Op::Page(_) | Op::Tab(_) | Op::Dialog(_) | Op::Session(SessionKind::Open))
     }
 
     /// Whole-request budget: the explicit `timeoutMs`, or the operation default.
@@ -74,7 +109,8 @@ impl Request {
             Op::Batch(_) => limits::MAX_JOB_TIMEOUT,
             Op::Page(k) => k.default_timeout(),
             Op::Session(_) => limits::LAUNCH_BUDGET + limits::CLEANUP_GRACE,
-            Op::Describe(_) | Op::Request(_) => limits::DEFAULT_STEP_TIMEOUT,
+            Op::Tab(TabArgs::New { url: Some(_), .. }) => limits::DEFAULT_NAVIGATE_TIMEOUT,
+            Op::Describe(_) | Op::Request(_) | Op::Tab(_) | Op::Dialog(_) => limits::DEFAULT_STEP_TIMEOUT,
         })
     }
 }
@@ -181,6 +217,8 @@ pub enum NavKind {
     Back,
     Forward,
     Reload,
+    /// Stop the tab's loading (S4b), as the browser's stop button does.
+    Stop,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -503,7 +541,7 @@ pub struct EventsArgs {
 }
 
 /// Event types the session records.
-pub const EVENT_TYPES: &[&str] = &["navigation", "document", "changed", "focus", "dialog", "lost", "gap"];
+pub const EVENT_TYPES: &[&str] = &["navigation", "document", "changed", "focus", "dialog", "target", "lost", "gap"];
 
 /// A request that could not be accepted. `id` is echoed when it was recoverable.
 #[derive(Debug, Clone)]
@@ -572,6 +610,35 @@ struct WireSession {
     #[serde(default)]
     ttl_ms: Option<IgnoredAny>,
 }
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct WireTab {
+    kind: String,
+    #[serde(default)]
+    focus: Option<bool>,
+    #[serde(default)]
+    new_window: Option<bool>,
+    #[serde(default)]
+    url: Option<String>,
+    #[serde(default)]
+    until: Option<String>,
+    #[serde(default)]
+    window: Option<IgnoredAny>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct WireDialog {
+    kind: String,
+    #[serde(default)]
+    dialog: Option<String>,
+    #[serde(default)]
+    text: Option<String>,
+}
+
+/// Longest text accepted for a `prompt` dialog.
+pub const MAX_PROMPT_BYTES: usize = 4096;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -787,8 +854,7 @@ struct WireEvents {
 }
 
 /// Operations from the planned registry that are not available yet.
-pub const PLANNED_OPS: &[&str] = &["tab", "dialog", "file", "capture", "inspect", "record", "artifact", "human"];
-const PLANNED_NAV_KINDS: &[&str] = &["stop"];
+pub const PLANNED_OPS: &[&str] = &["file", "capture", "inspect", "record", "artifact", "human"];
 const PLANNED_PREDICATES: &[&str] = &["newTab", "downloadComplete"];
 /// Keys whose value is a list. Anything else given as a list is refused (serde
 /// would otherwise read a list as a struct, field by position).
@@ -976,11 +1042,89 @@ fn parse_op(op: &str, args: &RawValue, timeout: Option<Duration>) -> Result<Op, 
                 k => return Err(RequestError::invalid(format!("Unknown request kind `{k}`."))),
             })
         }
+        "tab" => Op::Tab(parse_tab(parse_args(args)?)?),
+        "dialog" => Op::Dialog(parse_dialog(parse_args(args)?)?),
         other if PLANNED_OPS.contains(&other) => {
             return Err(RequestError::unsupported(format!("`{other}` is not available yet.")));
         }
         other => return Err(RequestError::invalid(format!("Unknown operation `{other}`."))),
     })
+}
+
+fn parse_tab(w: WireTab) -> Result<TabArgs, RequestError> {
+    if w.window.is_some() {
+        return Err(RequestError::unsupported("Choosing a window is not available; use `newWindow` with `new`."));
+    }
+    let only_new = w.focus.is_some() || w.new_window.is_some() || w.url.is_some() || w.until.is_some();
+    let args = match w.kind.as_str() {
+        "list" => TabArgs::List,
+        "focus" => TabArgs::Focus,
+        "close" => TabArgs::Close,
+        "new" => {
+            if w.until.is_some() && w.url.is_none() {
+                return Err(RequestError::invalid("`until` applies only with a `url`."));
+            }
+            if let Some(u) = &w.url
+                && u.len() > limits::MAX_URL_BYTES
+            {
+                return Err(RequestError::invalid("The URL is too long."));
+            }
+            return Ok(TabArgs::New {
+                focus: w.focus.unwrap_or(true),
+                new_window: w.new_window.unwrap_or(false),
+                url: w.url,
+                until: parse_readiness(w.until.as_deref(), "until")?,
+            });
+        }
+        "frames" | "windows" => {
+            return Err(RequestError::unsupported(format!(
+                "`{}` is not a separate kind: `list` shows windows; `observe` shows frames.",
+                w.kind
+            )));
+        }
+        k => return Err(RequestError::invalid(format!("Unknown tab kind `{k}`."))),
+    };
+    if only_new {
+        return Err(RequestError::invalid("`focus`, `newWindow`, `url` and `until` apply only to `new`."));
+    }
+    Ok(args)
+}
+
+/// Dialog handles look like `g1`.
+fn parse_dialog(w: WireDialog) -> Result<DialogArgs, RequestError> {
+    let handle = |w: &WireDialog| -> Result<String, RequestError> {
+        match &w.dialog {
+            Some(h) if valid_handle(h, 'g') => Ok(h.clone()),
+            Some(_) => Err(RequestError::invalid("`dialog` must be a dialog handle such as \"g1\".")),
+            None => Err(RequestError::invalid(format!(
+                "`{}` needs `dialog`: the handle `dialog_pending` or `info` gave, so a different dialog is never answered by mistake.",
+                w.kind
+            ))),
+        }
+    };
+    match w.kind.as_str() {
+        "info" => {
+            if w.dialog.is_some() || w.text.is_some() {
+                return Err(RequestError::invalid("`info` takes no other fields."));
+            }
+            Ok(DialogArgs::Info)
+        }
+        "accept" => {
+            if let Some(t) = &w.text
+                && t.len() > MAX_PROMPT_BYTES
+            {
+                return Err(RequestError::invalid(format!("`text` is longer than {MAX_PROMPT_BYTES} bytes.")));
+            }
+            Ok(DialogArgs::Accept { dialog: handle(&w)?, text: w.text })
+        }
+        "dismiss" => {
+            if w.text.is_some() {
+                return Err(RequestError::invalid("`text` applies only to `accept`."));
+            }
+            Ok(DialogArgs::Dismiss { dialog: handle(&w)? })
+        }
+        k => Err(RequestError::invalid(format!("Unknown dialog kind `{k}`."))),
+    }
 }
 
 fn parse_batch(batch: WireBatch<'_>, budget: Duration) -> Result<BatchArgs, RequestError> {
@@ -1037,18 +1181,19 @@ fn parse_navigate(w: WireNavigate) -> Result<NavigateArgs, RequestError> {
             }
             NavKind::Go(url)
         }
-        k @ ("back" | "forward" | "reload") => {
+        k @ ("back" | "forward" | "reload" | "stop") => {
             if w.url.is_some() {
                 return Err(RequestError::invalid(format!("Navigation `{k}` does not take a `url`.")));
+            }
+            if k == "stop" && w.until.is_some() {
+                return Err(RequestError::invalid("Navigation `stop` does not take `until`: it waits for nothing to load."));
             }
             match k {
                 "back" => NavKind::Back,
                 "forward" => NavKind::Forward,
-                _ => NavKind::Reload,
+                "reload" => NavKind::Reload,
+                _ => NavKind::Stop,
             }
-        }
-        k if PLANNED_NAV_KINDS.contains(&k) => {
-            return Err(RequestError::unsupported(format!("Navigation `{k}` is not available yet.")));
         }
         k => return Err(RequestError::invalid(format!("Unknown navigation kind `{k}`."))),
     };
@@ -1628,6 +1773,46 @@ mod tests {
         assert_eq!(a.target, Some(Selector::new(SelectorKind::Role { role: "button".into(), name: Some("Save".into()), has_text: None })));
     }
 
+    /// S4b: `tab`, `dialog` and `navigate stop`, with their refusals.
+    #[test]
+    fn parses_tabs_dialogs_and_stop() {
+        let p = |s: &str| parse_request(s.as_bytes()).map(|r| r.op);
+        assert!(matches!(p(r#"{"v":1,"id":"a","op":"tab","args":{"kind":"list"}}"#), Ok(Op::Tab(TabArgs::List))));
+        match p(r#"{"v":1,"id":"a","op":"tab","args":{"kind":"new","url":"http://a/","newWindow":true}}"#) {
+            Ok(Op::Tab(TabArgs::New { focus: true, new_window: true, url: Some(u), .. })) => assert_eq!(u, "http://a/"),
+            other => panic!("{other:?}"),
+        }
+        assert!(matches!(p(r#"{"v":1,"id":"a","op":"tab","tab":"t2","args":{"kind":"focus"}}"#), Ok(Op::Tab(TabArgs::Focus))));
+        // Options of `new` elsewhere, `until` without a URL, window choice.
+        assert_eq!(err(r#"{"v":1,"id":"a","op":"tab","args":{"kind":"focus","focus":true}}"#).code, ErrorCode::InvalidRequest);
+        assert_eq!(err(r#"{"v":1,"id":"a","op":"tab","args":{"kind":"new","until":"load"}}"#).code, ErrorCode::InvalidRequest);
+        assert_eq!(err(r#"{"v":1,"id":"a","op":"tab","args":{"kind":"list","window":"w1"}}"#).code, ErrorCode::Unsupported);
+        assert_eq!(err(r#"{"v":1,"id":"a","op":"tab","args":{"kind":"switch"}}"#).code, ErrorCode::InvalidRequest);
+        // Dialogs: answering needs the handle; text only when accepting.
+        assert!(matches!(p(r#"{"v":1,"id":"a","op":"dialog","args":{"kind":"info"}}"#), Ok(Op::Dialog(DialogArgs::Info))));
+        assert!(matches!(
+            p(r#"{"v":1,"id":"a","op":"dialog","args":{"kind":"accept","dialog":"g3","text":"x"}}"#),
+            Ok(Op::Dialog(DialogArgs::Accept { .. }))
+        ));
+        assert_eq!(err(r#"{"v":1,"id":"a","op":"dialog","args":{"kind":"accept"}}"#).code, ErrorCode::InvalidRequest);
+        assert_eq!(err(r#"{"v":1,"id":"a","op":"dialog","args":{"kind":"dismiss","dialog":"e3"}}"#).code, ErrorCode::InvalidRequest);
+        assert_eq!(
+            err(r#"{"v":1,"id":"a","op":"dialog","args":{"kind":"dismiss","dialog":"g1","text":"x"}}"#).code,
+            ErrorCode::InvalidRequest
+        );
+        assert_eq!(err(r#"{"v":1,"id":"a","op":"dialog","args":{"kind":"info","dialog":"g1"}}"#).code, ErrorCode::InvalidRequest);
+        let long = "x".repeat(MAX_PROMPT_BYTES + 1);
+        assert_eq!(
+            err(&format!(r#"{{"v":1,"id":"a","op":"dialog","args":{{"kind":"accept","dialog":"g1","text":"{long}"}}}}"#)).code,
+            ErrorCode::InvalidRequest
+        );
+        // Stop: a navigation kind of its own, without url or until.
+        assert!(parse_request(job(r#"{"op":"navigate","args":{"kind":"stop"}}"#).as_bytes()).is_ok());
+        assert_eq!(err(&job(r#"{"op":"navigate","args":{"kind":"stop","until":"load"}}"#)).code, ErrorCode::InvalidRequest);
+        // Neither is a batch step.
+        assert_eq!(err(&job(r#"{"op":"tab","args":{"kind":"list"}}"#)).code, ErrorCode::InvalidRequest);
+    }
+
     #[test]
     fn rejects_duplicate_keys_at_every_level() {
         assert_eq!(err(r#"{"v":1,"v":1,"id":"a","op":"batch","args":{"steps":[]}}"#).code, ErrorCode::InvalidRequest);
@@ -1655,13 +1840,12 @@ mod tests {
         assert_eq!(err(r#"{"v":1,"id":"a","op":"explode","args":{}}"#).code, ErrorCode::InvalidRequest);
         // Planned forms are unsupported (not invalid), so callers can tell
         // "not yet" from "wrong".
-        assert_eq!(err(&job(r#"{"op":"navigate","args":{"kind":"stop"}}"#)).code, ErrorCode::Unsupported);
         assert_eq!(err(&job(r#"{"op":"wait","args":{"until":{"kind":"newTab"}}}"#)).code, ErrorCode::Unsupported);
         assert_eq!(
             err(&job(r#"{"op":"act","args":{"kind":"click","target":{"role":"button","frame":"f1"}}}"#)).code,
             ErrorCode::Unsupported
         );
-        assert_eq!(err(r#"{"v":1,"id":"a","op":"dialog","args":{}}"#).code, ErrorCode::Unsupported);
+        assert_eq!(err(r#"{"v":1,"id":"a","op":"file","args":{}}"#).code, ErrorCode::Unsupported);
         // S3 forms that used to be planned are now accepted.
         assert!(parse_request(job(r#"{"op":"observe","args":{"view":"delta","since":"r1"}}"#).as_bytes()).is_ok());
         assert!(parse_request(job(r#"{"op":"act","args":{"kind":"drag","target":{"ref":"e1"},"to":{"ref":"e2"}}}"#).as_bytes()).is_ok());

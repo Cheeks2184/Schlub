@@ -1,0 +1,21 @@
+<!doctype html><html><head><title>tabs probe</title>
+<script>
+// Records focus, blur and visibility events with an absolute timestamp from the
+// first script on, so the logs of several tabs can be merged in time order.
+window.__log = [];
+const NAME = new URLSearchParams(location.search).get('name') || '?';
+const T = () => (performance.timeOrigin + performance.now()).toFixed(1);
+const L = (s) => window.__log.push(T() + ' ' + NAME + ' ' + s);
+L('script hasFocus=' + document.hasFocus() + ' vis=' + document.visibilityState + ' opener=' + (window.opener ? 'yes' : 'no'));
+window.addEventListener('focus', () => L('window focus'));
+window.addEventListener('blur', () => L('window blur'));
+document.addEventListener('visibilitychange', () => L('visibility ' + document.visibilityState));
+document.addEventListener('focusin', (e) => L('focusin ' + (e.target.id || e.target.tagName)), true);
+document.addEventListener('focusout', (e) => L('focusout ' + (e.target.id || e.target.tagName)), true);
+window.addEventListener('pagehide', () => L('pagehide'));
+</script></head><body>
+<input id="a" autofocus> <input id="b">
+<button id="pop" onclick="window.open('/?name=' + NAME + '-popup', 'p', 'popup,width=400,height=300')">Popup</button>
+<a id="tab" href="/?name=newtab" target="_blank">New tab</a>
+<button id="close" onclick="window.close()">Close</button>
+</body></html>

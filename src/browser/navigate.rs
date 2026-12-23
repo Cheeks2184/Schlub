@@ -1,5 +1,5 @@
-//! `navigate`: `go`, `back`, `forward` and `reload`, with a policy check before
-//! dispatch, readiness waiting and document generations.
+//! `navigate`: `go`, `back`, `forward`, `reload` and `stop`, with a policy
+//! check before dispatch, readiness waiting and document generations.
 //!
 //! History moves are checked against policy like any other navigation: the
 //! target entry's URL must be allowed before anything is sent. A history move
@@ -11,7 +11,7 @@ use tokio::time::Instant;
 
 use super::session::{Session, wait_state};
 use super::{BrowserError, DispatchMark, Res};
-use crate::policy::{Refusal, redact_url};
+use crate::policy::{OriginPolicy, Refusal, redact_url};
 use crate::protocol::outcome::ErrorCode;
 use crate::protocol::request::{NavKind, NavigateArgs};
 
@@ -20,11 +20,27 @@ pub struct Navigated {
     pub data: Value,
 }
 
+/// Whether policy allows opening `url`, as a typed refusal before anything is sent.
+pub fn check_url(policy: &OriginPolicy, url: &str) -> Res<()> {
+    match policy.check(url) {
+        Ok(_) => Ok(()),
+        Err(Refusal::Unparseable) => Err(BrowserError::new(ErrorCode::InvalidRequest, "The URL could not be parsed.").phase("validate")),
+        Err(Refusal::Scheme) => Err(BrowserError::new(ErrorCode::Denied, "Only http and https pages can be opened.").phase("validate")),
+        Err(Refusal::Origin) => {
+            Err(BrowserError::new(ErrorCode::Denied, "That site is not on the operator's allowed list.").phase("validate"))
+        }
+    }
+}
+
 impl Session {
     pub async fn navigate(&self, args: &NavigateArgs, mark: &DispatchMark, deadline: Instant) -> Res<Navigated> {
         self.check_alive()?;
+        if args.kind == NavKind::Stop {
+            return self.stop_loading(mark, deadline).await;
+        }
         // What to send, and the URL that policy must allow first.
         let (method, params, url) = match &args.kind {
+            NavKind::Stop => unreachable!("handled above"),
             NavKind::Go(url) => ("Page.navigate", json!({"url": url}), url.clone()),
             NavKind::Reload => ("Page.reload", json!({}), self.state.with(|s| s.url.clone())),
             NavKind::Back | NavKind::Forward => {
@@ -41,18 +57,7 @@ impl Session {
                 ("Page.navigateToHistoryEntry", json!({"entryId": id}), url)
             }
         };
-        match self.policy.check(&url) {
-            Ok(_) => {}
-            Err(Refusal::Unparseable) => {
-                return Err(BrowserError::new(ErrorCode::InvalidRequest, "The URL could not be parsed.").phase("validate"));
-            }
-            Err(Refusal::Scheme) => {
-                return Err(BrowserError::new(ErrorCode::Denied, "Only http and https pages can be opened.").phase("validate"));
-            }
-            Err(Refusal::Origin) => {
-                return Err(BrowserError::new(ErrorCode::Denied, "That site is not on the operator's allowed list.").phase("validate"));
-            }
-        }
+        check_url(&self.policy, &url)?;
         let denials_before = self.state.with(|s| s.denials.clone());
         let (commits_before, loader_before, same_before) = self.state.with(|s| (s.commits, s.loader.clone(), s.same_doc_navs));
         mark.mark();
@@ -125,6 +130,24 @@ impl Session {
                 "url": redact_url(&url),
                 "title": title,
                 "until": args.until.lifecycle_event(),
+                "document": loader.as_deref().map(|l| self.document_handle(l)),
+                "source": "untrusted_page",
+            }),
+        })
+    }
+
+    /// `stop`: what the browser's stop button does. Loading that was under way
+    /// ends where it is; a page that was not loading is unchanged. Reports
+    /// whether anything was loading and the document left showing.
+    async fn stop_loading(&self, mark: &DispatchMark, deadline: Instant) -> Res<Navigated> {
+        let was_loading = self.state.with(|s| s.nav_pending);
+        mark.mark();
+        self.page("Page.stopLoading", json!({}), deadline).await.map_err(|e| BrowserError::from(e).phase("navigate"))?;
+        let (url, loader) = self.state.with(|s| (s.url.clone(), s.loader.clone()));
+        Ok(Navigated {
+            data: json!({
+                "stopped": was_loading,
+                "url": redact_url(&url),
                 "document": loader.as_deref().map(|l| self.document_handle(l)),
                 "source": "untrusted_page",
             }),

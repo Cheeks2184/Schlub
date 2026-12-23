@@ -27,6 +27,7 @@ use tokio::sync::watch;
 use tokio::time::Instant;
 
 use crate::browser::session::Session;
+use crate::browser::tabs::Tabs;
 use crate::compat::{self, Manifest};
 use crate::exec::{self, cancelled, ms};
 use crate::ledger::{Admit, Digester, Ledger, canonical};
@@ -34,7 +35,9 @@ use crate::limits;
 use crate::policy::redact_url;
 use crate::protocol::outcome::{Cleanup, Effect, ErrorBody, ErrorCode, Outcome, Timings, Warning};
 use crate::protocol::registry;
-use crate::protocol::request::{EventsArgs, Op, Request, RequestError, RequestQuery, SessionKind, StepKind, parse_request};
+use crate::protocol::request::{
+    DialogArgs, EventsArgs, Op, Request, RequestError, RequestQuery, SessionKind, StepKind, TabArgs, parse_request,
+};
 use crate::runtime::{self, Live, RunConfig};
 
 /// Which lifetime this controller serves.
@@ -80,11 +83,12 @@ pub struct Controller {
     queued: AtomicUsize,
     /// Pre-launch browser assessment for `describe`, computed once.
     browser_hint: OnceLock<Value>,
-    /// The open session's page and generation, for `events` (read without the
+    /// The open session's tabs and generation, for `events` (read without the
     /// slot lock). Set when a session opens; cleared when it closes.
-    events_page: Mutex<Option<(u64, Arc<Session>)>>,
+    events_page: Mutex<Option<(u64, Arc<Tabs>)>>,
 }
 
+/// The tab a one-shot request runs in (its browser has exactly one).
 const TAB: &str = "t1";
 
 fn session_handle(generation: u64) -> String {
@@ -253,6 +257,15 @@ impl Controller {
                 let a = a.clone();
                 self.events_op(&req, &a, cancel, started).await
             }
+            Op::Tab(_) | Op::Dialog(_) if self.mode == Mode::OneShot => fail(
+                &req.id,
+                ErrorBody::new(
+                    ErrorCode::Unsupported,
+                    format!("`{}` works across a session's life; use `schlub stdio`, `schlub mcp` or the Rust client.", req.op_name()),
+                )
+                .phase("validate"),
+                started,
+            ),
             Op::Session(_) | Op::Batch(_) | Op::Page(_) if self.mode == Mode::OneShot => {
                 if let Op::Session(_) = req.op {
                     return fail(
@@ -275,7 +288,7 @@ impl Controller {
                     Err(o) => o,
                 }
             }
-            Op::Batch(_) | Op::Page(_) => {
+            Op::Batch(_) | Op::Page(_) | Op::Tab(_) | Op::Dialog(_) => {
                 let mut cancel = cancel;
                 match self.admit_to_slot(&req, &mut cancel, started).await {
                     Ok(mut slot) => self.page_op(&mut slot, req, cancel, started).await,
@@ -301,7 +314,10 @@ impl Controller {
             }
         };
         timings.launch_ms = live.launch_ms;
-        let mut o = run_on(&live, &req, deadline, &mut cancel, started).await;
+        let mut o = match live.tabs.resolve(None) {
+            Ok((_, page)) => run_on(&page, &req, deadline, &mut cancel, started).await,
+            Err(e) => fail(&req.id, e.into_body(), started),
+        };
         o.session = Some(session_handle(1));
         o.tab = Some(TAB.into());
         o.seq = Some(1);
@@ -376,12 +392,8 @@ impl Controller {
                 return Err(Box::new(fail(&req.id, body.phase("validate"), started)));
             }
         }
-        if let Some(t) = &req.tab
-            && t != TAB
-        {
-            let body = ErrorBody::new(ErrorCode::InvalidRequest, format!("There is no tab {t}; each session has one tab, {TAB}."));
-            return Err(Box::new(fail(&req.id, body.phase("validate"), started)));
-        }
+        // `tab` is resolved against the tab registry when the operation runs
+        // (`Tabs::resolve`): it may name a tab that opened since admission.
         Ok(())
     }
 
@@ -390,7 +402,7 @@ impl Controller {
         let live = runtime::open(&self.cfg, deadline, cancel).await?;
         slot.generation += 1;
         slot.seq = 0;
-        *self.events_page.lock().expect("events page poisoned") = Some((slot.generation, live.page.clone()));
+        *self.events_page.lock().expect("events page poisoned") = Some((slot.generation, live.tabs.clone()));
         slot.state = SlotState::Open(Box::new(live));
         Ok(())
     }
@@ -399,7 +411,7 @@ impl Controller {
     /// A page lost meanwhile still answers (its last event is `lost`).
     async fn events_op(&self, req: &Request, a: &EventsArgs, mut cancel: watch::Receiver<bool>, started: Instant) -> Outcome {
         let current = self.events_page.lock().expect("events page poisoned").clone();
-        let Some((generation, page)) = current else {
+        let Some((generation, tabs)) = current else {
             return fail(
                 &req.id,
                 ErrorBody::new(ErrorCode::NotFound, "No session is open, so there are no events. Navigate or observe first.")
@@ -416,16 +428,16 @@ impl Controller {
                 started,
             );
         }
-        if let Some(t) = &req.tab
-            && t != TAB
-        {
-            return fail(
-                &req.id,
-                ErrorBody::new(ErrorCode::InvalidRequest, format!("There is no tab {t}; each session has one tab, {TAB}."))
-                    .phase("validate"),
-                started,
-            );
-        }
+        // A closed tab's ring stays readable (its last event says why it
+        // went), so a reader learns what happened instead of getting an error.
+        let (handle, page) = match tabs.resolve_events(req.tab.as_deref()) {
+            Ok(p) => p,
+            Err(e) => {
+                let mut o = fail(&req.id, e.phase("validate").into_body(), started);
+                o.session = Some(session_handle(generation));
+                return o;
+            }
+        };
         let deadline = started + req.budget();
         let r = tokio::select! {
             r = page.events(a, deadline) => r,
@@ -438,7 +450,7 @@ impl Controller {
             Err(e) => fail(&req.id, e.phase("events").into_body(), started),
         };
         o.session = Some(session_handle(generation));
-        o.tab = Some(TAB.into());
+        o.tab = Some(handle);
         o.elapsed_ms = ms(started.elapsed());
         o
     }
@@ -494,10 +506,17 @@ impl Controller {
             SlotState::Open(_) => {}
         }
         let SlotState::Open(live) = &slot.state else { unreachable!("slot was just opened") };
-        let mut o = run_on(live, &req, deadline, &mut cancel, started).await;
+        let (mut o, tab) = match &req.op {
+            Op::Tab(a) => tab_op(live, &req, a, deadline, &mut cancel, started).await,
+            Op::Dialog(a) => dialog_op(live, &req, a, deadline, started).await,
+            _ => match live.tabs.resolve(req.tab.as_deref()) {
+                Ok((handle, page)) => (run_on(&page, &req, deadline, &mut cancel, started).await, Some(handle)),
+                Err(e) => (fail(&req.id, e.phase("validate").into_body(), started), None),
+            },
+        };
         slot.seq += 1;
         o.session = Some(session_handle(slot.generation));
-        o.tab = Some(TAB.into());
+        o.tab = tab;
         o.seq = Some(slot.seq);
         match opened {
             Some((launch_ms, warning)) => {
@@ -589,7 +608,6 @@ impl Controller {
         };
         if let SlotState::Open(_) = slot.state {
             o.session = Some(session_handle(slot.generation));
-            o.tab = Some(TAB.into());
         }
         if reaped.is_some() && o.cleanup.is_none() {
             o.cleanup = reaped;
@@ -709,12 +727,12 @@ fn cleanup_warning(c: &Cleanup) -> Warning {
         .detail(json!({"remaining": c.remaining, "dataRemoved": c.data_removed}))
 }
 
-/// Run a batch or a single page operation on a live session and shape the result.
-async fn run_on(live: &Live, req: &Request, deadline: Instant, cancel: &mut watch::Receiver<bool>, started: Instant) -> Outcome {
-    let before = live.page.denials();
+/// Run a batch or a single page operation on one tab and shape the result.
+async fn run_on(page: &Session, req: &Request, deadline: Instant, cancel: &mut watch::Receiver<bool>, started: Instant) -> Outcome {
+    let before = page.denials();
     let mut o = match &req.op {
         Op::Batch(b) => {
-            let r = exec::run_batch(&live.page, &b.steps, b.return_mode, deadline, cancel).await;
+            let r = exec::run_batch(page, &b.steps, b.return_mode, deadline, cancel).await;
             let mut o = Outcome::success(Some(req.id.clone()), r.effect, Some(r.data), 0);
             o.ok = r.ok;
             o.error = r.error;
@@ -724,7 +742,7 @@ async fn run_on(live: &Live, req: &Request, deadline: Instant, cancel: &mut watc
         }
         Op::Page(kind) => {
             let t = Instant::now();
-            let r = exec::run_step(&live.page, kind, req.budget(), deadline, cancel).await;
+            let r = exec::run_step(page, kind, req.budget(), deadline, cancel).await;
             let mut o = match r {
                 Ok(ok) => {
                     let mut o = Outcome::success(Some(req.id.clone()), ok.effect, ok.data, 0);
@@ -746,7 +764,7 @@ async fn run_on(live: &Live, req: &Request, deadline: Instant, cancel: &mut watc
     };
     // Requests refused by origin policy during this request (subresources can be
     // refused at any time, so this is read after the work, not during navigation).
-    let after = live.page.denials();
+    let after = page.denials();
     let new_origins: Vec<String> = after.origins.iter().filter(|o| !before.origins.contains(o)).cloned().collect();
     if let Some(w) = exec::blocked_warning(after.count - before.count, &new_origins) {
         o.warnings.push(w);
@@ -755,22 +773,148 @@ async fn run_on(live: &Live, req: &Request, deadline: Instant, cancel: &mut watc
     o
 }
 
+/// `tab`: list, open, bring to the front or close tabs. Returns the result and
+/// the tab it concerned.
+async fn tab_op(
+    live: &Live,
+    req: &Request,
+    a: &TabArgs,
+    deadline: Instant,
+    cancel: &mut watch::Receiver<bool>,
+    started: Instant,
+) -> (Outcome, Option<String>) {
+    let tabs = &live.tabs;
+    let invalid = |m: &str| (fail(&req.id, ErrorBody::new(ErrorCode::InvalidRequest, m).phase("validate"), started), None);
+    match a {
+        TabArgs::List => {
+            if req.tab.is_some() {
+                return invalid("`tab list` does not take `tab`.");
+            }
+            (Outcome::success(Some(req.id.clone()), Effect::None, Some(tabs.list()), ms(started.elapsed())), None)
+        }
+        TabArgs::New { focus, new_window, url, until } => {
+            if req.tab.is_some() {
+                return invalid("`tab new` does not take `tab`; the result names the new tab.");
+            }
+            // Policy before anything is created: a refused URL opens no tab.
+            if let Some(u) = url
+                && let Err(e) = crate::browser::navigate::check_url(live.tabs.policy(), u)
+            {
+                return (fail(&req.id, e.into_body(), started), None);
+            }
+            let created = tokio::select! {
+                r = tabs.new_tab(*focus, *new_window, deadline) => r,
+                _ = cancelled(cancel) => {
+                    // The tab may still open; `tab list` shows it.
+                    let mut o = fail(&req.id, ErrorBody::new(ErrorCode::Cancelled, "The request was cancelled while the tab was opening; `tab list` shows whether it opened.").phase("tab"), started);
+                    o.effect = Effect::Unknown;
+                    return (o, None);
+                }
+            };
+            let mut data = match created {
+                Ok(d) => d,
+                Err(e) => {
+                    let mut o = fail(&req.id, e.phase("tab").into_body(), started);
+                    o.effect = Effect::Unknown;
+                    return (o, None);
+                }
+            };
+            let handle = data["tab"]["tab"].as_str().unwrap_or_default().to_string();
+            if let Some(u) = url {
+                let nav = crate::protocol::request::NavigateArgs { kind: crate::protocol::request::NavKind::Go(u.clone()), until: *until };
+                let step = StepKind::Navigate(nav);
+                match tabs.resolve(Some(&handle)) {
+                    Ok((_, page)) => match exec::run_step(&page, &step, req.budget(), deadline, cancel).await {
+                        Ok(ok) => data["navigation"] = ok.data.unwrap_or(Value::Null),
+                        Err(f) => {
+                            // The tab exists either way: say which, so it can be used or closed.
+                            let mut body = f.error;
+                            body.detail = Some(json!({"tab": handle}));
+                            let mut o = fail(&req.id, body, started);
+                            o.effect = Effect::Dispatched;
+                            return (o, Some(handle));
+                        }
+                    },
+                    Err(e) => return (fail(&req.id, e.into_body(), started), Some(handle)),
+                }
+                data["tab"] = tabs.summary_of(&handle).unwrap_or(Value::Null);
+            }
+            (Outcome::success(Some(req.id.clone()), Effect::Dispatched, Some(data), ms(started.elapsed())), Some(handle))
+        }
+        TabArgs::Focus | TabArgs::Close => {
+            let handle = match tabs.subject(req.tab.as_deref()) {
+                Ok(h) => h,
+                Err(e) => return (fail(&req.id, e.phase("validate").into_body(), started), None),
+            };
+            let r = if *a == TabArgs::Focus { tabs.focus(&handle, deadline).await } else { tabs.close(&handle, deadline).await };
+            match r {
+                Ok(d) => {
+                    let effect = if d["changed"] == false { Effect::None } else { Effect::Dispatched };
+                    (Outcome::success(Some(req.id.clone()), effect, Some(d), ms(started.elapsed())), Some(handle))
+                }
+                Err(e) => {
+                    // Anything past validation reached the browser.
+                    let sent = e.phase != Some("validate");
+                    let mut o = fail(&req.id, e.phase("tab").into_body(), started);
+                    if sent {
+                        o.effect = Effect::Dispatched;
+                    }
+                    (o, Some(handle))
+                }
+            }
+        }
+    }
+}
+
+/// `dialog`: read, accept or dismiss a tab's open JavaScript dialog.
+async fn dialog_op(live: &Live, req: &Request, a: &DialogArgs, deadline: Instant, started: Instant) -> (Outcome, Option<String>) {
+    let (handle, page) = match live.tabs.resolve(req.tab.as_deref()) {
+        Ok(p) => p,
+        Err(e) => return (fail(&req.id, e.phase("validate").into_body(), started), None),
+    };
+    let mark = crate::browser::DispatchMark::default();
+    let r = match a {
+        DialogArgs::Info => page.dialog_info().map(|d| (d, Effect::None)),
+        DialogArgs::Accept { dialog, text } => {
+            page.answer_dialog(dialog, true, text.as_deref(), &mark, deadline).await.map(|d| (d, Effect::Dispatched))
+        }
+        DialogArgs::Dismiss { dialog } => page.answer_dialog(dialog, false, None, &mark, deadline).await.map(|d| (d, Effect::Dispatched)),
+    };
+    let o = match r {
+        Ok((d, effect)) => Outcome::success(Some(req.id.clone()), effect, Some(d), ms(started.elapsed())),
+        Err(e) => {
+            let mut o = fail(&req.id, e.phase("dialog").into_body(), started);
+            if mark.dispatched() {
+                o.effect = Effect::Unknown;
+            }
+            o
+        }
+    };
+    (o, Some(handle))
+}
+
 fn session_info(slot: &Slot) -> Value {
     match &slot.state {
         SlotState::Empty => json!({"state": "none", "next": session_handle(slot.generation + 1)}),
         SlotState::Ended { reason } => json!({"state": reason, "session": session_handle(slot.generation)}),
         SlotState::Open(l) => {
+            let tabs = l.tabs.list();
             let mut v = json!({
                 "state": "open",
                 "session": session_handle(slot.generation),
-                "tab": TAB,
                 "operations": slot.seq,
-                "url": redact_url(&l.page.state.with(|s| s.url.clone())),
+                "tabs": tabs["tabs"].as_array().map_or(0, |t| t.iter().filter(|t| t["state"] == "open").count()),
+                "foreground": tabs["foreground"],
                 "browser": {"engine": l.engine.product, "status": l.engine.assessment.status},
             });
+            // The only tab's handle and URL, as before tabs existed.
+            if let Ok((h, p)) = l.tabs.resolve(None) {
+                v["tab"] = json!(h);
+                v["url"] = json!(redact_url(&p.state.with(|s| s.url.clone())));
+            }
             // Present only when the operator turned measurement switches on,
             // so an experimental run is never mistaken for the default.
-            let on = l.page.experiments.enabled();
+            let on = l.tabs.experiments().enabled();
             if !on.is_empty() {
                 v["experiments"] = json!(on);
             }

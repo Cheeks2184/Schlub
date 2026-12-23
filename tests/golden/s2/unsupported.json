@@ -2,7 +2,7 @@
   "effect": "none",
   "error": {
     "code": "unsupported",
-    "message": "Navigation `stop` is not available yet.",
+    "message": "Operation groups are not available yet; every operation is listed.",
     "next": "read_schema",
     "phase": "validate",
     "retryable": false

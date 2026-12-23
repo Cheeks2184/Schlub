@@ -73,6 +73,10 @@ pub enum CdpError {
     /// Carries our own method name, never engine text, so it is safe to report:
     /// it means the engine lacks a capability Schlub needs.
     Unsupported(String),
+    /// The target session the call was sent on detached (its tab closed,
+    /// crashed or was replaced) before a reply arrived. Like `Closed`, the
+    /// command may or may not have run; the rest of the connection is fine.
+    Detached,
 }
 
 /// JSON-RPC "method not found", which Chromium uses for unknown protocol methods.
@@ -91,7 +95,8 @@ type Reply = Result<Value, CdpError>;
 #[derive(Debug)]
 struct Shared {
     next_id: AtomicU64,
-    pending: Mutex<HashMap<u64, oneshot::Sender<Reply>>>,
+    /// Outstanding calls by ID, with the target session each was sent on.
+    pending: Mutex<HashMap<u64, (Option<String>, oneshot::Sender<Reply>)>>,
     closed: watch::Sender<Option<CloseReason>>,
 }
 
@@ -108,7 +113,7 @@ impl Shared {
         });
         if first {
             let drained: Vec<_> = self.pending.lock().expect("pending poisoned").drain().collect();
-            for (_, tx) in drained {
+            for (_, (_, tx)) in drained {
                 let _ = tx.send(Err(CdpError::Closed(reason)));
             }
         }
@@ -220,7 +225,7 @@ impl Connection {
             if pending.len() >= CDP_MAX_PENDING {
                 return Err(CdpError::Busy);
             }
-            pending.insert(id, tx);
+            pending.insert(id, (session.map(str::to_string), tx));
         }
         // Re-check after registering: a close between the first check and insert
         // would otherwise leave this entry unfailed until the deadline.
@@ -364,7 +369,7 @@ fn refuse_oversized(frame: &[u8], shared: &Shared) -> bool {
         shared.close(CloseReason::MessageTooLarge);
         return false;
     };
-    if let Some(tx) = shared.pending.lock().expect("pending poisoned").remove(&id) {
+    if let Some((_, tx)) = shared.pending.lock().expect("pending poisoned").remove(&id) {
         let _ = tx.send(Err(CdpError::TooLarge));
     }
     true
@@ -389,7 +394,7 @@ fn dispatch(frame: &[u8], shared: &Shared, events: &mpsc::Sender<Event>) -> Resu
     let msg: Incoming = serde_json::from_slice(frame).map_err(|_| CloseReason::Malformed)?;
     if let Some(id) = msg.id {
         let tx = shared.pending.lock().expect("pending poisoned").remove(&id);
-        if let Some(tx) = tx {
+        if let Some((_, tx)) = tx {
             let reply = match msg.error {
                 Some(e) => Err(CdpError::Protocol { code: e.code, message: e.message }),
                 None => Ok(msg.result.unwrap_or(Value::Null)),
@@ -404,6 +409,20 @@ fn dispatch(frame: &[u8], shared: &Shared, events: &mpsc::Sender<Event>) -> Resu
         return Err(CloseReason::Malformed);
     };
     let ev = Event { method, session_id: msg.session_id, params: msg.params.unwrap_or(Value::Null) };
+    // A target session that detaches never answers the calls still waiting on
+    // it (seen with a click on a page that closes itself: no reply to the mouse
+    // release, S4b tabs probe). Fail them now rather than at their deadlines.
+    if ev.method == "Target.detachedFromTarget"
+        && let Some(sid) = ev.params["sessionId"].as_str()
+    {
+        let mut pending = shared.pending.lock().expect("pending poisoned");
+        let gone: Vec<u64> = pending.iter().filter(|(_, (s, _))| s.as_deref() == Some(sid)).map(|(id, _)| *id).collect();
+        for id in gone {
+            if let Some((_, tx)) = pending.remove(&id) {
+                let _ = tx.send(Err(CdpError::Detached));
+            }
+        }
+    }
     match events.try_send(ev) {
         Ok(()) => Ok(()),
         Err(mpsc::error::TrySendError::Full(_)) => Err(CloseReason::EventOverflow),

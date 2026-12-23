@@ -55,11 +55,14 @@ async fn run_kind(session: &Session, kind: &StepKind, mark: &DispatchMark, deadl
     match kind {
         StepKind::Navigate(a) => {
             let n = session.navigate(a, mark, deadline).await?;
+            // A load is verified by its document becoming ready; `stop` only
+            // asks the browser to stop, and there is nothing to verify.
+            let stop = a.kind == crate::protocol::request::NavKind::Stop;
             Ok(StepOk {
-                effect: Effect::Verified,
+                effect: if stop { Effect::Dispatched } else { Effect::Verified },
                 data: Some(n.data),
                 target: None,
-                evidence: Some(json!({"kind": "documentReady"})),
+                evidence: (!stop).then(|| json!({"kind": "documentReady"})),
                 warnings: Vec::new(),
             })
         }

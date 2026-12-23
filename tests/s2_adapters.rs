@@ -68,8 +68,10 @@ fn invalid() -> Value {
 }
 
 fn unsupported() -> Value {
-    // A planned navigation kind: well-formed, recognized, not available yet.
-    json!({"v": 1, "id": "g-unsupported", "op": "navigate", "args": {"kind": "stop"}})
+    // A recognized, well-formed form that is not available: operation groups.
+    // It was `navigate stop` until S4b made that available; a planned
+    // operation would not do, since MCP lists only available tools.
+    json!({"v": 1, "id": "g-unsupported", "op": "describe", "args": {"group": "page"}})
 }
 
 fn never(id: &str, timeout_ms: u64) -> Value {
@@ -600,7 +602,7 @@ async fn mcp_negotiates_both_eras() {
     assert!(bad["error"]["data"]["supported"].as_array().unwrap().contains(&json!("2025-06-18")));
     let tools = p.request("tools/list", json!({"_meta": meta()})).await;
     let list = tools["result"]["tools"].as_array().unwrap();
-    assert_eq!(list.len(), 10, "one tool per available operation with MCP hints");
+    assert_eq!(list.len(), 12, "one tool per available operation with MCP hints");
     assert!(tools["result"]["ttlMs"].is_u64());
     for t in list {
         assert_eq!(t["inputSchema"]["type"], "object", "{t}");

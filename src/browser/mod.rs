@@ -38,6 +38,7 @@ macro_rules! sensitive_js {
 }
 
 pub mod act;
+pub mod dialog;
 pub mod events;
 pub mod extract;
 pub mod index;
@@ -48,6 +49,7 @@ pub mod observe;
 pub mod predicate;
 pub mod refs;
 pub mod session;
+pub mod tabs;
 pub mod view;
 
 use std::sync::Arc;
@@ -90,7 +92,15 @@ impl BrowserError {
     }
 
     pub fn dialog() -> Self {
-        Self::new(ErrorCode::DialogPending, "A page dialog is open and blocks further actions. Dialog handling is not available yet.")
+        Self::new(
+            ErrorCode::DialogPending,
+            "A page dialog is open and blocks this tab. Read it with `dialog` (kind `info`), then accept or dismiss it.",
+        )
+    }
+
+    /// The tab this operation was for has closed, crashed or detached.
+    pub fn tab_closed(message: impl Into<String>) -> Self {
+        Self::new(ErrorCode::TabClosed, message)
     }
 
     pub fn deadline(message: impl Into<String>) -> Self {
@@ -123,6 +133,7 @@ impl From<CdpError> for BrowserError {
         match e {
             CdpError::Timeout => BrowserError::deadline("The browser did not answer in time."),
             CdpError::Closed(_) => BrowserError::session_lost(),
+            CdpError::Detached => BrowserError::tab_closed("The tab closed before the browser answered."),
             CdpError::Busy => BrowserError::new(ErrorCode::Internal, "Too many browser requests are outstanding."),
             // Callers that read something potentially large (the accessibility
             // tree) turn this into specific advice; see `locate::fresh_index`.

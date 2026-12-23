@@ -9,7 +9,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
-use tokio::sync::{mpsc, watch};
+use tokio::sync::watch;
 use tokio::time::Instant;
 
 use crate::cdp::{CdpError, Connection, Event};
@@ -52,9 +52,19 @@ pub struct PageState {
     pub url: String,
     /// Main-frame commits so far.
     pub commits: u64,
-    pub dialog: Option<String>,
+    /// The open JavaScript dialog, if any (`alert`, `confirm`, `prompt`,
+    /// `beforeunload`). The page's scripts are paused until it is answered.
+    pub dialog: Option<super::dialog::OpenDialog>,
+    /// Dialogs opened so far in this tab, for `g<n>` handles.
+    pub dialogs: u64,
     /// Renderer crash or target detach: the page is gone.
     pub lost: bool,
+    /// Why the tab is gone (`closed`, `crashed`, `detached`), once `lost`.
+    pub lost_reason: Option<&'static str>,
+    /// `Page.windowOpen` events: the page asked for a new tab or window. An
+    /// action compares the count before and after its input to know how many
+    /// new tabs to wait for (`Tabs::opened_since`).
+    pub window_opens: u64,
     pub denials: Denials,
     /// Isolated world for the current document: (loader, execution context id).
     pub world: Option<(String, i64)>,
@@ -228,7 +238,7 @@ pub struct StateHandle {
 }
 
 impl StateHandle {
-    fn new(main_frame: String, loader: Option<String>, url: String) -> Self {
+    pub(crate) fn new(main_frame: String, loader: Option<String>, url: String) -> Self {
         let st = PageState { main_frame, loader, url, ..Default::default() };
         let (tx, _) = watch::channel(0);
         StateHandle { state: Arc::new(Mutex::new(st)), version: Arc::new(tx) }
@@ -243,6 +253,22 @@ impl StateHandle {
         self.version.send_modify(|v| *v += 1);
     }
 
+    /// Record an event in this tab's ring (tab lifecycle events from the registry).
+    pub(crate) fn push_event(&self, kind: &'static str, detail: Value) {
+        self.update(|s| s.events.push(kind, detail));
+    }
+
+    /// The tab is gone: fail waiters and refuse further work on it.
+    pub(crate) fn mark_lost(&self, reason: &'static str) {
+        self.update(|s| {
+            if !s.lost {
+                s.events.push("lost", json!({"reason": reason}));
+            }
+            s.lost = true;
+            s.lost_reason.get_or_insert(reason);
+        });
+    }
+
     /// Mutate bookkeeping that no waiter depends on (no version bump).
     pub fn quietly<R>(&self, f: impl FnOnce(&mut PageState) -> R) -> R {
         f(&mut self.state.lock().expect("page state poisoned"))
@@ -253,12 +279,19 @@ impl StateHandle {
     }
 }
 
-/// An attached page plus everything the actions need.
+/// One tab: an attached page target plus everything the actions need.
+/// The browser-level half (other tabs, the foreground) is [`super::tabs::Tabs`].
 #[derive(Debug)]
 pub struct Session {
     pub conn: Connection,
     /// Flattened CDP session for the page target.
     pub sid: String,
+    /// Tab handle (`t1`, ...) and target ID.
+    pub handle: String,
+    pub target_id: String,
+    /// The session's tab registry, for the foreground check before input and
+    /// for the tabs an input opens. Weak: the registry owns this page.
+    pub tabs: std::sync::Weak<super::tabs::Tabs>,
     pub state: StateHandle,
     pub policy: Arc<OriginPolicy>,
     pub refs: Mutex<RefTable>,
@@ -273,110 +306,37 @@ pub struct Session {
     world_lock: tokio::sync::Mutex<()>,
 }
 
-/// Present a tab to its pages as a person's foreground tab in a focused window
-/// (docs/decisions/D14-foreground-focus.md).
-///
-/// Headless Chrome has no focused window until the first real input reaches it.
-/// Until then `document.hasFocus()` is false and focus is deferred: `focus()`,
-/// `autofocus` and `DOM.focus` move the active element without firing `focus`,
-/// `blur`, `focusin` or `focusout`, and the first mouse press releases them all
-/// at once together with a `window` `focus` event. A page's focus handlers then
-/// run later than in a person's browser (found at S3 review: a list whose focus
-/// handler re-orders its options ran that handler after Schlub's choice instead
-/// of before it).
-///
-/// Two commands give the faithful behaviour, measured against a visible Chrome
-/// window on Chrome 159 (D14):
-/// * `Page.bringToFront` makes this the browser's active tab, the state a
-///   person's visible tab is in;
-/// * focus emulation makes the page focused regardless of operating-system
-///   window focus, which a headless browser cannot hold. It persists for the
-///   target across navigations, including cross-site ones that swap the
-///   renderer process.
-///
-/// Both are required: without them Schlub would silently differ from a real
-/// browser, so a browser that lacks either is refused as incompatible
-/// (`foreground_focus` capability). When Schlub manages several tabs, the
-/// active one is presented this way and the others are put in the background
-/// by turning focus emulation off for them, which gives the unfocused state a
-/// real background tab has (`document.hasFocus()` false, `blur` on its active
-/// element).
-async fn foreground(conn: &Connection, sid: &str, deadline: Instant) -> Result<(), CdpError> {
-    conn.call("Page.bringToFront", json!({}), Some(sid), deadline).await?;
-    conn.call("Emulation.setFocusEmulationEnabled", json!({"enabled": true}), Some(sid), deadline).await?;
-    Ok(())
-}
+// The foreground (D14: `Page.bringToFront` plus focus emulation, and their
+// reverse for background tabs) is decided across tabs by the registry:
+// `super::tabs::Tabs::switch_to`.
 
 impl Session {
-    /// Requests refused by origin policy so far in this session (page loads, redirects
+    /// Requests refused by origin policy so far in this tab (page loads, redirects
     /// and subresources). Read at the end of the job for the `blocked_requests`
     /// warning: a subresource can be refused at any time, not only during navigation.
     pub fn denials(&self) -> Denials {
         self.state.with(|s| s.denials.clone())
     }
 
-    /// Attach to the initial blank page and install browser-wide request policy
-    /// before anything can load.
-    pub async fn attach(
+    /// Set up a newly attached page target, possibly paused before its first
+    /// script (`Tabs::set_up`): page and lifecycle events, our world's binding
+    /// and the dispatch guard for every new document. Request policy is
+    /// browser-wide and already in force; the foreground is decided by the
+    /// registry afterwards. `state` already receives this target's events.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn setup(
         conn: Connection,
-        mut events: mpsc::Receiver<Event>,
+        sid: String,
+        target_id: String,
+        handle: String,
+        state: StateHandle,
         policy: Arc<OriginPolicy>,
         experiments: crate::runtime::Experiments,
+        tabs: std::sync::Weak<super::tabs::Tabs>,
         deadline: Instant,
     ) -> Res<Session> {
-        // Policy first: browser-level Fetch interception pauses every request from
-        // every target (pages, frames, redirect hops, subresources) at request stage.
-        conn.call("Fetch.enable", json!({"patterns": [{"urlPattern": "*", "requestStage": "Request"}]}), None, deadline).await?;
-        conn.call("Browser.setDownloadBehavior", json!({"behavior": "deny"}), None, deadline).await?;
-
-        // The initial blank page is created asynchronously at startup; on a busy
-        // host it can appear after the browser already answers protocol calls
-        // (seen once in 33 lab runs with Chrome for Testing 150). Look again until
-        // the attach deadline rather than failing on the first look. Target
-        // discovery is not enabled, so nothing queues on the event channel meanwhile.
-        let target_id = loop {
-            let targets = conn.call("Target.getTargets", json!({}), None, deadline).await?;
-            let page = targets["targetInfos"]
-                .as_array()
-                .and_then(|a| a.iter().find(|t| t["type"] == "page"))
-                .and_then(|t| t["targetId"].as_str())
-                .map(str::to_string);
-            if let Some(id) = page {
-                break id;
-            }
-            if Instant::now() + std::time::Duration::from_millis(20) >= deadline {
-                return Err(BrowserError::internal("the browser did not open its initial page before the startup deadline"));
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-        };
-        let attached = conn.call("Target.attachToTarget", json!({"targetId": target_id, "flatten": true}), None, deadline).await?;
-        let sid = attached["sessionId"].as_str().ok_or_else(|| BrowserError::internal("attach returned no session"))?.to_string();
-
-        // Start the pump before enabling page events so none queue up unconsumed.
-        // Until the frame tree is known, main-frame events are matched by "no parent".
-        let tree_placeholder = StateHandle::new(String::new(), None, String::new());
-        let state = tree_placeholder.clone();
-        let pump_conn = conn.clone();
-        let pump_policy = policy.clone();
-        let pump_sid = sid.clone();
-        tokio::spawn(async move {
-            while let Some(ev) = events.recv().await {
-                handle_event(&ev, &pump_conn, &pump_policy, &pump_sid, &state);
-            }
-            // The event stream only ends when the connection does: the page is gone.
-            state.update(|s| {
-                if !s.lost {
-                    s.events.push("lost", json!({}));
-                }
-                s.lost = true;
-            });
-        });
-
         conn.call("Page.enable", json!({}), Some(&sid), deadline).await?;
         conn.call("Page.setLifecycleEventsEnabled", json!({"enabled": true}), Some(&sid), deadline).await?;
-        // Before any page loads, so the first document already sees a person's
-        // foreground tab (see `foreground`).
-        foreground(&conn, &sid, deadline).await?;
         // Activity reports from our isolated world. Scoped to contexts named like
         // ours, so the page's own world never has the function. Runtime.enable is
         // not needed for `Runtime.bindingCalled` (checked against Chrome 159).
@@ -397,7 +357,7 @@ impl Session {
         let main = frame["id"].as_str().ok_or_else(|| BrowserError::internal("no main frame"))?.to_string();
         let loader = frame["loaderId"].as_str().map(str::to_string);
         let url = frame["url"].as_str().unwrap_or_default().to_string();
-        tree_placeholder.update(|s| {
+        state.update(|s| {
             s.main_frame = main;
             if s.loader.is_none() {
                 s.loader = loader;
@@ -407,11 +367,14 @@ impl Session {
             }
         });
         // Requests are noted only under `--experiment network-hints`.
-        tree_placeholder.quietly(|s| s.record_requests = experiments.network_hints);
+        state.quietly(|s| s.record_requests = experiments.network_hints);
         Ok(Session {
             conn,
             sid,
-            state: tree_placeholder,
+            handle,
+            target_id,
+            tabs,
+            state,
             policy,
             refs: Mutex::new(RefTable::default()),
             views: Mutex::default(),
@@ -428,13 +391,28 @@ impl Session {
 
     /// Fail fast if the page or connection is gone, or a dialog is blocking it.
     pub fn check_alive(&self) -> Res<()> {
-        if self.conn.is_closed() || self.state.with(|s| s.lost) {
+        if self.conn.is_closed() {
             return Err(BrowserError::session_lost());
         }
-        if self.state.with(|s| s.dialog.is_some()) {
-            return Err(BrowserError::dialog());
+        if let Some(why) = self.state.with(|s| s.lost.then(|| s.lost_reason.unwrap_or("closed"))) {
+            return Err(
+                BrowserError::tab_closed(format!("Tab {} was {why}.", self.handle)).detail(json!({"tab": self.handle, "reason": why}))
+            );
+        }
+        if let Some(e) = self.state.with(|s| s.dialog.as_ref().map(super::dialog::OpenDialog::pending_error)) {
+            return Err(e);
         }
         Ok(())
+    }
+
+    /// Input may be sent to this tab only while it is the stable foreground
+    /// tab (D14, S4b). Checked when an action starts and immediately before
+    /// dispatch, so a switch that began in between stops the input.
+    pub fn check_input(&self) -> Res<()> {
+        match self.tabs.upgrade() {
+            Some(t) => t.check_input(&self.handle),
+            None => Err(BrowserError::session_lost()),
+        }
     }
 
     pub fn current_loader(&self) -> Option<String> {
@@ -649,60 +627,64 @@ fn plain_word(s: &str) -> bool {
     })
 }
 
-fn handle_event(ev: &Event, conn: &Connection, policy: &OriginPolicy, sid: &str, state: &StateHandle) {
-    match ev.method.as_str() {
-        // Browser-wide interception: decide every request against the exact-origin
-        // policy. Detached sends keep the pump from ever blocking.
-        "Fetch.requestPaused" => {
-            let request_id = ev.params["requestId"].as_str().unwrap_or_default().to_string();
-            let url = ev.params["request"]["url"].as_str().unwrap_or_default();
-            if policy.allows(url) {
-                conn.send_detached("Fetch.continueRequest", json!({"requestId": request_id}), ev.session_id.as_deref());
-                let kind = ev.params["resourceType"].as_str().unwrap_or_default();
-                if matches!(kind, "XHR" | "Fetch" | "Document") {
-                    let method = ev.params["request"]["method"].as_str().unwrap_or_default().to_string();
-                    state.quietly(|s| {
-                        if !s.record_requests {
-                            return;
-                        }
-                        let same_origin = origin_of(url) == origin_of(&s.url);
-                        if s.requests.len() >= MAX_REQUEST_NOTES {
-                            s.requests.pop_front();
-                        }
-                        s.requests.push_back(RequestNote {
-                            at: Instant::now(),
-                            method,
-                            route: route_class(url),
-                            kind: kind.to_string(),
-                            same_origin,
-                        });
-                    });
-                }
-            } else {
-                conn.send_detached(
-                    "Fetch.failRequest",
-                    json!({"requestId": request_id, "errorReason": "BlockedByClient"}),
-                    ev.session_id.as_deref(),
-                );
-                let origin = origin_of(url);
-                let is_nav = ev.params["resourceType"] == "Document";
-                state.update(|s| {
-                    s.denials.count += 1;
-                    if is_nav {
-                        s.denials.navigations += 1;
-                    }
-                    if !s.denials.origins.contains(&origin) && s.denials.origins.len() < MAX_DENIAL_ORIGINS {
-                        s.denials.origins.push(origin);
-                    }
-                });
-            }
-        }
-        _ if ev.session_id.as_deref() != Some(sid)
-            // Events from the browser target or other sessions.
-            && ev.method == "Target.detachedFromTarget" && ev.params["sessionId"].as_str() == Some(sid) =>
+/// Answer one paused request from the exact-origin policy (browser-wide
+/// interception). `state` is the tab whose frame made the request, for the
+/// `blocked_requests` warning and the `network-hints` experiment; `None` when
+/// no tab is known yet (the decision is the same). Detached sends keep the
+/// router from ever blocking.
+pub(crate) fn policy_decision(ev: &Event, conn: &Connection, policy: &OriginPolicy, state: Option<&StateHandle>) {
+    let request_id = ev.params["requestId"].as_str().unwrap_or_default().to_string();
+    let url = ev.params["request"]["url"].as_str().unwrap_or_default();
+    if policy.allows(url) {
+        conn.send_detached("Fetch.continueRequest", json!({"requestId": request_id}), ev.session_id.as_deref());
+        let kind = ev.params["resourceType"].as_str().unwrap_or_default();
+        if let Some(state) = state
+            && matches!(kind, "XHR" | "Fetch" | "Document")
         {
-            state.update(|s| s.lost = true);
+            let method = ev.params["request"]["method"].as_str().unwrap_or_default().to_string();
+            state.quietly(|s| {
+                if !s.record_requests {
+                    return;
+                }
+                let same_origin = origin_of(url) == origin_of(&s.url);
+                if s.requests.len() >= MAX_REQUEST_NOTES {
+                    s.requests.pop_front();
+                }
+                s.requests.push_back(RequestNote {
+                    at: Instant::now(),
+                    method,
+                    route: route_class(url),
+                    kind: kind.to_string(),
+                    same_origin,
+                });
+            });
         }
+    } else {
+        conn.send_detached(
+            "Fetch.failRequest",
+            json!({"requestId": request_id, "errorReason": "BlockedByClient"}),
+            ev.session_id.as_deref(),
+        );
+        let origin = origin_of(url);
+        let is_nav = ev.params["resourceType"] == "Document";
+        if let Some(state) = state {
+            state.update(|s| {
+                s.denials.count += 1;
+                if is_nav {
+                    s.denials.navigations += 1;
+                }
+                if !s.denials.origins.contains(&origin) && s.denials.origins.len() < MAX_DENIAL_ORIGINS {
+                    s.denials.origins.push(origin);
+                }
+            });
+        }
+    }
+}
+
+/// One event of this tab's own CDP session (routed by `tabs::route`).
+pub(crate) fn handle_event(ev: &Event, state: &StateHandle) {
+    match ev.method.as_str() {
+        "Page.windowOpen" => state.update(|s| s.window_opens += 1),
         "Page.lifecycleEvent" => {
             let frame = ev.params["frameId"].as_str().unwrap_or_default();
             let loader = ev.params["loaderId"].as_str().unwrap_or_default().to_string();
@@ -822,21 +804,18 @@ fn handle_event(ev: &Event, conn: &Connection, policy: &OriginPolicy, sid: &str,
             let data = ev.params["data"].clone();
             state.update(|s| s.drag = Some(data));
         }
-        "Page.javascriptDialogOpening" => {
-            let kind = ev.params["type"].as_str().unwrap_or("dialog").to_string();
-            state.update(|s| {
-                s.events.push("dialog", json!({"open": true, "dialogType": kind}));
-                s.dialog = Some(kind);
-            });
-        }
+        "Page.javascriptDialogOpening" => state.update(|s| {
+            s.dialogs += 1;
+            let d = super::dialog::OpenDialog::from_event(&ev.params, s.dialogs);
+            s.events.push("dialog", json!({"open": true, "dialog": d.handle, "dialogType": d.kind}));
+            s.dialog = Some(d);
+        }),
         "Page.javascriptDialogClosed" => state.update(|s| {
-            s.events.push("dialog", json!({"open": false}));
-            s.dialog = None;
+            let handle = s.dialog.take().map(|d| d.handle);
+            s.events.push("dialog", json!({"open": false, "dialog": handle, "accepted": ev.params["result"] == true}));
         }),
-        "Inspector.targetCrashed" | "Inspector.detached" => state.update(|s| {
-            s.events.push("lost", json!({}));
-            s.lost = true;
-        }),
+        "Inspector.targetCrashed" => state.mark_lost("crashed"),
+        "Inspector.detached" => state.mark_lost("detached"),
         _ => {}
     }
 }
