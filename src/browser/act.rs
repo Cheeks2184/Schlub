@@ -405,33 +405,71 @@ const CHECK_STATE_FN: &str = r#"function() {
 
 /// Native `<select>`: match each wanted entry to exactly one option by value, or
 /// else by its visible label, and report the plan without changing anything.
-const SELECT_PLAN_FN: &str = r#"function(wanted) {
-  if (!(this instanceof HTMLSelectElement)) return {native: false};
-  const opts = Array.from(this.options);
-  const norm = (s) => (s || '').replace(/\s+/g, ' ').trim();
-  const picks = [];
-  for (const w of wanted) {
-    let m = opts.filter(o => o.value === w);
-    if (m.length === 0) m = opts.filter(o => norm(o.label || o.text) === w);
-    if (m.length !== 1) return {native: true, error: m.length === 0 ? 'missing' : 'ambiguous', value: w};
-    if (m[0].disabled) return {native: true, error: 'disabled', value: w};
-    picks.push(m[0].index);
-  }
-  const current = opts.filter(o => o.selected).map(o => o.index);
-  const same = current.length === picks.length && picks.every(i => current.includes(i));
-  return {native: true, multiple: this.multiple, picks, same};
-}"#;
+/// Resolve requested values to a native select's options *as they are now*:
+/// each by exact value, else by its whitespace-normalized label; exactly one
+/// match, and enabled. Shared by planning, applying and verifying, so a list
+/// re-ordered or replaced in between can never turn a requested value into
+/// whichever option now sits at an old position.
+macro_rules! select_match_js {
+    () => {
+        r#"const resolve = (sel, wanted) => {
+    const opts = Array.from(sel.options);
+    const norm = (s) => (s || '').replace(/\s+/g, ' ').trim();
+    const picks = [];
+    for (const w of wanted) {
+      let m = opts.filter(o => o.value === w);
+      if (m.length === 0) m = opts.filter(o => norm(o.label || o.text) === w);
+      if (m.length !== 1) return {error: m.length === 0 ? 'missing' : 'ambiguous', value: w};
+      if (m[0].disabled) return {error: 'disabled', value: w};
+      picks.push(m[0].index);
+    }
+    return {picks};
+  };
+  const current = (sel) => Array.from(sel.options).filter(o => o.selected).map(o => o.index);
+  const same = (a, b) => a.length === b.length && a.every(i => b.includes(i));"#
+    };
+}
 
-/// Apply a planned native selection and fire `input` and `change` like a user
-/// choice would. Returns the selected option indexes afterwards.
-const SELECT_APPLY_FN: &str = r#"function(picks) {
-  for (const o of this.options) o.selected = picks.includes(o.index);
+/// Plan a native selection: whether the target is a native select, whether
+/// every value resolves, and whether it is already selected.
+const SELECT_PLAN_FN: &str = concat!(
+    "function(wanted) {\n  if (!(this instanceof HTMLSelectElement)) return {native: false};\n  ",
+    select_match_js!(),
+    r#"
+  const r = resolve(this, wanted);
+  if (r.error) return {native: true, error: r.error, value: r.value};
+  return {native: true, multiple: this.multiple, same: same(current(this), r.picks)};
+}"#
+);
+
+/// Apply a native selection, resolving the values again against the options
+/// as they are at this moment (see `select_match_js`), and fire `input` and
+/// `change` like a user choice would. Returns `{error, value}` without
+/// selecting anything if a value no longer resolves.
+const SELECT_APPLY_FN: &str = concat!(
+    "function(wanted) {\n  ",
+    select_match_js!(),
+    r#"
+  const r = resolve(this, wanted);
+  if (r.error) return {error: r.error, value: r.value};
+  for (const o of this.options) o.selected = r.picks.includes(o.index);
   this.dispatchEvent(new Event('input', {bubbles: true, composed: true}));
   this.dispatchEvent(new Event('change', {bubbles: true}));
-  return Array.from(this.options).filter(o => o.selected).map(o => o.index);
-}"#;
+  return {applied: true};
+}"#
+);
 
-const SELECTED_FN: &str = "function() { return Array.from(this.options).filter(o => o.selected).map(o => o.index); }";
+/// Whether exactly the requested values are selected now, resolved against
+/// the current options (so a list re-ordered after the choice still checks
+/// the right options).
+const SELECTED_MATCH_FN: &str = concat!(
+    "function(wanted) {\n  ",
+    select_match_js!(),
+    r#"
+  const r = resolve(this, wanted);
+  return {ok: !r.error && same(current(this), r.picks)};
+}"#
+);
 
 const ARIA_SELECTED_FN: &str =
     "function() { return this.getAttribute('aria-selected') === 'true' || this.getAttribute('aria-checked') === 'true'; }";
@@ -1627,7 +1665,6 @@ impl Session {
             if values.len() > 1 && plan["multiple"] != true {
                 return Err(BrowserError::new(ErrorCode::NotActionable, "This list allows only one choice.").phase("actionability"));
             }
-            let picks = plan["picks"].clone();
             if plan["same"] == true {
                 return Ok(Done {
                     target: Some(t),
@@ -1641,10 +1678,31 @@ impl Session {
             self.revalidate(&r.t, deadline).await?;
             mark.mark();
             let _ = self.page("DOM.focus", json!({"backendNodeId": r.t.backend}), deadline).await;
-            let after = self.call_on(r.t.backend, SELECT_APPLY_FN, vec![json!({"value": picks})], deadline).await?;
+            // The options may have changed since the plan (while waiting for
+            // actionability, or in a focus handler): the values are resolved
+            // again at the moment of applying, never by the planned positions.
+            let applied = self.call_on(r.t.backend, SELECT_APPLY_FN, vec![json!({"value": values})], deadline).await?;
+            let applied = applied.unwrap_or(Value::Null);
+            if let Some(err) = applied["error"].as_str() {
+                let v = applied["value"].as_str().unwrap_or_default();
+                return Err(BrowserError::new(
+                    ErrorCode::StaleRef,
+                    format!(
+                        "The list's options changed just before the choice ({v:?} is now {err}), so nothing was selected. Observe the list again."
+                    ),
+                )
+                .phase("dispatch"));
+            }
+            if applied["applied"] != true {
+                return Err(
+                    BrowserError::new(ErrorCode::StaleRef, "The list went away just before the choice. Observe again.").phase("dispatch")
+                );
+            }
             self.settle_input(deadline).await;
-            let now = self.call_on(r.t.backend, SELECTED_FN, vec![], deadline).await?.or(after).unwrap_or(Value::Null);
-            let ok = same_set(&now, &picks);
+            let ok = self
+                .call_on(r.t.backend, SELECTED_MATCH_FN, vec![json!({"value": values})], deadline)
+                .await?
+                .is_some_and(|v| v["ok"] == true);
             let mut warnings = Vec::new();
             if !ok {
                 warnings.push(Warning::new(
@@ -1970,15 +2028,6 @@ fn bbox(q: &[f64; 8]) -> (f64, f64, f64, f64) {
 
 fn same_quad(a: &[f64; 8], b: &[f64; 8]) -> bool {
     a.iter().zip(b.iter()).all(|(x, y)| (x - y).abs() <= STILL)
-}
-
-fn same_set(a: &Value, b: &Value) -> bool {
-    let set = |v: &Value| -> Vec<u64> {
-        let mut x: Vec<u64> = v.as_array().map(|a| a.iter().filter_map(Value::as_u64).collect()).unwrap_or_default();
-        x.sort_unstable();
-        x
-    };
-    set(a) == set(b)
 }
 
 fn dispatch_err(e: BrowserError) -> BrowserError {

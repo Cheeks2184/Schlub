@@ -17,7 +17,7 @@
 //!   retires instead of silently pointing at another record. Possession of a ref
 //!   grants nothing.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Last ref number issued in this process (shared by every table).
@@ -25,6 +25,11 @@ static LAST_REF: AtomicU64 = AtomicU64::new(0);
 
 /// Upper bound on live aliases; the oldest document's refs are dropped first.
 const MAX_LIVE_REFS: usize = 4096;
+
+/// Upper bound on remembered "known gone" retirements (oldest forgotten first).
+/// A forgotten reason degrades to "retired, reason unknown", which conditions
+/// report as undecided: losing the memory costs certainty, never correctness.
+const MAX_GONE_REFS: usize = 4096;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RefEntry {
@@ -40,6 +45,21 @@ pub struct RefEntry {
 pub struct RefTable {
     by_ref: HashMap<u64, RefEntry>,
     by_node: HashMap<(String, i64), u64>,
+    /// Retired refs whose element is known to have left the page (detached, or
+    /// its document replaced), as opposed to ones whose node changed meaning or
+    /// were evicted. Conditions need the difference: a ref known to be gone
+    /// stays absent on every later check, so `wait hidden <ref>` with a stable
+    /// period can complete, while a changed ref stays undecidable.
+    gone: BTreeSet<u64>,
+}
+
+/// Why a ref was retired, as far as the table remembers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Retirement {
+    /// Its element left the page: detached, or its document was replaced.
+    Gone,
+    /// Its node changed meaning, it was evicted, or the reason was forgotten.
+    Other,
 }
 
 /// Result of looking up a ref string.
@@ -47,7 +67,7 @@ pub struct RefTable {
 pub enum Lookup<'a> {
     Live(&'a RefEntry),
     /// Issued earlier but retired.
-    Retired,
+    Retired(Retirement),
     /// Never issued in this session.
     Unknown,
 }
@@ -85,24 +105,42 @@ impl RefTable {
         };
         match self.by_ref.get(&n) {
             Some(e) => Lookup::Live(e),
-            None if n >= 1 && n <= LAST_REF.load(Ordering::Relaxed) => Lookup::Retired,
+            None if self.gone.contains(&n) => Lookup::Retired(Retirement::Gone),
+            None if n >= 1 && n <= LAST_REF.load(Ordering::Relaxed) => Lookup::Retired(Retirement::Other),
             None => Lookup::Unknown,
         }
     }
 
-    /// Retire one ref (its node was found detached or changed).
-    pub fn retire(&mut self, r: &str) {
+    /// Retire one ref (its node was found detached or changed), remembering
+    /// whether its element is known to be gone.
+    pub fn retire(&mut self, r: &str, why: Retirement) {
         if let Some(n) = r.strip_prefix('e').and_then(|d| d.parse::<u64>().ok())
             && let Some(e) = self.by_ref.remove(&n)
         {
             self.by_node.remove(&(e.loader, e.backend));
+            if why == Retirement::Gone {
+                self.remember_gone(n);
+            }
         }
     }
 
-    /// Retire every ref that does not belong to `current` document.
+    /// Retire every ref that does not belong to `current` document. Their
+    /// elements went with the old document, so they are remembered as gone.
     pub fn retire_other_documents(&mut self, current: &str) {
+        let old: Vec<u64> = self.by_ref.iter().filter(|(_, e)| e.loader != current).map(|(n, _)| *n).collect();
         self.by_ref.retain(|_, e| e.loader == current);
         self.by_node.retain(|(l, _), _| l == current);
+        for n in old {
+            self.remember_gone(n);
+        }
+    }
+
+    /// Record `n` as known gone, forgetting the oldest record past the bound.
+    fn remember_gone(&mut self, n: u64) {
+        self.gone.insert(n);
+        while self.gone.len() > MAX_GONE_REFS {
+            self.gone.pop_first();
+        }
     }
 }
 
@@ -124,7 +162,7 @@ mod tests {
         let a = t.alias("L1", 10, "button", "Save", 0);
         let b = t.alias("L1", 10, "button", "Saving", 0);
         assert_ne!(a, b);
-        assert_eq!(t.lookup(&a), Lookup::Retired);
+        assert_eq!(t.lookup(&a), Lookup::Retired(Retirement::Other));
         assert!(matches!(t.lookup(&b), Lookup::Live(_)));
     }
 
@@ -133,7 +171,7 @@ mod tests {
         let mut t = RefTable::default();
         let a = t.alias("L1", 10, "button", "Save", 0);
         t.retire_other_documents("L2");
-        assert_eq!(t.lookup(&a), Lookup::Retired);
+        assert_eq!(t.lookup(&a), Lookup::Retired(Retirement::Gone));
         let b = t.alias("L2", 10, "button", "Save", 0);
         assert_ne!(a, b);
         assert_eq!(t.lookup("e99999999999"), Lookup::Unknown);
@@ -148,7 +186,7 @@ mod tests {
         let mut second = RefTable::default();
         let new = second.alias("L9", 10, "button", "Delete", 0);
         assert_ne!(old, new);
-        assert_eq!(second.lookup(&old), Lookup::Retired);
+        assert_eq!(second.lookup(&old), Lookup::Retired(Retirement::Other));
     }
 
     #[test]
@@ -159,6 +197,36 @@ mod tests {
             t.alias("L", i, "button", "x", 0);
         }
         assert!(t.by_ref.len() <= MAX_LIVE_REFS);
-        assert_eq!(t.lookup(&first), Lookup::Retired);
+        assert_eq!(t.lookup(&first), Lookup::Retired(Retirement::Other));
+    }
+
+    #[test]
+    fn retirement_remembers_whether_the_element_is_gone() {
+        let mut t = RefTable::default();
+        let gone = t.alias("L1", 10, "button", "Save", 0);
+        let changed = t.alias("L1", 11, "button", "Edit", 0);
+        t.retire(&gone, Retirement::Gone);
+        t.retire(&changed, Retirement::Other);
+        // Asked twice: the reason persists, it is not a one-shot answer.
+        for _ in 0..2 {
+            assert_eq!(t.lookup(&gone), Lookup::Retired(Retirement::Gone));
+            assert_eq!(t.lookup(&changed), Lookup::Retired(Retirement::Other));
+        }
+        // Retiring an already retired ref changes nothing.
+        t.retire(&gone, Retirement::Other);
+        assert_eq!(t.lookup(&gone), Lookup::Retired(Retirement::Gone));
+    }
+
+    #[test]
+    fn remembered_gone_refs_are_bounded_and_degrade_to_unknown_reason() {
+        let mut t = RefTable::default();
+        let first = t.alias("L", -1, "button", "x", 0);
+        t.retire(&first, Retirement::Gone);
+        for i in 0..(MAX_GONE_REFS as i64 + 10) {
+            let r = t.alias("L", i, "button", "x", 0);
+            t.retire(&r, Retirement::Gone);
+        }
+        assert!(t.gone.len() <= MAX_GONE_REFS);
+        assert_eq!(t.lookup(&first), Lookup::Retired(Retirement::Other));
     }
 }

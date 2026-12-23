@@ -732,6 +732,89 @@ async fn form_controls() {
     h.close().await;
 }
 
+/// A native list whose options change after the choice was planned (here in a
+/// focus handler) is resolved again when the choice is applied: the requested
+/// value is selected, or nothing is. Never whichever option moved into the
+/// planned position, and never a "verified" for the wrong option.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn native_select_resolves_values_when_applied() {
+    let h = H::start().await;
+    // The ledger holds the list's change (proving it happened mid-choice)
+    // and then the submitted form.
+    let submitted_country = |h: &H, mode: &str| {
+        let l = h.ledger();
+        assert_eq!(l.len(), 2, "{l:?}");
+        assert_eq!((l[0].action.as_str(), l[0].item.as_str()), ("options", mode), "{l:?}");
+        let v: Value = serde_json::from_str(&l[1].item).unwrap();
+        v["country"].as_str().unwrap().to_string()
+    };
+    // Until the window has had real input, Chrome defers a focus event (here,
+    // the one that changes the list) to the first click, which would let the
+    // change land after the choice instead of during it. One click first
+    // makes the race happen where it matters, every run.
+    h.go("forms").await;
+    h.ok("act", json!({"kind": "click", "target": {"role": "switch", "name": "Dark mode"}})).await;
+    // Re-ordered on focus: France now sits where Spain was planned to be.
+    h.go("forms?options=reorder").await;
+    let o = h.call("act", json!({"kind": "select", "target": {"label": "Country"}, "values": ["Spain"]})).await;
+    assert!(o.ok && o.effect.as_str() == "verified", "{}", show(&o));
+    h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Submit"}})).await;
+    h.ledger_settled(2, Duration::from_secs(3)).await;
+    assert_eq!(submitted_country(&h, "reorder"), "es");
+
+    // Spain removed on focus: refused, and the list keeps its earlier choice.
+    h.fx.reset();
+    h.go("forms?options=drop").await;
+    let o = h.call("act", json!({"kind": "select", "target": {"label": "Country"}, "values": ["Spain"]})).await;
+    assert!(!o.ok, "{}", show(&o));
+    assert_eq!(code(&o), "stale_ref", "{}", show(&o));
+    assert_ne!(o.effect.as_str(), "verified", "{}", show(&o));
+    h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Submit"}})).await;
+    h.ledger_settled(2, Duration::from_secs(3)).await;
+    assert_eq!(submitted_country(&h, "drop"), "pt");
+    h.close().await;
+}
+
+/// A ref whose element left the page stays absent on every later check, so a
+/// `hidden` wait with a stable period completes; a ref whose element changed
+/// meaning stays undecidable and never satisfies a condition.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn removed_refs_stay_absent_across_checks() {
+    let h = H::start().await;
+    h.go("overlay?banner=now").await;
+    let (_, nodes) = h.full(json!({"view": "semantic"})).await;
+    let dialog = nodes.iter().find(|r| r["role"] == "dialog" && r["name"] == "Cookie consent").expect("consent dialog")["ref"]
+        .as_str()
+        .expect("the dialog has a ref")
+        .to_string();
+    // Removes the dialog from the document.
+    h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Accept all"}})).await;
+    let w = h.call("wait", json!({"until": {"kind": "hidden", "target": {"ref": dialog}}, "stableMs": 300})).await;
+    assert!(w.ok, "{}", show(&w));
+    let ev = w.evidence.clone().unwrap_or_default();
+    assert!(ev["met"] == true && ev["stableMs"] == 300, "held for the whole period: {ev}");
+    // Asked again later: still absent.
+    h.ok("wait", json!({"until": {"kind": "hidden", "target": {"ref": dialog}}, "stableMs": 100})).await;
+
+    // Changed meaning (the row was renamed): neither hidden nor visible.
+    h.go("stale").await;
+    let row_b = h.ok("observe", json!({"view": "semantic", "scope": {"role": "listitem", "hasText": "Item B"}})).await;
+    let like_b = row_b["nodes"].as_array().unwrap().iter().find(|r| r["name"] == "Like").expect("Like in row B")["ref"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Rename B"}})).await;
+    for kind in ["hidden", "visible"] {
+        let o = h
+            .c
+            .call(Call::new("wait", json!({"until": {"kind": kind, "target": {"ref": like_b}}})).with_timeout(Duration::from_millis(800)))
+            .await
+            .unwrap();
+        assert!(!o.ok, "{kind} on a changed ref: {}", show(&o));
+    }
+    h.close().await;
+}
+
 /// The conditional three-step task: dismiss a banner if present, choose a size,
 /// add to cart if possible — one request, at most one intended write.
 fn cart_batch() -> Value {

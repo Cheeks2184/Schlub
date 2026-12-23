@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use tokio::time::Instant;
 
 use super::index::PageIndex;
-use super::refs::Lookup;
+use super::refs::{Lookup, Retirement};
 use super::session::Session;
 use super::{BrowserError, Res};
 use crate::cdp::CdpError;
@@ -81,7 +81,8 @@ pub enum RefState {
     /// The node now has another role, name or identity context (re-rendered or
     /// recycled for other data).
     Changed,
-    /// Retired earlier (for one of the reasons above).
+    /// Retired earlier because it changed meaning or was evicted (a ref
+    /// retired because its element left the page reads as `Gone` instead).
     Retired,
     /// Never issued in this session.
     Unknown,
@@ -293,11 +294,16 @@ impl Session {
     pub async fn ref_state(&self, idx: &PageIndex, loader: &str, r: &str, deadline: Instant) -> Res<RefState> {
         let entry = match self.refs.lock().expect("refs poisoned").lookup(r) {
             Lookup::Live(e) => e.clone(),
-            Lookup::Retired => return Ok(RefState::Retired),
+            // A ref retired because its element left the page stays gone, so a
+            // condition on it keeps reading "absent" on every later check
+            // instead of turning undecidable after the first one.
+            Lookup::Retired(Retirement::Gone) => return Ok(RefState::Gone),
+            Lookup::Retired(Retirement::Other) => return Ok(RefState::Retired),
             Lookup::Unknown => return Ok(RefState::Unknown),
         };
         let retire = |state: RefState| {
-            self.refs.lock().expect("refs poisoned").retire(r);
+            let why = if matches!(state, RefState::Gone) { Retirement::Gone } else { Retirement::Other };
+            self.refs.lock().expect("refs poisoned").retire(r, why);
             Ok(state)
         };
         if entry.loader != loader {

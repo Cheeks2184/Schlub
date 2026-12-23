@@ -1152,6 +1152,22 @@ for (const option of sizeOptions()) {
     for (const other of sizeOptions()) other.setAttribute('aria-selected', String(other === option));
   });
 }
+// Test modes (?options=reorder|drop): the first focus of Country re-orders its
+// options (Spain moves to another position) or removes Spain, after Schlub has
+// planned the choice but before it applies it. Proves a native choice is
+// resolved again by value at the moment it is applied, never by position.
+const optionsMode = new URLSearchParams(location.search).get('options');
+const countryEl = document.getElementById('country');
+if (optionsMode) {
+  countryEl.addEventListener('focus', () => {
+    ledger('options', optionsMode);
+    if (optionsMode === 'reorder') {
+      for (const o of Array.from(countryEl.options).reverse()) countryEl.appendChild(o);
+    } else if (optionsMode === 'drop') {
+      countryEl.querySelector('option[value="es"]').remove();
+    }
+  }, {once: true});
+}
 document.getElementById('prefs').addEventListener('submit', (e) => {
   e.preventDefault();
   const picked = sizeOptions().find((o) => o.getAttribute('aria-selected') === 'true');
