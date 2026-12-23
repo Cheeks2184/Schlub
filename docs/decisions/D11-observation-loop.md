@@ -71,6 +71,7 @@ The constraints that shaped the answer:
 - The dispatch guard runs first only in documents created after the session started. In the initial blank page (or if the document-start script ever failed to run) its listeners are added at arming time, after the page's own; a stopped event is then always reported as `stale_ref` with effect `unknown`, never retried.
 - Hover-only CSS effects (`:hover`) cannot be prevented by stopping events; they change no page state that a ledger could see.
 - Keyboard input is guarded by focus identity only; the context check applies to pointer and touch input.
+- Only click, double click and tap can be proved to have reached nothing: every event they send is judged, including boundary events, which go to the elements the pointer leaves and enters and are therefore judged by a hit test at Schlub's point. `pointer` and `drag` judge only the press, so a stopped press is always an unknown effect. Found in the S3 code review: an earlier version did not judge boundary events and retried a click after the page had seen the pointer leave another element (regression: `evasive?mode=leave`).
 - A condition that is true only between two samples can be missed. It is reported as not met or unknown, never as met.
 - CSS selectors do not pierce shadow roots; role, label and text selectors do.
 

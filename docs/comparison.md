@@ -1,6 +1,6 @@
-# Comparison with the closest existing tools (S2)
+# Comparison with the closest existing tools (S2, S3)
 
-This is the S2 inventory the [research page](research.md) asks for. It states only what was measured or read from pinned upstream releases on 2026-12-22. It is not a task-success benchmark; that needs the S3 fixture suite and the [benchmark protocol](benchmarks.md). Treat each row as true for the named version only.
+This is the S2 inventory the [research page](research.md) asks for, followed by the [S3 task benchmarks](#s3-task-benchmarks). It states only what was measured or read from pinned upstream releases on 2026-12-22. It is not a task-success benchmark; that needs the S3 fixture suite and the [benchmark protocol](benchmarks.md). Treat each row as true for the named version only.
 
 ## Tool-list cost
 
@@ -69,3 +69,21 @@ The measurable advantages at S2 are a smaller fixed per-turn cost than the defau
 - no network use beyond the pages themselves.
 
 The contract adds honest effect states and replay protection. None of this yet shows better task success. That comparison needs the S3 fixtures, run against agent-browser and Playwright MCP with equal browser flags, and stays open under [D12](decisions.md).
+
+## S3 task benchmarks
+
+S3 added the eight-task benchmark the S2 inventory lacked ([harness](../bench/README.md), [protocol](benchmarks.md)). Every run is graded from the fixture's server-side ledger, never from a tool's own success flag. All three tools used the same packaged Chrome 159 with its sandbox on.
+
+**Completed: controller layer at `032b8d2`** ([summary](../evidence/s3/bench/controller/032b8d2/summary.md)). Fixed scripts, 8 tasks × 5 seeds per tool, plus 2 diagnostic tasks. No model.
+
+| Tool | Pass | Mean calls | Mean response bytes | Wall p50 / p95 (ms) | Mean CPU (ms) | Mean peak (MiB) | Fixed context |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Schlub 0.2.0 | 40/40 | 2.9 | 1,717 | 661 / 1,418 | 710 | 193 | tools/list 14,776 B + instructions 481 B |
+| @playwright/mcp 0.0.88 | 40/40 | 3.7 | 3,662 | 1,537 / 2,063 | 1,005 | 246 | tools/list 21,867 B |
+| agent-browser 0.45.1 | 40/40 | 4.0 | 2,221 | 703 / 855 | 1,110 | 246 | core skill 20,439 B |
+
+All 30 diagnostic runs passed too. Unfavorable to Schlub: agent-browser returned fewer response bytes on 5 of the 8 tasks (its terse CLI output) and has the lower wall p95; Playwright's form fill took one call fewer on T3. The scripts are hand-written, so these numbers measure a competent script's cost, not planning ([asymmetries](../bench/README.md#known-asymmetries)).
+
+**Partial: model-driven pilot at `032b8d2`** ([summary](../evidence/s3/bench/agent/032b8d2/summary.md)). 35 of 72 runs (T1–T4 only) with Claude Haiku 5.5 choosing its own calls. Schlub passed 8/11, Playwright MCP 11/12 and agent-browser 12/12, with no false success from any tool. Schlub failed all three T1 runs: its semantic view did not show the scroll container holding the list, so the model concluded the row did not exist. It also needed 9.7 model requests on T3 against Playwright's 3.7. Both causes were fixed after this run (scroll containers and panel search, field values in `textEquals`, message text; see [S3 evidence](../evidence/s3/README.md#benchmarks)). The pilot was stopped there and has not been rerun on the fixed build.
+
+**Pending** (deferred to an overnight run, `bench/jobs.sh`): the controller and model-driven jobs on the final S3 commit. Until they run, the table above describes `032b8d2`, not the reviewed build, and no task-success advantage over either tool is shown. D12 stays open.

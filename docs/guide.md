@@ -276,6 +276,10 @@ The gate scripts create a loopback-only network namespace and capture its packet
 
 The browser-tool comparison is separate and needs Node.js and the other tools installed ([bench](../bench/README.md)).
 
+### Comparative benchmarks
+
+Benchmarks against Playwright MCP and agent-browser are separate from the gates and never block a commit. `bench/jobs.sh` runs them as independent, stoppable and resumable jobs (`selfcheck`, `controller`, `agent`), builds into `target/bench-build/` so it cannot disturb a gate or test run, and publishes redacted results per commit under `evidence/s3/bench/`. The model-driven `agent` job needs a logged-in `claude` CLI and spends model usage. See [bench/README.md](../bench/README.md#running-the-benchmarks-as-jobs).
+
 ### The compatibility lab
 
 `scripts/compat-lab.sh` installs pinned builds under `/opt/schlub-lab` (as root, with each build's setuid `chrome-sandbox` helper) and runs doctor and the S1 task on each. `--phase run` reruns it against the installed builds. Remove the lab with `sudo rm -rf /opt/schlub-lab`. See [compatibility](compatibility.md#automated-testing).

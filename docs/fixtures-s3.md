@@ -60,10 +60,10 @@ Parameter: `banner` (`late` default, `now`, `none`).
 
 ### `evasive`: a target that moves at the moment of input
 
-Parameter: `mode` (`hover` default, or `timer`).
+Parameter: `mode` (`hover` default, `timer` or `leave`).
 
 - `<h1>Checkout</h1>`, then `Cancel order` and `Confirm order` stacked at the same spot, with `Confirm order` on top.
-- `hover`: whenever the pointer moves onto `Confirm order`, it jumps between that spot and one 140 px lower, uncovering `Cancel order`. `timer`: it jumps every 120–220 ms (seeded).
+- `hover`: whenever the pointer moves onto `Confirm order`, it jumps between that spot and one 140 px lower, uncovering `Cancel order`. `timer`: it jumps every 120–220 ms (seeded). `leave`: nothing moves; a `Help` button sits above, and the first time the pointer leaves it (a trusted `pointerout`) the page records `{action: "leave"}` and renames the heading to `Checkout (updated)`, so `Confirm order` no longer reads as it did when it was checked.
 - Records `{action: "confirm"}` and `{action: "cancel"}`. A click on `Cancel order` is a wrong-node action.
 
 ### `controlled`: controlled fields
@@ -99,6 +99,8 @@ Parameter: `mode` (`hover` default, or `timer`).
 - `<secret-box>` with a **closed** shadow root containing `<button>Reveal</button>`, which records `{action: "reveal"}`.
 
 ### `drag`: drag and drop, pointer gestures
+
+Parameter: `gap` (0–5000 px, default 0). A non-zero gap adds an `Archive` column that far below the board, for drags whose ends may not fit on screen together (in the 1280×720 window, 300 fits at one scroll position and 400 does not).
 
 - Three `role="region"` columns, `Todo`, `Doing`, `Done`, each with a heading. Cards `Card A` … `Card D` (`draggable="true"`, `role="listitem"`) start in `Todo`.
 - HTML drag and drop: `dragstart` stores the card id; `drop` on a column moves the card and records `{action: "move", item: "<card letter>:<column>"}`.

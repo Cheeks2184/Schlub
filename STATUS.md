@@ -1,15 +1,15 @@
 # Development state
 
-**S2 gate passes, pending review (2026-12-22).** One versioned contract now runs through a CLI, a JSON-RPC stdio server, an MCP server and an async Rust client, with browser compatibility management and `schlub doctor` ([evidence](evidence/s2/README.md)). The work is on branch `t3/schlub-s2-contracts` and has not been merged. **S3 has not started** and waits for review of S2.
+**S3 gate passes, pending review (2026-12-22).** The action and observation loop is implemented on branch `t3/schlub-s3-loop`: one page index per read, exact deltas against cached revisions, refs that keep their identity through re-renders, actionability with an in-page dispatch guard, scrolling into panels, conditions, bounded batches, typed extraction and event replay ([evidence](evidence/s3/README.md)). The S1 and S2 gates still pass on the S3 build. **Implementation readiness and comparative benchmarks are reported separately:** the correctness gates above decide readiness; the benchmark jobs against Playwright MCP and agent-browser on the final commit are **pending** (deferred to an overnight run, `bench/jobs.sh`). S4 waits for review of S3.
 
-S1 was approved by the maintainer on 2026-12-22 and merged in PR #2. The D1 direct-adapter decision and the documented S1 deviations were accepted, and the S1 limitations below remain on record.
+S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was approved and merged in PR #2.
 
 | Stage | State | Evidence |
 | --- | --- | --- |
 | S1 Local browser | **Passed and approved** at `1a67186`, merged in PR #2 | [Gate report](evidence/s1/README.md), [D1](docs/decisions/D1-backend.md) |
-| S2 Contracts and clients | **Gate passes** at `983f377`; awaiting review | [Gate report](evidence/s2/README.md), [D10](docs/decisions/D10-contract-and-adapters.md), [compatibility](docs/compatibility.md) |
-| S3 Reliable actions and observation | Not started; needs S2 review | — |
-| S4 Browser surfaces and files | Pending | — |
+| S2 Contracts and clients | **Passed and approved** at `983f377`, merged in PR #4 | [Gate report](evidence/s2/README.md), [D10](docs/decisions/D10-contract-and-adapters.md), [compatibility](docs/compatibility.md) |
+| S3 Reliable actions and observation | **Gate passes** at `018a0a1`; awaiting review. Benchmarks on that commit pending | [Gate report](evidence/s3/README.md), [D11](docs/decisions/D11-observation-loop.md), [comparison](docs/comparison.md#s3-task-benchmarks) |
+| S4 Browser surfaces and files | Pending; needs S3 review | — |
 | S5 Service and identities | Pending | — |
 | S6 Visual capture | Pending | — |
 | S7 Visual analysis | Pending | — |
@@ -19,7 +19,73 @@ S1 was approved by the maintainer on 2026-12-22 and merged in PR #2. The D1 dire
 | S11 Paired phone | Pending | — |
 | S12 Stable release | Pending | — |
 
-No release exists or is authorized. **Release prerequisite:** independent security review of the S2 sandbox-evidence check (`src/engine/sandbox.rs`, see [security](docs/security.md#s2-implementation)).
+No release exists or is authorized. **Release prerequisite:** independent security review of the S2 sandbox-evidence check (`src/engine/sandbox.rs`, see [security](docs/security.md#s2-implementation)), tracked in issue #3.
+
+## S3 record
+
+**Tested revision.** Code at commit `018a0a1` on branch `t3/schlub-s3-loop` (the following commit adds only evidence and documentation). Same host and browser as S1 and S2: Ubuntu 24.04.5, kernel 7.0.0-44, x86-64, packaged Google Chrome 159.0.8154.112. Rust 1.95.0.
+
+**Work completed.**
+
+- **Observation.** One accessibility read per call builds a page index (`src/browser/index.rs`). Semantic, structure and text views, scopes, depth and cursors; 16 filtered revisions cached per session for exact deltas (`at` positions, moves by longest increasing subsequence). Scroll containers that hide content are records with their directions; status, alert and tooltip records carry their text; addresses mark withheld query strings (`?…`). ([interface](docs/interface.md), [D11](docs/decisions/D11-observation-loop.md))
+- **Refs.** Fingerprinted with role, name and the item or section they sit in, so a recycled row or a renamed section retires the ref (`stale_ref`) instead of redirecting it.
+- **Actions.** Click, double click, hover, tap, focus, fill, clear, type, key chords, check, select, pointer sequences, scroll (by distance, or to an element through the page and then each panel) and drag (HTML drag and drop or pointer). Each runs an actionability loop and, for pointer and touch input, an in-page dispatch guard installed at document creation in Schlub's isolated world. Effects are reported as none, dispatched, verified or unknown; an automatic retry happens only when the guard proves no input reached the page ([actionability](docs/actionability.md)).
+- **Conditions and workflows.** Three-valued predicates (`visible`, `enabled`, `checked`, `textEquals`, `count`, `urlMatches`, `documentReady`, `dialog`, `changedSince`, `all`/`any`), `wait`, `expect` on actions, and `batch` with up to 16 steps and `when` guards.
+- **Extraction and events.** Typed row extraction with frozen cursors and ref provenance; a bounded event ring (1,024) with gap reporting.
+- **Deliverables.** [Agent guide](docs/agent-guide.md) with real requests and results, [S3 fixture pack](docs/fixtures-s3.md) (`fixture/src/s3.rs`), [actionability matrix](docs/actionability.md), the gate runner (`scripts/s3-gate.sh`), and the benchmark harness and jobs (`bench/`).
+
+**Reproduce.**
+
+```sh
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked                   # 177 tests; needs a supported Chrome
+scripts/s3-gate.sh                                # passwordless sudo for unshare
+OUT=evidence/s3/s1-regression scripts/s1-gate.sh  # the S1 gate on this build
+OUT=evidence/s3/s2-regression scripts/s2-gate.sh  # the S2 gate on this build
+bench/jobs.sh                                     # benchmarks (separate; see bench/README.md)
+```
+
+**Results (implementation readiness).**
+
+- **S3 gate: pass** on all eight criteria, offline. 16 workflows × 10 seeds; 100-seed mutation run with 0 wrong-node actions (89 `ok`, each one correct write; 11 `stale_ref`, no write); 160/160 deltas exact (130/130 also against a fresh read); 14/14 stale bases and scopes explicit; conditional cart task in one request on 10/10 seeds; observation bytes and estimated tokens per workflow; `tests/s3_loop.rs` 21/21; workspace 177/177 ([report](evidence/s3/README.md)).
+- **S1 gate on the S3 build: pass.** 30/30 runs, 14/14 negative cases, 0 denied-origin arrivals, nothing left behind. Wall p50 / p95 940 / 1,046 ms against 841 / 904 ms at S1: a deliberate settle of up to 100 ms of page quiet after each action that sends input (`fill` 10 → 121 ms). Peak tree memory 392 MiB (409 at S1). Flagged for review ([details](evidence/s3/README.md#regression-gates-on-the-s3-build)).
+- **S2 gate on the S3 build: pass**, all 9 criteria, including both independent MCP SDKs 3/3.
+- **Formatting and lints** clean (`cargo fmt --check`, `clippy -D warnings`).
+- **Context cost.** Ten MCP tools, 14,779 bytes (about 3,700 tokens), plus 481 bytes of server instructions.
+
+**Benchmarks (separate from readiness).**
+
+- **Completed, at `032b8d2`:** the controller benchmark, 120/120 measured runs and 30/30 diagnostics. Schlub averaged 2.9 calls and 1,717 response bytes per task, against 3.7 and 3,662 for Playwright MCP and 4.0 and 2,221 for agent-browser, with the lowest CPU and memory. agent-browser returned fewer bytes on 5 of 8 tasks ([comparison](docs/comparison.md#s3-task-benchmarks)).
+- **Partial, at `032b8d2`:** the model-driven pilot, 35 of 72 runs. Schlub 8/11, Playwright MCP 11/12, agent-browser 12/12, no false successes. Schlub's T1 failures and slow T3 led to fixes in `d0b5549` (scroll containers, panel search, field values, message text).
+- **Pending, on `018a0a1`:** `bench/jobs.sh controller agent`. The agent job needs a logged-in `claude` CLI and spends model usage. Until it runs, no task-success comparison exists for the reviewed build.
+
+**Deviations from the plan, with reasons.**
+
+- **Frames are not reached.** Observation and locators cover the top document and open shadow roots. Frames, popups and dialogs beyond detection move to S4, which owns browser surfaces.
+- **No touch gestures beyond tap.** `pointer` covers multi-step mouse gestures; multi-touch is not implemented.
+- **Dialogs are detected, not handled.** An open dialog fails actions with `dialog_pending`; handling is S4 work.
+
+**Defects found and fixed during S3.**
+
+- A ticking clock beside a button changed its ref identity and failed one `long_polling` seed in the first official gate run. Identity now uses the item or section only.
+- The guard's listeners were added after the page's own, so a correct refusal was reported as an unknown effect. They are now installed at document creation.
+- The model-driven pilot found that the semantic view hid scroll containers (the model concluded a row did not exist), `textEquals` compared a field's element text rather than its value, and an unnamed status hid its message. All fixed with regression tests.
+- An S2 regression check expected exactly eight MCP tools; S3 adds two. The expected list was updated; the criterion is unchanged.
+- Found by code review of the branch and fixed with regression tests where feasible: a click was retried after the page had seen pointer boundary events; `pointer` and `drag` could be retried although their moves were not judged; a failed guard read-back was silently treated as success and could leave a guard armed; drag measured its destination before scrolling to the source and could drop at a stale point, skipped cleanup on some errors and sent a release when nothing was pressed; a navigation to a new tab or download left the page waiting for a load that never came; a CSS match cap was never detected; `return: delta` with an open dialog stalled; scroll-to an element already in view reported a dispatch.
+
+**Remaining risks and limitations.**
+
+- **Large pages.** Every observation and actionability pass reads the full accessibility tree. Pages near the 16 MiB frame limit fail to observe.
+- **Guard limits.** CSS `:hover` changes cannot be stopped. Keyboard input is guarded by focus identity only. In the first blank page the guard's listeners run after the page's, so blocks there are never retried.
+- **Drag needs both ends on screen together.** Otherwise it is refused (`not_actionable`).
+- **Benchmarks unproven for the reviewed build.** See above. The pilot is not powered for success differences in any case.
+- **Shared host.** Other workloads ran during the gates; timing differences under about 10% are noise.
+- **Not merged or reviewed.** No maintainer review of S3 yet. No release exists or is authorized.
+
+**Open decisions.** D11's S3 part is decided and awaits review. D12 has controller evidence but no powered task-success comparison. D10 records the larger tool list (10 tools, 14,779 bytes).
+
+**Next smallest unblocked task (after S3 review).** Run the pending benchmark jobs on the reviewed commit. Then start S4 with the target-lifecycle fixture: tabs and popups opened by a click, with the same strict ref and guard rules extended to frames.
 
 ## S2 record
 
@@ -90,7 +156,9 @@ scripts/compat-lab.sh                             # installs builds under /opt/s
 
 **Open decisions.** D10's S2 part is decided and awaits review. D12 has comparison evidence but no task-success comparison yet; that needs S3 fixtures. D13 gained the per-build manifest.
 
-**Next smallest unblocked task (after S2 review).** Start S3 with the frame-aware observation fixture. Extend locators past the top document behind the same strictness rules, and add the S3 fixture suite. Run that suite against agent-browser and Playwright MCP with equal browser flags, to give D12 a task-success comparison.
+**Approval.** The maintainer approved S2 on 2026-12-22. PR #4 merged it.
+
+**Next smallest unblocked task (at S2 close; done in S3).** Start S3 with the frame-aware observation fixture. Extend locators past the top document behind the same strictness rules, and add the S3 fixture suite. Run that suite against agent-browser and Playwright MCP with equal browser flags, to give D12 a task-success comparison.
 
 ## S1 record
 

@@ -67,3 +67,7 @@ Pin dataset revisions, site images, grader code, locale and resets. Check data, 
 | Soak | Two hours before service preview and 24 hours before stable release. No orphan trees or unexplained monotonic growth. Review >10% growth in equal-load post-warmup memory windows. |
 
 Freeze revised thresholds with rationale before collecting new evidence. Track a report per run with manifest, one row per attempt, safe aggregate traces, grading reasons, analysis version and a reproduction command. Publish negative results and the raw sample counts. Never publish task secrets or raw browsing histories.
+
+## S3 implementation
+
+The controller and agent layers exist for the S3 tasks in `bench/` ([harness](../bench/README.md)). Each runs as an independent job through `bench/jobs.sh`, apart from the correctness gates: a job can be stopped after any run and resumed, builds its own binaries in `target/bench-build/`, and publishes a redacted result per commit under `evidence/s3/bench/<job>/<commit>/`. The S3 gate decides implementation readiness; benchmark results inform D12 and never gate a commit. The controller layer is complete for `032b8d2`; the agent pilot there is partial (35 of 72 runs), and both are pending on the final S3 commit ([comparison](comparison.md#s3-task-benchmarks)). The agent pilot is not powered for the agent-efficiency gate above; its results are reported as inconclusive.
