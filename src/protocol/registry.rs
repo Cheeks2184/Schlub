@@ -116,7 +116,7 @@ pub const OPS: &[OpSpec] = &[
         name: "tab",
         available: false,
         summary: "Tabs, popups and frames.",
-        planned_for: Some("S4"),
+        planned_for: Some("S4b"),
         persistent_only: true,
         mcp: None,
     },
@@ -140,7 +140,7 @@ pub const OPS: &[OpSpec] = &[
         name: "dialog",
         available: false,
         summary: "Native dialog handling.",
-        planned_for: Some("S4"),
+        planned_for: Some("S4b"),
         persistent_only: true,
         mcp: None,
     },
@@ -148,7 +148,7 @@ pub const OPS: &[OpSpec] = &[
         name: "file",
         available: false,
         summary: "Uploads, downloads and PDF.",
-        planned_for: Some("S4"),
+        planned_for: Some("S4c"),
         persistent_only: true,
         mcp: None,
     },
@@ -161,7 +161,18 @@ pub const OPS: &[OpSpec] = &[
         persistent_only: false,
         mcp: None,
     },
-    OpSpec { name: "record", available: false, summary: "Recordings.", planned_for: Some("S7"), persistent_only: true, mcp: None },
+    // D15: frame streams, timelines and video are deferred to an optional
+    // extension and not scheduled for v1 (S7 keeps only bounded before/after
+    // evidence under `inspect`). The name stays reserved so requests for it get
+    // a typed `unsupported` answer, but no stage is promised.
+    OpSpec {
+        name: "record",
+        available: false,
+        summary: "Recordings. Not planned for v1.",
+        planned_for: None,
+        persistent_only: true,
+        mcp: None,
+    },
     OpSpec { name: "artifact", available: false, summary: "Artifact access.", planned_for: Some("S6"), persistent_only: true, mcp: None },
     OpSpec {
         name: "human",
@@ -663,6 +674,29 @@ mod tests {
 
     fn request(op: &str, args: &Value) -> Vec<u8> {
         serde_json::to_vec(&json!({"v": 1, "id": "t", "op": op, "args": args})).unwrap()
+    }
+
+    /// Discovery hints must name a live roadmap stage (D15 retired S10 and S11
+    /// and split S4 into S4a–S4c), and only unavailable operations carry one.
+    /// `record` has none: recordings are deferred beyond v1 (S4a reconciliation).
+    #[test]
+    fn planned_stages_match_the_roadmap() {
+        let roadmap = include_str!("../../docs/roadmap.md");
+        for o in OPS {
+            if let Some(stage) = o.planned_for {
+                assert!(!o.available, "{} is available but still planned for {stage}", o.name);
+                assert!(!matches!(stage, "S4" | "S10" | "S11"), "{} names a split or retired stage {stage}", o.name);
+                let heading = format!(" {stage} ");
+                assert!(
+                    roadmap.lines().any(|l| l.starts_with('#') && (l.contains(&heading) || l.contains(&format!("{stage} ·")))),
+                    "{} is planned for {stage}, which the roadmap has no heading for",
+                    o.name
+                );
+            }
+        }
+        assert_eq!(spec("record").unwrap().planned_for, None);
+        let unsupported = parse_request(&request("record", &json!({}))).unwrap_err();
+        assert_eq!(unsupported.code, ErrorCode::Unsupported, "a reserved name still gets a typed answer");
     }
 
     #[test]

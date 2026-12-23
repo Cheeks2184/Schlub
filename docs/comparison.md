@@ -116,3 +116,15 @@ Only Schlub completed all six T1 and T8 trials. Preserve panel discovery and nes
 The [transcript analysis](../evidence/s3/bench/analysis-a151d8b.md) attributes the repeated T6 cancels to new model clicks. It reports **19 expectation timeouts across 10 Schlub runs, costing 190 seconds**. Seven of 21 successful runs were reported as failures. In all three T8 runs, preparatory scrolling alone satisfied `changedSince`. The server recorded the writes, yet Schlub’s verification evidence was invalid. Graded task success, caller confidence and valid action verification are separate measurements. These diagnoses come from the published analysis. Private transcripts were not re-reviewed here. The later foreground focus change is outside this baseline.
 
 Keep the original tasks unchanged. Add separately scored variants for visible delayed confirmation, silent success, no effect and formatted input. Grade server effect and honest caller report separately. A safe stop can prevent a duplicate without completing the task. The [D14 measurements](../evidence/s3/focus/README.md) isolate attach cost. They do not update these agent results. Follow the [S4a handoff](s4a.md). D12 remains open.
+
+## S4a scripted control and candidate
+
+S4a added a matched post-focus control at `bae7415` (the merged build with D14) and ran the same scripted matrix on the S4a code ([evidence](../evidence/s4a/README.md#scripted-benchmarks)). Scripts only; the model-driven rerun is prepared but not authorized.
+
+| Schlub build | Pass | Mean calls | Mean response bytes | Wall p50 / p95 (ms) | Mean CPU (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `a151d8b` official pre-focus baseline | 40/40 | 2.9 | 1,713 | 674 / 1,236 | 730 |
+| `bae7415` matched post-focus control | 40/40 | 2.9 | 1,713 | 663 / 1,269 | 769 |
+| S4a | 40/40 | 2.9 | 1,715 | 656 / 1,222 | 723 |
+
+Playwright MCP and agent-browser are unchanged (40/40; 3.7 and 4.0 calls). The visible-result variants T6-, T7- and T8-visible pass 15/15 for every tool. Scripted cost was not the target: the fixed scripts already make the cheapest correct calls. S4a changes what an agent sees when something goes wrong (unmet expectations with observed values, early stops, field values, large-page refusals with parts to read), which only a model-driven run can price. Until then, no agent saving is claimed.

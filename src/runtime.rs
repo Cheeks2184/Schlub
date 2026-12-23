@@ -28,6 +28,48 @@ pub struct RunConfig {
     /// Run every capability check even for builds the manifest vouches for
     /// (`doctor`). Otherwise checks run only for unverified builds.
     pub always_check: bool,
+    /// Measurement switches chosen by the operator (`--experiment`). All off
+    /// by default; never settable through a request.
+    pub experiments: Experiments,
+}
+
+/// S4a measured experiments (docs/s4a.md#experiments). Each changes default
+/// behaviour only when the operator starts Schlub with `--experiment NAME`, so
+/// a benchmark can compare it with the default on identical tasks. Requests,
+/// tool lists and instructions are the same either way; `session info` reports
+/// which are on so results are never mistaken for the default.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Experiments {
+    /// #9: an action that can write and names no `return` answers with a delta
+    /// of the newest view instead of a summary.
+    pub write_delta: bool,
+    /// #6: actions report same-origin requests the page started after the input
+    /// (method, coarse route class and type only) as `evidence.network`.
+    pub network_hints: bool,
+    /// Scale: a `scope` or `within` that can be counted over the whole document
+    /// is read on its own (its subtree) even when the whole page would fit.
+    pub scoped_reads: bool,
+}
+
+impl Experiments {
+    pub const NAMES: &'static [&'static str] = &["write-delta", "network-hints", "scoped-reads"];
+
+    /// Turn one on by name. Unknown names are refused, never ignored.
+    pub fn enable(&mut self, name: &str) -> Result<(), String> {
+        match name {
+            "write-delta" => self.write_delta = true,
+            "network-hints" => self.network_hints = true,
+            "scoped-reads" => self.scoped_reads = true,
+            other => return Err(format!("unknown experiment {other:?} (known: {})", Self::NAMES.join(", "))),
+        }
+        Ok(())
+    }
+
+    /// The names of those that are on.
+    pub fn enabled(&self) -> Vec<&'static str> {
+        let on = [self.write_delta, self.network_hints, self.scoped_reads];
+        Self::NAMES.iter().zip(on).filter(|(_, b)| *b).map(|(n, _)| *n).collect()
+    }
 }
 
 /// An open session.
@@ -92,7 +134,7 @@ pub async fn open(cfg: &RunConfig, deadline: Instant, cancel: &mut watch::Receiv
     };
     let events = engine.take_events().expect("fresh engine has its event stream");
     let attach_deadline = deadline.min(Instant::now() + crate::limits::LAUNCH_BUDGET);
-    let page = match Session::attach(engine.conn.clone(), events, cfg.policy.clone(), attach_deadline).await {
+    let page = match Session::attach(engine.conn.clone(), events, cfg.policy.clone(), cfg.experiments, attach_deadline).await {
         Ok(s) => s,
         Err(e) => {
             let mut body = e.phase("launch").into_body();

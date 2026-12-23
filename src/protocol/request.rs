@@ -231,6 +231,8 @@ pub struct ActArgs {
     pub target: Option<Selector>,
     pub expect: Option<Predicate>,
     pub return_mode: ActReturn,
+    /// The caller named `return` (so no experiment may change it).
+    pub return_given: bool,
     /// Base revision for `return: delta`; default the newest revision of the page.
     pub since: Option<u64>,
 }
@@ -326,6 +328,13 @@ pub enum Action {
 }
 
 impl Action {
+    /// Whether the action can change what the page or its server holds (input
+    /// a page reacts to), as opposed to only moving the pointer, focus or
+    /// viewport. Used by the `write-delta` experiment.
+    pub fn can_write(&self) -> bool {
+        !matches!(self, Action::Hover | Action::Focus | Action::Scroll { .. })
+    }
+
     pub fn kind_name(&self) -> &'static str {
         match self {
             Action::Click { .. } => "click",
@@ -1157,6 +1166,7 @@ fn parse_modifiers(m: Option<Vec<String>>) -> Result<Modifiers, RequestError> {
 }
 
 fn parse_act(w: WireAct) -> Result<ActArgs, RequestError> {
+    let return_given = w.return_mode.is_some();
     let return_mode = match w.return_mode.as_deref() {
         None | Some("summary") => ActReturn::Summary,
         Some("none") => ActReturn::None,
@@ -1281,7 +1291,7 @@ fn parse_act(w: WireAct) -> Result<ActArgs, RequestError> {
         return Err(RequestError::invalid("An action needs a `target`."));
     }
     let expect = w.expect.map(parse_predicate).transpose()?;
-    Ok(ActArgs { action, target, expect, return_mode, since })
+    Ok(ActArgs { action, target, expect, return_mode, return_given, since })
 }
 
 /// Parse a selector. `allow_within` is false for the inside of a `within`.

@@ -2,6 +2,16 @@
   "effect": "none",
   "error": {
     "code": "deadline",
+    "detail": {
+      "last": "false",
+      "observed": [
+        {
+          "condition": "visible",
+          "found": 0,
+          "target": "heading named \"Never\""
+        }
+      ]
+    },
     "message": "The condition did not become true before the deadline.",
     "next": "check_state",
     "phase": "wait",

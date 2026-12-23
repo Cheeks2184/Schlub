@@ -1,0 +1,7 @@
+{"controllerPeakRssKiB":32868,"experiments":[],"reps":10,"rows":500,"scoped":{"answerBytes":491,"p50Ms":76.5,"p95Ms":88.2},"whole":null}
+{"controllerPeakRssKiB":60336,"experiments":[],"reps":10,"rows":1000,"scoped":{"answerBytes":492,"p50Ms":148.7,"p95Ms":171.9},"whole":null}
+{"controllerPeakRssKiB":115200,"experiments":[],"reps":10,"rows":2000,"scoped":{"answerBytes":492,"p50Ms":296.8,"p95Ms":332.6},"whole":null}
+{"controllerPeakRssKiB":224872,"experiments":[],"reps":10,"rows":4000,"scoped":{"answerBytes":492,"p50Ms":572.3,"p95Ms":653.0},"whole":null}
+{"controllerPeakRssKiB":22176,"experiments":[],"reps":10,"rows":8000,"scoped":{"answerBytes":491,"p50Ms":64.9,"p95Ms":1034.7},"whole":null}
+{"controllerPeakRssKiB":22164,"experiments":[],"reps":10,"rows":16000,"scoped":{"answerBytes":492,"p50Ms":127.6,"p95Ms":1999.6},"whole":null}
+{"controllerPeakRssKiB":22164,"experiments":[],"reps":10,"rows":32000,"scoped":{"answerBytes":493,"p50Ms":236.9,"p95Ms":4437.0},"whole":null}

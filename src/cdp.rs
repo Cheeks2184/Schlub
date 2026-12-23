@@ -10,6 +10,12 @@
 //!   parsing, routes replies to their pending call by ID and forwards events to a
 //!   bounded queue. A full event queue closes the connection (the session is then
 //!   invalid) instead of silently dropping an event.
+//! * An oversized **reply** (Chromium writes `{"id":N,` first) fails only its own
+//!   call with [`CdpError::TooLarge`]: the reader stops buffering, discards the
+//!   rest of that frame up to its NUL and carries on, so a page whose
+//!   accessibility tree is too big to read whole no longer ends the session
+//!   (S4a scale). An oversized frame without a readable reply ID (an event, or
+//!   garbage) still closes the connection: dropping an event silently is unsafe.
 //! * **One writer** drains a bounded outbound queue; callers wait for space.
 //! * Calls are registered in the pending table **before** the frame is queued, and
 //!   removed on deadline. Late replies for removed IDs are discarded.
@@ -60,6 +66,9 @@ pub enum CdpError {
     Closed(CloseReason),
     /// Too many outstanding calls.
     Busy,
+    /// The reply exceeded [`MAX_CDP_MESSAGE`] and was discarded unread. The
+    /// command ran; only its answer is missing. The connection stays usable.
+    TooLarge,
     /// The browser does not implement this method (JSON-RPC "method not found").
     /// Carries our own method name, never engine text, so it is safe to report:
     /// it means the engine lacks a capability Schlub needs.
@@ -294,6 +303,8 @@ async fn read_loop<R: AsyncRead + Unpin>(mut reader: R, shared: Arc<Shared>, eve
     // Index up to which `buf` is known to contain no NUL, so large partial frames are
     // not rescanned on every read.
     let mut scanned = 0usize;
+    // Skipping the rest of an oversized reply whose call has already failed.
+    let mut discarding = false;
     loop {
         let n = tokio::select! {
             r = reader.read(&mut chunk) => match r {
@@ -303,17 +314,27 @@ async fn read_loop<R: AsyncRead + Unpin>(mut reader: R, shared: Arc<Shared>, eve
             },
             _ = wait_closed(&mut closed_rx) => return,
         };
-        buf.extend_from_slice(&chunk[..n]);
+        let mut data = &chunk[..n];
+        if discarding {
+            match data.iter().position(|&b| b == 0) {
+                None => continue,
+                Some(p) => {
+                    discarding = false;
+                    data = &data[p + 1..];
+                }
+            }
+        }
+        buf.extend_from_slice(data);
         // NUL never occurs inside UTF-8 text, so splitting on it is safe even when a
         // multi-byte character straddles two reads.
         let mut start = 0usize;
         while let Some(off) = buf[scanned.max(start)..].iter().position(|&b| b == 0) {
             let end = scanned.max(start) + off;
             if end - start > MAX_CDP_MESSAGE {
-                shared.close(CloseReason::MessageTooLarge);
-                return;
-            }
-            if let Err(reason) = dispatch(&buf[start..end], &shared, &events) {
+                if !refuse_oversized(&buf[start..end], &shared) {
+                    return;
+                }
+            } else if let Err(reason) = dispatch(&buf[start..end], &shared, &events) {
                 shared.close(reason);
                 return;
             }
@@ -323,10 +344,42 @@ async fn read_loop<R: AsyncRead + Unpin>(mut reader: R, shared: Arc<Shared>, eve
         buf.drain(..start);
         scanned = buf.len();
         if buf.len() > MAX_CDP_MESSAGE {
-            shared.close(CloseReason::MessageTooLarge);
-            return;
+            // The frame in progress is already too long: fail its call now and
+            // skip the remainder as it arrives, without holding it in memory.
+            if !refuse_oversized(&buf, &shared) {
+                return;
+            }
+            buf.clear();
+            scanned = 0;
+            discarding = true;
         }
     }
+}
+
+/// Handle a frame (or the start of one) longer than [`MAX_CDP_MESSAGE`]. A
+/// reply's call fails with [`CdpError::TooLarge`] and reading continues
+/// (returns true). Anything else closes the connection (returns false).
+fn refuse_oversized(frame: &[u8], shared: &Shared) -> bool {
+    let Some(id) = reply_id(frame) else {
+        shared.close(CloseReason::MessageTooLarge);
+        return false;
+    };
+    if let Some(tx) = shared.pending.lock().expect("pending poisoned").remove(&id) {
+        let _ = tx.send(Err(CdpError::TooLarge));
+    }
+    true
+}
+
+/// The ID of a reply from its first bytes, which Chromium always writes as
+/// `{"id":<digits>,`. Only this exact prefix counts: an event (`{"method":…`)
+/// or anything unexpected yields None.
+fn reply_id(frame: &[u8]) -> Option<u64> {
+    let rest = frame.strip_prefix(b"{\"id\":")?;
+    let digits = rest.iter().take_while(|b| b.is_ascii_digit()).count();
+    if digits == 0 || digits > 19 || rest.get(digits) != Some(&b',') {
+        return None;
+    }
+    std::str::from_utf8(&rest[..digits]).ok()?.parse().ok()
 }
 
 fn dispatch(frame: &[u8], shared: &Shared, events: &mpsc::Sender<Event>) -> Result<(), CloseReason> {
@@ -498,6 +551,38 @@ mod tests {
         });
         assert_eq!(c.closed().await, CloseReason::MessageTooLarge);
         drop(writer);
+    }
+
+    /// S4a scale: a reply too large to accept fails only its own call; the
+    /// connection keeps working, and memory stays bounded while the rest of
+    /// the frame is skipped.
+    #[tokio::test]
+    async fn oversized_reply_fails_only_its_call() {
+        let (c, _ev, mut fake) = pair();
+        let c2 = c.clone();
+        let big_call = tokio::spawn(async move { c2.call("Big", json!({}), None, soon()).await });
+        let first = fake.next_command().await;
+        let id = first["id"].as_u64().unwrap();
+        let mut frame = format!("{{\"id\":{id},\"result\":{{\"pad\":\"").into_bytes();
+        frame.extend(std::iter::repeat_n(b'x', MAX_CDP_MESSAGE + 4096));
+        frame.extend_from_slice(b"\"}}\0");
+        fake.send_raw(&frame).await;
+        assert_eq!(big_call.await.unwrap(), Err(CdpError::TooLarge));
+        assert_eq!(c.close_reason(), None, "the connection stays open");
+        let c3 = c.clone();
+        let next = tokio::spawn(async move { c3.call("Small", json!({}), None, soon()).await });
+        let req = fake.next_command().await;
+        fake.send_raw(format!("{{\"id\":{},\"result\":{{\"ok\":true}}}}\0", req["id"]).as_bytes()).await;
+        assert_eq!(next.await.unwrap(), Ok(json!({"ok": true})));
+    }
+
+    #[test]
+    fn only_a_reply_prefix_yields_an_id() {
+        assert_eq!(reply_id(b"{\"id\":42,\"result\":{}}"), Some(42));
+        assert_eq!(reply_id(b"{\"method\":\"E\",\"id\":1}"), None);
+        assert_eq!(reply_id(b"{\"id\":,"), None);
+        assert_eq!(reply_id(b"{\"id\":12"), None, "a prefix cut before the comma is not trusted");
+        assert_eq!(reply_id(b"   "), None);
     }
 
     #[tokio::test]

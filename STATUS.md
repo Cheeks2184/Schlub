@@ -1,10 +1,10 @@
 # Development state
 
-**S1–S3 and the S3 follow-up are approved and merged. S4 has not started.** PR #6 merged at `0ec726e` after final S3 approval on 2026-12-23. It preserved the official [pre-focus benchmark](evidence/s3/bench/analysis-a151d8b.md) at `a151d8b` and fixed [foreground focus](docs/decisions/D14-foreground-focus.md). Current use remains limited to controlled sites, synthetic data and a disposable single page. See the [agent guide](docs/agent-guide.md).
+**S1–S3 and the S3 follow-up are approved and merged. S4a (recovery and scale) is implemented on branch `t3/schlub-s4a-recovery` and awaits review; it is not merged.** PR #6 merged at `0ec726e` after final S3 approval on 2026-12-23. It preserved the official [pre-focus benchmark](evidence/s3/bench/analysis-a151d8b.md) at `a151d8b` and fixed [foreground focus](docs/decisions/D14-foreground-focus.md). Current use remains limited to controlled sites, synthetic data and a disposable single page. See the [agent guide](docs/agent-guide.md).
 
-**Roadmap approved.** [D15](docs/decisions/D15-product-scope.md) sets the v1 boundary. [D16](docs/decisions/D16-authenticated-browsing.md) makes authenticated research a conditional objective. Both private sign-in and delegated access stay disabled until separately qualified. S10 and S11 are retired. No implementation or release is authorized by this record.
+**Roadmap approved.** [D15](docs/decisions/D15-product-scope.md) sets the v1 boundary. [D16](docs/decisions/D16-authenticated-browsing.md) makes authenticated research a conditional objective. Both private sign-in and delegated access stay disabled until separately qualified. S10 and S11 are retired. No release is authorized by this record.
 
-**Next assignment when authorized.** Follow [S4a](docs/roadmap.md#s4a--recovery-and-scale) and its [implementation handoff](docs/s4a.md). First reproduce T8 with preparatory scrolling as the only change. Then restore missing reasons and safe values in unmet expectations. The ten recommendations are accepted for work or evaluation as specified there. None is implemented. Preserve D14 and use a focus-enabled control when measuring new changes.
+**Next.** Review of the [S4a record](#s4a-record-2026-12-23) by the maintainer. A matched model-driven benchmark (the `agent` job: the default arm plus the `write-delta` and `scoped-reads` arms, same model and seeds as the baseline) is prepared but needs explicit authorization; until it runs, every model-turn benefit below is unverified. S4b (target lifecycle) has not started and needs its own assignment.
 
 S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was approved and merged in PR #2. S3 was provisionally approved on 2026-12-22 on three conditions: optimize the 100 ms settle, rerun the affected gates and record the measurements, and keep the benchmark tooling and earlier results with the full comparison deferred. All three are met below.
 
@@ -13,7 +13,7 @@ S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was appr
 | S1 Local browser | **Passed and approved** at `1a67186`, merged in PR #2 | [Gate report](evidence/s1/README.md), [D1](docs/decisions/D1-backend.md) |
 | S2 Contracts and clients | **Passed and approved** at `983f377`, merged in PR #4 | [Gate report](evidence/s2/README.md), [D10](docs/decisions/D10-contract-and-adapters.md), [compatibility](docs/compatibility.md) |
 | S3 Reliable actions and observation | **Passed and approved** at `3dc2bb7` (settling change `fe3bdee`), PR #5. Follow-up in PR #6 | [Gate report](evidence/s3/README.md), [D11](docs/decisions/D11-observation-loop.md), [baseline](docs/comparison.md#merged-build-follow-up), [focus results](evidence/s3/focus/README.md) |
-| S4 Complete browser surfaces | Priority approved, not started. Recovery and scale, targets, transfers | — |
+| S4 Complete browser surfaces | **S4a implemented on `t3/schlub-s4a-recovery`, awaiting review.** S4b targets and S4c transfers not started | [S4a progress](docs/s4a.md#progress), [evidence](evidence/s4a/README.md) |
 | S5 Local operation and integration | Priority approved | — |
 | S6 Fast visual evidence | Priority approved | — |
 | S7 Layout and change evidence | Priority approved | — |
@@ -28,6 +28,43 @@ No release exists or is authorized. **Release prerequisite:** independent securi
 ## Historical implementation records
 
 These entries describe each stage at close. Later evidence and the current next task are summarized above. The original approvals and limits remain in force.
+
+## S4a record (2026-12-23)
+
+**Assignment.** After PR #7 (`bae7415`): implement S4a following the [handoff](docs/s4a.md). Fix both verification defects first; improve feedback, uncertainty reporting and recovery without encouraging duplicate writes; reduce model turns through observations, field values, instructions and diagnostics; handle large and partially observed pages; evaluate experiments separately. Keep the S3 baseline, add a matched post-focus control, keep S1–S3 gates, run scripted benchmarks only, defer model-driven runs, stop before S4b.
+
+**Tested revision.** Code at `220249a` on `t3/schlub-s4a-recovery`, from `bae7415`. Later commits add only evidence and documentation. Ubuntu 24.04.5, kernel 7.0.0-44, x86-64, packaged Google Chrome 159.0.8154.112, Rust 1.95.0.
+
+**Work completed** ([per recommendation](docs/s4a.md#progress)).
+
+- **#1 Preparation never verifies.** The expectation is sampled again immediately before input; `changedSince` is rebased to that sample. Reproduced first on `bae7415` (silent T8 page verified in 52 ms); now `outcome_unknown`, with a positive control that still verifies and a no-write control.
+- **#2 Unmet expectations explain themselves.** `detail` carries `delivered`, `last`, `reason`, bounded `observed` values (T3's `(555) 123-4567` with `sameIgnoringFormatting`), the action's read-back and `waitedMs`. Six synthetic protected markers never appear in any answer, error, batch or replay.
+- **#3 Reviewed against D10, no wire change.** No `expectation_unmet` code: proof of arrival does not tell site state, and a prototype broke the S1 stall gate ([D10 review](docs/decisions/D10-contract-and-adapters.md#s4a-review-delivery-and-unmet-expectations)). T6 seeds 1 and 2: same-ID replay never dispatches again, two IDs give two writes, a new process has no receipts.
+- **#4** Undecidable-for-good conditions stop after one sample (`detail.permanent`); ambiguity and loading keep their deadline.
+- **#5, #8** Field `value`, closed-select `options`, `protected: true`; closed-select option refs withheld (T4 no longer waits on them). Cost 0–138 bytes per view on six form pages.
+- **#7** MCP instructions rewritten (689 bytes, test-bounded at 1 KiB); agent guide sections on unmet expectations and large pages; discovery hints match the roadmap (`record` not planned for v1).
+- **#10** Benchmark recovery measures, visible-result variants (`VARIANTS=visible`) and experiment arms (`EXPERIMENTS=`), unit-tested against controls.
+- **Scale.** A browser reply over 16 MiB fails only its call (before: `session_lost` at 10,000 rows). Pages too large to read whole are refused with suggested parts and read in parts; uniqueness is always counted over the whole document.
+- **Experiments, off by default** ([decisions](docs/s4a.md#experiments)): `write-delta` (keep off, recommend adoption if the agent arm confirms), `network-hints` (keep off), `scoped-reads` (keep off). Compact multi-field fill rejected (batch already gives one call).
+- **Independent review.** A read-only review of the large-page commit found eight points; five fixed with regressions that fail without their fix, the rest fixed or documented ([table](docs/s4a.md#independent-review)).
+
+**Checks** (all on `220249a` unless noted).
+
+- `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`: clean.
+- `cargo test --workspace --locked`: all pass. Library 98, main 3, engine 1, S1 17, S2 adapters 9, S2 compatibility 6, S3 loop 25, S4a recovery 8, S4a scale 4 (+1 measurement), S4a experiments 4 (+1 measurement), fixture 26, gate units 3. `cd bench && npm test`: 29 pass.
+- Gates in fresh directories under `evidence/s4a/regression/`, offline namespace: **S3 pass**, all 8 criteria (16 workflows × 10 seeds; 100-seed mutation run with 0 wrong-node actions, 89 `ok` and 11 `stale_ref`, the split varying with timing as before; 160/160 deltas exact; stale 14/14; conditional 10/10; `s3_loop` 25/25; workspace 205). **S1 pass**, 8/8 (30/30 runs, 14/14 negative cases, 1,362 packets with 0 non-fixture, nothing left behind). **S2 pass**, 9/9 (four adapters 10/10 each, 1,864 packets with 0 non-fixture, golden replay, Python and Node MCP SDKs). The same three gates also passed on `9db69b6` before the review fixes.
+- Scripted benchmarks (`bench/jobs.sh`, no model): self-check 175 controls pass; controller 120/120 runs (Schlub, Playwright MCP and agent-browser 40/40 each); visible-result variants 15/15 per tool; `write-delta` arm 40/40. No `agent` job was run.
+
+**Measured improvements** (scripted; [evidence](evidence/s4a/README.md)).
+
+- **Correctness.** T8 with preparatory scrolling no longer verifies (verified in 52 ms on `bae7415`); T3's reformatted phone is reported in the first answer (`(555) 123-4567`, `sameIgnoringFormatting`) instead of being hidden behind a 10 s timeout; undecidable expectations answer after one sample instead of their deadline.
+- **Large pages.** At 8,000–32,000 rows Schlub used to lose the session; it now refuses the whole read in 0.8–3.2 s the first time and under 10 ms after, and reads a named part in 66–235 ms p50 with about 500-byte answers and a flat 22 MB controller peak ([table](docs/s4a.md#experiments)).
+- **Scripted task cost** is unchanged against the matched control (2.9 calls, 1,715 against 1,713 bytes, p50/p95 656/1,222 against 663/1,269 ms): the fixed scripts already used the cheapest correct calls. Instructions grew from 481 to 689 bytes per session.
+- **Experiments.** `write-delta` saves one call and 506 response bytes when a caller would observe after acting, and costs about 800 bytes when it would not. `scoped-reads` reads parts 10–18× faster below the size limit and keeps the controller near 5.5 MB. `network-hints` costs 0.3 ms and 129 bytes. All stay off by default pending the agent run.
+
+**Remaining risks and limits.** Model-turn and token savings are unverified until the matched agent run. On pages too large to read whole, extraction, deltas and unconfined expectations need a scope. Network hints are an experiment with an open privacy review. The 50,000-node cut path is covered by code only. Issue #3 remains a release prerequisite.
+
+**Follow-up needed from the maintainer.** Review the branch. Authorize, if wanted, the matched agent benchmark: `EVIDENCE=evidence/s4a/bench bench/jobs.sh agent`, then the same with `EXPERIMENTS=write-delta` and with `EXPERIMENTS=scoped-reads` (about 45 minutes each, model usage; a second model is needed for a general claim). Its outcome decides whether `write-delta` or `scoped-reads` becomes a default. Merge and S4b need separate assignments.
 
 ## S3 follow-up (2026-12-23)
 

@@ -29,6 +29,12 @@
 // plus tool plus browser). Success is graded only from the fixture's server-side
 // ledger and, for the read task, the final answer.
 //
+// Recovery measures (S4a) come from the same transcript: passed but reported failed
+// (from the final RESULT line), repeated writes (from the ledger), and verification
+// timeouts with their waitedMs (from Schlub's error envelopes in the tool results).
+// Playwright and agent-browser return plain text, so their verification measures are null.
+// See lib/transcript.mjs, lib/measures.mjs and bench/README.md#recovery-measures.
+//
 // Usage: node agent/run.mjs --out DIR [--tools a,b] [--tasks T1,T2] [--seeds N]
 //          [--model claude-haiku-5-5] [--max-turns 40] [--timeout-ms 300000]
 
@@ -41,9 +47,12 @@ import { TASKS, taskById } from "../tasks.mjs";
 import { startFixture } from "../lib/fixture.mjs";
 import { wrap, newRunId, stopSlice, readStats, liveProcessCount, versionOf } from "../lib/cgroup.mjs";
 import { shuffle, deriveSeed } from "../lib/prng.mjs";
-import { summarize } from "../lib/stats.mjs";
 import { repoFacts, sha256File } from "../lib/manifest.mjs";
+import { parseExperiments, experimentArgs } from "../lib/experiments.mjs";
 import { stopper, STOPPED_EXIT } from "../lib/stop.mjs";
+import { measure } from "../lib/transcript.mjs";
+import { summarizeRows, toMarkdown } from "../lib/agent-report.mjs";
+import { expectedWritesOf, recoveryFields } from "../lib/measures.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
@@ -53,6 +62,8 @@ const SETTLE_MS = 250;
 const CFG = {
   schlubBin: process.env.BENCH_SCHLUB ?? join(REPO, "target/release/schlub"),
   fixtureBin: process.env.BENCH_FIXTURE ?? join(REPO, "target/release/schlub-fixture"),
+  // Experiment arms for Schlub only (bench/lib/experiments.mjs); empty is the default arm.
+  schlubExperiments: parseExperiments(process.env.BENCH_SCHLUB_EXPERIMENTS),
   chrome: process.env.BENCH_CHROME ?? "/usr/bin/google-chrome",
   nodeBin: process.execPath,
   claudeBin: process.env.BENCH_CLAUDE ?? "claude",
@@ -74,10 +85,11 @@ const TOOLS = {
   schlub: {
     label: "Schlub (MCP)",
     builtin: "",
-    mcp: (fx) => ({ browser: { command: CFG.schlubBin, args: ["mcp", "--allow-origin", fx.allowed, "--engine", CFG.chrome] } }),
+    mcp: (fx) => ({ browser: { command: CFG.schlubBin, args: ["mcp", "--allow-origin", fx.allowed, "--engine", CFG.chrome, ...experimentArgs(CFG.schlubExperiments)] } }),
     allowed: ["mcp__browser"],
     expectTools: (t) => t.length > 0 && t.every((n) => n.startsWith("mcp__browser__")),
     extraPrompt: () => "",
+    errorCodes: true,
   },
   playwright: {
     label: "Playwright MCP",
@@ -89,6 +101,8 @@ const TOOLS = {
     allowed: ["mcp__browser"],
     expectTools: (t) => t.length > 0 && t.every((n) => n.startsWith("mcp__browser__")),
     extraPrompt: () => "",
+    errorCodes: false,
+    unstructuredReason: "Playwright MCP returns plain text, not Schlub error envelopes",
   },
   "agent-browser": {
     label: "agent-browser (CLI via Bash)",
@@ -96,6 +110,8 @@ const TOOLS = {
     mcp: () => ({}),
     allowed: ["Bash(agent-browser:*)"],
     expectTools: (t) => t.length === 1 && t[0] === "Bash",
+    errorCodes: false,
+    unstructuredReason: "agent-browser returns plain text through Bash, not Schlub error envelopes",
     extraPrompt: () => {
       const core = spawnSync(CFG.agentBrowserBin, ["skills", "get", "core"], { encoding: "utf8", timeout: 30000 });
       if (core.status !== 0) throw new Error(`agent-browser skills get core failed: ${core.stderr}`);
@@ -103,6 +119,9 @@ const TOOLS = {
     },
   },
 };
+
+/** Display labels by tool ID, for the summaries. */
+const LABELS = Object.fromEntries(Object.entries(TOOLS).map(([k, v]) => [k, v.label]));
 
 function parseArgs(argv) {
   const a = { out: null, tools: Object.keys(TOOLS), tasks: TASKS.map((t) => t.id), seeds: 1, model: "claude-haiku-5-5", maxTurns: 40, timeoutMs: 300000, report: false };
@@ -134,57 +153,6 @@ function userPrompt(task, url, seed) {
   return p;
 }
 
-/** Read the stream-json transcript into the measured quantities. */
-function measure(lines) {
-  const ids = new Set();
-  let toolCalls = 0;
-  let toolResultBytes = 0;
-  let init = null;
-  let result = null;
-  let lastText = "";
-  for (const line of lines) {
-    let d;
-    try {
-      d = JSON.parse(line);
-    } catch {
-      continue;
-    }
-    if (d.type === "system" && d.subtype === "init") init = d;
-    if (d.type === "assistant" && d.message) {
-      if (d.message.id) ids.add(d.message.id);
-      for (const c of d.message.content ?? []) {
-        if (c.type === "tool_use") toolCalls += 1;
-        if (c.type === "text") lastText = c.text;
-      }
-    }
-    if (d.type === "user" && d.message && Array.isArray(d.message.content)) {
-      for (const c of d.message.content) {
-        if (c.type !== "tool_result") continue;
-        const body = typeof c.content === "string" ? c.content : JSON.stringify(c.content ?? "");
-        toolResultBytes += Buffer.byteLength(body, "utf8");
-      }
-    }
-    if (d.type === "result") result = d;
-  }
-  const u = result?.usage ?? {};
-  return {
-    init,
-    modelRequests: ids.size,
-    toolCalls,
-    toolResultBytes,
-    inputTokens: u.input_tokens ?? null,
-    cacheWriteTokens: u.cache_creation_input_tokens ?? null,
-    cacheReadTokens: u.cache_read_input_tokens ?? null,
-    outputTokens: u.output_tokens ?? null,
-    totalInputTokens: u.input_tokens == null ? null : u.input_tokens + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0),
-    costUsd: result?.total_cost_usd ?? null,
-    numTurns: result?.num_turns ?? null,
-    durationMs: result?.duration_ms ?? null,
-    resultSubtype: result?.subtype ?? null,
-    finalText: (result?.result ?? lastText ?? "").slice(-2000),
-  };
-}
-
 function parseAnswer(text) {
   const m = /ANSWER:\s*(\[[^\]]*\])/.exec(text ?? "");
   if (!m) return null;
@@ -201,7 +169,7 @@ async function runOne({ a, toolId, task, seed, outDir, systemExtra }) {
   const fx = await startFixture(CFG.fixtureBin);
   const runId = newRunId();
   const work = mkdtempSync(join(tmpdir(), "sbench-agent-"));
-  const row = { tool: toolId, task: task.id, name: task.name, seed, model: a.model, runId };
+  const row = { tool: toolId, task: task.id, name: task.name, seed, model: a.model, runId, variant: task.variant ?? null, diagnostic: !!task.diagnostic };
   try {
     await fx.reset();
     const url = fx.s3Url(task.pageFor(seed));
@@ -267,8 +235,10 @@ async function runOne({ a, toolId, task, seed, outDir, systemExtra }) {
     writeFileSync(join(outDir, `${toolId}-${task.id}-s${seed}.jsonl`), lines.join("\n") + "\n");
     const m = measure(lines);
     const toolsSeen = m.init?.tools ?? [];
-    const { init: _init, ...metrics } = m;
+    const { init: _init, toolResults: _results, ...metrics } = m;
     Object.assign(row, metrics);
+    // Tool results are used for the verification measures only; they are not stored in rows.
+    const toolResults = m.toolResults;
     row.toolsSeen = toolsSeen.length;
     row.valid = tool.expectTools(toolsSeen) && !!m.init;
     if (!row.valid) row.invalidReason = `tool list ${JSON.stringify(toolsSeen)}; stderr ${stderr.slice(0, 400)}`;
@@ -280,12 +250,30 @@ async function runOne({ a, toolId, task, seed, outDir, systemExtra }) {
     row.pass = !!g.pass && row.valid;
     row.reason = g.reason;
     row.ledger = ledger;
-    row.claimedDone = /RESULT:\s*done/i.test(m.finalText);
+    // Unknown vs false: with no CLI result event (killed on timeout, or a crash), the
+    // final report is unknown and stays null. A result without a RESULT line is a report
+    // that did not claim success.
+    row.claimedDone = m.hasResult ? /RESULT:\s*done/i.test(m.finalText) : null;
     // A claimed success the grader rejects is the most expensive failure mode.
-    row.falseSuccess = row.claimedDone && !g.pass;
+    row.falseSuccess = row.claimedDone === true && !g.pass;
+    Object.assign(
+      row,
+      recoveryFields({
+        pass: row.pass,
+        ledger,
+        expected: expectedWritesOf(task, { seed, truth }),
+        finalFailed: row.claimedDone === null ? null : !row.claimedDone,
+        results: toolResults,
+        structured: tool.errorCodes === true,
+        unstructuredReason: tool.unstructuredReason,
+      }),
+    );
   } catch (e) {
     row.valid = false;
     row.invalidReason = `harness: ${e.message ?? e}`;
+    // Recovery fields the run never reached stay null, with the reason.
+    for (const k of ["passedButReportedFailed", "repeatedWrite", "verificationTimeouts", "verificationTimeoutMs"]) if (!(k in row)) row[k] = null;
+    row.unmeasured = { ...(row.unmeasured ?? {}), harness: `harness error before grading: ${e.message ?? e}` };
   } finally {
     if (toolId === "agent-browser") {
       spawnSync(CFG.agentBrowserBin, ["--session", runId, "close"], { timeout: 15000, stdio: "ignore", env: { ...process.env, AGENT_BROWSER_SESSION: runId } });
@@ -298,67 +286,6 @@ async function runOne({ a, toolId, task, seed, outDir, systemExtra }) {
   return row;
 }
 
-function summarizeRows(rows, tools, tasks) {
-  const out = {};
-  for (const tool of tools) {
-    const rs = rows.filter((r) => r.tool === tool && r.valid);
-    const ok = rs.filter((r) => r.pass);
-    const col = (k, set = rs) => summarize(set.map((r) => r[k]).filter((x) => typeof x === "number"));
-    const sum = (k, set = rs) => set.reduce((s, r) => s + (typeof r[k] === "number" ? r[k] : 0), 0);
-    out[tool] = {
-      label: TOOLS[tool].label,
-      runs: rows.filter((r) => r.tool === tool).length,
-      valid: rs.length,
-      passed: ok.length,
-      falseSuccess: rs.filter((r) => r.falseSuccess).length,
-      perTask: Object.fromEntries(tasks.map((t) => [t, `${rs.filter((r) => r.task === t && r.pass).length}/${rs.filter((r) => r.task === t).length}`])),
-      modelRequests: col("modelRequests"),
-      toolCalls: col("toolCalls"),
-      totalInputTokens: col("totalInputTokens"),
-      outputTokens: col("outputTokens"),
-      toolResultBytes: col("toolResultBytes"),
-      wallMs: col("wallMs"),
-      cpuMs: col("cpuMs"),
-      peakMemMiB: col("peakMemMiB"),
-      costUsd: sum("costUsd"),
-      // Cost per success counts every attempt, failures included (benchmarks.md).
-      inputTokensPerSuccess: ok.length ? Math.round(sum("totalInputTokens") / ok.length) : null,
-      outputTokensPerSuccess: ok.length ? Math.round(sum("outputTokens") / ok.length) : null,
-      modelRequestsPerSuccess: ok.length ? +(sum("modelRequests") / ok.length).toFixed(2) : null,
-    };
-  }
-  return out;
-}
-
-/** The Markdown report: one totals table, one per-task table, and every failure verbatim. */
-function toMarkdown(summary, rows, tools, tasks) {
-  const n = (x, d = 0) => (x == null ? "n/a" : Number(x).toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d }));
-  const out = [];
-  out.push(`Model ${summary.manifest.model}; ${summary.manifest.claude}; ${summary.manifest.chrome}. Pilot: not powered (see bench/README.md#agent-layer).`, "");
-  out.push("| Tool | Pass | False success | Model requests (mean) | Tool calls (mean) | Input tokens (mean) | Output tokens (mean) | Tool result bytes (mean) | Wall p50 (s) | Input tokens per success | Model requests per success | Cost (USD, total) |");
-  out.push("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
-  for (const t of tools) {
-    const s = summary.byTool[t];
-    out.push(`| ${s.label} | ${s.passed}/${s.runs}${s.valid < s.runs ? ` (${s.runs - s.valid} invalid)` : ""} | ${s.falseSuccess} | ${n(s.modelRequests.mean, 1)} | ${n(s.toolCalls.mean, 1)} | ${n(s.totalInputTokens.mean)} | ${n(s.outputTokens.mean)} | ${n(s.toolResultBytes.mean)} | ${n((s.wallMs.p50 ?? 0) / 1000, 1)} | ${n(s.inputTokensPerSuccess)} | ${n(s.modelRequestsPerSuccess, 2)} | ${n(s.costUsd, 3)} |`);
-  }
-  out.push("", "Per task: passes, then mean model requests and mean input tokens.", "");
-  out.push(`| Task | ${tools.map((t) => summary.byTool[t].label).join(" | ")} |`);
-  out.push(`| --- | ${tools.map(() => "---").join(" | ")} |`);
-  for (const task of tasks) {
-    const cells = tools.map((t) => {
-      const rs = rows.filter((r) => r.tool === t && r.task === task && r.valid);
-      if (!rs.length) return "n/a";
-      const mean = (k) => rs.reduce((a, r) => a + (r[k] ?? 0), 0) / rs.length;
-      return `${rs.filter((r) => r.pass).length}/${rs.length} · ${n(mean("modelRequests"), 1)} req · ${n(mean("totalInputTokens"))} in`;
-    });
-    out.push(`| ${task} ${taskById(task).name} | ${cells.join(" | ")} |`);
-  }
-  const bad = rows.filter((r) => !r.pass);
-  out.push("", `Failed or invalid runs: ${bad.length}`);
-  for (const r of bad) out.push(`- ${r.tool} ${r.task} seed ${r.seed}: ${r.valid ? r.reason : `invalid: ${r.invalidReason}`}${r.falseSuccess ? " (claimed done)" : ""}`);
-  return out.join("\n") + "\n";
-}
-
 /** `--report`: summarize the runs recorded so far without running anything. */
 function reportOnly(a) {
   const outDir = resolve(a.out);
@@ -367,7 +294,7 @@ function reportOnly(a) {
   const tools = a.tools.filter((t) => rows.some((r) => r.tool === t));
   const tasks = a.tasks.filter((t) => rows.some((r) => r.task === t));
   const expected = a.tools.length * a.tasks.reduce((k, t) => k + Math.min(a.seeds, taskById(t).seeds.length), 0);
-  const summary = { manifest, partial: rows.length < expected, recordedRuns: rows.length, expectedRuns: expected, byTool: summarizeRows(rows, tools, tasks) };
+  const summary = { manifest, partial: rows.length < expected, recordedRuns: rows.length, expectedRuns: expected, byTool: summarizeRows(rows, tools, tasks, LABELS) };
   writeFileSync(join(outDir, "summary.json"), JSON.stringify(summary, null, 2) + "\n");
   const head = summary.partial ? `**Partial: ${rows.length} of ${expected} runs recorded.** Tools and tasks without runs are left out.\n\n` : "";
   writeFileSync(join(outDir, "summary.md"), head + toMarkdown(summary, rows, tools, tasks));
@@ -403,6 +330,7 @@ async function main() {
     maxTurns: a.maxTurns,
     timeoutMs: a.timeoutMs,
     masterSeed: MASTER_SEED,
+    schlubExperiments: CFG.schlubExperiments,
     startedAt: new Date().toISOString(),
     repo: repoFacts(REPO),
     binaries: {
@@ -447,7 +375,7 @@ async function main() {
     console.error(`stopped (${stopped}) after ${rows.length} runs; rerun the same command to resume`);
     process.exit(STOPPED_EXIT);
   }
-  const summary = { manifest, byTool: summarizeRows(rows, a.tools, a.tasks) };
+  const summary = { manifest, byTool: summarizeRows(rows, a.tools, a.tasks, LABELS) };
   writeFileSync(join(outDir, "summary.json"), JSON.stringify(summary, null, 2) + "\n");
   writeFileSync(join(outDir, "summary.md"), toMarkdown(summary, rows, a.tools, a.tasks));
   console.error(JSON.stringify(summary.byTool, null, 2));

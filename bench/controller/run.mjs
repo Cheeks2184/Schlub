@@ -9,8 +9,13 @@
 //   node controller/run.mjs --out <dir> [--tools schlub,playwright,agent-browser]
 //                           [--tasks T1,T2,...] [--master-seed N] [--no-warmup]
 //
+// Visible-result variants (T6-visible, T7-visible, T8-visible) run only when named in
+// --tasks; they are outside the default matrix and the headline totals (see tasks.mjs).
+//
 // Outputs in <dir>: manifest.json, schedule.json, rows.jsonl (one row per run),
 // summary.json and summary.md. The Markdown table is also printed to stdout.
+// Each row carries the S4a recovery measures (passedButReportedFailed, repeatedWrite,
+// verificationTimeouts, verificationTimeoutMs, unmeasured), derived in lib/measures.mjs.
 
 import { mkdirSync, appendFileSync, writeFileSync, rmSync, existsSync, readdirSync, copyFileSync } from "node:fs";
 import { join, resolve, dirname, basename } from "node:path";
@@ -26,7 +31,9 @@ import { Recorder } from "../lib/recorder.mjs";
 import { newRunId, wrap, readStats, listProcesses, stopSlice, sliceDir } from "../lib/cgroup.mjs";
 import { stopper, STOPPED_EXIT } from "../lib/stop.mjs";
 import { repoFacts, hostFacts, chromeFacts, browserMainArgv, assertNoSandboxFlag, sha256File } from "../lib/manifest.mjs";
+import { parseExperiments } from "../lib/experiments.mjs";
 import { buildSummary, toMarkdown } from "../lib/report.mjs";
+import { expectedWritesOf, recoveryFields, resultsFromCallLog, finalCallFailed, gradeControllerRun } from "../lib/measures.mjs";
 
 import * as schlubDriver from "./drivers/schlub.mjs";
 import * as playwrightDriver from "./drivers/playwright.mjs";
@@ -45,6 +52,8 @@ const CFG = {
   // workspace cannot change them mid-run. BENCH_SCHLUB_BIN / BENCH_FIXTURE_BIN select the source.
   schlubBin: process.env.BENCH_SCHLUB_BIN ?? join(REPO, "target/release/schlub"),
   fixtureBin: process.env.BENCH_FIXTURE_BIN ?? join(REPO, "target/release/schlub-fixture"),
+  // Experiment arms for Schlub only (bench/lib/experiments.mjs); empty is the default arm.
+  schlubExperiments: parseExperiments(process.env.BENCH_SCHLUB_EXPERIMENTS),
   chrome: "/usr/bin/google-chrome",
   nodeBin: process.execPath,
   // No defaults: these are installed per machine (see bench/README.md). Preflight fails
@@ -222,6 +231,7 @@ async function main() {
     fixture: { source: srcFixture, sha256: sha256File(CFG.fixtureBin) },
   };
   manifest.schlubBinarySha256 = manifest.binaries.schlub.sha256;
+  manifest.schlubExperiments = CFG.schlubExperiments;
   manifest.fixtureBinarySha256 = manifest.binaries.fixture.sha256;
 
   const fx = await startFixture(CFG.fixtureBin);
@@ -335,9 +345,12 @@ async function runOne(entry, { fx, out, manifest, args, runNo }) {
   const state = await fx.state();
   const ledger = state.s3.map((e) => [e.action, e.item]);
   const truth = task.truthPath ? await fx.getJson(`/s3/${task.truthPath(entry.seed)}`) : null;
-  let grade;
-  if (driverError) grade = { pass: false, reason: `driver error: ${driverError}` };
-  else grade = task.grade({ seed: entry.seed, ledger, answer, truth });
+  // The server-side grade is computed even after a driver error: a write can reach the
+  // server while the tool's last answer is an error (for example outcome_unknown on a silent
+  // page), and that is exactly the case passedButReportedFailed measures (PR #8 review). The
+  // run's own pass still requires the driver to finish, as before, so headline totals keep
+  // their meaning; `serverPass` records the independent grade on its own.
+  const { grade, pass, serverPass } = gradeControllerRun({ task, seed: entry.seed, ledger, answer, truth, driverError });
   const wallMs = rec.elapsedSinceFirstCallMs();
 
   // Read the run's resources before the tool is closed, as the protocol requires.
@@ -391,6 +404,19 @@ async function runOne(entry, { fx, out, manifest, args, runNo }) {
       : null;
   if (version && !manifest.tools[entry.tool].version) manifest.tools[entry.tool].version = version;
 
+  // Recovery measures (S4a). Verification fields are derived only for tools that return
+  // Schlub envelopes; the others are null with the reason. The final-result measure uses the
+  // last recorded call's status.
+  const recovery = recoveryFields({
+    pass: serverPass,
+    ledger,
+    expected: expectedWritesOf(task, { seed: entry.seed, truth }),
+    finalFailed: finalCallFailed(rec.callLog),
+    results: resultsFromCallLog(rec.callLog),
+    structured: drv.REPORTS_ERROR_CODES === true,
+    unstructuredReason: `${drv.TOOL_LABEL} returns plain text, not Schlub error envelopes`,
+  });
+
   return {
     runNo,
     phase: entry.phase,
@@ -400,8 +426,10 @@ async function runOne(entry, { fx, out, manifest, args, runNo }) {
     task: task.id,
     taskName: task.name,
     seed: entry.seed,
-    pass: grade.pass && !driverError,
-    failure: grade.pass && !driverError ? null : grade.reason,
+    variant: task.variant ?? null,
+    pass,
+    serverPass,
+    failure: pass ? null : grade.reason,
     ledgerEntries: ledger.length,
     calls: rec.calls,
     retries: rec.retries,
@@ -420,6 +448,7 @@ async function runOne(entry, { fx, out, manifest, args, runNo }) {
     profileLeftByTool,
     profileRemovedByHarness,
     diagnostic: !!task.diagnostic,
+    ...recovery,
     callLog: rec.callLog,
     notes: rec.notes,
     runId,

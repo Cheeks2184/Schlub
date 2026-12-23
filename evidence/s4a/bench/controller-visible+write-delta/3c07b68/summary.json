@@ -1,0 +1,5037 @@
+{
+  "cells": [
+    {
+      "tool": "schlub",
+      "task": "T1",
+      "taskName": "list_delete",
+      "diagnostic": false,
+      "variant": null,
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 4,
+        "p50": 4,
+        "p95": 4,
+        "min": 4,
+        "max": 4
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 5475.6,
+        "p50": 5476,
+        "p95": 5476,
+        "min": 5475,
+        "max": 5476
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 5475.6,
+        "p50": 5476,
+        "p95": 5476,
+        "min": 5475,
+        "max": 5476
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 437,
+        "p50": 437,
+        "p95": 437,
+        "min": 437,
+        "max": 437
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 1357.1741225838662,
+        "p50": 1310.527821958065,
+        "p95": 1557.0007359981537,
+        "min": 1193.6115459799767,
+        "max": 1557.0007359981537
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 15.015332399994804,
+        "p50": 14.60276999999769,
+        "p95": 17.018082999999024,
+        "min": 12.368785999977263,
+        "max": 17.018082999999024
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 804.6092000000001,
+        "p50": 794.483,
+        "p95": 858.347,
+        "min": 779.782,
+        "max": 858.347
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 195.14921875,
+        "p50": 195.3828125,
+        "p95": 196.07421875,
+        "min": 194.2265625,
+        "max": 196.07421875
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 5,
+            "mean": 0,
+            "p50": 0,
+            "p95": 0,
+            "min": 0,
+            "max": 0
+          },
+          "known": 5,
+          "unmeasured": 0
+        }
+      }
+    },
+    {
+      "tool": "schlub",
+      "task": "T2",
+      "taskName": "overlay_buy",
+      "diagnostic": false,
+      "variant": null,
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 3,
+        "p50": 3,
+        "p95": 3,
+        "min": 3,
+        "max": 3
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 1400.2,
+        "p50": 1400,
+        "p95": 1401,
+        "min": 1400,
+        "max": 1401
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 1400.2,
+        "p50": 1400,
+        "p95": 1401,
+        "min": 1400,
+        "max": 1401
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 240,
+        "p50": 240,
+        "p95": 240,
+        "min": 240,
+        "max": 240
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 618.505168402195,
+        "p50": 614.5420799851418,
+        "p95": 653.3796039819717,
+        "min": 589.726173043251,
+        "max": 653.3796039819717
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 22.007104999995498,
+        "p50": 22.237919999985024,
+        "p95": 26.265612999995938,
+        "min": 17.495396999998775,
+        "max": 26.265612999995938
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 702.0529999999999,
+        "p50": 707.37,
+        "p95": 724.432,
+        "min": 674.084,
+        "max": 724.432
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 189.93125,
+        "p50": 189.40234375,
+        "p95": 191.6640625,
+        "min": 189.015625,
+        "max": 191.6640625
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 5,
+            "mean": 0,
+            "p50": 0,
+            "p95": 0,
+            "min": 0,
+            "max": 0
+          },
+          "known": 5,
+          "unmeasured": 0
+        }
+      }
+    },
+    {
+      "tool": "schlub",
+      "task": "T3",
+      "taskName": "controlled_form",
+      "diagnostic": false,
+      "variant": null,
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 5,
+        "p50": 5,
+        "p95": 5,
+        "min": 5,
+        "max": 5
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 3324.4,
+        "p50": 3324,
+        "p95": 3325,
+        "min": 3324,
+        "max": 3325
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 3324.4,
+        "p50": 3324,
+        "p95": 3325,
+        "min": 3324,
+        "max": 3325
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 368,
+        "p50": 368,
+        "p95": 368,
+        "min": 368,
+        "max": 368
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 967.6506744027138,
+        "p50": 955.8290420174599,
+        "p95": 1069.143805027008,
+        "min": 888.7153699994087,
+        "max": 1069.143805027008
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 18.292107800004306,
+        "p50": 17.695061000005808,
+        "p95": 22.885011999998824,
+        "min": 14.674333999995724,
+        "max": 22.885011999998824
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 749.5548,
+        "p50": 751.223,
+        "p95": 770.065,
+        "min": 729.092,
+        "max": 770.065
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 191.84609375,
+        "p50": 191.75,
+        "p95": 192.40625,
+        "min": 191.48046875,
+        "max": 192.40625
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 5,
+            "mean": 0,
+            "p50": 0,
+            "p95": 0,
+            "min": 0,
+            "max": 0
+          },
+          "known": 5,
+          "unmeasured": 0
+        }
+      }
+    },
+    {
+      "tool": "schlub",
+      "task": "T4",
+      "taskName": "cart",
+      "diagnostic": false,
+      "variant": null,
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 2,
+        "p50": 2,
+        "p95": 2,
+        "min": 2,
+        "max": 2
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 1009.6,
+        "p50": 1013,
+        "p95": 1077,
+        "min": 941,
+        "max": 1077
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 1009.6,
+        "p50": 1013,
+        "p95": 1077,
+        "min": 941,
+        "max": 1077
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 695.2,
+        "p50": 695,
+        "p95": 696,
+        "min": 695,
+        "max": 696
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 755.5383736014367,
+        "p50": 719.8959559798241,
+        "p95": 921.735689997673,
+        "min": 684.6897130012512,
+        "max": 921.735689997673
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 17.91762199999939,
+        "p50": 18.29481400000077,
+        "p95": 22.011435000000347,
+        "min": 12.822956999996677,
+        "max": 22.011435000000347
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 721.4012,
+        "p50": 726.72,
+        "p95": 735.981,
+        "min": 688.603,
+        "max": 735.981
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 190.6390625,
+        "p50": 189.90625,
+        "p95": 192.75,
+        "min": 189.453125,
+        "max": 192.75
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 5,
+            "mean": 0,
+            "p50": 0,
+            "p95": 0,
+            "min": 0,
+            "max": 0
+          },
+          "known": 5,
+          "unmeasured": 0
+        }
+      }
+    },
+    {
+      "tool": "schlub",
+      "task": "T5",
+      "taskName": "table",
+      "diagnostic": false,
+      "variant": null,
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 2,
+        "p50": 2,
+        "p95": 2,
+        "min": 2,
+        "max": 2
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 3418.6,
+        "p50": 3422,
+        "p95": 3489,
+        "min": 3377,
+        "max": 3489
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 3418.6,
+        "p50": 3422,
+        "p95": 3489,
+        "min": 3377,
+        "max": 3489
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 472,
+        "p50": 472,
+        "p95": 472,
+        "min": 472,
+        "max": 472
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 483.4336469888687,
+        "p50": 469.30332297086716,
+        "p95": 527.0629130005836,
+        "min": 453.0375210046768,
+        "max": 527.0629130005836
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 18.694743400000153,
+        "p50": 17.317745000007562,
+        "p95": 25.92851100000553,
+        "min": 14.258785999991233,
+        "max": 25.92851100000553
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 706.9323999999999,
+        "p50": 708.06,
+        "p95": 719.386,
+        "min": 696.454,
+        "max": 719.386
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 197.53359375,
+        "p50": 197.7890625,
+        "p95": 198.29296875,
+        "min": 196.375,
+        "max": 198.29296875
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 5,
+            "mean": 0,
+            "p50": 0,
+            "p95": 0,
+            "min": 0,
+            "max": 0
+          },
+          "known": 5,
+          "unmeasured": 0
+        }
+      }
+    },
+    {
+      "tool": "schlub",
+      "task": "T6",
+      "taskName": "spa_cancel",
+      "diagnostic": false,
+      "variant": null,
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 3,
+        "p50": 3,
+        "p95": 3,
+        "min": 3,
+        "max": 3
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 1836.4,
+        "p50": 1836,
+        "p95": 1837,
+        "min": 1836,
+        "max": 1837
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 1836.4,
+        "p50": 1836,
+        "p95": 1837,
+        "min": 1836,
+        "max": 1837
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 254,
+        "p50": 254,
+        "p95": 254,
+        "min": 254,
+        "max": 254
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 740.27619099617,
+        "p50": 725.1106879711151,
+        "p95": 788.6977649927139,
+        "min": 712.6554070115089,
+        "max": 788.6977649927139
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 18.165268000002108,
+        "p50": 17.267900999999256,
+        "p95": 25.111942999996245,
+        "min": 14.979795999999624,
+        "max": 25.111942999996245
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 717.8804,
+        "p50": 723.251,
+        "p95": 743.793,
+        "min": 697.585,
+        "max": 743.793
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 190.034375,
+        "p50": 190.04296875,
+        "p95": 190.2265625,
+        "min": 189.8359375,
+        "max": 190.2265625
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 5,
+            "mean": 0,
+            "p50": 0,
+            "p95": 0,
+            "min": 0,
+            "max": 0
+          },
+          "known": 5,
+          "unmeasured": 0
+        }
+      }
+    },
+    {
+      "tool": "schlub",
+      "task": "T7",
+      "taskName": "dupes_edit",
+      "diagnostic": false,
+      "variant": null,
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 2,
+        "p50": 2,
+        "p95": 2,
+        "min": 2,
+        "max": 2
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 1928,
+        "p50": 1928,
+        "p95": 1928,
+        "min": 1928,
+        "max": 1928
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 1928,
+        "p50": 1928,
+        "p95": 1928,
+        "min": 1928,
+        "max": 1928
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 160,
+        "p50": 160,
+        "p95": 160,
+        "min": 160,
+        "max": 160
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 648.5980903863907,
+        "p50": 646.1478779911995,
+        "p95": 713.580354988575,
+        "min": 584.6915000081062,
+        "max": 713.580354988575
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 17.878198200002952,
+        "p50": 18.915736999995715,
+        "p95": 24.05865900000208,
+        "min": 10.709617999993498,
+        "max": 24.05865900000208
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 727.516,
+        "p50": 717.016,
+        "p95": 810.715,
+        "min": 692.727,
+        "max": 810.715
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 192.23828125,
+        "p50": 192.0859375,
+        "p95": 193.328125,
+        "min": 191.4453125,
+        "max": 193.328125
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 5,
+            "mean": 0,
+            "p50": 0,
+            "p95": 0,
+            "min": 0,
+            "max": 0
+          },
+          "known": 5,
+          "unmeasured": 0
+        }
+      }
+    },
+    {
+      "tool": "schlub",
+      "task": "T8",
+      "taskName": "nested_scroll",
+      "diagnostic": false,
+      "variant": null,
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 2,
+        "p50": 2,
+        "p95": 2,
+        "min": 2,
+        "max": 2
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 1722,
+        "p50": 1722,
+        "p95": 1722,
+        "min": 1722,
+        "max": 1722
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 1722,
+        "p50": 1722,
+        "p95": 1722,
+        "min": 1722,
+        "max": 1722
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 131,
+        "p50": 131,
+        "p95": 131,
+        "min": 131,
+        "max": 131
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 603.0061994075775,
+        "p50": 606.9551630020142,
+        "p95": 623.3387269973755,
+        "min": 581.7871789932251,
+        "max": 623.3387269973755
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 19.061045400003785,
+        "p50": 18.654598000008264,
+        "p95": 21.478877999994438,
+        "min": 17.736559000011766,
+        "max": 21.478877999994438
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 717.2388,
+        "p50": 717.839,
+        "p95": 737.499,
+        "min": 703.335,
+        "max": 737.499
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 199.07734375,
+        "p50": 199.125,
+        "p95": 199.41015625,
+        "min": 198.44921875,
+        "max": 199.41015625
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 5,
+            "mean": 0,
+            "p50": 0,
+            "p95": 0,
+            "min": 0,
+            "max": 0
+          },
+          "known": 5,
+          "unmeasured": 0
+        }
+      }
+    },
+    {
+      "tool": "schlub",
+      "task": "T2-now",
+      "taskName": "overlay_buy_banner_now",
+      "diagnostic": true,
+      "variant": null,
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 4,
+        "p50": 4,
+        "p95": 4,
+        "min": 4,
+        "max": 4
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 2050,
+        "p50": 2050,
+        "p95": 2050,
+        "min": 2050,
+        "max": 2050
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 2050,
+        "p50": 2050,
+        "p95": 2050,
+        "min": 2050,
+        "max": 2050
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 349,
+        "p50": 349,
+        "p95": 349,
+        "min": 349,
+        "max": 349
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 730.9099192023277,
+        "p50": 725.4256359934807,
+        "p95": 752.4585520029068,
+        "min": 717.0432739853859,
+        "max": 752.4585520029068
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 19.081301600005826,
+        "p50": 19.638040000005276,
+        "p95": 23.40088800000376,
+        "min": 12.573319000017364,
+        "max": 23.40088800000376
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 726.2524,
+        "p50": 710.915,
+        "p95": 792.35,
+        "min": 703.109,
+        "max": 792.35
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 191.72890625,
+        "p50": 191.671875,
+        "p95": 192.234375,
+        "min": 191.39453125,
+        "max": 192.234375
+      },
+      "retries": {
+        "n": 5,
+        "mean": 1,
+        "p50": 1,
+        "p95": 1,
+        "min": 1,
+        "max": 1
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 5,
+            "mean": 0,
+            "p50": 0,
+            "p95": 0,
+            "min": 0,
+            "max": 0
+          },
+          "known": 5,
+          "unmeasured": 0
+        }
+      }
+    },
+    {
+      "tool": "schlub",
+      "task": "T2-fast",
+      "taskName": "overlay_buy_late_fast",
+      "diagnostic": true,
+      "variant": null,
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 3,
+        "p50": 3,
+        "p95": 3,
+        "min": 3,
+        "max": 3
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 1471.2,
+        "p50": 1400,
+        "p95": 1578,
+        "min": 1400,
+        "max": 1578
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 1471.2,
+        "p50": 1400,
+        "p95": 1578,
+        "min": 1400,
+        "max": 1578
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 240.4,
+        "p50": 240,
+        "p95": 241,
+        "min": 240,
+        "max": 241
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 630.0579232096673,
+        "p50": 640.7893660068512,
+        "p95": 678.0388939976692,
+        "min": 579.5803720355034,
+        "max": 678.0388939976692
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 17.044318200007545,
+        "p50": 16.36565100000007,
+        "p95": 19.04823500002385,
+        "min": 14.722263000003295,
+        "max": 19.04823500002385
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 708.0486,
+        "p50": 712.909,
+        "p95": 733.664,
+        "min": 684.202,
+        "max": 733.664
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 191.3890625,
+        "p50": 191.203125,
+        "p95": 192.05078125,
+        "min": 191.03125,
+        "max": 192.05078125
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 5,
+            "mean": 0,
+            "p50": 0,
+            "p95": 0,
+            "min": 0,
+            "max": 0
+          },
+          "known": 5,
+          "unmeasured": 0
+        }
+      }
+    },
+    {
+      "tool": "schlub",
+      "task": "T6-visible",
+      "taskName": "spa_cancel_visible",
+      "diagnostic": false,
+      "variant": "visible",
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 3,
+        "p50": 3,
+        "p95": 3,
+        "min": 3,
+        "max": 3
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 1930,
+        "p50": 1930,
+        "p95": 1930,
+        "min": 1930,
+        "max": 1930
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 1930,
+        "p50": 1930,
+        "p95": 1930,
+        "min": 1930,
+        "max": 1930
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 354,
+        "p50": 354,
+        "p95": 354,
+        "min": 354,
+        "max": 354
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 751.710007417202,
+        "p50": 725.4461310505867,
+        "p95": 829.1570389866829,
+        "min": 686.7763220071793,
+        "max": 829.1570389866829
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 18.50088019999821,
+        "p50": 17.561020000001008,
+        "p95": 22.972935999991023,
+        "min": 15.788069000001997,
+        "max": 22.972935999991023
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 757.568,
+        "p50": 745.215,
+        "p95": 846.11,
+        "min": 710.581,
+        "max": 846.11
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 190.809375,
+        "p50": 190.76953125,
+        "p95": 191.9140625,
+        "min": 189.9921875,
+        "max": 191.9140625
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 5,
+            "mean": 0,
+            "p50": 0,
+            "p95": 0,
+            "min": 0,
+            "max": 0
+          },
+          "known": 5,
+          "unmeasured": 0
+        }
+      }
+    },
+    {
+      "tool": "schlub",
+      "task": "T7-visible",
+      "taskName": "dupes_edit_visible",
+      "diagnostic": false,
+      "variant": "visible",
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 2,
+        "p50": 2,
+        "p95": 2,
+        "min": 2,
+        "max": 2
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 1990.2,
+        "p50": 1990,
+        "p95": 1991,
+        "min": 1990,
+        "max": 1991
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 1990.2,
+        "p50": 1990,
+        "p95": 1991,
+        "min": 1990,
+        "max": 1991
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 256,
+        "p50": 256,
+        "p95": 256,
+        "min": 256,
+        "max": 256
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 634.2559760212898,
+        "p50": 628.6732650399208,
+        "p95": 677.739188015461,
+        "min": 612.5331200361252,
+        "max": 677.739188015461
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 15.982120999997278,
+        "p50": 17.166712000005646,
+        "p95": 20.79872299999988,
+        "min": 11.448171000000002,
+        "max": 20.79872299999988
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 726.9376,
+        "p50": 716.134,
+        "p95": 789.293,
+        "min": 698.81,
+        "max": 789.293
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 194.10546875,
+        "p50": 193.9140625,
+        "p95": 194.69140625,
+        "min": 193.75390625,
+        "max": 194.69140625
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 5,
+            "mean": 0,
+            "p50": 0,
+            "p95": 0,
+            "min": 0,
+            "max": 0
+          },
+          "known": 5,
+          "unmeasured": 0
+        }
+      }
+    },
+    {
+      "tool": "schlub",
+      "task": "T8-visible",
+      "taskName": "nested_scroll_visible",
+      "diagnostic": false,
+      "variant": "visible",
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 2,
+        "p50": 2,
+        "p95": 2,
+        "min": 2,
+        "max": 2
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 1789,
+        "p50": 1789,
+        "p95": 1789,
+        "min": 1789,
+        "max": 1789
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 1789,
+        "p50": 1789,
+        "p95": 1789,
+        "min": 1789,
+        "max": 1789
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 232,
+        "p50": 232,
+        "p95": 232,
+        "min": 232,
+        "max": 232
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 613.1801418066025,
+        "p50": 595.3797590136528,
+        "p95": 648.1340180039406,
+        "min": 591.5921729803085,
+        "max": 648.1340180039406
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 17.351103000000148,
+        "p50": 16.589730999985477,
+        "p95": 22.199548000004143,
+        "min": 15.28990600000543,
+        "max": 22.199548000004143
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 734.5758,
+        "p50": 733.648,
+        "p95": 740.351,
+        "min": 731.876,
+        "max": 740.351
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 199.44140625,
+        "p50": 199.3671875,
+        "p95": 199.9375,
+        "min": 199.046875,
+        "max": 199.9375
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 5,
+            "mean": 0,
+            "p50": 0,
+            "p95": 0,
+            "min": 0,
+            "max": 0
+          },
+          "known": 5,
+          "unmeasured": 0
+        }
+      }
+    },
+    {
+      "tool": "playwright",
+      "task": "T1",
+      "taskName": "list_delete",
+      "diagnostic": false,
+      "variant": null,
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 6,
+        "p50": 6,
+        "p95": 6,
+        "min": 6,
+        "max": 6
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 7131,
+        "p50": 7131,
+        "p95": 7131,
+        "min": 7131,
+        "max": 7131
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 278,
+        "p50": 278,
+        "p95": 278,
+        "min": 278,
+        "max": 278
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 2059.1540123939512,
+        "p50": 2055.7119190096855,
+        "p95": 2082.295042991638,
+        "min": 2042.5646010041237,
+        "max": 2082.295042991638
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 216.85433099999864,
+        "p50": 213.2020569999877,
+        "p95": 235.14957400001003,
+        "min": 205.59582099999534,
+        "max": 235.14957400001003
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 1045.4402,
+        "p50": 1041.015,
+        "p95": 1082.64,
+        "min": 1022.081,
+        "max": 1082.64
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 248.78515625,
+        "p50": 248.8203125,
+        "p95": 249.83984375,
+        "min": 247.69140625,
+        "max": 249.83984375
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 0,
+          "unmeasured": 5
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 0,
+            "mean": null,
+            "p50": null,
+            "p95": null,
+            "min": null,
+            "max": null
+          },
+          "known": 0,
+          "unmeasured": 5
+        }
+      }
+    },
+    {
+      "tool": "playwright",
+      "task": "T2",
+      "taskName": "overlay_buy",
+      "diagnostic": false,
+      "variant": null,
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 3,
+        "p50": 3,
+        "p95": 3,
+        "min": 3,
+        "max": 3
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 1419,
+        "p50": 1419,
+        "p95": 1419,
+        "min": 1419,
+        "max": 1419
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 102,
+        "p50": 102,
+        "p95": 102,
+        "min": 102,
+        "max": 102
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 1538.9442201972008,
+        "p50": 1537.144418001175,
+        "p95": 1547.9770020246506,
+        "min": 1530.0260409712791,
+        "max": 1547.9770020246506
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 211.60616399999526,
+        "p50": 210.5364760000084,
+        "p95": 216.58978999999817,
+        "min": 209.19861599999967,
+        "max": 216.58978999999817
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 989.4200000000001,
+        "p50": 991.991,
+        "p95": 1027.38,
+        "min": 951.786,
+        "max": 1027.38
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 241.46796875,
+        "p50": 241.3984375,
+        "p95": 242.36328125,
+        "min": 240.71484375,
+        "max": 242.36328125
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 0,
+          "unmeasured": 5
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 0,
+            "mean": null,
+            "p50": null,
+            "p95": null,
+            "min": null,
+            "max": null
+          },
+          "known": 0,
+          "unmeasured": 5
+        }
+      }
+    },
+    {
+      "tool": "playwright",
+      "task": "T3",
+      "taskName": "controlled_form",
+      "diagnostic": false,
+      "variant": null,
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 4,
+        "p50": 4,
+        "p95": 4,
+        "min": 4,
+        "max": 4
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 1250,
+        "p50": 1250,
+        "p95": 1250,
+        "min": 1250,
+        "max": 1250
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 302,
+        "p50": 302,
+        "p95": 302,
+        "min": 302,
+        "max": 302
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 1565.4253674030304,
+        "p50": 1568.7087280154228,
+        "p95": 1578.2584980130196,
+        "min": 1548.1490790247917,
+        "max": 1578.2584980130196
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 216.98637279999383,
+        "p50": 209.75217500000144,
+        "p95": 246.6825849999732,
+        "min": 203.90722700000333,
+        "max": 246.6825849999732
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 1057.1402,
+        "p50": 1048.524,
+        "p95": 1103.447,
+        "min": 1033.796,
+        "max": 1103.447
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 245.73515625,
+        "p50": 245.45703125,
+        "p95": 246.72265625,
+        "min": 245.09375,
+        "max": 246.72265625
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 0,
+          "unmeasured": 5
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 0,
+            "mean": null,
+            "p50": null,
+            "p95": null,
+            "min": null,
+            "max": null
+          },
+          "known": 0,
+          "unmeasured": 5
+        }
+      }
+    },
+    {
+      "tool": "playwright",
+      "task": "T4",
+      "taskName": "cart",
+      "diagnostic": false,
+      "variant": null,
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 3.6,
+        "p50": 4,
+        "p95": 5,
+        "min": 2,
+        "max": 5
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 1553.8,
+        "p50": 1620,
+        "p95": 2173,
+        "min": 711,
+        "max": 2173
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 129.2,
+        "p50": 149,
+        "p95": 199,
+        "min": 50,
+        "max": 199
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 1338.398560810089,
+        "p50": 1536.5691640377045,
+        "p95": 2082.201063990593,
+        "min": 480.8297840356827,
+        "max": 2082.201063990593
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 213.68142679999946,
+        "p50": 210.928394999999,
+        "p95": 221.45106700000179,
+        "min": 208.28153300000122,
+        "max": 221.45106700000179
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 1001.8524,
+        "p50": 1013.497,
+        "p95": 1036.899,
+        "min": 948.297,
+        "max": 1036.899
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 242.46015625,
+        "p50": 244.01953125,
+        "p95": 244.71875,
+        "min": 237.23046875,
+        "max": 244.71875
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 0,
+          "unmeasured": 5
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 0,
+            "mean": null,
+            "p50": null,
+            "p95": null,
+            "min": null,
+            "max": null
+          },
+          "known": 0,
+          "unmeasured": 5
+        }
+      }
+    },
+    {
+      "tool": "playwright",
+      "task": "T5",
+      "taskName": "table",
+      "diagnostic": false,
+      "variant": null,
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 2,
+        "p50": 2,
+        "p95": 2,
+        "min": 2,
+        "max": 2
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 10572.2,
+        "p50": 10582,
+        "p95": 10632,
+        "min": 10530,
+        "max": 10632
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 50,
+        "p50": 50,
+        "p95": 50,
+        "min": 50,
+        "max": 50
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 503.28701637983323,
+        "p50": 505.36187702417374,
+        "p95": 508.5274269580841,
+        "min": 490.9301629662514,
+        "max": 508.5274269580841
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 212.59937859999917,
+        "p50": 213.2492360000033,
+        "p95": 219.42770500000188,
+        "min": 201.05817199999,
+        "max": 219.42770500000188
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 982.5312,
+        "p50": 987.239,
+        "p95": 1017.786,
+        "min": 953.445,
+        "max": 1017.786
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 244.78125,
+        "p50": 244.84375,
+        "p95": 245.47265625,
+        "min": 243.796875,
+        "max": 245.47265625
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 0,
+          "unmeasured": 5
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 0,
+            "mean": null,
+            "p50": null,
+            "p95": null,
+            "min": null,
+            "max": null
+          },
+          "known": 0,
+          "unmeasured": 5
+        }
+      }
+    },
+    {
+      "tool": "playwright",
+      "task": "T6",
+      "taskName": "spa_cancel",
+      "diagnostic": false,
+      "variant": null,
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 5,
+        "p50": 5,
+        "p95": 5,
+        "min": 5,
+        "max": 5
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 2562,
+        "p50": 2562,
+        "p95": 2562,
+        "min": 2562,
+        "max": 2562
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 139,
+        "p50": 139,
+        "p95": 139,
+        "min": 139,
+        "max": 139
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 2063.8132612109184,
+        "p50": 2062.8924540281296,
+        "p95": 2076.269735991955,
+        "min": 2053.3458440303802,
+        "max": 2076.269735991955
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 212.03702319999684,
+        "p50": 212.21633999999904,
+        "p95": 216.44812699998147,
+        "min": 207.85840100000496,
+        "max": 216.44812699998147
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 1054.0322,
+        "p50": 1055.169,
+        "p95": 1092.274,
+        "min": 1026.968,
+        "max": 1092.274
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 242.48671875,
+        "p50": 242.6015625,
+        "p95": 242.87109375,
+        "min": 242.140625,
+        "max": 242.87109375
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 0,
+          "unmeasured": 5
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 0,
+            "mean": null,
+            "p50": null,
+            "p95": null,
+            "min": null,
+            "max": null
+          },
+          "known": 0,
+          "unmeasured": 5
+        }
+      }
+    },
+    {
+      "tool": "playwright",
+      "task": "T7",
+      "taskName": "dupes_edit",
+      "diagnostic": false,
+      "variant": null,
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 3,
+        "p50": 3,
+        "p95": 3,
+        "min": 3,
+        "max": 3
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 2141.8,
+        "p50": 2142,
+        "p95": 2143,
+        "min": 2141,
+        "max": 2143
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 103.6,
+        "p50": 104,
+        "p95": 104,
+        "min": 103,
+        "max": 104
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 1542.1139945864677,
+        "p50": 1547.3774439692497,
+        "p95": 1566.8001840114594,
+        "min": 1511.3306049704552,
+        "max": 1566.8001840114594
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 213.34799619999248,
+        "p50": 217.66731199997594,
+        "p95": 220.58310899999924,
+        "min": 204.30804999999236,
+        "max": 220.58310899999924
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 1008.2818000000001,
+        "p50": 999.126,
+        "p95": 1061.688,
+        "min": 981.013,
+        "max": 1061.688
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 245.7359375,
+        "p50": 245.73828125,
+        "p95": 246.5625,
+        "min": 244.828125,
+        "max": 246.5625
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 0,
+          "unmeasured": 5
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 0,
+            "mean": null,
+            "p50": null,
+            "p95": null,
+            "min": null,
+            "max": null
+          },
+          "known": 0,
+          "unmeasured": 5
+        }
+      }
+    },
+    {
+      "tool": "playwright",
+      "task": "T8",
+      "taskName": "nested_scroll",
+      "diagnostic": false,
+      "variant": null,
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 3,
+        "p50": 3,
+        "p95": 3,
+        "min": 3,
+        "max": 3
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 2667,
+        "p50": 2667,
+        "p95": 2667,
+        "min": 2667,
+        "max": 2667
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 104,
+        "p50": 104,
+        "p95": 104,
+        "min": 104,
+        "max": 104
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 1559.1585417985916,
+        "p50": 1531.9585260152817,
+        "p95": 1629.4844329953194,
+        "min": 1524.224347949028,
+        "max": 1629.4844329953194
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 211.90053519999637,
+        "p50": 213.1929409999866,
+        "p95": 217.61463200001162,
+        "min": 205.01183599999058,
+        "max": 217.61463200001162
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 1002.4387999999999,
+        "p50": 1002.43,
+        "p95": 1029.927,
+        "min": 960.598,
+        "max": 1029.927
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 247.5796875,
+        "p50": 247.59375,
+        "p95": 249.08984375,
+        "min": 245.72265625,
+        "max": 249.08984375
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 0,
+          "unmeasured": 5
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 0,
+            "mean": null,
+            "p50": null,
+            "p95": null,
+            "min": null,
+            "max": null
+          },
+          "known": 0,
+          "unmeasured": 5
+        }
+      }
+    },
+    {
+      "tool": "playwright",
+      "task": "T2-now",
+      "taskName": "overlay_buy_banner_now",
+      "diagnostic": true,
+      "variant": null,
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 4,
+        "p50": 4,
+        "p95": 4,
+        "min": 4,
+        "max": 4
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 1668,
+        "p50": 1668,
+        "p95": 1668,
+        "min": 1668,
+        "max": 1668
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 151,
+        "p50": 151,
+        "p95": 151,
+        "min": 151,
+        "max": 151
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 2072.7311239957808,
+        "p50": 2070.7257540225983,
+        "p95": 2098.7260239720345,
+        "min": 2054.728965997696,
+        "max": 2098.7260239720345
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 224.73582260000404,
+        "p50": 212.68584099999862,
+        "p95": 267.60222000000067,
+        "min": 205.11624299999676,
+        "max": 267.60222000000067
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 1048.0758,
+        "p50": 1021.049,
+        "p95": 1176.707,
+        "min": 989.396,
+        "max": 1176.707
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 243.1203125,
+        "p50": 243.34765625,
+        "p95": 243.64453125,
+        "min": 241.7578125,
+        "max": 243.64453125
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 0,
+          "unmeasured": 5
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 0,
+            "mean": null,
+            "p50": null,
+            "p95": null,
+            "min": null,
+            "max": null
+          },
+          "known": 0,
+          "unmeasured": 5
+        }
+      }
+    },
+    {
+      "tool": "playwright",
+      "task": "T2-fast",
+      "taskName": "overlay_buy_late_fast",
+      "diagnostic": true,
+      "variant": null,
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 3.6,
+        "p50": 3,
+        "p95": 6,
+        "min": 3,
+        "max": 6
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 1799.8,
+        "p50": 1423,
+        "p95": 3315,
+        "min": 1419,
+        "max": 3315
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 120.4,
+        "p50": 103,
+        "p95": 192,
+        "min": 102,
+        "max": 192
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 2635.9212397933006,
+        "p50": 1531.4467569589615,
+        "p95": 7033.386570990086,
+        "min": 1529.2368919849396,
+        "max": 7033.386570990086
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 213.72510700000203,
+        "p50": 212.67774799998733,
+        "p95": 219.36940900000627,
+        "min": 207.19127100001788,
+        "max": 219.36940900000627
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 1024.6142,
+        "p50": 998.887,
+        "p95": 1154.89,
+        "min": 981.478,
+        "max": 1154.89
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 242.21953125,
+        "p50": 241.6640625,
+        "p95": 244.4765625,
+        "min": 241.3046875,
+        "max": 244.4765625
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0.2,
+        "p50": 0,
+        "p95": 1,
+        "min": 0,
+        "max": 1
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0.2,
+        "p50": 0,
+        "p95": 1,
+        "min": 0,
+        "max": 1
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 0,
+          "unmeasured": 5
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 0,
+            "mean": null,
+            "p50": null,
+            "p95": null,
+            "min": null,
+            "max": null
+          },
+          "known": 0,
+          "unmeasured": 5
+        }
+      }
+    },
+    {
+      "tool": "playwright",
+      "task": "T6-visible",
+      "taskName": "spa_cancel_visible",
+      "diagnostic": false,
+      "variant": "visible",
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 5,
+        "p50": 5,
+        "p95": 5,
+        "min": 5,
+        "max": 5
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 2729,
+        "p50": 2729,
+        "p95": 2729,
+        "min": 2729,
+        "max": 2729
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 154,
+        "p50": 154,
+        "p95": 154,
+        "min": 154,
+        "max": 154
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 2091.2950062155724,
+        "p50": 2066.4847670197487,
+        "p95": 2144.3835970163345,
+        "min": 2047.3184350132942,
+        "max": 2144.3835970163345
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 222.50961320000496,
+        "p50": 213.52419100000407,
+        "p95": 249.87566199999856,
+        "min": 206.43825100001413,
+        "max": 249.87566199999856
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 1100.6696,
+        "p50": 1059.478,
+        "p95": 1277.627,
+        "min": 1041.145,
+        "max": 1277.627
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 243.06796875,
+        "p50": 242.46484375,
+        "p95": 245.78125,
+        "min": 241.640625,
+        "max": 245.78125
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 0,
+          "unmeasured": 5
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 0,
+            "mean": null,
+            "p50": null,
+            "p95": null,
+            "min": null,
+            "max": null
+          },
+          "known": 0,
+          "unmeasured": 5
+        }
+      }
+    },
+    {
+      "tool": "playwright",
+      "task": "T7-visible",
+      "taskName": "dupes_edit_visible",
+      "diagnostic": false,
+      "variant": "visible",
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 3,
+        "p50": 3,
+        "p95": 3,
+        "min": 3,
+        "max": 3
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 2263.8,
+        "p50": 2264,
+        "p95": 2265,
+        "min": 2263,
+        "max": 2265
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 118.6,
+        "p50": 119,
+        "p95": 119,
+        "min": 118,
+        "max": 119
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 1535.2737445950509,
+        "p50": 1535.682512998581,
+        "p95": 1550.5508019924164,
+        "min": 1523.1433190107346,
+        "max": 1550.5508019924164
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 211.5702528000076,
+        "p50": 210.9475070000044,
+        "p95": 223.68316700001014,
+        "min": 203.0305380000209,
+        "max": 223.68316700001014
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 994.6933999999999,
+        "p50": 995.079,
+        "p95": 1027.994,
+        "min": 973.294,
+        "max": 1027.994
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 246.296875,
+        "p50": 245.8359375,
+        "p95": 247.4375,
+        "min": 245.515625,
+        "max": 247.4375
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 0,
+          "unmeasured": 5
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 0,
+            "mean": null,
+            "p50": null,
+            "p95": null,
+            "min": null,
+            "max": null
+          },
+          "known": 0,
+          "unmeasured": 5
+        }
+      }
+    },
+    {
+      "tool": "playwright",
+      "task": "T8-visible",
+      "taskName": "nested_scroll_visible",
+      "diagnostic": false,
+      "variant": "visible",
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 3,
+        "p50": 3,
+        "p95": 3,
+        "min": 3,
+        "max": 3
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 2823,
+        "p50": 2823,
+        "p95": 2823,
+        "min": 2823,
+        "max": 2823
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 119,
+        "p50": 119,
+        "p95": 119,
+        "min": 119,
+        "max": 119
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 1559.703766000271,
+        "p50": 1544.6306970119476,
+        "p95": 1623.7017070055008,
+        "min": 1532.096058011055,
+        "max": 1623.7017070055008
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 214.0057823999996,
+        "p50": 216.3983520000038,
+        "p95": 221.29284800000096,
+        "min": 207.07441299999482,
+        "max": 221.29284800000096
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 1033.8694,
+        "p50": 1031.154,
+        "p95": 1091.346,
+        "min": 983.041,
+        "max": 1091.346
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 248.1,
+        "p50": 248.34375,
+        "p95": 249.23046875,
+        "min": 246.79296875,
+        "max": 249.23046875
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 0,
+          "unmeasured": 5
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 0,
+            "mean": null,
+            "p50": null,
+            "p95": null,
+            "min": null,
+            "max": null
+          },
+          "known": 0,
+          "unmeasured": 5
+        }
+      }
+    },
+    {
+      "tool": "agent-browser",
+      "task": "T1",
+      "taskName": "list_delete",
+      "diagnostic": false,
+      "variant": null,
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 6,
+        "p50": 6,
+        "p95": 6,
+        "min": 6,
+        "max": 6
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 5105,
+        "p50": 5105,
+        "p95": 5105,
+        "min": 5105,
+        "max": 5105
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 1251,
+        "p50": 1251,
+        "p95": 1251,
+        "min": 1251,
+        "max": 1251
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 752.8676126003265,
+        "p50": 747.2133170366287,
+        "p95": 776.1622079610825,
+        "min": 734.8550530076027,
+        "max": 776.1622079610825
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 19.339503000000697,
+        "p50": 17.450773999997182,
+        "p95": 24.79343499999959,
+        "min": 15.71385999999984,
+        "max": 24.79343499999959
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 1169.2484,
+        "p50": 1171.651,
+        "p95": 1183.789,
+        "min": 1149.556,
+        "max": 1183.789
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 247.0953125,
+        "p50": 247.5234375,
+        "p95": 248.51953125,
+        "min": 244.12109375,
+        "max": 248.51953125
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 0,
+          "unmeasured": 5
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 0,
+            "mean": null,
+            "p50": null,
+            "p95": null,
+            "min": null,
+            "max": null
+          },
+          "known": 0,
+          "unmeasured": 5
+        }
+      }
+    },
+    {
+      "tool": "agent-browser",
+      "task": "T2",
+      "taskName": "overlay_buy",
+      "diagnostic": false,
+      "variant": null,
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 3,
+        "p50": 3,
+        "p95": 3,
+        "min": 3,
+        "max": 3
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 204,
+        "p50": 204,
+        "p95": 204,
+        "min": 204,
+        "max": 204
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 584,
+        "p50": 584,
+        "p95": 584,
+        "min": 584,
+        "max": 584
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 710.3541974067688,
+        "p50": 703.868870973587,
+        "p95": 756.216394007206,
+        "min": 664.2721040248871,
+        "max": 756.216394007206
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 18.441978199998267,
+        "p50": 16.98382899999706,
+        "p95": 26.66915799999697,
+        "min": 12.378263999999035,
+        "max": 26.66915799999697
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 1123.1460000000002,
+        "p50": 1120.903,
+        "p95": 1147.072,
+        "min": 1103.633,
+        "max": 1147.072
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 242.63203125,
+        "p50": 242.98046875,
+        "p95": 243.80078125,
+        "min": 240.68359375,
+        "max": 243.80078125
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 0,
+          "unmeasured": 5
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 0,
+            "mean": null,
+            "p50": null,
+            "p95": null,
+            "min": null,
+            "max": null
+          },
+          "known": 0,
+          "unmeasured": 5
+        }
+      }
+    },
+    {
+      "tool": "agent-browser",
+      "task": "T3",
+      "taskName": "controlled_form",
+      "diagnostic": false,
+      "variant": null,
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 6,
+        "p50": 6,
+        "p95": 6,
+        "min": 6,
+        "max": 6
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 361,
+        "p50": 361,
+        "p95": 361,
+        "min": 361,
+        "max": 361
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 1124,
+        "p50": 1124,
+        "p95": 1124,
+        "min": 1124,
+        "max": 1124
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 881.3109681725502,
+        "p50": 883.5645689964294,
+        "p95": 902.2985179424286,
+        "min": 864.2962459921837,
+        "max": 902.2985179424286
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 18.363040200000977,
+        "p50": 18.197372000009636,
+        "p95": 23.195662999991328,
+        "min": 11.97189200000139,
+        "max": 23.195662999991328
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 1170.1784,
+        "p50": 1175.571,
+        "p95": 1193.3,
+        "min": 1130.349,
+        "max": 1193.3
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 246.13671875,
+        "p50": 246.46875,
+        "p95": 249.515625,
+        "min": 240.2890625,
+        "max": 249.515625
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 0,
+          "unmeasured": 5
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 0,
+            "mean": null,
+            "p50": null,
+            "p95": null,
+            "min": null,
+            "max": null
+          },
+          "known": 0,
+          "unmeasured": 5
+        }
+      }
+    },
+    {
+      "tool": "agent-browser",
+      "task": "T4",
+      "taskName": "cart",
+      "diagnostic": false,
+      "variant": null,
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 4,
+        "p50": 4,
+        "p95": 6,
+        "min": 2,
+        "max": 6
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 491,
+        "p50": 425,
+        "p95": 624,
+        "min": 402,
+        "max": 624
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 745.6,
+        "p50": 747,
+        "p95": 1102,
+        "min": 389,
+        "max": 1102
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 743.6297798156738,
+        "p50": 736.1075630187988,
+        "p95": 906.5203930139542,
+        "min": 598.7452300190926,
+        "max": 906.5203930139542
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 19.76816379999109,
+        "p50": 18.54094499999337,
+        "p95": 25.80736499998602,
+        "min": 17.703637000000526,
+        "max": 25.80736499998602
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 1134.9235999999999,
+        "p50": 1141.315,
+        "p95": 1160.648,
+        "min": 1087.682,
+        "max": 1160.648
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 243.5296875,
+        "p50": 243.4921875,
+        "p95": 245.984375,
+        "min": 241.109375,
+        "max": 245.984375
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 0,
+          "unmeasured": 5
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 0,
+            "mean": null,
+            "p50": null,
+            "p95": null,
+            "min": null,
+            "max": null
+          },
+          "known": 0,
+          "unmeasured": 5
+        }
+      }
+    },
+    {
+      "tool": "agent-browser",
+      "task": "T5",
+      "taskName": "table",
+      "diagnostic": false,
+      "variant": null,
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 2,
+        "p50": 2,
+        "p95": 2,
+        "min": 2,
+        "max": 2
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 8769.6,
+        "p50": 8765,
+        "p95": 8801,
+        "min": 8752,
+        "max": 8801
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 389,
+        "p50": 389,
+        "p95": 389,
+        "min": 389,
+        "max": 389
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 646.3755117893219,
+        "p50": 631.7315070033073,
+        "p95": 692.5879870057106,
+        "min": 609.7978860139847,
+        "max": 692.5879870057106
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 19.98658900000737,
+        "p50": 20.103361999994377,
+        "p95": 24.52668600002653,
+        "min": 14.346630000000005,
+        "max": 24.52668600002653
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 1107.7304,
+        "p50": 1112.984,
+        "p95": 1121.707,
+        "min": 1079.165,
+        "max": 1121.707
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 245.9390625,
+        "p50": 246.4375,
+        "p95": 247.62109375,
+        "min": 242.48046875,
+        "max": 247.62109375
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 0,
+          "unmeasured": 5
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 0,
+            "mean": null,
+            "p50": null,
+            "p95": null,
+            "min": null,
+            "max": null
+          },
+          "known": 0,
+          "unmeasured": 5
+        }
+      }
+    },
+    {
+      "tool": "agent-browser",
+      "task": "T6",
+      "taskName": "spa_cancel",
+      "diagnostic": false,
+      "variant": null,
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 5,
+        "p50": 5,
+        "p95": 5,
+        "min": 5,
+        "max": 5
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 497,
+        "p50": 497,
+        "p95": 497,
+        "min": 497,
+        "max": 497
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 926,
+        "p50": 926,
+        "p95": 926,
+        "min": 926,
+        "max": 926
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 781.5977941989898,
+        "p50": 775.5799180269241,
+        "p95": 798.7026689648628,
+        "min": 769.7616190314293,
+        "max": 798.7026689648628
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 21.747701199999938,
+        "p50": 22.74525900000299,
+        "p95": 24.225593000001027,
+        "min": 18.192382000008365,
+        "max": 24.225593000001027
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 1156.2297999999998,
+        "p50": 1151.646,
+        "p95": 1182.177,
+        "min": 1145.114,
+        "max": 1182.177
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 243.796875,
+        "p50": 244.07421875,
+        "p95": 244.48046875,
+        "min": 242.87890625,
+        "max": 244.48046875
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 0,
+          "unmeasured": 5
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 0,
+            "mean": null,
+            "p50": null,
+            "p95": null,
+            "min": null,
+            "max": null
+          },
+          "known": 0,
+          "unmeasured": 5
+        }
+      }
+    },
+    {
+      "tool": "agent-browser",
+      "task": "T7",
+      "taskName": "dupes_edit",
+      "diagnostic": false,
+      "variant": null,
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 3,
+        "p50": 3,
+        "p95": 3,
+        "min": 3,
+        "max": 3
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 1673,
+        "p50": 1673,
+        "p95": 1673,
+        "min": 1673,
+        "max": 1673
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 567.6,
+        "p50": 568,
+        "p95": 568,
+        "min": 567,
+        "max": 568
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 708.8217558026314,
+        "p50": 717.65938103199,
+        "p95": 736.2114209532738,
+        "min": 667.4597569704056,
+        "max": 736.2114209532738
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 19.3171229999949,
+        "p50": 20.5082499999844,
+        "p95": 22.30014599999413,
+        "min": 14.155431999999564,
+        "max": 22.30014599999413
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 1154.6354000000001,
+        "p50": 1132.719,
+        "p95": 1254.023,
+        "min": 1089.59,
+        "max": 1254.023
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 244.93046875,
+        "p50": 244.9296875,
+        "p95": 245.57421875,
+        "min": 243.6796875,
+        "max": 245.57421875
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 0,
+          "unmeasured": 5
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 0,
+            "mean": null,
+            "p50": null,
+            "p95": null,
+            "min": null,
+            "max": null
+          },
+          "known": 0,
+          "unmeasured": 5
+        }
+      }
+    },
+    {
+      "tool": "agent-browser",
+      "task": "T8",
+      "taskName": "nested_scroll",
+      "diagnostic": false,
+      "variant": null,
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 3,
+        "p50": 3,
+        "p95": 3,
+        "min": 3,
+        "max": 3
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 669,
+        "p50": 669,
+        "p95": 669,
+        "min": 669,
+        "max": 669
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 572,
+        "p50": 572,
+        "p95": 572,
+        "min": 572,
+        "max": 572
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 707.7678576111794,
+        "p50": 702.0672270059586,
+        "p95": 737.8967130184174,
+        "min": 687.9974510073662,
+        "max": 737.8967130184174
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 19.343885200005026,
+        "p50": 20.155580000020564,
+        "p95": 21.854261000000406,
+        "min": 15.586091000004672,
+        "max": 21.854261000000406
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 1133.3574,
+        "p50": 1138.229,
+        "p95": 1147.107,
+        "min": 1112.907,
+        "max": 1147.107
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 252.7375,
+        "p50": 253.203125,
+        "p95": 254.3515625,
+        "min": 251.27734375,
+        "max": 254.3515625
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 0,
+          "unmeasured": 5
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 0,
+            "mean": null,
+            "p50": null,
+            "p95": null,
+            "min": null,
+            "max": null
+          },
+          "known": 0,
+          "unmeasured": 5
+        }
+      }
+    },
+    {
+      "tool": "agent-browser",
+      "task": "T2-now",
+      "taskName": "overlay_buy_banner_now",
+      "diagnostic": true,
+      "variant": null,
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 5,
+        "p50": 5,
+        "p95": 5,
+        "min": 5,
+        "max": 5
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 270,
+        "p50": 270,
+        "p95": 270,
+        "min": 270,
+        "max": 270
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 941,
+        "p50": 941,
+        "p95": 941,
+        "min": 941,
+        "max": 941
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 789.6270972132683,
+        "p50": 778.366897046566,
+        "p95": 877.3292999863625,
+        "min": 746.1793380379677,
+        "max": 877.3292999863625
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 18.259566599995015,
+        "p50": 17.28767799999332,
+        "p95": 20.660114999991492,
+        "min": 17.014225999999326,
+        "max": 20.660114999991492
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 1147.5520000000001,
+        "p50": 1154.466,
+        "p95": 1159.608,
+        "min": 1123.767,
+        "max": 1159.608
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 246.509375,
+        "p50": 246.91015625,
+        "p95": 248.0625,
+        "min": 244.5625,
+        "max": 248.0625
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 0,
+          "unmeasured": 5
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 0,
+            "mean": null,
+            "p50": null,
+            "p95": null,
+            "min": null,
+            "max": null
+          },
+          "known": 0,
+          "unmeasured": 5
+        }
+      }
+    },
+    {
+      "tool": "agent-browser",
+      "task": "T2-fast",
+      "taskName": "overlay_buy_late_fast",
+      "diagnostic": true,
+      "variant": null,
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 3.8,
+        "p50": 3,
+        "p95": 7,
+        "min": 3,
+        "max": 7
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 280.8,
+        "p50": 205,
+        "p95": 586,
+        "min": 204,
+        "max": 586
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 727.6,
+        "p50": 585,
+        "p95": 1300,
+        "min": 584,
+        "max": 1300
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 718.1017202138901,
+        "p50": 708.8203409910202,
+        "p95": 810.7232780456543,
+        "min": 656.7685559988022,
+        "max": 810.7232780456543
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 21.449869800008308,
+        "p50": 20.02468500001123,
+        "p95": 25.61394200000359,
+        "min": 18.99434500001371,
+        "max": 25.61394200000359
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 1131.2864000000002,
+        "p50": 1120.376,
+        "p95": 1196.895,
+        "min": 1100.784,
+        "max": 1196.895
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 245.24140625,
+        "p50": 245.5625,
+        "p95": 247.625,
+        "min": 243.35546875,
+        "max": 247.625
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0.2,
+        "p50": 0,
+        "p95": 1,
+        "min": 0,
+        "max": 1
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0.2,
+        "p50": 0,
+        "p95": 1,
+        "min": 0,
+        "max": 1
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 0,
+          "unmeasured": 5
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 0,
+            "mean": null,
+            "p50": null,
+            "p95": null,
+            "min": null,
+            "max": null
+          },
+          "known": 0,
+          "unmeasured": 5
+        }
+      }
+    },
+    {
+      "tool": "agent-browser",
+      "task": "T6-visible",
+      "taskName": "spa_cancel_visible",
+      "diagnostic": false,
+      "variant": "visible",
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 5,
+        "p50": 5,
+        "p95": 5,
+        "min": 5,
+        "max": 5
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 512,
+        "p50": 512,
+        "p95": 512,
+        "min": 512,
+        "max": 512
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 941,
+        "p50": 941,
+        "p95": 941,
+        "min": 941,
+        "max": 941
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 786.0237013936043,
+        "p50": 783.136675953865,
+        "p95": 831.8612589836121,
+        "min": 726.4711310267448,
+        "max": 831.8612589836121
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 16.087257799996586,
+        "p50": 14.777105999994092,
+        "p95": 21.431448999996064,
+        "min": 13.453937999998743,
+        "max": 21.431448999996064
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 1193.9634,
+        "p50": 1163.454,
+        "p95": 1340.093,
+        "min": 1139.287,
+        "max": 1340.093
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 244.1,
+        "p50": 244.0234375,
+        "p95": 246.58984375,
+        "min": 242.23046875,
+        "max": 246.58984375
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 0,
+          "unmeasured": 5
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 0,
+            "mean": null,
+            "p50": null,
+            "p95": null,
+            "min": null,
+            "max": null
+          },
+          "known": 0,
+          "unmeasured": 5
+        }
+      }
+    },
+    {
+      "tool": "agent-browser",
+      "task": "T7-visible",
+      "taskName": "dupes_edit_visible",
+      "diagnostic": false,
+      "variant": "visible",
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 3,
+        "p50": 3,
+        "p95": 3,
+        "min": 3,
+        "max": 3
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 1697,
+        "p50": 1697,
+        "p95": 1697,
+        "min": 1697,
+        "max": 1697
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 582.6,
+        "p50": 583,
+        "p95": 583,
+        "min": 582,
+        "max": 583
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 698.465163397789,
+        "p50": 684.743528008461,
+        "p95": 748.8795740008354,
+        "min": 658.5754680037498,
+        "max": 748.8795740008354
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 17.56367899999386,
+        "p50": 16.790666999993846,
+        "p95": 19.96016299999974,
+        "min": 15.805251999991015,
+        "max": 19.96016299999974
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 1130.3606,
+        "p50": 1126.318,
+        "p95": 1146.908,
+        "min": 1123.536,
+        "max": 1146.908
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 247.2796875,
+        "p50": 247.47265625,
+        "p95": 247.61328125,
+        "min": 246.37890625,
+        "max": 247.61328125
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 0,
+          "unmeasured": 5
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 0,
+            "mean": null,
+            "p50": null,
+            "p95": null,
+            "min": null,
+            "max": null
+          },
+          "known": 0,
+          "unmeasured": 5
+        }
+      }
+    },
+    {
+      "tool": "agent-browser",
+      "task": "T8-visible",
+      "taskName": "nested_scroll_visible",
+      "diagnostic": false,
+      "variant": "visible",
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 3,
+        "p50": 3,
+        "p95": 3,
+        "min": 3,
+        "max": 3
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 684,
+        "p50": 684,
+        "p95": 684,
+        "min": 684,
+        "max": 684
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 587,
+        "p50": 587,
+        "p95": 587,
+        "min": 587,
+        "max": 587
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 747.3798029899597,
+        "p50": 733.3505370020866,
+        "p95": 811.2547919750214,
+        "min": 687.4808309674263,
+        "max": 811.2547919750214
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 21.171632599997974,
+        "p50": 21.584746999986237,
+        "p95": 22.39500400000543,
+        "min": 18.89730199999758,
+        "max": 22.39500400000543
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 1141.4176,
+        "p50": 1129.35,
+        "p95": 1232.217,
+        "min": 1092.102,
+        "max": 1232.217
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 251.49140625,
+        "p50": 251.65625,
+        "p95": 253.5390625,
+        "min": 247.5859375,
+        "max": 253.5390625
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 0,
+          "unmeasured": 5
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 0,
+            "mean": null,
+            "p50": null,
+            "p95": null,
+            "min": null,
+            "max": null
+          },
+          "known": 0,
+          "unmeasured": 5
+        }
+      }
+    }
+  ],
+  "totals": [
+    {
+      "tool": "schlub",
+      "n": 40,
+      "pass": 40,
+      "passRate": 1,
+      "meanCalls": 2.875,
+      "meanResponseBytes": 2514.35,
+      "sumResponseBytes": 100574,
+      "wallMs": {
+        "n": 40,
+        "mean": 771.7728083461523,
+        "p50": 684.6897130012512,
+        "p95": 1310.527821958065,
+        "min": 453.0375210046768,
+        "max": 1557.0007359981537
+      },
+      "cpuMs": {
+        "n": 40,
+        "mean": 730.8982249999999,
+        "p50": 721.049,
+        "p95": 799.547,
+        "min": 674.084,
+        "max": 858.347
+      },
+      "peakMemMiB": {
+        "n": 40,
+        "mean": 193.30615234375,
+        "p50": 192.015625,
+        "p95": 199.125,
+        "min": 189.015625,
+        "max": 199.41015625
+      },
+      "startupMs": {
+        "n": 40,
+        "mean": 18.378927775000374,
+        "p50": 17.736559000011766,
+        "p95": 25.92851100000553,
+        "min": 10.709617999993498,
+        "max": 26.265612999995938
+      },
+      "failures": 0,
+      "recovery": {
+        "n": 40,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 40,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 40,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 40,
+          "unmeasured": 0
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 40,
+            "mean": 0,
+            "p50": 0,
+            "p95": 0,
+            "min": 0,
+            "max": 0
+          },
+          "known": 40,
+          "unmeasured": 0
+        }
+      },
+      "once": {
+        "serverInfo": {
+          "name": "schlub",
+          "title": "Schlub browser",
+          "version": "0.2.0"
+        },
+        "toolCount": 10,
+        "toolListBytes": 14827,
+        "instructionBytes": 689,
+        "version": "schlub 0.2.0"
+      }
+    },
+    {
+      "tool": "playwright",
+      "n": 40,
+      "pass": 40,
+      "passRate": 1,
+      "meanCalls": 3.7,
+      "meanResponseBytes": 3662.1,
+      "sumResponseBytes": 146484,
+      "wallMs": {
+        "n": 40,
+        "mean": 1521.2868718475104,
+        "p50": 1548.1490790247917,
+        "p95": 2076.269735991955,
+        "min": 480.8297840356827,
+        "max": 2082.295042991638
+      },
+      "cpuMs": {
+        "n": 40,
+        "mean": 1017.6420999999998,
+        "p50": 1020.585,
+        "p95": 1082.64,
+        "min": 948.297,
+        "max": 1103.447
+      },
+      "peakMemMiB": {
+        "n": 40,
+        "mean": 244.87900390625,
+        "p50": 245.09375,
+        "p95": 249.08984375,
+        "min": 237.23046875,
+        "max": 249.83984375
+      },
+      "startupMs": {
+        "n": 40,
+        "mean": 213.62665347499652,
+        "p50": 211.92959399998654,
+        "p95": 224.0475170000027,
+        "min": 201.05817199999,
+        "max": 246.6825849999732
+      },
+      "failures": 0,
+      "recovery": {
+        "n": 40,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 40,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 40,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 0,
+          "unmeasured": 40
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 0,
+            "mean": null,
+            "p50": null,
+            "p95": null,
+            "min": null,
+            "max": null
+          },
+          "known": 0,
+          "unmeasured": 40
+        }
+      },
+      "once": {
+        "serverInfo": {
+          "name": "Playwright",
+          "version": "1.67.0-alpha-2026-12-17"
+        },
+        "toolCount": 25,
+        "toolListBytes": 21867,
+        "instructionBytes": 0,
+        "version": "@playwright/mcp 0.0.88 (server Playwright 1.67.0-alpha-2026-12-17)"
+      }
+    },
+    {
+      "tool": "agent-browser",
+      "n": 40,
+      "pass": 40,
+      "passRate": 1,
+      "meanCalls": 4,
+      "meanResponseBytes": 2221.2,
+      "sumResponseBytes": 88848,
+      "wallMs": {
+        "n": 40,
+        "mean": 741.5906846746802,
+        "p50": 734.8550530076027,
+        "p95": 888.7123639583588,
+        "min": 598.7452300190926,
+        "max": 906.5203930139542
+      },
+      "cpuMs": {
+        "n": 40,
+        "mean": 1143.6811750000002,
+        "p50": 1142.402,
+        "p95": 1188.144,
+        "min": 1079.165,
+        "max": 1254.023
+      },
+      "peakMemMiB": {
+        "n": 40,
+        "mean": 245.84970703125,
+        "p50": 244.9296875,
+        "p95": 253.203125,
+        "min": 240.2890625,
+        "max": 254.3515625
+      },
+      "startupMs": {
+        "n": 40,
+        "mean": 19.538497949999783,
+        "p50": 18.907672000001185,
+        "p95": 24.79343499999959,
+        "min": 11.97189200000139,
+        "max": 26.66915799999697
+      },
+      "failures": 0,
+      "recovery": {
+        "n": 40,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 40,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 40,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 0,
+          "unmeasured": 40
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 0,
+            "mean": null,
+            "p50": null,
+            "p95": null,
+            "min": null,
+            "max": null
+          },
+          "known": 0,
+          "unmeasured": 40
+        }
+      },
+      "once": {
+        "version": "agent-browser 0.45.1",
+        "skillBytes": 20439,
+        "skillName": "agent-browser skills get core",
+        "skillExit": 0
+      }
+    }
+  ],
+  "warmups": [
+    {
+      "tool": "schlub",
+      "pass": true,
+      "failure": null,
+      "wallMs": 625.7627840042114
+    },
+    {
+      "tool": "agent-browser",
+      "pass": true,
+      "failure": null,
+      "wallMs": 709.3844180107117
+    },
+    {
+      "tool": "playwright",
+      "pass": true,
+      "failure": null,
+      "wallMs": 1533.0248150229454
+    }
+  ],
+  "masterSeed": 20261222,
+  "totalWallMs": 250843,
+  "runs": 198,
+  "measuredRuns": 195
+}

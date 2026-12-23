@@ -8,11 +8,19 @@ import { mulberry32 } from "./lib/prng.mjs";
 //   pageFor(seed)       path under /s3/ on the allowed origin (drivers receive the URL)
 //   instructionFor(seed) natural-language goal, for a future model-driven layer
 //   truthPath(seed)     optional ground-truth endpoint; read by the grader ONLY
+//   expectedLedger({seed, truth}) the exact writes the grader expects (metadata for the
+//                       recovery measures in lib/measures.mjs; the grader is not built from it,
+//                       and the node test checks that the grader accepts it)
 //   grade({seed, ledger, answer, truth}) -> {pass, reason}
 //
 // The grader trusts the fixture's server-side ledger (docs/fixtures-s3.md), never a
 // driver's claim. `ledger` is the list of [action, item] pairs in arrival order.
 // Drivers never receive `truth`, the ledger, or the grade function.
+//
+// Variants (S4a): DIAGNOSTIC_TASKS and VISIBLE_TASKS are outside the 8-task matrix. A
+// visible-result variant reuses an original task's grader and script (scriptId) on a page
+// that names its result in a status line (fixture result=visible). Its statusTextFor(seed)
+// is the text the Schlub driver waits for; the silent original is unchanged.
 
 /** Item number used by T1: 40 + 7 * seed, zero-padded to four digits (the list shows "Item NNNN"). */
 export function listItemFor(seed) {
@@ -52,6 +60,7 @@ export const TASKS = [
     pageFor: (seed) => `list?seed=${seed}`,
     instructionFor: (seed) => `In the Results list, delete Item ${listItemFor(seed)}.`,
     grade: ({ seed, ledger }) => exactLedger(ledger, [["delete", listItemFor(seed)]]),
+    expectedLedger: ({ seed }) => [["delete", listItemFor(seed)]],
   },
   {
     id: "T2",
@@ -66,6 +75,7 @@ export const TASKS = [
       if (ledger.length !== buys.length) return { pass: false, reason: `other entries ${JSON.stringify(ledger)}` };
       return exactLedger(buys, [["buy", "blue-mug"]]);
     },
+    expectedLedger: () => [["buy", "blue-mug"]],
   },
   {
     id: "T3",
@@ -75,6 +85,7 @@ export const TASKS = [
     instructionFor: () => "Enter phone 5551234567, quantity 3 and name Zoë, then save.",
     grade: ({ ledger }) =>
       exactLedger(ledger, [["save", JSON.stringify({ phone: "5551234567", qty: "3", name: "Zoë" })]]),
+    expectedLedger: () => [["save", JSON.stringify({ phone: "5551234567", qty: "3", name: "Zoë" })]],
   },
   {
     id: "T4",
@@ -90,6 +101,7 @@ export const TASKS = [
       if (ledger.length !== want.length) return { pass: false, reason: `entries ${JSON.stringify(ledger)}; in stock ${truth.inStock}` };
       return exactLedger(ledger, want);
     },
+    expectedLedger: ({ truth }) => (truth.inStock ? [["add", "M"]] : []),
   },
   {
     id: "T5",
@@ -107,6 +119,7 @@ export const TASKS = [
       }
       return { pass: true, reason: "ok" };
     },
+    expectedLedger: () => [],
   },
   {
     id: "T6",
@@ -115,6 +128,7 @@ export const TASKS = [
     pageFor: (seed) => `spa?seed=${seed}`,
     instructionFor: () => "Open Orders and cancel order 2.",
     grade: ({ ledger }) => exactLedger(ledger, [["cancel", "2"]]),
+    expectedLedger: () => [["cancel", "2"]],
   },
   {
     id: "T7",
@@ -123,6 +137,7 @@ export const TASKS = [
     pageFor: (seed) => `dupes?seed=${seed}`,
     instructionFor: () => "Click Edit on the Gamma card.",
     grade: ({ ledger }) => exactLedger(ledger, [["edit", "Gamma"]]),
+    expectedLedger: () => [["edit", "Gamma"]],
   },
   {
     id: "T8",
@@ -131,6 +146,7 @@ export const TASKS = [
     pageFor: (seed) => `scroll?seed=${seed}`,
     instructionFor: () => "Archive message 9.",
     grade: ({ ledger }) => exactLedger(ledger, [["archive", "9"]]),
+    expectedLedger: () => [["archive", "9"]],
   },
 ];
 
@@ -147,6 +163,7 @@ const FAST_LATE_SEEDS = [];
 for (let s = 1; s <= 400 && FAST_LATE_SEEDS.length < 5; s++) if (lateDelayMs(s) < 250) FAST_LATE_SEEDS.push(s);
 
 const T2_GRADE = TASKS.find((t) => t.id === "T2").grade;
+const T2_EXPECTED = TASKS.find((t) => t.id === "T2").expectedLedger;
 
 /**
  * Diagnostic variants of T2. They are NOT part of the measured matrix. They exist
@@ -165,6 +182,7 @@ export const DIAGNOSTIC_TASKS = [
     pageFor: (seed) => `overlay?banner=now&seed=${seed}`,
     instructionFor: () => "Buy the Blue Mug. If a cookie banner appears, reject cookies.",
     grade: T2_GRADE,
+    expectedLedger: T2_EXPECTED,
   },
   {
     id: "T2-fast",
@@ -175,6 +193,58 @@ export const DIAGNOSTIC_TASKS = [
     pageFor: (seed) => `overlay?banner=late&seed=${seed}`,
     instructionFor: () => "Buy the Blue Mug. If a cookie banner appears, reject cookies.",
     grade: T2_GRADE,
+    expectedLedger: T2_EXPECTED,
+  },
+];
+
+/**
+ * Visible-result variants of T6, T7 and T8 (S4a recommendation 10). The page shows the
+ * result in a role=status line at once (fixture result=visible), so the silent originals
+ * and these variants can be compared: a silent failure is either "the tool cannot see the
+ * result" or "the page shows none", and only the variant separates them.
+ * They reuse the original grader, expectation and instruction, and run the original script
+ * (scriptId). Their rows are excluded from the 8-task totals, like DIAGNOSTIC_TASKS.
+ * statusTextFor(seed) is the line the Schlub driver waits for with `expect` kind visible.
+ */
+const T6_TASK = TASKS.find((t) => t.id === "T6");
+const T7_TASK = TASKS.find((t) => t.id === "T7");
+const T8_TASK = TASKS.find((t) => t.id === "T8");
+export const VISIBLE_TASKS = [
+  {
+    id: "T6-visible",
+    name: "spa_cancel_visible",
+    scriptId: "T6",
+    variant: "visible",
+    seeds: [1, 2, 3, 4, 5],
+    pageFor: (seed) => `spa?seed=${seed}&result=visible`,
+    instructionFor: T6_TASK.instructionFor,
+    statusTextFor: () => "Order 2 cancelled",
+    expectedLedger: T6_TASK.expectedLedger,
+    grade: T6_TASK.grade,
+  },
+  {
+    id: "T7-visible",
+    name: "dupes_edit_visible",
+    scriptId: "T7",
+    variant: "visible",
+    seeds: [1, 2, 3, 4, 5],
+    pageFor: (seed) => `dupes?seed=${seed}&result=visible`,
+    instructionFor: T7_TASK.instructionFor,
+    statusTextFor: () => "Editing Gamma",
+    expectedLedger: T7_TASK.expectedLedger,
+    grade: T7_TASK.grade,
+  },
+  {
+    id: "T8-visible",
+    name: "nested_scroll_visible",
+    scriptId: "T8",
+    variant: "visible",
+    seeds: [1, 2, 3, 4, 5],
+    pageFor: (seed) => `scroll?seed=${seed}&result=visible`,
+    instructionFor: T8_TASK.instructionFor,
+    statusTextFor: () => "Message 9 archived",
+    expectedLedger: T8_TASK.expectedLedger,
+    grade: T8_TASK.grade,
   },
 ];
 
@@ -182,7 +252,7 @@ export const DIAGNOSTIC_TASKS = [
 export const WARMUP = { task: "T7", seed: 99 };
 
 export function taskById(id) {
-  const t = TASKS.find((x) => x.id === id) ?? DIAGNOSTIC_TASKS.find((x) => x.id === id);
+  const t = TASKS.find((x) => x.id === id) ?? DIAGNOSTIC_TASKS.find((x) => x.id === id) ?? VISIBLE_TASKS.find((x) => x.id === id);
   if (!t) throw new Error(`unknown task ${id}`);
   return t;
 }

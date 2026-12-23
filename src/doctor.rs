@@ -229,7 +229,12 @@ pub async fn run(choice: &Choice, launch: bool) -> Report {
     }
 
     // Launch check: sandbox, protocol, and every capability, on about:blank.
-    let cfg = RunConfig { engine: Choice::Path(selected.path.clone()), policy: Arc::new(OriginPolicy::default()), always_check: true };
+    let cfg = RunConfig {
+        engine: Choice::Path(selected.path.clone()),
+        policy: Arc::new(OriginPolicy::default()),
+        always_check: true,
+        experiments: Default::default(),
+    };
     let started = Instant::now();
     let deadline = started + crate::limits::LAUNCH_BUDGET + Duration::from_secs(5);
     let (_tx, mut cancel) = tokio::sync::watch::channel(false);

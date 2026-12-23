@@ -39,6 +39,10 @@ pub struct RefEntry {
     pub name: String,
     /// Identity context digest (0 = none).
     pub ctx: u64,
+    /// Issued from a partial read of a page too large to read whole: the DOM
+    /// node whose subtree was read. Resolving the ref reads that subtree again,
+    /// so its identity is checked the same way it was computed (S4a scale).
+    pub root: Option<i64>,
 }
 
 #[derive(Debug, Default)]
@@ -74,13 +78,14 @@ pub enum Lookup<'a> {
 
 impl RefTable {
     /// Alias for a node, reusing an existing ref when the node and fingerprint match.
-    pub fn alias(&mut self, loader: &str, backend: i64, role: &str, name: &str, ctx: u64) -> String {
+    pub fn alias(&mut self, loader: &str, backend: i64, role: &str, name: &str, ctx: u64, root: Option<i64>) -> String {
         let key = (loader.to_string(), backend);
         if let Some(&n) = self.by_node.get(&key) {
             if let Some(e) = self.by_ref.get(&n)
                 && e.role == role
                 && e.name == name
                 && e.ctx == ctx
+                && e.root == root
             {
                 return format!("e{n}");
             }
@@ -94,7 +99,7 @@ impl RefTable {
             self.by_node.remove(&(e.loader, e.backend));
         }
         let n = LAST_REF.fetch_add(1, Ordering::Relaxed) + 1;
-        self.by_ref.insert(n, RefEntry { backend, loader: loader.to_string(), role: role.to_string(), name: name.to_string(), ctx });
+        self.by_ref.insert(n, RefEntry { backend, loader: loader.to_string(), role: role.to_string(), name: name.to_string(), ctx, root });
         self.by_node.insert(key, n);
         format!("e{n}")
     }
@@ -151,16 +156,16 @@ mod tests {
     #[test]
     fn same_node_same_fingerprint_keeps_ref() {
         let mut t = RefTable::default();
-        let a = t.alias("L1", 10, "button", "Save", 0);
-        assert_eq!(t.alias("L1", 10, "button", "Save", 0), a);
-        assert_ne!(t.alias("L1", 11, "button", "Save", 0), a);
+        let a = t.alias("L1", 10, "button", "Save", 0, None);
+        assert_eq!(t.alias("L1", 10, "button", "Save", 0, None), a);
+        assert_ne!(t.alias("L1", 11, "button", "Save", 0, None), a);
     }
 
     #[test]
     fn changed_semantics_issue_a_new_ref_and_retire_the_old() {
         let mut t = RefTable::default();
-        let a = t.alias("L1", 10, "button", "Save", 0);
-        let b = t.alias("L1", 10, "button", "Saving", 0);
+        let a = t.alias("L1", 10, "button", "Save", 0, None);
+        let b = t.alias("L1", 10, "button", "Saving", 0, None);
         assert_ne!(a, b);
         assert_eq!(t.lookup(&a), Lookup::Retired(Retirement::Other));
         assert!(matches!(t.lookup(&b), Lookup::Live(_)));
@@ -169,10 +174,10 @@ mod tests {
     #[test]
     fn document_change_retires_and_never_reuses() {
         let mut t = RefTable::default();
-        let a = t.alias("L1", 10, "button", "Save", 0);
+        let a = t.alias("L1", 10, "button", "Save", 0, None);
         t.retire_other_documents("L2");
         assert_eq!(t.lookup(&a), Lookup::Retired(Retirement::Gone));
-        let b = t.alias("L2", 10, "button", "Save", 0);
+        let b = t.alias("L2", 10, "button", "Save", 0, None);
         assert_ne!(a, b);
         assert_eq!(t.lookup("e99999999999"), Lookup::Unknown);
         assert_eq!(t.lookup("bogus"), Lookup::Unknown);
@@ -182,9 +187,9 @@ mod tests {
     fn a_new_table_never_reissues_an_earlier_number() {
         // A persistent client that closes and reopens its session gets a new table.
         let mut first = RefTable::default();
-        let old = first.alias("L1", 10, "button", "Delete", 0);
+        let old = first.alias("L1", 10, "button", "Delete", 0, None);
         let mut second = RefTable::default();
-        let new = second.alias("L9", 10, "button", "Delete", 0);
+        let new = second.alias("L9", 10, "button", "Delete", 0, None);
         assert_ne!(old, new);
         assert_eq!(second.lookup(&old), Lookup::Retired(Retirement::Other));
     }
@@ -192,9 +197,9 @@ mod tests {
     #[test]
     fn live_refs_are_bounded() {
         let mut t = RefTable::default();
-        let first = t.alias("L", -1, "button", "x", 0);
+        let first = t.alias("L", -1, "button", "x", 0, None);
         for i in 0..(MAX_LIVE_REFS as i64 + 10) {
-            t.alias("L", i, "button", "x", 0);
+            t.alias("L", i, "button", "x", 0, None);
         }
         assert!(t.by_ref.len() <= MAX_LIVE_REFS);
         assert_eq!(t.lookup(&first), Lookup::Retired(Retirement::Other));
@@ -203,8 +208,8 @@ mod tests {
     #[test]
     fn retirement_remembers_whether_the_element_is_gone() {
         let mut t = RefTable::default();
-        let gone = t.alias("L1", 10, "button", "Save", 0);
-        let changed = t.alias("L1", 11, "button", "Edit", 0);
+        let gone = t.alias("L1", 10, "button", "Save", 0, None);
+        let changed = t.alias("L1", 11, "button", "Edit", 0, None);
         t.retire(&gone, Retirement::Gone);
         t.retire(&changed, Retirement::Other);
         // Asked twice: the reason persists, it is not a one-shot answer.
@@ -220,10 +225,10 @@ mod tests {
     #[test]
     fn remembered_gone_refs_are_bounded_and_degrade_to_unknown_reason() {
         let mut t = RefTable::default();
-        let first = t.alias("L", -1, "button", "x", 0);
+        let first = t.alias("L", -1, "button", "x", 0, None);
         t.retire(&first, Retirement::Gone);
         for i in 0..(MAX_GONE_REFS as i64 + 10) {
-            let r = t.alias("L", i, "button", "x", 0);
+            let r = t.alias("L", i, "button", "x", 0, None);
             t.retire(&r, Retirement::Gone);
         }
         assert!(t.gone.len() <= MAX_GONE_REFS);

@@ -81,6 +81,24 @@ pub struct PageState {
     /// Document (loader) whose dispatch guard could not be read back after
     /// input: it is removed before the next action (`act::disarm_unread_guard`).
     pub guard_unread: Option<String>,
+    /// Document (loader) whose accessibility tree was too large to read whole
+    /// (S4a scale), with its element count at the time. Later whole-page reads
+    /// of it are refused at once instead of making the browser serialize it
+    /// again, until the page has shrunk to under three quarters of that count
+    /// (`locate::fresh_index`); scoped reads still work. A new document has
+    /// another loader, so it is never refused by this.
+    pub too_large: Option<(String, u64)>,
+    /// The last scope resolved over the whole of a too-large document:
+    /// (loader, anchor, DOM activity total at the time, element, when). Reused
+    /// only while the document and its activity total are unchanged, and for at
+    /// most [`crate::browser::locate::SCOPE_CACHE_TTL`]: the activity counter
+    /// misses some changes (shadow roots attached later, closed shadow roots),
+    /// so the count is always repeated between calls (`locate::one_in_document`).
+    pub scope_cache: Option<(String, String, u64, i64, Instant)>,
+    /// `--experiment network-hints` only: recent requests the page made
+    /// (bounded, coarse; see [`RequestNote`]). Empty and unrecorded otherwise.
+    pub record_requests: bool,
+    pub requests: std::collections::VecDeque<RequestNote>,
     pub events: EventRing,
     /// Loader ID → document number, for `d<n>` handles.
     docs: HashMap<String, u64>,
@@ -248,6 +266,8 @@ pub struct Session {
     pub views: Mutex<ViewCache>,
     /// Stored extractions (`x<n>`), for cursors.
     pub extracts: Mutex<super::extract::ExtractCache>,
+    /// Operator-chosen S4a experiments (all off by default).
+    pub experiments: crate::runtime::Experiments,
     /// Serializes creation of the isolated world, so two concurrent callers
     /// (an operation and an `events` long poll) never instrument a document twice.
     world_lock: tokio::sync::Mutex<()>,
@@ -297,7 +317,13 @@ impl Session {
 
     /// Attach to the initial blank page and install browser-wide request policy
     /// before anything can load.
-    pub async fn attach(conn: Connection, mut events: mpsc::Receiver<Event>, policy: Arc<OriginPolicy>, deadline: Instant) -> Res<Session> {
+    pub async fn attach(
+        conn: Connection,
+        mut events: mpsc::Receiver<Event>,
+        policy: Arc<OriginPolicy>,
+        experiments: crate::runtime::Experiments,
+        deadline: Instant,
+    ) -> Res<Session> {
         // Policy first: browser-level Fetch interception pauses every request from
         // every target (pages, frames, redirect hops, subresources) at request stage.
         conn.call("Fetch.enable", json!({"patterns": [{"urlPattern": "*", "requestStage": "Request"}]}), None, deadline).await?;
@@ -380,6 +406,8 @@ impl Session {
                 s.url = url;
             }
         });
+        // Requests are noted only under `--experiment network-hints`.
+        tree_placeholder.quietly(|s| s.record_requests = experiments.network_hints);
         Ok(Session {
             conn,
             sid,
@@ -388,6 +416,7 @@ impl Session {
             refs: Mutex::new(RefTable::default()),
             views: Mutex::default(),
             extracts: Mutex::default(),
+            experiments,
             world_lock: tokio::sync::Mutex::new(()),
         })
     }
@@ -570,6 +599,56 @@ const WATCH_SCRIPT: &str = r#"(() => {
   return 'ok';
 })()"#;
 
+/// One request the page made, as the `network-hints` experiment keeps it:
+/// never the URL, query, headers or body. `route` keeps a path segment only if
+/// it is a short lowercase word ([`route_class`]).
+#[derive(Debug, Clone)]
+pub struct RequestNote {
+    pub at: Instant,
+    pub method: String,
+    pub route: String,
+    pub kind: String,
+    pub same_origin: bool,
+}
+
+/// Requests kept for the `network-hints` experiment.
+const MAX_REQUEST_NOTES: usize = 64;
+
+/// A coarse, privacy-reducing class of a URL path: up to four segments, each
+/// kept only when it looks like an ordinary word ([`plain_word`]), otherwise
+/// `:x`; deeper paths end in `/…`. Query and fragment are
+/// dropped. A kept word can still be personal (a user name in a path), which
+/// is one reason the experiment is off by default (docs/s4a.md#experiments).
+pub fn route_class(url: &str) -> String {
+    let path = url::Url::parse(url).map(|u| u.path().to_string()).unwrap_or_default();
+    let segs: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
+    let shown: Vec<&str> = segs.iter().take(4).map(|s| if plain_word(s) { *s } else { ":x" }).collect();
+    format!("/{}{}", shown.join("/"), if segs.len() > 4 { "/…" } else { "" })
+}
+
+/// Whether a path segment looks like an ordinary word, safe to show in a route
+/// class: at most 16 characters of lowercase letters, `-` and `_`, and every
+/// part between separators pronounceable (it has a vowel, no run of five
+/// consonants) and not hexadecimal-looking (six or more of `a`–`f` only).
+/// Letter-only tokens such as invitation codes mostly fail one of these; the
+/// rule over-masks real words rather than show a token.
+fn plain_word(s: &str) -> bool {
+    if s.is_empty() || s.len() > 16 || !s.chars().all(|c| c.is_ascii_lowercase() || c == '-' || c == '_') {
+        return false;
+    }
+    s.split(['-', '_']).filter(|p| !p.is_empty()).all(|p| {
+        let vowel = |c: char| "aeiouy".contains(c);
+        let hexish = p.len() >= 6 && p.chars().all(|c| ('a'..='f').contains(&c));
+        let mut run = 0;
+        let mut longest = 0;
+        for c in p.chars() {
+            run = if vowel(c) { 0 } else { run + 1 };
+            longest = longest.max(run);
+        }
+        p.chars().any(vowel) && longest < 5 && !hexish
+    })
+}
+
 fn handle_event(ev: &Event, conn: &Connection, policy: &OriginPolicy, sid: &str, state: &StateHandle) {
     match ev.method.as_str() {
         // Browser-wide interception: decide every request against the exact-origin
@@ -579,6 +658,26 @@ fn handle_event(ev: &Event, conn: &Connection, policy: &OriginPolicy, sid: &str,
             let url = ev.params["request"]["url"].as_str().unwrap_or_default();
             if policy.allows(url) {
                 conn.send_detached("Fetch.continueRequest", json!({"requestId": request_id}), ev.session_id.as_deref());
+                let kind = ev.params["resourceType"].as_str().unwrap_or_default();
+                if matches!(kind, "XHR" | "Fetch" | "Document") {
+                    let method = ev.params["request"]["method"].as_str().unwrap_or_default().to_string();
+                    state.quietly(|s| {
+                        if !s.record_requests {
+                            return;
+                        }
+                        let same_origin = origin_of(url) == origin_of(&s.url);
+                        if s.requests.len() >= MAX_REQUEST_NOTES {
+                            s.requests.pop_front();
+                        }
+                        s.requests.push_back(RequestNote {
+                            at: Instant::now(),
+                            method,
+                            route: route_class(url),
+                            kind: kind.to_string(),
+                            same_origin,
+                        });
+                    });
+                }
             } else {
                 conn.send_detached(
                     "Fetch.failRequest",
@@ -804,5 +903,27 @@ mod ring_tests {
         assert_eq!(kinds.last(), Some(&"focus"));
         let total: u64 = ev.iter().filter(|e| e.kind == "changed").map(|e| e.detail["count"].as_u64().unwrap()).sum();
         assert_eq!(total, 7, "every reported change is counted once");
+    }
+}
+
+#[cfg(test)]
+mod route_tests {
+    use super::route_class;
+
+    /// The `network-hints` experiment never reports a query, an identifier or
+    /// a long segment: only short lowercase words survive.
+    #[test]
+    fn route_classes_drop_identifiers_and_queries() {
+        assert_eq!(route_class("http://a.test/s3/ledger"), "/:x/ledger");
+        assert_eq!(route_class("http://a.test/api/orders/1234/cancel?token=abc#f"), "/api/orders/:x/cancel");
+        assert_eq!(route_class("http://a.test/users/Alice/settings"), "/users/:x/settings");
+        assert_eq!(route_class("http://a.test/one/two/three/four/five"), "/one/two/three/four/…");
+        assert_eq!(route_class("http://a.test/averyveryverylongsegmentname"), "/:x");
+        assert_eq!(route_class("not a url"), "/");
+        // Letter-only tokens are masked too (S4a review).
+        assert_eq!(route_class("http://a.test/invite/kqzwjxhgfvbmtnrl"), "/invite/:x");
+        assert_eq!(route_class("http://a.test/s/deadbeefcafe"), "/:x/:x");
+        assert_eq!(route_class("http://a.test/api/order-items/zxcvb"), "/api/order-items/:x");
+        assert_eq!(route_class("http://a.test/checkout/payment"), "/checkout/payment");
     }
 }

@@ -18,6 +18,8 @@ import { wrap, newRunId, stopSlice } from "../../lib/cgroup.mjs";
 
 export const TOOL_ID = "agent-browser";
 export const TOOL_LABEL = "agent-browser 0.45.1";
+// Plain-text results: no error codes, so the verification timeout measures are null (lib/measures.mjs).
+export const REPORTS_ERROR_CODES = false;
 export const kind = "cli";
 
 export function runEnv({ runId, cfg }) {

@@ -111,6 +111,21 @@ S2 must make the S1 contract usable from the CLI, a persistent subprocess, MCP a
 
   No single dependency dominates.
 
+## S4a review: delivery and unmet expectations
+
+**Question.** [S4a recommendation #3](../s4a.md) asked whether to separate proven delivery, uncertain delivery and an unmet application expectation on the wire, for example with a new `expectation_unmet` code or a `dispatched` effect for actions whose expectation failed.
+
+**Decision (2026-12-23, S4a).** No new error code and no effect change. An action whose expectation did not come true stays `outcome_unknown` with effect `unknown`. The distinction lives in `error.detail`: `delivered` (the dispatch guard saw the input arrive at its target), `last`, `reason`, `observed`, `waitedMs`, `pageLoading`, `target` and the action's own read-back. The message names the case and says not to resend ([interface](../interface.md#results-added-in-s4a)).
+
+**Why.**
+
+- Proof that input reached the page is not proof about the site. A page that sends a write and shows nothing (the S1 stall gate: a request the server never answers; T6 and T8 in the benchmark) and a page that ignored the click look the same to Schlub. Both have unknown site state. A distinct code that reads as "it didn't work" invites a resend, which is exactly the duplicate write the contract exists to prevent.
+- The S1 gate `stalled_response_reports_unknown_effect_within_deadline` requires `outcome_unknown` for that stall. During S4a a prototype `expectation_unmet` code broke that gate, and the gate was right.
+- Callers already branch on `effect`. Every adapter maps `outcome_unknown` the same way (CLI exit 5, MCP `isError`, `next: inspect_receipt`). Adding detail fields is a compatible change for every adapter, and the S2 golden results changed only by those fields.
+- Network evidence could separate some cases later, but S4a's `network-hints` experiment shows requests only as hints: a request and even a 2xx answer cannot prove the intended write.
+
+**Reconsider when** a qualified, independent source of site state exists (for example an operator-approved read of an order history), so that "no effect" can be proven instead of guessed.
+
 ## Reconsider when
 
 - A host needs a schema construct the portable dialect lacks, or a client limit forces smaller tool lists. Then introduce presets.

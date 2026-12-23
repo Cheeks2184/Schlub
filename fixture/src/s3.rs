@@ -288,15 +288,15 @@ pub fn page_html(name: &str, query: &str) -> Result<String, PageError> {
     let seed = seed_param(query)?;
     let html = match name {
         "list" => list_page(query, seed)?,
-        "dupes" => dupes_page(seed),
+        "dupes" => dupes_page(query, seed)?,
         "overlay" => overlay_page(query, seed)?,
-        "scroll" => scroll_page(seed),
+        "scroll" => scroll_page(query, seed)?,
         "shift" => shift_page(seed),
         "evasive" => evasive_page(query, seed)?,
         "controlled" => controlled_page(seed),
         "unicode" => unicode_page(seed),
         "poll" => poll_page(seed),
-        "spa" | "spa/orders" | "spa/settings" => spa_page(seed),
+        "spa" | "spa/orders" | "spa/settings" => spa_page(query, seed)?,
         "shadow" => shadow_page(seed),
         "drag" => drag_page(query, seed)?,
         "keys" => keys_page(seed),
@@ -307,6 +307,8 @@ pub fn page_html(name: &str, query: &str) -> Result<String, PageError> {
         "stale" => stale_page(seed),
         "nav" => nav_page(query, seed)?,
         "focus" => focus_page(seed),
+        "protected" => protected_page(query, seed)?,
+        "huge" => huge_page(query, seed)?,
         _ => return Err(PageError::NotFound),
     };
     Ok(html)
@@ -351,6 +353,75 @@ const CONSENT_JS: &str = r##"
   });
   dialog.querySelector('[data-consent="reject"]').addEventListener('click', () => dialog.remove());
 })();
+"##;
+
+/// How a page answers a recorded action (`result=` query, S4a). The original task
+/// pages (no parameter) are `silent`: the server records the action and the page
+/// shows nothing, so no observation can confirm it. The other variants exist to
+/// separate "the tool cannot see a result" from "the page shows none":
+///
+/// * `visible` – a status line names the result at once;
+/// * `delayed` – the same line appears after a seeded 600 to 1,199 ms;
+/// * `noop`    – the control does nothing at all (no record, no change): the
+///   control for "an action that had no effect".
+///
+/// A silent page renders exactly as before the variants existed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ResultMode {
+    Silent,
+    Visible,
+    Delayed,
+    Noop,
+}
+
+impl ResultMode {
+    fn from_query(query: &str) -> Result<ResultMode, PageError> {
+        Ok(match query_param(query, "result") {
+            None | Some("silent") => ResultMode::Silent,
+            Some("visible") => ResultMode::Visible,
+            Some("delayed") => ResultMode::Delayed,
+            Some("noop") => ResultMode::Noop,
+            Some(_) => return Err(PageError::BadRequest),
+        })
+    }
+
+    /// The status line a variant page shows its result in (empty for `silent`).
+    fn status_html(self) -> &'static str {
+        match self {
+            ResultMode::Silent => "",
+            _ => "<p role=\"status\" id=\"result\"></p>",
+        }
+    }
+
+    /// Script placed between the prelude and the page's own script: it wraps
+    /// `ledger` so every recorded action also (or instead) drives the status line.
+    /// Empty for `silent`, which keeps the original page byte for byte.
+    fn script(self, page_js: &str) -> String {
+        let mode = match self {
+            ResultMode::Silent => return page_js.to_string(),
+            ResultMode::Visible => "visible",
+            ResultMode::Delayed => "delayed",
+            ResultMode::Noop => "noop",
+        };
+        format!("const RESULT = \"{mode}\";\n{RESULT_JS}{page_js}")
+    }
+}
+
+const RESULT_JS: &str = r##"
+// Result variants (ResultMode in fixture/src/s3.rs). `noop` records nothing and
+// changes nothing; the others record exactly as the silent page does, then show
+// the result now or after a seeded delay.
+const resultEl = document.getElementById('result');
+const recordEffect = ledger;
+const RESULT_TEXT = { archive: 'Message {} archived', cancel: 'Order {} cancelled', edit: 'Editing {}' };
+ledger = function (action, item) {
+  if (RESULT === 'noop') return Promise.resolve();
+  const done = recordEffect(action, item);
+  const text = (RESULT_TEXT[action] || (action + ' {}: done')).replace('{}', String(item));
+  if (RESULT === 'visible') resultEl.textContent = text;
+  else setTimeout(() => { resultEl.textContent = text; }, 600 + Math.floor(rand() * 600));
+  return done;
+};
 "##;
 
 const BASE_CSS: &str = r##"
@@ -532,7 +603,8 @@ for (const btn of document.querySelectorAll('article button')) {
 }
 "##;
 
-fn dupes_page(seed: u32) -> String {
+fn dupes_page(query: &str, seed: u32) -> Result<String, PageError> {
+    let result = ResultMode::from_query(query)?;
     let mut cards = String::new();
     for name in dupes_order(seed) {
         let id = name.to_lowercase();
@@ -540,8 +612,8 @@ fn dupes_page(seed: u32) -> String {
             "<article aria-labelledby=\"name-{id}\"><h2 id=\"name-{id}\">{name}</h2><p>Details for {name}.</p><button type=\"button\" data-action=\"edit\">Edit</button> <button type=\"button\" data-action=\"delete\">Delete</button></article>\n"
         ));
     }
-    let body = format!("<h1>Team</h1>\n{cards}");
-    document("dupes", "Team", seed, DUPES_CSS, &body, DUPES_JS)
+    let body = format!("<h1>Team</h1>\n{}{cards}", result.status_html());
+    Ok(document("dupes", "Team", seed, DUPES_CSS, &body, &result.script(DUPES_JS)))
 }
 
 const OVERLAY_CSS: &str = r##"
@@ -602,14 +674,15 @@ for (const btn of document.querySelectorAll('[role="region"][aria-label="Message
 }
 "##;
 
-fn scroll_page(seed: u32) -> String {
+fn scroll_page(query: &str, seed: u32) -> Result<String, PageError> {
+    let result = ResultMode::from_query(query)?;
     let mut messages = String::new();
     for n in 1..=10 {
         messages
             .push_str(&format!("<li><span>Message {n}</span><button type=\"button\" data-n=\"{n}\">Archive message {n}</button></li>\n"));
     }
     let body = format!(
-        r##"<header class="sticky-top"><h1>Inbox</h1><button type="button" id="compose">Compose</button></header>
+        r##"<header class="sticky-top"><h1>Inbox</h1>{status}<button type="button" id="compose">Compose</button></header>
 <div class="top-gap"></div>
 <section role="region" aria-label="Folders" class="folders">
   <div class="filler"></div>
@@ -618,9 +691,10 @@ fn scroll_page(seed: u32) -> String {
   <div class="tail"></div>
 </section>
 <div class="bottom-gap"></div>
-<footer class="sticky-bottom"><button type="button" id="help">Help</button></footer>"##
+<footer class="sticky-bottom"><button type="button" id="help">Help</button></footer>"##,
+        status = result.status_html()
     );
-    document("scroll", "Inbox", seed, SCROLL_CSS, &body, SCROLL_JS)
+    Ok(document("scroll", "Inbox", seed, SCROLL_CSS, &body, &result.script(SCROLL_JS)))
 }
 
 const SHIFT_CSS: &str = r##"
@@ -878,10 +952,14 @@ window.addEventListener('popstate', () => renderRoute(location.pathname));
 renderRoute(location.pathname);
 "##;
 
-fn spa_page(seed: u32) -> String {
-    let body = r##"<nav aria-label="Main"><a href="/s3/spa">Home</a><a href="/s3/spa/orders">Orders</a><a href="/s3/spa/settings">Settings</a></nav>
-<div id="view"></div>"##;
-    document("spa", "Store", seed, SPA_CSS, body, SPA_JS)
+fn spa_page(query: &str, seed: u32) -> Result<String, PageError> {
+    let result = ResultMode::from_query(query)?;
+    let body = format!(
+        r##"<nav aria-label="Main"><a href="/s3/spa">Home</a><a href="/s3/spa/orders">Orders</a><a href="/s3/spa/settings">Settings</a></nav>
+{}<div id="view"></div>"##,
+        result.status_html()
+    );
+    Ok(document("spa", "Store", seed, SPA_CSS, &body, &result.script(SPA_JS)))
 }
 
 const SHADOW_CSS: &str = r##"
@@ -1244,6 +1322,131 @@ addEl.addEventListener('click', () => {
 });
 "##;
 
+/// Protected fields (S4a #2, #5): each holds a synthetic marker (`MARKER-…`)
+/// that must never appear in any output, whatever the field's type claims.
+/// Ordinary fields (City, Passenger) must show their values. Save records only
+/// the city, so the ledger never holds a marker either.
+pub const PROTECTED_MARKERS: &[&str] = &["MARKER-PW-1", "MARKER-OTP-2", "MARKER-CC-3", "MARKER-MASK-4", "MARKER-PIN-5", "MARKER-TOKEN-6"];
+
+const PROTECTED_JS: &str = r##"
+document.getElementById('save').addEventListener('click', () => {
+  ledger('save', document.getElementById('city').value);
+  document.getElementById('status').textContent = 'Saved';
+});
+"##;
+
+/// `protected?scrollers=N` (default 0, at most 40) puts N small scroll
+/// containers before the fields, so a page has more scroll containers than one
+/// read reports (16): the protected-field scan must still reach every field
+/// after them (PR #8 review). Without the parameter the page is unchanged.
+fn protected_page(query: &str, seed: u32) -> Result<String, PageError> {
+    let scrollers = param_u32(query, "scrollers", 0, 40)?;
+    let boxes: String = (1..=scrollers)
+        .map(|k| format!("<div style=\"height:20px;overflow:auto\"><div style=\"height:60px\">Box {k}</div></div>\n"))
+        .collect();
+    let body = r##"<h1>Account</h1>
+<div class="field"><label for="city">City</label><input id="city" type="text" value="Springfield" autocomplete="off"></div>
+<div class="field"><label for="passenger">Passenger</label><input id="passenger" type="text" value="Ada" autocomplete="off"></div>
+<div class="field"><label for="pw">Password</label><input id="pw" type="password" value="MARKER-PW-1"></div>
+<div class="field"><label for="otp">Code</label><input id="otp" type="text" autocomplete="one-time-code" value="MARKER-OTP-2"></div>
+<div class="field"><label for="card">Card</label><input id="card" type="text" autocomplete="cc-number" value="MARKER-CC-3"></div>
+<div class="field"><label for="masked">Answer</label><input id="masked" type="text" style="-webkit-text-security: disc" value="MARKER-MASK-4" autocomplete="off"></div>
+<div class="field"><label for="pin">PIN</label><input id="pin" type="text" value="MARKER-PIN-5" autocomplete="off"></div>
+<div class="field"><label for="note">Note</label><textarea id="note" name="api_token">MARKER-TOKEN-6</textarea></div>
+<button type="button" id="save">Save</button>
+<p role="status" id="status"></p>"##;
+    let body = if boxes.is_empty() { body.to_string() } else { body.replacen("</h1>\n", &format!("</h1>\n{boxes}"), 1) };
+    Ok(document("protected", "Account", seed, "", &body, PROTECTED_JS))
+}
+
+// ---------------------------------------------------------------------------------------
+// huge: S4a scale coverage
+// ---------------------------------------------------------------------------------------
+
+const HUGE_CSS: &str = r##"
+table { border-collapse: collapse; }
+td { border: 1px solid #ddd; padding: 2px 6px; }
+"##;
+
+const HUGE_JS: &str = r##"
+// Every row is a real, rendered element (no virtualization): the page is large
+// in the accessibility tree, not only in its scroll height. Each row has a
+// Delete button with the same name, so a page-wide "Delete" is ambiguous far
+// beyond any candidate cutoff and `within` a row is the only way to name one.
+const body = document.getElementById('rows');
+const addRows = (from, to) => {
+  const frag = document.createDocumentFragment();
+  for (let k = from; k <= to; k++) {
+    const tr = document.createElement('tr');
+    const label = document.createElement('td');
+    label.textContent = 'Order #' + k;
+    const cell = document.createElement('td');
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.textContent = 'Delete';
+    del.addEventListener('click', () => ledger('delete', String(k)));
+    cell.append(del);
+    tr.append(label, cell);
+    frag.append(tr);
+  }
+  body.append(frag);
+};
+addRows(1, ROWS);
+// `grow=M`: a Display region whose buttons change the page's size, so a page
+// can become too large to read whole because of an action, or small again.
+const loadAll = document.getElementById('load-all');
+if (loadAll) {
+  loadAll.addEventListener('click', () => {
+    ledger('grow', String(GROW));
+    addRows(body.rows.length + 1, GROW);
+  });
+  document.getElementById('recent').addEventListener('click', () => {
+    ledger('trim', '10');
+    while (body.rows.length > 10) body.lastElementChild.remove();
+  });
+}
+// The small Billing form sits after the whole table: in a document too big to
+// read at once it is the part a cut-off read would miss.
+document.getElementById('save').addEventListener('click', () => {
+  ledger('save', document.getElementById('city').value);
+  document.getElementById('status').textContent = 'Saved';
+});
+"##;
+
+/// `huge?rows=N` (default 1000, max 60000): a table of N orders, each with an
+/// identically named Delete button, followed by a small Billing region (City,
+/// Save, a status line). Used for S4a scale checks: large and incomplete
+/// accessibility reads, cursors, duplicate names beyond cutoffs and a known
+/// small scope in a huge document. Records `delete <k>` and `save <city>`.
+///
+/// `grow=M` (at most 60000) adds a Display region: `Load all` appends rows up
+/// to M (records `grow <M>`), `Show recent` keeps the first 10 (records
+/// `trim 10`). `twin=1` adds a second region labelled `Billing ` (trailing
+/// space, which Chrome keeps in the raw accessible name), so a `Billing` scope
+/// is ambiguous. Without these the page is unchanged.
+fn huge_page(query: &str, seed: u32) -> Result<String, PageError> {
+    let rows = param_u32(query, "rows", 1000, 60_000)?;
+    let grow = param_u32(query, "grow", 0, 60_000)?;
+    let twin = param_u32(query, "twin", 0, 1)? == 1;
+    let body = r##"<h1>Orders archive</h1>
+<table aria-label="Orders"><tbody id="rows"></tbody></table>
+<section aria-label="Billing">
+<h2>Billing</h2>
+<div class="field"><label for="city">City</label><input id="city" type="text" value="Leeds" autocomplete="off"></div>
+<button type="button" id="save">Save</button>
+<p role="status" id="status"></p>
+</section>"##;
+    let controls = if grow > 0 {
+        "\n<section aria-label=\"Display\"><button type=\"button\" id=\"load-all\">Load all</button> <button type=\"button\" id=\"recent\">Show recent</button></section>"
+    } else {
+        ""
+    };
+    let twin = if twin { "\n<section aria-label=\"Billing \"><h2>Old billing</h2></section>" } else { "" };
+    let body = format!("{body}{controls}{twin}");
+    let script = format!("const ROWS = {rows};\nconst GROW = {grow};\n{HUGE_JS}");
+    Ok(document("huge", "Orders archive", seed, HUGE_CSS, &body, &script))
+}
+
 fn cart_page(seed: u32) -> String {
     let flags = cart_flags(seed);
     let dialog = if flags.banner { consent_html(false) } else { String::new() };
@@ -1485,6 +1688,8 @@ mod tests {
             "nav",
             "settle",
             "focus",
+            "protected",
+            "huge",
         ];
         let queries = ["seed=3", "seed=3&mutate=1", "seed=3&banner=now", "seed=3&n=2", "seed=3"];
         for name in names {
@@ -1510,6 +1715,39 @@ mod tests {
         assert_eq!(page_html("nav", "n=4").unwrap_err(), PageError::NotFound);
         assert!(page_html("nav", "n=3").unwrap().contains("Page 3"));
         assert!(!page_html("nav", "n=3").unwrap().contains("Next"));
+        assert!(page_html("huge", "rows=60000").unwrap().contains("const ROWS = 60000;"));
+        assert_eq!(page_html("huge", "rows=60001").unwrap_err(), PageError::BadRequest);
+        assert!(!page_html("huge", "rows=5").unwrap().contains("Load all"));
+        assert!(page_html("huge", "rows=5&grow=9").unwrap().contains("Load all"));
+        assert_eq!(page_html("huge", "grow=60001").unwrap_err(), PageError::BadRequest);
+        assert!(page_html("huge", "rows=5&twin=1").unwrap().contains("aria-label=\"Billing \""));
+        assert_eq!(page_html("huge", "twin=2").unwrap_err(), PageError::BadRequest);
+    }
+
+    #[test]
+    fn protected_scrollers_are_opt_in() {
+        let original = page_html("protected", "seed=2").unwrap();
+        assert!(!original.contains("Box 1"));
+        assert_eq!(page_html("protected", "seed=2&scrollers=0").unwrap(), original);
+        let v = page_html("protected", "seed=2&scrollers=20").unwrap();
+        assert!(v.contains("Box 20") && !v.contains("Box 21"));
+        assert!(v.find("Box 20").unwrap() < v.find("MARKER-PW-1").unwrap(), "containers come before the fields");
+        assert_eq!(page_html("protected", "scrollers=41").unwrap_err(), PageError::BadRequest);
+    }
+
+    #[test]
+    fn result_variants_leave_the_original_pages_unchanged() {
+        for name in ["scroll", "spa/orders", "dupes"] {
+            let original = page_html(name, "seed=2").unwrap();
+            assert_eq!(page_html(name, "seed=2&result=silent").unwrap(), original, "{name}");
+            assert!(!original.contains("RESULT") && !original.contains("id=\"result\""), "{name}");
+            for mode in ["visible", "delayed", "noop"] {
+                let v = page_html(name, &format!("seed=2&result={mode}")).unwrap();
+                assert!(v.contains(&format!("const RESULT = \"{mode}\";")), "{name} {mode}");
+                assert!(v.contains("<p role=\"status\" id=\"result\"></p>"), "{name} {mode}");
+            }
+            assert_eq!(page_html(name, "seed=2&result=loud").unwrap_err(), PageError::BadRequest);
+        }
     }
 
     #[test]

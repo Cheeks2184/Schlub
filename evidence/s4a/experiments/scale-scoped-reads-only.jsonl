@@ -1,0 +1,4 @@
+{"controllerPeakRssKiB":5764,"experiments":["scoped-reads"],"reps":10,"rows":500,"scoped":{"answerBytes":491,"p50Ms":17.0,"p95Ms":35.8},"whole":null}
+{"controllerPeakRssKiB":5676,"experiments":["scoped-reads"],"reps":10,"rows":1000,"scoped":{"answerBytes":491,"p50Ms":16.5,"p95Ms":54.0},"whole":null}
+{"controllerPeakRssKiB":5688,"experiments":["scoped-reads"],"reps":10,"rows":2000,"scoped":{"answerBytes":491,"p50Ms":17.6,"p95Ms":89.2},"whole":null}
+{"controllerPeakRssKiB":5648,"experiments":["scoped-reads"],"reps":10,"rows":4000,"scoped":{"answerBytes":491,"p50Ms":34.4,"p95Ms":179.2},"whole":null}

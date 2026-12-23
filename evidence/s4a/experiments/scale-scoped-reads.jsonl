@@ -1,0 +1,7 @@
+{"controllerPeakRssKiB":37672,"experiments":["scoped-reads"],"reps":10,"rows":500,"scoped":{"answerBytes":501,"p50Ms":7.9,"p95Ms":18.1},"whole":{"answerBytes":6595,"p50Ms":74.9,"p95Ms":83.6,"result":"ok"}}
+{"controllerPeakRssKiB":69228,"experiments":["scoped-reads"],"reps":10,"rows":1000,"scoped":{"answerBytes":506,"p50Ms":10.8,"p95Ms":33.9},"whole":{"answerBytes":6596,"p50Ms":150.2,"p95Ms":178.7,"result":"ok"}}
+{"controllerPeakRssKiB":121224,"experiments":["scoped-reads"],"reps":10,"rows":2000,"scoped":{"answerBytes":506,"p50Ms":18.8,"p95Ms":66.0},"whole":{"answerBytes":6612,"p50Ms":308.8,"p95Ms":345.2,"result":"ok"}}
+{"controllerPeakRssKiB":228940,"experiments":["scoped-reads"],"reps":10,"rows":4000,"scoped":{"answerBytes":506,"p50Ms":31.8,"p95Ms":140.4},"whole":{"answerBytes":6612,"p50Ms":578.2,"p95Ms":654.0,"result":"ok"}}
+{"controllerPeakRssKiB":22228,"experiments":["scoped-reads"],"reps":10,"rows":8000,"scoped":{"answerBytes":491,"p50Ms":62.6,"p95Ms":247.5},"whole":{"answerBytes":578,"p50Ms":2.7,"p95Ms":762.3,"result":"budget_exceeded"}}
+{"controllerPeakRssKiB":22188,"experiments":["scoped-reads"],"reps":10,"rows":16000,"scoped":{"answerBytes":492,"p50Ms":123.1,"p95Ms":485.0},"whole":{"answerBytes":578,"p50Ms":5.3,"p95Ms":1516.1,"result":"budget_exceeded"}}
+{"controllerPeakRssKiB":22128,"experiments":["scoped-reads"],"reps":10,"rows":32000,"scoped":{"answerBytes":492,"p50Ms":228.4,"p95Ms":961.8},"whole":{"answerBytes":578,"p50Ms":9.3,"p95Ms":3210.3,"result":"budget_exceeded"}}

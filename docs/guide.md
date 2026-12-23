@@ -251,6 +251,14 @@ cargo test --workspace --locked          # needs a supported browser; about 20 s
 
 Browser tests fail with `engine_missing` when no supported browser is installed. They are never skipped. Set `SCHLUB_TEST_ENGINE` (an ID or a path) to test a specific browser.
 
+S4a's checks are part of the workspace tests: `tests/s4a_recovery.rs` (verification after input, unmet-expectation detail, permanent conditions, closed selects, protected values, lost replies), `tests/s4a_scale.rs` (pages too large to read whole, cutoffs and cursors) and `tests/s4a_experiments.rs` (each [experiment](s4a.md#experiments) off by default and correct when on). Their measurements are ignored tests, run on request on a release build:
+
+```sh
+SCALE_SIZES=500,1000,2000,4000,8000,16000,32000 SCALE_REPS=10 \
+  cargo test --release --locked --test s4a_scale scale_measurements -- --ignored --nocapture
+EXP_REPS=10 cargo test --release --locked --test s4a_experiments experiment_measurements -- --ignored --nocapture
+```
+
 After an intended contract change, regenerate the golden transcripts with `SCHLUB_BLESS=1 cargo test --test s2_adapters` and review the diff.
 
 ## Gates and compatibility lab
@@ -280,7 +288,7 @@ The browser-tool comparison is separate and needs Node.js and the other tools in
 
 ### Comparative benchmarks
 
-Benchmarks against Playwright MCP and agent-browser are separate from the gates and never block a commit. `bench/jobs.sh` runs them as independent, stoppable and resumable jobs (`selfcheck`, `controller`, `agent`), builds into `target/bench-build/` so it cannot disturb a gate or test run, and publishes redacted results per commit under `evidence/s3/bench/`. The model-driven `agent` job needs a logged-in `claude` CLI and spends model usage. See [bench/README.md](../bench/README.md#running-the-benchmarks-as-jobs).
+Benchmarks against Playwright MCP and agent-browser are separate from the gates and never block a commit. `bench/jobs.sh` runs them as independent, stoppable and resumable jobs (`selfcheck`, `controller`, `agent`), builds into `target/bench-build/` so it cannot disturb a gate or test run, and publishes redacted results per commit under `evidence/s3/bench/` (`EVIDENCE=evidence/s4a/bench` for S4a). `VARIANTS=visible` adds the visible-result tasks and `EXPERIMENTS=write-delta` (for example) runs a Schlub experiment arm as its own job. The model-driven `agent` job needs a logged-in `claude` CLI and spends model usage. See [bench/README.md](../bench/README.md#running-the-benchmarks-as-jobs).
 
 ### The compatibility lab
 

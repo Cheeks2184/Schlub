@@ -158,6 +158,7 @@ pub struct ClientBuilder {
     exe: PathBuf,
     allow: Vec<String>,
     engine: Option<String>,
+    experiments: Vec<String>,
 }
 
 impl ClientBuilder {
@@ -169,6 +170,12 @@ impl ClientBuilder {
     /// Select a browser: an installation ID (`chrome`, `chrome-beta`, …) or a path.
     pub fn engine(mut self, engine: &str) -> Self {
         self.engine = Some(engine.to_string());
+        self
+    }
+    /// Turn on an operator-only S4a measurement switch (`--experiment`), for
+    /// benchmarks and their tests. Off by default.
+    pub fn experiment(mut self, name: &str) -> Self {
+        self.experiments.push(name.to_string());
         self
     }
     pub async fn spawn(self) -> Result<Client, ClientError> {
@@ -241,7 +248,7 @@ impl Drop for CancelOnDrop {
 
 impl Client {
     pub fn builder(exe: impl Into<PathBuf>) -> ClientBuilder {
-        ClientBuilder { exe: exe.into(), allow: Vec::new(), engine: None }
+        ClientBuilder { exe: exe.into(), allow: Vec::new(), engine: None, experiments: Vec::new() }
     }
 
     async fn spawn(b: ClientBuilder) -> Result<Client, ClientError> {
@@ -252,6 +259,9 @@ impl Client {
         }
         if let Some(e) = &b.engine {
             cmd.arg("--engine").arg(e);
+        }
+        for x in &b.experiments {
+            cmd.arg("--experiment").arg(x);
         }
         cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit()).kill_on_drop(true);
         let mut child = cmd.spawn().map_err(ClientError::Spawn)?;

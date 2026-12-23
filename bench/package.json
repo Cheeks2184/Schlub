@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "selfcheck": "node lib/selfcheck.mjs",
+    "test": "node --test \"lib/*.test.mjs\"",
     "controller": "node controller/run.mjs"
   }
 }

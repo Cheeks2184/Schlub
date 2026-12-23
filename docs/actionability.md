@@ -1,4 +1,4 @@
-# Actionability matrix (S3)
+# Actionability matrix (S3, updated for S4a)
 
 What Schlub checks before each `act` kind sends input, how it sends it, and what the answer can prove. The implementation is `src/browser/act.rs`; the reasoning is in [D11](decisions/D11-observation-loop.md). The browser tests that exercise each row are in `tests/s3_loop.rs`, and the gate repeats them against the [fixture pack](fixtures-s3.md).
 
@@ -54,17 +54,20 @@ The section is the nearest heading before the target or a labelled container aro
 
 | Evidence | Meaning |
 | --- | --- |
-| `expect` false before, true after | `effect: verified`. Sampled on page activity from the moment of input until the deadline |
+| `expect` false before, true after | `effect: verified`. "Before" is sampled immediately before the input, after the action's own scrolling and focusing (S4a); `changedSince` is compared with that sample, so preparation never verifies. Sampled on page activity from the moment of input until the deadline |
 | `expect` already true before | `effect: dispatched` with `expectation_already_met`: it proves nothing |
 | Already in the wanted state (check, select) | Nothing is sent: `effect: none`, evidence `already: true` |
 | `expect` unknown before | `effect: dispatched` with `expectation_unchecked` |
-| `expect` not met by the deadline | `ok: false`, `outcome_unknown`, `effect: unknown`, with the last complete check. Nothing is resent |
+| `expect` not met by the deadline | `ok: false`, `outcome_unknown`, `effect: unknown`. `error.detail` says whether the input was seen arriving (`delivered`), what the condition last saw (`last`, `reason`, `observed`), how long it waited and the action's own read-back ([interface](interface.md#results-added-in-s4a)). Nothing is resent |
+| `expect` that can never be decided (a retired or never-issued ref, a revision that is gone) | Stops at the first sample with `detail.permanent: true`, instead of waiting out the deadline |
 | Self-check (fill, type, check, select, focus) | `verified` when it matches; otherwise `effect: dispatched` with the value or state read and, for values, `value_changed` |
 | Page still busy when answering | `page_busy` warning, only on an answer that waited for the page to settle ([below](#settling)); the answer does not wait for a page that never settles |
 
 A dispatched action is never sent again automatically, whatever its result.
 
-**Known S3 limitations.** The initial sample precedes preparatory scrolling, so `changedSince` can yield a false verification. On timeout, the last check can lose the reason, observed value and action read-back. See the [S4a regressions](s4a.md#start-with-two-independent-fixes).
+**Fixed in S4a.** In S3 the initial sample preceded preparatory scrolling, so `changedSince` could verify an action that changed nothing (T8), and a timeout lost the reason, observed value and read-back. Regressions: `preparation_never_verifies_an_action`, `explicit_scrolling_is_still_verified` and `unmet_expectations_say_what_was_observed` in `tests/s4a_recovery.rs`.
+
+**Closed selects.** The option records of a collapsed native select are left out of views (the select lists them as `options`), because a click on one can only wait for an option that is not on screen. Choose with `select`.
 
 ## Settling
 

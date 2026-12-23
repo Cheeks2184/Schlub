@@ -96,7 +96,8 @@ fn conflicting() -> Value {
 fn strip(v: &mut Value) {
     match v {
         Value::Object(m) => {
-            for k in ["elapsedMs", "timings", "cleanup", "seq"] {
+            // Timing values vary run to run; `waitedMs` (S4a condition detail) is one.
+            for k in ["elapsedMs", "waitedMs", "timings", "cleanup", "seq"] {
                 m.remove(k);
             }
             m.values_mut().for_each(strip);

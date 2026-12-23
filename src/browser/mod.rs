@@ -2,6 +2,41 @@
 //! targeting and actions. Engine protocol details stay inside this module tree; the
 //! job layer sees only typed results and [`BrowserError`].
 
+/// JavaScript expression for a function `(element) => boolean`: is this a
+/// protected field whose value Schlub must never read or report (S4a)?
+///
+/// A password `type` alone is not enough, because pages build password, PIN
+/// and card fields from plain text inputs. A field counts as protected when any
+/// of these holds: it is a password input; its `autocomplete` names a password,
+/// one-time code or card number, security code or expiry; the page masks it
+/// (`-webkit-text-security`); or its name, id, label, `aria-label` or
+/// placeholder mentions a password, passcode, PIN, one-time code, security
+/// code, social security number, secret or token. Over-matching only hides a
+/// harmless value; under-matching would leak one, so the rules lean wide.
+/// Used by every reader of field values (views, conditions, error notes,
+/// action read-backs), so one rule governs all outputs.
+macro_rules! sensitive_js {
+    () => {
+        r#"((el) => {
+    if (!el || el.nodeType !== 1) return false;
+    const field = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el.isContentEditable;
+    if (!field) return false;
+    if (el instanceof HTMLInputElement && el.type === 'password') return true;
+    const ac = (el.getAttribute('autocomplete') || '').toLowerCase();
+    if (/(^|\s)(current-password|new-password|one-time-code|cc-number|cc-csc|cc-exp|cc-exp-month|cc-exp-year)(\s|$)/.test(ac)) return true;
+    try {
+      const st = getComputedStyle(el);
+      const mask = st.webkitTextSecurity || st.getPropertyValue('-webkit-text-security');
+      if (mask && mask !== 'none') return true;
+    } catch (e) { return true; }
+    const labels = el.labels ? Array.from(el.labels).map((l) => l.textContent || '').join(' ') : '';
+    const words = [el.getAttribute('name'), el.id, labels, el.getAttribute('aria-label'), el.getAttribute('placeholder')]
+      .filter(Boolean).join(' ').toLowerCase();
+    return /pass(word|wd|code|phrase)?\b|passwd|\bpin\b|\bpin[-_ ]?code|\botp\b|one[-_ ]?time|\bcvv|\bcvc|security[-_ ]?code|\bssn\b|social[-_ ]?security|secret|token/.test(words);
+  })"#
+    };
+}
+
 pub mod act;
 pub mod events;
 pub mod extract;
@@ -89,6 +124,12 @@ impl From<CdpError> for BrowserError {
             CdpError::Timeout => BrowserError::deadline("The browser did not answer in time."),
             CdpError::Closed(_) => BrowserError::session_lost(),
             CdpError::Busy => BrowserError::new(ErrorCode::Internal, "Too many browser requests are outstanding."),
+            // Callers that read something potentially large (the accessibility
+            // tree) turn this into specific advice; see `locate::fresh_index`.
+            CdpError::TooLarge => BrowserError::new(
+                ErrorCode::BudgetExceeded,
+                "The browser's answer was larger than Schlub accepts (16 MiB). Ask for less at a time.",
+            ),
             // A missing protocol method is a compatibility problem, not a bug: report
             // it as such so the caller gets the compatibility remedy.
             CdpError::Unsupported(method) => BrowserError::new(
