@@ -324,10 +324,12 @@ impl Assessment {
             return;
         }
         let ids: Vec<String> = alternatives.iter().filter_map(|a| a["engine"].as_str().map(str::to_string)).collect();
-        self.remedy.message.push_str(&format!(" Compatible browsers found on this system: {}.", ids.join(", ")));
-        if self.remedy.action == RemedyAction::UpdateBrowser {
-            self.remedy.action = RemedyAction::SelectBrowser;
-        }
+        // The primary remedy stays what the verdict calls for (a too-old browser is
+        // told to update). Installed alternatives are an extra option for the
+        // operator, listed in the message and in `alternatives`, never applied.
+        self.remedy
+            .message
+            .push_str(&format!(" Or select one of the compatible browsers found on this system with --engine: {}.", ids.join(", ")));
         self.alternatives = alternatives;
     }
 
@@ -562,8 +564,9 @@ mod tests {
         let m = manifest();
         let mut old = classify("Chrome/120.0.1.1", None, &m);
         old.suggest(vec![json!({"engine": "chrome-beta", "version": "160.0.1.1", "status": "unverified"})]);
-        assert_eq!(old.remedy.action, RemedyAction::SelectBrowser);
+        assert_eq!(old.remedy.action, RemedyAction::UpdateBrowser, "a too-old browser is still told to update");
         assert!(old.remedy.message.contains("chrome-beta"));
+        assert_eq!(old.alternatives.len(), 1);
         let mut ok = classify("Chrome/159.0.8154.112", None, &m);
         ok.suggest(vec![json!({"engine": "chrome-beta"})]);
         assert!(ok.alternatives.is_empty());

@@ -57,6 +57,8 @@ The checks below run in order; the first that applies decides.
 
 A failed check always refuses, whatever the version says, with the names of the failed checks.
 
+When a browser is refused and other compatible browsers are installed, they are listed in `alternatives` and in the remedy message as a second option. The remedy's `action` does not change (a too-old browser is still told to update), and Schlub never switches to an alternative by itself.
+
 Every assessment has the same machine-readable shape. It appears in `schlub doctor --json`, in `describe` on every adapter, in `session info`, in the `engine_unverified` warning's `detail`, and in the `detail` of `engine_incompatible` errors:
 
 ```json
@@ -107,9 +109,21 @@ Revisions 2025-06-18, 2025-03-26 and 2024-11-05 are covered only by Schlub's own
 
 ## Coverage
 
-<!-- lab-coverage -->
-The compatibility lab result is pending; see [STATUS](../STATUS.md).
-<!-- /lab-coverage -->
+All on Ubuntu 24.04.5, kernel 7.0.0-44, x86-64, with AppArmor restricting unprivileged user namespaces, on 2026-12-22. Each build ran `schlub doctor` and the S1 task three times in fresh browsers ([lab report](../evidence/s2/compat/README.md), `scripts/compat-lab.sh`). The full test suites and both gates ran on the packaged stable build.
+
+| Build | Version | Sandbox | Status | Result |
+| --- | --- | --- | --- | --- |
+| Google Chrome stable (packaged) | 159.0.8154.112 | User namespaces (AppArmor profile) | `tested` | All suites, both gates, lab 3/3 |
+| Google Chrome beta (unpacked deb) | 161.0.8219.4 | Setuid helper | `unverified`, `update_schlub` | Lab 3/3 with `engine_unverified` |
+| Google Chrome dev (unpacked deb) | 162.0.8222.0 | Setuid helper | `unverified`, `update_schlub` | Lab 3/3 with `engine_unverified` |
+| Google Chrome canary (unpacked deb) | 162.0.8233.0 | Setuid helper | `unverified`, `update_schlub` | Lab 3/3 with `engine_unverified` |
+| Chrome for Testing | 159.0.8154.112 | Setuid helper | `tested` | Lab 3/3 |
+| Chrome for Testing | 158.0.8127.107, 155.0.8059.84, 150.0.7871.124, 140.0.7339.207, 132.0.6834.159 | Setuid helper | `tested` from manifest revision 2 | Lab 3/3 each |
+| Chrome for Testing | 125.0.6422.141 | — | `too_old`, `update_browser` | Refused, effect `none`, exit 4 |
+
+The first lab run, before S2 widened the sandbox evidence for the setuid helper, refused every setuid-helper build with `sandbox_unavailable` even though their sandboxes worked. It is kept in [`archive/`](../evidence/s2/compat/archive/) ([security](security.md#s2-implementation)).
+
+Not covered: distribution Chromium packages, other distributions and kernels, arm64, and the packaged beta, dev and canary channels with their own AppArmor profiles (the scheduled CI job covers those). Majors between the tested ones (133–139, 141–149, 151–154, 156–157) are accepted only after their capability checks pass.
 
 ## Automated testing
 

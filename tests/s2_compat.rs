@@ -89,8 +89,8 @@ fn too_old_is_refused_with_an_update_remedy() {
     let c = compat(&o);
     assert_eq!(c["status"], "too_old", "{c}");
     assert_eq!(c["version"], "120.0.6099.109");
-    // update_browser, or select_browser when a compatible one is installed here.
-    assert!(["update_browser", "select_browser"].contains(&c["remedy"]["action"].as_str().unwrap()), "{c}");
+    // Always update_browser; installed alternatives are listed, never substituted.
+    assert_eq!(c["remedy"]["action"], "update_browser", "{c}");
     assert!(o["error"]["message"].as_str().unwrap().contains("Update the browser"), "{o}");
     // Never a silent switch: the refusal stands even if alternatives exist.
     assert!(c["alternatives"].as_array().is_none_or(|a| a.iter().all(|x| x["engine"].is_string())));
@@ -184,4 +184,38 @@ fn refusals_carry_the_same_detail_through_persistent_adapters() {
         assert_eq!(o["effect"], "none", "{name}");
         assert_eq!(compat(o), compat(&cli_o), "{name}: compatibility detail must match the CLI's");
     }
+}
+
+/// The real browser the suites use: `SCHLUB_TEST_ENGINE` (path or ID), else
+/// packaged Google Chrome.
+fn real_browser() -> PathBuf {
+    let v = std::env::var("SCHLUB_TEST_ENGINE").unwrap_or_else(|_| "chrome".into());
+    if v.contains('/') {
+        return PathBuf::from(v);
+    }
+    PathBuf::from(match v.as_str() {
+        "chrome-beta" => "/opt/google/chrome-beta/chrome",
+        "chrome-dev" => "/opt/google/chrome-unstable/chrome",
+        "chrome-canary" => "/opt/google/chrome-canary/chrome",
+        "chromium" => "/usr/lib/chromium/chromium",
+        _ => "/opt/google/chrome/chrome",
+    })
+}
+
+/// Negative control for the sandbox verifier (src/engine/sandbox.rs): a real
+/// browser that runs without its sandbox must be refused before any page work,
+/// whichever evidence path the verifier would otherwise use. The wrapper adds
+/// `--no-sandbox` itself; Schlub has no way to ask for it.
+#[test]
+fn a_browser_running_without_its_sandbox_is_refused() {
+    let real = real_browser();
+    assert!(real.is_file(), "a real browser is required at {} (set SCHLUB_TEST_ENGINE)", real.display());
+    let fakes = Fakes::new("nosandbox");
+    let wrapper = fakes.0.join("chrome");
+    std::fs::write(&wrapper, format!("#!/bin/sh\nexec '{}' --no-sandbox \"$@\"\n", real.display())).unwrap();
+    std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let (code, o) = cli(&wrapper);
+    assert_eq!(o["error"]["code"], "sandbox_unavailable", "{o}");
+    assert_eq!(o["effect"], "none");
+    assert_eq!(code, 4);
 }

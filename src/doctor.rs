@@ -237,12 +237,13 @@ pub async fn run(choice: &Choice, launch: bool) -> Report {
         Ok(live) => {
             let launch_ms = live.launch_ms;
             let a = live.engine.assessment.clone();
-            let sandboxed = live.engine.sandbox.sandboxed;
+            let ev = live.engine.sandbox;
+            let how = if ev.by_inheritance > 0 { ", isolated through the setuid sandbox helper" } else { "" };
             let cleanup = live.close().await;
             checks.push(item(
                 "launch",
                 Level::Ok,
-                format!("The browser started sandboxed ({sandboxed} sandboxed helper processes) in {launch_ms} ms."),
+                format!("The browser started sandboxed ({} sandboxed helper processes{how}) in {launch_ms} ms.", ev.sandboxed),
                 None,
             ));
             checks.push(version_item(&a, true));
