@@ -373,25 +373,35 @@ def major_of(version):
         return None
 
 
-def expectation(major):
-    # What Schlub should do for this major. Source: the S2 brief and compat/chromium.json
-    # (minimumMajor 132, newestKnownMajor 159, revision 1). A mismatch is a recorded deviation.
+def load_manifest():
+    # The manifest the schlub under test was built with (the summarizer runs from the repo root).
+    return jload("compat/chromium.json") or {}
+
+
+def expectation(version):
+    # What Schlub should do for this build, derived from compat/chromium.json exactly as
+    # src/compat/mod.rs classifies (minimumMajor, tested builds, same-major builds, ranges,
+    # newestKnownMajor). A mismatch is a recorded deviation.
+    m = load_manifest()
+    major = major_of(version)
     base = {"doctor_exit": 0, "compat_status": None, "remedy": None,
             "runs": "allowed", "warning": None, "refusal_code": None}
-    if major is None:
+    if major is None or not m:
         return dict(base, cls="unknown", doctor_exit=None, runs="not_checked")
-    if major < 132:
+    tested = [b.get("version") for b in m.get("builds", [])]
+    if major < m.get("minimumMajor", 0):
         return dict(base, cls="too_old", doctor_exit=4, compat_status=["too_old"],
-                    runs="refused", refusal_code="engine_incompatible")
-    if major == 159:
-        # Same major as the stable Chrome in the manifest: no unverified warning expected.
-        return dict(base, cls="tested_or_supported", compat_status=["tested", "supported"],
-                    remedy="none")
-    if major < 159:
-        return dict(base, cls="unverified_132_158", compat_status=["unverified"],
-                    remedy="update_browser", warning="engine_unverified")
-    return dict(base, cls="unverified_160_plus", compat_status=["unverified"],
-                warning="engine_unverified")
+                    remedy="update_browser", runs="refused", refusal_code="engine_incompatible")
+    if version in tested:
+        return dict(base, cls="tested", compat_status=["tested"], remedy="none")
+    in_range = any(r.get("fromMajor", 0) <= major <= r.get("toMajor", -1) for r in m.get("ranges", []))
+    if any(major_of(v) == major for v in tested) or in_range:
+        return dict(base, cls="supported", compat_status=["supported"], remedy="none")
+    if major > m.get("newestKnownMajor", 0):
+        return dict(base, cls="unverified_newer", compat_status=["unverified"],
+                    remedy="update_schlub", warning="engine_unverified")
+    return dict(base, cls="unverified_in_range", compat_status=["unverified"],
+                remedy="update_browser", warning="engine_unverified")
 
 
 def observation_summary(out, label):
@@ -442,7 +452,7 @@ def build(out, label, kind, engine, runs_n, today):
     status = compat.get("status")
     version = compat.get("version") or (inst or {}).get("version")
     major = major_of(version)
-    exp = expectation(major)
+    exp = expectation(version)
     failed = [c.get("name") for c in (compat.get("checks") or []) if not c.get("ok")]
     deviations = []
 
@@ -569,12 +579,15 @@ METHOD = """\
    executed only, never modified.
 5. **Expectations** (checked automatically; each mismatch is listed under Deviations):
 
+Derived from `compat/chromium.json`, the same way Schlub classifies:
+
 | Build | Doctor | Compatibility | Runs |
 | --- | --- | --- | --- |
-| major below 132 | exit 4 | `too_old` | refused: `engine_incompatible`, effect `none`, exit 4 |
-| 132 to 158 | exit 0 | `unverified`, remedy `update_browser` | pass, with an `engine_unverified` warning |
-| 159 | exit 0 | `tested` or `supported` | pass, no warnings |
-| 160 and newer | exit 0 | `unverified` | pass, with an `engine_unverified` warning |
+| major below `minimumMajor` | exit 4 | `too_old`, remedy `update_browser` | refused: `engine_incompatible`, effect `none`, exit 4 |
+| exact build listed as tested | exit 0 | `tested` | pass, no warnings |
+| same major as a tested build, or in a range | exit 0 | `supported` | pass, no warnings |
+| newer than `newestKnownMajor` | exit 0 | `unverified`, remedy `update_schlub` | pass, with an `engine_unverified` warning |
+| other accepted majors | exit 0 | `unverified`, remedy `update_browser` | pass, with an `engine_unverified` warning |
 """
 
 
