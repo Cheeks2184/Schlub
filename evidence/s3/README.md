@@ -93,8 +93,8 @@ Separate from readiness. Each benchmark runs as an independent job with `bench/j
 | --- | --- | --- |
 | Controller, `032b8d2` | **Completed** | 120/120 measured runs (40/40 per tool) and 30/30 diagnostics. Schlub 2.9 calls and 1,717 response bytes per task on average; Playwright MCP 3.7 and 3,662; agent-browser 4.0 and 2,221. agent-browser returned fewer bytes on 5 of 8 tasks. [Summary](bench/controller/032b8d2/summary.md), [comparison](../../docs/comparison.md#s3-task-benchmarks). |
 | Model-driven pilot, `032b8d2` | **Partial** (35 of 72 runs, stopped) | Schlub 8/11, Playwright MCP 11/12, agent-browser 12/12; 0 false successes. [Summary](bench/agent/032b8d2/summary.md). Findings below. |
-| Controller, final commit | **Pending** | `bench/jobs.sh controller` |
-| Model-driven pilot, final commit | **Pending** | `bench/jobs.sh agent` (logged-in `claude` CLI; spends model usage) |
+| Controller, `a151d8b` (merged S3, **official baseline**) | **Completed** | 120/120 measured runs and 30/30 diagnostics. Schlub 2.9 calls, 1,713 bytes, wall p50 674 ms; Playwright MCP 3.7, 3,662, 1,558 ms; agent-browser 4.0, 2,221, 729 ms. [Summary](bench/controller/a151d8b/summary.md). |
+| Model-driven pilot, `a151d8b` (merged S3, **official baseline**) | **Completed** (72 of 72) | Schlub 21/24, Playwright MCP 20/24, agent-browser 18/24; 0 false successes. Per success: Schlub 7.76 requests and 77,296 input tokens; Playwright 5.90 and 62,018; agent-browser 10.61 and 129,085. [Summary](bench/agent/a151d8b/summary.md), **[analysis and recommendations](bench/analysis-a151d8b.md)**. |
 
 What the partial pilot found, all fixed in `d0b5549` with regression tests:
 

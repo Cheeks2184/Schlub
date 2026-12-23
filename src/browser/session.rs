@@ -253,6 +253,40 @@ pub struct Session {
     world_lock: tokio::sync::Mutex<()>,
 }
 
+/// Present a tab to its pages as a person's foreground tab in a focused window
+/// (docs/decisions/D14-foreground-focus.md).
+///
+/// Headless Chrome has no focused window until the first real input reaches it.
+/// Until then `document.hasFocus()` is false and focus is deferred: `focus()`,
+/// `autofocus` and `DOM.focus` move the active element without firing `focus`,
+/// `blur`, `focusin` or `focusout`, and the first mouse press releases them all
+/// at once together with a `window` `focus` event. A page's focus handlers then
+/// run later than in a person's browser (found at S3 review: a list whose focus
+/// handler re-orders its options ran that handler after Schlub's choice instead
+/// of before it).
+///
+/// Two commands give the faithful behaviour, measured against a visible Chrome
+/// window on Chrome 159 (D14):
+/// * `Page.bringToFront` makes this the browser's active tab, the state a
+///   person's visible tab is in;
+/// * focus emulation makes the page focused regardless of operating-system
+///   window focus, which a headless browser cannot hold. It persists for the
+///   target across navigations, including cross-site ones that swap the
+///   renderer process.
+///
+/// Both are required: without them Schlub would silently differ from a real
+/// browser, so a browser that lacks either is refused as incompatible
+/// (`foreground_focus` capability). When Schlub manages several tabs, the
+/// active one is presented this way and the others are put in the background
+/// by turning focus emulation off for them, which gives the unfocused state a
+/// real background tab has (`document.hasFocus()` false, `blur` on its active
+/// element).
+async fn foreground(conn: &Connection, sid: &str, deadline: Instant) -> Result<(), CdpError> {
+    conn.call("Page.bringToFront", json!({}), Some(sid), deadline).await?;
+    conn.call("Emulation.setFocusEmulationEnabled", json!({"enabled": true}), Some(sid), deadline).await?;
+    Ok(())
+}
+
 impl Session {
     /// Requests refused by origin policy so far in this session (page loads, redirects
     /// and subresources). Read at the end of the job for the `blocked_requests`
@@ -314,6 +348,9 @@ impl Session {
 
         conn.call("Page.enable", json!({}), Some(&sid), deadline).await?;
         conn.call("Page.setLifecycleEventsEnabled", json!({"enabled": true}), Some(&sid), deadline).await?;
+        // Before any page loads, so the first document already sees a person's
+        // foreground tab (see `foreground`).
+        foreground(&conn, &sid, deadline).await?;
         // Activity reports from our isolated world. Scoped to contexts named like
         // ours, so the page's own world never has the function. Runtime.enable is
         // not needed for `Runtime.bindingCalled` (checked against Chrome 159).

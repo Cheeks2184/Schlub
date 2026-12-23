@@ -101,7 +101,7 @@ A one-shot `run` accepts a batch with implicit fresh session and blank tab, clos
 }
 ```
 
-The fixture origin needs an explicit local test grant. S1 supports just this straight-line subset. In an interactive session prefer `observe` → `act` with expectation and delta → scoped follow-up only if evidence is insufficient. Use `events` for bounded long polling. Event classes include navigation, target, frame, focus, changed, dialog, transfer, human, crash and gap. Consumers resume by sequence, deduplicate, and refresh on gaps. No unsolicited full snapshots.
+The fixture origin needs an explicit local test grant. S1 supports just this straight-line subset. In an interactive session prefer `observe` → `act` with a specific expectation when observable and a delta when useful → scoped follow-up only if evidence is insufficient. Use `events` for bounded long polling. Event classes include navigation, target, frame, focus, changed, dialog, transfer, human, crash and gap. Consumers resume by sequence, deduplicate, and refresh on gaps. No unsolicited full snapshots.
 
 ## Recovery contract
 
@@ -229,6 +229,8 @@ Any of them except `ref` may add `within` (another target, one level). Matching 
 | `events` | `after` (a sequence number), optional `types` (`navigation`, `document`, `changed`, `focus`, `dialog`, `lost`, `gap`), `limit` (1–200) and `waitMs` (long poll, up to 30 s). Returns events, `next` and `gap: true` when older events were dropped. Runs beside other operations instead of queueing. |
 
 **Predicates.** `visible`, `hidden`, `enabled`, `checked`, `textEquals`, `count` (with `equals`), `urlMatches` (origin and path prefix), `documentReady`, `dialog` and `changedSince` (a revision; true when that view changed, not counting focus moves), combined with `all`/`any` to depth two and eight leaves. `textEquals` on an editable field compares its current value; a password field is never compared (unknown). Each is true, false or unknown. An absent target is definitely not visible, and is neither enabled nor disabled, checked nor unchecked (`enabled` and `checked` are false for either value); an ambiguous one is unknown. A ref whose element left the page (removed, or its document replaced) stays absent on every later check, so `hidden` on it can hold for `stableMs`; a ref whose element changed meaning is unknown. A CSS `count` above 2,000 matches is a lower bound: it decides `min` and a smaller `max`, and is unknown otherwise. Unknown is never treated as false: an `expect` that is unknown is not evidence, a `when` that is unknown stops the batch.
+
+**Current limitations.** The [official analysis](../evidence/s3/bench/analysis-a151d8b.md) found false `changedSince` verification after preparatory scrolling and missing timeout details. `textEquals` can compare a field without making its current value visible in semantic observations. The [S4a handoff](s4a.md) describes pending work. No new error code or delta default has shipped.
 
 **Results added in S3.**
 

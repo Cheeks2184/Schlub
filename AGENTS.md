@@ -12,11 +12,13 @@ This is an MIT-licensed, Linux-first Rust browser project for software agents. S
 
 ## Scope checks
 
-Read [D15](docs/decisions/D15-product-scope.md) and the [intervention contract](docs/intervention.md) for the proposed v1 boundary. Earlier plans and unavailable registry hints are historical context. Preserve S1–S3 records, stage IDs and evidence. S10 and S11 are retired. Do not infer implementation approval from a roadmap edit.
+Read [D15](docs/decisions/D15-product-scope.md) and the [intervention contract](docs/intervention.md) for the approved v1 boundary. Earlier plans and unavailable registry hints are historical context. Preserve S1–S3 records, stage IDs and evidence. S10 and S11 are retired. Do not infer implementation approval from a roadmap edit.
 
 For S9 read [D16](docs/decisions/D16-authenticated-browsing.md) and the [qualification matrix](docs/validation.md#authenticated-workflows). Separate private sign-in, live browser state, delegated work and data release. Require independent site restrictions and a fresh human decision. Missing evidence means disabled access. Preserve the post-v1 objective. Never treat synthetic success as permission for a real account.
 
 Keep browser mechanics and deterministic work that demonstrably saves turns in Schlub. Keep planning, machine placement, scheduling, messaging, device management and credentials outside. Prefer a held-open subprocess for continuity. Before adding infrastructure, document a blocked task, simpler alternative, total cost, authority and failure behavior. A model response, host notification or MCP acceptance never grants browser authority. Require independent verification of the operator channel and recheck scope at dispatch and release.
+
+When assigned S4a, start with the [implementation handoff](docs/s4a.md). Preserve [D14](docs/decisions/D14-foreground-focus.md) and use a focus-enabled comparison build. Fix the two evidence defects before optimization. Keep measured experiments separate from default behavior.
 
 Measure whole-task performance, including context sent by the host and failed attempts. Separate same-ID replay from fresh requests. Preserve [T8 verification and T3/T6 recovery priorities](docs/comparison.md#merged-build-follow-up). Count model turns and distinguish server effects from valid verification and caller reports. Preserve uncertainty after transport loss. Never trade correct refusal for apparent success. Keep [issue #3](https://github.com/Cheeks2184/Schlub/issues/3) as a public release prerequisite until independent review is recorded.
 

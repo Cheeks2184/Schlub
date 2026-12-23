@@ -28,7 +28,7 @@ Three sources are combined, cheapest first (`src/compat/`):
 
 1. **The manifest**, [`compat/chromium.json`](../compat/chromium.json). It is compiled into the binary and versioned with Schlub. It is never downloaded or overridden at run time; updating Schlub updates the manifest.
 2. **The version the browser reports**: `--version` before launch, then `Browser.getVersion` after. The product name must identify Chrome or Chromium.
-3. **Capability checks** against the live browser on its blank start page. They use the exact engine commands Schlub's actions depend on, cannot change any page or server state, and take a few milliseconds. They run whenever the manifest cannot vouch for a build, and always in `schlub doctor`.
+3. **Capability checks** against the live browser on its blank start page. They use the exact engine commands Schlub's actions depend on, cannot change any page or server state, and take a few milliseconds. They run whenever the manifest cannot vouch for a build, and in `schlub doctor` when it launches the browser.
 
 | Check | What it proves |
 | --- | --- |
@@ -39,6 +39,9 @@ Three sources are combined, cheapest first (`src/compat/`):
 | `accessibility_query`, `accessibility_tree` | Semantic observation and strict locators work |
 | `isolated_world` | Schlub's page reads run apart from page scripts |
 | `input_dispatch`, `text_insertion` | Clicks and fills can be delivered |
+| `foreground_focus` | The attached blank page reports `document.hasFocus()` true ([D14](decisions/D14-foreground-focus.md)) |
+
+Every headless attach requires `Page.bringToFront` and `Emulation.setFocusEmulationEnabled` before navigation. Missing support fails with `engine_incompatible`. The [probe](../src/compat/probe.rs) checks initial focus. The [regression tests](../evidence/s3/focus/README.md) cover first-script focus and event order across documents. A passing probe does not qualify background visibility, multi-tab switches or headed operation. Recheck those separately in S4b and S9.
 
 A missing protocol command found at any later time is also reported as `engine_incompatible`, never as an internal error.
 
@@ -74,7 +77,7 @@ Every assessment has the same machine-readable shape. It appears in `schlub doct
 }
 ```
 
-`checks` is present only when the checks ran; the example shows one of the eleven. `schlubOutdated: true` is added when the browser is more than `staleAfterMajors` majors ahead. Agent-facing outputs carry no host paths. Only `schlub doctor`, which is for operators, prints paths.
+`checks` is present only when the checks ran; the example shows one entry from the [required list](../src/compat/probe.rs). `schlubOutdated: true` is added when the browser is more than `staleAfterMajors` majors ahead. Agent-facing outputs carry no host paths. Only `schlub doctor`, which is for operators, prints paths.
 
 ## `schlub doctor`
 

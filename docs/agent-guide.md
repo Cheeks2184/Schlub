@@ -4,12 +4,12 @@ How to drive Schlub from an agent with few calls and small answers, and how to r
 
 ## The loop in one sentence
 
-Observe once, act by meaning with an expectation, read only the delta, and observe again only when an answer tells you to.
+Observe once, act by meaning, check a specific visible result when available and request only the changes you need.
 
 1. `observe` with the default `semantic` view. It lists controls and context (headings, status messages, dialogs) with refs, not the whole page.
 2. `act` on a ref or, better, on a role and name. Add `expect` for a visible change. A newly satisfied condition can provide verification.
 3. Ask the action for `return: "delta"` instead of observing again.
-4. When something fails, follow `error.next` and the message. If the effect is uncertain, [reconcile or stop](#when-a-write-has-no-visible-confirmation).
+4. When something fails, inspect the effect before following recovery guidance. If the effect is uncertain, [reconcile or stop](#when-a-write-has-no-visible-confirmation).
 
 ## Observe
 
@@ -55,7 +55,7 @@ Observe once, act by meaning with an expectation, read only the delta, and obser
 - `verified` means the expectation was false before and true after. A click without an expectation reports dispatch. Some other actions, such as fill, check their own effect.
 - The delta is against the newest view of this page, or the revision in `since`. Apply it in order: drop `removed`, replace `changed`, then place `added` and `moved` at their `at` positions. The result is exactly what a fresh read with the same filters would show. The S3 gate checks this on 160 deltas.
 - Row B was renamed, so the Like button in row B got a new ref (`e3` → `e8`). Its old ref now fails instead of pressing whatever row B has become. The other rows' buttons, the heading and the toolbar kept their refs: a ref's identity covers its own list item or row, or else its section, not the whole page.
-- `focused` appears in `changed` here because the click focused the button. Focus alone never satisfies a `changedSince` expectation.
+- `focused` appears in `changed` here because the click focused the button. Focus alone never satisfies a `changedSince` expectation. **Known S3 limitation.** Scrolling a control into view can satisfy it before the click has any effect. Prefer a specific result such as a changed status. An unmet expectation can also hide the reason or a reformatted field value. [Both fixes are planned](s4a.md).
 
 `return: "summary"` (the default) is enough when you only need to know whether the page changed or navigated: `{"changed": true, "navigated": false, "url": ...}`.
 
@@ -213,7 +213,7 @@ A new ID can dispatch again. A new process has lost the original ledger. Never r
 | `stale_view` | The delta base, cursor or scope no longer exists | Observe again without `since` |
 | `occluded` | A dialog or overlay covers the target | Handle the overlay (`detail.occludedBy`), then retry |
 | `not_actionable` | Disabled, read-only, invisible or never stable | Read the message; fix the page state first |
-| `outcome_unknown` | The input was sent but the expectation never became true | Observe; do not resend blindly |
+| `outcome_unknown` | The input was sent but the expectation never became true | Check the receipt and independent evidence. Stop if uncertain |
 | `deadline` | Ran out of time; `effect` says whether anything was sent | Check `effect` before retrying |
 | warning `expectation_already_met` / `expectation_unchecked` | The expectation proves nothing | Use an expectation that is false before the action |
 | warning `page_busy` | The page never settled (animation, polling) after an unverified action | Usually harmless; read the evidence, or add an `expect` |

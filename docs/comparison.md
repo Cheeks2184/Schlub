@@ -84,23 +84,35 @@ S3 added the eight-task benchmark the S2 inventory lacked ([harness](../bench/RE
 
 All 30 diagnostic runs passed too. Unfavorable to Schlub: agent-browser returned fewer response bytes on 5 of the 8 tasks (its terse CLI output) and has the lower wall p95; Playwright's form fill took one call fewer on T3. The scripts are hand-written, so these numbers measure a competent script's cost, not planning ([asymmetries](../bench/README.md#known-asymmetries)).
 
-**Partial: model-driven pilot at `032b8d2`** ([summary](../evidence/s3/bench/agent/032b8d2/summary.md)). 35 of 72 runs (T1–T4 only) with Claude Haiku 5.5 choosing its own calls. Schlub passed 8/11, Playwright MCP 11/12 and agent-browser 12/12, with no false success from any tool. Schlub failed all three T1 runs: its semantic view did not show the scroll container holding the list, so the model concluded the row did not exist. It also needed 9.7 model requests on T3 against Playwright's 3.7. Both causes were fixed after this run (scroll containers and panel search, field values in `textEquals`, message text; see [S3 evidence](../evidence/s3/README.md#benchmarks)). The pilot was stopped there. The separate follow-up below used the merged build.
+**Partial: model-driven pilot at `032b8d2`** ([summary](../evidence/s3/bench/agent/032b8d2/summary.md)). 35 of 72 runs (T1–T4 only) with Claude Haiku 5.5 choosing its own calls. Schlub passed 8/11, Playwright MCP 11/12 and agent-browser 12/12, with no false success from any tool. Schlub failed all three T1 runs: its semantic view did not show the scroll container holding the list, so the model concluded the row did not exist. It also needed 9.7 model requests on T3 against Playwright's 3.7. Subsequent fixes addressed these cases (scroll containers and panel search, field values in `textEquals`, message text; see [S3 evidence](../evidence/s3/README.md#benchmarks)). The pilot was stopped there. T3 recovery remained costly in the merged build below.
 
 ## Merged-build follow-up
 
-The [controller summary](https://github.com/Cheeks2184/Schlub/blob/57bdbddf042526b63ae528e3bd663e472b2dacf7/evidence/s3/bench/controller/a151d8b/summary.md), [agent summary](https://github.com/Cheeks2184/Schlub/blob/57bdbddf042526b63ae528e3bd663e472b2dacf7/evidence/s3/bench/agent/a151d8b/summary.md) and [attempts](https://github.com/Cheeks2184/Schlub/blob/57bdbddf042526b63ae528e3bd663e472b2dacf7/evidence/s3/bench/agent/a151d8b/runs.jsonl) are at separate evidence commit `57bdbdd`, outside the reviewed main snapshot. Both manifests name `a151d8b` and the same Schlub binary digest. The agent manifest marks only the untracked controller results directory as dirty. The table was checked against the 120 measured script rows and 72 agent attempts. No runs were repeated for this review. Do not pool the earlier pilot with this one.
+**Official S3 baseline.** PR #6 preserved the [script results](../evidence/s3/bench/controller/a151d8b/summary.md), [agent results](../evidence/s3/bench/agent/a151d8b/summary.md), [attempts](../evidence/s3/bench/agent/a151d8b/runs.jsonl) and [analysis](../evidence/s3/bench/analysis-a151d8b.md) for `a151d8b`, before D14. Both manifests identify the same Schlub binary. The agent manifest flags only untracked controller results. Keep the earlier partial pilot separate.
 
-| Tool | Script pass | Mean calls / response bytes | Script p95 ms | Agent pass | Model requests / success | Input tokens / success |
+Scripted controller costs across the eight tasks, excluding warm-ups and diagnostics.
+
+| Tool | Pass | Mean calls | Mean response bytes | Wall p50 / p95 (ms) | Mean CPU (ms) | Mean peak (MiB) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Schlub MCP | 40/40 | 2.9 / 1,713 | 1,236 | 21/24 | 7.76 | 77,296 |
-| Playwright MCP | 40/40 | 3.7 / 3,662 | 2,086 | 20/24 | 5.90 | 62,018 |
-| agent-browser CLI | 40/40 | 4.0 / 2,221 | 884 | 18/24 | 10.61 | 129,085 |
+| Schlub | 40/40 | 2.9 | 1,713 | 674 / 1,236 | 730 | 193.5 |
+| Playwright MCP | 40/40 | 3.7 | 3,662 | 1,558 / 2,086 | 1,019 | 245.2 |
+| agent-browser | 40/40 | 4.0 | 2,221 | 729 / 884 | 1,152 | 246.4 |
+
+The 72-run Claude Haiku 5.5 pilot counted failed attempts in cost per success.
+
+| Tool | Pass | Requests per success | Input tokens per success | Wall p50 (s) | Passed but reported failed | Runs with a repeated write |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Schlub | 21/24 | 7.76 | 77,296 | 17.0 | 7 | 2 |
+| Playwright MCP | 20/24 | 5.90 | 62,018 | 8.6 | 2 | 1 |
+| agent-browser | 18/24 | 10.61 | 129,085 | 10.9 | 1 | 6 |
 
 Schlub's fixed scripts used fewer calls and response bytes on average. Agent-browser had lower tail latency. Playwright MCP used fewer model requests and input tokens per success than Schlub in this pilot. All three had zero reported false successes, yet all three had duplicate writes in some failed agent trials. One model and host, eight tasks, three agent seeds each, different launch arguments and a shell with skill text versus MCP prevent broad conclusions. Inputs include cache reads. These figures do not establish superiority or meet the powered efficiency criterion.
 
 - **T6, seeds 1 and 2.** Two cancellations of order 2 in each Schlub ledger. The final reports describe clicking twice. The [SPA fixture](../fixture/src/s3.rs) records the click without updating the visible page. The [script](../bench/controller/drivers/schlub.mjs) sends one click and the [grader](../bench/tasks.mjs) checks the ledger. The model cannot see that ledger. A correct dispatch can be unconfirmed to the caller. These rows alone cannot establish who retried.
 - **T3, seed 1.** No save. The final report describes repeated attempts to confirm the phone field, which reformats input. Compare value evidence and safe normalization against another model turn. Never equate a formatting difference with successful validation.
 
-The subsequent [transcript analysis](https://github.com/Cheeks2184/Schlub/blob/45a84bd323dd0b5d6136f15e816c42e6c19a8e31/evidence/s3/bench/analysis-a151d8b.md) attributes the repeated T6 cancels to new model clicks. It reports **19 expectation timeouts across 10 Schlub runs, costing 190 seconds**. Seven of 21 successful runs were reported as failures. In all three T8 runs, preparatory scrolling alone satisfied `changedSince`. The server recorded the writes, yet Schlub’s verification evidence was invalid. Graded task success, caller confidence and valid action verification are separate measurements. These diagnoses come from the published analysis. Private transcripts were not re-reviewed here. The later foreground focus change is outside this baseline.
+Only Schlub completed all six T1 and T8 trials. Preserve panel discovery and nested scrolling. T3 took 11 model requests per run versus Playwright’s 3.7. Two T4 attempts wasted ten seconds each on closed options. Runs without a verification timeout had a 6.9 s median, a selected subset rather than a measured fix.
 
-Keep the original tasks unchanged. Add separately scored variants for visible delayed confirmation, silent success, no effect and formatted input. Grade server effect and honest caller report separately. A safe stop can prevent a duplicate without completing the task. D12 remains open.
+The [transcript analysis](../evidence/s3/bench/analysis-a151d8b.md) attributes the repeated T6 cancels to new model clicks. It reports **19 expectation timeouts across 10 Schlub runs, costing 190 seconds**. Seven of 21 successful runs were reported as failures. In all three T8 runs, preparatory scrolling alone satisfied `changedSince`. The server recorded the writes, yet Schlub’s verification evidence was invalid. Graded task success, caller confidence and valid action verification are separate measurements. These diagnoses come from the published analysis. Private transcripts were not re-reviewed here. The later foreground focus change is outside this baseline.
+
+Keep the original tasks unchanged. Add separately scored variants for visible delayed confirmation, silent success, no effect and formatted input. Grade server effect and honest caller report separately. A safe stop can prevent a duplicate without completing the task. The [D14 measurements](../evidence/s3/focus/README.md) isolate attach cost. They do not update these agent results. Follow the [S4a handoff](s4a.md). D12 remains open.

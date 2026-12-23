@@ -748,12 +748,9 @@ async fn native_select_resolves_values_when_applied() {
         let v: Value = serde_json::from_str(&l[1].item).unwrap();
         v["country"].as_str().unwrap().to_string()
     };
-    // Until the window has had real input, Chrome defers a focus event (here,
-    // the one that changes the list) to the first click, which would let the
-    // change land after the choice instead of during it. One click first
-    // makes the race happen where it matters, every run.
-    h.go("forms").await;
-    h.ok("act", json!({"kind": "click", "target": {"role": "switch", "name": "Dark mode"}})).await;
+    // No warm-up click: the tab is in the foreground from the start (D14), so
+    // the focus handler runs when Schlub focuses the list, between the plan
+    // and the choice, on the first page of a fresh browser too.
     // Re-ordered on focus: France now sits where Spain was planned to be.
     h.go("forms?options=reorder").await;
     let o = h.call("act", json!({"kind": "select", "target": {"label": "Country"}, "values": ["Spain"]})).await;
@@ -812,6 +809,53 @@ async fn removed_refs_stay_absent_across_checks() {
             .unwrap();
         assert!(!o.ok, "{kind} on a changed ref: {}", show(&o));
     }
+    h.close().await;
+}
+
+/// One focus log reported by the `focus` fixture page (see `FOCUS_JS`).
+fn focus_log(e: &S3Entry) -> Vec<String> {
+    assert_eq!(e.action, "report", "{e:?}");
+    serde_json::from_str(&e.item).expect("the page reports a JSON list")
+}
+
+/// Pages see a person's foreground tab in a focused window (D14): focused from
+/// their first script, `autofocus` and every focus call fire their events at
+/// the moment they happen, and a click never fires a late `window` focus. In
+/// headless Chrome without foreground focus, the first document started
+/// unfocused, focus events were held back until the first click, and that
+/// click fired `window focus` and every held-back event at once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn pages_see_a_focused_foreground_tab() {
+    // A fresh browser: the first document is the one that used to differ.
+    let h = H::start().await;
+    h.go("focus").await;
+    h.ok("act", json!({"kind": "focus", "target": {"label": "Second"}})).await;
+    h.ok("act", json!({"kind": "fill", "target": {"label": "First"}, "text": "x"})).await;
+    h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Report"}})).await;
+    let l = h.ledger_settled(1, Duration::from_secs(3)).await;
+    assert_eq!(l.len(), 1, "{l:?}");
+    assert_eq!(
+        focus_log(&l[0]),
+        [
+            "start hasFocus=true",
+            "focus auto",
+            "blur auto",
+            "focus second",
+            "blur second",
+            "focus first",
+            "blur first",
+            "focus report",
+            "click hasFocus=true visible=true",
+        ],
+    );
+
+    // A new document in the same tab is still in the foreground.
+    h.fx.reset();
+    h.go("focus?seed=2").await;
+    h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Report"}})).await;
+    let l = h.ledger_settled(1, Duration::from_secs(3)).await;
+    assert_eq!(l.len(), 1, "{l:?}");
+    assert_eq!(focus_log(&l[0]), ["start hasFocus=true", "focus auto", "blur auto", "focus report", "click hasFocus=true visible=true"]);
     h.close().await;
 }
 

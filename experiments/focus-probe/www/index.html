@@ -1,0 +1,19 @@
+<!doctype html><html><head><title>focus probe</title>
+<style>input:focus-visible{outline:3px solid red}</style>
+<script>
+// Records every focus-related event with a timestamp, from the very start.
+window.__log = [];
+const L = (s) => window.__log.push(Math.round(performance.now()) + ' ' + s);
+L('script hasFocus=' + document.hasFocus() + ' vis=' + document.visibilityState);
+window.addEventListener('focus', () => L('window focus'));
+window.addEventListener('blur', () => L('window blur'));
+document.addEventListener('visibilitychange', () => L('visibility ' + document.visibilityState));
+document.addEventListener('focusin', (e) => L('focusin ' + (e.target.id || e.target.tagName)), true);
+document.addEventListener('focusout', (e) => L('focusout ' + (e.target.id || e.target.tagName)), true);
+window.addEventListener('load', () => L('load hasFocus=' + document.hasFocus() + ' active=' + (document.activeElement && (document.activeElement.id || document.activeElement.tagName))));
+</script></head><body>
+<input id="auto" autofocus> <input id="a"> <input id="b"> <button id="btn">Go</button>
+<select id="sel"><option>x</option><option>y</option></select>
+<script>for (const id of ['a','b','btn','sel']) document.getElementById(id).addEventListener('focus', () => L('focus ' + id));
+document.getElementById('auto').addEventListener('focus', () => L('focus auto'));</script>
+</body></html>

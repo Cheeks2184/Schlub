@@ -1,6 +1,6 @@
 # D16 · Delegating work after private sign-in
 
-**Proposed 2026-12-23 for S9.** Authenticated interaction is a product objective. Target one opt-in, short-lived literature search in v1, conditional on the [S9 gate](../roadmap.md#s9--authenticated-browsing). Start with a synthetic site. A fixture alone cannot establish support for a real database. If the required separation cannot be demonstrated, carry the same positive goal and tests forward after v1. No authenticated capability exists in S3.
+**Approved S9 direction, proposed 2026-12-23.** Authenticated interaction is a product objective. Target one opt-in, short-lived literature search in v1, conditional on the [S9 gate](../roadmap.md#s9--authenticated-browsing). Start with a synthetic site. A fixture alone cannot establish support for a real database. If the required separation cannot be demonstrated, carry the same positive goal and tests forward after v1. No authenticated capability exists in S3.
 
 ## Five separate decisions
 

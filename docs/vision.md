@@ -2,7 +2,7 @@
 
 Schlub is a Linux-first browser for existing agents. Install a native controller beside a supported Chromium, give it a bounded task or keep its standard streams open, and get evidence the caller can use to decide the next step. The same contract should work in a terminal, a coding agent, a test harness and a VM with no desktop. No Schlub account, hosted service, model, telemetry or background setup.
 
-This is the proposed v1 scope. [Current capabilities](interface.md#s3-implemented-subset) cover controlled sites in a disposable, single-page session. [D15](decisions/D15-product-scope.md) accounts for the changes since the original plan.
+This is the approved v1 scope. [Current capabilities](interface.md#s3-implemented-subset) cover controlled sites in a disposable, single-page session. [D15](decisions/D15-product-scope.md) accounts for the changes since the original plan.
 
 ## What success looks like
 

@@ -306,6 +306,7 @@ pub fn page_html(name: &str, query: &str) -> Result<String, PageError> {
         "settle" => settle_page(query, seed)?,
         "stale" => stale_page(seed),
         "nav" => nav_page(query, seed)?,
+        "focus" => focus_page(seed),
         _ => return Err(PageError::NotFound),
     };
     Ok(html)
@@ -1312,6 +1313,36 @@ fn stale_page(seed: u32) -> String {
     document("stale", "Items", seed, "", body, STALE_JS)
 }
 
+/// Focus behaviour log (tests: `pages_see_a_focused_foreground_tab`). The page
+/// appends every window and element focus/blur it sees, in order, from its
+/// first script on, plus `document.hasFocus()` at start. Report sends the whole
+/// log as one ledger entry, so the recorded order is exactly the page's order
+/// (separate ledger posts could arrive out of order). A person's foreground tab
+/// starts focused, fires `focus` on `autofocus` and on every focus call when it
+/// happens, and never fires a `window` focus event just because it is clicked.
+const FOCUS_JS: &str = r##"
+const log = ['start hasFocus=' + document.hasFocus()];
+const who = (t) => t.id || t.tagName.toLowerCase();
+window.addEventListener('focus', () => log.push('window focus'));
+window.addEventListener('blur', () => log.push('window blur'));
+for (const type of ['focus', 'blur']) {
+  document.addEventListener(type, (e) => { if (e.target !== document) log.push(type + ' ' + who(e.target)); }, true);
+}
+document.getElementById('report').addEventListener('click', () => {
+  log.push('click hasFocus=' + document.hasFocus() + ' visible=' + (document.visibilityState === 'visible'));
+  ledger('report', JSON.stringify(log.splice(0)));
+});
+"##;
+
+fn focus_page(seed: u32) -> String {
+    let body = r##"<h1>Focus</h1>
+<div class="field"><label for="auto">Auto</label> <input id="auto" autofocus></div>
+<div class="field"><label for="first">First</label> <input id="first"></div>
+<div class="field"><label for="second">Second</label> <input id="second"></div>
+<button type="button" id="report">Report</button>"##;
+    document("focus", "Focus", seed, "", body, FOCUS_JS)
+}
+
 fn nav_page(query: &str, seed: u32) -> Result<String, PageError> {
     // Any number outside 1..=3 is an unknown page, not a malformed request.
     let n = param_u32(query, "n", 1, u32::MAX)?;
@@ -1453,6 +1484,7 @@ mod tests {
             "stale",
             "nav",
             "settle",
+            "focus",
         ];
         let queries = ["seed=3", "seed=3&mutate=1", "seed=3&banner=now", "seed=3&n=2", "seed=3"];
         for name in names {

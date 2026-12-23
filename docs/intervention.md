@@ -53,7 +53,7 @@ The agent can use `{"kind":"status","ticket":"h7"}` or `{"kind":"cancel","ticket
 
 ## Delegation after sign-in
 
-**S9 proposal, off by default.** Keep the S8 revision 1 exchange unchanged. Negotiate revision 2 separately on the private channel and confirm client support for generation changes before sign-in. Without both peer support and launch permission for the reviewed workflow, use outcome-only handoff or stop. Never silently widen a revision 1 decision. A one-shot caller cannot participate.
+**Approved S9 direction, proposed protocol, off by default.** Keep the S8 revision 1 exchange unchanged. Negotiate revision 2 separately on the private channel and confirm client support for generation changes before sign-in. Without both peer support and launch permission for the reviewed workflow, use outcome-only handoff or stop. Never silently widen a revision 1 decision. A one-shot caller cannot participate.
 
 1. **Pause.** At a login requirement, unexpected redirect, challenge or unrecognized state, suppress output before delivery and apply the full fence above. Preserve a sanitized checkpoint of completed steps and unresolved effects. Retire the previous authorization and browser. No human enters credentials in an agent-prepared document.
 2. **Sign in privately.** The verified operator controls a fresh dedicated browser on an isolated display. Permit only reviewed login origins and transitions. The host keeps recording, screen access and agent input off. The human can finish the task alone, decline or end the session. An abort destroys the protected tree and cancels any pending review. Only a prior, explicit choice to consider delegation permits a short, bounded wait for the next decision.

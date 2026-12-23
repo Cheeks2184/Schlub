@@ -29,7 +29,7 @@ The host selects the execution machine, starts the process and controls its life
 | Principal | One operator-defined trust domain per controller. Derived from launch and any authenticated channel, never page or model input. |
 | Lifetime | One client connection, fixed permission ceiling and bounded operation ledger. A new process has no knowledge of old IDs. |
 | Session | One disposable browser tree and private storage root, one writer and one bounded queue. Opening after close allocates a new generation. |
-| Target | Tab, popup or window mapped to a browser target and attachment generation. Track opener, lifecycle and visibility. Do not select a newly opened target implicitly. |
+| Target | Tab, popup or window mapped to a browser target and attachment generation. Track opener, lifecycle and visibility. Do not select a newly opened target implicitly. Only the foreground target gets focus emulation ([D14](decisions/D14-foreground-focus.md)). |
 | Frame/document | Parent chain, target session, security origin and document generation. Cross-process frames may move between targets. |
 | Observation | Immutable bounded view at a revision, with filter, provenance and a policy epoch. A revision is a controller checkpoint, never an atomic snapshot of the web. |
 | Ref | Short session-local alias tied to a specific target, frame, document and node incarnation. No capability conferred by possession. |
@@ -43,7 +43,13 @@ The host selects the execution machine, starts the process and controls its life
 
 The operator isolates mutually untrusted jobs at OS level. Independent processes under a common user are insufficient. The browser sandbox and exact origin policy complement an independent [network boundary](security.md#policy-enforcement). S1–S3 rely on a fixture runner for outer isolation.
 
+### Foreground focus today
+
+[Session attach](../src/browser/session.rs) runs `Page.bringToFront` and enables `Emulation.setFocusEmulationEnabled` on the single headless target before navigation. Both are required. The page sees focus from its first script and focus handlers run when the element is focused, including after renderer replacement. Preserve the [probe and event-order tests](decisions/D14-foreground-focus.md#evidence). Focus handlers can change options or replace a control before input. Revalidate after focus. The [compatibility check](compatibility.md) covers the initial document only.
+
 ### Target routing from S4
+
+Extend D14 to one foreground tab across windows. Serialize switches, block input while switching and verify the old and new targets before resuming. Background targets must have emulation off. Treat D14’s proposed command order as a hypothesis to test against a headed reference. Separate protocol commands cannot guarantee an atomic handoff. Check for transient double focus, missing blur, late events and lost targets. Stop on uncertain ownership. Measure visibility separately. A background headless tab may remain visible. Revisit these assumptions for a headed S9 surface.
 
 Keep one ordered writer across tabs. The adapter maps each engine event to its attachment generation before touching document state. Arm opener, dialog and transfer observers before input. A new target begins inaccessible until attachment, policy and instrumentation succeed. On detach, origin change, swap, crash or ambiguous event ordering invalidate affected handles and reject late events. Never infer a destination from window focus. Resolve a locator in its explicit document and recheck every ancestor frame before dispatch. Keep event reads and cancellation independent of the page queue.
 
@@ -94,7 +100,7 @@ Resolve refs within their original frame. Confirm attachment, semantics, origin,
 5. Observe expected evidence using event wakeups and bounded predicate sampling. Verify input value or selected state where safe. For clicks report dispatch separately from observed navigation, requested condition or application outcome. Network quiet is optional evidence. Long polling or animations cannot hold a wait open indefinitely.
 6. Return bounded evidence and a continuation or a typed failure. Re-resolve safe preconditions only within budget. Never automatically repeat a dispatched mutation. A stale result, missed deadline or disconnect after dispatch can mean an unknown outcome.
 
-As built in S3 ([actionability](actionability.md), [D11](decisions/D11-observation-loop.md)): step 3 runs as a bounded loop that re-resolves and resamples until the deadline. Step 4 is enforced in the page by a dispatch guard. Its capture listeners are installed in Schlub's isolated world when each document is created, before page scripts. Coverage varies by action. Keyboard input checks focus, and the initial blank document lacks the same listener ordering. See the linked matrix for limits. A block that provably reached no page code is retried within the deadline. Any other block is reported as an unknown effect and never repeated.
+As built in S3 ([actionability](actionability.md), [D11](decisions/D11-observation-loop.md)): step 3 runs as a bounded loop that re-resolves and resamples until the deadline. The dispatch guard covers input targeting in step 4. The S4a verification baseline is still outstanding. S3 checks the expectation before preparatory scrolling, which caused the [T8 false verification](comparison.md#merged-build-follow-up). Its capture listeners are installed in Schlub's isolated world when each document is created, before page scripts. Coverage varies by action. Keyboard input checks focus, and the initial blank document lacks the same listener ordering. See the linked matrix for limits. A block that provably reached no page code is retried within the deadline. Any other block is reported as an unknown effect and never repeated.
 
 Use the same state machine for batches. Reserve a lane for cancellation, intervention fencing, dialog resolution and shutdown so blocked work cannot deadlock its own remedy. Pause or terminate the original request at a dialog and return its handle. Never allow an unrelated write to race the blocked step.
 
