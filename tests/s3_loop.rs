@@ -773,6 +773,49 @@ async fn conditional_three_step_task_is_one_request() {
     h.close().await;
 }
 
+/// A verified action answers without waiting for the page to go quiet, but the
+/// wait is owed, not dropped: the next step, `when` condition or request
+/// settles first, so it sees the page after its reactions. The fixture's click
+/// sets the status at once (the expectation) and adds a Confirm payment button
+/// 60 ms later; read too early, the button is not there yet.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn unsettled_answers_owe_the_settle_to_the_next_operation() {
+    let h = H::start().await;
+    let place = json!({"kind": "click", "target": {"role": "button", "name": "Place order"}, "return": "none",
+        "expect": {"kind": "textEquals", "target": {"role": "status"}, "text": "Order received"}});
+    // In one batch: the `when` of step 2 is decided after the owed settle.
+    h.fx.reset();
+    h.go("settle").await;
+    let o = h
+        .call(
+            "batch",
+            json!({"return": "all", "steps": [
+                {"op": "act", "args": place},
+                {"op": "act", "args": {"kind": "click", "target": {"role": "button", "name": "Confirm payment"}},
+                 "when": {"kind": "visible", "target": {"role": "button", "name": "Confirm payment"}}}
+            ]}),
+        )
+        .await;
+    assert!(o.ok, "{}", show(&o));
+    let steps = o.data.as_ref().unwrap()["steps"].as_array().cloned().unwrap_or_default();
+    assert!(steps[1].get("skipped").is_none(), "the `when` saw the page before its reaction finished: {}", show(&o));
+    assert_eq!(entries(&h.ledger_settled(2, Duration::from_secs(3)).await), vec![pair("place", ""), pair("confirm", "")]);
+
+    // Across requests: a summary answered without settling still reports the
+    // change, and the next observation shows the whole reaction.
+    h.fx.reset();
+    h.go("settle").await;
+    let mut summary = place.clone();
+    summary.as_object_mut().unwrap().remove("return");
+    let o = h.call("act", summary).await;
+    assert!(o.ok, "{}", show(&o));
+    assert_eq!(o.effect.as_str(), "verified", "{}", show(&o));
+    assert_eq!(o.data.as_ref().unwrap()["changed"], true, "{}", show(&o));
+    let v = h.ok("observe", json!({"view": "semantic"})).await;
+    assert!(v.to_string().contains("Confirm payment"), "the observation came before the page settled: {v}");
+    h.close().await;
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn extraction_matches_ground_truth() {
     let h = H::start().await;

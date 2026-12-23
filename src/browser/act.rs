@@ -543,6 +543,17 @@ pub struct ActResult {
     pub warnings: Vec<Warning>,
 }
 
+/// The page as it was before an action, for its summary.
+struct PageBefore {
+    loader: Option<String>,
+    /// Activity reports received so far (`PageState::changes`).
+    changes: u64,
+    /// The page's own activity count before the input, when the answer did not
+    /// settle: `changed` then compares the count itself, which unlike the
+    /// reports is never late.
+    unsettled_total: Option<u64>,
+}
+
 /// What a dispatch did, before verification.
 struct Done {
     target: Option<Target>,
@@ -567,6 +578,14 @@ impl Session {
         self.disarm_unread_guard(deadline).await?;
         let pre_loader = self.current_loader();
         let pre_changes = self.state.with(|s| s.changes);
+        // The page's own activity count, read directly, for a summary answered
+        // without settling (see below): reports of activity reach Schlub up to
+        // 25 ms late, the count itself does not.
+        let pre_total = match args.return_mode {
+            ActReturn::Summary => self.activity_total(deadline).await.ok().flatten(),
+            _ => None,
+        };
+        self.state.quietly(|s| s.input_settled_from = None);
         // Pre-state: an expectation that is already true cannot serve as evidence.
         let before = match &args.expect {
             Some(p) => Some(self.eval(p, deadline).await.map_err(|e| e.phase("resolve"))?),
@@ -592,7 +611,10 @@ impl Session {
                 Ok(d) => break d,
             }
         };
-        let settled = if done.dispatched { self.settle(deadline).await } else { true };
+        // When the last input was sent. An action that already let the page
+        // settle after its input (check, select, scroll-to) leaves the instant
+        // its settle was measured from, so a later settle is free.
+        let input_at = self.state.with(|s| s.input_settled_from).unwrap_or_else(Instant::now);
         let mut warnings = done.warnings;
         let mut evidence = done.evidence;
         let mut verified = done.self_check.unwrap_or(false);
@@ -649,6 +671,32 @@ impl Session {
         if attempts > 1 && evidence.is_object() {
             evidence["attempts"] = json!(attempts);
         }
+        // Settling (docs/actionability.md#settling). The expectation above is
+        // sampled on page activity from the moment of input, so it never waits
+        // for the page to go quiet first. The answer itself waits only when
+        // something in it depends on the page having settled:
+        // - the outcome is not verified: the summary's `changed` and the
+        //   `page_busy` warning are then the caller's only evidence;
+        // - a delta was asked for: a view must show the page after its reactions;
+        // - a navigation is still pending: the summary would name the old page;
+        // - the page's activity count could not be read for the summary.
+        // Otherwise the settle is owed, and the next operation on this page
+        // settles first (`Session::settle_owed`): nothing ever reads the page
+        // halfway through reacting to this input.
+        let must_settle = done.dispatched
+            && (!verified
+                || args.return_mode == ActReturn::Delta
+                || self.state.with(|s| s.nav_pending)
+                || (args.return_mode == ActReturn::Summary && pre_total.is_none()));
+        let settled = if must_settle {
+            self.settle_since(input_at, deadline).await
+        } else {
+            if done.dispatched {
+                self.owe_settle(input_at);
+            }
+            true
+        };
+        let fast_total = (done.dispatched && !must_settle).then_some(pre_total).flatten();
         if !settled && done.dispatched {
             warnings.push(Warning::new(
                 "page_busy",
@@ -660,7 +708,8 @@ impl Session {
         if let Some(t) = &target {
             data["target"] = t.clone();
         }
-        self.after_payload(args, pre_loader.as_deref(), pre_changes, &mut data, &mut warnings, deadline).await;
+        let pre = PageBefore { loader: pre_loader, changes: pre_changes, unsettled_total: fast_total };
+        self.after_payload(args, &pre, &mut data, &mut warnings, deadline).await;
         if self.state.with(|s| s.dialog.is_some()) {
             data["dialog"] = json!(true);
         }
@@ -669,17 +718,9 @@ impl Session {
 
     /// The requested follow-up: a short summary (default), a delta against the
     /// newest (or given) revision of the same document, or nothing.
-    async fn after_payload(
-        &self,
-        args: &ActArgs,
-        pre_loader: Option<&str>,
-        pre_changes: u64,
-        data: &mut Value,
-        warnings: &mut Vec<Warning>,
-        deadline: Instant,
-    ) {
+    async fn after_payload(&self, args: &ActArgs, pre: &PageBefore, data: &mut Value, warnings: &mut Vec<Warning>, deadline: Instant) {
         let (url, loader, changes) = self.state.with(|s| (s.url.clone(), s.loader.clone(), s.changes));
-        let navigated = loader.as_deref() != pre_loader;
+        let navigated = loader != pre.loader;
         match args.return_mode {
             ActReturn::None => {}
             ActReturn::Summary => {
@@ -688,7 +729,11 @@ impl Session {
                     data["document"] = json!(self.document_handle(l));
                 }
                 data["navigated"] = json!(navigated);
-                data["changed"] = json!(navigated || changes != pre_changes);
+                let counted = match pre.unsettled_total {
+                    Some(before) if !navigated => self.activity_total(deadline).await.ok().flatten().is_none_or(|now| now != before),
+                    _ => false,
+                };
+                data["changed"] = json!(navigated || changes != pre.changes || counted);
             }
             ActReturn::Delta => {
                 let Some(loader) = loader else { return };
@@ -1227,6 +1272,16 @@ impl Session {
         Ok(())
     }
 
+    /// Let the page settle after input sent inside an action, and record the
+    /// instant the settle was measured from when it succeeded, so `act` knows
+    /// the page was already quiet after this input (`input_settled_from`).
+    async fn settle_input(&self, deadline: Instant) -> bool {
+        let start = Instant::now();
+        let ok = self.settle_since(start, deadline).await;
+        self.state.quietly(|s| s.input_settled_from = ok.then_some(start));
+        ok
+    }
+
     // ---- input primitives ---------------------------------------------------------
 
     async fn mouse(&self, params: Value, deadline: Instant) -> Res<()> {
@@ -1533,7 +1588,7 @@ impl Session {
             s.mouse_click(r.pt, MouseButton::Left, Modifiers::default(), 1, deadline)
         })
         .await?;
-        self.settle(deadline).await;
+        self.settle_input(deadline).await;
         let now = self.call_on(r.t.backend, CHECK_STATE_FN, vec![], deadline).await?.unwrap_or(Value::Null);
         if now["state"] != Value::Bool(want) {
             return Err(BrowserError::new(
@@ -1587,7 +1642,7 @@ impl Session {
             mark.mark();
             let _ = self.page("DOM.focus", json!({"backendNodeId": r.t.backend}), deadline).await;
             let after = self.call_on(r.t.backend, SELECT_APPLY_FN, vec![json!({"value": picks})], deadline).await?;
-            self.settle(deadline).await;
+            self.settle_input(deadline).await;
             let now = self.call_on(r.t.backend, SELECTED_FN, vec![], deadline).await?.or(after).unwrap_or(Value::Null);
             let ok = same_set(&now, &picks);
             let mut warnings = Vec::new();
@@ -1630,7 +1685,7 @@ impl Session {
             s.mouse_click(r.pt, MouseButton::Left, Modifiers::default(), 1, deadline)
         })
         .await?;
-        self.settle(deadline).await;
+        self.settle_input(deadline).await;
         let ok = self.call_on(r.t.backend, ARIA_SELECTED_FN, vec![], deadline).await? == Some(Value::Bool(true));
         Ok(Done {
             target: Some(r.t),
@@ -1685,7 +1740,7 @@ impl Session {
                     if steps > 0 || !self.is_visible(t.backend, deadline).await? {
                         mark.mark();
                         let _ = self.call_on(t.backend, CENTER_FN, vec![], deadline).await?;
-                        self.settle(deadline).await;
+                        self.settle_input(deadline).await;
                     }
                     // Already in view without scrolling: nothing was sent.
                     let dispatched = mark.dispatched();
@@ -1742,7 +1797,7 @@ impl Session {
                 wrapped = true;
                 self.scroll_top(at, deadline).await?;
             }
-            self.settle(deadline).await;
+            self.settle_input(deadline).await;
         }
     }
 

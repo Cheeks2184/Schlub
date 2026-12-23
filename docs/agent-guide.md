@@ -206,7 +206,7 @@ Extraction reads rows into typed columns without a model reading the page. Field
 | `outcome_unknown` | The input was sent but the expectation never became true | Observe; do not resend blindly |
 | `deadline` | Ran out of time; `effect` says whether anything was sent | Check `effect` before retrying |
 | warning `expectation_already_met` / `expectation_unchecked` | The expectation proves nothing | Use an expectation that is false before the action |
-| warning `page_busy` | The page never settled (animation, polling) | Usually harmless; read the evidence |
+| warning `page_busy` | The page never settled (animation, polling) after an unverified action | Usually harmless; read the evidence, or add an `expect` |
 
 ## Costs
 

@@ -303,6 +303,7 @@ pub fn page_html(name: &str, query: &str) -> Result<String, PageError> {
         "forms" => forms_page(seed),
         "cart" => cart_page(seed),
         "table" => table_page(seed),
+        "settle" => settle_page(query, seed)?,
         "stale" => stale_page(seed),
         "nav" => nav_page(query, seed)?,
         _ => return Err(PageError::NotFound),
@@ -984,6 +985,34 @@ sliderEl.addEventListener('pointerup', (e) => {
 
 /// `gap=N` (pixels, at most 5000) adds an Archive column N pixels below the
 /// board, for drags whose ends may not fit on screen together.
+// A reaction in two parts: clicking Place order records it and sets the status
+// at once, then `delay` ms later (default 60) adds a Confirm payment button.
+// Something that reads the page right after the click sees only the first part;
+// after the page has settled it sees both.
+const SETTLE_JS: &str = r##"
+const delay = Number(document.body.dataset.delay);
+const statusEl = document.getElementById('status');
+document.getElementById('place').addEventListener('click', () => {
+  ledger('place');
+  statusEl.textContent = 'Order received';
+  setTimeout(() => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = 'Confirm payment';
+    b.addEventListener('click', () => ledger('confirm'));
+    document.getElementById('later').append(b);
+  }, delay);
+});
+"##;
+
+/// `delay=N` (ms, at most 2000): when the second part of the reaction lands.
+fn settle_page(query: &str, seed: u32) -> Result<String, PageError> {
+    let delay = param_u32(query, "delay", 60, 2000)?;
+    let body = "<h1>Checkout</h1>\n<button type=\"button\" id=\"place\">Place order</button>\n<p role=\"status\" id=\"status\"></p>\n<div id=\"later\"></div>";
+    let script = format!("document.body.dataset.delay = '{delay}';\n{SETTLE_JS}");
+    Ok(document("settle", "Checkout", seed, "", body, &script))
+}
+
 fn drag_page(query: &str, seed: u32) -> Result<String, PageError> {
     let gap = param_u32(query, "gap", 0, 5000)?;
     let column = |name: &str, cards: &str| {
@@ -1407,6 +1436,7 @@ mod tests {
             "table",
             "stale",
             "nav",
+            "settle",
         ];
         let queries = ["seed=3", "seed=3&mutate=1", "seed=3&banner=now", "seed=3&n=2", "seed=3"];
         for name in names {

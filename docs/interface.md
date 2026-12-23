@@ -243,7 +243,7 @@ Any of them except `ref` may add `within` (another target, one level). Matching 
 **Warnings added in S3.**
 
 - `expectation_unchecked`: the expectation was unknown before the action, so it proves nothing.
-- `page_busy`: the page was still changing when the answer was prepared.
+- `page_busy`: the answer waited for the page to settle and it was still changing (see [settling](actionability.md#settling): a verified action answers without waiting, and the next operation settles first).
 - `view_unavailable`: the action ran but the requested delta could not be produced; the detail says why.
 
 **Bounds.**

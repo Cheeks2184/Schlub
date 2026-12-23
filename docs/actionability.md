@@ -52,12 +52,29 @@ The section is the nearest heading before the target or a labelled container aro
 
 | Evidence | Meaning |
 | --- | --- |
-| `expect` false before, true after | `effect: verified`. Sampled on page activity until the deadline |
+| `expect` false before, true after | `effect: verified`. Sampled on page activity from the moment of input until the deadline |
 | `expect` already true before | `effect: dispatched` with `expectation_already_met`: it proves nothing |
 | Already in the wanted state (check, select) | Nothing is sent: `effect: none`, evidence `already: true` |
 | `expect` unknown before | `effect: dispatched` with `expectation_unchecked` |
 | `expect` not met by the deadline | `ok: false`, `outcome_unknown`, `effect: unknown`, with the last complete check. Nothing is resent |
 | Self-check (fill, type, check, select, focus) | `verified` when it matches; otherwise `effect: dispatched` with the value or state read and, for values, `value_changed` |
-| Page still busy when answering | `page_busy` warning; the answer does not wait for a page that never settles |
+| Page still busy when answering | `page_busy` warning, only on an answer that waited for the page to settle ([below](#settling)); the answer does not wait for a page that never settles |
 
 A dispatched action is never sent again automatically, whatever its result.
+
+## Settling
+
+After input, a page usually keeps reacting for a moment: a status appears, a list re-renders, a button shows up. The page counts as settled when no navigation is pending and its own activity counter (DOM changes, input and focus events in Schlub's isolated world) has reported nothing for 100 ms since the last input, bounded at 1.5 s for pages that never go quiet (clocks, animations, long polling). Quiet is measured from the last input, so a page that has been quiet since then is settled at once.
+
+An answer waits for the page to settle only when something in it depends on that:
+
+| Answer | Settles before answering |
+| --- | --- |
+| Outcome not verified (no `expect`, or the expectation was already true, unknown or unmet; a self-check that did not match) | Yes. The summary's `changed` and the `page_busy` warning are then the caller's only evidence |
+| `return: "delta"` | Yes. A view shows the page after its reactions |
+| A navigation is still pending | Yes. Otherwise the summary would name the old page |
+| Verified outcome with `return: "summary"` (the default) or `"none"` | No. `changed` comes from the page's own activity count, read directly, so it is never late |
+
+The `expect` itself never waits for quiet: it is sampled on page activity from the moment of input. When an answer does not wait, the settle is **owed**: the next operation on the page settles first (any step, a batch step's `when`, the next action's before-check of its expectation). A condition, a view or an action therefore never reads the page halfway through reacting to earlier input. Because quiet is measured from that input, the owed settle costs nothing when the next request arrives after the page has gone quiet, which is the usual case for a model choosing its next call. Reading the event log is not delayed.
+
+Actions that settle the page as part of their own check (`check`, `select`, scroll-to) leave the moment their settle was measured from, so the answer's settle is not paid twice.

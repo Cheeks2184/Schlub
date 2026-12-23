@@ -49,6 +49,9 @@ pub struct StepFail {
 
 async fn run_kind(session: &Session, kind: &StepKind, mark: &DispatchMark, deadline: Instant) -> Result<StepOk, BrowserError> {
     let plain = |data: Value| StepOk { effect: Effect::None, data: Some(data), target: None, evidence: None, warnings: Vec::new() };
+    // Every step reads or acts on the page, so input an earlier answer did not
+    // wait for is settled first (free when the page has been quiet since).
+    session.settle_owed(deadline).await;
     match kind {
         StepKind::Navigate(a) => {
             let n = session.navigate(a, mark, deadline).await?;
@@ -250,7 +253,9 @@ pub async fn run_batch(
 async fn decide(session: &Session, cond: &Predicate, deadline: Instant, cancel: &mut watch::Receiver<bool>) -> Result<bool, ErrorBody> {
     let check_deadline = (Instant::now() + crate::limits::DEFAULT_STEP_TIMEOUT).min(deadline);
     let r = tokio::select! {
-        r = session.eval(cond, check_deadline) => r,
+        // An earlier step's unsettled input is settled first: `when` decides
+        // against the page after its reactions, not halfway through them.
+        r = async { session.settle_owed(check_deadline).await; session.eval(cond, check_deadline).await } => r,
         _ = cancelled(cancel) => return Err(BrowserError::new(ErrorCode::Cancelled, "The request was cancelled.").phase("when").into_body()),
     };
     match r {

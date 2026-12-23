@@ -71,6 +71,13 @@ pub struct PageState {
     /// Data of an HTML drag the browser intercepted (`Input.dragIntercepted`),
     /// waiting to be dropped by a `drag` action.
     pub drag: Option<Value>,
+    /// Input was sent at this instant and its answer did not wait for the page
+    /// to settle (the outcome was verified and nothing returned needed it). The
+    /// next operation settles first (`Session::settle_owed`).
+    pub owed_settle: Option<Instant>,
+    /// Set by an action that settled the page itself after its last input
+    /// (`act::settle_input`): the instant that settle was measured from.
+    pub input_settled_from: Option<Instant>,
     /// Document (loader) whose dispatch guard could not be read back after
     /// input: it is removed before the next action (`act::disarm_unread_guard`).
     pub guard_unread: Option<String>,
@@ -422,7 +429,16 @@ impl Session {
     /// Returns whether it settled (false means the bound was reached first: the
     /// page is still busy, e.g. animating or long polling).
     pub async fn settle(&self, deadline: Instant) -> bool {
-        let start = Instant::now();
+        self.settle_since(Instant::now(), deadline).await
+    }
+
+    /// [`Session::settle`] measured from `start`, the moment the last input was
+    /// sent: quiet counts from the later of `start` and the last activity
+    /// report, and the [`limits::SETTLE_MAX`] bound runs from `start` too. A
+    /// page that has stayed quiet since then is settled at once, so a settle
+    /// that an action already waited for, or one owed by an earlier answer
+    /// (`settle_owed`), costs nothing once the page is quiet.
+    pub async fn settle_since(&self, start: Instant, deadline: Instant) -> bool {
         let limit = (start + limits::SETTLE_MAX).min(deadline);
         let mut rx = self.state.subscribe();
         loop {
@@ -447,6 +463,23 @@ impl Session {
                 .max(now + std::time::Duration::from_millis(5))
                 .min(limit);
             let _ = tokio::time::timeout_at(wake, rx.changed()).await;
+        }
+    }
+
+    /// Record that the input sent at `at` was answered without settling.
+    pub fn owe_settle(&self, at: Instant) {
+        self.state.quietly(|s| s.owed_settle = Some(at));
+    }
+
+    /// Settle the page for input an earlier answer did not wait for, before an
+    /// operation reads or acts on it: so a condition, a view or the next
+    /// action's before-check never sees the page halfway through reacting.
+    /// Returns at once when nothing is owed or the page has been quiet since
+    /// that input. Settling is a precondition here, not a promise: a page that
+    /// stays busy past the bound is read as it is.
+    pub async fn settle_owed(&self, deadline: Instant) {
+        if let Some(at) = self.state.quietly(|s| s.owed_settle.take()) {
+            self.settle_since(at, deadline).await;
         }
     }
 
