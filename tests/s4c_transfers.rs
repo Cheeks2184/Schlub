@@ -677,6 +677,16 @@ async fn printing_refuses_protected_values() {
     s.ok("act", json!({"kind": "fill", "target": {"label": "Card number", "frame": f}, "text": "4111111111111111"})).await;
     let p = s.file(json!({"kind": "printPdf"})).await;
     assert_eq!(p["error"]["detail"]["reason"], "protected_values", "{p}");
+    // More frames than a tab observes (32 out-of-process frames): the page
+    // cannot be checked completely, so it is refused, after a bounded wait.
+    s.go("print?frames=33").await;
+    let p = s.file(json!({"kind": "printPdf"})).await;
+    assert_eq!(
+        (p["error"]["code"].clone(), p["error"]["detail"]["reason"].clone()),
+        (json!("denied"), json!("protected_unchecked")),
+        "{p}"
+    );
+    assert_eq!(p["effect"], "none", "{p}");
     // Only the first print exists.
     let l = s.ok("file", json!({"kind": "downloads"})).await;
     assert_eq!(l["data"]["transfers"].as_array().unwrap().len(), 1, "{l}");

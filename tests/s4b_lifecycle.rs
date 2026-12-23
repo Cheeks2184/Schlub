@@ -377,7 +377,11 @@ async fn switching_tabs_matches_the_headed_order() {
         let f = h.ok_on(Some(to), "tab", json!({"kind": "focus"})).await;
         assert_eq!(f["foreground"], json!(to), "{f}");
         let log = dedup(h.focus_log(from).await);
-        exact += usize::from(check_switch(&log, old, new));
+        let matched = check_switch(&log, old, new);
+        if !matched {
+            eprintln!("switch {i} order: {log:?}");
+        }
+        exact += usize::from(matched);
     }
     eprintln!("switch order: {exact}/10 exactly as the headed reference");
     // Each side recorded the change in its own event log.

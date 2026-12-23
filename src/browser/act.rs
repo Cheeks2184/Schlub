@@ -300,6 +300,10 @@ pub const GUARD_PRE: &str = r#"(() => {
   // script, so it runs in the same dispatch as the page's own listeners.
   globalThis.__schlubVis = 0;
   document.addEventListener('visibilitychange', () => { globalThis.__schlubVis += 1; }, {capture: true});
+  // Window blurs seen, likewise: a switch waits until the old tab has seen
+  // its blur before the new tab gains focus (no moment with two).
+  globalThis.__schlubBlur = 0;
+  window.addEventListener('blur', (e) => { if (e.target === window) globalThis.__schlubBlur += 1; }, {capture: true});
   globalThis.__schlubPre = true;
 })()"#;
 

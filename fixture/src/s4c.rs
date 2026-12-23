@@ -104,7 +104,8 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx, shut
         ("GET", "downloads") => html(stream, &downloads_page()).await,
         ("GET", "print") => {
             let (card, frame) = (query_param(query, "card") == Some("1"), query_param(query, "frame") == Some("1"));
-            html(stream, &print_page(card, frame, &ctx.second_origin)).await
+            let frames = query_param(query, "frames").and_then(|v| v.parse::<usize>().ok()).unwrap_or(0).min(MAX_PRINT_FRAMES);
+            html(stream, &print_page(card, frame, frames, &ctx.second_origin)).await
         }
         ("GET", "card-frame") => {
             html(stream, &shell("Card", r#"<label>Card number <input id="card" autocomplete="cc-number"></label>"#, "")).await
@@ -340,10 +341,15 @@ document.getElementById('export').addEventListener('click', () => {
     shell("Downloads", body, script)
 }
 
+/// Most empty second-site frames `/s4c/print?frames=N` adds.
+const MAX_PRINT_FRAMES: usize = 40;
+
 /// `/s4c/print`: exactly [`PRINT_PAGES`] printed pages. `card=1` adds a
 /// card-number field (a protected field); `frame=1` adds one inside a frame
-/// from the second site. Page counts are graded only without either.
-fn print_page(card: bool, frame: bool, second: &str) -> String {
+/// from the second site. `frames=N` adds N empty second-site frames (more
+/// than a tab observes, so the print check cannot cover them all). Page
+/// counts are graded only without any of these.
+fn print_page(card: bool, frame: bool, frames: usize, second: &str) -> String {
     let mut body = String::from(
         "<style>@page{margin:0.5in} section{break-after:page;height:9in;overflow:hidden} section:last-child{break-after:auto}</style>\n",
     );
@@ -352,6 +358,11 @@ fn print_page(card: bool, frame: bool, second: &str) -> String {
     }
     if frame {
         body.push_str(&format!("<iframe title=\"Payment\" src=\"{second}/s4c/card-frame\"></iframe>\n"));
+    }
+    for i in 0..frames {
+        body.push_str(&format!(
+            "<iframe title=\"Filler {i}\" src=\"{second}/s4c/card-frame?n={i}\" width=\"40\" height=\"20\"></iframe>\n"
+        ));
     }
     for i in 1..=PRINT_PAGES {
         body.push_str(&format!("<section><h1>Printed page {i}</h1><p>Line for page {i}.</p></section>\n"));

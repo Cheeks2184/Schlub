@@ -804,6 +804,10 @@ const PROTECTED_FILLED_JS: &str = concat!(
     "; for (const el of document.querySelectorAll('input, textarea, [contenteditable]')) { if (!S(el)) continue; const v = el.isContentEditable ? el.textContent : el.value; if (v && v.length) return true; } return false; })()"
 );
 
+/// How long a print check waits for frames still attaching, and between tries.
+const PRINT_CHECK_WAIT: std::time::Duration = std::time::Duration::from_millis(3000);
+const PRINT_CHECK_RETRY: std::time::Duration = std::time::Duration::from_millis(200);
+
 /// Frames a print check reads at most (the frame limits make more impossible).
 const MAX_PRINT_CHECK_FRAMES: usize = 64;
 
@@ -925,6 +929,26 @@ impl Session {
     /// every view withholds. Shadow roots are not searched (a documented
     /// limit, as for views).
     async fn check_no_protected_values(&self, deadline: Instant) -> Res<()> {
+        // A frame still attaching (just after a load) is waited for, and an
+        // incomplete check is tried again, within a short bound; only then is
+        // the page refused as unchecked.
+        let until = deadline.min(Instant::now() + PRINT_CHECK_WAIT);
+        loop {
+            let _ = self.wait_page(until, |s| s.frames.children.iter().all(|c| c.ready)).await;
+            match self.protected_values_once(deadline).await {
+                Err(e)
+                    if e.detail.as_ref().is_some_and(|d| d["reason"] == "protected_unchecked")
+                        && Instant::now() + PRINT_CHECK_RETRY < until =>
+                {
+                    tokio::time::sleep(PRINT_CHECK_RETRY).await;
+                }
+                r => return r,
+            }
+        }
+    }
+
+    /// One pass of [`Self::check_no_protected_values`].
+    async fn protected_values_once(&self, deadline: Instant) -> Res<()> {
         let (children, refused) = self.state.with(|s| (s.frames.children.clone(), s.frames.refused));
         let unchecked = || {
             BrowserError::new(
