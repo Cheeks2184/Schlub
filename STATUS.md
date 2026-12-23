@@ -37,7 +37,7 @@ These entries describe each stage at close. Later evidence and the current next 
 
 **Assignment.** After S4a was approved: open the S4a PR, merge it once its checks passed and verify CI on the merged commit (done: PR #8, `34661d0`). Prepare the S4 benchmark infrastructure as independently runnable, resumable jobs without running the model-driven part (done: `c86b9da`, [plan](docs/benchmarks.md#s4-evaluation-plan)). Then implement S4b according to the revised roadmap, keeping every existing guarantee, gate, resource objective and boundary, with experiments off by default. Commit and push to a dedicated branch, and stop before S4c.
 
-**Tested revision.** Code at `f07e47d` on `t3/schlub-s4b-lifecycle`, from `c86b9da` (on `34661d0`). Later commits add only documentation, evidence and one corrected number in a code comment. Ubuntu 24.04.5, kernel 7.0.0-44, x86-64, packaged Google Chrome 159.0.8154.112 (headless), Rust 1.95.0.
+**Tested revision.** Code at `9ccce41` on `t3/schlub-s4b-lifecycle`, from `c86b9da` (on `34661d0`). S1 and S2 gates on `f07e47d`; `9ccce41` changes only how sandboxed frames are recognized. Later commits add only documentation and evidence. Ubuntu 24.04.5, kernel 7.0.0-44, x86-64, packaged Google Chrome 159.0.8154.112 (headless), Rust 1.95.0.
 
 **Work completed** ([record](docs/s4b.md), [interface](docs/interface.md#s4b-implemented-subset), [agent guide](docs/agent-guide.md#tabs-frames-and-dialogs)).
 
@@ -48,16 +48,16 @@ These entries describe each stage at close. Later evidence and the current next 
 - **Pointer barrier.** On pages with out-of-process frames, Chrome could drop a press right after load: 39 of 192 under four parallel browsers, always answered as `outcome_unknown`. Two rendering frames before pointer input brought it to 0 of 384, at about 13 ms only on such pages.
 - **Transition table**, background visibility, and the measured limits of event ordering are in the [record](docs/s4b.md#transition-table).
 
-**Checks** (on `f07e47d`).
+**Checks** (on `9ccce41` unless noted).
 
 - `cargo fmt --all --check` and `cargo clippy --workspace --all-targets --locked -- -D warnings`: clean.
-- `cargo test --workspace --locked`: 235 passed, 0 failed (S4b 23). `tests/s4b_lifecycle.rs` at `--test-threads=3`: 3/3 runs pass.
+- `cargo test --workspace --locked`: 235 passed, 0 failed (S4b 23), on Chrome 159 and on Chrome for Testing 158.0.8127.107. `tests/s4b_lifecycle.rs` at `--test-threads=3`: every run passes.
 - **Target mutation trials:** 100 trials with 20 process swaps in each run, zero misroutes and zero missing inputs.
 - Gates in fresh directories under `evidence/s4b/regression/`, offline namespace ([evidence](evidence/s4b/README.md)):
-  - **S3 pass**, 8/8. Mutation run 0 wrong-node actions (89 `ok`, 11 `stale_ref`). 160/160 deltas exact. Workspace 235/235.
-  - **S1 pass**, 8/8. 30/30 runs, 14/14 negative cases, 1,978 packets with 0 non-fixture.
-  - **S2 pass**, 9/9. Four adapters 10/10 each, golden replay, Python and Node MCP SDKs 3/3 each with 12 tools.
-- Four earlier gate attempts failed on workspace tests or the MCP clients' tool list. They found two test defects, one product defect (a lost restore after a popup closed during its switch) and a stale expectation in the reference clients. All are fixed and recorded ([attempts](evidence/s4b/README.md#gate-attempts)).
+  - **S3 pass**, 8/8. Mutation run 0 wrong-node actions (90 `ok`, 10 `stale_ref`). 160/160 deltas exact. Workspace 235/235.
+  - **S1 pass** (on `f07e47d`), 8/8. 30/30 runs, 14/14 negative cases, 1,978 packets with 0 non-fixture.
+  - **S2 pass** (on `f07e47d`), 9/9. Four adapters 10/10 each, golden replay, Python and Node MCP SDKs 3/3 each with 12 tools.
+- Four earlier gate attempts failed on workspace tests or the MCP clients' tool list. They found two test defects, one product defect (a lost restore after a popup closed during its switch) and a stale expectation in the reference clients. All are fixed and recorded ([attempts](evidence/s4b/README.md#gate-attempts)). The first CI run then failed on Chrome 158, which reports sandboxed frames' origins differently from 159. Fixed in `9ccce41` ([CI finding](evidence/s4b/README.md#ci-finding)).
 
 **Against the acceptance criteria** ([roadmap](docs/roadmap.md#s4b--target-lifecycle)).
 

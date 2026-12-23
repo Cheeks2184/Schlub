@@ -71,7 +71,7 @@ Only Schlub moves the foreground. Measured on headless Chrome 159, a popup's `op
 
 **Out-of-process frames.** Each tab and frame session auto-attaches iframe targets paused, like tabs. The child session is set up (page events, the guard script, file chooser interception, nested auto-attach) before it runs. Cross-site and sandboxed frames are out of process; same-site frames are reached through the tab's session. Dialogs from out-of-process frames arrive on the tab session ([probe](../experiments/frames-probe/)). The browser-level request policy covers out-of-process frames and service workers.
 
-**Observation.** The accessibility tree of each frame is spliced under its `<iframe>` record. That record (role `Iframe`, shown as `frame`) carries its handle `holds: fN`, its `origin`, `sandboxed: true` for an opaque origin, or `blocked: true` when the frame's site is not granted. Records inside a frame carry `frame: fN`. Frame handles are issued in document order, so numbering does not depend on which process attached first. Text and identity context (the surrounding text that tells identical controls apart) never cross a document boundary. Field values inside frames are withheld, because protected fields are detected in the top document only.
+**Observation.** The accessibility tree of each frame is spliced under its `<iframe>` record. That record (role `Iframe`, shown as `frame`) carries its handle `holds: fN`, its `origin`, `sandboxed: true` for an opaque origin, or `blocked: true` when the frame's site is not granted. Whether a frame is sandboxed is asked of its document (`self.origin` is `"null"`, read in Schlub's isolated world), because Chrome builds disagree: 159 reports the frame's origin as `"://"`, while 158 reports the site it came from. Records inside a frame carry `frame: fN`. Frame handles are issued in document order, so numbering does not depend on which process attached first. Text and identity context (the surrounding text that tells identical controls apart) never cross a document boundary. Field values inside frames are withheld, because protected fields are detected in the top document only.
 
 **Targets.** A locator searches exactly one document: the top one by default, or the frame named with `frame: "fN"`. A `within` is resolved in the same document. A match that exists only inside frames answers `not_found` at once with candidates naming their `frame`, and frames are never entered implicitly. CSS targets are top-document only; with `frame` they are `unsupported`.
 
@@ -123,11 +123,13 @@ Two frames cost about 13 ms at the median. `fresh_frame_pages_take_their_first_c
 
 ## Defects found by the regression gates
 
-The S1–S3 gates run the whole workspace suite inside an offline network namespace, where timing differs from an ordinary run. Three S4b defects showed up only there. Each was fixed and its gate rerun ([evidence](../evidence/s4b/README.md#gate-attempts)).
+The S1–S3 gates run the whole workspace suite inside an offline network namespace, where timing differs from an ordinary run. Three S4b defects showed up only there, and a fourth showed up on CI's older Chrome build. Each was fixed and its gate rerun ([evidence](../evidence/s4b/README.md#gate-attempts)).
 
 1. **A test race.** In `pages_cannot_move_the_foreground`, the page's 400 ms focus request could fire before a slow switch away had finished, which made the check meaningless. The page now asks only once it is hidden (`fd9d000`).
 2. **An over-strict order check** ([transition order](#transition-order)). One switch showed the old tab's `hidden` before its blur. That order is not controllable, and the test now asserts what is (`9165611`). A first attempt to enforce the order, waiting for the old page to lose focus before hiding it, proved that the premise was wrong (185 of 185 waits timed out) and was discarded.
 3. **A lost restore.** A popup that closes itself while it is being brought to the front could fail its switch before its close was processed. The foreground was then left uncertain and the opener's window minimized, so input stayed refused until the agent ran `tab focus`. That was safe but needlessly stuck. Now a failure that reports the tab closed counts as closed, and a close that arrives after the switch was left uncertain restores the opener (`f07e47d`, 40 of 40 under four parallel browsers).
+
+4. **A build difference (CI).** On Chrome 158, which CI installs, sandboxed frames were shown as ordinary ones, because 158 reports their origin differently. The document is now asked itself (`9ccce41`). The whole workspace passes on 158 and 159.
 
 The S2 gate also showed that the two independent MCP reference clients still expected the ten S3 tools. They now expect the twelve S4b tools (`dda7959`).
 

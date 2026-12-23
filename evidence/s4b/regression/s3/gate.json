@@ -6,12 +6,12 @@
       "pass": true
     },
     {
-      "detail": "100 seeds, 0 wrong-node actions; outcomes {\"ok\": 89, \"stale_ref\": 11}",
+      "detail": "100 seeds, 0 wrong-node actions; outcomes {\"ok\": 90, \"stale_ref\": 10}",
       "id": "mutation_100",
       "pass": true
     },
     {
-      "detail": "160 deltas: 160 exact vs stored revision, 130 exact vs fresh full read (static pages), 45 unchanged; failures []",
+      "detail": "160 deltas: 160 exact vs stored revision, 130 exact vs fresh full read (static pages), 44 unchanged; failures []",
       "id": "delta_exact",
       "pass": true
     },
@@ -31,7 +31,7 @@
       "pass": true
     },
     {
-      "detail": "tests/s3_loop.rs: test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.07s",
+      "detail": "tests/s3_loop.rs: test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.28s",
       "id": "browser_suite",
       "pass": true
     },
@@ -43,12 +43,12 @@
   ],
   "delta": {
     "checks": 160,
-    "deltaBytes": 110902,
+    "deltaBytes": 110985,
     "exactVsFreshRead": 130,
     "exactVsRevision": 160,
     "failures": [],
     "fullBytes": 164204,
-    "unchanged": 45
+    "unchanged": 44
   },
   "engine": null,
   "gate": "S3",
@@ -56,7 +56,7 @@
     {
       "byRef": false,
       "item": "0002",
-      "ms": 697,
+      "ms": 588,
       "outcome": "ok:dispatched",
       "seed": 1,
       "writes": [
@@ -70,7 +70,7 @@
     {
       "byRef": true,
       "item": "0003",
-      "ms": 482,
+      "ms": 498,
       "outcome": "ok:dispatched",
       "seed": 2,
       "writes": [
@@ -84,7 +84,7 @@
     {
       "byRef": false,
       "item": "0004",
-      "ms": 401,
+      "ms": 399,
       "outcome": "ok:dispatched",
       "seed": 3,
       "writes": [
@@ -107,7 +107,7 @@
     {
       "byRef": false,
       "item": "0006",
-      "ms": 396,
+      "ms": 398,
       "outcome": "ok:dispatched",
       "seed": 5,
       "writes": [
@@ -135,7 +135,7 @@
     {
       "byRef": false,
       "item": "0008",
-      "ms": 398,
+      "ms": 401,
       "outcome": "ok:dispatched",
       "seed": 7,
       "writes": [
@@ -149,7 +149,7 @@
     {
       "byRef": true,
       "item": "0001",
-      "ms": 518,
+      "ms": 529,
       "outcome": "ok:dispatched",
       "seed": 8,
       "writes": [
@@ -163,7 +163,7 @@
     {
       "byRef": false,
       "item": "0002",
-      "ms": 397,
+      "ms": 401,
       "outcome": "ok:dispatched",
       "seed": 9,
       "writes": [
@@ -177,7 +177,7 @@
     {
       "byRef": true,
       "item": "0003",
-      "ms": 402,
+      "ms": 398,
       "outcome": "ok:dispatched",
       "seed": 10,
       "writes": [
@@ -191,7 +191,7 @@
     {
       "byRef": false,
       "item": "0004",
-      "ms": 398,
+      "ms": 401,
       "outcome": "ok:dispatched",
       "seed": 11,
       "writes": [
@@ -205,7 +205,7 @@
     {
       "byRef": true,
       "item": "0005",
-      "ms": 467,
+      "ms": 465,
       "outcome": "ok:dispatched",
       "seed": 12,
       "writes": [
@@ -219,7 +219,7 @@
     {
       "byRef": false,
       "item": "0006",
-      "ms": 400,
+      "ms": 399,
       "outcome": "ok:dispatched",
       "seed": 13,
       "writes": [
@@ -233,7 +233,7 @@
     {
       "byRef": true,
       "item": "0007",
-      "ms": 549,
+      "ms": 548,
       "outcome": "ok:dispatched",
       "seed": 14,
       "writes": [
@@ -261,7 +261,7 @@
     {
       "byRef": true,
       "item": "0001",
-      "ms": 447,
+      "ms": 449,
       "outcome": "ok:dispatched",
       "seed": 16,
       "writes": [
@@ -289,7 +289,7 @@
     {
       "byRef": true,
       "item": "0003",
-      "ms": 398,
+      "ms": 397,
       "outcome": "stale_ref",
       "seed": 18,
       "writes": [],
@@ -298,7 +298,7 @@
     {
       "byRef": false,
       "item": "0004",
-      "ms": 401,
+      "ms": 402,
       "outcome": "ok:dispatched",
       "seed": 19,
       "writes": [
@@ -312,7 +312,7 @@
     {
       "byRef": true,
       "item": "0005",
-      "ms": 399,
+      "ms": 400,
       "outcome": "ok:dispatched",
       "seed": 20,
       "writes": [
@@ -340,7 +340,7 @@
     {
       "byRef": true,
       "item": "0007",
-      "ms": 483,
+      "ms": 482,
       "outcome": "ok:dispatched",
       "seed": 22,
       "writes": [
@@ -354,7 +354,7 @@
     {
       "byRef": false,
       "item": "0008",
-      "ms": 399,
+      "ms": 401,
       "outcome": "ok:dispatched",
       "seed": 23,
       "writes": [
@@ -368,16 +368,21 @@
     {
       "byRef": true,
       "item": "0001",
-      "ms": 508,
-      "outcome": "stale_ref",
+      "ms": 548,
+      "outcome": "ok:dispatched",
       "seed": 24,
-      "writes": [],
+      "writes": [
+        [
+          "delete",
+          "0001"
+        ]
+      ],
       "wrongNode": false
     },
     {
       "byRef": false,
       "item": "0002",
-      "ms": 407,
+      "ms": 400,
       "outcome": "ok:dispatched",
       "seed": 25,
       "writes": [
@@ -391,7 +396,7 @@
     {
       "byRef": true,
       "item": "0003",
-      "ms": 449,
+      "ms": 450,
       "outcome": "ok:dispatched",
       "seed": 26,
       "writes": [
@@ -419,7 +424,7 @@
     {
       "byRef": true,
       "item": "0005",
-      "ms": 516,
+      "ms": 515,
       "outcome": "ok:dispatched",
       "seed": 28,
       "writes": [
@@ -433,7 +438,7 @@
     {
       "byRef": false,
       "item": "0006",
-      "ms": 401,
+      "ms": 400,
       "outcome": "ok:dispatched",
       "seed": 29,
       "writes": [
@@ -447,7 +452,7 @@
     {
       "byRef": true,
       "item": "0007",
-      "ms": 399,
+      "ms": 415,
       "outcome": "ok:dispatched",
       "seed": 30,
       "writes": [
@@ -484,7 +489,7 @@
     {
       "byRef": false,
       "item": "0002",
-      "ms": 409,
+      "ms": 392,
       "outcome": "ok:dispatched",
       "seed": 33,
       "writes": [
@@ -498,7 +503,7 @@
     {
       "byRef": true,
       "item": "0003",
-      "ms": 436,
+      "ms": 438,
       "outcome": "stale_ref",
       "seed": 34,
       "writes": [],
@@ -507,7 +512,7 @@
     {
       "byRef": false,
       "item": "0004",
-      "ms": 397,
+      "ms": 395,
       "outcome": "ok:dispatched",
       "seed": 35,
       "writes": [
@@ -535,7 +540,7 @@
     {
       "byRef": false,
       "item": "0006",
-      "ms": 398,
+      "ms": 401,
       "outcome": "ok:dispatched",
       "seed": 37,
       "writes": [
@@ -549,7 +554,7 @@
     {
       "byRef": true,
       "item": "0007",
-      "ms": 397,
+      "ms": 399,
       "outcome": "stale_ref",
       "seed": 38,
       "writes": [],
@@ -558,7 +563,7 @@
     {
       "byRef": false,
       "item": "0008",
-      "ms": 404,
+      "ms": 399,
       "outcome": "ok:dispatched",
       "seed": 39,
       "writes": [
@@ -572,7 +577,7 @@
     {
       "byRef": true,
       "item": "0001",
-      "ms": 398,
+      "ms": 400,
       "outcome": "ok:dispatched",
       "seed": 40,
       "writes": [
@@ -586,7 +591,7 @@
     {
       "byRef": false,
       "item": "0002",
-      "ms": 398,
+      "ms": 400,
       "outcome": "ok:dispatched",
       "seed": 41,
       "writes": [
@@ -600,7 +605,7 @@
     {
       "byRef": true,
       "item": "0003",
-      "ms": 467,
+      "ms": 481,
       "outcome": "ok:dispatched",
       "seed": 42,
       "writes": [
@@ -628,7 +633,7 @@
     {
       "byRef": true,
       "item": "0005",
-      "ms": 548,
+      "ms": 549,
       "outcome": "ok:dispatched",
       "seed": 44,
       "writes": [
@@ -642,7 +647,7 @@
     {
       "byRef": false,
       "item": "0006",
-      "ms": 402,
+      "ms": 400,
       "outcome": "ok:dispatched",
       "seed": 45,
       "writes": [
@@ -656,7 +661,7 @@
     {
       "byRef": true,
       "item": "0007",
-      "ms": 315,
+      "ms": 317,
       "outcome": "stale_ref",
       "seed": 46,
       "writes": [],
@@ -665,7 +670,7 @@
     {
       "byRef": false,
       "item": "0008",
-      "ms": 400,
+      "ms": 397,
       "outcome": "ok:dispatched",
       "seed": 47,
       "writes": [
@@ -679,7 +684,7 @@
     {
       "byRef": true,
       "item": "0001",
-      "ms": 531,
+      "ms": 533,
       "outcome": "ok:dispatched",
       "seed": 48,
       "writes": [
@@ -693,7 +698,7 @@
     {
       "byRef": false,
       "item": "0002",
-      "ms": 401,
+      "ms": 400,
       "outcome": "ok:dispatched",
       "seed": 49,
       "writes": [
@@ -707,7 +712,7 @@
     {
       "byRef": true,
       "item": "0003",
-      "ms": 398,
+      "ms": 399,
       "outcome": "ok:dispatched",
       "seed": 50,
       "writes": [
@@ -721,7 +726,7 @@
     {
       "byRef": false,
       "item": "0004",
-      "ms": 401,
+      "ms": 400,
       "outcome": "ok:dispatched",
       "seed": 51,
       "writes": [
@@ -749,7 +754,7 @@
     {
       "byRef": false,
       "item": "0006",
-      "ms": 467,
+      "ms": 466,
       "outcome": "ok:dispatched",
       "seed": 53,
       "writes": [
@@ -763,7 +768,7 @@
     {
       "byRef": true,
       "item": "0007",
-      "ms": 549,
+      "ms": 567,
       "outcome": "ok:dispatched",
       "seed": 54,
       "writes": [
@@ -791,7 +796,7 @@
     {
       "byRef": true,
       "item": "0001",
-      "ms": 433,
+      "ms": 431,
       "outcome": "ok:dispatched",
       "seed": 56,
       "writes": [
@@ -805,7 +810,7 @@
     {
       "byRef": false,
       "item": "0002",
-      "ms": 399,
+      "ms": 402,
       "outcome": "ok:dispatched",
       "seed": 57,
       "writes": [
@@ -833,7 +838,7 @@
     {
       "byRef": false,
       "item": "0004",
-      "ms": 402,
+      "ms": 400,
       "outcome": "ok:dispatched",
       "seed": 59,
       "writes": [
@@ -847,7 +852,7 @@
     {
       "byRef": true,
       "item": "0005",
-      "ms": 415,
+      "ms": 416,
       "outcome": "ok:dispatched",
       "seed": 60,
       "writes": [
@@ -875,7 +880,7 @@
     {
       "byRef": true,
       "item": "0007",
-      "ms": 469,
+      "ms": 482,
       "outcome": "ok:dispatched",
       "seed": 62,
       "writes": [
@@ -889,7 +894,7 @@
     {
       "byRef": false,
       "item": "0008",
-      "ms": 397,
+      "ms": 400,
       "outcome": "ok:dispatched",
       "seed": 63,
       "writes": [
@@ -903,7 +908,7 @@
     {
       "byRef": true,
       "item": "0001",
-      "ms": 436,
+      "ms": 437,
       "outcome": "stale_ref",
       "seed": 64,
       "writes": [],
@@ -912,7 +917,7 @@
     {
       "byRef": false,
       "item": "0002",
-      "ms": 396,
+      "ms": 395,
       "outcome": "ok:dispatched",
       "seed": 65,
       "writes": [
@@ -926,7 +931,7 @@
     {
       "byRef": true,
       "item": "0003",
-      "ms": 434,
+      "ms": 433,
       "outcome": "ok:dispatched",
       "seed": 66,
       "writes": [
@@ -968,7 +973,7 @@
     {
       "byRef": false,
       "item": "0006",
-      "ms": 399,
+      "ms": 401,
       "outcome": "ok:dispatched",
       "seed": 69,
       "writes": [
@@ -982,7 +987,7 @@
     {
       "byRef": true,
       "item": "0007",
-      "ms": 417,
+      "ms": 415,
       "outcome": "ok:dispatched",
       "seed": 70,
       "writes": [
@@ -996,7 +1001,7 @@
     {
       "byRef": false,
       "item": "0008",
-      "ms": 398,
+      "ms": 400,
       "outcome": "ok:dispatched",
       "seed": 71,
       "writes": [
@@ -1010,7 +1015,7 @@
     {
       "byRef": true,
       "item": "0001",
-      "ms": 484,
+      "ms": 482,
       "outcome": "ok:dispatched",
       "seed": 72,
       "writes": [
@@ -1024,7 +1029,7 @@
     {
       "byRef": false,
       "item": "0002",
-      "ms": 399,
+      "ms": 401,
       "outcome": "ok:dispatched",
       "seed": 73,
       "writes": [
@@ -1038,7 +1043,7 @@
     {
       "byRef": true,
       "item": "0003",
-      "ms": 550,
+      "ms": 549,
       "outcome": "ok:dispatched",
       "seed": 74,
       "writes": [
@@ -1052,7 +1057,7 @@
     {
       "byRef": false,
       "item": "0004",
-      "ms": 400,
+      "ms": 399,
       "outcome": "ok:dispatched",
       "seed": 75,
       "writes": [
@@ -1080,7 +1085,7 @@
     {
       "byRef": false,
       "item": "0006",
-      "ms": 400,
+      "ms": 404,
       "outcome": "ok:dispatched",
       "seed": 77,
       "writes": [
@@ -1094,7 +1099,7 @@
     {
       "byRef": true,
       "item": "0007",
-      "ms": 515,
+      "ms": 511,
       "outcome": "ok:dispatched",
       "seed": 78,
       "writes": [
@@ -1108,7 +1113,7 @@
     {
       "byRef": false,
       "item": "0008",
-      "ms": 399,
+      "ms": 400,
       "outcome": "ok:dispatched",
       "seed": 79,
       "writes": [
@@ -1150,7 +1155,7 @@
     {
       "byRef": true,
       "item": "0003",
-      "ms": 409,
+      "ms": 406,
       "outcome": "stale_ref",
       "seed": 82,
       "writes": [],
@@ -1159,7 +1164,7 @@
     {
       "byRef": false,
       "item": "0004",
-      "ms": 404,
+      "ms": 411,
       "outcome": "ok:dispatched",
       "seed": 83,
       "writes": [
@@ -1182,7 +1187,7 @@
     {
       "byRef": false,
       "item": "0006",
-      "ms": 396,
+      "ms": 395,
       "outcome": "ok:dispatched",
       "seed": 85,
       "writes": [
@@ -1196,7 +1201,7 @@
     {
       "byRef": true,
       "item": "0007",
-      "ms": 316,
+      "ms": 319,
       "outcome": "stale_ref",
       "seed": 86,
       "writes": [],
@@ -1205,7 +1210,7 @@
     {
       "byRef": false,
       "item": "0008",
-      "ms": 399,
+      "ms": 395,
       "outcome": "ok:dispatched",
       "seed": 87,
       "writes": [
@@ -1233,7 +1238,7 @@
     {
       "byRef": false,
       "item": "0002",
-      "ms": 401,
+      "ms": 400,
       "outcome": "ok:dispatched",
       "seed": 89,
       "writes": [
@@ -1247,7 +1252,7 @@
     {
       "byRef": true,
       "item": "0003",
-      "ms": 416,
+      "ms": 415,
       "outcome": "ok:dispatched",
       "seed": 90,
       "writes": [
@@ -1261,7 +1266,7 @@
     {
       "byRef": false,
       "item": "0004",
-      "ms": 400,
+      "ms": 401,
       "outcome": "ok:dispatched",
       "seed": 91,
       "writes": [
@@ -1275,7 +1280,7 @@
     {
       "byRef": true,
       "item": "0005",
-      "ms": 464,
+      "ms": 465,
       "outcome": "ok:dispatched",
       "seed": 92,
       "writes": [
@@ -1289,7 +1294,7 @@
     {
       "byRef": false,
       "item": "0006",
-      "ms": 401,
+      "ms": 404,
       "outcome": "ok:dispatched",
       "seed": 93,
       "writes": [
@@ -1303,7 +1308,7 @@
     {
       "byRef": true,
       "item": "0007",
-      "ms": 547,
+      "ms": 562,
       "outcome": "ok:dispatched",
       "seed": 94,
       "writes": [
@@ -1317,7 +1322,7 @@
     {
       "byRef": false,
       "item": "0008",
-      "ms": 402,
+      "ms": 399,
       "outcome": "ok:dispatched",
       "seed": 95,
       "writes": [
@@ -1331,7 +1336,7 @@
     {
       "byRef": true,
       "item": "0001",
-      "ms": 432,
+      "ms": 433,
       "outcome": "ok:dispatched",
       "seed": 96,
       "writes": [
@@ -1345,7 +1350,7 @@
     {
       "byRef": false,
       "item": "0002",
-      "ms": 400,
+      "ms": 399,
       "outcome": "ok:dispatched",
       "seed": 97,
       "writes": [
@@ -1359,7 +1364,7 @@
     {
       "byRef": true,
       "item": "0003",
-      "ms": 515,
+      "ms": 517,
       "outcome": "ok:dispatched",
       "seed": 98,
       "writes": [
@@ -1373,7 +1378,7 @@
     {
       "byRef": false,
       "item": "0004",
-      "ms": 400,
+      "ms": 399,
       "outcome": "ok:dispatched",
       "seed": 99,
       "writes": [
@@ -1480,8 +1485,8 @@
       "calls": 4.0,
       "estTokens": 943.9,
       "failures": [],
-      "msMax": 1466.730942,
-      "msP50": 933.829087,
+      "msMax": 1450.592312,
+      "msP50": 932.451913,
       "name": "recycled_list",
       "observationBytes": 2083.4,
       "passed": 10,
@@ -1491,23 +1496,23 @@
     },
     {
       "calls": 3.0,
-      "estTokens": 441.8,
+      "estTokens": 441.7,
       "failures": [],
-      "msMax": 626.894163,
-      "msP50": 399.69074,
+      "msMax": 655.33083,
+      "msP50": 399.913649,
       "name": "duplicate_names",
       "observationBytes": 0.0,
       "passed": 10,
       "reps": 10,
       "requestBytes": 332.3,
-      "responseBytes": 1433.2
+      "responseBytes": 1433.1
     },
     {
       "calls": 2.0,
       "estTokens": 245.5,
       "failures": [],
-      "msMax": 503.082582,
-      "msP50": 299.836209,
+      "msMax": 502.587353,
+      "msP50": 299.65360200000003,
       "name": "late_overlay",
       "observationBytes": 0.0,
       "passed": 10,
@@ -1519,21 +1524,21 @@
       "calls": 2.0,
       "estTokens": 226.7,
       "failures": [],
-      "msMax": 587.102384,
-      "msP50": 400.597325,
+      "msMax": 652.819063,
+      "msP50": 399.911186,
       "name": "nested_scroll",
       "observationBytes": 0.0,
       "passed": 10,
       "reps": 10,
       "requestBytes": 202.2,
-      "responseBytes": 703.1
+      "responseBytes": 703.2
     },
     {
       "calls": 2.0,
       "estTokens": 227.5,
       "failures": [],
-      "msMax": 589.754769,
-      "msP50": 400.338139,
+      "msMax": 628.067006,
+      "msP50": 399.84319,
       "name": "layout_shift",
       "observationBytes": 0.0,
       "passed": 10,
@@ -1545,8 +1550,8 @@
       "calls": 5.0,
       "estTokens": 674.4,
       "failures": [],
-      "msMax": 870.677997,
-      "msP50": 616.4401240000001,
+      "msMax": 877.90454,
+      "msP50": 616.368897,
       "name": "controlled_fields",
       "observationBytes": 0.0,
       "passed": 10,
@@ -1558,8 +1563,8 @@
       "calls": 5.0,
       "estTokens": 608.9,
       "failures": [],
-      "msMax": 927.957697,
-      "msP50": 716.574503,
+      "msMax": 995.112847,
+      "msP50": 716.5760399999999,
       "name": "unicode_text",
       "observationBytes": 0.0,
       "passed": 10,
@@ -1571,8 +1576,8 @@
       "calls": 3.0,
       "estTokens": 318.6,
       "failures": [],
-      "msMax": 2974.593946,
-      "msP50": 2468.0960609999997,
+      "msMax": 2979.005253,
+      "msP50": 2449.716583,
       "name": "long_polling",
       "observationBytes": 0.0,
       "passed": 10,
@@ -1584,8 +1589,8 @@
       "calls": 5.0,
       "estTokens": 514.6,
       "failures": [],
-      "msMax": 788.478943,
-      "msP50": 516.261847,
+      "msMax": 758.870466,
+      "msP50": 516.731906,
       "name": "spa_routing",
       "observationBytes": 0.0,
       "passed": 10,
@@ -1597,8 +1602,8 @@
       "calls": 4.0,
       "estTokens": 479.3,
       "failures": [],
-      "msMax": 807.052721,
-      "msP50": 616.684966,
+      "msMax": 811.910294,
+      "msP50": 616.507551,
       "name": "shadow_dom",
       "observationBytes": 0.0,
       "passed": 10,
@@ -1610,8 +1615,8 @@
       "calls": 3.0,
       "estTokens": 404.9,
       "failures": [],
-      "msMax": 827.711504,
-      "msP50": 633.129539,
+      "msMax": 893.739606,
+      "msP50": 633.276483,
       "name": "drag_pointer",
       "observationBytes": 0.0,
       "passed": 10,
@@ -1623,8 +1628,8 @@
       "calls": 6.5,
       "estTokens": 654.3,
       "failures": [],
-      "msMax": 949.088247,
-      "msP50": 820.2783049999999,
+      "msMax": 913.745829,
+      "msP50": 804.2688690000001,
       "name": "keyboard",
       "observationBytes": 0.0,
       "passed": 10,
@@ -1636,8 +1641,8 @@
       "calls": 9.0,
       "estTokens": 1128.2,
       "failures": [],
-      "msMax": 1234.521845,
-      "msP50": 1082.6212449999998,
+      "msMax": 1200.2153959999998,
+      "msP50": 1083.106235,
       "name": "form_controls",
       "observationBytes": 0.0,
       "passed": 10,
@@ -1647,36 +1652,36 @@
     },
     {
       "calls": 2.0,
-      "estTokens": 439.0,
+      "estTokens": 438.9,
       "failures": [],
-      "msMax": 729.748819,
-      "msP50": 405.712601,
+      "msMax": 731.640944,
+      "msP50": 400.270565,
       "name": "conditional_cart",
       "observationBytes": 0.0,
       "passed": 10,
       "reps": 10,
       "requestBytes": 775.2,
-      "responseBytes": 979.4
+      "responseBytes": 979.3
     },
     {
       "calls": 2.0,
-      "estTokens": 985.7,
+      "estTokens": 985.5,
       "failures": [],
-      "msMax": 273.758163,
-      "msP50": 24.995654,
+      "msMax": 339.384206,
+      "msP50": 25.653537,
       "name": "table_extraction",
-      "observationBytes": 3109.5,
+      "observationBytes": 3109.4,
       "passed": 10,
       "reps": 10,
       "requestBytes": 554.2,
-      "responseBytes": 3386.9
+      "responseBytes": 3386.8
     },
     {
       "calls": 5.0,
       "estTokens": 555.6,
       "failures": [],
-      "msMax": 716.29459,
-      "msP50": 516.4971350000001,
+      "msMax": 797.591393,
+      "msP50": 516.805955,
       "name": "stale_rerender",
       "observationBytes": 331.4,
       "passed": 10,

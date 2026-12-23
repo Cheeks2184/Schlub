@@ -2,7 +2,7 @@
 
 The checks for the [S4b target lifecycle](../../docs/s4b.md) work, on branch `t3/schlub-s4b-lifecycle`.
 
-**Tested revision.** The code at `f07e47d`. Later commits add only documentation, this evidence and one corrected number in a code comment (`src/browser/act.rs`, `pointer_barrier`). The platform was Ubuntu 24.04.5 on x86-64 with kernel 7.0.0-44, packaged Google Chrome 159.0.8154.112 (headless) and Rust 1.95.0.
+**Tested revisions.** The S1 and S2 gates ran on `f07e47d`. The S3 gate, the workspace tests and the suite runs below ran on `9ccce41`, the final code. `9ccce41` changes only how a sandboxed frame is recognized ([CI finding](#ci-finding)). Later commits add only documentation and this evidence. The platform was Ubuntu 24.04.5 on x86-64 with kernel 7.0.0-44, packaged Google Chrome 159.0.8154.112 (headless) and Rust 1.95.0.
 
 ## Checks
 
@@ -10,16 +10,16 @@ The checks for the [S4b target lifecycle](../../docs/s4b.md) work, on branch `t3
 | --- | --- |
 | `cargo fmt --all --check` | Clean |
 | `cargo clippy --workspace --all-targets --locked -- -D warnings` | Clean |
-| `cargo test --workspace --locked` (inside the S2 and S3 gates) | 235 passed, 0 failed: library 101, main 3, engine 1, S1 17, S2 adapters 9, S2 compatibility 6, S3 loop 25, S4a experiments 4, S4a recovery 9, S4a scale 4, S4b 23, fixture 29, gate units 3, doc 1 |
-| `cargo test --locked --test s4b_lifecycle -- --test-threads=3`, three runs | 23/23 each. Each run includes 100 mutation trials with 20 process swaps and zero misroutes (32.8–33.3 s) |
+| `cargo test --workspace --locked` (inside the S3 gate on `9ccce41`, the S2 gate on `f07e47d`, and locally against Chrome for Testing 158.0.8127.107) | 235 passed, 0 failed each time: library 101, main 3, engine 1, S1 17, S2 adapters 9, S2 compatibility 6, S3 loop 25, S4a experiments 4, S4a recovery 9, S4a scale 4, S4b 23, fixture 29, gate units 3, doc 1 |
+| `cargo test --locked --test s4b_lifecycle -- --test-threads=3`, three runs on `f07e47d` and one on `9ccce41` | 23/23 each. Each run includes 100 mutation trials with 20 process swaps and zero misroutes (32.8–33.3 s) |
 
 ## Regression gates
 
-Each gate ran in a fresh output directory inside the offline namespace, on `f07e47d`. Only `gate.json` is kept; `raw/` (packet captures, logs) stays local and is git-ignored.
+Each gate ran in a fresh output directory inside the offline namespace: S3 on `9ccce41`, and S1 and S2 on `f07e47d`. S3 also passed on `f07e47d` (89 `ok`, 11 `stale_ref`, workspace 235/235). S1 and S2 were not rerun after `9ccce41`, because that change only affects documents inside frames, which no S1 or S2 fixture has. The S1 and S2 suites (`s1_cli`, `s2_adapters`, `s2_compat`) passed inside the S3 gate's workspace run. Only `gate.json` is kept; `raw/` (packet captures, logs) stays local and is git-ignored.
 
 | Gate | Result |
 | --- | --- |
-| S3 ([`regression/s3/gate.json`](regression/s3/gate.json)) | **Pass**, all 8 criteria. 16 workflows × 10 seeds. The 100-seed mutation run had 0 wrong-node actions (89 `ok`, 11 `stale_ref`). 160/160 deltas exact (130/130 against a fresh read). Stale 14/14, conditional 10/10, `tests/s3_loop.rs` 25/25, workspace 235/235. |
+| S3 ([`regression/s3/gate.json`](regression/s3/gate.json)) | **Pass**, all 8 criteria. 16 workflows × 10 seeds. The 100-seed mutation run had 0 wrong-node actions (90 `ok`, 10 `stale_ref`). 160/160 deltas exact (130/130 against a fresh read). Stale 14/14, conditional 10/10, `tests/s3_loop.rs` 25/25, workspace 235/235. |
 | S1 ([`regression/s1/gate.json`](regression/s1/gate.json)) | **Pass**, 8/8. 30/30 runs with exactly one write, 14/14 negative cases, 0 arrivals at the denied origin, 1,978 packets with 0 non-fixture, nothing left behind. |
 | S2 ([`regression/s2/gate.json`](regression/s2/gate.json)) | **Pass**, 9/9. CLI, stdio, MCP and client 10/10 each. 1,529 packets with 0 non-fixture. Golden replay passed, workspace 235/235. Python MCP SDK 2.4.0 and Node SDK 1.32.3 passed 3/3 each with 12 tools. |
 
@@ -31,9 +31,14 @@ The gates were run five times before they all passed. Each failed attempt is rec
 2. **`fd9d000`, S3 gate.** Workspace tests: 201 passed, 1 failed. In `switching_tabs_matches_the_headed_order` the old tab saw `visibility hidden` before its blur. Investigated in the [transition order](../../docs/s4b.md#transition-order) work; the test now asserts what the browser can guarantee (`9165611`).
 3. **`9165611`, all three gates.** S3 and S1 passed. In S2 the independent MCP clients failed only their exact tool-name check (they expected the ten S3 tools). Updated in `dda7959`.
 4. **`dda7959`, S2 gate.** The MCP clients passed 3/3 each. Workspace tests: 201 passed, 1 failed. In `closed_tabs_answer_with_tab_closed` a popup that closed itself while it was being brought to the front left the foreground uncertain. This was a product defect, fixed in `f07e47d`.
-5. **`f07e47d`, all three gates.** Pass (above).
+5. **`f07e47d`, all three gates.** Pass.
+6. **`9ccce41`, S3 gate**, after the CI finding below. Pass (above).
 
 In every attempt the gates' own criteria (workflows, mutation run, deltas, adapters, network isolation, negative cases) passed. Only the workspace-test and MCP-client criteria failed.
+
+## CI finding
+
+The first CI run on the pushed branch (run 51417190393, `6c08d90`) failed `frames_are_observed_and_never_entered_implicitly`. CI installs Google Chrome 158.0.8127.88. Chrome 158 reports a sandboxed frame's `securityOrigin` as the site it came from (`http://127.0.0.1:…`), where 159 reports `"://"`, so the view showed the sandboxed frame as an ordinary one. Reproduced locally with Chrome for Testing 158.0.8127.107. Since `9ccce41` the frame's document is asked itself (`self.origin` is `"null"` for an opaque origin, read in Schlub's isolated world, once per document). The frame tests pass on 158 and 159, and the whole workspace passes on 158 (235/235).
 
 ## Measurements
 
