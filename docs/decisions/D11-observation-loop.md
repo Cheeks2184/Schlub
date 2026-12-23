@@ -81,3 +81,11 @@ The constraints that shaped the answer:
 
 - S3 gate report: [evidence/s3](../../evidence/s3/README.md).
 - Browser tests: `tests/s3_loop.rs`; fixture contract: [fixtures-s3.md](../fixtures-s3.md).
+
+## S4a amendments (2026-12-23)
+
+- **Verification baseline.** An action's expectation is sampled again immediately before its input, after the action's own scrolling and focusing, and `changedSince` is compared with that sample. The caller's revision still governs waits and deltas. This closes the T8 false verification ([S4a #1](../s4a.md#progress)).
+- **Undecidable for good.** A retired or never-issued ref and an unavailable revision are a fourth predicate value internally (`Tri::Never`), reported as unknown with `detail.permanent: true` after one sample.
+- **Field values.** Records carry bounded field values and closed-select options; option records of a closed select are withheld; protected fields are marked, never shown. The S3 exact-delta guarantee covers the new fields.
+- **Large pages.** The full on-demand read stays the default. A browser answer above 16 MiB fails only its call. A page that cannot be read whole is refused with suggested scopes; a countable scope or `within` is then read alone (`Accessibility.queryAXTree` plus its ancestors), with refs bound to that part and uniqueness counted over the whole document. Reading parts alone on smaller pages (`scoped-reads`) is an experiment because it changes ref identity contexts between part and whole reads. Maintained AX state was not needed and was not built.
+- Evidence: `tests/s4a_recovery.rs`, `tests/s4a_scale.rs`, [S4a measurements](../s4a.md#experiments).

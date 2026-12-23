@@ -42,12 +42,19 @@ struct H {
 
 impl H {
     async fn start() -> H {
+        H::with(&[]).await
+    }
+
+    async fn with(experiments: &[String]) -> H {
         let fx = Fixture::start().await.expect("fixture starts");
         let mut b = Client::builder(exe()).allow_origin(&fx.allowed_origin());
         if let Ok(e) = std::env::var("SCHLUB_TEST_ENGINE")
             && !e.is_empty()
         {
             b = b.engine(&e);
+        }
+        for x in experiments {
+            b = b.experiment(x);
         }
         let c = b.spawn().await.expect("controller starts");
         H { fx, c }
@@ -230,6 +237,10 @@ async fn duplicates_and_cursors_beyond_the_cutoffs() {
 /// runs, and the controller's peak resident memory. Prints one JSON line per
 /// size. Not a pass/fail gate: it records where the whole-page read stops
 /// working and what a scoped read costs beyond that.
+///
+/// `SCALE_EXPERIMENTS=scoped-reads` measures that experiment arm instead of the
+/// default; `SCALE_SKIP_WHOLE=1` leaves out the whole-page reads, so the peak
+/// memory is that of scoped reads alone.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "measurement, minutes; run explicitly with --ignored --nocapture"]
 async fn scale_measurements() {
@@ -238,9 +249,12 @@ async fn scale_measurements() {
         .map(|s| s.split(',').filter_map(|x| x.parse().ok()).collect())
         .unwrap_or_else(|| vec![500, 1000, 2000, 4000, 8000, 16000, 32000]);
     let reps: usize = std::env::var("SCALE_REPS").ok().and_then(|s| s.parse().ok()).unwrap_or(10);
+    let experiments: Vec<String> =
+        std::env::var("SCALE_EXPERIMENTS").unwrap_or_default().split(',').filter(|s| !s.is_empty()).map(String::from).collect();
+    let skip_whole = std::env::var("SCALE_SKIP_WHOLE").is_ok_and(|v| v == "1");
     for n in sizes {
         // A fresh controller per size, so peak memory is per size.
-        let h = H::start().await;
+        let h = H::with(&experiments).await;
         h.huge(n).await;
         let mut whole = Vec::new();
         let mut scoped = Vec::new();
@@ -248,11 +262,13 @@ async fn scale_measurements() {
         let mut scoped_bytes = 0usize;
         let mut whole_code = String::new();
         for _ in 0..reps {
-            let t = Instant::now();
-            let o = h.call("observe", json!({"view": "semantic"})).await;
-            whole.push(t.elapsed().as_secs_f64() * 1000.0);
-            whole_bytes = show(&o).len();
-            whole_code = if o.ok { "ok".into() } else { code(&o).to_string() };
+            if !skip_whole {
+                let t = Instant::now();
+                let o = h.call("observe", json!({"view": "semantic"})).await;
+                whole.push(t.elapsed().as_secs_f64() * 1000.0);
+                whole_bytes = show(&o).len();
+                whole_code = if o.ok { "ok".into() } else { code(&o).to_string() };
+            }
             let t = Instant::now();
             let o = h.call("observe", json!({"view": "semantic", "scope": {"role": "region", "name": "Billing"}})).await;
             scoped.push(t.elapsed().as_secs_f64() * 1000.0);
@@ -262,7 +278,8 @@ async fn scale_measurements() {
         let peak_kib = controller_peak_kib();
         println!(
             "{}",
-            json!({"rows": n, "reps": reps, "whole": {"result": whole_code, "p50Ms": pct(&whole, 50), "p95Ms": pct(&whole, 95), "answerBytes": whole_bytes},
+            json!({"rows": n, "reps": reps, "experiments": experiments,
+                   "whole": if skip_whole { Value::Null } else { json!({"result": whole_code, "p50Ms": pct(&whole, 50), "p95Ms": pct(&whole, 95), "answerBytes": whole_bytes}) },
                    "scoped": {"p50Ms": pct(&scoped, 50), "p95Ms": pct(&scoped, 95), "answerBytes": scoped_bytes},
                    "controllerPeakRssKiB": peak_kib})
         );

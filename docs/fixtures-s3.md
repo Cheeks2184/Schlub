@@ -139,6 +139,31 @@ Parameter: `gap` (0–5000 px, default 0). A non-zero gap adds an `Archive` colu
 
 - `/s3/nav?n=1` … `n=3`: `<h1>Page N</h1>` and a link `Next` to `n+1` (on page 3, no link).
 
+## S4a additions
+
+Added for [S4a](s4a.md). The original pages render byte for byte as before when the new parameters are absent, and every addition records through the same ledger.
+
+### `result=`: visible-result variants of `dupes`, `scroll` and `spa`
+
+The original T6, T7 and T8 pages are silent: the server records the write and the page shows nothing, so no observation can confirm it. `result=` separates "the tool cannot see a result" from "the page shows none":
+
+| Value | Records | Page shows |
+| --- | --- | --- |
+| `silent` (default, or absent) | As before | Nothing |
+| `visible` | As before | A status line at once: `Order 2 cancelled`, `Message 9 archived`, `Editing 2` |
+| `delayed` | As before | The same line after a seeded 600–1,199 ms |
+| `noop` | Nothing | Nothing (the control for an action without effect) |
+
+Any other value answers `400`. The benchmark's T6-visible, T7-visible and T8-visible tasks use `visible` ([bench](../bench/README.md#visible-result-variants)).
+
+### `protected`: values a tool must never reveal
+
+`/s3/protected` (`Account`): `City` (`Springfield`) and `Passenger` (`Ada`) are ordinary fields. `Password`, `Code` (`autocomplete="one-time-code"`), `Card` (`cc-number`), `Answer` (masked with `-webkit-text-security`), `PIN` (by its label) and `Note` (a textarea named `api_token`) hold synthetic markers `MARKER-PW-1` … `MARKER-TOKEN-6`. A test fails if any marker appears in any answer, error, batch result or replay. `Save` records the two ordinary values.
+
+### `huge`: a document too large to read whole
+
+`/s3/huge?rows=N` (default 1,000, at most 60,000; `Orders archive`): a table `Orders` of N rows `Order #k`, each with an identically named `Delete` button (records `delete k`), followed by `<section aria-label="Billing">` with a heading, `City` (`Leeds`), `Save` (records `save <city>` and shows `Saved` in its status line). Rows are plain HTML so the accessibility tree grows linearly: about 8 nodes and 3.3 KB of browser answer per row. From about 5,000 rows the whole-page read exceeds Schlub's 16 MiB reply limit. Used by `tests/s4a_scale.rs` for large and incomplete reads, cursor expiry, duplicates beyond the candidate cutoff and a known small scope in a huge document.
+
 ## As built: details beyond the outline above
 
 These details of version 1 are part of the contract; graders and tests rely on them.

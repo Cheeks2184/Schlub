@@ -42,6 +42,7 @@ bench/jobs.sh status           # done, partial or pending, with run counts
 bench/jobs.sh stop             # finish the run in flight, keep results, exit 3
 VARIANTS=visible bench/jobs.sh controller   # the controller job with the visible-result variants
 EVIDENCE=evidence/s4a/bench bench/jobs.sh controller   # publish to another root
+EXPERIMENTS=write-delta bench/jobs.sh controller agent  # a Schlub experiment arm (job controller+write-delta, ...)
 ```
 
 | Job | What it runs | Time | Resume |
@@ -50,6 +51,7 @@ EVIDENCE=evidence/s4a/bench bench/jobs.sh controller   # publish to another root
 | `controller` | Fixed scripts: 3 tools × 8 tasks × 5 seeds, plus the two diagnostic tasks | about 4 min | A stopped matrix is moved aside (`controller.partial-<time>`) and the job starts over, because its blocks are randomized as a whole |
 | `controller-visible` | `controller` with `VARIANTS=visible`: the same matrix plus T6-visible, T7-visible, T8-visible (outside the totals) | about 5 min | As `controller` |
 | `agent` | Model-driven pilot: 3 tools × 8 tasks × 3 seeds (`SEEDS`) | about 45 min, model usage | Continues from the last finished run |
+| `<job>+<experiment>` | `controller`, `controller-visible` or `agent` with `EXPERIMENTS` set: Schlub runs with `--experiment` for each name; the other tools are unchanged | As the job | As the job |
 
 - **Separate builds.** Jobs build `schlub` and `schlub-fixture` into `target/bench-build/`, never
   `target/release/`, so a job and a gate or test run never swap binaries under each other. Each
@@ -64,6 +66,7 @@ EVIDENCE=evidence/s4a/bench bench/jobs.sh controller   # publish to another root
   Runners start in their own session, so a Ctrl-C reaches only the job script, never a half-finished run.
 - `OUT` changes the output root; `SEEDS` the agent seeds per task.
 - `EVIDENCE` changes the publish root (default `evidence/s3/bench`, relative to the repository root). An S4a run publishes to `evidence/s4a/bench`. Nothing is published by a run that stops early.
+- `EXPERIMENTS` (comma-separated: `write-delta`, `network-hints`, `scoped-reads`; see [S4a experiments](../docs/s4a.md#experiments)) runs Schlub with those operator switches. The job gets its own name, such as `agent+write-delta`, so the default arm for the commit is untouched, and the manifest records `schlubExperiments`. An unknown name is refused before any run (`bench/lib/experiments.mjs`, tested in `experiments.test.mjs`). Compare an arm only with the default arm of the same commit.
 - `VARIANTS=visible` adds the visible-result variants to the controller job. It runs as its own job, `controller-visible`, with its own directory and `DONE` marker, so the default matrix for a commit is not touched. Any other value is refused.
 
 The commands below run one layer directly, without the job wrapper.

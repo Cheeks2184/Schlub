@@ -1,0 +1,8 @@
+{"controllerPeakRssKiB":34364,"reps":10,"rows":500,"scoped":{"answerBytes":501,"p50Ms":91.8,"p95Ms":98.8},"whole":{"answerBytes":6594,"p50Ms":91.2,"p95Ms":119.4,"result":"ok"}}
+{"controllerPeakRssKiB":62564,"reps":10,"rows":1000,"scoped":{"answerBytes":507,"p50Ms":163.0,"p95Ms":175.8},"whole":{"answerBytes":6594,"p50Ms":171.1,"p95Ms":222.0,"result":"ok"}}
+{"controllerPeakRssKiB":118800,"reps":10,"rows":2000,"scoped":{"answerBytes":507,"p50Ms":298.6,"p95Ms":318.1},"whole":{"answerBytes":6612,"p50Ms":303.7,"p95Ms":344.9,"result":"ok"}}
+{"controllerPeakRssKiB":228548,"reps":10,"rows":4000,"scoped":{"answerBytes":507,"p50Ms":595.7,"p95Ms":628.6},"whole":{"answerBytes":6612,"p50Ms":603.5,"p95Ms":660.8,"result":"ok"}}
+{"controllerPeakRssKiB":22104,"reps":10,"rows":8000,"scoped":{"answerBytes":491,"p50Ms":65.9,"p95Ms":249.8},"whole":{"answerBytes":578,"p50Ms":2.8,"p95Ms":819.4,"result":"budget_exceeded"}}
+{"controllerPeakRssKiB":22188,"reps":10,"rows":16000,"scoped":{"answerBytes":492,"p50Ms":126.0,"p95Ms":489.1},"whole":{"answerBytes":578,"p50Ms":4.6,"p95Ms":1552.8,"result":"budget_exceeded"}}
+{"controllerPeakRssKiB":22148,"reps":10,"rows":32000,"scoped":{"answerBytes":492,"p50Ms":237.1,"p95Ms":1008.7},"whole":{"answerBytes":578,"p50Ms":9.2,"p95Ms":3363.4,"result":"budget_exceeded"}}
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 39.26s

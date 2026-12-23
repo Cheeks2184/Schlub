@@ -1,6 +1,6 @@
 # S4a implementation handoff
 
-**Approved plan, work not started.** Start only on assignment. S3 and the [D14 follow-up](decisions/D14-foreground-focus.md) are the prerequisite. Stay on controlled synthetic sites. No new targets, services, credentials or real accounts. The [roadmap](roadmap.md#s4a--recovery-and-scale) owns the gate. This page maps every [benchmark recommendation](../evidence/s3/bench/analysis-a151d8b.md#recommendations) to work and evidence.
+**Implemented on branch `t3/schlub-s4a-recovery`, awaiting review** ([progress](#progress), [experiments](#experiments)). The plan below is kept as assigned. S3 and the [D14 follow-up](decisions/D14-foreground-focus.md) are the prerequisite. Stay on controlled synthetic sites. No new targets, services, credentials or real accounts. The [roadmap](roadmap.md#s4a--recovery-and-scale) owns the gate. This page maps every [benchmark recommendation](../evidence/s3/bench/analysis-a151d8b.md#recommendations) to work and evidence.
 
 ## Start with two independent fixes
 
@@ -33,3 +33,52 @@ The maintainer accepted all ten recommendations for S4a. The outcomes below are 
 - Follow [setup and checks](guide.md#checks). Start with `cargo test --locked --test s3_loop`, then run the locked workspace, format, lint and adapter checks. Use the [fixture map](fixtures-s3.md) and [validation rules](validation.md). Preserve immutable S1–S3 evidence. For a new run choose a fresh output directory for each gate, for example `OUT=target/s4a-checks/s3 scripts/s3-gate.sh`. Use distinct S1 and S2 directories for their regression gates. Publish redacted evidence separately.
 - Keep the original eight tasks, failed seeds and [official pre-focus baseline](comparison.md#merged-build-follow-up) intact. Record a matched D14-enabled parent control and each change separately using the [benchmark jobs](../bench/README.md#running-the-benchmarks-as-jobs). Start with `bench/jobs.sh selfcheck controller` after setup. Compare script costs and report any reproduction gaps. No agent inference is required for correctness. A separately authorized, powered rerun with more seeds and a second model is needed for a general agent-efficiency claim. Use [whole-task metrics](benchmarks.md#s4a-recovery-measurements).
 - Complete the [S4a scale and discovery checks](roadmap.md#s4a--recovery-and-scale) before S4b. Compare a compact multi-field operation with the existing batch as a separate experiment. Keep unsupported metadata honest. Record per-item evidence, rejected alternatives, unresolved contract choices and next work in [status](../STATUS.md). Never count an unrun experiment as a win.
+
+## Progress
+
+Assigned on 2026-12-23 after PR #7 (`bae7415`). Branch `t3/schlub-s4a-recovery`. Same host and browser as S3: Ubuntu 24.04.5, kernel 7.0.0-44, packaged Google Chrome 159.0.8154.112, Rust 1.95.0. Evidence: [evidence/s4a](../evidence/s4a/README.md).
+
+| # | State | What was done | Tests |
+| --- | --- | --- | --- |
+| 1 | **Fixed** | The expectation is sampled again immediately before input, after scrolling and focusing; `changedSince` is rebased to that sample; the caller's revision still governs waits and deltas. Reproduced first on `bae7415` (silent T8 verified in 52 ms). | `preparation_never_verifies_an_action` (prep-only scroll, write recorded, `outcome_unknown`; positive control with a visible change; no-write control), `explicit_scrolling_is_still_verified` |
+| 2 | **Fixed** | Unmet expectations carry `last`, `reason`, bounded `observed` values (`textEquals` text, `sameIgnoringFormatting`, ambiguous candidates, `changedAfterInput`), the action's read-back and `waitedMs`. Values are capped, labelled and filtered; protected fields never contribute. | `unmet_expectations_say_what_was_observed` (T3 seed 1 phone, T1 ambiguity, rejected, unchanged and missing fields), `protected_values_never_leave_the_page` (six synthetic markers across views, evidence, errors, batches and replay) |
+| 3 | **Done, no wire change** | Reviewed against D10: no `expectation_unmet` code; `detail.delivered` (dispatch-guard proof of arrival) and three distinct messages instead ([D10 review](decisions/D10-contract-and-adapters.md#s4a-review-delivery-and-unmet-expectations)). | `delivered_input_is_reported_with_proof_of_arrival`, `lost_replies_never_cause_a_second_write` (T6 seeds 1 and 2: same-ID replay never dispatches again, two IDs give two writes, a new process has no receipt, a partial batch), S1 stall gate, S2 goldens |
+| 4 | **Done** | Retired or never-issued refs and unavailable revisions are `Tri::Never`: one sample, `detail.permanent: true`. Ambiguity and loading keep the deadline. | `conditions_that_can_never_be_decided_stop_at_once` (with delayed success and resolving ambiguity controls) |
+| 5 | **Done** | `value` on text, search, combo, spin and slider records (100 bytes), `options` on closed selects (20 × 60 bytes), `protected: true`. Measured cost: 0–138 bytes per view on six form pages ([experiments](#experiments)), so values are always included. | `closed_lists_offer_choices_not_dead_targets`, `protected_values_never_leave_the_page`, S3 exact-delta gate |
+| 6 | **Experiment, off** | `network-hints` | `network_hints_list_coarse_requests_and_verify_nothing` |
+| 7 | **Done** | MCP `instructions` rewritten (under 1 KiB, test `instructions_stay_small`); agent guide sections on unmet expectations and large pages; discovery hints follow the roadmap (`record` not planned for v1, test `planned_stages_match_the_roadmap`). Model-turn effect unverified until an authorized agent run. | adapter tests |
+| 8 | **Done** | Closed-select option records are withheld; the select lists `options`; `select` chooses. | `closed_lists_offer_choices_not_dead_targets`, S3 focus and native-select regressions |
+| 9 | **Experiment, off** | `write-delta` | `write_delta_changes_only_the_default_answer_of_writes` |
+| 10 | **Done** | `bench/lib/measures.mjs`: passed-but-reported-failed, repeated-write runs, verification timeouts and their duration (null with a reason when not derivable). T6/T7/T8-visible variants scored separately (`VARIANTS=visible`). `EXPERIMENTS=` arms. Unit tests against positive and broken controls. | `cd bench && npm test` |
+| Scale | **Done** | Oversized browser replies fail one call, not the session. Pages too large to read whole are refused with suggested scopes, then read in parts; uniqueness is counted over the whole document; searches outside the part are refused. | `tests/s4a_scale.rs`: 12,000-row page (refusal, scoped read, fill and save verified, unconfined expectation refused with effect none, `12000 elements match`, part too large), 2,500 rows (duplicates beyond the five-candidate cutoff, truncation and cursor, cursor expiry after 16 revisions, cursor across documents) |
+
+## Experiments
+
+Operator-only switches for measurement, never defaults. Each is enabled with `--experiment NAME` on `schlub mcp`, `stdio` or `run`, refused when misspelled (exit 2), reported by `session info` as `experiments`, and tested off and on in `tests/s4a_experiments.rs`. The benchmark runs an arm with `EXPERIMENTS=NAME bench/jobs.sh ...` as its own job ([bench](../bench/README.md#running-the-benchmarks-as-jobs)). Scripted figures below come from `experiment_measurements` and `scale_measurements` on a release build, 10 repetitions ([raw](../evidence/s4a/experiments/)).
+
+| Experiment | What it changes | Scripted result | Decision |
+| --- | --- | --- | --- |
+| `write-delta` (#9) | A writing action without `return` answers with a delta of the newest view (hover, focus and scroll are not writes; an explicit `return` wins) | T6-visible act + observe: 2 calls, 1,153 response and 160 request bytes. With a delta: 1 call, 647 and 119 bytes. Latency equal (p50 131 ms either way). Exact reconstruction is the existing delta guarantee (S3 gate, 160 deltas). | **Keep off; recommend adoption if the agent arm confirms.** Saving a call only saves a model turn if the model would have observed; the S3 pilot shows it often does. Changing the default is a contract change for every adapter, so it waits for the matched agent run. |
+| `network-hints` (#6) | Actions list up to 4 same-origin XHR/fetch/document requests started after the input: method, resource type and a route class (`/:x/ledger`: words of up to 16 letters kept, anything else `:x`, no query, no host, no status). In verified evidence and in `outcome_unknown` detail, marked `untrusted_page` | +0.4 ms p50, +129 bytes on an answer with one request. On the silent T6 page it shows the POST that the page never displays; the no-op control shows an empty list. | **Keep off.** It never verifies, and a request cannot prove the write (the server may reject it). Its value is telling a model that something was sent, which `delivered` already says. Needs a privacy review of route classes on real sites before any default. |
+| `scoped-reads` | A scope or `within` that names one element is read on its own even when the page fits whole | No difference below about 1,000 rows (a part read and a full read cost the same, 91 against 92 ms at 500 rows); the benefit appears only where the full read is large. The records match the default exactly. Trade-off: refs from a part read and from a whole read of the same element have different identity contexts, so mixing them gives a safe `stale_ref` (effect none). | **Keep off.** The default already reads in parts where it matters (pages too large to read whole). Revisit with real large pages. |
+| Compact multi-field fill | Not built: `batch` already fills several fields in one call | 3 fields: 3 calls, 1,463 response bytes; 1 batch, 925; a constructed compact request would save 137 request bytes over the batch (174 against 311). | **Rejected.** No call is saved, and a new action would need its own verification and partial-failure semantics. |
+
+**Large pages (`scale_measurements`).** Release build, 10 repetitions per size, `huge?rows=N`:
+
+| Rows | Whole read p50 / p95 | Whole answer | Billing scope p50 / p95 | Peak controller RSS |
+| ---: | --- | ---: | --- | ---: |
+| 500 | 91 / 119 ms | 6.6 KB | 92 / 99 ms | 34 MB |
+| 1,000 | 171 / 222 ms | 6.6 KB | 163 / 176 ms | 63 MB |
+| 2,000 | 304 / 345 ms | 6.6 KB | 299 / 318 ms | 119 MB |
+| 4,000 | 604 / 661 ms | 6.6 KB | 596 / 629 ms | 229 MB |
+| 8,000 | refused (`page_too_large`): first 819 ms, then 2.8 ms | — | 66 / 250 ms | 22 MB |
+| 16,000 | refused: first 1,553 ms, then 4.6 ms | — | 126 / 489 ms | 22 MB |
+| 32,000 | refused: first 3,363 ms, then 9.2 ms | — | 237 / 1,009 ms | 22 MB |
+
+The scoped answer is about 500 bytes at every size. Below the limit a scope filters the full read, so it costs the same as the whole read and the controller's memory grows with the page (about 57 KB per row); above it only the part is read and memory stays flat. Before S4a, a page above about 5,000 rows ended the session (`session_lost` at 10,000 rows on `bae7415`).
+
+## Limits and open points
+
+- **Large pages.** `extract`, `changedSince`, `hasText` in a `within` and expectations outside the part are refused on pages too large to read whole; they need a scope that holds them. A part can itself be too large (`scope_too_large`). The refusal is remembered for the document even if the page later shrinks. Uniqueness counts use `queryAXTree` by role and name or `querySelectorAll` for css; other selector kinds (`label`, `text`) are refused rather than counted.
+- **Unmet expectations** remain `outcome_unknown`. Whether a reformatted value counts as success is the caller's decision; Schlub reports `sameIgnoringFormatting` and never infers acceptance.
+- **Model turns.** Every turn saving here is a scripted or reasoned estimate. The matched agent rerun ([benchmarks](benchmarks.md#s4a-recovery-measurements)) is not yet authorized and has not run.

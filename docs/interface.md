@@ -1,6 +1,6 @@
 # Agent interface proposal · v1 draft
 
-One typed operation registry drives CLI parsing, library methods, wire schemas, MCP projection, help, policy checks and examples. This is a design contract for future implementation. For working operations use the [S3 subset](#s3-implemented-subset) and its predecessors. The draft below proposes extensions. Existing unavailable metadata such as `record` scheduled for S7 predates [D15](decisions/D15-product-scope.md) and is due for correction in S4a. Stages implement subsets and advertise only working capabilities.
+One typed operation registry drives CLI parsing, library methods, wire schemas, MCP projection, help, policy checks and examples. This is a design contract for future implementation. For working operations use the [S3 subset](#s3-implemented-subset) and its predecessors. The draft below proposes extensions. Unavailable-operation metadata follows the approved roadmap since S4a: tabs and dialogs are planned for S4b, files for S4c, and `record` is not planned for v1 ([D15](decisions/D15-product-scope.md)). Stages implement subsets and advertise only working capabilities.
 
 ## Calls and results
 
@@ -230,7 +230,7 @@ Any of them except `ref` may add `within` (another target, one level). Matching 
 
 **Predicates.** `visible`, `hidden`, `enabled`, `checked`, `textEquals`, `count` (with `equals`), `urlMatches` (origin and path prefix), `documentReady`, `dialog` and `changedSince` (a revision; true when that view changed, not counting focus moves), combined with `all`/`any` to depth two and eight leaves. `textEquals` on an editable field compares its current value; a password field is never compared (unknown). Each is true, false or unknown. An absent target is definitely not visible, and is neither enabled nor disabled, checked nor unchecked (`enabled` and `checked` are false for either value); an ambiguous one is unknown. A ref whose element left the page (removed, or its document replaced) stays absent on every later check, so `hidden` on it can hold for `stableMs`; a ref whose element changed meaning is unknown. A CSS `count` above 2,000 matches is a lower bound: it decides `min` and a smaller `max`, and is unknown otherwise. Unknown is never treated as false: an `expect` that is unknown is not evidence, a `when` that is unknown stops the batch.
 
-**Current limitations.** The [official analysis](../evidence/s3/bench/analysis-a151d8b.md) found false `changedSince` verification after preparatory scrolling and missing timeout details. `textEquals` can compare a field without making its current value visible in semantic observations. The [S4a handoff](s4a.md) describes pending work. No new error code or delta default has shipped.
+**Fixed in S4a.** The [official analysis](../evidence/s3/bench/analysis-a151d8b.md) found two defects in S3: scrolling a control into view could satisfy `changedSince` before the input, and an unmet expectation dropped its reason and the value seen. Both are fixed; see [results added in S4a](#results-added-in-s4a).
 
 **Results added in S3.**
 
@@ -257,8 +257,24 @@ Any of them except `ref` may add `within` (another target, one level). Matching 
 | Event ring | 1,024 events |
 | Extraction matches per request | 2,000 rows |
 | Pointer steps / select values / key chord | 32 / 32 / 64 bytes |
+| Field value in a record / listed options | 100 bytes / 20 options of 60 bytes |
+| Observed value in an unmet expectation | 256 bytes, 8 notes |
+| One browser answer | 16 MiB (larger: `budget_exceeded`, the session continues) |
 | Text for `type` | 2 KiB |
 | Scroll-to-find | 100 steps |
+
+### Results added in S4a
+
+No error code, effect or default changed: an action whose expectation never came true is still `outcome_unknown` with effect `unknown` (the [D10 review](decisions/D10-contract-and-adapters.md#s4a-review-delivery-and-unmet-expectations) explains why no `expectation_unmet` code was added). What changed is what the answer says.
+
+- **Verification starts at the input.** The expectation is sampled immediately before the input, after any scrolling or focusing the action did to reach its target, and `changedSince` is compared with that sample. Preparation never verifies an action; explicit `scroll` actions are still verified by what they move.
+- **Unmet expectations explain themselves.** `error.detail` on `outcome_unknown` (and on a `deadline` in phase `verify`) carries `delivered` (true when the dispatch guard saw the input arrive at its target; false or absent when only the send is certain), `condition`, `last` (`"true"`, `"false"` or `"unknown"`), `reason` for unknown, `observed` (per leaf: what was found, `text` for `textEquals`, `sameIgnoringFormatting`, `changedAfterInput` for `changedSince`, at most 8 notes, values at most 256 bytes and marked `source: "untrusted_page"`), `waitedMs`, `pageLoading`, `target` and `action` (the action's own read-back: the field `value`, `matches`, `reformatted`). The message names the case: input reached its target, input sent but arrival not certain, or the page still loading. Protected fields never contribute a value.
+- **Conditions that can never be decided stop at once.** A `ref` that was retired (its element replaced or recycled for other data) or never issued, or a `changedSince` revision that is gone or was too large to keep, answers within one sample with `detail.permanent: true` and the reason, instead of waiting out the deadline. An ambiguous target, or one still loading, keeps its deadline because it can still resolve.
+- **Field values in views.** Semantic and structure records of `textbox`, `searchbox`, `combobox`, `spinbutton` and `slider` carry `value` (at most 100 bytes, `…` when cut). A collapsed `combobox` (a native select) carries `options` (at most 20 names of at most 60 bytes, then `moreOptions: N`), and its option records are left out: they cannot be clicked while the list is closed, so `select` is the way to choose. A protected field (a password input; `autocomplete` naming a password, one-time code or card number; masked text; or a name, id, label or placeholder mentioning a password, passcode, PIN, one-time or security code, social security number, secret or token) carries `protected: true` and never its value, here or in any evidence, error, batch result or replay.
+- **Pages too large to read whole.** A browser answer above 16 MiB fails only that call (it used to end the session). An observation of such a page answers `budget_exceeded` with `detail.reason: "page_too_large"`, `limitBytes` and up to 8 suggested `scopes` (labelled landmarks). Observing with a `scope` that names one element (by role and name, css or a ref), or giving a target `within` such an element, then reads just that part: its refs remember the part and keep working. Uniqueness is still counted over the whole document, so a target that matches many elements is `ambiguous` (`12000 elements match`) and never guessed from the part. A target or expectation that is not confined to the part is refused with `budget_exceeded` and effect `none`. A part that is itself too large answers `budget_exceeded` with `reason: "scope_too_large"`. The refusal is remembered for the document, so later calls answer at once.
+- **Instructions.** The MCP server's `instructions` (under 1 KiB) state the loop, the effects and the rule never to resend an unconfirmed write.
+
+**Experiments.** Three operator-only switches change answers for measurement: `--experiment write-delta`, `network-hints` and `scoped-reads`. They are off by default, refused when misspelled, reported by `session info` as `experiments`, and not part of the contract. See [S4a experiments](s4a.md#experiments).
 
 **MCP.** The tool list is 10 tools and about 14.5 KB in a compact projection of the schema; numeric bounds and long descriptions stay in `describe` and `schlub schema` and are enforced by the parser ([D10](decisions/D10-contract-and-adapters.md)).
 
