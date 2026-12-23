@@ -72,7 +72,7 @@ These entries describe each stage at close. Later evidence and the current next 
 - A guard read failure was not marked for disarming.
 - A partial benchmark job could be marked done.
 
-Seven tests were added (S4b 30). Checks on `30a0bb0`:
+Seven tests were added (S4b 30). A second reviewer's two findings: one was already fixed by `30a0bb0` (frame guard reads); the other, in the test-only benchmark harness, made a verified fill or preparatory click count as a false verification. Fixed in `42e54ef` before the overnight run, with a strict measure and an upper bound. Checks on `30a0bb0`:
 
 - fmt and clippy are clean.
 - The workspace passed 242/242.

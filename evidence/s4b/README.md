@@ -2,7 +2,7 @@
 
 The checks for the [S4b target lifecycle](../../docs/s4b.md) work, on branch `t3/schlub-s4b-lifecycle`.
 
-**Tested revisions.** The final code is `30a0bb0`, the fixes from the PR #9 review ([review fixes](#review-fixes-pr-9)). All three gates were rerun on it and passed, and the gate files in `regression/` are from that run. Before the review, the S1 and S2 gates ran on `f07e47d`, and the S3 gate, the workspace tests and the suite runs below ran on `9ccce41`. Later commits add only documentation and this evidence. The platform was Ubuntu 24.04.5 on x86-64 with kernel 7.0.0-44, packaged Google Chrome 159.0.8154.112 (headless) and Rust 1.95.0.
+**Tested revisions.** The final code is `30a0bb0`, the fixes from the PR #9 review ([review fixes](#review-fixes-pr-9)). All three gates were rerun on it and passed, and the gate files in `regression/` are from that run. Before the review, the S1 and S2 gates ran on `f07e47d`, and the S3 gate, the workspace tests and the suite runs below ran on `9ccce41`. Later commits add only documentation, this evidence and `42e54ef`, a fix to the test-only benchmark harness's false-verification measure from a second reviewer on PR #9 ([bench README](../../bench/README.md#recovery-measures)). It changes no shipped code; the bench unit tests (52/52), its 310-control self-check and the no-model harness smoke pass. The platform was Ubuntu 24.04.5 on x86-64 with kernel 7.0.0-44, packaged Google Chrome 159.0.8154.112 (headless) and Rust 1.95.0.
 
 ## Review fixes (PR #9)
 
