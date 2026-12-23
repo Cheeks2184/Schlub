@@ -1,6 +1,6 @@
 # S4c · Transfers
 
-**State: implemented on `t3/schlub-s4c-transfers`, not yet reviewed or approved.** This page is the S4c record: what was built, the decisions behind it, the PDF coverage matrix, the tool budget and the open limits. Evidence is in [evidence/s4c](../evidence/s4c/README.md). Operators start with the [file grant guide](file-grants.md).
+**State: approved on 2026-12-23, subject to PR review; implemented on `t3/schlub-s4c-transfers`.** This page is the S4c record: what was built, the decisions behind it, the PDF coverage matrix, the tool budget and the open limits. Evidence is in [evidence/s4c](../evidence/s4c/README.md). Operators start with the [file grant guide](file-grants.md).
 
 The roadmap asks for fixed operator grants approved at launch, one destination, opaque handles, refusal without grants, and tested choosers, uploads, download quarantine, progress, cancellation and bounded print-to-PDF ([roadmap S4c](roadmap.md#s4c--transfers)). Interactive decisions begin only at S8, so nothing here asks a person anything.
 
