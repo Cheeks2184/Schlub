@@ -2,7 +2,22 @@
 
 The checks for the [S4b target lifecycle](../../docs/s4b.md) work, on branch `t3/schlub-s4b-lifecycle`.
 
-**Tested revisions.** The S1 and S2 gates ran on `f07e47d`. The S3 gate, the workspace tests and the suite runs below ran on `9ccce41`, the final code. `9ccce41` changes only how a sandboxed frame is recognized ([CI finding](#ci-finding)). Later commits add only documentation and this evidence. The platform was Ubuntu 24.04.5 on x86-64 with kernel 7.0.0-44, packaged Google Chrome 159.0.8154.112 (headless) and Rust 1.95.0.
+**Tested revisions.** The final code is `30a0bb0`, the fixes from the PR #9 review ([review fixes](#review-fixes-pr-9)). All three gates were rerun on it and passed, and the gate files in `regression/` are from that run. Before the review, the S1 and S2 gates ran on `f07e47d`, and the S3 gate, the workspace tests and the suite runs below ran on `9ccce41`. Later commits add only documentation and this evidence. The platform was Ubuntu 24.04.5 on x86-64 with kernel 7.0.0-44, packaged Google Chrome 159.0.8154.112 (headless) and Rust 1.95.0.
+
+## Review fixes (PR #9)
+
+An automated review of PR #9 found ten defects; all were verified and fixed in `30a0bb0` ([list](../../docs/s4b.md#review-fixes-pr-9)). Seven browser tests were added, one per behaviour that could be reproduced (S4b 23 → 30). Each was checked against the defect it covers. For example, putting the old frame scale back makes `frames_with_scrollbars_are_mapped_at_their_scale` fail with `not_actionable`.
+
+| Check on `30a0bb0` | Result |
+| --- | --- |
+| `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` | Clean |
+| `cargo test --workspace --locked` (local, and inside the S3 and S2 gates) | 242 passed, 0 failed, 2 ignored as before. S4b 30/30 |
+| `dialogs_in_background_tabs_do_not_unsettle_the_foreground`, three runs | 3/3 |
+| S3 gate | **Pass**, 8/8. Mutation run 0 wrong-node actions (90 `ok`, 10 `stale_ref`). 160/160 deltas exact (130/130 against a fresh read). Stale 14/14, conditional 10/10, `tests/s3_loop.rs` 25/25, workspace 242/242 |
+| S1 gate | **Pass**, 8/8. 30/30 runs with exactly one write, 14/14 negative cases, 0 arrivals at the denied origin, 2,179 packets with 0 non-fixture, nothing left behind |
+| S2 gate | **Pass**, 9/9. CLI, stdio, MCP and client 10/10 each. 1,524 packets with 0 non-fixture. Golden replay 9/9, workspace 242/242. Python and Node MCP SDKs 3/3 each |
+
+The tables below record the pre-review runs on `9ccce41` and `f07e47d`.
 
 ## Checks
 
@@ -15,7 +30,7 @@ The checks for the [S4b target lifecycle](../../docs/s4b.md) work, on branch `t3
 
 ## Regression gates
 
-Each gate ran in a fresh output directory inside the offline namespace: S3 on `9ccce41`, and S1 and S2 on `f07e47d`. S3 also passed on `f07e47d` (89 `ok`, 11 `stale_ref`, workspace 235/235). S1 and S2 were not rerun after `9ccce41`, because that change only affects documents inside frames, which no S1 or S2 fixture has. The S1 and S2 suites (`s1_cli`, `s2_adapters`, `s2_compat`) passed inside the S3 gate's workspace run. Only `gate.json` is kept; `raw/` (packet captures, logs) stays local and is git-ignored.
+Before the review, each gate ran in a fresh output directory inside the offline namespace: S3 on `9ccce41`, and S1 and S2 on `f07e47d`. The files now in `regression/` are from the rerun on `30a0bb0` ([review fixes](#review-fixes-pr-9)). S3 also passed on `f07e47d` (89 `ok`, 11 `stale_ref`, workspace 235/235). S1 and S2 were not rerun after `9ccce41`, because that change only affects documents inside frames, which no S1 or S2 fixture has. The S1 and S2 suites (`s1_cli`, `s2_adapters`, `s2_compat`) passed inside the S3 gate's workspace run. Only `gate.json` is kept; `raw/` (packet captures, logs) stays local and is git-ignored.
 
 | Gate | Result |
 | --- | --- |
@@ -33,6 +48,7 @@ The gates were run five times before they all passed. Each failed attempt is rec
 4. **`dda7959`, S2 gate.** The MCP clients passed 3/3 each. Workspace tests: 201 passed, 1 failed. In `closed_tabs_answer_with_tab_closed` a popup that closed itself while it was being brought to the front left the foreground uncertain. This was a product defect, fixed in `f07e47d`.
 5. **`f07e47d`, all three gates.** Pass.
 6. **`9ccce41`, S3 gate**, after the CI finding below. Pass (above).
+7. **`30a0bb0`, all three gates**, after the PR #9 review fixes. Pass ([review fixes](#review-fixes-pr-9)).
 
 In every attempt the gates' own criteria (workflows, mutation run, deltas, adapters, network isolation, negative cases) passed. Only the workspace-test and MCP-client criteria failed.
 

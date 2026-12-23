@@ -152,6 +152,8 @@ The PR review (high effort, ten findings) was checked against the code. Seven we
 
 ## Remaining gaps
 
+The frame and evidence gaps below are tracked in [issue #10](https://github.com/Cheeks2184/Schlub/issues/10) until each is closed or deliberately kept.
+
 - **Large pages and frames.** Pages too large to read whole (S4a) are refused or read in parts in the top document only. A frame's own document is not read in parts.
 - **Values and scrollers in frames.** Field values inside frames are withheld, and scroll containers inside frames are not marked. Both need frame-aware protected-field detection first.
 - **Late targets next to frame matches.** A page's own target that appears after more than 500 ms of complete quiet is reported as found only in frames.

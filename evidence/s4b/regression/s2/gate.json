@@ -4,42 +4,42 @@
       "consecutivePasses": 10,
       "kib": {
         "peakControllerPss": {
-          "max": 3535.0,
-          "min": 3475.0,
+          "max": 3550.0,
+          "min": 3506.0,
           "n": 10,
-          "p50": 3490.0,
-          "p95": 3535.0
+          "p50": 3531.0,
+          "p95": 3550.0
         },
         "peakTreePss": {
-          "max": 395083.0,
-          "min": 392298.0,
+          "max": 398999.0,
+          "min": 394684.0,
           "n": 10,
-          "p50": 394534.0,
-          "p95": 395083.0
+          "p50": 396928.0,
+          "p95": 398999.0
         }
       },
       "leftoverTempEntries": 0,
       "ms": {
         "launch": {
-          "max": 218.0,
-          "min": 140.0,
+          "max": 270.0,
+          "min": 126.0,
           "n": 10,
-          "p50": 162.0,
-          "p95": 218.0
+          "p50": 156.0,
+          "p95": 270.0
         },
         "steps": {
-          "max": 733.0,
-          "min": 672.0,
+          "max": 735.0,
+          "min": 586.0,
           "n": 10,
-          "p50": 680.0,
-          "p95": 733.0
+          "p50": 681.0,
+          "p95": 735.0
         },
         "wall": {
-          "max": 1081.431887,
-          "min": 922.008125,
+          "max": 1083.937656,
+          "min": 911.255968,
           "n": 10,
-          "p50": 972.983054,
-          "p95": 1081.431887
+          "p50": 974.712386,
+          "p95": 1083.937656
         }
       },
       "passed": 10,
@@ -57,42 +57,42 @@
       "consecutivePasses": 10,
       "kib": {
         "peakControllerPss": {
-          "max": 1104.0,
-          "min": 1044.0,
+          "max": 1097.0,
+          "min": 1049.0,
           "n": 10,
-          "p50": 1076.0,
-          "p95": 1104.0
+          "p50": 1057.0,
+          "p95": 1097.0
         },
         "peakTreePss": {
-          "max": 405787.0,
-          "min": 392746.0,
+          "max": 404782.0,
+          "min": 396083.0,
           "n": 10,
-          "p50": 394395.0,
-          "p95": 405787.0
+          "p50": 398221.0,
+          "p95": 404782.0
         }
       },
       "leftoverTempEntries": 0,
       "ms": {
         "launch": {
-          "max": 207.0,
-          "min": 135.0,
+          "max": 265.0,
+          "min": 125.0,
           "n": 10,
-          "p50": 164.0,
-          "p95": 207.0
+          "p50": 162.0,
+          "p95": 265.0
         },
         "steps": {
-          "max": 720.0,
-          "min": 609.0,
+          "max": 718.0,
+          "min": 595.0,
           "n": 10,
-          "p50": 678.0,
-          "p95": 720.0
+          "p50": 679.0,
+          "p95": 718.0
         },
         "wall": {
-          "max": 1020.468906,
-          "min": 905.301355,
+          "max": 1074.899401,
+          "min": 820.028075,
           "n": 10,
-          "p50": 955.261125,
-          "p95": 1020.468906
+          "p50": 943.588919,
+          "p95": 1074.899401
         }
       },
       "passed": 10,
@@ -110,42 +110,42 @@
       "consecutivePasses": 10,
       "kib": {
         "peakControllerPss": {
-          "max": 3648.0,
-          "min": 3543.0,
+          "max": 3684.0,
+          "min": 3576.0,
           "n": 10,
-          "p50": 3563.0,
-          "p95": 3648.0
+          "p50": 3652.0,
+          "p95": 3684.0
         },
         "peakTreePss": {
-          "max": 395000.0,
-          "min": 393688.0,
+          "max": 397852.0,
+          "min": 395166.0,
           "n": 10,
-          "p50": 394230.0,
-          "p95": 395000.0
+          "p50": 397081.0,
+          "p95": 397852.0
         }
       },
       "leftoverTempEntries": 0,
       "ms": {
         "launch": {
-          "max": 209.0,
-          "min": 132.0,
+          "max": 197.0,
+          "min": 137.0,
           "n": 10,
-          "p50": 157.0,
-          "p95": 209.0
+          "p50": 153.0,
+          "p95": 197.0
         },
         "steps": {
-          "max": 754.0,
-          "min": 599.0,
+          "max": 764.0,
+          "min": 679.0,
           "n": 10,
-          "p50": 683.0,
-          "p95": 754.0
+          "p50": 690.0,
+          "p95": 764.0
         },
         "wall": {
-          "max": 1057.608659,
-          "min": 917.055218,
+          "max": 1069.396977,
+          "min": 912.975154,
           "n": 10,
-          "p50": 981.704807,
-          "p95": 1057.608659
+          "p50": 928.172214,
+          "p95": 1069.396977
         }
       },
       "passed": 10,
@@ -163,42 +163,42 @@
       "consecutivePasses": 10,
       "kib": {
         "peakControllerPss": {
-          "max": 3608.0,
-          "min": 3524.0,
+          "max": 3684.0,
+          "min": 3592.0,
           "n": 10,
-          "p50": 3544.0,
-          "p95": 3608.0
+          "p50": 3608.0,
+          "p95": 3684.0
         },
         "peakTreePss": {
-          "max": 396155.0,
-          "min": 392505.0,
+          "max": 398958.0,
+          "min": 395512.0,
           "n": 10,
-          "p50": 394724.0,
-          "p95": 396155.0
+          "p50": 396264.0,
+          "p95": 398958.0
         }
       },
       "leftoverTempEntries": 0,
       "ms": {
         "launch": {
           "max": 212.0,
-          "min": 136.0,
+          "min": 130.0,
           "n": 10,
-          "p50": 162.0,
+          "p50": 152.0,
           "p95": 212.0
         },
         "steps": {
-          "max": 754.0,
-          "min": 677.0,
+          "max": 736.0,
+          "min": 673.0,
           "n": 10,
-          "p50": 685.0,
-          "p95": 754.0
+          "p50": 687.0,
+          "p95": 736.0
         },
         "wall": {
-          "max": 1109.062177,
-          "min": 934.728864,
+          "max": 1033.339525,
+          "min": 906.199679,
           "n": 10,
-          "p50": 958.118726,
-          "p95": 1109.062177
+          "p50": 950.042289,
+          "p95": 1033.339525
         }
       },
       "passed": 10,
@@ -214,11 +214,11 @@
     }
   },
   "capture": {
-    "fixtureTcpPackets": 1529,
+    "fixtureTcpPackets": 1524,
     "otherExamples": [],
     "otherPackets": 0,
-    "packets": 1529,
-    "synToAllowed": 96,
+    "packets": 1524,
+    "synToAllowed": 94,
     "synToDenied": 40
   },
   "criteria": [
@@ -248,17 +248,17 @@
       "pass": true
     },
     {
-      "detail": "1529 packets; 0 non-fixture; 40 SYN to the denied port (grader probes: 40); 96 SYN to the allowed port",
+      "detail": "1524 packets; 0 non-fixture; 40 SYN to the denied port (grader probes: 40); 94 SYN to the allowed port",
       "id": "capture_verified",
       "pass": true
     },
     {
-      "detail": "tests/s2_adapters.rs: test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.98s",
+      "detail": "tests/s2_adapters.rs: test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.05s",
       "id": "golden_replay",
       "pass": true
     },
     {
-      "detail": "cargo test --workspace: 235 passed, 0 failed",
+      "detail": "cargo test --workspace: 242 passed, 0 failed",
       "id": "workspace_tests",
       "pass": true
     },
@@ -360,8 +360,8 @@
     "status": "ok"
   },
   "fixture": {
-    "allowedPort": 35887,
-    "deniedPort": 36435,
+    "allowedPort": 37891,
+    "deniedPort": 46073,
     "graderDeniedProbes": 40
   },
   "gate": "S2",
