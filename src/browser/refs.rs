@@ -5,12 +5,18 @@
 //! "Identity and targeting"):
 //!
 //! * aliases are monotonic and never reused, so an old ref can never silently
-//!   point at a new element;
+//!   point at a new element. The counter is process-wide: a persistent client
+//!   that closes and reopens its session gets a fresh table, but never a number
+//!   it was already given, so a ref kept from the earlier browser reads as stale;
 //! * the same node observed again with the same fingerprint keeps its ref;
 //! * a ref from a previous document, a detached node, or a node whose role or name
 //!   changed is stale. Possession of a ref grants nothing.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+/// Last ref number issued in this process (shared by every table).
+static LAST_REF: AtomicU64 = AtomicU64::new(0);
 
 /// Upper bound on live aliases; the oldest document's refs are dropped first.
 const MAX_LIVE_REFS: usize = 4096;
@@ -25,7 +31,6 @@ pub struct RefEntry {
 
 #[derive(Debug, Default)]
 pub struct RefTable {
-    next: u64,
     by_ref: HashMap<u64, RefEntry>,
     by_node: HashMap<(String, i64), u64>,
 }
@@ -60,8 +65,7 @@ impl RefTable {
         {
             self.by_node.remove(&(e.loader, e.backend));
         }
-        self.next += 1;
-        let n = self.next;
+        let n = LAST_REF.fetch_add(1, Ordering::Relaxed) + 1;
         self.by_ref.insert(n, RefEntry { backend, loader: loader.to_string(), role: role.to_string(), name: name.to_string() });
         self.by_node.insert(key, n);
         format!("e{n}")
@@ -73,7 +77,7 @@ impl RefTable {
         };
         match self.by_ref.get(&n) {
             Some(e) => Lookup::Live(e),
-            None if n >= 1 && n <= self.next => Lookup::Retired,
+            None if n >= 1 && n <= LAST_REF.load(Ordering::Relaxed) => Lookup::Retired,
             None => Lookup::Unknown,
         }
     }
@@ -124,17 +128,29 @@ mod tests {
         assert_eq!(t.lookup(&a), Lookup::Retired);
         let b = t.alias("L2", 10, "button", "Save");
         assert_ne!(a, b);
-        assert_eq!(t.lookup("e999"), Lookup::Unknown);
+        assert_eq!(t.lookup("e99999999999"), Lookup::Unknown);
         assert_eq!(t.lookup("bogus"), Lookup::Unknown);
+    }
+
+    #[test]
+    fn a_new_table_never_reissues_an_earlier_number() {
+        // A persistent client that closes and reopens its session gets a new table.
+        let mut first = RefTable::default();
+        let old = first.alias("L1", 10, "button", "Delete");
+        let mut second = RefTable::default();
+        let new = second.alias("L9", 10, "button", "Delete");
+        assert_ne!(old, new);
+        assert_eq!(second.lookup(&old), Lookup::Retired);
     }
 
     #[test]
     fn live_refs_are_bounded() {
         let mut t = RefTable::default();
+        let first = t.alias("L", -1, "button", "x");
         for i in 0..(MAX_LIVE_REFS as i64 + 10) {
             t.alias("L", i, "button", "x");
         }
         assert!(t.by_ref.len() <= MAX_LIVE_REFS);
-        assert_eq!(t.lookup("e1"), Lookup::Retired);
+        assert_eq!(t.lookup(&first), Lookup::Retired);
     }
 }

@@ -25,6 +25,7 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::value::RawValue;
 use serde_json::{Map, Value, json};
+use tokio::sync::watch;
 use tokio::task::JoinSet;
 
 use super::{
@@ -66,8 +67,11 @@ enum Era {
 struct Server {
     controller: Arc<Controller>,
     era: Mutex<Era>,
-    /// In-flight tool calls: JSON-RPC id → (operation id, cancelled).
-    calls: Mutex<HashMap<RpcId, (String, bool)>>,
+    /// Tool calls from the moment they are read until they finish: JSON-RPC id →
+    /// cancellation signal. Registered by the reader *before* the call's task is
+    /// spawned, so a `notifications/cancelled` that follows in the same buffer is
+    /// never mistaken for one about an unknown request.
+    calls: Mutex<HashMap<RpcId, watch::Sender<bool>>>,
     next_id: AtomicU64,
 }
 
@@ -117,9 +121,10 @@ where
             Parsed::Notification { method, params } => server.notification(&method, params),
             Parsed::Request { id, method, params } => {
                 let params = params.map(|p| p.get().to_string());
+                let cancel = server.register(&id, &method);
                 let (s, w) = (server.clone(), writer.clone());
                 tasks.spawn(async move {
-                    if let Some(msg) = s.request(id, &method, params.as_deref()).await {
+                    if let Some(msg) = s.request(id, &method, params.as_deref(), cancel).await {
                         w.send(&msg).await;
                     }
                 });
@@ -132,6 +137,16 @@ where
 }
 
 impl Server {
+    /// Register a tool call's cancellation signal (other methods need none).
+    fn register(&self, id: &RpcId, method: &str) -> Option<watch::Receiver<bool>> {
+        if method != "tools/call" {
+            return None;
+        }
+        let (tx, rx) = watch::channel(false);
+        self.calls.lock().expect("calls poisoned").insert(id.clone(), tx);
+        Some(rx)
+    }
+
     fn notification(&self, method: &str, params: Option<&RawValue>) {
         if method != "notifications/cancelled" {
             // notifications/initialized and anything else need no action.
@@ -143,18 +158,12 @@ impl Server {
             request_id: RpcId,
         }
         let Some(c) = params.and_then(|p| serde_json::from_str::<Cancelled>(p.get()).ok()) else { return };
-        let op_id = {
-            let mut calls = self.calls.lock().expect("calls poisoned");
-            match calls.get_mut(&c.request_id) {
-                Some((op_id, cancelled)) => {
-                    *cancelled = true;
-                    op_id.clone()
-                }
-                // Unknown or already finished: ignore, as the specification allows.
-                None => return,
-            }
-        };
-        self.controller.cancel(&op_id);
+        // Unknown or already finished: ignore, as the specification allows. A
+        // known call is signalled whether or not it has reached the controller
+        // yet; the controller applies a signal that fired before admission.
+        if let Some(tx) = self.calls.lock().expect("calls poisoned").get(&c.request_id) {
+            tx.send_replace(true);
+        }
     }
 
     async fn batch(&self, line: &[u8], w: &Writer) {
@@ -173,7 +182,8 @@ impl Server {
                 Parsed::Notification { method, params } => self.notification(&method, params),
                 Parsed::Request { id, method, params } => {
                     let params = params.map(|p| p.get().to_string());
-                    if let Some(r) = self.request(id, &method, params.as_deref()).await {
+                    let cancel = self.register(&id, &method);
+                    if let Some(r) = self.request(id, &method, params.as_deref(), cancel).await {
                         replies.push(r);
                     }
                 }
@@ -185,7 +195,16 @@ impl Server {
     }
 
     /// Handle one request. `None` means send nothing (a cancelled tool call).
-    async fn request(&self, id: RpcId, method: &str, params: Option<&str>) -> Option<Value> {
+    async fn request(&self, id: RpcId, method: &str, params: Option<&str>, cancel: Option<watch::Receiver<bool>>) -> Option<Value> {
+        let reply = self.dispatch(id.clone(), method, params, cancel).await;
+        // The call is over (answered, refused or suppressed): forget its signal.
+        if method == "tools/call" {
+            self.calls.lock().expect("calls poisoned").remove(&id);
+        }
+        reply
+    }
+
+    async fn dispatch(&self, id: RpcId, method: &str, params: Option<&str>, cancel: Option<watch::Receiver<bool>>) -> Option<Value> {
         let params: Map<String, Value> = match params.map(serde_json::from_str::<Value>) {
             None => Map::new(),
             Some(Ok(Value::Object(m))) => m,
@@ -254,12 +273,18 @@ impl Server {
                 let tools = if params.get("cursor").is_some() { Vec::new() } else { tools() };
                 Some(rpc_result(&id, complete(json!({"tools": tools, "ttlMs": LIST_TTL_MS, "cacheScope": "public"}))))
             }
-            "tools/call" => self.call_tool(id, &params, modern).await,
+            "tools/call" => self.call_tool(id, &params, modern, cancel).await,
             _ => Some(rpc_error(Some(&id), METHOD_NOT_FOUND, "Method not found", None)),
         }
     }
 
-    async fn call_tool(&self, id: RpcId, params: &Map<String, Value>, modern: bool) -> Option<Value> {
+    async fn call_tool(
+        &self,
+        id: RpcId,
+        params: &Map<String, Value>,
+        modern: bool,
+        cancel: Option<watch::Receiver<bool>>,
+    ) -> Option<Value> {
         let name = params.get("name").and_then(Value::as_str).unwrap_or("");
         let Some(op) = name.strip_prefix("schlub_").and_then(registry::spec).filter(|s| s.available && s.mcp.is_some()) else {
             return Some(rpc_error(Some(&id), INVALID_PARAMS, &format!("Unknown tool: {name}"), None));
@@ -282,11 +307,10 @@ impl Server {
             request["timeoutMs"] = t;
         }
         request["args"] = Value::Object(args);
-        self.calls.lock().expect("calls poisoned").insert(id.clone(), (op_id.clone(), false));
         let body = serde_json::to_vec(&request).expect("request serializes");
-        let outcome = self.controller.call(&body, None).await;
-        let (_, cancelled) = self.calls.lock().expect("calls poisoned").remove(&id).unwrap_or_default();
-        if cancelled {
+        let cancelled = cancel.clone();
+        let outcome = self.controller.call(&body, cancel).await;
+        if cancelled.is_some_and(|c| *c.borrow()) {
             // The client abandoned this call: send nothing further for it.
             return None;
         }

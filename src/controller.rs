@@ -115,8 +115,10 @@ impl Controller {
     }
 
     /// Handle one request document. Never panics on input; always one result.
-    /// `cancel` is used by one-shot mode (signals); persistent mode cancels through
-    /// the ledger (`request cancel`, MCP cancellation, end of lifetime).
+    /// `cancel` is an external cancellation signal (one-shot: signals; MCP:
+    /// `notifications/cancelled`). Persistent mode also cancels through the ledger
+    /// (`request cancel`, end of lifetime); an external signal is forwarded to the
+    /// ledger, including one that fired before the request was admitted.
     pub async fn call(&self, input: &[u8], cancel: Option<watch::Receiver<bool>>) -> Outcome {
         let started = Instant::now();
         let req = match parse_request(input) {
@@ -138,7 +140,20 @@ impl Controller {
                 let admit = self.ledger.lock().expect("ledger poisoned").admit(&id, digest, req.op_name());
                 match admit {
                     Admit::Run(rx) => {
-                        let o = self.execute(req, rx, started).await.bounded(limits::MAX_RESULT_BYTES);
+                        // `cancelled` resolves at once if the signal already fired, so
+                        // a cancellation that raced ahead of admission is not lost.
+                        let forward = async {
+                            if let Some(mut ext) = cancel {
+                                crate::exec::cancelled(&mut ext).await;
+                                self.cancel(&id);
+                            }
+                            std::future::pending::<()>().await
+                        };
+                        let o = tokio::select! {
+                            o = self.execute(req, rx, started) => o,
+                            () = forward => unreachable!("forwarding never completes"),
+                        }
+                        .bounded(limits::MAX_RESULT_BYTES);
                         self.ledger.lock().expect("ledger poisoned").finish(&id, &o);
                         return o;
                     }

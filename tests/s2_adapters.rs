@@ -424,6 +424,27 @@ async fn golden_mcp() {
     assert_eq!(status["state"], "done", "{status}");
     assert_eq!(status["receipt"]["error"], "cancelled", "{status}");
     assert_eq!(status["receipt"]["effect"], "none", "{status}");
+
+    // A call and its cancellation in the same write: the reader sees the
+    // notification before the call's task runs, and must still apply it.
+    let fast_id = p.id();
+    let call = json!({"jsonrpc": "2.0", "id": fast_id, "method": "tools/call", "params": tool_call(&never("g-cancel-fast", 30_000))});
+    let note = json!({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": fast_id, "reason": "test"}});
+    let mut both = serde_json::to_vec(&call).unwrap();
+    both.push(b'\n');
+    both.extend(serde_json::to_vec(&note).unwrap());
+    p.send_raw(&both).await;
+    let started = Instant::now();
+    let status = loop {
+        let s = mcp_status(&mut p, "g-cancel-fast").await;
+        if s["state"] == "done" || started.elapsed() > Duration::from_secs(8) {
+            break s;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    };
+    assert_eq!(status["state"], "done", "{status}");
+    assert_eq!(status["receipt"]["error"], "cancelled", "{status}");
+    assert_eq!(status["receipt"]["effect"], "none", "{status}");
     // `request` (above) asserts each response matches its own call, so a late
     // response for the cancelled call would have failed it; one more round trip
     // makes sure nothing is still queued behind.
@@ -473,12 +494,15 @@ async fn golden_client() {
     assert_eq!(cancel["ok"], true, "{cancel}");
     got.insert("cancel", normalize(cancelled, &origin));
 
-    // Dropping a call future cancels the request; its receipt says so.
-    let dropped = tokio::time::timeout(CANCEL_AFTER, c.call(as_call(&never("g-dropped", 30_000)))).await;
+    // Dropping a call future cancels the request; its receipt says so. The ID has
+    // the maximum length, so the cancellation cannot be built by extending it.
+    let long_id = format!("g-dropped-{}", "x".repeat(54));
+    assert_eq!(long_id.len(), 64);
+    let dropped = tokio::time::timeout(CANCEL_AFTER, c.call(as_call(&never(&long_id, 30_000)))).await;
     assert!(dropped.is_err(), "the wait must still be running when dropped");
     let started = Instant::now();
     loop {
-        let s = c.call(Call::status("g-dropped")).await.expect("transport");
+        let s = c.call(Call::status(&long_id)).await.expect("transport");
         let d = s.data.clone().unwrap_or_default();
         if d["state"] == "done" {
             assert_eq!(d["receipt"]["error"], "cancelled", "{d}");
@@ -489,6 +513,20 @@ async fn golden_client() {
     }
     c.close().await.expect("close");
     check_golden("client", &got);
+}
+
+/// A controller that has already exited: every call fails as closed, promptly,
+/// instead of waiting for a reply that cannot come.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn client_calls_fail_once_the_controller_is_gone() {
+    // `true` ignores its arguments and exits at once, closing both pipes.
+    let c = Client::builder("true").spawn().await.expect("spawn");
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    for i in 0..3 {
+        let r = tokio::time::timeout(Duration::from_secs(5), c.call(Call::describe().with_id(&format!("gone{i}")))).await;
+        let r = r.expect("a call to a closed controller must not hang");
+        assert!(matches!(r, Err(schlub::client::ClientError::Closed)), "{r:?}");
+    }
 }
 
 // ---------------------------------------------------------------------------

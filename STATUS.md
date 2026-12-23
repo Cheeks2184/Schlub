@@ -69,6 +69,11 @@ scripts/compat-lab.sh                             # installs builds under /opt/s
 - A non-Chromium binary produced `internal`.
 - Blocking version probes ran on the async executor.
 - Agent-facing errors echoed the configured browser path.
+- Found by automated review of the pull request, and fixed with regression tests:
+  - Ref numbers restarted after `session close` and `open`, so a ref kept from the earlier browser could name an unrelated element. Ref numbers are now unique for the whole process.
+  - An MCP cancellation in the same input buffer as its call could be read before the call was registered, and was then ignored.
+  - A Rust client call made after the controller had exited could wait forever.
+  - The client built its cancellation ID by extending the operation ID, so a 58–64 character ID produced an invalid cancellation.
 
 **Remaining risks and limitations.**
 

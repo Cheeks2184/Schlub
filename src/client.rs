@@ -176,11 +176,32 @@ impl ClientBuilder {
     }
 }
 
-type Pending = Arc<Mutex<HashMap<u64, oneshot::Sender<Result<Outcome, ClientError>>>>>;
+/// Calls awaiting a reply, plus whether the transport has closed. Both live under
+/// one lock so that a call can never register after the reader or writer has
+/// drained the map: it either registers first (and is failed by the drain) or
+/// sees `closed` and fails at once.
+#[derive(Debug, Default)]
+struct PendingState {
+    closed: bool,
+    map: HashMap<u64, oneshot::Sender<Result<Outcome, ClientError>>>,
+}
+
+impl PendingState {
+    /// Mark the transport closed and fail every waiting call.
+    fn close(&mut self) {
+        self.closed = true;
+        for (_, tx) in self.map.drain() {
+            let _ = tx.send(Err(ClientError::Closed));
+        }
+    }
+}
+
+type Pending = Arc<Mutex<PendingState>>;
 
 #[derive(Debug)]
 struct Inner {
-    tx: mpsc::Sender<Vec<u8>>,
+    /// Outgoing messages with the JSON-RPC id whose reply they await (0: none).
+    tx: mpsc::Sender<(u64, Vec<u8>)>,
     pending: Pending,
     next_rpc: AtomicU64,
     next_op: AtomicU64,
@@ -206,12 +227,15 @@ impl Drop for CancelOnDrop {
         if !self.armed {
             return;
         }
-        self.inner.pending.lock().expect("pending poisoned").remove(&self.rpc);
+        self.inner.pending.lock().expect("pending poisoned").map.remove(&self.rpc);
         let rpc = self.inner.next_rpc.fetch_add(1, Ordering::Relaxed);
+        // The cancellation's own ID is derived from the transport counter, not from
+        // the operation ID: a 58–64 character operation ID plus a suffix would
+        // exceed the 64-character limit and be refused.
         let msg = json!({"jsonrpc": "2.0", "id": rpc, "method": "schlub.call",
-            "params": {"v": 1, "id": format!("{}.cancel", self.op_id), "op": "request", "args": {"kind": "cancel", "requestId": self.op_id}}});
+            "params": {"v": 1, "id": format!("_cancel.{rpc}"), "op": "request", "args": {"kind": "cancel", "requestId": self.op_id}}});
         // Best effort and non-blocking: the reply is discarded by the reader.
-        let _ = self.inner.tx.try_send(serde_json::to_vec(&msg).expect("serializes"));
+        let _ = self.inner.tx.try_send((0, serde_json::to_vec(&msg).expect("serializes")));
     }
 }
 
@@ -233,15 +257,32 @@ impl Client {
         let mut child = cmd.spawn().map_err(ClientError::Spawn)?;
         let mut stdin = child.stdin.take().expect("piped stdin");
         let stdout = child.stdout.take().expect("piped stdout");
-        let (tx, mut rx) = mpsc::channel::<Vec<u8>>(64);
+        let (tx, mut rx) = mpsc::channel::<(u64, Vec<u8>)>(64);
         let pending: Pending = Arc::default();
 
         // Writer: one line per message; closing the channel closes stdin, which
-        // ends the controller's lifetime.
+        // ends the controller's lifetime. If a write fails the controller can no
+        // longer receive anything: the call being written and every message still
+        // queued fail as closed (they were never delivered), and later calls see
+        // `closed`. Calls already written keep waiting for the reader, which fails
+        // them at end of output if no reply comes.
+        let wp = pending.clone();
         tokio::spawn(async move {
-            while let Some(mut line) = rx.recv().await {
+            while let Some((rpc, mut line)) = rx.recv().await {
                 line.push(b'\n');
                 if stdin.write_all(&line).await.is_err() || stdin.flush().await.is_err() {
+                    let mut p = wp.lock().expect("pending poisoned");
+                    p.closed = true;
+                    rx.close();
+                    let mut undelivered = vec![rpc];
+                    while let Ok((r, _)) = rx.try_recv() {
+                        undelivered.push(r);
+                    }
+                    for r in undelivered {
+                        if let Some(tx) = p.map.remove(&r) {
+                            let _ = tx.send(Err(ClientError::Closed));
+                        }
+                    }
                     break;
                 }
             }
@@ -254,7 +295,7 @@ impl Client {
                 let Frame::Line(line) = frame else { continue };
                 let Ok(msg) = serde_json::from_slice::<Value>(&line) else { continue };
                 let Some(RpcId::Num(id)) = msg.get("id").and_then(|i| serde_json::from_value::<RpcId>(i.clone()).ok()) else { continue };
-                let Some(tx) = p.lock().expect("pending poisoned").remove(&(id as u64)) else { continue };
+                let Some(tx) = p.lock().expect("pending poisoned").map.remove(&(id as u64)) else { continue };
                 let reply = match (msg.get("result"), msg.get("error")) {
                     (Some(r), _) => serde_json::from_value::<Outcome>(r.clone()).map_err(|_| ClientError::Protocol(r.clone())),
                     (_, Some(e)) => Err(ClientError::Protocol(e.clone())),
@@ -262,9 +303,7 @@ impl Client {
                 };
                 let _ = tx.send(reply);
             }
-            for (_, tx) in p.lock().expect("pending poisoned").drain() {
-                let _ = tx.send(Err(ClientError::Closed));
-            }
+            p.lock().expect("pending poisoned").close();
         });
         Ok(Client {
             inner: Arc::new(Inner {
@@ -288,10 +327,16 @@ impl Client {
         let rpc = self.inner.next_rpc.fetch_add(1, Ordering::Relaxed);
         let msg = json!({"jsonrpc": "2.0", "id": rpc, "method": "schlub.call", "params": req});
         let (tx, rx) = oneshot::channel();
-        self.inner.pending.lock().expect("pending poisoned").insert(rpc, tx);
+        {
+            let mut p = self.inner.pending.lock().expect("pending poisoned");
+            if p.closed {
+                return Err(ClientError::Closed);
+            }
+            p.map.insert(rpc, tx);
+        }
         let mut guard = CancelOnDrop { inner: self.inner.clone(), rpc, op_id, armed: false };
-        if self.inner.tx.send(serde_json::to_vec(&msg).expect("serializes")).await.is_err() {
-            self.inner.pending.lock().expect("pending poisoned").remove(&rpc);
+        if self.inner.tx.send((rpc, serde_json::to_vec(&msg).expect("serializes"))).await.is_err() {
+            self.inner.pending.lock().expect("pending poisoned").map.remove(&rpc);
             return Err(ClientError::Closed);
         }
         guard.armed = true;
