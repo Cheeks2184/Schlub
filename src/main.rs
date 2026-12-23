@@ -5,6 +5,7 @@
 //! schlub stdio [OPTIONS]                         persistent JSON-RPC subprocess (schlub.call)
 //! schlub mcp [OPTIONS]                           MCP server over stdio
 //! schlub doctor [--json] [--no-launch] [--engine BROWSER]
+//! schlub cleanup [--dry-run]
 //! schlub schema [request | result | mcp-tools | OPERATION]
 //! schlub --version | --help
 //! ```
@@ -38,6 +39,8 @@ Usage:
   schlub mcp [OPTIONS]                         Serve the browser tools over stdin/stdout (MCP).
   schlub doctor [--json] [--no-launch] [--engine BROWSER]
                                                Check this computer and the browser, and say how to fix problems.
+  schlub cleanup [--dry-run]                   Remove what a Schlub process that was killed left behind in $TMPDIR
+                                               (its browser processes and private folder). Nothing else is touched.
   schlub schema [request|result|mcp-tools|OPERATION]
                                                Print a JSON Schema, the MCP tool list, or one operation's details.
   schlub --version | --help
@@ -92,6 +95,7 @@ enum Command {
     Stdio(Common),
     Mcp(Common),
     Doctor { json: bool, launch: bool, engine: Option<String> },
+    Cleanup { dry_run: bool },
     Schema(Option<String>),
     Help,
     Version,
@@ -168,6 +172,11 @@ fn parse_args(args: &[String]) -> Result<Command, String> {
             }
             Ok(Command::Doctor { json, launch, engine })
         }
+        Some("cleanup") => match rest {
+            [] => Ok(Command::Cleanup { dry_run: false }),
+            [d] if d == "--dry-run" => Ok(Command::Cleanup { dry_run: true }),
+            _ => Err("`cleanup` takes only --dry-run".into()),
+        },
         Some("schema") => match rest {
             [] => Ok(Command::Schema(None)),
             [one] => Ok(Command::Schema(Some(one.clone()))),
@@ -185,6 +194,44 @@ fn engine_choice(flag: Option<&str>) -> Result<Choice, String> {
         Some(v) => Choice::parse(v),
         None => Ok(Choice::Default),
     }
+}
+
+/// `schlub cleanup`: report every data root in `$TMPDIR` and remove the
+/// proven leftovers of controllers that are gone (`schlub::cleanup`). Exit 0
+/// when nothing proven is left behind, 1 when something could not be removed.
+fn cleanup(dry_run: bool) -> i32 {
+    let dir = std::env::temp_dir();
+    let scan = match schlub::cleanup::scan(&dir) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("schlub: cannot read {}: {e}", dir.display());
+            return 1;
+        }
+    };
+    let mut failed = 0;
+    for p in &scan.live {
+        println!("in use     {} (its Schlub process is running)", p.display());
+    }
+    for (p, why) in &scan.unproven {
+        println!("left alone {} ({why})", p.display());
+    }
+    for (p, procs) in &scan.leftovers {
+        if dry_run {
+            println!("would remove {} and stop {} process(es)", p.display(), procs.len());
+            continue;
+        }
+        let r = schlub::cleanup::remove(p);
+        if r.removed {
+            println!("removed    {} (stopped {} process(es))", p.display(), r.stopped);
+        } else {
+            failed += 1;
+            println!("not removed {} (stopped {} process(es); try again, or remove it by hand)", p.display(), r.stopped);
+        }
+    }
+    if scan.leftovers.is_empty() {
+        println!("Nothing to clean up in {}.", dir.display());
+    }
+    i32::from(failed > 0)
 }
 
 /// The origin policy from the flags and the optional policy file (S5). An
@@ -291,6 +338,7 @@ fn main() {
         Command::Help => println!("{USAGE}"),
         Command::Version => println!("schlub {}", env!("CARGO_PKG_VERSION")),
         Command::Schema(what) => std::process::exit(schema(what.as_deref())),
+        Command::Cleanup { dry_run } => std::process::exit(cleanup(dry_run)),
         Command::Doctor { json, launch, engine } => {
             let choice = engine_choice(engine.as_deref()).unwrap_or_else(|e| usage_error(&e));
             if launch {
@@ -413,6 +461,8 @@ mod tests {
         assert!(matches!(parse_args(&args(&["mcp", "--engine", "chrome-beta"])), Ok(Command::Mcp(_))));
         assert!(matches!(parse_args(&args(&["doctor", "--json", "--no-launch"])), Ok(Command::Doctor { json: true, launch: false, .. })));
         assert!(matches!(parse_args(&args(&["schema", "act"])), Ok(Command::Schema(Some(_)))));
+        assert!(matches!(parse_args(&args(&["cleanup", "--dry-run"])), Ok(Command::Cleanup { dry_run: true })));
+        assert!(parse_args(&args(&["cleanup", "--all"])).is_err());
     }
 
     #[test]

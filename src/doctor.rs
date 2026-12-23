@@ -166,10 +166,41 @@ fn font_cache() -> Item {
     }
 }
 
+/// Leftovers of Schlub processes that were killed (S5): proven ones can be
+/// removed with `schlub cleanup`; unproven ones are only mentioned.
+fn leftovers() -> Item {
+    let dir = std::env::temp_dir();
+    match crate::cleanup::scan(&dir) {
+        Ok(s) if !s.leftovers.is_empty() => item(
+            "leftovers",
+            Level::Warn,
+            format!(
+                "{} private folder(s) in {} belong to Schlub processes that ended abruptly ({} browser process(es) still running).",
+                s.leftovers.len(),
+                dir.display(),
+                s.leftovers.iter().map(|(_, p)| p.len()).sum::<usize>()
+            ),
+            Some("Run `schlub cleanup` (add --dry-run to see what it would remove first).".into()),
+        ),
+        Ok(s) if !s.unproven.is_empty() => item(
+            "leftovers",
+            Level::Info,
+            format!(
+                "{} folder(s) named schlub-* in {} have no record of their owner, so cleanup leaves them alone.",
+                s.unproven.len(),
+                dir.display()
+            ),
+            Some("`schlub cleanup --dry-run` lists them; remove them by hand once you know no Schlub process uses them.".into()),
+        ),
+        Ok(_) => item("leftovers", Level::Ok, "Nothing left behind by earlier runs.", None),
+        Err(e) => item("leftovers", Level::Info, format!("Could not look for leftovers in {}: {e}.", dir.display()), None),
+    }
+}
+
 /// Run every check. `launch` adds a real browser start with capability checks.
 pub async fn run(choice: &Choice, launch: bool) -> Report {
     let m = Manifest::embedded();
-    let mut checks = vec![platform(), user_namespaces(), temp_dir(), font_cache()];
+    let mut checks = vec![platform(), user_namespaces(), temp_dir(), font_cache(), leftovers()];
 
     let survey = detect::survey(m);
     let browsers: Vec<Value> = survey

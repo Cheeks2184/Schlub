@@ -90,6 +90,9 @@ impl Engine {
             .map_err(|e| (EngineError::LaunchFailed(format!("Could not create a private data directory: {e}.")), None))?;
         let spawned = launch::spawn(&path, &root, policy)
             .map_err(|e| (EngineError::LaunchFailed(format!("Could not start the browser at {}: {e}", path.display())), None))?;
+        // Best effort: without it, cleanup after an abrupt end still finds the
+        // browser's processes by their profile folder.
+        let _ = root.record_browser(spawned.pid);
         let process = match BrowserProcess::adopt(spawned.pid) {
             Ok(p) => p,
             Err(e) => {

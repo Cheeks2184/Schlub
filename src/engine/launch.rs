@@ -75,10 +75,33 @@ impl DataRoot {
         buf.pop();
         let path = PathBuf::from(OsString::from_vec(buf));
         let root = DataRoot { path, removed: false };
+        // The owner record comes first, so a root whose controller dies at any
+        // later point can be proven a leftover (`crate::cleanup`).
+        root.write_owner(&crate::cleanup::owner_record(), true)?;
         for sub in ["profile", "home", "tmp", "config", "cache", "data"] {
             std::fs::create_dir(root.path.join(sub))?;
         }
         Ok(root)
+    }
+
+    /// Write (or append to) the owner record, private to this user.
+    fn write_owner(&self, text: &str, create: bool) -> std::io::Result<()> {
+        use std::io::Write;
+        use std::os::unix::fs::OpenOptionsExt;
+        let mut o = std::fs::OpenOptions::new();
+        if create {
+            o.write(true).create_new(true);
+        } else {
+            o.append(true);
+        }
+        let mut f = o.mode(0o600).custom_flags(libc::O_NOFOLLOW).open(self.path.join(crate::cleanup::OWNER_FILE))?;
+        f.write_all(text.as_bytes())
+    }
+
+    /// Record the browser's pid (its session id) in the owner record, so
+    /// cleanup can find the browser's helpers after an abrupt end.
+    pub fn record_browser(&self, pid: i32) -> std::io::Result<()> {
+        self.write_owner(&crate::cleanup::browser_line(pid), false)
     }
 
     pub fn path(&self) -> &Path {

@@ -273,6 +273,23 @@ struct Inner {
     child: tokio::sync::Mutex<Option<Child>>,
 }
 
+impl Drop for Inner {
+    /// The last handle went away without [`Client::close`] (a dropped client,
+    /// a panic): stdin closes with the writer, and SIGTERM asks the controller
+    /// to cancel at the next safe point, close the browser and remove its data
+    /// root. Never SIGKILL, which would leave the root behind (S5: dropped
+    /// clients left one root each, about 2.7 MB, in `$TMPDIR`). The child is
+    /// not waited for here; tokio reaps it in the background.
+    fn drop(&mut self) {
+        if let Some(child) = self.child.get_mut().take()
+            && let Some(pid) = child.id()
+        {
+            // SAFETY: plain kill(2) on our own child, not yet reaped (we hold it).
+            unsafe { libc::kill(pid as i32, libc::SIGTERM) };
+        }
+    }
+}
+
 /// A connection to one `schlub stdio` lifetime. Cheap to clone.
 #[derive(Debug, Clone)]
 pub struct Client {
@@ -324,7 +341,10 @@ impl Client {
         for (flag, v) in &b.grant_args {
             cmd.arg(flag).arg(v);
         }
-        cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit()).kill_on_drop(true);
+        // Not `kill_on_drop`: SIGKILL leaves the controller no chance to remove
+        // its data root. Dropping the last handle ends it cleanly instead
+        // (`Drop for Inner`).
+        cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit());
         let mut child = cmd.spawn().map_err(ClientError::Spawn)?;
         let mut stdin = child.stdin.take().expect("piped stdin");
         let stdout = child.stdout.take().expect("piped stdout");
@@ -419,19 +439,20 @@ impl Client {
         r
     }
 
-    /// End the lifetime: close stdin, let the controller finish or cancel what
-    /// is in flight and close the browser, and wait (bounded) for it to exit.
-    ///
-    /// Escalation, each step bounded by the cleanup grace: end of input (calls
-    /// still running from other clones may finish), then SIGTERM (cancel at the
-    /// next safe point, still clean up), then SIGKILL (the browser dies with the
-    /// controller, but its data directory may remain).
     /// The controller's process ID while it runs (tests use it to find the
     /// browser processes it supervises).
     pub async fn pid(&self) -> Option<u32> {
         self.inner.child.lock().await.as_ref().and_then(Child::id)
     }
 
+    /// End the lifetime: close stdin, let the controller finish or cancel what
+    /// is in flight and close the browser, and wait (bounded) for it to exit.
+    ///
+    /// Escalation, each step bounded by the cleanup grace: end of input (calls
+    /// still running from other clones may finish), then SIGTERM (cancel at the
+    /// next safe point, still clean up), then SIGKILL (the browser dies with the
+    /// controller, but its data directory may remain; `schlub cleanup` removes
+    /// it).
     pub async fn close(self) -> Result<(), ClientError> {
         let Some(mut child) = self.inner.child.lock().await.take() else { return Ok(()) };
         // Dropping our sender ends the writer task, which closes stdin. Other

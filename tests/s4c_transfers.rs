@@ -136,6 +136,18 @@ struct McpPeer {
     next: i64,
 }
 
+/// A peer that goes out of scope ends its controller with SIGTERM, which
+/// still closes the browser and removes the data root; SIGKILL (the old
+/// `kill_on_drop`) left one root per session behind in `$TMPDIR`.
+impl Drop for McpPeer {
+    fn drop(&mut self) {
+        if let Some(pid) = self._child.id() {
+            // SAFETY: plain kill(2) on our own unreaped child.
+            unsafe { libc::kill(pid as i32, libc::SIGTERM) };
+        }
+    }
+}
+
 impl McpPeer {
     async fn request(&mut self, method: &str, params: Value) -> Value {
         self.next += 1;
@@ -195,7 +207,7 @@ impl S {
             if let Some(t) = &g.tmpdir {
                 cmd.env("TMPDIR", t);
             }
-            let mut child = cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit()).kill_on_drop(true).spawn().unwrap();
+            let mut child = cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit()).spawn().unwrap();
             let stdin = child.stdin.take().unwrap();
             let lines = BufReader::new(child.stdout.take().unwrap()).lines();
             Driver::Mcp(Box::new(McpPeer { _child: child, stdin, lines, next: 0 }))

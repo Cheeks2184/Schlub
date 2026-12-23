@@ -1182,6 +1182,18 @@ struct Peer {
     next: i64,
 }
 
+/// A peer that goes out of scope ends its controller with SIGTERM, which
+/// still closes the browser and removes the data root; SIGKILL (the old
+/// `kill_on_drop`) left one root per session behind in `$TMPDIR`.
+impl Drop for Peer {
+    fn drop(&mut self) {
+        if let Some(pid) = self._child.id() {
+            // SAFETY: plain kill(2) on our own unreaped child.
+            unsafe { libc::kill(pid as i32, libc::SIGTERM) };
+        }
+    }
+}
+
 impl Peer {
     async fn spawn(mode: &str, fx: &Fixture) -> Peer {
         use tokio::io::AsyncBufReadExt;
@@ -1196,7 +1208,6 @@ impl Peer {
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::null())
-            .kill_on_drop(true)
             .spawn()
             .unwrap();
         let stdin = child.stdin.take().unwrap();

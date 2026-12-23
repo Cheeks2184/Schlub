@@ -16,6 +16,7 @@
 //! * [`adapter`]    – CLI framing, JSON-RPC subprocess and MCP projections;
 //! * [`client`]     – async Rust client over the subprocess protocol;
 //! * [`doctor`]     – host and browser diagnostics;
+//! * [`cleanup`]    – data-root owner records and `schlub cleanup` for proven leftovers;
 //! * [`policy`]     – exact-origin grants and URL redaction;
 //! * [`cdp`]        – bounded DevTools protocol transport over the pipe;
 //! * [`engine`]     – launch, sandbox verification, teardown;
@@ -27,6 +28,7 @@
 pub mod adapter;
 pub mod browser;
 pub mod cdp;
+pub mod cleanup;
 pub mod client;
 pub mod compat;
 pub mod controller;
