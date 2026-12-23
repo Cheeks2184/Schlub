@@ -1112,24 +1112,23 @@ async fn pages_cannot_move_the_foreground() {
     assert_eq!(code(&o), "foreground_required", "{}", show(&o));
     h.ok_on(Some(&p), "act", json!({"kind": "fill", "target": {"label": "Note"}, "text": "popup"})).await;
 
-    // A tab asks for the focus from a timer once it is in the background.
+    // A tab asks for the focus from a timer once it is in the background
+    // (the page waits until it is hidden, so a slow switch cannot make the
+    // request land while it is still in front).
+    let from = h.ledger().len();
     h.ok_on(Some("t1"), "tab", json!({"kind": "focus"})).await;
     h.ok_on(Some("t1"), "act", json!({"kind": "click", "target": {"role": "button", "name": "Focus me soon"}})).await;
     h.ok_on(Some(&p), "tab", json!({"kind": "focus"})).await;
-    let from = h.ledger().len();
     // Background timers are throttled to about a second.
-    let end = Instant::now() + Duration::from_secs(4);
-    let log = loop {
-        let log = h.focus_log(from).await;
-        if log.iter().any(|e| e == "a asks focus") || Instant::now() > end {
-            break log;
-        }
+    let asked = "a asks focus hidden".to_string();
+    let end = Instant::now() + Duration::from_secs(6);
+    while !h.focus_log(from).await.contains(&asked) && Instant::now() < end {
         tokio::time::sleep(Duration::from_millis(100)).await;
-    };
-    assert!(log.contains(&"a asks focus".to_string()), "{log:?}");
+    }
     tokio::time::sleep(Duration::from_millis(300)).await;
     let log = h.focus_log(from).await;
-    assert_eq!(log, vec!["a asks focus".to_string()], "no focus moved");
+    let at = log.iter().position(|e| *e == asked).unwrap_or_else(|| panic!("the background tab asked: {log:?}"));
+    assert!(log[at + 1..].is_empty(), "no focus moved after the request: {log:?}");
     assert_eq!(h.tabs().await["foreground"], json!(p));
     h.ok_on(Some(&p), "act", json!({"kind": "click", "target": {"role": "button", "name": "Save"}})).await;
     assert_eq!(h.entries("tabs", "save", 1).await, vec!["a-p:popup".to_string()]);

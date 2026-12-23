@@ -119,7 +119,7 @@ fn shell(title: &str, body: &str, script: &str) -> String {
 /// focus its opener. Save records `N:<note>` so a misrouted input shows up as
 /// the wrong name in the ledger. With `close=1` the page closes itself from
 /// its first script (only a script-opened window may). "Focus me soon" calls
-/// `window.focus()` from a timer, after the agent may have switched away.
+/// `window.focus()` from a timer once the tab has gone to the background.
 fn tabs_page(name: &str) -> String {
     let body = format!(
         r#"<h1>Tab {name}</h1>
@@ -157,8 +157,14 @@ document.getElementById('closing').addEventListener('click', () => {{ window.ope
 if (new URLSearchParams(location.search).get('close') === '1') {{ log('closing'); window.close(); }}
 document.getElementById('close').addEventListener('click', () => window.close());
 document.getElementById('focusopener').addEventListener('click', () => {{ if (window.opener) window.opener.focus(); }});
-// A page that tries to take the focus back later, from a timer (no input).
-document.getElementById('focussoon').addEventListener('click', () => setTimeout(() => {{ log('asks focus'); window.focus(); }}, 400));
+// A page that tries to take the focus back later, from a timer (no input),
+// once it is in the background: asking while still in front would prove
+// nothing (and could race a slow switch away).
+document.getElementById('focussoon').addEventListener('click', () => {{
+  const ask = () => setTimeout(() => {{ log('asks focus ' + document.visibilityState); window.focus(); }}, 400);
+  if (document.visibilityState === 'hidden') ask();
+  else document.addEventListener('visibilitychange', ask, {{ once: true }});
+}});
 "#
     );
     shell(&format!("Tab {name}"), &body, &script)
