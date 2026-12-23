@@ -40,7 +40,8 @@ const REPO_ROOT = resolve(HERE, '..', '..', '..');
 const DEFAULT_SCHLUB = resolve(REPO_ROOT, 'target', 'release', 'schlub');
 const DEFAULT_FIXTURE = resolve(REPO_ROOT, 'target', 'release', 'schlub-fixture');
 
-// The exact tool contract (src/protocol/registry.rs). S3 added extract and events.
+// The exact tool contract (src/protocol/registry.rs). S3 added extract and events;
+// S4b added tab and dialog.
 const EXPECTED_TOOLS = [
   'schlub_navigate',
   'schlub_observe',
@@ -52,6 +53,8 @@ const EXPECTED_TOOLS = [
   'schlub_describe',
   'schlub_extract',
   'schlub_events',
+  'schlub_tab',
+  'schlub_dialog',
 ];
 const REQUEST_ID = 'cancel-me';
 const CANCEL_AFTER_MS = 500; // the client abandons schlub_wait after this long

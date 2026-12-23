@@ -10,12 +10,13 @@
 // are counted as calls by the invocation itself and separately as `retries`.
 //
 // callLog holds one tuple per call: [name, status, responseBytes, elapsedMs, errorCode,
-// waitedMs]. The first four fields are the original shape. errorCode and waitedMs are
-// null unless the MCP result was a Schlub envelope (see lib/measures.mjs).
+// waitedMs, effect, role]. The first four fields are the original shape. errorCode, waitedMs and
+// effect are null unless the MCP result was a Schlub envelope. role is "commit", "prep" or null
+// from the call's own arguments (callRoleOf in lib/measures.mjs).
 
 import { spawn } from "node:child_process";
 import { wrap } from "./cgroup.mjs";
-import { parseEnvelope } from "./measures.mjs";
+import { callRoleOf, parseEnvelope } from "./measures.mjs";
 
 const hr = () => Number(process.hrtime.bigint()) / 1e6;
 
@@ -56,6 +57,8 @@ export class Recorder {
       Math.round(r.ms),
       env.code,
       env.waitedMs,
+      env.effect,
+      callRoleOf(name, args),
     ]);
     return r;
   }
@@ -99,7 +102,7 @@ export class Recorder {
     this.responseBytes += respBytes;
     if (out.code !== 0) this.toolErrors += 1;
     // CLI output is not a Schlub envelope, so no error code or waitedMs is recorded.
-    this.callLog.push([argv.slice(1, 3).join(" "), out.code === 0 ? "ok" : `exit_${out.code}`, respBytes, Math.round(ms), null, null]);
+    this.callLog.push([argv.slice(1, 3).join(" "), out.code === 0 ? "ok" : `exit_${out.code}`, respBytes, Math.round(ms), null, null, null, null]);
     return { ...out, ms };
   }
 

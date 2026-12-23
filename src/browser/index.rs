@@ -100,6 +100,10 @@ pub struct AxNode {
     /// value changes. Views show it only for fields that are not protected
     /// (`view::record`).
     pub value: String,
+    /// Document the node is in: 0 for the top document, `n` for the frame
+    /// [`PageIndex::frames`]`[n - 1]` (S4b). Text, identity context and
+    /// locators never cross from one document into another.
+    pub doc: usize,
 }
 
 impl AxNode {
@@ -128,6 +132,30 @@ pub struct PageIndex {
     /// its chain of ancestors (S4a scale, `locate::subtree_index`). Nothing
     /// outside that element is known, so a search may only run inside it.
     pub subtree: Option<Subtree>,
+    /// The frames read into this index, in the order their documents were
+    /// read (`frames::Session::with_frames`).
+    pub frames: Vec<IndexFrame>,
+    /// Some frame could not be read (too many, too deep, or not set up): a
+    /// search inside frames may miss matches there.
+    pub missing_frames: bool,
+}
+
+/// A frame document within an index.
+#[derive(Debug, Clone)]
+pub struct IndexFrame {
+    /// Stable frame handle (`f<n>`).
+    pub handle: String,
+    /// The frame's origin (scheme, host and port only).
+    pub origin: String,
+    /// Sandboxed into an opaque origin.
+    pub opaque: bool,
+    /// The browser refused to load the frame (request policy or a network
+    /// error) and shows its own error page there instead.
+    pub blocked: bool,
+    /// Index position of the frame document's root.
+    pub root: usize,
+    /// Index position of the `<iframe>` holding it.
+    pub owner: usize,
 }
 
 /// The part of a page a partial index covers.
@@ -208,7 +236,10 @@ impl PageIndex {
                 controls[i] = (controls[i] + 1).min(2);
             }
             collection[i] |= COLLECTION_ROLES.contains(&role);
-            if let Some(p) = n.parent {
+            // A frame's document is its own page: nothing in it counts toward
+            // the `<iframe>` or anything around it in the embedding document.
+            let parent = n.parent.filter(|&p| self.nodes[p].doc == n.doc);
+            if let Some(p) = parent {
                 controls[p] = (controls[p] + controls[i]).min(2);
                 collection[p] |= collection[i];
             }
@@ -233,7 +264,7 @@ impl PageIndex {
             let own = cap(&normalize_ws(&own), MAX_TEXT);
             // A value-bearing control contributes nothing upward and has no text.
             let value_control = VALUE_ROLES.contains(&n.role.as_str());
-            if let Some(p) = n.parent
+            if let Some(p) = parent
                 && !value_control
                 && !own.is_empty()
             {
@@ -245,6 +276,50 @@ impl PageIndex {
 
     pub fn len(&self) -> usize {
         self.nodes.len()
+    }
+
+    /// Record the frames read into this index (`infos` in document-number
+    /// order) and whether any was left out. Frames are listed, and a frame
+    /// seen for the first time gets its handle from `handle`, in document
+    /// order.
+    pub fn set_frames(&mut self, infos: &[super::frames::FrameInfo], complete: bool, mut handle: impl FnMut(&str) -> String) {
+        self.missing_frames = !complete;
+        for i in 0..self.nodes.len() {
+            let n = &self.nodes[i];
+            let Some(p) = n.parent else { continue };
+            if n.doc == 0 || self.nodes[p].doc == n.doc {
+                continue;
+            }
+            let Some(info) = infos.get(n.doc - 1) else { continue };
+            let blocked = info.url.starts_with("chrome-error:");
+            self.frames.push(IndexFrame {
+                handle: handle(&info.frame_id),
+                origin: info.origin(),
+                opaque: info.opaque,
+                blocked,
+                root: i,
+                owner: p,
+            });
+        }
+    }
+
+    /// The frame a node is in, if it is not in the top document.
+    pub fn frame_of(&self, i: usize) -> Option<&IndexFrame> {
+        let doc = self.nodes[i].doc;
+        if doc == 0 {
+            return None;
+        }
+        self.frames.iter().find(|f| self.nodes[f.root].doc == doc)
+    }
+
+    /// The frame whose `<iframe>` is node `i`, if one was read.
+    pub fn frame_held_by(&self, i: usize) -> Option<&IndexFrame> {
+        self.frames.iter().find(|f| f.owner == i)
+    }
+
+    /// The document number of the frame with handle `h`.
+    pub fn doc_of_frame(&self, h: &str) -> Option<usize> {
+        self.frames.iter().find(|f| f.handle == h).map(|f| self.nodes[f.root].doc)
     }
 
     pub fn is_empty(&self) -> bool {
@@ -466,6 +541,7 @@ fn node_from(n: &Value, parent: Option<usize>, depth: usize) -> AxNode {
         label_named: named_by_label(n),
         text: String::new(),
         bulky: false,
+        doc: n["schlubDoc"].as_u64().unwrap_or(0) as usize,
         value: match &n["value"]["value"] {
             Value::String(v) => cap(&normalize_ws(v), MAX_VALUE),
             Value::Number(v) => v.to_string(),

@@ -51,7 +51,8 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_SCHLUB = REPO_ROOT / "target" / "release" / "schlub"
 DEFAULT_FIXTURE = REPO_ROOT / "target" / "release" / "schlub-fixture"
 
-# The exact tool contract (src/protocol/registry.rs). S3 added extract and events.
+# The exact tool contract (src/protocol/registry.rs). S3 added extract and events;
+# S4b added tab and dialog.
 EXPECTED_TOOLS = {
     "schlub_navigate",
     "schlub_observe",
@@ -63,6 +64,8 @@ EXPECTED_TOOLS = {
     "schlub_describe",
     "schlub_extract",
     "schlub_events",
+    "schlub_tab",
+    "schlub_dialog",
 }
 REQUEST_ID = "cancel-me"
 CANCEL_AFTER_S = 0.5  # the client abandons schlub_wait after this long

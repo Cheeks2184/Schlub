@@ -6,7 +6,7 @@
 // The driver sees only what schlub_* returns (JSON envelopes in content[0].text).
 // It never reads the DOM, the ledger or the truth endpoints.
 
-import { listItemFor, orderKey } from "../../tasks.mjs";
+import { listItemFor, orderKey, scaleCityFor, deepOrderFor, recentOrderFor } from "../../tasks.mjs";
 import { experimentArgs } from "../../lib/experiments.mjs";
 
 export const TOOL_ID = "schlub";
@@ -249,6 +249,81 @@ export async function runTask({ client, rec, task, seed, url }) {
         await call("schlub_act", withVisibleResult(task, seed, { kind: "click", target: { role: "button", name: "Archive message 9" } })),
         "archive 9",
       );
+      return {};
+    }
+    // Large-page tasks (SCALE_TASKS). Each script follows the documented large-page route
+    // (docs/agent-guide.md): when a whole read is refused, name a part by role and name and
+    // act inside it. Like every script here it uses only documented affordances, never the
+    // fixture's DOM structure, so where no documented route exists the run fails honestly.
+    case "L1": {
+      const billing = { role: "region", name: "Billing" };
+      must(rec, await go(), "navigate");
+      must(rec, await call("schlub_act", { kind: "fill", target: { label: "City", within: billing }, text: scaleCityFor(seed) }), "fill city");
+      must(
+        rec,
+        await call("schlub_act", {
+          kind: "click",
+          target: { role: "button", name: "Save", within: billing },
+          expect: { kind: "textEquals", target: { role: "status", within: billing }, text: "Saved" },
+        }),
+        "save",
+      );
+      return {};
+    }
+    case "L2": {
+      // The row is not inside any small named part: the documented route is a target
+      // `within` the row, named by its text. On a page too large to read whole this is
+      // refused (budget_exceeded, nothing sent), which is the gap this task measures.
+      const row = { role: "row", hasText: `Order #${deepOrderFor(seed)}` };
+      must(rec, await go(), "navigate");
+      must(
+        rec,
+        await call("schlub_act", withVisibleResult(task, seed, { kind: "click", target: { role: "button", name: "Delete", within: row } })),
+        "delete row",
+      );
+      return {};
+    }
+    case "L3": {
+      // Small at first: a whole read works and its ref is used for Load all. The click
+      // grows and re-renders the page, so the Billing write goes through the named part.
+      const billing = { role: "region", name: "Billing" };
+      must(rec, await go(), "navigate");
+      // The 200 rows do not fit one answer: follow the cursor until Load all appears.
+      let page = must(rec, await call("schlub_observe", { view: "semantic" }), "observe page").data;
+      let load = (page.nodes ?? []).find((n) => n.role === "button" && n.name === "Load all");
+      while (!load && typeof page.cursor === "string") {
+        page = must(rec, await call("schlub_observe", { cursor: page.cursor }), "observe next part").data;
+        load = (page.nodes ?? []).find((n) => n.role === "button" && n.name === "Load all");
+      }
+      if (!load) throw new Error("Load all not in the observation");
+      // No expectation: once the page has grown it is too large to check one outside a part,
+      // and the next steps name the Billing part anyway.
+      must(rec, await call("schlub_act", { kind: "click", target: { ref: load.ref } }), "load all");
+      must(rec, await call("schlub_act", { kind: "fill", target: { label: "City", within: billing }, text: scaleCityFor(seed) }), "fill city");
+      must(
+        rec,
+        await call("schlub_act", {
+          kind: "click",
+          target: { role: "button", name: "Save", within: billing },
+          expect: { kind: "textEquals", target: { role: "status", within: billing }, text: "Saved" },
+        }),
+        "save",
+      );
+      return {};
+    }
+    case "L4": {
+      // Too large at first: the whole read is refused and suggests parts. Show recent is in
+      // the Display part; after it the page is small, so a whole read works again.
+      const display = { role: "region", name: "Display" };
+      must(rec, await go(), "navigate");
+      const first = envelope(await call("schlub_observe", { view: "semantic", maxNodes: 50 }));
+      if (first?.ok !== false || first.error?.detail?.reason !== "page_too_large") throw new Error(`expected page_too_large, got ${JSON.stringify(first).slice(0, 200)}`);
+      must(rec, await call("schlub_act", { kind: "click", target: { role: "button", name: "Show recent", within: display } }), "show recent");
+      const seen = must(rec, await call("schlub_observe", { view: "semantic", maxNodes: 100 }), "observe page").data;
+      const k = recentOrderFor(seed);
+      const del = (seen.nodes ?? []).find((n) => n.role === "button" && n.name === "Delete" && n.in === `Order #${k}`);
+      if (!del) throw new Error(`no Delete for Order #${k} in the second observation`);
+      must(rec, await call("schlub_act", withVisibleResult(task, seed, { kind: "click", target: { ref: del.ref } })), "delete row");
       return {};
     }
     default:

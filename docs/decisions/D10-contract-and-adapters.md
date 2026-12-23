@@ -126,8 +126,12 @@ S2 must make the S1 contract usable from the CLI, a persistent subprocess, MCP a
 
 **Reconsider when** a qualified, independent source of site state exists (for example an operator-approved read of an order history), so that "no effect" can be proven instead of guessed.
 
+## S4b: several tabs, frames and dialogs (2026-12-23)
+
+The trigger below ("several tabs per lifetime") arrived with S4b, and the optional-handle rule was tightened as planned. `tab` may be left out only while exactly one tab is open. With more, a page operation without it is `ambiguous`, with the open tabs as candidates, and work never moves to another tab by itself. Three error codes were added, each with its own `next`: `tab_closed` (`list_tabs`), `foreground_required` (`focus_tab`) and `dialog_pending` (`resolve_dialog`). Two operations were added, `tab` and `dialog`, and `navigate` gained `back`, `forward`, `reload` and `stop`. Targets gained an optional `frame`. Effects keep their meaning. Input a dialog interrupted, or after which the tab closed, is `dispatched` with the reason in `data`, not `unknown`, because the interruption itself is known and nothing was lost in transport. JSON-RPC stdio and MCP give the same essential answers over 13 steps, and a one-shot CLI batch acts on a frame target (`adapters_agree_on_tabs_frames_and_dialogs`). The Rust client drives the rest of the suite. The MCP list grew to 12 tools and 16,299 bytes. Shorter `id` and `timeoutMs` schemas kept it under the 16 KiB budget ([interface](../interface.md#s4b-implemented-subset)).
+
 ## Reconsider when
 
 - A host needs a schema construct the portable dialect lacks, or a client limit forces smaller tool lists. Then introduce presets.
 - The MCP surface grows beyond tools over stdio: Streamable HTTP at S10, resources, prompts or elicitation. Then re-measure rmcp.
-- Several tabs or sessions per lifetime exist. Then tighten the optional-handle rule as above.
+- Several sessions per lifetime exist (several tabs arrived in S4b, above). Then extend the optional-handle rule to sessions.

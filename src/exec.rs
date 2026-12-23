@@ -55,11 +55,14 @@ async fn run_kind(session: &Session, kind: &StepKind, mark: &DispatchMark, deadl
     match kind {
         StepKind::Navigate(a) => {
             let n = session.navigate(a, mark, deadline).await?;
+            // A load is verified by its document becoming ready; `stop` only
+            // asks the browser to stop, and there is nothing to verify.
+            let stop = a.kind == crate::protocol::request::NavKind::Stop;
             Ok(StepOk {
-                effect: Effect::Verified,
+                effect: if stop { Effect::Dispatched } else { Effect::Verified },
                 data: Some(n.data),
                 target: None,
-                evidence: Some(json!({"kind": "documentReady"})),
+                evidence: (!stop).then(|| json!({"kind": "documentReady"})),
                 warnings: Vec::new(),
             })
         }
@@ -97,6 +100,11 @@ fn failed_effect(kind: &StepKind, err: &BrowserError, dispatched: bool) -> Effec
     match (kind, err.code) {
         // The navigation request was sent and its fate is known (blocked or failed).
         (StepKind::Navigate(_), ErrorCode::Denied | ErrorCode::NavigationFailed) => Effect::Dispatched,
+        // The navigation was sent and the page's leave-page dialog holds it:
+        // accepting lets it go ahead, dismissing cancels it.
+        (StepKind::Navigate(_), ErrorCode::DialogPending) => Effect::Dispatched,
+        // Input was sent and its page opened a dialog: sent, not verified.
+        (StepKind::Act(_), ErrorCode::DialogPending) => Effect::Dispatched,
         _ => Effect::Unknown,
     }
 }
@@ -128,6 +136,16 @@ pub async fn run_step(
     };
     session.release_objects(Instant::now() + Duration::from_millis(200)).await;
     result.map_err(|mut e| {
+        // A dialog that interrupted the step is named, so it can be answered
+        // in one call (the interruption itself only knows that one opened).
+        if e.code == ErrorCode::DialogPending
+            && e.detail.is_none()
+            && let Some(d) = session.state.with(|s| s.dialog.clone())
+        {
+            let phase = e.phase;
+            e = d.pending_error();
+            e.phase = phase;
+        }
         let effect = failed_effect(kind, &e, mark.dispatched());
         // A deadline after something was sent is an uncertain outcome, not a plain
         // timeout: say so explicitly.

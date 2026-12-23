@@ -311,6 +311,12 @@ impl Server {
         if let Some(t) = args.remove("timeoutMs") {
             request["timeoutMs"] = t;
         }
+        // The tab a page tool is for (S4b); the parser checks the handle.
+        if takes_tab(op.name)
+            && let Some(t) = args.remove("tab")
+        {
+            request["tab"] = t;
+        }
         request["args"] = Value::Object(args);
         let body = serde_json::to_vec(&request).expect("request serializes");
         let cancelled = cancel.clone();
@@ -344,6 +350,12 @@ fn server_info() -> Value {
     json!({"name": "schlub", "title": "Schlub browser", "version": env!("CARGO_PKG_VERSION")})
 }
 
+/// Operations whose request names a tab (every page operation, `tab` and
+/// `dialog`); the others refuse a `tab`.
+fn takes_tab(op: &str) -> bool {
+    !matches!(op, "describe" | "request" | "session")
+}
+
 /// MCP tool definitions, projected from the registry.
 pub fn tools() -> Vec<Value> {
     OPS.iter()
@@ -354,12 +366,14 @@ pub fn tools() -> Vec<Value> {
             let props = schema["properties"].as_object_mut().expect("args schemas are objects");
             props.insert(
                 "id".into(),
-                json!({"type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$", "description": "Optional request ID for checking this call later."}),
+                // The parser checks the ID's form; the schema stays short (S4b
+                // kept the list under budget with two more tools).
+                json!({"type": "string", "description": "Request ID, to check this call later."}),
             );
-            props.insert(
-                "timeoutMs".into(),
-                json!({"type": "integer", "minimum": 1, "maximum": limits::MAX_JOB_TIMEOUT.as_millis() as u64}),
-            );
+            props.insert("timeoutMs".into(), json!({"type": "integer", "maximum": limits::MAX_JOB_TIMEOUT.as_millis() as u64}));
+            if takes_tab(o.name) {
+                props.insert("tab".into(), json!({"type": "string", "description": "Tab handle (t1...)."}));
+            }
             Some(json!({
                 "name": format!("schlub_{}", o.name),
                 "title": title(o.name),
@@ -388,6 +402,8 @@ fn title(op: &str) -> &'static str {
         "describe" => "Describe Schlub",
         "extract" => "Extract data",
         "events" => "Page events",
+        "tab" => "Tabs",
+        "dialog" => "Page dialog",
         _ => "Schlub",
     }
 }
@@ -410,7 +426,11 @@ mod tests {
         // Keep discovery cheap: the list is sent to the model on every turn. S2's
         // eight tools were 8.7 KB (budget 12 KiB); S3 adds extract and events and
         // fourteen action kinds in compact form, measured at 14.5 KB (D10, S3 update), still
-        // a third smaller than Playwright MCP's default list. Budget: 16 KiB.
+        // a third smaller than Playwright MCP's default list. S4b adds `tab`,
+        // `dialog` and a `tab` field on every page tool; shorter `id` and
+        // `timeoutMs` schemas keep it at 16.1 KB; frame targets (`frame` on
+        // a target, the `frame` event type) bring it to 16,299 bytes.
+        // Budget: 16 KiB.
         let bytes = serde_json::to_vec(&t).unwrap().len();
         assert!(bytes < 16 * 1024, "tools/list is {bytes} bytes");
     }

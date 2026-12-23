@@ -4,7 +4,7 @@
 // without one, the final report is unknown) and `toolResults` (error codes and waitedMs
 // from every tool result, for the verification measures in lib/measures.mjs).
 
-import { parseEnvelope } from "./measures.mjs";
+import { callRoleOf, parseEnvelope } from "./measures.mjs";
 
 /** The text of a tool_result block: a string, or the text items of a content array. */
 function resultText(content) {
@@ -25,6 +25,10 @@ export function measure(lines) {
   let result = null;
   let lastText = "";
   const toolResults = [];
+  // tool_use id -> tool name and arguments, so each result can say which call produced it (a
+  // verification claim counts only for a committing act or batch, see measures.mjs callRoleOf).
+  const toolNames = new Map();
+  const toolInputs = new Map();
   for (const line of lines) {
     let d;
     try {
@@ -36,7 +40,13 @@ export function measure(lines) {
     if (d.type === "assistant" && d.message) {
       if (d.message.id) ids.add(d.message.id);
       for (const c of d.message.content ?? []) {
-        if (c.type === "tool_use") toolCalls += 1;
+        if (c.type === "tool_use") {
+          toolCalls += 1;
+          if (typeof c.id === "string") {
+            toolNames.set(c.id, c.name ?? null);
+            toolInputs.set(c.id, c.input ?? null);
+          }
+        }
         if (c.type === "text") lastText = c.text;
       }
     }
@@ -47,7 +57,9 @@ export function measure(lines) {
         toolResultBytes += Buffer.byteLength(body, "utf8");
         // The reader keeps no per-call duration, so ms is null here.
         const env = parseEnvelope(resultText(c.content));
-        toolResults.push({ code: env.code, waitedMs: env.waitedMs, ms: null });
+        const tool = toolNames.get(c.tool_use_id) ?? null;
+        const role = callRoleOf(tool, toolInputs.get(c.tool_use_id));
+        toolResults.push({ tool, code: env.code, waitedMs: env.waitedMs, ms: null, effect: env.effect, role });
       }
     }
     if (d.type === "result") result = d;
@@ -66,6 +78,8 @@ export function measure(lines) {
     costUsd: result?.total_cost_usd ?? null,
     numTurns: result?.num_turns ?? null,
     durationMs: result?.duration_ms ?? null,
+    // Time the CLI spent waiting on model requests (its own report), apart from tool time.
+    apiMs: result?.duration_api_ms ?? null,
     resultSubtype: result?.subtype ?? null,
     hasResult: result !== null,
     finalText: (result?.result ?? lastText ?? "").slice(-2000),

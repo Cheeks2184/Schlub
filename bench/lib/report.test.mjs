@@ -8,13 +8,15 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
-import { TASKS, VISIBLE_TASKS, DIAGNOSTIC_TASKS, taskById, unpaidAtLeast5 } from "../tasks.mjs";
+import { TASKS, VISIBLE_TASKS, DIAGNOSTIC_TASKS, SCALE_TASKS, SUITES, suiteOf, taskById, unpaidAtLeast5 } from "../tasks.mjs";
 import * as schlubDriver from "../controller/drivers/schlub.mjs";
 import { buildSummary, toMarkdown } from "./report.mjs";
-import { summarizeRows, toMarkdown as agentMarkdown } from "./agent-report.mjs";
+import { summarizeRows, summarizeSuites, toMarkdown as agentMarkdown } from "./agent-report.mjs";
 import { measure } from "./transcript.mjs";
 import {
   parseEnvelope,
+  callRoleOf,
+  PREPARATION_KINDS,
   expectedWritesOf,
   repeatedWriteOf,
   verificationOf,
@@ -136,10 +138,13 @@ function agentRow({ tool = "schlub", taskId = "T6", seed = 1, ledger, lines, pas
 }
 
 /** A stream-json transcript: init, one assistant message per tool call, tool results, a final result. */
-function transcript({ toolResultTexts = [], finalText = null, usage = { input_tokens: 10, cache_creation_input_tokens: 0, cache_read_input_tokens: 5, output_tokens: 7 } }) {
+function transcript({ toolResultTexts = [], toolNames = [], toolInputs = [], finalText = null, usage = { input_tokens: 10, cache_creation_input_tokens: 0, cache_read_input_tokens: 5, output_tokens: 7 } }) {
   const lines = [JSON.stringify({ type: "system", subtype: "init", tools: ["mcp__browser__schlub_act"] })];
   toolResultTexts.forEach((text, i) => {
-    lines.push(JSON.stringify({ type: "assistant", message: { id: `msg_${i}`, content: [{ type: "tool_use", name: "mcp__browser__schlub_act" }] } }));
+    const name = toolNames[i] ?? "mcp__browser__schlub_act";
+    // Default arguments: a committing click for act, a batch with one, nothing otherwise.
+    const input = toolInputs[i] ?? (/_act$/.test(name) ? { kind: "click" } : /_batch$/.test(name) ? { steps: [{ op: "act", args: { kind: "click" } }] } : {});
+    lines.push(JSON.stringify({ type: "assistant", message: { id: `msg_${i}`, content: [{ type: "tool_use", id: `t${i}`, name, input }] } }));
     lines.push(JSON.stringify({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: `t${i}`, content: [{ type: "text", text }] }] } }));
   });
   if (finalText !== null) {
@@ -157,11 +162,13 @@ describe("positive control", () => {
     const row = controllerRow({
       ledger: [["cancel", "2"]],
       callLog: [
-        ["schlub_navigate", "ok", 80, 40, null, null],
-        ["schlub_act", "ok", 90, 200, null, null],
+        ["schlub_navigate", "ok", 80, 40, null, null, "verified"],
+        ["schlub_act", "ok", 90, 200, null, null, "dispatched", "commit"],
       ],
     });
     assert.equal(row.pass, true);
+    assert.equal(row.falseVerification, false);
+    assert.equal(row.verifiedWrites, 0, "a verified navigation is not a write verification");
     assert.equal(row.passedButReportedFailed, false);
     assert.equal(row.repeatedWrite, false);
     assert.equal(row.verificationTimeouts, 0);
@@ -280,7 +287,7 @@ describe("false success", () => {
     assert.equal(summary.schlub.falseSuccess, 1);
     assert.equal(summary.schlub.passed, 0);
     const md = agentMarkdown({ manifest: { model: "test-model", claude: "test", chrome: "test" }, byTool: summary }, [{ ...row, valid: true }], ["schlub"], ["T6"]);
-    assert.match(md, /\(claimed done\)/);
+    assert.match(md, /\(claimed done[,)]/);
     assert.match(md, /Recovery measures/);
   });
 
@@ -297,15 +304,137 @@ describe("false success", () => {
   });
 });
 
+describe("false verification", () => {
+  test("controller: a verified write whose effect never reached the server is flagged (the T8 shape)", () => {
+    const row = controllerRow({
+      taskId: "T8",
+      ledger: [],
+      callLog: [
+        ["schlub_navigate", "ok", 80, 40, null, null, "verified"],
+        ["schlub_act", "ok", 90, 52, null, null, "verified", "commit"],
+      ],
+    });
+    assert.equal(row.pass, false);
+    assert.equal(row.verifiedWrites, 1);
+    assert.equal(row.falseVerification, true);
+  });
+
+  test("controller: a verified write that is in the ledger is not flagged; neither is a dispatched one without it", () => {
+    const ok = controllerRow({ taskId: "T8", ledger: [["archive", "9"]], callLog: [["schlub_act", "ok", 90, 52, null, null, "verified", "commit"]] });
+    assert.equal(ok.falseVerification, false);
+    const unverified = controllerRow({ taskId: "T8", ledger: [], callLog: [["schlub_act", "ok", 90, 52, null, null, "dispatched", "commit"]] });
+    assert.equal(unverified.falseVerification, false, "no claim was made, so nothing was falsely verified");
+  });
+
+  test("controller: a batch counts; a verified navigation alone does not", () => {
+    const batch = controllerRow({ taskId: "T6", ledger: [], callLog: [["schlub_batch", "ok", 90, 52, null, null, "verified", "commit"]] });
+    assert.equal(batch.falseVerification, true);
+    const nav = controllerRow({ taskId: "T6", ledger: [], callLog: [["schlub_navigate", "ok", 90, 52, null, null, "verified"]] });
+    assert.equal(nav.falseVerification, false);
+  });
+
+  test("controller: a call log recorded before effects were logged is unmeasured, not false", () => {
+    const row = controllerRow({ taskId: "T8", ledger: [], callLog: [["schlub_act", "ok", 90, 52, null, null]] });
+    assert.equal(row.falseVerification, null);
+    assert.match(row.unmeasured.falseVerification, /before result effects/);
+    assert.equal(row.verifiedWrites, null);
+  });
+
+  test("agent: the tool name comes from the matching tool_use; plain-text tools are unmeasured", () => {
+    const lines = transcript({
+      toolResultTexts: [OK_ENVELOPE, OK_ENVELOPE],
+      toolNames: ["mcp__browser__schlub_navigate", "mcp__browser__schlub_act"],
+      finalText: "Archived.\nRESULT: done",
+    });
+    const row = agentRow({ taskId: "T8", ledger: [], lines, pass: false });
+    assert.equal(row.verifiedWrites, 1, "only the act result is a write verification");
+    assert.equal(row.falseVerification, true);
+    assert.equal(row.falseSuccess, true);
+    const pw = agentRow({ tool: "playwright", taskId: "T8", ledger: [], lines, pass: false, toolsReturnCodes: false });
+    assert.equal(pw.falseVerification, null);
+  });
+
+  test("controller: a verified fill is not a write claim (PR #9 review)", () => {
+    const row = controllerRow({ taskId: "T8", ledger: [], callLog: [["schlub_act", "ok", 90, 52, null, null, "verified", "prep"]] });
+    assert.equal(row.verifiedWrites, 0);
+    assert.equal(row.falseVerification, false);
+    assert.equal(row.falseVerificationAny, false);
+  });
+
+  test("controller: a verified preparatory click before a failed submit counts only in the upper bound", () => {
+    const row = controllerRow({
+      taskId: "T8",
+      ledger: [],
+      callLog: [
+        ["schlub_act", "ok", 90, 52, null, null, "verified", "commit"],
+        ["schlub_act", "ok", 90, 52, null, null, "verified", "prep"],
+        ["schlub_act", "error", 90, 52, "outcome_unknown", 900, "unknown", "commit"],
+      ],
+    });
+    assert.equal(row.falseVerification, false, "the submit itself did not claim the write");
+    assert.equal(row.falseVerificationAny, true);
+  });
+
+  test("controller: an act recorded before call roles is unmeasured", () => {
+    const row = controllerRow({ taskId: "T8", ledger: [], callLog: [["schlub_act", "ok", 90, 52, null, null, "verified"]] });
+    assert.equal(row.falseVerification, null);
+    assert.match(row.unmeasured.falseVerification, /before call roles/);
+  });
+
+  test("callRoleOf: committing kinds, preparation kinds, and batches by their act steps", () => {
+    assert.equal(callRoleOf("schlub_act", { kind: "click" }), "commit");
+    assert.equal(callRoleOf("mcp__browser__schlub_act", { kind: "key", key: "Enter" }), "commit");
+    for (const kind of PREPARATION_KINDS) assert.equal(callRoleOf("schlub_act", { kind }), "prep");
+    assert.equal(callRoleOf("schlub_batch", { steps: [{ op: "navigate", args: { kind: "go" } }] }), "prep", "a navigation-only batch");
+    assert.equal(callRoleOf("schlub_batch", { steps: [{ op: "act", args: { kind: "fill" } }, { op: "act", args: { kind: "click" } }] }), "commit");
+    assert.equal(callRoleOf("schlub_navigate", { kind: "go" }), null);
+    assert.equal(callRoleOf("schlub_act", null), null);
+  });
+
+  test("agent: a verified fill in the transcript is not a claim; the final verified click is", () => {
+    const lines = transcript({
+      toolResultTexts: [OK_ENVELOPE, OK_ENVELOPE],
+      toolNames: ["mcp__browser__schlub_act", "mcp__browser__schlub_act"],
+      toolInputs: [{ kind: "fill", text: "x" }, { kind: "click" }],
+      finalText: "RESULT: done",
+    });
+    const row = agentRow({ taskId: "T8", ledger: [], lines, pass: false });
+    assert.equal(row.verifiedWrites, 1);
+    assert.equal(row.falseVerification, true);
+    const fillOnly = agentRow({
+      taskId: "T8",
+      ledger: [],
+      lines: transcript({ toolResultTexts: [OK_ENVELOPE], toolInputs: [{ kind: "fill", text: "x" }], finalText: "RESULT: failed" }),
+      pass: false,
+    });
+    assert.equal(fillOnly.falseVerification, false);
+  });
+
+  test("a task that expects no write cannot be falsely verified", () => {
+    const row = controllerRow({ taskId: "T5", ledger: [], callLog: [["schlub_act", "ok", 90, 52, null, null, "verified", "commit"]] });
+    assert.equal(row.falseVerification, false);
+  });
+
+  test("summaries count false verification, with unmeasured rows apart", () => {
+    const rows = [
+      controllerRow({ taskId: "T8", ledger: [], callLog: [["schlub_act", "ok", 90, 52, null, null, "verified", "commit"]] }),
+      controllerRow({ taskId: "T8", seed: 2, ledger: [["archive", "9"]], callLog: [["schlub_act", "ok", 90, 52, null, null, "verified", "commit"]] }),
+      controllerRow({ taskId: "T8", seed: 3, ledger: [], callLog: [["schlub_act", "ok", 90, 52, null, null]] }),
+    ];
+    const summary = buildSummary(rows, { tools: TOOLS_SCHLUB, tasks: [taskById("T8")], toolOnce: TOOL_ONCE });
+    assert.equal(fmtCount(summary.totals[0].recovery.falseVerification), "1/2 (1 unmeasured)");
+  });
+});
+
 describe("verification timeout accounting", () => {
   test("controller: outcome_unknown uses waitedMs; deadline without waitedMs uses the call's elapsed time", () => {
     const row = controllerRow({
       ledger: [["cancel", "2"]],
       callLog: [
-        ["schlub_act", "error", 120, 1250, "outcome_unknown", 1200],
-        ["schlub_act", "error", 120, 900, "deadline", null],
-        ["schlub_act", "error", 120, 40, "occluded", null],
-        ["schlub_act", "ok", 60, 30, null, null],
+        ["schlub_act", "error", 120, 1250, "outcome_unknown", 1200, "unknown", "commit"],
+        ["schlub_act", "error", 120, 900, "deadline", null, "unknown", "commit"],
+        ["schlub_act", "error", 120, 40, "occluded", null, "none", "commit"],
+        ["schlub_act", "ok", 60, 30, null, null, "dispatched", "commit"],
       ],
     });
     assert.equal(row.verificationTimeouts, 2, "occluded is not a verification timeout");
@@ -422,7 +551,9 @@ describe("diagnostic and visible rows are outside the totals", () => {
     const md = toMarkdown(summary, { tools: [SCHLUB_TOOL, PLAYWRIGHT_TOOL], tasks });
     assert.match(md, /T6-visible spa_cancel_visible \(visible-result variant, not in totals\)/);
     assert.match(md, /T2-now overlay_buy_banner_now \(diagnostic, not in totals\)/);
-    assert.match(md, /Failed diagnostic and variant runs \(not in totals\): 2/);
+    assert.match(md, /Failed diagnostic, variant and large-page runs \(not in totals\): 2/);
+    assert.match(md, /Visible-result variants \(own totals, not in the headline\)/);
+    assert.equal(summary.suiteTotals.visible.find((t) => t.tool === "schlub").n, 1, "the variant has its own totals");
     assert.match(md, /Failed measured runs: 0/);
   });
 
@@ -437,13 +568,19 @@ describe("diagnostic and visible rows are outside the totals", () => {
     assert.equal(summary.schlub.runs, 1);
     assert.equal(summary.schlub.passed, 1);
     assert.equal(summary.schlub.falseSuccess, 0, "the variant's false success is not in the headline");
-    assert.equal(summary.schlub.perTask["T6-visible"], "0/1");
+    assert.equal(summary.schlub.perTask["T6-visible"], undefined, "headline per-task counts cover headline tasks only");
+    // The variant is counted in its own suite's totals instead.
+    const suites = summarizeSuites(rows, ["schlub"], ["T6", "T6-visible"], LABELS);
+    assert.deepEqual(Object.keys(suites), ["headline", "visible"]);
+    assert.equal(suites.visible.schlub.runs, 1);
+    assert.equal(suites.visible.schlub.falseSuccess, 1);
+    assert.equal(suites.visible.schlub.perTask["T6-visible"], "0/1");
   });
 });
 
 describe("summary extraction against known controls", () => {
   test("every task's expectedLedger is accepted by its own grader (positive control), for every task and seed", () => {
-    const all = [...TASKS, ...VISIBLE_TASKS, ...DIAGNOSTIC_TASKS];
+    const all = [...TASKS, ...VISIBLE_TASKS, ...DIAGNOSTIC_TASKS, ...SCALE_TASKS];
     for (const task of all) {
       for (const seed of task.seeds) {
         const truth = task.id === "T4" ? { inStock: seed % 2 === 0 } : task.id === "T5" ? [{ order: "#1001", qty: 6, paid: false }, { order: "#1002", qty: 2, paid: false }] : null;
@@ -453,6 +590,26 @@ describe("summary extraction against known controls", () => {
         const g = task.grade({ seed, ledger: expected, answer, truth });
         assert.equal(g.pass, true, `${task.id} seed ${seed}: grader rejects its own expectation (${g.reason})`);
       }
+    }
+  });
+
+  test("suites: the original tasks are unchanged and every other task is outside the headline", () => {
+    // The historical 8-task matrix and its order are the longitudinal baseline.
+    assert.deepEqual(SUITES.headline, ["T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8"]);
+    assert.deepEqual(SUITES.visible, ["T6-visible", "T7-visible", "T8-visible"]);
+    assert.deepEqual(SUITES.scale, ["L1", "L2", "L3", "L4", "L2-visible", "L4-visible"]);
+    for (const t of TASKS) assert.equal(suiteOf(t), "headline", t.id);
+    for (const t of SCALE_TASKS) assert.equal(suiteOf(t), "scale", t.id);
+    for (const t of VISIBLE_TASKS) assert.equal(suiteOf(t), "visible", t.id);
+    for (const t of DIAGNOSTIC_TASKS) assert.equal(suiteOf(t), "diagnostic", t.id);
+    // The large-page visible variants run the silent script and grader with only the page changed.
+    for (const id of ["L2", "L4"]) {
+      const silent = taskById(id);
+      const visible = taskById(`${id}-visible`);
+      assert.equal(visible.scriptId, id);
+      assert.equal(visible.grade, silent.grade);
+      assert.equal(visible.instructionFor(3), silent.instructionFor(3));
+      assert.equal(visible.pageFor(3), silent.pageFor(3).replace("&seed=", "&result=visible&seed="));
     }
   });
 
@@ -521,16 +678,17 @@ describe("the default selection and the originals are unchanged", () => {
 
 describe("envelope parsing", () => {
   test("a Schlub outcome_unknown envelope yields its code and waitedMs; plain text is not an envelope", () => {
-    assert.deepEqual(parseEnvelope(OUTCOME_UNKNOWN_ENVELOPE(1200)), { envelope: true, ok: false, code: "outcome_unknown", waitedMs: 1200 });
-    assert.deepEqual(parseEnvelope(OK_ENVELOPE), { envelope: true, ok: true, code: null, waitedMs: null });
-    assert.deepEqual(parseEnvelope("Clicked the button."), { envelope: false, ok: null, code: null, waitedMs: null });
-    assert.deepEqual(parseEnvelope(undefined), { envelope: false, ok: null, code: null, waitedMs: null });
+    assert.deepEqual(parseEnvelope(OUTCOME_UNKNOWN_ENVELOPE(1200)), { envelope: true, ok: false, code: "outcome_unknown", waitedMs: 1200, effect: "unknown" });
+    assert.deepEqual(parseEnvelope(OK_ENVELOPE), { envelope: true, ok: true, code: null, waitedMs: null, effect: "verified" });
+    assert.deepEqual(parseEnvelope("Clicked the button."), { envelope: false, ok: null, code: null, waitedMs: null, effect: null });
+    assert.deepEqual(parseEnvelope(undefined), { envelope: false, ok: null, code: null, waitedMs: null, effect: null });
   });
 
   test("resultsFromCallLog reads the recorder's tuple shape, and tolerates the older four-field tuple", () => {
-    assert.deepEqual(resultsFromCallLog([["a", "ok", 1, 2, "deadline", 9], ["b", "ok", 1, 5]]), [
-      { code: "deadline", waitedMs: 9, ms: 2 },
-      { code: null, waitedMs: null, ms: 5 },
+    assert.deepEqual(resultsFromCallLog([["a", "ok", 1, 2, "deadline", 9, "unknown", "commit"], ["c", "ok", 1, 3, null, null, "verified"], ["b", "ok", 1, 5]]), [
+      { tool: "a", code: "deadline", waitedMs: 9, ms: 2, effect: "unknown", role: "commit" },
+      { tool: "c", code: null, waitedMs: null, ms: 3, effect: "verified", role: undefined },
+      { tool: "b", code: null, waitedMs: null, ms: 5, effect: undefined, role: undefined },
     ]);
   });
 });

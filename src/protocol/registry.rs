@@ -114,11 +114,11 @@ pub const OPS: &[OpSpec] = &[
     },
     OpSpec {
         name: "tab",
-        available: false,
-        summary: "Tabs, popups and frames.",
-        planned_for: Some("S4b"),
+        available: true,
+        summary: "List, open, close or bring to the front tabs and popups. Input goes only to the tab in front.",
+        planned_for: None,
         persistent_only: true,
-        mcp: None,
+        mcp: Some(Hints { read_only: false, destructive: true, idempotent: false, open_world: true }),
     },
     OpSpec {
         name: "extract",
@@ -138,11 +138,11 @@ pub const OPS: &[OpSpec] = &[
     },
     OpSpec {
         name: "dialog",
-        available: false,
-        summary: "Native dialog handling.",
-        planned_for: Some("S4b"),
+        available: true,
+        summary: "Read, accept or dismiss a page's alert, confirm, prompt or leave-page dialog.",
+        planned_for: None,
         persistent_only: true,
-        mcp: None,
+        mcp: Some(Hints { read_only: false, destructive: true, idempotent: false, open_world: true }),
     },
     OpSpec {
         name: "file",
@@ -207,13 +207,14 @@ fn selector_at(nested: bool, d: Detail) -> Value {
     });
     if !nested {
         props["within"] = selector_at(true, d);
+        props["frame"] = json!({"type": "string", "pattern": "^f[0-9]{1,20}$", "description": "Search inside this frame (a handle observations show, e.g. f2) instead of the top document. Not with ref."});
     }
     json!({
         "type": "object",
         "description": if nested {
             "The container: exactly one of ref, role (+name/hasText), label, text or css."
         } else {
-            "Exactly one of: ref; role (optionally with name and/or hasText); label; text; css. Optionally `within` another element (not with ref). Names and text match exactly after collapsing whitespace, in the top document, including open shadow roots. A target matching nothing or several elements fails instead of guessing."
+            "Exactly one of: ref; role (optionally with name and/or hasText); label; text; css. Optionally `within` another element (not with ref). Names and text match exactly after collapsing whitespace, in the top document (or the `frame` named), including open shadow roots. A target matching nothing or several elements fails instead of guessing."
         },
         "properties": props,
         "additionalProperties": false
@@ -234,7 +235,7 @@ pub enum Detail {
     Compact,
 }
 
-const SELECTOR_WORDS: &str = "Exactly one of ref (e.g. e7); role (+ name, hasText); label; text; css. Optional within: {container target}. Exact match after collapsing whitespace; zero or several matches fail.";
+const SELECTOR_WORDS: &str = "Exactly one of ref (e.g. e7); role (+ name, hasText); label; text; css. Optional within: {container target}; frame (e.g. f2) to search a frame. Exact match after collapsing whitespace; zero or several matches fail.";
 const PREDICATE_WORDS: &str = "Condition {kind, ...}: visible|hidden {target}; enabled|checked {target, value?}; textEquals {target, text}; count {target, equals|min|max}; urlMatches {origin?, pathPrefix?}; documentReady {state?}; dialog; changedSince {revision}; all|any {of:[conditions]}. Ambiguous targets make it unknown.";
 
 fn compact_selector(nested: bool) -> Value {
@@ -245,6 +246,7 @@ fn compact_selector(nested: bool) -> Value {
     });
     if !nested {
         props["within"] = json!({"type": "object"});
+        props["frame"] = s.clone();
     }
     json!({"type": "object", "description": SELECTOR_WORDS, "properties": props, "additionalProperties": false})
 }
@@ -375,7 +377,7 @@ fn args_schema_inner(op: &str, d: Detail) -> Option<Value> {
     Some(match op {
         "navigate" => closed(
             json!({
-                "kind": {"type": "string", "enum": ["go", "back", "forward", "reload"]},
+                "kind": {"type": "string", "enum": ["go", "back", "forward", "reload", "stop"]},
                 "url": {"type": "string", "minLength": 1, "maxLength": limits::MAX_URL_BYTES, "description": "go only: absolute http(s) URL on an origin the operator allowed."},
                 "until": {"type": "string", "enum": ["domContentLoaded", "load"], "description": "Readiness to wait for. Default domContentLoaded."}
             }),
@@ -446,7 +448,7 @@ fn args_schema_inner(op: &str, d: Detail) -> Option<Value> {
         "events" => closed(
             json!({
                 "after": {"type": "integer", "minimum": 0, "description": "Return events after this sequence number: 0, or the previous answer's `next`."},
-                "types": {"type": "array", "maxItems": 7, "items": {"type": "string", "enum": crate::protocol::request::EVENT_TYPES}, "description": "Only these event types."},
+                "types": {"type": "array", "maxItems": 8, "items": {"type": "string", "enum": crate::protocol::request::EVENT_TYPES}, "description": "Only these event types."},
                 "limit": {"type": "integer", "minimum": 1, "maximum": limits::MAX_EVENTS_LIMIT, "description": "Default 50."},
                 "waitMs": {"type": "integer", "minimum": 0, "maximum": limits::MAX_EVENTS_WAIT.as_millis() as u64, "description": "Wait up to this long for a first event. The default timeout is this plus 2000 ms."}
             }),
@@ -476,6 +478,24 @@ fn args_schema_inner(op: &str, d: Detail) -> Option<Value> {
                 "kind": {"type": "string", "enum": ["status", "cancel", "recent"]},
                 "requestId": {"type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$", "description": "status and cancel: the earlier request's id."},
                 "limit": {"type": "integer", "minimum": 1, "maximum": limits::MAX_RECENT, "description": "recent only. Default 8."}
+            }),
+            &["kind"],
+        ),
+        "tab" => closed(
+            json!({
+                "kind": {"type": "string", "enum": ["list", "new", "focus", "close"], "description": "focus, close: the request's tab."},
+                "url": {"type": "string", "maxLength": limits::MAX_URL_BYTES, "description": "new: URL to load."},
+                "until": {"type": "string", "enum": ["domContentLoaded", "load"]},
+                "focus": {"type": "boolean", "description": "new: bring to front (default)."},
+                "newWindow": {"type": "boolean"}
+            }),
+            &["kind"],
+        ),
+        "dialog" => closed(
+            json!({
+                "kind": {"type": "string", "enum": ["info", "accept", "dismiss"]},
+                "dialog": {"type": "string", "description": "accept, dismiss: its handle (g1...)."},
+                "text": {"type": "string", "maxLength": crate::protocol::request::MAX_PROMPT_BYTES, "description": "Prompt answer."}
             }),
             &["kind"],
         ),
@@ -535,6 +555,12 @@ pub fn examples(op: &str) -> Vec<Value> {
         "session" => vec![json!({"kind": "info"})],
         "request" => vec![json!({"kind": "status", "requestId": "save.1"}), json!({"kind": "recent", "limit": 5})],
         "describe" => vec![json!({}), json!({"op": "act"})],
+        "tab" => vec![json!({"kind": "list"}), json!({"kind": "new", "url": "http://127.0.0.1:8400/form"}), json!({"kind": "focus"})],
+        "dialog" => vec![
+            json!({"kind": "info"}),
+            json!({"kind": "accept", "dialog": "g1"}),
+            json!({"kind": "accept", "dialog": "g2", "text": "Blue"}),
+        ],
         _ => Vec::new(),
     }
 }

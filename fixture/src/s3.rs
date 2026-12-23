@@ -1374,6 +1374,8 @@ const HUGE_JS: &str = r##"
 // Delete button with the same name, so a page-wide "Delete" is ambiguous far
 // beyond any candidate cutoff and `within` a row is the only way to name one.
 const body = document.getElementById('rows');
+// With `result=` (ResultMode) a deletion is named in the status line at the top.
+if (typeof RESULT_TEXT !== 'undefined') RESULT_TEXT.delete = 'Order #{} deleted';
 const addRows = (from, to) => {
   const frag = document.createDocumentFragment();
   for (let k = from; k <= to; k++) {
@@ -1392,25 +1394,43 @@ const addRows = (from, to) => {
   body.append(frag);
 };
 addRows(1, ROWS);
+// `rebuild=1` (benchmark large-page tasks): a size change replaces every row
+// and the Billing form with new elements of the same content, as a client-side
+// re-render does, so refs read before it no longer name live elements and
+// must be refreshed. The City value typed so far is carried over.
+const rebuilds = typeof REBUILD !== 'undefined';
+const rebuildBilling = () => {
+  const old = document.querySelector('section[aria-label="Billing"]');
+  const city = old.querySelector('#city').value;
+  const copy = old.cloneNode(true);
+  old.replaceWith(copy);
+  copy.querySelector('#city').value = city;
+  wireBilling();
+};
 // `grow=M`: a Display region whose buttons change the page's size, so a page
 // can become too large to read whole because of an action, or small again.
 const loadAll = document.getElementById('load-all');
 if (loadAll) {
   loadAll.addEventListener('click', () => {
     ledger('grow', String(GROW));
-    addRows(body.rows.length + 1, GROW);
+    if (rebuilds) { body.replaceChildren(); addRows(1, GROW); rebuildBilling(); }
+    else addRows(body.rows.length + 1, GROW);
   });
   document.getElementById('recent').addEventListener('click', () => {
     ledger('trim', '10');
-    while (body.rows.length > 10) body.lastElementChild.remove();
+    if (rebuilds) { const n = Math.min(10, body.rows.length); body.replaceChildren(); addRows(1, n); rebuildBilling(); }
+    else while (body.rows.length > 10) body.lastElementChild.remove();
   });
 }
 // The small Billing form sits after the whole table: in a document too big to
 // read at once it is the part a cut-off read would miss.
-document.getElementById('save').addEventListener('click', () => {
-  ledger('save', document.getElementById('city').value);
-  document.getElementById('status').textContent = 'Saved';
-});
+function wireBilling() {
+  document.getElementById('save').addEventListener('click', () => {
+    ledger('save', document.getElementById('city').value);
+    document.getElementById('status').textContent = 'Saved';
+  });
+}
+wireBilling();
 "##;
 
 /// `huge?rows=N` (default 1000, max 60000): a table of N orders, each with an
@@ -1424,10 +1444,17 @@ document.getElementById('save').addEventListener('click', () => {
 /// `trim 10`). `twin=1` adds a second region labelled `Billing ` (trailing
 /// space, which Chrome keeps in the raw accessible name), so a `Billing` scope
 /// is ambiguous. Without these the page is unchanged.
+///
+/// For the benchmark's large-page tasks: `rebuild=1` makes `Load all` and
+/// `Show recent` re-render the rows and the Billing form as new elements (refs
+/// read before go stale), and `result=` (as on `spa`) shows each recorded
+/// action in a status line after the heading, such as `Order #4097 deleted`.
 fn huge_page(query: &str, seed: u32) -> Result<String, PageError> {
     let rows = param_u32(query, "rows", 1000, 60_000)?;
     let grow = param_u32(query, "grow", 0, 60_000)?;
     let twin = param_u32(query, "twin", 0, 1)? == 1;
+    let rebuild = param_u32(query, "rebuild", 0, 1)? == 1;
+    let result = ResultMode::from_query(query)?;
     let body = r##"<h1>Orders archive</h1>
 <table aria-label="Orders"><tbody id="rows"></tbody></table>
 <section aria-label="Billing">
@@ -1443,7 +1470,14 @@ fn huge_page(query: &str, seed: u32) -> Result<String, PageError> {
     };
     let twin = if twin { "\n<section aria-label=\"Billing \"><h2>Old billing</h2></section>" } else { "" };
     let body = format!("{body}{controls}{twin}");
-    let script = format!("const ROWS = {rows};\nconst GROW = {grow};\n{HUGE_JS}");
+    let body = match result.status_html() {
+        "" => body,
+        status => body.replacen("</h1>\n", &format!("</h1>\n{status}\n"), 1),
+    };
+    // Each option adds its markup or script line only when set; without them the page
+    // has the same elements and behaviour as before the options existed.
+    let rebuild = if rebuild { "const REBUILD = true;\n" } else { "" };
+    let script = format!("const ROWS = {rows};\nconst GROW = {grow};\n{rebuild}{}", result.script(HUGE_JS));
     Ok(document("huge", "Orders archive", seed, HUGE_CSS, &body, &script))
 }
 
@@ -1722,6 +1756,15 @@ mod tests {
         assert_eq!(page_html("huge", "grow=60001").unwrap_err(), PageError::BadRequest);
         assert!(page_html("huge", "rows=5&twin=1").unwrap().contains("aria-label=\"Billing \""));
         assert_eq!(page_html("huge", "twin=2").unwrap_err(), PageError::BadRequest);
+        // Benchmark options: opt-in, validated, and absent from the plain page.
+        let plain = page_html("huge", "rows=5&grow=9").unwrap();
+        assert!(!plain.contains("const REBUILD") && !plain.contains("id=\"result\"") && !plain.contains("const RESULT "));
+        assert!(page_html("huge", "rows=5&grow=9&rebuild=1").unwrap().contains("const REBUILD = true;"));
+        assert_eq!(page_html("huge", "rebuild=2").unwrap_err(), PageError::BadRequest);
+        let visible = page_html("huge", "rows=5&result=visible").unwrap();
+        assert!(visible.contains("<h1>Orders archive</h1>\n<p role=\"status\" id=\"result\"></p>"), "status line after the heading");
+        assert!(visible.contains("const RESULT = \"visible\";"));
+        assert_eq!(page_html("huge", "result=loud").unwrap_err(), PageError::BadRequest);
     }
 
     #[test]

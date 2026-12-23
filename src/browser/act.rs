@@ -58,6 +58,11 @@ const STILL: f64 = 0.5;
 /// How long a dialog may keep covering a target before the action reports it
 /// (see `ready`).
 const MODAL_PATIENCE: Duration = Duration::from_millis(1000);
+/// How long a page must stay quiet (no DOM activity) while a semantic target
+/// is found only inside frames before that answer is given (S4b): a page's
+/// own element that is still rendering is waited for, a target that lives in
+/// a frame is reported without using up the deadline.
+const FRAME_ONLY_QUIET: Duration = Duration::from_millis(500);
 /// How long a drag waits for the page to start an HTML drag-and-drop.
 const DRAG_START_WAIT: Duration = Duration::from_millis(250);
 /// Samples of an in-place actionability check (`ready_in_place`).
@@ -181,7 +186,16 @@ const GUARD_FN: &str = concat!(
   // `late`: events after the guard expired (`ms`, the action's remaining
   // time), let through unjudged; a guard that could not be read back must not
   // judge later, unguarded input.
-  const st = {seen: 0, hits: 0, pressHits: 0, blocked: 0, changed: 0, passed: 0, late: 0, first: globalThis.__schlubPre === true};
+  // Inside a frame (S4b) the point arrives as a position within the
+  // target's first box (`frac`), because events there carry the frame's own
+  // viewport coordinates: it is placed on the same box as this document
+  // lays it out. `aimed`: a point was known, so moves and boundary events
+  // were judged; without one they pass unjudged and the read says so.
+  if (pt && pt.frac) {
+    const box = Array.from(target.getClientRects()).find((r) => r.width > 0 && r.height > 0);
+    pt = box ? [box.left + pt.frac[0] * box.width, box.top + pt.frac[1] * box.height] : null;
+  }
+  const st = {seen: 0, hits: 0, pressHits: 0, blocked: 0, changed: 0, passed: 0, late: 0, first: globalThis.__schlubPre === true, aimed: !!pt};
   const until = performance.now() + (ms > 0 ? ms : 0);
   const inside = (n) => {
     for (; n; n = n.parentNode || n.host || null) {
@@ -193,9 +207,15 @@ const GUARD_FN: &str = concat!(
   // An event from inside a closed shadow root reaches `window` retargeted to
   // the host of the outermost closed root around the target: that host is
   // the only first path entry it can have.
+  // A root the browser itself attached (the parts of date fields and media
+  // controls) behaves as closed. Pages can attach roots only to custom
+  // elements and a fixed set of tags, so any other host means the browser's;
+  // its `mode` is never read: Chrome 159 stops answering when it is.
+  const PAGE_HOSTS = /^(article|aside|blockquote|body|div|footer|h[1-6]|header|main|nav|p|section|span)$/;
+  const browsers = (r) => !(r.host.localName.includes('-') || PAGE_HOSTS.test(r.host.localName));
   let closedHost = null;
   for (let r = target.getRootNode(); r instanceof ShadowRoot; r = r.host.getRootNode()) {
-    if (r.mode === 'closed') closedHost = r.host;
+    if (browsers(r) || r.mode === 'closed') closedHost = r.host;
   }
   // Moves are judged only when they are ours: at the point Schlub aims for
   // (`pt`, viewport CSS pixels) and before the press landed. Chrome also sends
@@ -276,10 +296,14 @@ pub const GUARD_PRE: &str = r#"(() => {
     'pointerout', 'pointerleave', 'mouseout', 'mouseleave', 'pointerenter', 'mouseenter'];
   const h = (e) => { const g = globalThis.__schlubGuard; if (g && g.handle) g.handle(e); };
   for (const t of types) window.addEventListener(t, h, {capture: true});
+  // Visibility changes seen (tab switches, S4b): registered before any page
+  // script, so it runs in the same dispatch as the page's own listeners.
+  globalThis.__schlubVis = 0;
+  document.addEventListener('visibilitychange', () => { globalThis.__schlubVis += 1; }, {capture: true});
   globalThis.__schlubPre = true;
 })()"#;
 
-const GUARD_READ: &str = "(() => { const g = globalThis.__schlubGuard; if (!g) return null; g.off(); globalThis.__schlubGuard = null; return {seen: g.seen, hits: g.hits, pressHits: g.pressHits, blocked: g.blocked, changed: g.changed, passed: g.passed, late: g.late, first: g.first}; })()";
+const GUARD_READ: &str = "(() => { const g = globalThis.__schlubGuard; if (!g) return null; g.off(); globalThis.__schlubGuard = null; return {seen: g.seen, hits: g.hits, pressHits: g.pressHits, blocked: g.blocked, changed: g.changed, passed: g.passed, late: g.late, first: g.first, aimed: g.aimed}; })()";
 
 /// Pointer input that should land on the target, including the move that
 /// brings the pointer there and the boundary events it causes (a hover on the
@@ -334,6 +358,26 @@ const GUARD_EXPIRY_MARGIN_MS: u64 = 600;
 /// Lifetime of a dispatch guard in milliseconds: the action's remaining time
 /// plus [`GUARD_EXPIRY_MARGIN_MS`]. A guard that could not be read back thus
 /// never judges input sent by a later action (see `GUARD_FN`, `late`).
+/// The point the dispatch guard judges pointer input against. In the top
+/// document, the viewport point the input is sent to. Inside a frame, events
+/// carry the frame's own viewport coordinates, so the point is given as its
+/// position within the target's box (`frac`) and placed by the guard on the
+/// box as the frame lays it out; the mapping into the top viewport is a
+/// translation and a scale (rotated frames are refused), so the fraction is
+/// the same on both sides.
+fn guard_point(r: &Ready) -> Value {
+    if super::frames::slot_of(r.t.backend) == 0 {
+        return json!([r.pt.0, r.pt.1]);
+    }
+    let q = &r.quad;
+    let (x0, x1) = (q[0].min(q[2]).min(q[4]).min(q[6]), q[0].max(q[2]).max(q[4]).max(q[6]));
+    let (y0, y1) = (q[1].min(q[3]).min(q[5]).min(q[7]), q[1].max(q[3]).max(q[5]).max(q[7]));
+    if x1 - x0 <= 0.0 || y1 - y0 <= 0.0 {
+        return Value::Null;
+    }
+    json!({"frac": [(r.pt.0 - x0) / (x1 - x0), (r.pt.1 - y0) / (y1 - y0)]})
+}
+
 fn guard_ms(deadline: Instant) -> u64 {
     u64::try_from(deadline.saturating_duration_since(Instant::now()).as_millis()).unwrap_or(u64::MAX / 2) + GUARD_EXPIRY_MARGIN_MS
 }
@@ -346,6 +390,8 @@ enum GuardRead {
     Gone,
     /// The read failed while the document stayed: the verdict is unknown.
     Failed,
+    /// The tab's session detached (the tab closed) before the guard answered.
+    Closed,
 }
 
 /// What a guard that stopped every event it judged can prove (`guarded`).
@@ -360,11 +406,28 @@ enum Proof {
     PressOnly,
 }
 
+/// Which browser-drawn picker a press on this element would open, if any:
+/// `color` for a colour field, `date` for the calendar button inside a
+/// date or time field's own shadow tree. Clicking the field's text parts
+/// only focuses them (digits can then be typed with `key`).
+const PICKER_FN: &str = r#"function() {
+  const kind = (n) => n instanceof HTMLInputElement ? n.type : '';
+  if (kind(this) === 'color') return 'color';
+  const root = this.getRootNode && this.getRootNode();
+  const host = root && root.host;
+  if (host && ['date', 'datetime-local', 'month', 'week', 'time'].includes(kind(host)) &&
+      this.getAttribute && this.getAttribute('pseudo') === '-webkit-calendar-picker-indicator') return 'date';
+  return null;
+}"#;
+
 const FOCUSED_FN: &str = r#"function() {
   let a = document.activeElement;
   while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement;
   for (let n = a; n; n = n.parentNode || n.host || null) if (n === this) return true;
-  return false;
+  // Inside a shadow tree a page cannot open (a date field's day, month and
+  // year parts), focus is visible only from that tree's own root.
+  const r = this.getRootNode && this.getRootNode();
+  return !!(r && r !== document && r.host && r.activeElement === this);
 }"#;
 
 const SELECT_ALL_FN: &str = r#"function() {
@@ -728,6 +791,12 @@ impl Session {
     /// Perform one action, verify it and shape its answer.
     pub async fn act(&self, args: &ActArgs, mark: &DispatchMark, deadline: Instant) -> Res<ActResult> {
         self.check_alive()?;
+        // Input goes only to the tab in front (checked again before dispatch).
+        self.check_input().map_err(|e| e.phase("validate"))?;
+        // Tabs this input opens are found by creation order and the page's
+        // own count of window requests (`Tabs::opened_since`).
+        let tab_mark = self.tabs.upgrade().map(|t| (t.mark(), self.state.with(|s| s.window_opens)));
+        let choosers_before = self.state.with(|s| s.file_choosers);
         // S4a experiment #9 (`--experiment write-delta`, off by default): an
         // action that can write and names no `return` answers with a delta.
         let with_delta;
@@ -763,6 +832,29 @@ impl Session {
                     let mut rx = self.state.subscribe();
                     rx.borrow_and_update();
                     let _ = tokio::time::timeout(SAMPLE, rx.changed()).await;
+                }
+                // The input was sent and the page opened a dialog before the
+                // browser answered it (a click whose handler calls `alert`):
+                // the page is paused until the dialog is answered, so nothing
+                // more can be sent, read or verified. That is an ordinary
+                // answer, not a failure: the dialog is in `data.dialog`, ready
+                // to be answered in one call.
+                //
+                // With an expectation the action cannot be judged, so the
+                // answer is the dialog itself, as an error (effect
+                // `dispatched`: the input was sent).
+                Err(e) if e.code == ErrorCode::DialogPending && gate.dispatched() => {
+                    if args.expect.is_some() {
+                        let d = self.state.with(|s| s.dialog.clone());
+                        return Err(d.map_or(e, |d| d.pending_error()).phase("verify"));
+                    }
+                    return Ok(self.stopped_by_dialog(tab_mark, deadline).await);
+                }
+                // The tab closed after the input was sent (its page closed
+                // itself in answer, or it crashed): sent, nothing to verify.
+                // An expectation cannot be checked any more, so it fails.
+                Err(e) if e.code == ErrorCode::TabClosed && gate.dispatched() && args.expect.is_none() => {
+                    return Ok(self.stopped_by_close(tab_mark, deadline).await);
                 }
                 Err(mut e) => {
                     e.retry = false;
@@ -881,13 +973,137 @@ impl Session {
         }
         let pre = PageBefore { loader: pre_loader, changes: pre_changes, unsettled_total: fast_total };
         self.after_payload(args, &pre, &mut data, &mut warnings, deadline).await;
-        if self.state.with(|s| s.dialog.is_some()) {
-            data["dialog"] = json!(true);
+        if let Some(d) = self.state.with(|s| s.dialog.as_ref().map(super::dialog::OpenDialog::to_json)) {
+            // The handle and text, so the caller can answer it in one call.
+            data["dialog"] = d;
+        }
+        if let (Some((mark_seq, opens)), Some(tabs)) = (tab_mark, self.tabs.upgrade())
+            && done.dispatched
+        {
+            self.report_new_tabs(&tabs, mark_seq, opens, &mut data, &mut warnings, deadline).await;
+        }
+        if done.dispatched && self.state.with(|s| s.file_choosers) > choosers_before {
+            data["fileChooser"] = json!({"refused": true});
+            warnings.push(Warning::new(
+                "file_chooser_refused",
+                "The page asked to choose a file. Choosing files is not available, so it got none.",
+            ));
         }
         if let Some(n) = self.network_note(gate.marked_at()) {
             evidence["network"] = n;
         }
         Ok(ActResult { dispatched: done.dispatched, verified, evidence, target, data, warnings })
+    }
+
+    /// Browser-drawn pickers (colour, calendar) have no page content to act
+    /// on and no window Schlub can drive: a press that would open one is
+    /// refused before anything is sent.
+    async fn refuse_picker(&self, t: &Target, deadline: Instant) -> Res<()> {
+        let kind = self.call_on(t.backend, PICKER_FN, vec![], deadline).await?;
+        let msg = match kind.as_ref().and_then(Value::as_str) {
+            Some("color") => "This opens the browser's colour picker, which is not available. Nothing was sent.",
+            Some(_) => {
+                "This opens the browser's calendar, which is not available. Nothing was sent. Click the day, month or year part of the field and type the digits with `key` instead."
+            }
+            None => return Ok(()),
+        };
+        Err(BrowserError::new(ErrorCode::Unsupported, msg).phase("actionability"))
+    }
+
+    /// The answer for input that a page dialog interrupted (see `act`):
+    /// sent, not verified, with the dialog and any tabs the input opened.
+    async fn stopped_by_dialog(&self, tab_mark: Option<(u64, u64)>, deadline: Instant) -> ActResult {
+        let mut data = json!({});
+        let url = self.state.with(|s| s.url.clone());
+        data["url"] = json!(redact_url(&url));
+        if let Some(d) = self.state.with(|s| s.dialog.as_ref().map(super::dialog::OpenDialog::to_json)) {
+            data["dialog"] = d;
+        }
+        let mut warnings = vec![Warning::new(
+            "dialog_opened",
+            "The page opened a dialog while handling this input, so its result could not be checked. Answer the dialog with `dialog`, then observe.",
+        )];
+        if let (Some((mark_seq, opens)), Some(tabs)) = (tab_mark, self.tabs.upgrade()) {
+            self.report_new_tabs(&tabs, mark_seq, opens, &mut data, &mut warnings, deadline).await;
+        }
+        ActResult {
+            dispatched: true,
+            verified: false,
+            evidence: json!({"kind": "dispatch", "interrupted": "dialog"}),
+            target: None,
+            data,
+            warnings,
+        }
+    }
+
+    /// The answer for input after which the tab closed (see `act`).
+    async fn stopped_by_close(&self, tab_mark: Option<(u64, u64)>, deadline: Instant) -> ActResult {
+        let why = self.state.with(|s| s.lost_reason.unwrap_or("closed"));
+        let mut data = json!({"tabClosed": true, "reason": why});
+        let mut warnings = vec![Warning::new(
+            "tab_closed",
+            format!("Tab {} {why} after the input was sent, so its result could not be checked.", self.handle),
+        )];
+        if let Some(tabs) = self.tabs.upgrade() {
+            if let Some((mark_seq, opens)) = tab_mark {
+                self.report_new_tabs(&tabs, mark_seq, opens, &mut data, &mut warnings, deadline).await;
+            }
+            // The tab in front may have changed (this one was in front).
+            tabs.settle_foreground(deadline).await;
+            tabs.foreground_json(&mut data);
+        }
+        ActResult {
+            dispatched: true,
+            verified: false,
+            evidence: json!({"kind": "dispatch", "interrupted": "tab_closed"}),
+            target: None,
+            data,
+            warnings,
+        }
+    }
+
+    /// Correlate the tabs and windows this input opened before answering
+    /// (S4b): each is attached, placed and listed under `data.newTabs`, with
+    /// the tab now in front under `data.foreground` when it moved. Work never
+    /// moves to a new tab by itself; the caller names it in later requests.
+    async fn report_new_tabs(
+        &self,
+        tabs: &super::tabs::Tabs,
+        mark_seq: u64,
+        opens_before: u64,
+        data: &mut Value,
+        warnings: &mut Vec<Warning>,
+        deadline: Instant,
+    ) {
+        let requested = self.state.with(|s| s.window_opens).saturating_sub(opens_before);
+        let opened = tabs.opened_since(&self.handle, mark_seq, requested, deadline).await;
+        if opened.tabs.is_empty() && opened.refused == 0 && requested == 0 {
+            return;
+        }
+        if !opened.tabs.is_empty() {
+            data["newTabs"] = json!(opened.tabs);
+        }
+        match tabs.foreground() {
+            super::tabs::Foreground::Stable(h) if h != self.handle => data["foreground"] = json!(h),
+            super::tabs::Foreground::Stable(_) => {}
+            _ => data["foreground"] = Value::Null,
+        }
+        if opened.refused > 0 {
+            data["refusedTabs"] = json!(opened.refused);
+            warnings.push(Warning::new(
+                "tab_limit",
+                format!(
+                    "The page tried to open a tab, but this session already has {} open tabs, so it was closed at once. Close a tab with `tab close` first if it is needed.",
+                    super::tabs::MAX_TABS
+                ),
+            ));
+        }
+        if !opened.complete || (opened.tabs.len() as u64) + opened.refused < requested {
+            warnings.push(Warning::new(
+                "new_tab_unconfirmed",
+                "The page asked to open a tab or window that was not ready before this answer. Check `tab list` before relying on it.",
+            ));
+        }
     }
 
     /// The requested follow-up: a short summary (default), a delta against the
@@ -916,7 +1132,7 @@ impl Session {
                 if self.state.with(|s| s.dialog.is_some()) {
                     warnings.push(Warning::new(
                         "view_unavailable",
-                        "A page dialog is open, so the page cannot be read until it is answered. Dialog handling is not available yet.",
+                        "A page dialog is open, so the page cannot be read until it is answered. Answer it with `dialog`, then observe again.",
                     ));
                     return;
                 }
@@ -980,6 +1196,7 @@ impl Session {
             }
             Action::Hover => {
                 let r = self.ready(args.target(), Need::Hover, deadline).await?;
+                self.pointer_barrier(deadline).await;
                 mark.sample(self, deadline).await?;
                 self.revalidate(&r.t, deadline).await?;
                 mark.mark();
@@ -997,7 +1214,7 @@ impl Session {
                 mark.sample(self, deadline).await?;
                 self.revalidate(&r.t, deadline).await?;
                 mark.mark();
-                self.page("DOM.focus", json!({"backendNodeId": r.t.backend}), deadline).await.map_err(|e| dispatch_err(e.into()))?;
+                self.node_call("DOM.focus", json!({}), r.t.backend, deadline).await.map_err(|e| dispatch_err(e.into()))?;
                 let focused = self.call_on(r.t.backend, FOCUSED_FN, vec![], deadline).await? == Some(Value::Bool(true));
                 Ok(Done {
                     target: Some(r.t),
@@ -1036,6 +1253,11 @@ impl Session {
         // cover by the same dialog, report it instead of using up the deadline.
         // Transient covers (spinners, toasts, animations) are still waited out.
         let mut modal_since: Option<(Value, Instant)> = None;
+        // A target found only inside frames, and the page's activity count
+        // when that was first seen: once the page has stayed quiet for
+        // FRAME_ONLY_QUIET the answer (with the frames' matches) is given
+        // instead of waiting out the deadline.
+        let mut frames_only: Option<(Instant, Option<u64>)> = None;
         loop {
             self.check_alive().map_err(|e| e.phase("actionability"))?;
             match self.ready_once(sel, need, false, &mut centered, deadline).await {
@@ -1051,6 +1273,19 @@ impl Session {
                             _ => modal_since = Some((by["ref"].clone(), Instant::now())),
                         },
                         _ => modal_since = None,
+                    }
+                    if matches!(&p, Pending::Missing(e) if !e.candidates.is_empty()) {
+                        let now = self.activity_total(deadline).await.ok().flatten();
+                        match frames_only {
+                            Some((since, seen)) if seen == now => {
+                                if since.elapsed() >= FRAME_ONLY_QUIET {
+                                    return Err(not_ready(p));
+                                }
+                            }
+                            _ => frames_only = Some((Instant::now(), now)),
+                        }
+                    } else {
+                        frames_only = None;
                     }
                     pending = p;
                 }
@@ -1079,16 +1314,32 @@ impl Session {
         centered: &mut bool,
         deadline: Instant,
     ) -> Res<Result<Ready, Pending>> {
-        let t0 = self.activity_total(deadline).await?;
+        let t0_top = self.activity_total(deadline).await?;
         // `index_for`: the whole page, or on a page too large to read whole the
         // part the target is confined to (S4a scale).
         let (idx, loader) = self.index_for(sel, deadline).await?;
         let t = match self.resolve_in(&idx, &loader, sel, deadline).await {
             Ok(t) => t,
-            // A semantic target may not have appeared yet; keep waiting for it.
-            Err(e) if e.code == ErrorCode::NotFound && !sel.is_ref() => return Ok(Err(Pending::Missing(e.phase("resolve")))),
+            // A semantic target may not have appeared yet; keep waiting for it,
+            // also when matches exist inside frames (`locate::not_found` names
+            // them): the page's own may still be rendering. `ready` stops
+            // waiting once the page has been quiet for FRAME_ONLY_QUIET.
+            Err(e) if e.code == ErrorCode::NotFound && !sel.is_ref() => {
+                return Ok(Err(Pending::Missing(e.phase("resolve"))));
+            }
             Err(e) => return Err(e.phase("resolve")),
         };
+        // The bracket below compares the top document's activity counter. A
+        // frame's document has its own, which could not be read before the
+        // target was known: a target in a frame is always confirmed again
+        // (one more page read) instead of trusting an unread counter (S4b).
+        let t0 = if super::frames::slot_of(t.backend) == 0 { t0_top } else { None };
+        // A press that would open a browser-drawn picker is refused before
+        // any waiting: the calendar button lives in its field's own shadow
+        // tree, where the hit test would report it covered until the deadline.
+        if matches!(need, Need::Pointer) {
+            self.refuse_picker(&t, deadline).await?;
+        }
         // An option of a closed drop-down list has no box to click and never
         // will by waiting (S3 baseline T4: ten seconds each, twice). Say how to
         // choose it instead (S4a #8). Views list such choices on the list.
@@ -1186,7 +1437,7 @@ impl Session {
         deadline: Instant,
     ) -> Res<Result<((f64, f64), [f64; 8], (f64, f64)), Pending>> {
         if scroll {
-            let _ = self.page("DOM.scrollIntoViewIfNeeded", json!({"backendNodeId": backend}), deadline).await;
+            let _ = self.node_call("DOM.scrollIntoViewIfNeeded", json!({}), backend, deadline).await;
         }
         let Some(first) = self.quads(backend, deadline).await?.into_iter().find(|q| quad_area(q) > 0.0) else {
             return Ok(Err(Pending::Invisible));
@@ -1199,10 +1450,15 @@ impl Session {
             return Ok(Err(Pending::Moving));
         }
         let (vw, vh, scroll) = self.viewport(deadline).await?;
+        // The visible area: the viewport, and inside a frame also the frame's
+        // own box (a frame clips its document).
+        let [cl, ct, cr, cb] = self.frame_clip(backend, deadline).await?.unwrap_or([0.0, 0.0, vw, vh]);
         let xs = [second[0], second[2], second[4], second[6]];
         let ys = [second[1], second[3], second[5], second[7]];
-        let (x0, x1) = (xs.iter().copied().fold(f64::MAX, f64::min).max(0.0), xs.iter().copied().fold(f64::MIN, f64::max).min(vw));
-        let (y0, y1) = (ys.iter().copied().fold(f64::MAX, f64::min).max(0.0), ys.iter().copied().fold(f64::MIN, f64::max).min(vh));
+        let (x0, x1) =
+            (xs.iter().copied().fold(f64::MAX, f64::min).max(0.0).max(cl), xs.iter().copied().fold(f64::MIN, f64::max).min(vw).min(cr));
+        let (y0, y1) =
+            (ys.iter().copied().fold(f64::MAX, f64::min).max(0.0).max(ct), ys.iter().copied().fold(f64::MIN, f64::max).min(vh).min(cb));
         if x1 - x0 < 1.0 || y1 - y0 < 1.0 {
             return Ok(Err(Pending::Invisible));
         }
@@ -1222,6 +1478,29 @@ impl Session {
         ))
     }
 
+    /// Let the browser catch up with the page's layout before pointer input,
+    /// when the tab has out-of-process frames (S4b).
+    ///
+    /// With such frames, Chrome decides in the browser process which document
+    /// a pointer event goes to, from hit-test data each rendered frame brings.
+    /// Right after a document with out-of-process frames loads, that data can
+    /// lag behind the page: measured on the frames fixture under four
+    /// parallel browsers, 39 of 192 clicks lost their press (the move and the
+    /// release arrived, the press reached no document) or all their input,
+    /// although every frame session was ready. Waiting two rendering frames
+    /// (the second ends after a frame drawn with current layout) brought that
+    /// to 0 of 384, at about 13 ms (p50); one frame left 3 of 192. A loss is
+    /// still caught by the guard and answered as `outcome_unknown`, so this
+    /// improves reliability, not honesty. Pages without such frames send all
+    /// input to one document and lose none (0 of 48), so they skip the wait.
+    async fn pointer_barrier(&self, deadline: Instant) {
+        if self.state.with(|s| s.frames.children.is_empty() && s.frames.refused == 0) {
+            return;
+        }
+        self.animation_frame(deadline).await;
+        self.animation_frame(deadline).await;
+    }
+
     /// Wait for one rendering frame; bounded, because throttled pages may not paint.
     async fn animation_frame(&self, deadline: Instant) {
         let Ok(ctx) = self.world(deadline).await else { return };
@@ -1238,6 +1517,13 @@ impl Session {
     /// Hit test at `pt`. `None` when the target (or its descendant or label)
     /// receives the pointer; `Some(Null)` when no element is there; otherwise
     /// a description of what covers it.
+    ///
+    /// A target in an out-of-process frame is tested level by level (S4b):
+    /// in each document above it the point must land on the `<iframe>` that
+    /// leads to it, so something in the embedding page covering the frame
+    /// (ancestor occlusion) is caught like a cover over the element; the
+    /// point is then mapped into the frame and tested there. Same-process
+    /// frames are searched through by the browser in one test.
     async fn hit_test(
         &self,
         backend: i64,
@@ -1247,31 +1533,42 @@ impl Session {
         loader: &str,
         deadline: Instant,
     ) -> Res<Option<Value>> {
-        // `DOM.getNodeForLocation` takes document coordinates (probed on Chrome
-        // 159: viewport coordinates on a scrolled page miss), while quads and
-        // input events use viewport coordinates.
-        let (x, y) = ((pt.0 + scroll.0).round() as i64, (pt.1 + scroll.1).round() as i64);
-        let hit = match self
-            .page(
-                "DOM.getNodeForLocation",
-                // Elements with `pointer-events: none` do not receive input, so they
-                // do not count as covering the target.
-                json!({"x": x, "y": y, "includeUserAgentShadowDOM": false, "ignorePointerEventsNone": true}),
-                deadline,
-            )
-            .await
-        {
-            Ok(v) => v,
-            Err(CdpError::Protocol { .. }) => return Ok(Some(Value::Null)),
-            Err(e) => return Err(e.into()),
-        };
-        let Some(hit_backend) = hit["backendNodeId"].as_i64() else { return Ok(Some(Value::Null)) };
-        if hit_backend == backend {
+        let Some(route) = self.route(backend) else { return Ok(Some(Value::Null)) };
+        let Some(chain) = self.session_chain(&route.sid) else { return Ok(Some(Value::Null)) };
+        let (mut sid, mut vp, mut scroll) = (self.sid.clone(), pt, scroll);
+        for c in &chain {
+            let Some((raw, frame)) = self.hit_at(&sid, vp, scroll, deadline).await? else { return Ok(Some(Value::Null)) };
+            let owner = self.page_in(&c.parent_sid, "DOM.getFrameOwner", json!({"frameId": c.frame_id}), deadline).await;
+            let owner = match owner {
+                Ok(o) => o["backendNodeId"].as_i64(),
+                Err(CdpError::Protocol { .. }) => None,
+                Err(e) => return Err(e.into()),
+            };
+            if owner != Some(raw) {
+                return Ok(Some(self.describe_occluder(idx, loader, self.key_at(&sid, &frame, raw))));
+            }
+            let ((ox, oy), k) = self.frame_step(c, deadline).await?;
+            vp = ((vp.0 - ox) / k, (vp.1 - oy) / k);
+            scroll = self.scroll_of(&c.sid, deadline).await?;
+            sid = c.sid.clone();
+        }
+        let Some((hit_raw, hit_frame)) = self.hit_at(&sid, vp, scroll, deadline).await? else { return Ok(Some(Value::Null)) };
+        if hit_raw == route.raw {
             return Ok(None);
         }
-        let ctx = self.world(deadline).await?;
+        // Something of another document at the point (the embedding page over
+        // a same-process frame, or a frame over the element): it covers it.
+        if self.frame_of_slot(route.slot).as_deref() != Some(hit_frame.as_str()) {
+            return Ok(Some(self.describe_occluder(idx, loader, self.key_at(&sid, &hit_frame, hit_raw))));
+        }
+        let ctx = self.world_in(route.slot, deadline).await?;
         let obj = match self
-            .page("DOM.resolveNode", json!({"backendNodeId": hit_backend, "executionContextId": ctx, "objectGroup": "schlub"}), deadline)
+            .page_in(
+                &sid,
+                "DOM.resolveNode",
+                json!({"backendNodeId": hit_raw, "executionContextId": ctx, "objectGroup": "schlub"}),
+                deadline,
+            )
             .await
         {
             Ok(v) => v,
@@ -1282,13 +1579,13 @@ impl Session {
         if self.call_on(backend, CONTAINS_FN, vec![json!({"objectId": hit_obj})], deadline).await? == Some(Value::Bool(true)) {
             return Ok(None);
         }
-        Ok(Some(self.describe_occluder(idx, loader, hit_backend)))
+        Ok(Some(self.describe_occluder(idx, loader, self.key_at(&sid, &hit_frame, hit_raw))))
     }
 
     /// The nearest meaningful element around a covering node, with a ref when it
     /// has one, so the agent can dismiss it.
-    fn describe_occluder(&self, idx: &PageIndex, loader: &str, hit: i64) -> Value {
-        let Some(mut i) = idx.by_backend(hit) else { return json!({"source": "untrusted_page"}) };
+    fn describe_occluder(&self, idx: &PageIndex, loader: &str, hit: Option<i64>) -> Value {
+        let Some(mut i) = hit.and_then(|h| idx.by_backend(h)) else { return json!({"source": "untrusted_page"}) };
         loop {
             let n = &idx.nodes[i];
             let meaningful = !n.ignored
@@ -1318,12 +1615,29 @@ impl Session {
     /// still on a permitted origin, nothing blocking.
     async fn revalidate(&self, target: &Target, deadline: Instant) -> Res<()> {
         self.check_alive().map_err(|e| e.phase("dispatch"))?;
+        // Still the tab in front, with no switch under way (D14, S4b).
+        self.check_input().map_err(|e| e.phase("dispatch"))?;
         if self.current_loader().as_deref() != Some(target.loader.as_str()) || !self.in_top_document(target.backend, deadline).await? {
             return Err(BrowserError::new(ErrorCode::StaleRef, "The page changed just before the action. Observe again.").phase("dispatch"));
         }
         let url = self.state.with(|s| s.url.clone());
         if !self.policy.allows(&url) {
             return Err(BrowserError::new(ErrorCode::Denied, "The page is no longer on an allowed site.").phase("dispatch"));
+        }
+        // A target inside a frame: the frame's document must be on an allowed
+        // site too. A frame on another site can only have loaded through the
+        // browser-wide request policy; a document without a network address
+        // (`about:srcdoc`, `about:blank`) belongs to the page that wrote it;
+        // anything else (`data:`, `blob:`) is refused.
+        let slot = super::frames::slot_of(target.backend);
+        if slot != 0 {
+            let frame_url = self.state.with(|s| s.frames.doc(slot).map(|d| d.url.clone())).unwrap_or_default();
+            let local = frame_url == "about:srcdoc" || frame_url == "about:blank";
+            if !local && !self.policy.allows(&frame_url) {
+                return Err(
+                    BrowserError::new(ErrorCode::Denied, "The frame holding the target is not on an allowed site.").phase("dispatch")
+                );
+            }
         }
         Ok(())
     }
@@ -1345,6 +1659,7 @@ impl Session {
         F: FnOnce(&'a Session) -> Fut,
         Fut: std::future::Future<Output = Res<()>>,
     {
+        self.pointer_barrier(deadline).await;
         // The sample comes first and the target is revalidated after it, so the
         // identity checks still run immediately before the input.
         mark.sample(self, deadline).await?;
@@ -1357,7 +1672,7 @@ impl Session {
                 vec![
                     json!({"value": types}),
                     json!({"value": expect}),
-                    json!({"value": [r.pt.0, r.pt.1]}),
+                    json!({"value": guard_point(r)}),
                     json!({"value": guard_ms(deadline)}),
                 ],
                 deadline,
@@ -1378,6 +1693,15 @@ impl Session {
         }
         mark.mark();
         let sent = send(self).await;
+        // The tab closed in answer to the input (a "Close" button): there is
+        // no guard left to read. `act` answers that as sent, not verified.
+        let closed = |me: &Self| {
+            let why = me.state.with(|s| s.lost_reason.unwrap_or("closed"));
+            BrowserError::tab_closed(format!("Tab {} {why} after the input was sent.", me.handle)).phase("dispatch")
+        };
+        if self.state.with(|s| s.lost) || matches!(&sent, Err(e) if e.code == ErrorCode::TabClosed) {
+            return Err(closed(self));
+        }
         let guard = self.read_guard(&r.t, deadline).await;
         sent?;
         let g = match guard {
@@ -1385,6 +1709,7 @@ impl Session {
             // The document was replaced (a link or form navigated): the guard
             // went with it, and nothing after the navigation was judged.
             GuardRead::Gone => return Ok(false),
+            GuardRead::Closed => return Err(closed(self)),
             GuardRead::Failed => {
                 return Err(BrowserError::new(
                     ErrorCode::OutcomeUnknown,
@@ -1405,6 +1730,7 @@ impl Session {
             // the first attempt.
             if proof == Proof::Complete
                 && g["first"] == true
+                && g["aimed"] == true
                 && n("seen") > 0
                 && n("hits") == 0
                 && n("passed") == 0
@@ -1430,28 +1756,52 @@ impl Session {
         Ok(n("pressHits") > 0 && n("late") == 0)
     }
 
-    /// Read and remove the dispatch guard armed for `t`.
+    /// The document holding node key `backend`: the session it is reached on
+    /// and Schlub's isolated world there, if one was made. A target in a
+    /// frame has its guard in the frame's own document (S4b), not the top one.
+    fn guard_world(&self, backend: i64) -> Option<(String, i64)> {
+        let route = self.route(backend)?;
+        let ctx = if route.slot == 0 {
+            self.state.with(|s| s.world.as_ref().map(|(_, c)| *c))
+        } else {
+            self.state.with(|s| s.frames.doc(route.slot).and_then(|d| d.world))
+        }?;
+        Some((route.sid, ctx))
+    }
+
+    /// Read and remove the dispatch guard armed for `t`, in the document
+    /// that holds it.
     async fn read_guard(&self, t: &Target, deadline: Instant) -> GuardRead {
-        let Some(ctx) = self.state.with(|s| s.world.as_ref().map(|(_, c)| *c)) else {
+        let Some((sid, ctx)) = self.guard_world(t.backend) else {
             return GuardRead::Gone;
         };
         let d = (Instant::now() + Duration::from_millis(500)).min(deadline.max(Instant::now() + Duration::from_millis(100)));
-        match self.page("Runtime.evaluate", json!({"expression": GUARD_READ, "contextId": ctx, "returnByValue": true}), d).await {
+        match self
+            .page_in_raw(&sid, "Runtime.evaluate", json!({"expression": GUARD_READ, "contextId": ctx, "returnByValue": true}), d)
+            .await
+        {
             Ok(r) => {
                 let v = r["result"]["value"].clone();
                 if v.is_null() { GuardRead::Gone } else { GuardRead::Read(v) }
             }
+            // The browser fails calls on a session that detaches before the
+            // registry has recorded the loss: for the tab's own session that
+            // is the tab closing. A frame's session detaching is its document
+            // going away (the frame navigated or was removed): like any
+            // replaced document, the guard went with it.
+            Err(CdpError::Detached) if sid == self.sid => GuardRead::Closed,
+            Err(CdpError::Detached) => GuardRead::Gone,
             // A context that went away with its document is expected after a
             // navigating click; anything else leaves the guard's verdict, and
             // so the input's destination, unknown.
             Err(_)
                 if self.current_loader().as_deref() != Some(t.loader.as_str())
-                    || self.state.with(|s| s.world.as_ref().map(|(_, c)| *c)) != Some(ctx) =>
+                    || self.guard_world(t.backend) != Some((sid.clone(), ctx)) =>
             {
                 GuardRead::Gone
             }
             Err(_) => {
-                self.state.quietly(|s| s.guard_unread = Some(t.loader.clone()));
+                self.state.quietly(|s| s.guard_unread = Some((t.loader.clone(), t.backend)));
                 GuardRead::Failed
             }
         }
@@ -1462,13 +1812,17 @@ impl Session {
     /// Nothing has been sent yet, so a page that does not answer is reported
     /// without an effect.
     async fn disarm_unread_guard(&self, deadline: Instant) -> Res<()> {
-        let Some(loader) = self.state.with(|s| s.guard_unread.clone()) else { return Ok(()) };
-        let ctx = self.state.with(|s| s.world.as_ref().filter(|(l, _)| *l == loader).map(|(_, c)| *c));
+        let Some((loader, backend)) = self.state.with(|s| s.guard_unread.clone()) else { return Ok(()) };
+        // Gone with its document (top or frame): nothing left to remove.
         if self.current_loader().as_deref() == Some(loader.as_str())
-            && let Some(ctx) = ctx
+            && let Some((sid, ctx)) = self.guard_world(backend)
         {
             let d = (Instant::now() + Duration::from_millis(500)).min(deadline);
-            if self.page("Runtime.evaluate", json!({"expression": GUARD_READ, "contextId": ctx, "returnByValue": true}), d).await.is_err() {
+            if self
+                .page_in(&sid, "Runtime.evaluate", json!({"expression": GUARD_READ, "contextId": ctx, "returnByValue": true}), d)
+                .await
+                .is_err()
+            {
                 return Err(BrowserError::new(
                     ErrorCode::NotActionable,
                     "The page is not responding, so no input was sent. Wait or reload the page.",
@@ -1607,7 +1961,7 @@ impl Session {
 
     /// Focus the target and confirm it (or something inside it) has focus.
     async fn focus_target(&self, t: &Target, deadline: Instant) -> Res<()> {
-        self.page("DOM.focus", json!({"backendNodeId": t.backend}), deadline).await.map_err(|e| dispatch_err(e.into()))?;
+        self.node_call("DOM.focus", json!({}), t.backend, deadline).await.map_err(|e| dispatch_err(e.into()))?;
         if self.call_on(t.backend, FOCUSED_FN, vec![], deadline).await? != Some(Value::Bool(true)) {
             return Err(BrowserError::new(
                 ErrorCode::OutcomeUnknown,
@@ -1654,6 +2008,7 @@ impl Session {
             .phase("dispatch")),
             GuardRead::Read(_) => Ok(true),
             GuardRead::Gone => Ok(false),
+            GuardRead::Closed => Err(BrowserError::tab_closed(format!("Tab {} closed after the input was sent.", self.handle)).phase("dispatch")),
         }
     }
 
@@ -1793,6 +2148,10 @@ impl Session {
         let target = match sel {
             Some(sel) => {
                 let r = self.ready(sel, Need::Visible, deadline).await?;
+                // Enter and Space open a colour field's picker as a press does.
+                if matches!(c.key.key.as_str(), "Enter" | " ") {
+                    self.refuse_picker(&r.t, deadline).await?;
+                }
                 mark.sample(self, deadline).await?;
                 self.revalidate(&r.t, deadline).await?;
                 mark.mark();
@@ -1802,6 +2161,7 @@ impl Session {
             }
             None => {
                 self.check_alive().map_err(|e| e.phase("dispatch"))?;
+                self.check_input().map_err(|e| e.phase("dispatch"))?;
                 mark.cross(self, deadline).await?;
                 None
             }
@@ -1906,7 +2266,7 @@ impl Session {
             mark.sample(self, deadline).await?;
             self.revalidate(&r.t, deadline).await?;
             mark.mark();
-            let _ = self.page("DOM.focus", json!({"backendNodeId": r.t.backend}), deadline).await;
+            let _ = self.node_call("DOM.focus", json!({}), r.t.backend, deadline).await;
             // The options may have changed since the plan (while waiting for
             // actionability, or in a focus handler): the values are resolved
             // again at the moment of applying, never by the planned positions.
@@ -1968,6 +2328,8 @@ impl Session {
         let option = Selector {
             kind: crate::protocol::request::SelectorKind::Role { role: "option".into(), name: Some(values[0].clone()), has_text: None },
             within: t.r#ref.clone().map(|r| Box::new(Selector::new(crate::protocol::request::SelectorKind::Ref(r)))),
+            // In the list's own document (its ref carries it).
+            frame: None,
         };
         let r = self.ready(&option, Need::Pointer, deadline).await?;
         let delivered = self
@@ -2167,7 +2529,7 @@ impl Session {
         // wait is short and bounded; then it is a plain pointer drag.
         if result.is_ok() {
             let d = (Instant::now() + DRAG_START_WAIT).min(deadline);
-            let _ = super::session::wait_state(&self.state, d, |s| s.drag.is_some()).await;
+            let _ = self.wait_page(d, |s| s.drag.is_some()).await;
         }
         let intercepted = self.state.with(|s| s.drag.clone());
         let mut mode = "pointer";

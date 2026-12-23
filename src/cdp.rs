@@ -73,6 +73,16 @@ pub enum CdpError {
     /// Carries our own method name, never engine text, so it is safe to report:
     /// it means the engine lacks a capability Schlub needs.
     Unsupported(String),
+    /// The target session the call was sent on detached (its tab closed,
+    /// crashed or was replaced) before a reply arrived. Like `Closed`, the
+    /// command may or may not have run; the rest of the connection is fine.
+    Detached,
+    /// The page opened a JavaScript dialog while the call waited, which
+    /// pauses its scripts, so the reply may only come once the dialog is
+    /// answered. Raised by `Session::page`, never by the connection itself.
+    /// The command was sent and may have run (input often has: its handler
+    /// opened the dialog).
+    DialogOpened,
 }
 
 /// JSON-RPC "method not found", which Chromium uses for unknown protocol methods.
@@ -88,10 +98,15 @@ pub struct Event {
 
 type Reply = Result<Value, CdpError>;
 
+/// A call awaiting its reply: the session it was sent on (failed when that
+/// session detaches) and where the reply goes.
+type PendingCall = (Option<String>, oneshot::Sender<Reply>);
+
 #[derive(Debug)]
 struct Shared {
     next_id: AtomicU64,
-    pending: Mutex<HashMap<u64, oneshot::Sender<Reply>>>,
+    /// Outstanding calls by ID, with the target session each was sent on.
+    pending: Mutex<HashMap<u64, PendingCall>>,
     closed: watch::Sender<Option<CloseReason>>,
 }
 
@@ -108,7 +123,7 @@ impl Shared {
         });
         if first {
             let drained: Vec<_> = self.pending.lock().expect("pending poisoned").drain().collect();
-            for (_, tx) in drained {
+            for (_, (_, tx)) in drained {
                 let _ = tx.send(Err(CdpError::Closed(reason)));
             }
         }
@@ -210,6 +225,18 @@ impl Connection {
     /// was not executed; callers that dispatch side effects must record the dispatch
     /// boundary before calling.
     pub async fn call(&self, method: &str, params: Value, session: Option<&str>, deadline: Instant) -> Result<Value, CdpError> {
+        self.enqueue(method, params, session, deadline).await?.reply(deadline).await
+    }
+
+    /// Send a command now and wait for its reply later ([`Queued::reply`]).
+    ///
+    /// Commands on one session are handled by the browser in the order they
+    /// are sent, and awaiting `enqueue` calls one after another sends them in
+    /// that order. That is what lets a paused new tab be set up: some of its
+    /// commands (`Page.enable` on a tab opened without an opener) are only
+    /// answered once it runs, yet everything queued before
+    /// `Runtime.runIfWaitingForDebugger` is applied before its first script.
+    pub async fn enqueue(&self, method: &str, params: Value, session: Option<&str>, deadline: Instant) -> Result<Queued, CdpError> {
         if let Some(r) = self.close_reason() {
             return Err(CdpError::Closed(r));
         }
@@ -220,34 +247,20 @@ impl Connection {
             if pending.len() >= CDP_MAX_PENDING {
                 return Err(CdpError::Busy);
             }
-            pending.insert(id, tx);
+            pending.insert(id, (session.map(str::to_string), tx));
         }
+        // From here on the entry is removed when `Queued` is dropped unanswered.
+        let q = Queued { conn: self.clone(), id, rx: Some(rx), method: method.to_string() };
         // Re-check after registering: a close between the first check and insert
         // would otherwise leave this entry unfailed until the deadline.
         if let Some(r) = self.close_reason() {
-            self.forget(id);
             return Err(CdpError::Closed(r));
         }
         let frame = Self::frame(id, method, params, session);
         match tokio::time::timeout_at(deadline, self.out.send(frame)).await {
-            Ok(Ok(())) => {}
-            Ok(Err(_)) => {
-                self.forget(id);
-                return Err(CdpError::Closed(self.close_reason().unwrap_or(CloseReason::WriteFailed)));
-            }
-            Err(_) => {
-                self.forget(id);
-                return Err(CdpError::Timeout);
-            }
-        }
-        match tokio::time::timeout_at(deadline, rx).await {
-            Ok(Ok(Err(CdpError::Protocol { code: METHOD_NOT_FOUND, .. }))) => Err(CdpError::Unsupported(method.to_string())),
-            Ok(Ok(reply)) => reply,
-            Ok(Err(_)) => Err(CdpError::Closed(self.close_reason().unwrap_or(CloseReason::Shutdown))),
-            Err(_) => {
-                self.forget(id);
-                Err(CdpError::Timeout)
-            }
+            Ok(Ok(())) => Ok(q),
+            Ok(Err(_)) => Err(CdpError::Closed(self.close_reason().unwrap_or(CloseReason::WriteFailed))),
+            Err(_) => Err(CdpError::Timeout),
         }
     }
 
@@ -266,6 +279,37 @@ impl Connection {
 
     fn forget(&self, id: u64) {
         self.shared.pending.lock().expect("pending poisoned").remove(&id);
+    }
+}
+
+/// A command that has been sent and whose reply is awaited separately
+/// (see [`Connection::enqueue`]). Dropping it unanswered forgets the reply.
+#[derive(Debug)]
+pub struct Queued {
+    conn: Connection,
+    id: u64,
+    rx: Option<oneshot::Receiver<Reply>>,
+    method: String,
+}
+
+impl Queued {
+    /// Wait for the reply until `deadline`.
+    pub async fn reply(mut self, deadline: Instant) -> Result<Value, CdpError> {
+        let rx = self.rx.take().expect("a reply is awaited once");
+        match tokio::time::timeout_at(deadline, rx).await {
+            Ok(Ok(Err(CdpError::Protocol { code: METHOD_NOT_FOUND, .. }))) => Err(CdpError::Unsupported(self.method.clone())),
+            Ok(Ok(reply)) => reply,
+            Ok(Err(_)) => Err(CdpError::Closed(self.conn.close_reason().unwrap_or(CloseReason::Shutdown))),
+            Err(_) => Err(CdpError::Timeout),
+        }
+    }
+}
+
+impl Drop for Queued {
+    fn drop(&mut self) {
+        // Answered entries were already removed by the reader; this only
+        // matters for a reply never awaited or timed out.
+        self.conn.forget(self.id);
     }
 }
 
@@ -364,7 +408,7 @@ fn refuse_oversized(frame: &[u8], shared: &Shared) -> bool {
         shared.close(CloseReason::MessageTooLarge);
         return false;
     };
-    if let Some(tx) = shared.pending.lock().expect("pending poisoned").remove(&id) {
+    if let Some((_, tx)) = shared.pending.lock().expect("pending poisoned").remove(&id) {
         let _ = tx.send(Err(CdpError::TooLarge));
     }
     true
@@ -389,7 +433,7 @@ fn dispatch(frame: &[u8], shared: &Shared, events: &mpsc::Sender<Event>) -> Resu
     let msg: Incoming = serde_json::from_slice(frame).map_err(|_| CloseReason::Malformed)?;
     if let Some(id) = msg.id {
         let tx = shared.pending.lock().expect("pending poisoned").remove(&id);
-        if let Some(tx) = tx {
+        if let Some((_, tx)) = tx {
             let reply = match msg.error {
                 Some(e) => Err(CdpError::Protocol { code: e.code, message: e.message }),
                 None => Ok(msg.result.unwrap_or(Value::Null)),
@@ -404,6 +448,20 @@ fn dispatch(frame: &[u8], shared: &Shared, events: &mpsc::Sender<Event>) -> Resu
         return Err(CloseReason::Malformed);
     };
     let ev = Event { method, session_id: msg.session_id, params: msg.params.unwrap_or(Value::Null) };
+    // A target session that detaches never answers the calls still waiting on
+    // it (seen with a click on a page that closes itself: no reply to the mouse
+    // release, S4b tabs probe). Fail them now rather than at their deadlines.
+    if ev.method == "Target.detachedFromTarget"
+        && let Some(sid) = ev.params["sessionId"].as_str()
+    {
+        let mut pending = shared.pending.lock().expect("pending poisoned");
+        let gone: Vec<u64> = pending.iter().filter(|(_, (s, _))| s.as_deref() == Some(sid)).map(|(id, _)| *id).collect();
+        for id in gone {
+            if let Some((_, tx)) = pending.remove(&id) {
+                let _ = tx.send(Err(CdpError::Detached));
+            }
+        }
+    }
     match events.try_send(ev) {
         Ok(()) => Ok(()),
         Err(mpsc::error::TrySendError::Full(_)) => Err(CloseReason::EventOverflow),

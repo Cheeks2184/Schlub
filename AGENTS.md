@@ -1,6 +1,6 @@
 # Working on Schlub
 
-This is an MIT-licensed, Linux-first Rust browser project for software agents. S1–S3 are merged. Read [STATUS.md](STATUS.md) for the live stage. A planned capability is not an implemented one. Follow the current user's assignment. A request to review or revise plans does not authorize implementation.
+This is an MIT-licensed, Linux-first Rust browser project for software agents. S1–S3 and S4a are merged. Read [STATUS.md](STATUS.md) for the live stage. A planned capability is not an implemented one. Follow the current user's assignment. A request to review or revise plans does not authorize implementation.
 
 ## Entering the project
 

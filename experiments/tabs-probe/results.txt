@@ -1,0 +1,930 @@
+# Google Chrome 159.0.8154.112 
+######## headed-wm front
+== 1 t1 loaded (single tab)
+      224 t1 script hasFocus=true vis=visible opener=no
+      231 t1 focusin a
+   [t1] hasFocus=true vis=visible active=a emu=false
+== 2 t2 created in the background (before any switch)
+      735 t2 script hasFocus=false vis=hidden opener=no
+   [t1] hasFocus=true vis=visible active=a emu=false
+   [t2] hasFocus=false vis=hidden active=BODY emu=false
+== 3 switch t1 -> t2
+     1288 t1 focusout a
+     1288 t1 window blur
+     1288 t1 visibility hidden
+     1289 t2 visibility visible
+     1290 t2 window focus
+     1290 t2 window focus
+     1291 t2 focusin a
+   [t1] hasFocus=false vis=hidden active=a emu=false
+   [t2] hasFocus=true vis=visible active=a emu=false
+== 4 switch back t2 -> t1
+     1794 t2 focusout a
+     1794 t2 window blur
+     1794 t2 visibility hidden
+     1795 t1 visibility visible
+     1796 t1 window focus
+     1796 t1 focusin a
+   [t1] hasFocus=true vis=visible active=a emu=false
+   [t2] hasFocus=false vis=hidden active=a emu=false
+== 5 popup opened by a click in t1 (before any switch)
+     2310 t1 focusout a
+     2310 t1 focusin pop
+     2414 t1-popup script hasFocus=true vis=visible opener=yes
+     2415 t1-popup focusin a
+   [t1] hasFocus=true vis=visible active=pop emu=false
+   [t2] hasFocus=false vis=hidden active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=false
+== 6 switch t1 -> popup
+   [t1] hasFocus=true vis=visible active=pop emu=false
+   [t2] hasFocus=false vis=hidden active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=false
+== 7 back to t1, then a target=_blank click (before any switch)
+     3429 t1 focusout pop
+     3429 t1 focusin tab
+     3441 t1 focusout tab
+     3441 t1 window blur
+     3441 t1 visibility hidden
+     3448 newtab script hasFocus=true vis=visible opener=no
+     3453 newtab focusin a
+   [t1] hasFocus=false vis=hidden active=tab emu=false
+   [t2] hasFocus=false vis=hidden active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=false
+   [newtab] hasFocus=true vis=visible active=a emu=false
+== 8 switch t1 -> newtab
+   [t1] hasFocus=false vis=hidden active=tab emu=false
+   [t2] hasFocus=false vis=hidden active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=false
+   [newtab] hasFocus=true vis=visible active=a emu=false
+== 9 switch newtab -> t2 while t2 navigates cross-site
+     4470 newtab focusout a
+     4470 newtab window blur
+     4470 newtab visibility hidden
+     4479 t2 script hasFocus=true vis=visible opener=no
+     4484 t2 focusin a
+   [t1] hasFocus=false vis=hidden active=tab emu=false
+   [t2] hasFocus=true vis=visible active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=false
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+== 10 close t2 while switching to t1
+     4980 t1 visibility visible
+     4981 t1 window focus
+     4981 t1 focusin tab
+   [t1] hasFocus=true vis=visible active=tab emu=false
+   [t2] closed
+   [popup] hasFocus=true vis=visible active=a emu=false
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+== 11 popup in front closes itself (no switch by the controller)
+   [t1] hasFocus=true vis=visible active=tab emu=false
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+== 12 new window created in the background
+     6429 w2 script hasFocus=false vis=visible opener=no
+   [t1] hasFocus=true vis=visible active=tab emu=false
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   [w2] hasFocus=false vis=visible active=a emu=false
+== 13 switch t1 -> w2 (other window)
+     6975 w2 window focus
+     6975 w2 focusin a
+   [t1] hasFocus=true vis=visible active=tab emu=false
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   [w2] hasFocus=true vis=visible active=a emu=false
+   windows {"t1":1365329309,"w2":1365329316}
+== 14 minimize the t1 window while w2 is in front
+     7480 t1 focusout tab
+     7480 t1 window blur
+     7480 t1 visibility hidden
+   [t1] hasFocus=false vis=hidden active=tab emu=false
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   [w2] hasFocus=true vis=visible active=a emu=false
+== 15 restore the t1 window and switch w2 -> t1
+     7985 t1 visibility visible
+     7987 t1 window focus
+     7987 t1 focusin tab
+   [t1] hasFocus=true vis=visible active=tab emu=false
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   [w2] hasFocus=true vis=visible active=a emu=false
+   targets [{"name":"t1"},{"name":"w2"},{"name":"newtab","opener":"t1"}]
+######## headed front
+== 1 t1 loaded (single tab)
+      210 t1 script hasFocus=true vis=visible opener=no
+      217 t1 focusin a
+   [t1] hasFocus=true vis=visible active=a emu=false
+== 2 t2 created in the background (before any switch)
+      720 t2 script hasFocus=false vis=hidden opener=no
+   [t1] hasFocus=true vis=visible active=a emu=false
+   [t2] hasFocus=false vis=hidden active=BODY emu=false
+== 3 switch t1 -> t2
+     1272 t1 focusout a
+     1272 t1 window blur
+     1272 t1 visibility hidden
+     1273 t2 visibility visible
+     1274 t2 window focus
+     1274 t2 window focus
+     1276 t2 focusin a
+   [t1] hasFocus=false vis=hidden active=a emu=false
+   [t2] hasFocus=true vis=visible active=a emu=false
+== 4 switch back t2 -> t1
+     1778 t2 focusout a
+     1778 t2 window blur
+     1778 t2 visibility hidden
+     1779 t1 visibility visible
+     1780 t1 window focus
+     1780 t1 focusin a
+   [t1] hasFocus=true vis=visible active=a emu=false
+   [t2] hasFocus=false vis=hidden active=a emu=false
+== 5 popup opened by a click in t1 (before any switch)
+     2290 t1 focusout a
+     2290 t1 focusin pop
+     2316 t1-popup script hasFocus=true vis=visible opener=yes
+     2317 t1-popup focusin a
+   [t1] hasFocus=true vis=visible active=pop emu=false
+   [t2] hasFocus=false vis=hidden active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=false
+== 6 switch t1 -> popup
+   [t1] hasFocus=true vis=visible active=pop emu=false
+   [t2] hasFocus=false vis=hidden active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=false
+== 7 back to t1, then a target=_blank click (before any switch)
+     3331 t1 focusout pop
+     3331 t1 focusin tab
+     3342 t1 focusout tab
+     3342 t1 window blur
+     3343 t1 visibility hidden
+     3348 newtab script hasFocus=true vis=visible opener=no
+     3352 newtab focusin a
+   [t1] hasFocus=false vis=hidden active=tab emu=false
+   [t2] hasFocus=false vis=hidden active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=false
+   [newtab] hasFocus=true vis=visible active=a emu=false
+== 8 switch t1 -> newtab
+   [t1] hasFocus=false vis=hidden active=tab emu=false
+   [t2] hasFocus=false vis=hidden active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=false
+   [newtab] hasFocus=true vis=visible active=a emu=false
+== 9 switch newtab -> t2 while t2 navigates cross-site
+     4368 newtab focusout a
+     4368 newtab window blur
+     4368 newtab visibility hidden
+     4377 t2 script hasFocus=true vis=visible opener=no
+     4382 t2 focusin a
+   [t1] hasFocus=false vis=hidden active=tab emu=false
+   [t2] hasFocus=true vis=visible active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=false
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+== 10 close t2 while switching to t1
+     4878 t1 visibility visible
+     4879 t1 window focus
+     4879 t1 focusin tab
+   [t1] hasFocus=true vis=visible active=tab emu=false
+   [t2] closed
+   [popup] hasFocus=true vis=visible active=a emu=false
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+== 11 popup in front closes itself (no switch by the controller)
+   [t1] hasFocus=true vis=visible active=tab emu=false
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+== 12 new window created in the background
+     6326 w2 script hasFocus=false vis=visible opener=no
+   [t1] hasFocus=true vis=visible active=tab emu=false
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   [w2] hasFocus=false vis=visible active=a emu=false
+== 13 switch t1 -> w2 (other window)
+     6872 w2 window focus
+     6872 w2 focusin a
+   [t1] hasFocus=true vis=visible active=tab emu=false
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   [w2] hasFocus=true vis=visible active=a emu=false
+   windows {"t1":1517353175,"w2":1517353182}
+== 14 minimize the t1 window while w2 is in front
+     7378 t1 focusout tab
+     7378 t1 window blur
+     7378 t1 visibility hidden
+   [t1] hasFocus=false vis=hidden active=tab emu=false
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   [w2] hasFocus=true vis=visible active=a emu=false
+== 15 restore the t1 window and switch w2 -> t1
+     7882 t1 visibility visible
+     7883 t1 window focus
+     7883 t1 focusin tab
+   [t1] hasFocus=true vis=visible active=tab emu=false
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   [w2] hasFocus=true vis=visible active=a emu=false
+   targets [{"name":"t1"},{"name":"w2"},{"name":"newtab","opener":"t1"}]
+######## headless front
+== 1 t1 loaded (single tab)
+       48 t1 script hasFocus=true vis=visible opener=no
+       62 t1 focusin a
+   [t1] hasFocus=true vis=visible active=a emu=true
+== 2 t2 created in the background (before any switch)
+      555 t2 script hasFocus=false vis=hidden opener=no
+   [t1] hasFocus=true vis=visible active=a emu=true
+   [t2] hasFocus=false vis=hidden active=BODY emu=false
+== 3 switch t1 -> t2
+     1108 t2 visibility visible
+     1108 t2 window focus
+     1108 t2 window focus
+     1111 t2 focusin a
+   [t1] hasFocus=true vis=visible active=a emu=true
+   [t2] hasFocus=true vis=visible active=a emu=false
+== 4 switch back t2 -> t1
+     1614 t2 focusout a
+     1614 t2 window blur
+     1615 t2 visibility hidden
+   [t1] hasFocus=true vis=visible active=a emu=true
+   [t2] hasFocus=false vis=hidden active=a emu=false
+== 5 popup opened by a click in t1 (before any switch)
+     2121 t1 focusout a
+     2121 t1 focusin pop
+     2146 t1-popup script hasFocus=true vis=visible opener=yes
+     2147 t1-popup focusin a
+   [t1] hasFocus=true vis=visible active=pop emu=true
+   [t2] hasFocus=false vis=hidden active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=false
+== 6 switch t1 -> popup
+   [t1] hasFocus=true vis=visible active=pop emu=true
+   [t2] hasFocus=false vis=hidden active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=false
+== 7 back to t1, then a target=_blank click (before any switch)
+     3157 t1 focusout pop
+     3158 t1 focusin tab
+     3172 newtab script hasFocus=true vis=visible opener=no
+     3176 newtab focusin a
+   [t1] hasFocus=true vis=visible active=tab emu=true
+   [t2] hasFocus=false vis=hidden active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=false
+   [newtab] hasFocus=true vis=visible active=a emu=false
+== 8 switch t1 -> newtab
+   [t1] hasFocus=true vis=visible active=tab emu=true
+   [t2] hasFocus=false vis=hidden active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=false
+   [newtab] hasFocus=true vis=visible active=a emu=false
+== 9 switch newtab -> t2 while t2 navigates cross-site
+     4190 newtab focusout a
+     4190 newtab window blur
+     4191 newtab visibility hidden
+     4200 t2 script hasFocus=true vis=visible opener=no
+     4205 t2 focusin a
+   [t1] hasFocus=true vis=visible active=tab emu=true
+   [t2] hasFocus=true vis=visible active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=false
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+== 10 close t2 while switching to t1
+   [t1] hasFocus=true vis=visible active=tab emu=true
+   [t2] closed
+   [popup] hasFocus=true vis=visible active=a emu=false
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+== 11 popup in front closes itself (no switch by the controller)
+   [t1] hasFocus=true vis=visible active=tab emu=true
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+== 12 new window created in the background
+     6138 w2 script hasFocus=false vis=visible opener=no
+   [t1] hasFocus=true vis=visible active=tab emu=true
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   [w2] hasFocus=false vis=visible active=a emu=false
+== 13 switch t1 -> w2 (other window)
+     6688 w2 window focus
+     6688 w2 focusin a
+   [t1] hasFocus=true vis=visible active=tab emu=true
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   [w2] hasFocus=true vis=visible active=a emu=false
+   windows {"t1":1874682497,"w2":1874682504}
+== 14 minimize the t1 window while w2 is in front
+   [t1] hasFocus=true vis=visible active=tab emu=true
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   [w2] hasFocus=true vis=visible active=a emu=false
+== 15 restore the t1 window and switch w2 -> t1
+   [t1] hasFocus=true vis=visible active=tab emu=true
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   [w2] hasFocus=true vis=visible active=a emu=false
+   targets [{"name":"t1"},{"name":"newtab","opener":"t1"},{"name":"w2"}]
+######## headless new-first
+== 1 t1 loaded (single tab)
+       35 t1 script hasFocus=true vis=visible opener=no
+       49 t1 focusin a
+   [t1] hasFocus=true vis=visible active=a emu=true
+== 2 t2 created in the background (before any switch)
+      545 t2 script hasFocus=false vis=hidden opener=no
+   [t1] hasFocus=true vis=visible active=a emu=true
+   [t2] hasFocus=false vis=hidden active=BODY emu=false
+== 3 switch t1 -> t2
+     1100 t2 visibility visible
+     1100 t2 window focus
+     1100 t2 window focus
+     1102 t2 focusin a
+     1104 t1 visibility hidden
+     1105 t1 focusout a
+     1105 t1 window blur
+   [t1] hasFocus=false vis=hidden active=a emu=false
+   [t2] hasFocus=true vis=visible active=a emu=true
+== 4 switch back t2 -> t1
+     1610 t1 visibility visible
+     1610 t1 window focus
+     1610 t1 focusin a
+     1614 t2 visibility hidden
+     1614 t2 focusout a
+     1614 t2 window blur
+   [t1] hasFocus=true vis=visible active=a emu=true
+   [t2] hasFocus=false vis=hidden active=a emu=false
+== 5 popup opened by a click in t1 (before any switch)
+     2119 t1 focusout a
+     2119 t1 focusin pop
+     2138 t1-popup script hasFocus=true vis=visible opener=yes
+     2139 t1-popup focusin a
+   [t1] hasFocus=true vis=visible active=pop emu=true
+   [t2] hasFocus=false vis=hidden active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=false
+== 6 switch t1 -> popup
+   [t1] hasFocus=true vis=visible active=pop emu=false
+   [t2] hasFocus=false vis=hidden active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=true
+== 7 back to t1, then a target=_blank click (before any switch)
+     3152 t1 focusout pop
+     3152 t1 focusin tab
+     3168 newtab script hasFocus=true vis=visible opener=no
+     3184 newtab focusin a
+   [t1] hasFocus=true vis=visible active=tab emu=true
+   [t2] hasFocus=false vis=hidden active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=false
+   [newtab] hasFocus=true vis=visible active=a emu=false
+== 8 switch t1 -> newtab
+     3677 t1 visibility hidden
+     3677 t1 focusout tab
+     3677 t1 window blur
+   [t1] hasFocus=false vis=hidden active=tab emu=false
+   [t2] hasFocus=false vis=hidden active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=false
+   [newtab] hasFocus=true vis=visible active=a emu=true
+== 9 switch newtab -> t2 while t2 navigates cross-site
+     4195 t2 script hasFocus=false vis=visible opener=no
+     4202 newtab visibility hidden
+     4202 t2 focusin a
+     4202 newtab focusout a
+     4202 newtab window blur
+   [t1] hasFocus=false vis=hidden active=tab emu=false
+   [t2] hasFocus=true vis=visible active=a emu=true
+   [popup] hasFocus=true vis=visible active=a emu=false
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+== 10 close t2 while switching to t1
+     4710 t1 visibility visible
+     4710 t1 window focus
+     4710 t1 focusin tab
+   [t1] hasFocus=true vis=visible active=tab emu=true
+   [t2] closed
+   [popup] hasFocus=true vis=visible active=a emu=false
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   (no reply to Input.dispatchMouseEvent within 2 s)
+== 11 popup in front closes itself (no switch by the controller)
+   [t1] hasFocus=true vis=visible active=tab emu=false
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+== 12 new window created in the background
+     8156 w2 script hasFocus=false vis=visible opener=no
+   [t1] hasFocus=true vis=visible active=tab emu=false
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   [w2] hasFocus=false vis=visible active=a emu=false
+== 13 switch t1 -> w2 (other window)
+     8707 w2 window focus
+     8707 w2 focusin a
+   [t1] hasFocus=true vis=visible active=tab emu=false
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   [w2] hasFocus=true vis=visible active=a emu=true
+   windows {"t1":893212924,"w2":893212931}
+== 14 minimize the t1 window while w2 is in front
+     9214 t1 focusout tab
+     9214 t1 window blur
+     9214 t1 visibility hidden
+   [t1] hasFocus=false vis=hidden active=tab emu=false
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   [w2] hasFocus=true vis=visible active=a emu=true
+== 15 restore the t1 window and switch w2 -> t1
+     9719 t1 visibility visible
+     9719 t1 window focus
+     9719 t1 focusin tab
+   [t1] hasFocus=true vis=visible active=tab emu=true
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   [w2] hasFocus=true vis=visible active=a emu=false
+   targets [{"name":"t1"},{"name":"newtab","opener":"t1"},{"name":"w2"}]
+######## headless old-first
+== 1 t1 loaded (single tab)
+       29 t1 script hasFocus=true vis=visible opener=no
+       41 t1 focusin a
+   [t1] hasFocus=true vis=visible active=a emu=true
+== 2 t2 created in the background (before any switch)
+      536 t2 script hasFocus=false vis=hidden opener=no
+   [t1] hasFocus=true vis=visible active=a emu=true
+   [t2] hasFocus=false vis=hidden active=BODY emu=false
+== 3 switch t1 -> t2
+     1088 t1 focusout a
+     1088 t1 window blur
+     1088 t1 visibility hidden
+     1089 t2 visibility visible
+     1089 t2 window focus
+     1089 t2 window focus
+     1093 t2 focusin a
+   [t1] hasFocus=false vis=hidden active=a emu=false
+   [t2] hasFocus=true vis=visible active=a emu=true
+== 4 switch back t2 -> t1
+     1599 t2 focusout a
+     1599 t2 window blur
+     1599 t2 visibility hidden
+     1600 t1 visibility visible
+     1601 t1 window focus
+     1601 t1 focusin a
+   [t1] hasFocus=true vis=visible active=a emu=true
+   [t2] hasFocus=false vis=hidden active=a emu=false
+== 5 popup opened by a click in t1 (before any switch)
+     2108 t1 focusout a
+     2108 t1 focusin pop
+     2167 t1-popup script hasFocus=true vis=visible opener=yes
+     2168 t1-popup focusin a
+   [t1] hasFocus=true vis=visible active=pop emu=true
+   [t2] hasFocus=false vis=hidden active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=false
+== 6 switch t1 -> popup
+   [t1] hasFocus=true vis=visible active=pop emu=false
+   [t2] hasFocus=false vis=hidden active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=true
+== 7 back to t1, then a target=_blank click (before any switch)
+     3180 t1 focusout pop
+     3180 t1 focusin tab
+     3195 newtab script hasFocus=true vis=visible opener=no
+     3200 newtab focusin a
+   [t1] hasFocus=true vis=visible active=tab emu=true
+   [t2] hasFocus=false vis=hidden active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=false
+   [newtab] hasFocus=true vis=visible active=a emu=false
+== 8 switch t1 -> newtab
+     3705 t1 visibility hidden
+     3705 t1 focusout tab
+     3705 t1 window blur
+   [t1] hasFocus=false vis=hidden active=tab emu=false
+   [t2] hasFocus=false vis=hidden active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=false
+   [newtab] hasFocus=true vis=visible active=a emu=true
+== 9 switch newtab -> t2 while t2 navigates cross-site
+     4218 newtab focusout a
+     4218 newtab window blur
+     4219 newtab visibility hidden
+     4222 t2 script hasFocus=false vis=visible opener=no
+     4225 t2 window focus
+     4225 t2 window focus
+     4229 t2 focusin a
+   [t1] hasFocus=false vis=hidden active=tab emu=false
+   [t2] hasFocus=true vis=visible active=a emu=true
+   [popup] hasFocus=true vis=visible active=a emu=false
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   (no reply to Emulation.setFocusEmulationEnabled within 2 s)
+== 10 close t2 while switching to t1
+     4741 newtab visibility visible
+     4741 newtab window focus
+     4741 newtab focusin a
+     6736 newtab focusout a
+     6736 newtab window blur
+     6736 newtab visibility hidden
+     6737 t1 visibility visible
+     6737 t1 window focus
+     6737 t1 focusin tab
+   [t1] hasFocus=true vis=visible active=tab emu=true
+   [t2] closed
+   [popup] hasFocus=true vis=visible active=a emu=false
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+== 11 popup in front closes itself (no switch by the controller)
+   [t1] hasFocus=true vis=visible active=tab emu=false
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+== 12 new window created in the background
+     8178 w2 script hasFocus=false vis=visible opener=no
+   [t1] hasFocus=true vis=visible active=tab emu=false
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   [w2] hasFocus=false vis=visible active=a emu=false
+== 13 switch t1 -> w2 (other window)
+     8726 w2 window focus
+     8726 w2 focusin a
+   [t1] hasFocus=true vis=visible active=tab emu=false
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   [w2] hasFocus=true vis=visible active=a emu=true
+   windows {"t1":1457502167,"w2":1457502174}
+== 14 minimize the t1 window while w2 is in front
+     9232 t1 focusout tab
+     9232 t1 window blur
+     9232 t1 visibility hidden
+   [t1] hasFocus=false vis=hidden active=tab emu=false
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   [w2] hasFocus=true vis=visible active=a emu=true
+== 15 restore the t1 window and switch w2 -> t1
+     9736 t1 visibility visible
+     9737 t1 window focus
+     9737 t1 focusin tab
+   [t1] hasFocus=true vis=visible active=tab emu=true
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   [w2] hasFocus=true vis=visible active=a emu=false
+   targets [{"name":"t1"},{"name":"newtab","opener":"t1"},{"name":"w2"}]
+######## headless old-emu-front
+== 1 t1 loaded (single tab)
+       36 t1 script hasFocus=true vis=visible opener=no
+       45 t1 focusin a
+   [t1] hasFocus=true vis=visible active=a emu=true
+== 2 t2 created in the background (before any switch)
+      545 t2 script hasFocus=false vis=hidden opener=no
+   [t1] hasFocus=true vis=visible active=a emu=true
+   [t2] hasFocus=false vis=hidden active=BODY emu=false
+== 3 switch t1 -> t2
+     1096 t2 visibility visible
+     1096 t2 window focus
+     1096 t2 window focus
+     1097 t2 focusin a
+     1098 t1 focusout a
+     1098 t1 window blur
+     1098 t1 visibility hidden
+   [t1] hasFocus=false vis=hidden active=a emu=false
+   [t2] hasFocus=true vis=visible active=a emu=true
+== 4 switch back t2 -> t1
+     1604 t1 visibility visible
+     1604 t1 window focus
+     1604 t1 focusin a
+     1605 t2 focusout a
+     1605 t2 window blur
+     1605 t2 visibility hidden
+   [t1] hasFocus=true vis=visible active=a emu=true
+   [t2] hasFocus=false vis=hidden active=a emu=false
+== 5 popup opened by a click in t1 (before any switch)
+     2112 t1 focusout a
+     2112 t1 focusin pop
+     2131 t1-popup script hasFocus=true vis=visible opener=yes
+     2132 t1-popup focusin a
+   [t1] hasFocus=true vis=visible active=pop emu=true
+   [t2] hasFocus=false vis=hidden active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=false
+== 6 switch t1 -> popup
+   [t1] hasFocus=true vis=visible active=pop emu=false
+   [t2] hasFocus=false vis=hidden active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=true
+== 7 back to t1, then a target=_blank click (before any switch)
+     3143 t1 focusout pop
+     3143 t1 focusin tab
+     3158 newtab script hasFocus=true vis=visible opener=no
+     3162 newtab focusin a
+   [t1] hasFocus=true vis=visible active=tab emu=true
+   [t2] hasFocus=false vis=hidden active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=false
+   [newtab] hasFocus=true vis=visible active=a emu=false
+== 8 switch t1 -> newtab
+     3669 t1 visibility hidden
+     3669 t1 focusout tab
+     3669 t1 window blur
+   [t1] hasFocus=false vis=hidden active=tab emu=false
+   [t2] hasFocus=false vis=hidden active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=false
+   [newtab] hasFocus=true vis=visible active=a emu=true
+== 9 switch newtab -> t2 while t2 navigates cross-site
+     4185 t2 script hasFocus=false vis=visible opener=no
+     4191 t2 window focus
+     4191 t2 focusin a
+     4192 newtab focusout a
+     4192 newtab window blur
+     4192 newtab visibility hidden
+   [t1] hasFocus=false vis=hidden active=tab emu=false
+   [t2] hasFocus=true vis=visible active=a emu=true
+   [popup] hasFocus=true vis=visible active=a emu=false
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   (no reply to Emulation.setFocusEmulationEnabled within 2 s)
+== 10 close t2 while switching to t1
+     4703 newtab visibility visible
+     4703 newtab window focus
+     4703 newtab focusin a
+     6701 t1 visibility visible
+     6701 t1 window focus
+     6701 t1 focusin tab
+     6702 newtab focusout a
+     6702 newtab window blur
+     6703 newtab visibility hidden
+   [t1] hasFocus=true vis=visible active=tab emu=true
+   [t2] closed
+   [popup] hasFocus=true vis=visible active=a emu=false
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+== 11 popup in front closes itself (no switch by the controller)
+   [t1] hasFocus=true vis=visible active=tab emu=false
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+== 12 new window created in the background
+     8145 w2 script hasFocus=false vis=visible opener=no
+   [t1] hasFocus=true vis=visible active=tab emu=false
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   [w2] hasFocus=false vis=visible active=a emu=false
+== 13 switch t1 -> w2 (other window)
+     8695 w2 window focus
+     8695 w2 focusin a
+   [t1] hasFocus=true vis=visible active=tab emu=false
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   [w2] hasFocus=true vis=visible active=a emu=true
+   windows {"t1":652534315,"w2":652534322}
+== 14 minimize the t1 window while w2 is in front
+     9203 t1 focusout tab
+     9203 t1 window blur
+     9203 t1 visibility hidden
+   [t1] hasFocus=false vis=hidden active=tab emu=false
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   [w2] hasFocus=true vis=visible active=a emu=true
+== 15 restore the t1 window and switch w2 -> t1
+     9707 t1 visibility visible
+     9707 t1 window focus
+     9707 t1 focusin tab
+   [t1] hasFocus=true vis=visible active=tab emu=true
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   [w2] hasFocus=true vis=visible active=a emu=false
+   targets [{"name":"t1"},{"name":"newtab","opener":"t1"},{"name":"w2"}]
+######## headed front
+== 1 t1 loaded (single tab)
+      205 t1 script hasFocus=true vis=visible opener=no
+      212 t1 focusin a
+   [t1] hasFocus=true vis=visible active=a emu=false
+== 2 t2 created in the background (before any switch)
+      716 t2 script hasFocus=false vis=hidden opener=no
+   [t1] hasFocus=true vis=visible active=a emu=false
+   [t2] hasFocus=false vis=hidden active=BODY emu=false
+== 3 switch t1 -> t2
+     1269 t1 focusout a
+     1269 t1 window blur
+     1269 t1 visibility hidden
+     1270 t2 visibility visible
+     1271 t2 window focus
+     1271 t2 window focus
+     1272 t2 focusin a
+   [t1] hasFocus=false vis=hidden active=a emu=false
+   [t2] hasFocus=true vis=visible active=a emu=false
+== 4 switch back t2 -> t1
+     1776 t2 focusout a
+     1776 t2 window blur
+     1776 t2 visibility hidden
+     1777 t1 visibility visible
+     1778 t1 window focus
+     1778 t1 focusin a
+   [t1] hasFocus=true vis=visible active=a emu=false
+   [t2] hasFocus=false vis=hidden active=a emu=false
+== 5 popup opened by a click in t1 (before any switch)
+     2285 t1 focusout a
+     2285 t1 focusin pop
+     2311 t1-popup script hasFocus=true vis=visible opener=yes
+     2313 t1-popup focusin a
+   [t1] hasFocus=true vis=visible active=pop emu=false
+   [t2] hasFocus=false vis=hidden active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=false
+== 6 switch t1 -> popup
+   [t1] hasFocus=true vis=visible active=pop emu=false
+   [t2] hasFocus=false vis=hidden active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=false
+== 7 back to t1, then a target=_blank click (before any switch)
+     3326 t1 focusout pop
+     3326 t1 focusin tab
+     3338 t1 focusout tab
+     3338 t1 window blur
+     3339 t1 visibility hidden
+     3345 newtab script hasFocus=true vis=visible opener=no
+     3349 newtab focusin a
+   [t1] hasFocus=false vis=hidden active=tab emu=false
+   [t2] hasFocus=false vis=hidden active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=false
+   [newtab] hasFocus=true vis=visible active=a emu=false
+== 8 switch t1 -> newtab
+   [t1] hasFocus=false vis=hidden active=tab emu=false
+   [t2] hasFocus=false vis=hidden active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=false
+   [newtab] hasFocus=true vis=visible active=a emu=false
+== 9 switch newtab -> t2 while t2 navigates cross-site
+     4363 newtab focusout a
+     4363 newtab window blur
+     4364 newtab visibility hidden
+     4374 t2 script hasFocus=true vis=visible opener=no
+     4378 t2 focusin a
+   [t1] hasFocus=false vis=hidden active=tab emu=false
+   [t2] hasFocus=true vis=visible active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=false
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+== 10 close t2 while switching to t1
+     4874 t1 visibility visible
+     4875 t1 window focus
+     4875 t1 focusin tab
+   [t1] hasFocus=true vis=visible active=tab emu=false
+   [t2] closed
+   [popup] hasFocus=true vis=visible active=a emu=false
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+== 11 popup in front closes itself (no switch by the controller)
+   [t1] hasFocus=true vis=visible active=tab emu=false
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+== 12 new window created in the background
+     6316 w2 script hasFocus=false vis=visible opener=no
+   [t1] hasFocus=true vis=visible active=tab emu=false
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   [w2] hasFocus=false vis=visible active=a emu=false
+== 13 switch t1 -> w2 (other window)
+     6865 w2 window focus
+     6865 w2 focusin a
+   [t1] hasFocus=true vis=visible active=tab emu=false
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   [w2] hasFocus=true vis=visible active=a emu=false
+   windows {"t1":285212407,"w2":285212414}
+== 14 minimize the t1 window while w2 is in front
+     7369 t1 focusout tab
+     7369 t1 window blur
+     7369 t1 visibility hidden
+   [t1] hasFocus=false vis=hidden active=tab emu=false
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   [w2] hasFocus=true vis=visible active=a emu=false
+== 15 restore the t1 window and switch w2 -> t1
+     7874 t1 visibility visible
+     7875 t1 window focus
+     7875 t1 focusin tab
+   [t1] hasFocus=true vis=visible active=tab emu=false
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   [w2] hasFocus=true vis=visible active=a emu=false
+   targets [{"name":"w2"},{"name":"t1"},{"name":"newtab","opener":"t1"}]
+######## headless old-first
+== 1 t1 loaded (single tab)
+       42 t1 script hasFocus=true vis=visible opener=no
+       56 t1 focusin a
+   [t1] hasFocus=true vis=visible active=a emu=true
+== 2 t2 created in the background (before any switch)
+      551 t2 script hasFocus=false vis=hidden opener=no
+   [t1] hasFocus=true vis=visible active=a emu=true
+   [t2] hasFocus=false vis=hidden active=BODY emu=false
+== 3 switch t1 -> t2
+     1101 t1 focusout a
+     1101 t1 window blur
+     1102 t1 visibility hidden
+     1103 t2 visibility visible
+     1103 t2 window focus
+     1103 t2 window focus
+     1105 t2 focusin a
+   [t1] hasFocus=false vis=hidden active=a emu=false
+   [t2] hasFocus=true vis=visible active=a emu=true
+== 4 switch back t2 -> t1
+     1610 t2 focusout a
+     1610 t2 window blur
+     1610 t2 visibility hidden
+     1611 t1 visibility visible
+     1611 t1 window focus
+     1611 t1 focusin a
+   [t1] hasFocus=true vis=visible active=a emu=true
+   [t2] hasFocus=false vis=hidden active=a emu=false
+== 5 popup opened by a click in t1 (before any switch)
+     2117 t1 focusout a
+     2118 t1 focusin pop
+     2136 t1-popup script hasFocus=true vis=visible opener=yes
+     2137 t1-popup focusin a
+   [t1] hasFocus=true vis=visible active=pop emu=true
+   [t2] hasFocus=false vis=hidden active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=false
+== 6 switch t1 -> popup
+   [t1] hasFocus=true vis=visible active=pop emu=false
+   [t2] hasFocus=false vis=hidden active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=true
+== 7 back to t1, then a target=_blank click (before any switch)
+     3146 t1 focusout pop
+     3146 t1 focusin tab
+     3162 newtab script hasFocus=true vis=visible opener=no
+     3167 newtab focusin a
+   [t1] hasFocus=true vis=visible active=tab emu=true
+   [t2] hasFocus=false vis=hidden active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=false
+   [newtab] hasFocus=true vis=visible active=a emu=false
+== 8 switch t1 -> newtab
+     3672 t1 visibility hidden
+     3672 t1 focusout tab
+     3672 t1 window blur
+   [t1] hasFocus=false vis=hidden active=tab emu=false
+   [t2] hasFocus=false vis=hidden active=a emu=false
+   [popup] hasFocus=true vis=visible active=a emu=false
+   [newtab] hasFocus=true vis=visible active=a emu=true
+== 9 switch newtab -> t2 while t2 navigates cross-site
+     4185 newtab focusout a
+     4185 newtab window blur
+     4185 newtab visibility hidden
+     4188 t2 script hasFocus=false vis=visible opener=no
+     4192 t2 window focus
+     4192 t2 window focus
+     4195 t2 focusin a
+   [t1] hasFocus=false vis=hidden active=tab emu=false
+   [t2] hasFocus=true vis=visible active=a emu=true
+   [popup] hasFocus=true vis=visible active=a emu=false
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   (no reply to Emulation.setFocusEmulationEnabled within 2 s)
+== 10 close t2 while switching to t1
+     4726 newtab visibility visible
+     4726 newtab window focus
+     4726 newtab focusin a
+     6699 newtab focusout a
+     6699 newtab window blur
+     6699 newtab visibility hidden
+     6700 t1 visibility visible
+     6700 t1 window focus
+     6700 t1 focusin tab
+   [t1] hasFocus=true vis=visible active=tab emu=true
+   [t2] closed
+   [popup] hasFocus=true vis=visible active=a emu=false
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+== 11 popup in front closes itself (no switch by the controller)
+   [t1] hasFocus=true vis=visible active=tab emu=false
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+== 12 new window created in the background
+     8141 w2 script hasFocus=false vis=visible opener=no
+   [t1] hasFocus=true vis=visible active=tab emu=false
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   [w2] hasFocus=false vis=visible active=a emu=false
+== 13 switch t1 -> w2 (other window)
+     8693 w2 window focus
+     8693 w2 focusin a
+   [t1] hasFocus=true vis=visible active=tab emu=false
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   [w2] hasFocus=true vis=visible active=a emu=true
+   windows {"t1":1699739605,"w2":1699739612}
+== 14 minimize the t1 window while w2 is in front
+     9200 t1 focusout tab
+     9200 t1 window blur
+     9200 t1 visibility hidden
+   [t1] hasFocus=false vis=hidden active=tab emu=false
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   [w2] hasFocus=true vis=visible active=a emu=true
+== 15 restore the t1 window and switch w2 -> t1
+     9704 t1 visibility visible
+     9705 t1 window focus
+     9705 t1 focusin tab
+   [t1] hasFocus=true vis=visible active=tab emu=true
+   [t2] closed
+   [popup] closed
+   [newtab] hasFocus=false vis=hidden active=a emu=false
+   [w2] hasFocus=true vis=visible active=a emu=false
+   targets [{"name":"t1"},{"name":"newtab","opener":"t1"},{"name":"w2"}]

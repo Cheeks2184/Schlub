@@ -188,6 +188,10 @@ fn wanted(idx: &PageIndex, i: usize, spec: &ViewSpec, marks: &PageMarks) -> Opti
     if role == "option" && closed_list(idx, i).is_some() {
         return None;
     }
+    // An embedded document's boundary: its content follows it (S4b).
+    if role == "Iframe" {
+        return Some("frame");
+    }
     if let Some(r) = INTERACTIVE.iter().chain(CONTEXT).find(|r| **r == role) {
         return Some(r);
     }
@@ -290,6 +294,7 @@ pub fn build(
         let backend = n.backend.expect("wanted() requires a backend");
         let r = refs.alias(loader, backend, &n.role, &n.name, idx.context(i), idx.subtree.as_ref().map(|s| s.backend));
         let mut rec = record(idx, i, role, &r, (spec.kind == ViewKind::Structure).then_some(depth));
+        annotate_frame(idx, i, &mut rec);
         annotate_field(idx, i, role, backend, marks, &mut rec);
         if let Some(dirs) = marks.scrollers.get(&backend) {
             rec.as_object_mut().expect("records are objects").insert("scroll".into(), json!(dirs));
@@ -387,6 +392,37 @@ pub fn closed_list(idx: &PageIndex, i: usize) -> Option<usize> {
     None
 }
 
+/// Frame annotations (S4b): a record inside a frame names its frame
+/// (`frame`), and a `frame` record (the `<iframe>`) names the frame it holds,
+/// its origin and whether it is sandboxed into an opaque origin, or that the
+/// browser refused to load it (`blocked`: the request policy refused its site,
+/// or it failed to load). An `<iframe>` whose document could not be read has
+/// no handle.
+fn annotate_frame(idx: &PageIndex, i: usize, rec: &mut Value) {
+    let m = rec.as_object_mut().expect("records are objects");
+    if let Some(f) = idx.frame_of(i) {
+        m.insert("frame".into(), json!(f.handle));
+    }
+    if idx.nodes[i].role == "Iframe" && idx.missing_frames && idx.frame_held_by(i).is_none() {
+        // Left out of this read (frame limits, or a frame that kept loading
+        // new documents while it was read): its content is not in the view.
+        m.insert("unread".into(), json!(true));
+    }
+    if idx.nodes[i].role == "Iframe"
+        && let Some(f) = idx.frame_held_by(i)
+    {
+        m.insert("holds".into(), json!(f.handle));
+        if f.blocked {
+            m.insert("blocked".into(), json!(true));
+        } else {
+            m.insert("origin".into(), json!(f.origin));
+            if f.opaque {
+                m.insert("sandboxed".into(), json!(true));
+            }
+        }
+    }
+}
+
 /// Field state the accessible name leaves out (S4a #5): the current `value`
 /// of a text field or list, or `protected: true` instead for a protected field
 /// (whose value is never read into a view); and for a closed drop-down list,
@@ -404,9 +440,12 @@ fn annotate_field(idx: &PageIndex, i: usize, role: &str, backend: i64, marks: &P
                 .map_or("", |k| idx.nodes[k].name.as_str()),
             v => v,
         };
+        // Protected fields are found in the top document only (`page_marks`),
+        // so a value inside a frame is withheld: an unmarked password field
+        // there must not show its value (fail closed, S4b).
         if marks.protected.contains(&backend) {
             m.insert("protected".into(), json!(true));
-        } else if !value.is_empty() && !marks.withhold_values {
+        } else if !value.is_empty() && !marks.withhold_values && n.doc == 0 {
             let v = cap(value, MAX_RECORD_VALUE);
             let v = if v.len() < value.len() { format!("{v}…") } else { v };
             m.insert("value".into(), json!(v));

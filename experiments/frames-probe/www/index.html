@@ -1,0 +1,6 @@
+<!doctype html><title>Frames</title><h1>Frames</h1>
+<iframe title="Billing" src="/frame.html?billing"></iframe>
+<iframe id="shipping" title="Shipping" src="http://127.0.0.2:8752/frame.html?shipping" style="margin-left:40px"></iframe>
+<iframe title="Sandboxed" sandbox="allow-scripts" src="/frame.html?sandboxed"></iframe>
+<iframe title="Outer" src="/outer.html"></iframe>
+<button id="swap" onclick="document.getElementById('shipping').src='http://127.0.0.1:8751/frame.html?shipping'">Swap shipping</button>

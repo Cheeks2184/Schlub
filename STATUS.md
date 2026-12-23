@@ -1,10 +1,14 @@
 # Development state
 
-**S1–S3 and the S3 follow-up are approved and merged. S4a (recovery and scale) is implemented on branch `t3/schlub-s4a-recovery` and awaits review; it is not merged.** PR #6 merged at `0ec726e` after final S3 approval on 2026-12-23. It preserved the official [pre-focus benchmark](evidence/s3/bench/analysis-a151d8b.md) at `a151d8b` and fixed [foreground focus](docs/decisions/D14-foreground-focus.md). Current use remains limited to controlled sites, synthetic data and a disposable single page. See the [agent guide](docs/agent-guide.md).
+**S1–S3, the S3 follow-up, S4a (recovery and scale) and S4b (target lifecycle) are approved.** S4b was approved on 2026-12-23, including its documented focus-event ordering deviation, and is merged through PR #9 after the review fixes recorded below. S4a was approved on 2026-12-23 and merged in PR #8 at `34661d0` after two fixes from its automated review ([PR #8 review](docs/s4a.md#pr-8-review)); CI passed on the merged commit. PR #6 merged at `0ec726e` after final S3 approval. It preserved the official [pre-focus benchmark](evidence/s3/bench/analysis-a151d8b.md) at `a151d8b` and fixed [foreground focus](docs/decisions/D14-foreground-focus.md). Current use remains limited to controlled sites, synthetic data and a disposable single page. See the [agent guide](docs/agent-guide.md). S4a's experiments stay disabled by default pending model-driven evaluation.
 
 **Roadmap approved.** [D15](docs/decisions/D15-product-scope.md) sets the v1 boundary. [D16](docs/decisions/D16-authenticated-browsing.md) makes authenticated research a conditional objective. Both private sign-in and delegated access stay disabled until separately qualified. S10 and S11 are retired. No release is authorized by this record.
 
-**Next.** Review of the [S4a record](#s4a-record-2026-12-23) by the maintainer. A matched model-driven benchmark (the `agent` job: the default arm plus the `write-delta` and `scoped-reads` arms, same model and seeds as the baseline) is prepared but needs explicit authorization; until it runs, every model-turn benefit below is unverified. S4b (target lifecycle) has not started and needs its own assignment.
+**Benchmark plan prepared, not run.** The [S4 evaluation plan](docs/benchmarks.md#s4-evaluation-plan) is ready as resumable jobs (`bench/overnight.sh`): a complete comparison of the default S4a configuration, Schlub-only `scoped-reads` and `write-delta` arms paired against it, a large-page suite, visible-confirmation variants and the full set of measures. Its harness was checked end to end with a stand-in CLI that makes no model request. The model-driven run needs separate authorization; until it runs, every model-turn benefit is unverified.
+
+**S4b approved.** Target lifecycle ([record](#s4b-record-2026-12-23), [design and measurements](docs/s4b.md)): several tabs and windows with a confirmed foreground, popups, close and crash, dialogs, history, frames (including out-of-process ones), service workers, refused pickers and permissions. The guaranteed focus ordering and the refusal of input during unresolved transitions are preserved. Its open frame and evidence limits are tracked in [issue #10](https://github.com/Cheeks2184/Schlub/issues/10).
+
+**Next.** The authorized overnight model-driven benchmark runs against the merged S4b build in an isolated checkout. S4c (transfers) proceeds on its own branch, independently of the benchmark.
 
 S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was approved and merged in PR #2. S3 was provisionally approved on 2026-12-22 on three conditions: optimize the 100 ms settle, rerun the affected gates and record the measurements, and keep the benchmark tooling and earlier results with the full comparison deferred. All three are met below.
 
@@ -13,7 +17,7 @@ S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was appr
 | S1 Local browser | **Passed and approved** at `1a67186`, merged in PR #2 | [Gate report](evidence/s1/README.md), [D1](docs/decisions/D1-backend.md) |
 | S2 Contracts and clients | **Passed and approved** at `983f377`, merged in PR #4 | [Gate report](evidence/s2/README.md), [D10](docs/decisions/D10-contract-and-adapters.md), [compatibility](docs/compatibility.md) |
 | S3 Reliable actions and observation | **Passed and approved** at `3dc2bb7` (settling change `fe3bdee`), PR #5. Follow-up in PR #6 | [Gate report](evidence/s3/README.md), [D11](docs/decisions/D11-observation-loop.md), [baseline](docs/comparison.md#merged-build-follow-up), [focus results](evidence/s3/focus/README.md) |
-| S4 Complete browser surfaces | **S4a implemented on `t3/schlub-s4a-recovery`, awaiting review.** S4b targets and S4c transfers not started | [S4a progress](docs/s4a.md#progress), [evidence](evidence/s4a/README.md) |
+| S4 Complete browser surfaces | **S4a passed and approved**, merged in PR #8 (`34661d0`). **S4b passed and approved**, merged through PR #9. S4c transfers next | [S4a progress](docs/s4a.md#progress), [S4a evidence](evidence/s4a/README.md), [S4b](docs/s4b.md), [S4b evidence](evidence/s4b/README.md), [evaluation plan](docs/benchmarks.md#s4-evaluation-plan) |
 | S5 Local operation and integration | Priority approved | — |
 | S6 Fast visual evidence | Priority approved | — |
 | S7 Layout and change evidence | Priority approved | — |
@@ -28,6 +32,66 @@ No release exists or is authorized. **Release prerequisite:** independent securi
 ## Historical implementation records
 
 These entries describe each stage at close. Later evidence and the current next task are summarized above. The original approvals and limits remain in force.
+
+## S4b record (2026-12-23)
+
+**Assignment.** After S4a was approved: open the S4a PR, merge it once its checks passed and verify CI on the merged commit (done: PR #8, `34661d0`). Prepare the S4 benchmark infrastructure as independently runnable, resumable jobs without running the model-driven part (done: `c86b9da`, [plan](docs/benchmarks.md#s4-evaluation-plan)). Then implement S4b according to the revised roadmap, keeping every existing guarantee, gate, resource objective and boundary, with experiments off by default. Commit and push to a dedicated branch, and stop before S4c.
+
+**Tested revision.** Final code at `30a0bb0` on `t3/schlub-s4b-lifecycle` (PR #9), from `c86b9da` (on `34661d0`). All three gates were rerun on `30a0bb0`. Before the review: S3 on `9ccce41`, S1 and S2 on `f07e47d`. Later commits add only documentation and evidence. Ubuntu 24.04.5, kernel 7.0.0-44, x86-64, packaged Google Chrome 159.0.8154.112 (headless), Rust 1.95.0.
+
+**Work completed** ([record](docs/s4b.md), [interface](docs/interface.md#s4b-implemented-subset), [agent guide](docs/agent-guide.md#tabs-frames-and-dialogs)).
+
+- **Tabs and windows.** A registry and event router own every page target. `tab list | new | focus | close` are available, and every page operation names its tab once more than one is open. At most 16 open tabs; handles are never reused. A closed, crashed or detached tab answers `tab_closed`.
+- **Foreground (D14 extended).** Switches are serialized: the old tab goes to the background first, then the new tab is presented and both are confirmed with `document.hasFocus()`. Input is refused (`foreground_required`) until then. Tabs a page opens are attached paused and placed before their first script, and the input that opened them lists them (`data.newTabs`). Pages cannot move the foreground (measured).
+- **Dialogs** by handle, including leave-page dialogs on navigation and on `tab close`, and dialogs that interrupt input or open later. **History**: `back`, `forward`, `reload`, `stop`. **Refused honestly**: file choosers, colour and calendar pickers, permission prompts. **Native media controls** work. **Service workers** stay under the request policy.
+- **Frames.** Nested and out-of-process frames appear in views and can be targeted (`frame: "fN"`). Each document has its own slot, so refs never resolve in another document. Hit tests run through ancestor documents. Coordinates are mapped through owner frames. Frames are never entered implicitly. Field values inside frames are withheld.
+- **Pointer barrier.** On pages with out-of-process frames, Chrome could drop a press right after load: 39 of 192 under four parallel browsers, always answered as `outcome_unknown`. Two rendering frames before pointer input brought it to 0 of 384, at about 13 ms only on such pages.
+- **Transition table**, background visibility, and the measured limits of event ordering are in the [record](docs/s4b.md#transition-table).
+
+**Checks** (on `9ccce41` unless noted).
+
+- `cargo fmt --all --check` and `cargo clippy --workspace --all-targets --locked -- -D warnings`: clean.
+- `cargo test --workspace --locked`: 235 passed, 0 failed (S4b 23), on Chrome 159 and on Chrome for Testing 158.0.8127.107. `tests/s4b_lifecycle.rs` at `--test-threads=3`: every run passes.
+- **Target mutation trials:** 100 trials with 20 process swaps in each run, zero misroutes and zero missing inputs.
+- Gates in fresh directories under `evidence/s4b/regression/`, offline namespace ([evidence](evidence/s4b/README.md)):
+  - **S3 pass**, 8/8. Mutation run 0 wrong-node actions (90 `ok`, 10 `stale_ref`). 160/160 deltas exact. Workspace 235/235.
+  - **S1 pass** (on `f07e47d`), 8/8. 30/30 runs, 14/14 negative cases, 1,978 packets with 0 non-fixture.
+  - **S2 pass** (on `f07e47d`), 9/9. Four adapters 10/10 each, golden replay, Python and Node MCP SDKs 3/3 each with 12 tools.
+- Four earlier gate attempts failed on workspace tests or the MCP clients' tool list. They found two test defects, one product defect (a lost restore after a popup closed during its switch) and a stale expectation in the reference clients. All are fixed and recorded ([attempts](evidence/s4b/README.md#gate-attempts)). The first CI run then failed on Chrome 158, which reports sandboxed frames' origins differently from 159. Fixed in `9ccce41` ([CI finding](evidence/s4b/README.md#ci-finding)).
+
+**Review (PR #9).** The maintainer approved S4b on 2026-12-23, including the documented focus-event ordering deviation. The guaranteed focus ordering and the refusal of input during unresolved transitions stay. An automated review of the PR found ten defects, all fixed in `30a0bb0` ([list](docs/s4b.md#review-fixes-pr-9)). The defects:
+
+- Frame input was judged in the wrong document.
+- Frames with scrollbars were mapped at the wrong scale.
+- A frame that kept reloading made the page unreadable.
+- A late page target was reported as found only in frames.
+- A dialog in another tab left the foreground uncertain instead of naming the dialog.
+- `tab focus` with a dialog open changed state before refusing.
+- New windows opened in front even when asked not to.
+- A tab closing mid-navigation was reported as a timeout.
+- A guard read failure was not marked for disarming.
+- A partial benchmark job could be marked done.
+
+Seven tests were added (S4b 30). A second reviewer's two findings: one was already fixed by `30a0bb0` (frame guard reads); the other, in the test-only benchmark harness, made a verified fill or preparatory click count as a false verification. Fixed in `42e54ef` before the overnight run, with a strict measure and an upper bound. Checks on `30a0bb0`:
+
+- fmt and clippy are clean.
+- The workspace passed 242/242.
+- S3 gate: pass, 8/8. The mutation run had 0 wrong-node actions; deltas were 160/160 exact.
+- S1 gate: pass, 8/8, with 2,179 packets and 0 non-fixture.
+- S2 gate: pass, 9/9. The MCP SDKs passed 3/3 ([evidence](evidence/s4b/README.md#review-fixes-pr-9)).
+
+The open frame and evidence limits are tracked in [issue #10](https://github.com/Cheeks2184/Schlub/issues/10).
+
+**Against the acceptance criteria** ([roadmap](docs/roadmap.md#s4b--target-lifecycle)).
+
+- One foreground tab when stable, and no input during an unresolved transition: met and tested.
+- 100 mutation and process-swap trials with zero misroutes: met in every run.
+- No stuck dialogs: met. Stale input after focus changes: none seen. The one stuck-foreground case found was fixed.
+- Matching the recorded event sequence: **partly met.** Every switch delivers each tab exactly the headed reference's events, with the focus events in order and the old tab's loss before the new tab's gain. Where a visibility event falls among the focus events cannot be ordered through the protocol. The exact headed order held in 47/50 sequential and 194/200 parallel switches ([transition order](docs/s4b.md#transition-order)).
+
+**Remaining risks and limits.** Field values and scroll containers inside frames are not shown, and large frame documents are not read in parts. Rotated or skewed frames are refused. The pointer barrier is a measured mitigation, not a traced cause. The headed reference is one recorded probe on one Chrome build. Nothing in S4b has been measured with a model. Issue #3 remains a release prerequisite.
+
+**Follow-up.** Approved, merged through PR #9 and followed by the authorized overnight benchmark and S4c (see the top of this page).
 
 ## S4a record (2026-12-23)
 

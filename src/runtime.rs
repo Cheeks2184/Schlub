@@ -12,7 +12,7 @@ use serde_json::json;
 use tokio::sync::watch;
 use tokio::time::Instant;
 
-use crate::browser::session::Session;
+use crate::browser::tabs::Tabs;
 use crate::compat::detect::Choice;
 use crate::compat::{self, Manifest, RunPolicy};
 use crate::engine::{Engine, EngineError};
@@ -76,8 +76,9 @@ impl Experiments {
 #[derive(Debug)]
 pub struct Live {
     pub engine: Engine,
-    /// Shared so `events` can read the page's event ring without the slot lock.
-    pub page: Arc<Session>,
+    /// The session's tabs. Shared so `events` can read a tab's event ring
+    /// without the slot lock.
+    pub tabs: Arc<Tabs>,
     pub launch_ms: u64,
     /// Compatibility warning to deliver with the result that opened the session.
     pub warning: Option<Warning>,
@@ -134,8 +135,8 @@ pub async fn open(cfg: &RunConfig, deadline: Instant, cancel: &mut watch::Receiv
     };
     let events = engine.take_events().expect("fresh engine has its event stream");
     let attach_deadline = deadline.min(Instant::now() + crate::limits::LAUNCH_BUDGET);
-    let page = match Session::attach(engine.conn.clone(), events, cfg.policy.clone(), cfg.experiments, attach_deadline).await {
-        Ok(s) => s,
+    let tabs = match Tabs::start(engine.conn.clone(), events, cfg.policy.clone(), cfg.experiments, attach_deadline).await {
+        Ok(t) => t,
         Err(e) => {
             let mut body = e.phase("launch").into_body();
             if body.code == ErrorCode::EngineIncompatible {
@@ -147,11 +148,13 @@ pub async fn open(cfg: &RunConfig, deadline: Instant, cancel: &mut watch::Receiv
     };
     // Builds the manifest cannot vouch for must prove every capability first.
     if cfg.always_check || engine.assessment.policy == RunPolicy::AllowAfterChecks {
+        let page = tabs.first_page().expect("a started session has its first tab");
         let checks = compat::probe::run(&page, attach_deadline).await;
         engine.assessment.apply_checks(checks, Manifest::embedded());
         if engine.assessment.policy == RunPolicy::Refuse {
             let body = incompatible_body(&engine.assessment).phase("launch");
             drop(page);
+            drop(tabs);
             let cleanup = engine.close().await;
             return Err(OpenFailure { error: body, cleanup: Some(cleanup), launch_ms: ms(started.elapsed()) });
         }
@@ -160,18 +163,20 @@ pub async fn open(cfg: &RunConfig, deadline: Instant, cancel: &mut watch::Receiv
         .assessment
         .warning_message()
         .map(|m| Warning::new("engine_unverified", m).detail(json!({"compatibility": engine.assessment.to_value()})));
-    Ok(Live { engine, page: Arc::new(page), launch_ms: ms(started.elapsed()), warning })
+    Ok(Live { engine, tabs, launch_ms: ms(started.elapsed()), warning })
 }
 
 impl Live {
-    /// Whether the browser or page has gone away underneath us.
+    /// Whether the browser has gone away underneath us. A tab that closes or
+    /// crashes does not end the session (S4b): the others keep working and
+    /// `tab new` can open more.
     pub fn is_lost(&self) -> bool {
-        self.engine.browser_exited() || self.page.check_alive().is_err_and(|e| e.code == ErrorCode::SessionLost)
+        self.engine.browser_exited() || self.engine.conn.is_closed()
     }
 
     /// Close politely, then make sure. Consumes the session.
     pub async fn close(mut self) -> Cleanup {
-        drop(self.page);
+        drop(self.tabs);
         self.engine.close().await
     }
 }

@@ -259,6 +259,8 @@ SCALE_SIZES=500,1000,2000,4000,8000,16000,32000 SCALE_REPS=10 \
 EXP_REPS=10 cargo test --release --locked --test s4a_experiments experiment_measurements -- --ignored --nocapture
 ```
 
+S4b's checks are in `tests/s4b_lifecycle.rs`: tabs, popups, windows, the foreground switch against the headed order, close and crash, dialogs, history, pickers and permissions, frames, service workers, adapter agreement and the target mutation trials. `SCHLUB_TRIALS` sets the trial count (default 100). Add `--nocapture` to print the exact-order switch count and the trial summary ([S4b](s4b.md)).
+
 After an intended contract change, regenerate the golden transcripts with `SCHLUB_BLESS=1 cargo test --test s2_adapters` and review the diff.
 
 ## Gates and compatibility lab
