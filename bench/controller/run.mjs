@@ -9,8 +9,13 @@
 //   node controller/run.mjs --out <dir> [--tools schlub,playwright,agent-browser]
 //                           [--tasks T1,T2,...] [--master-seed N] [--no-warmup]
 //
+// Visible-result variants (T6-visible, T7-visible, T8-visible) run only when named in
+// --tasks; they are outside the default matrix and the headline totals (see tasks.mjs).
+//
 // Outputs in <dir>: manifest.json, schedule.json, rows.jsonl (one row per run),
 // summary.json and summary.md. The Markdown table is also printed to stdout.
+// Each row carries the S4a recovery measures (passedButReportedFailed, repeatedWrite,
+// verificationTimeouts, verificationTimeoutMs, unmeasured), derived in lib/measures.mjs.
 
 import { mkdirSync, appendFileSync, writeFileSync, rmSync, existsSync, readdirSync, copyFileSync } from "node:fs";
 import { join, resolve, dirname, basename } from "node:path";
@@ -27,6 +32,7 @@ import { newRunId, wrap, readStats, listProcesses, stopSlice, sliceDir } from ".
 import { stopper, STOPPED_EXIT } from "../lib/stop.mjs";
 import { repoFacts, hostFacts, chromeFacts, browserMainArgv, assertNoSandboxFlag, sha256File } from "../lib/manifest.mjs";
 import { buildSummary, toMarkdown } from "../lib/report.mjs";
+import { expectedWritesOf, recoveryFields, resultsFromCallLog, finalCallFailed } from "../lib/measures.mjs";
 
 import * as schlubDriver from "./drivers/schlub.mjs";
 import * as playwrightDriver from "./drivers/playwright.mjs";
@@ -339,6 +345,7 @@ async function runOne(entry, { fx, out, manifest, args, runNo }) {
   if (driverError) grade = { pass: false, reason: `driver error: ${driverError}` };
   else grade = task.grade({ seed: entry.seed, ledger, answer, truth });
   const wallMs = rec.elapsedSinceFirstCallMs();
+  const pass = grade.pass && !driverError;
 
   // Read the run's resources before the tool is closed, as the protocol requires.
   let cpuMs = null;
@@ -391,6 +398,19 @@ async function runOne(entry, { fx, out, manifest, args, runNo }) {
       : null;
   if (version && !manifest.tools[entry.tool].version) manifest.tools[entry.tool].version = version;
 
+  // Recovery measures (S4a). Verification fields are derived only for tools that return
+  // Schlub envelopes; the others are null with the reason. The final-result measure uses the
+  // last recorded call's status.
+  const recovery = recoveryFields({
+    pass,
+    ledger,
+    expected: expectedWritesOf(task, { seed: entry.seed, truth }),
+    finalFailed: finalCallFailed(rec.callLog),
+    results: resultsFromCallLog(rec.callLog),
+    structured: drv.REPORTS_ERROR_CODES === true,
+    unstructuredReason: `${drv.TOOL_LABEL} returns plain text, not Schlub error envelopes`,
+  });
+
   return {
     runNo,
     phase: entry.phase,
@@ -400,8 +420,9 @@ async function runOne(entry, { fx, out, manifest, args, runNo }) {
     task: task.id,
     taskName: task.name,
     seed: entry.seed,
-    pass: grade.pass && !driverError,
-    failure: grade.pass && !driverError ? null : grade.reason,
+    variant: task.variant ?? null,
+    pass,
+    failure: pass ? null : grade.reason,
     ledgerEntries: ledger.length,
     calls: rec.calls,
     retries: rec.retries,
@@ -420,6 +441,7 @@ async function runOne(entry, { fx, out, manifest, args, runNo }) {
     profileLeftByTool,
     profileRemovedByHarness,
     diagnostic: !!task.diagnostic,
+    ...recovery,
     callLog: rec.callLog,
     notes: rec.notes,
     runId,

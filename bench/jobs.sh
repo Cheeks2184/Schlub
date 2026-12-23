@@ -14,6 +14,10 @@
 # Jobs (each independent; a finished job is never rerun for the same commit):
 #   selfcheck   grader self-check (seconds; runs before controller)
 #   controller  fixed scripts, 3 tools x 8 tasks x 5 seeds + diagnostics (~4 min)
+#               With VARIANTS=visible it also runs T6-visible, T7-visible and T8-visible
+#               (the same tasks with their result shown in a status line). That run is its own
+#               job, controller-visible, with its own directory and DONE marker, so the default
+#               matrix for the commit is unchanged. Its rows are outside the headline totals.
 #   agent       model-driven pilot, 3 tools x 8 tasks x 3 seeds (~45 min; needs a
 #               logged-in `claude` CLI and spends model usage). Resumable: a stopped
 #               or interrupted job continues from its last finished run.
@@ -25,11 +29,15 @@
 # Builds: target/bench-build (separate from target/release, see build()).
 # Outputs: raw results in $OUT/<job>/ (default target/bench/<commit>, git-ignored),
 # with binaries snapshotted in each job's bin/. A finished job publishes a redacted
-# copy (no transcripts, no host paths) to evidence/s3/bench/<job>/<commit>/.
+# copy (no transcripts, no host paths) to $EVIDENCE/<job>/<commit>/.
 #
 # Env: BENCH_PLAYWRIGHT_CLI  path to @playwright/mcp's cli.js   (controller, agent)
 #      BENCH_AGENT_BROWSER   path to the agent-browser binary   (controller, agent)
 #      OUT                   output root (default target/bench/<commit>)
+#      EVIDENCE              publish root, relative to the repository root
+#                            (default evidence/s3/bench; an S4a run uses evidence/s4a/bench)
+#      VARIANTS              "visible" adds the visible-result variants to the controller job
+#                            (job name controller-visible); empty (default) keeps the matrix
 #      SEEDS                 agent seeds per task (default 3)
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 9
@@ -37,6 +45,12 @@ repo=$(pwd)
 commit=$(git rev-parse --short HEAD)
 [ -z "$(git status --porcelain --untracked-files=no)" ] || commit="$commit-dirty"
 out=${OUT:-target/bench/$commit}
+evidence=${EVIDENCE:-evidence/s3/bench}
+case "${VARIANTS:-}" in
+  ""|visible) ;;
+  *) echo "VARIANTS must be empty or 'visible' (got '$VARIANTS')" >&2; exit 2 ;;
+esac
+[ -n "$evidence" ] || { echo "EVIDENCE must not be empty" >&2; exit 2; }
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 all_jobs=(selfcheck controller agent)
@@ -50,7 +64,8 @@ state() { # done | partial | pending
 case "${1:-}" in
   status)
     echo "results: $out"
-    for j in "${all_jobs[@]}"; do
+    for j in "${all_jobs[@]}" controller-visible; do
+      [ "$j" = controller-visible ] && [ ! -d "$out/$j" ] && continue
       extra=""
       [ -f "$out/$j/runs.jsonl" ] && extra=" ($(wc -l < "$out/$j/runs.jsonl") runs recorded)"
       [ -f "$out/$j/rows.jsonl" ] && extra=" ($(wc -l < "$out/$j/rows.jsonl") runs recorded)"
@@ -58,7 +73,7 @@ case "${1:-}" in
     done
     exit 0 ;;
   stop)
-    for j in "${all_jobs[@]}"; do [ -d "$out/$j" ] && [ ! -f "$out/$j/DONE" ] && touch "$out/$j/STOP"; done
+    for j in "${all_jobs[@]}" controller-visible; do [ -d "$out/$j" ] && [ ! -f "$out/$j/DONE" ] && touch "$out/$j/STOP"; done
     echo "stop requested; running jobs finish their current run and exit"
     exit 0 ;;
 esac
@@ -101,7 +116,7 @@ need_tools() {
 # Copy a finished job's summaries into the evidence tree, without host paths.
 publish() {
   local job=$1; shift
-  local dest="evidence/s3/bench/$job/$commit"
+  local dest="$evidence/$job/$commit"
   mkdir -p "$dest"
   local pw_dir ab_dir
   pw_dir=$(dirname "${BENCH_PLAYWRIGHT_CLI:-/nonexistent/x}")
@@ -137,6 +152,8 @@ build() {
 overall=0
 for job in "${jobs_to_run[@]}"; do
   [ $stopping = 1 ] && break
+  # VARIANTS=visible: the controller job becomes controller-visible (own directory and DONE marker).
+  if [ "$job" = controller ] && [ "${VARIANTS:-}" = visible ]; then job=controller-visible; fi
   if [ "$(state "$job")" = done ]; then echo "$job: done for $commit (results in $out/$job)"; continue; fi
   build || { echo "build failed" >&2; exit 1; }
   dir="$out/$job"
@@ -148,16 +165,18 @@ for job in "${jobs_to_run[@]}"; do
       run_detached "$dir/selfcheck.txt" node bench/lib/selfcheck.mjs --exe "$bin/schlub-fixture"
       rc=$?; tail -1 "$dir/selfcheck.txt"
       [ $rc = 0 ] && touch "$dir/DONE" ;;
-    controller)
+    controller|controller-visible)
       need_tools || exit 2
+      tasks=T1,T2,T3,T4,T5,T6,T7,T8,T2-now,T2-fast
+      [ "$job" = controller-visible ] && tasks=$tasks,T6-visible,T7-visible,T8-visible
       # Not resumable at run level (its blocks are randomized as a whole), and short:
       # a partial matrix is kept aside, then the job starts over.
       [ -d "$dir" ] && mv "$dir" "$dir.partial-$(date +%Y%m%d-%H%M%S)"
-      run_detached "$out/controller.log" env BENCH_SCHLUB_BIN="$bin/schlub" \
+      run_detached "$out/$job.log" env BENCH_SCHLUB_BIN="$bin/schlub" \
         BENCH_FIXTURE_BIN="$bin/schlub-fixture" BENCH_BUILD_REVISION="$(git rev-parse HEAD)" \
-        node bench/controller/run.mjs --out "$dir" --tasks T1,T2,T3,T4,T5,T6,T7,T8,T2-now,T2-fast
+        node bench/controller/run.mjs --out "$dir" --tasks "$tasks"
       rc=$?
-      if [ $rc = 0 ]; then touch "$dir/DONE"; publish controller summary.md summary.json rows.jsonl schedule.json manifest.json; fi ;;
+      if [ $rc = 0 ]; then touch "$dir/DONE"; publish "$job" summary.md summary.json rows.jsonl schedule.json manifest.json; fi ;;
     agent)
       need_tools || exit 2
       command -v claude > /dev/null || { echo "the agent job needs the claude CLI" >&2; exit 2; }
@@ -166,12 +185,12 @@ for job in "${jobs_to_run[@]}"; do
         BENCH_FIXTURE="$bin/schlub-fixture" \
         node bench/agent/run.mjs --out "$dir" --seeds "${SEEDS:-3}"
       rc=$?
-      if [ $rc = 0 ]; then touch "$dir/DONE"; publish agent summary.md summary.json runs.jsonl manifest.json; fi ;;
+      if [ $rc = 0 ]; then touch "$dir/DONE"; publish "$job" summary.md summary.json runs.jsonl manifest.json; fi ;;
     *) echo "unknown job $job (jobs: ${all_jobs[*]})" >&2; exit 2 ;;
   esac
   case $rc in
     0) echo "$job: done" ;;
-    3) if [ "$job" = controller ]; then
+    3) if [ "$job" = controller ] || [ "$job" = controller-visible ]; then
          echo "$job: stopped; completed runs kept in $dir; a rerun moves them aside and starts the matrix again"
        else
          echo "$job: stopped; completed runs kept in $dir; rerun to continue"

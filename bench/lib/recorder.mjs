@@ -8,9 +8,14 @@
 //     or CLI stdout + stderr). structuredBytes is reported separately.
 // Driver-level retries (for example rejecting a late banner and repeating a click)
 // are counted as calls by the invocation itself and separately as `retries`.
+//
+// callLog holds one tuple per call: [name, status, responseBytes, elapsedMs, errorCode,
+// waitedMs]. The first four fields are the original shape. errorCode and waitedMs are
+// null unless the MCP result was a Schlub envelope (see lib/measures.mjs).
 
 import { spawn } from "node:child_process";
 import { wrap } from "./cgroup.mjs";
+import { parseEnvelope } from "./measures.mjs";
 
 const hr = () => Number(process.hrtime.bigint()) / 1e6;
 
@@ -41,7 +46,17 @@ export class Recorder {
     this.responseBytes += r.responseBytes;
     this.structuredBytes += r.structuredBytes;
     if (!r.ok) this.toolErrors += 1;
-    this.callLog.push([name, r.ok ? "ok" : r.protocolError ? "protocol_error" : "error", r.responseBytes, Math.round(r.ms)]);
+    // The error code and detail.waitedMs come from Schlub's response envelope. Plain-text
+    // results (Playwright) have neither; lib/measures.mjs reports that as unmeasured.
+    const env = parseEnvelope(r.text);
+    this.callLog.push([
+      name,
+      r.ok ? "ok" : r.protocolError ? "protocol_error" : "error",
+      r.responseBytes,
+      Math.round(r.ms),
+      env.code,
+      env.waitedMs,
+    ]);
     return r;
   }
 
@@ -83,7 +98,8 @@ export class Recorder {
     this.requestBytes += reqBytes;
     this.responseBytes += respBytes;
     if (out.code !== 0) this.toolErrors += 1;
-    this.callLog.push([argv.slice(1, 3).join(" "), out.code === 0 ? "ok" : `exit_${out.code}`, respBytes, Math.round(ms)]);
+    // CLI output is not a Schlub envelope, so no error code or waitedMs is recorded.
+    this.callLog.push([argv.slice(1, 3).join(" "), out.code === 0 ? "ok" : `exit_${out.code}`, respBytes, Math.round(ms), null, null]);
     return { ...out, ms };
   }
 

@@ -23,6 +23,8 @@ import { readFileSync } from "node:fs";
 
 export const TOOL_ID = "playwright";
 export const TOOL_LABEL = "Playwright MCP 0.0.88";
+// Plain-text results: no error codes, so the verification timeout measures are null (lib/measures.mjs).
+export const REPORTS_ERROR_CODES = false;
 export const kind = "mcp";
 export const PROTOCOL_VERSION = "2025-06-18";
 

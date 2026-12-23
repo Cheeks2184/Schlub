@@ -12,6 +12,9 @@ export const TOOL_ID = "schlub";
 export const TOOL_LABEL = "Schlub MCP";
 export const PROTOCOL_VERSION = "2025-06-18";
 export const kind = "mcp";
+// Schlub returns JSON envelopes with error codes (outcome_unknown, deadline), so the
+// recovery measures about verification timeouts can be derived from its results.
+export const REPORTS_ERROR_CODES = true;
 
 /**
  * Full argv for the Schlub MCP server, before the systemd-run wrapper is applied.
@@ -20,6 +23,16 @@ export const kind = "mcp";
  */
 export function serverArgv({ cfg, allowedOrigin }) {
   return [cfg.schlubBin, "mcp", "--allow-origin", allowedOrigin, "--engine", cfg.chrome];
+}
+
+/**
+ * The scripted write's expectation. Silent tasks pass the action through unchanged. A
+ * visible-result variant (task.statusTextFor, see tasks.mjs) instead waits for the page's
+ * status line to name the write, which is the visible-result check the S4a comparison needs.
+ */
+function withVisibleResult(task, seed, act) {
+  if (!task.statusTextFor) return act;
+  return { ...act, expect: { kind: "visible", target: { role: "status", hasText: task.statusTextFor(seed) } } };
 }
 
 /** Parse the JSON envelope a Schlub tool returns in content[0].text. */
@@ -205,24 +218,35 @@ export async function runTask({ client, rec, task, seed, url }) {
         }),
         "open orders",
       );
-      must(rec, await call("schlub_act", { kind: "click", target: { role: "button", name: "Cancel order 2" } }), "cancel order 2");
+      must(
+        rec,
+        await call("schlub_act", withVisibleResult(task, seed, { kind: "click", target: { role: "button", name: "Cancel order 2" } })),
+        "cancel order 2",
+      );
       return {};
     }
     case "T7": {
       must(rec, await go(), "navigate");
       must(
         rec,
-        await call("schlub_act", {
-          kind: "click",
-          target: { role: "button", name: "Edit", within: { role: "article", name: "Gamma" } },
-        }),
+        await call(
+          "schlub_act",
+          withVisibleResult(task, seed, {
+            kind: "click",
+            target: { role: "button", name: "Edit", within: { role: "article", name: "Gamma" } },
+          }),
+        ),
         "edit Gamma",
       );
       return {};
     }
     case "T8": {
       must(rec, await go(), "navigate");
-      must(rec, await call("schlub_act", { kind: "click", target: { role: "button", name: "Archive message 9" } }), "archive 9");
+      must(
+        rec,
+        await call("schlub_act", withVisibleResult(task, seed, { kind: "click", target: { role: "button", name: "Archive message 9" } })),
+        "archive 9",
+      );
       return {};
     }
     default:

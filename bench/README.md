@@ -23,6 +23,9 @@ This directory is test-only. Nothing in `bench/` ships, and `src/` must not impo
 It does not measure model tokens, planning quality, or accuracy under real model behavior.
 Those are measured by the model-driven layer in `bench/agent/` ([below](#agent-layer)).
 
+The S4a recovery measures (passed but reported failed, repeated writes, verification timeouts)
+are added to every row and summary of both layers. See [recovery measures](#recovery-measures).
+
 ## Running the benchmarks as jobs
 
 Benchmarks are slow, and the model-driven one costs model usage, so they never gate a
@@ -37,12 +40,15 @@ bench/jobs.sh                  # every pending job for the current commit, in or
 bench/jobs.sh controller       # one job (selfcheck, controller or agent)
 bench/jobs.sh status           # done, partial or pending, with run counts
 bench/jobs.sh stop             # finish the run in flight, keep results, exit 3
+VARIANTS=visible bench/jobs.sh controller   # the controller job with the visible-result variants
+EVIDENCE=evidence/s4a/bench bench/jobs.sh controller   # publish to another root
 ```
 
 | Job | What it runs | Time | Resume |
 | --- | --- | --- | --- |
 | `selfcheck` | Grader self-check against the live fixture | seconds | Reruns |
 | `controller` | Fixed scripts: 3 tools × 8 tasks × 5 seeds, plus the two diagnostic tasks | about 4 min | A stopped matrix is moved aside (`controller.partial-<time>`) and the job starts over, because its blocks are randomized as a whole |
+| `controller-visible` | `controller` with `VARIANTS=visible`: the same matrix plus T6-visible, T7-visible, T8-visible (outside the totals) | about 5 min | As `controller` |
 | `agent` | Model-driven pilot: 3 tools × 8 tasks × 3 seeds (`SEEDS`) | about 45 min, model usage | Continues from the last finished run |
 
 - **Separate builds.** Jobs build `schlub` and `schlub-fixture` into `target/bench-build/`, never
@@ -57,15 +63,20 @@ bench/jobs.sh stop             # finish the run in flight, keep results, exit 3
   the run in flight finish, records `stoppedAt` and `completedRuns` in the manifest, and exits 3.
   Runners start in their own session, so a Ctrl-C reaches only the job script, never a half-finished run.
 - `OUT` changes the output root; `SEEDS` the agent seeds per task.
+- `EVIDENCE` changes the publish root (default `evidence/s3/bench`, relative to the repository root). An S4a run publishes to `evidence/s4a/bench`. Nothing is published by a run that stops early.
+- `VARIANTS=visible` adds the visible-result variants to the controller job. It runs as its own job, `controller-visible`, with its own directory and `DONE` marker, so the default matrix for a commit is not touched. Any other value is refused.
 
 The commands below run one layer directly, without the job wrapper.
 
 ## Layout
 
-- `tasks.mjs`: the eight tasks, seed derivation, graders, and the diagnostic tasks.
+- `tasks.mjs`: the eight tasks, seed derivation, graders, the expected writes per task, the diagnostic tasks and the visible-result variants.
 - `controller/run.mjs`: schedule, runner, summary and report.
 - `controller/drivers/schlub.mjs`, `playwright.mjs`, `agent-browser.mjs`: one fixed script per task for each tool.
-- `lib/`: MCP stdio client, cgroup accounting, fixture control, recorder, PRNG, stats, manifest, report, the stop signal (`stop.mjs`) and the grader self-check.
+- `lib/`: MCP stdio client, cgroup accounting, fixture control, recorder, PRNG, stats, manifest, report (`report.mjs`), the stop signal (`stop.mjs`) and the grader self-check.
+- `lib/measures.mjs`: the recovery measures, shared by both layers and both reports.
+- `lib/transcript.mjs`, `lib/agent-report.mjs`: the agent layer's transcript reader and its summary and report.
+- `lib/report.test.mjs`: the unit tests (`npm test`).
 - `agent/run.mjs`: the model-driven layer ([below](#agent-layer)).
 - `jobs.sh`: the job wrapper ([above](#running-the-benchmarks-as-jobs)).
 
@@ -83,6 +94,9 @@ The commands below run one layer directly, without the job wrapper.
 ```sh
 cd bench
 
+# 0. Unit tests for the summaries and recovery measures (no fixture, no browser, no dependencies).
+npm test
+
 # 1. Grader self-check. Every task's grader must reject wrong-target and empty ledgers.
 node lib/selfcheck.mjs --exe ../target/release/schlub-fixture
 
@@ -97,16 +111,21 @@ node controller/run.mjs --out /path/to/out
 
 Options: `--tools schlub,playwright,agent-browser`, `--tasks T1,...,T8`, `--master-seed N`
 (default `20261222`), `--no-warmup`. Diagnostic tasks run only when named, for example
-`--tasks T2-now,T2-fast`.
+`--tasks T2-now,T2-fast`. Visible-result variants run only when named, for example
+`--tasks T6-visible,T7-visible,T8-visible` (see [visible-result variants](#visible-result-variants)).
 
 The runner copies both binaries into `<out>/bin/` before the first run, so a rebuild in the
 workspace cannot change them mid-run. `manifest.json` records their SHA-256 hashes.
 `BENCH_BUILD_REVISION` is only a label. The hashes identify the binaries, and the repository
 `dirty` flag and `dirtyPaths` record uncommitted changes.
 
-Outputs in `<out>/`: `summary.md` (the Markdown table), `summary.json`, `rows.jsonl` (one row
-per run with call log, notes and profile evidence), `schedule.json` and `manifest.json`. Per-run
-work directories are removed at the end of each run.
+Outputs in `<out>/`: `summary.md` (the Markdown tables), `summary.json`, `rows.jsonl` (one row
+per run with call log, notes, profile evidence and recovery measures), `schedule.json` and
+`manifest.json`. Per-run work directories are removed at the end of each run.
+
+`callLog` entries are `[name, status, responseBytes, elapsedMs, errorCode, waitedMs]`. The first
+four fields are unchanged. `errorCode` and `waitedMs` come from Schlub's response envelope and are
+`null` for other tools and for successful calls.
 
 ## Protocol
 
@@ -124,6 +143,62 @@ work directories are removed at the end of each run.
 4. A driver may retry only after a tool error that tells it to observe again (for example a covered click, or `occluded`). Each retry is counted in calls and `retries`. A driver never repeats a write whose effect is unknown.
 5. Warm-ups and diagnostic tasks are reported but excluded from totals. Failures are listed verbatim.
 
+## Visible-result variants
+
+The fixture's `result=` query shows what a page does after a recorded action. The original pages
+are `silent`: the action is recorded and nothing appears, so an observation cannot confirm it. The
+variants show the result at once (`visible`) and are scored separately:
+
+| Task | Variant | Page | Status line the Schlub script waits for |
+| --- | --- | --- | --- |
+| T6 | `T6-visible` | `spa?seed=N&result=visible` | `Order 2 cancelled` |
+| T7 | `T7-visible` | `dupes?seed=N&result=visible` | `Editing Gamma` |
+| T8 | `T8-visible` | `scroll?seed=N&result=visible` | `Message 9 archived` |
+
+Each variant uses its original grader, instruction and script. For Schlub, the script's write
+action carries `expect: { kind: "visible", target: { role: "status", hasText: ... } }`, so a missing
+result is reported as `outcome_unknown` or `deadline` rather than passing silently. The silent scripts
+are unchanged. Playwright and agent-browser run their existing scripts for the variants, so their
+variant rows are not waiting for the status line. Compare variant rows within a tool, not across tools.
+
+Variant rows get their own cells and summary rows. They are excluded from the 8-task totals and the
+recovery totals, the same as the diagnostic tasks.
+
+## Recovery measures
+
+These measures record what happened after a write or a verification timeout. They come from the
+rows, so a published `rows.jsonl` can be recomputed.
+
+| Measure | Definition | Controller rows | Agent rows |
+| --- | --- | --- | --- |
+| `passedButReportedFailed` | Graded pass, and the final report said failure | The last recorded call was not `ok` | `RESULT: failed` (or no `RESULT` line) in the final message |
+| `repeatedWrite` | The ledger has more entries than the grader expects, or an exact `[action, item]` pair occurs twice | Ledger | Ledger |
+| `verificationTimeouts` | Tool results whose error code is `outcome_unknown` or `deadline` | Recorded call results | Tool results in the transcript |
+| `verificationTimeoutMs` | Sum of those results' `detail.waitedMs`; the call's elapsed time when `waitedMs` is absent | Recorded call results and elapsed time | Transcript `waitedMs`; `null` if a timeout has none, because the reader keeps no per-call duration |
+
+Rules that keep the measures honest:
+
+- **Expected writes come from the grader.** Each task's `expectedLedger` mirrors its grader's exact
+  expectation (`tasks.mjs`). `report.test.mjs` checks that every grader accepts its own expectation.
+  No label is compared beyond the exact pairs.
+- **`repeatedWrite` is literal.** An extra entry is counted whatever its action, including a consent
+  entry or a wrong-target write. The grader still decides the pass, so these rows also fail.
+- **Null is not zero.** A measure that cannot be derived is `null`, with the reason in the row's
+  `unmeasured` object. Playwright and agent-browser return plain text, so both verification measures
+  are `null` for them. Rows from before these measures existed are also unmeasured. Summaries count
+  unmeasured rows separately.
+- **Unknown reports stay separate.** `claimedDone` is `null` when the agent run produced no final
+  result (killed or cut off). It is `false` only when a final result exists without a `RESULT: done`
+  line. A pass with an unknown report is `passedButReportedFailed: null`.
+- **Agent measures are computed when a run finishes.** They are derived from the in-memory transcript
+  and stored in the row, so a published `runs.jsonl` still carries them. Transcripts are not published.
+- **Batches count once.** A Schlub `batch` result is one tool result. Its error code is the failing
+  step's code, and nested step records are not counted separately.
+
+Run `npm test` to check the derivations against synthetic positive and broken controls. The live
+form of the timeout control is a `result=noop` page, where the status line never appears: Schlub
+returns an `outcome_unknown` envelope with `detail.waitedMs`, which the derivation counts.
+
 ## Known asymmetries
 
 Read these before comparing numbers.
@@ -139,6 +214,19 @@ Read these before comparing numbers.
 - **Memory.** cgroup `memory.peak` includes page cache charged to the slice. Read it as an upper bound on the run's footprint.
 - **Chrome flags.** Each tool launches Chrome with its own flags: Schlub's own launch, Playwright `--headless --isolated --sandbox`, and agent-browser `--headless=new`. Flags are not normalized. Each browser argv is recorded in `manifest.json`.
 - **List item formula.** T1 uses `40 + 7 * seed` from the task spec. The S3 gate uses `20 + 7 * seed`. The matrix follows the spec.
+- **Variant scripts.** The visible-result variants use the Schlub script's status expectation only. Playwright and agent-browser run their silent scripts (see [visible-result variants](#visible-result-variants)).
+
+## Unit tests
+
+`npm test` runs `lib/report.test.mjs` with the node test runner, with no dependencies. The tests use
+synthetic rows built the way the runners build theirs. They cover a positive control (a pass with a
+claimed done and one write, no flags), a passed-but-reported-failed row, a repeated write, a false
+success, verification timeout accounting, null measures staying null, diagnostic and variant rows
+outside the totals, the expected writes against each grader, and the Schlub driver's expectation for
+the variants (silent scripts unchanged).
+
+The script is `node --test "lib/*.test.mjs"`. The bare `node --test lib/` form does not work on
+Node 24: it treats the directory as a module path.
 
 ## Grader self-check
 
@@ -193,6 +281,10 @@ cd bench
 BENCH_PLAYWRIGHT_CLI=/path/to/@playwright/mcp/cli.js BENCH_AGENT_BROWSER=/path/to/agent-browser \
 node agent/run.mjs --out /path/to/out --seeds 3 [--tools ...] [--tasks ...] [--model claude-haiku-5-5]
 ```
+
+The recovery measures are derived from each run's transcript when it finishes, and stored in its
+row. Results from before these measures existed have them unmeasured. `--report` recomputes the
+summary from `runs.jsonl`.
 
 This needs a logged-in `claude` CLI and costs model usage; ordinary verification never runs it. Outputs: `summary.md`, `summary.json`, `runs.jsonl` (one row per run, resumable: rerunning the command skips finished runs), `manifest.json` and `transcripts/` (full stream-json per run, kept local because it repeats page content and local paths).
 

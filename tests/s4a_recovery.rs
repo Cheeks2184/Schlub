@@ -14,6 +14,7 @@
 //! | #2 unmet expectations keep their reasons | `unmet_expectations_say_what_was_observed` |
 //! | #3 delivered versus uncertain | `delivered_input_is_reported_with_proof_of_arrival` |
 //! | #4 undecidable conditions stop early | `conditions_that_can_never_be_decided_stop_at_once` |
+//! | T6 lost replies, partial batch, new process | `lost_replies_never_cause_a_second_write` |
 //!
 //! Requires a supported Chromium (`SCHLUB_TEST_ENGINE` selects one). Never
 //! silently skipped.
@@ -39,7 +40,11 @@ struct H {
 
 impl H {
     async fn start() -> H {
-        let fx = Fixture::start().await.expect("fixture starts");
+        H::on(Fixture::start().await.expect("fixture starts")).await
+    }
+
+    /// A new controller process on an existing fixture (same server ledger).
+    async fn on(fx: Fixture) -> H {
         let mut b = Client::builder(exe()).allow_origin(&fx.allowed_origin());
         if let Ok(e) = std::env::var("SCHLUB_TEST_ENGINE")
             && !e.is_empty()
@@ -90,6 +95,18 @@ impl H {
         }
         tokio::time::sleep(Duration::from_millis(300)).await;
         self.ledger()
+    }
+
+    /// `request status` for an ID, once it is no longer pending (bounded).
+    async fn settled_status(&self, id: &str) -> Value {
+        let end = Instant::now() + Duration::from_secs(6);
+        loop {
+            let s = self.ok("request", json!({"kind": "status", "requestId": id})).await;
+            if s["state"] != "pending" || Instant::now() > end {
+                return s;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
     }
 
     async fn close(self) {
@@ -509,5 +526,112 @@ async fn protected_values_never_leave_the_page() {
         }
         assert!(!out.contains("123456"), "a typed code leaked: {out}");
     }
+    h.close().await;
+}
+
+/// The T6 regression for lost replies (docs/s4a.md, "T6 regression for #3 and
+/// #7"), graded by the server ledger:
+///
+/// 1. Within a live controller, a caller that loses the reply after dispatch
+///    and sends the *same* request again gets the stored result or in-flight
+///    status: never a second click.
+/// 2. Loss before dispatch: the request is cancelled with effect `none` and
+///    nothing is written.
+/// 3. A partial batch reports its applied prefix; replaying it adds nothing.
+/// 4. A new controller process has no receipts from the old one: `request
+///    status` says `unknown` rather than inventing a result, and the new
+///    process does nothing on its own. (A lost connection ends the replay
+///    guarantee; callers must check the site, not resend.)
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn lost_replies_never_cause_a_second_write() {
+    let h = H::start().await;
+
+    // 1. Reply lost after dispatch, same ID resent in the same controller.
+    h.go("spa/orders?seed=1&result=delayed").await;
+    let cancel2 = json!({"kind": "click", "target": {"role": "button", "name": "Cancel order 2"},
+                         "expect": {"kind": "visible", "target": {"role": "status", "hasText": "Order 2 cancelled"}}});
+    let call = Call::new("act", cancel2.clone()).with_id("t6-lost-after").with_timeout(Duration::from_secs(5));
+    let c = h.c.clone();
+    let lost = tokio::spawn(async move { c.call(call).await });
+    // The server has the write: the click was certainly dispatched. Now the
+    // caller loses the reply (its future is dropped, as a host would on a
+    // broken pipe or a timeout of its own).
+    let l = h.ledger_settled(1, Duration::from_secs(3)).await;
+    assert_eq!(entries(&l), vec![pair("cancel", "2")]);
+    lost.abort();
+    let _ = lost.await;
+    // While the original is still running, the identical request is told so
+    // (`busy`, nothing sent by this reply) instead of running again.
+    let resend = || h.c.call(Call::new("act", cancel2.clone()).with_id("t6-lost-after").with_timeout(Duration::from_secs(5)));
+    let again = resend().await.expect("transport works");
+    if code(&again) == "busy" {
+        assert!(again.error.as_ref().is_some_and(|e| e.message.contains("still running")), "{}", show(&again));
+    }
+    let s = h.settled_status("t6-lost-after").await;
+    assert_eq!(s["state"], "done", "{s}");
+    // Once it has finished, the identical request returns the stored result,
+    // which admits the click that happened.
+    let stored = resend().await.expect("transport works");
+    assert_ne!(stored.effect, Effect::None, "the stored result must not deny the click: {}", show(&stored));
+    let l = h.ledger_settled(1, Duration::from_millis(1500)).await;
+    assert_eq!(entries(&l), vec![pair("cancel", "2")], "a replay never clicks again");
+
+    // 2. Reply lost before dispatch: the target never appears, the caller
+    // gives up, and nothing is written.
+    let call = Call::new("act", json!({"kind": "click", "target": {"role": "button", "name": "Cancel order 9"}}))
+        .with_id("t6-lost-before")
+        .with_timeout(Duration::from_secs(5));
+    let c = h.c.clone();
+    let lost = tokio::spawn(async move { c.call(call).await });
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    lost.abort();
+    let _ = lost.await;
+    let s = h.settled_status("t6-lost-before").await;
+    assert_eq!(s["state"], "done", "{s}");
+    assert_eq!(
+        (s["receipt"]["effect"].clone(), s["receipt"]["error"].clone()),
+        (json!("none"), json!("cancelled")),
+        "cancelled before anything was sent: {s}"
+    );
+    assert_eq!(h.ledger().len(), 1);
+
+    // 3. A partial batch: the first click lands, the second target is
+    // missing. The applied prefix is reported; replaying the batch adds nothing.
+    h.go("spa/orders?seed=2").await;
+    let steps = json!({"return": "summary", "steps": [
+        {"op": "act", "args": {"kind": "click", "target": {"role": "button", "name": "Cancel order 3"}}},
+        {"op": "act", "timeoutMs": 600, "args": {"kind": "click", "target": {"role": "button", "name": "Cancel order 9"}}}
+    ]});
+    let first = h.c.call(Call::new("batch", steps.clone()).with_id("t6-partial")).await.expect("transport works");
+    assert_eq!((first.ok, first.effect), (false, Effect::Partial), "{}", show(&first));
+    let l = h.ledger_settled(2, Duration::from_secs(2)).await;
+    assert_eq!(entries(&l[1..]), vec![pair("cancel", "3")]);
+    let replay = h.c.call(Call::new("batch", steps).with_id("t6-partial")).await.expect("transport works");
+    assert_eq!(replay.effect, Effect::Partial, "{}", show(&replay));
+    let l = h.ledger_settled(2, Duration::from_secs(1)).await;
+    assert_eq!(l.len(), 2, "replaying a partial batch never resends its applied prefix");
+
+    // 4. The connection is lost while a write is in flight; a new process
+    // starts. It holds no receipts and does nothing by itself.
+    h.go("spa/orders?seed=1&result=delayed").await;
+    let call = Call::new(
+        "act",
+        json!({"kind": "click", "target": {"role": "button", "name": "Cancel order 1"},
+                                       "expect": {"kind": "visible", "target": {"role": "status", "hasText": "Order 1 cancelled"}}}),
+    )
+    .with_id("t6-lost-process")
+    .with_timeout(Duration::from_secs(5));
+    let c = h.c.clone();
+    let lost = tokio::spawn(async move { c.call(call).await });
+    let l = h.ledger_settled(3, Duration::from_secs(3)).await;
+    assert_eq!(entries(&l[2..]), vec![pair("cancel", "1")]);
+    let H { fx, c } = h;
+    c.close().await.expect("controller exits cleanly");
+    let _ = lost.await;
+    let h = H::on(fx).await;
+    let s = h.ok("request", json!({"kind": "status", "requestId": "t6-lost-process"})).await;
+    assert_eq!(s["state"], "unknown", "a new process has no receipts from the old one: {s}");
+    let l = h.ledger_settled(3, Duration::from_secs(1)).await;
+    assert_eq!(l.len(), 3, "the new process resends nothing");
     h.close().await;
 }
