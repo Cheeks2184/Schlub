@@ -102,6 +102,7 @@ function armTotals(rows) {
     wallMs: summarize(rs.map((r) => r.wallMs).filter(isNum)),
     falseSuccess: rs.filter((r) => r.falseSuccess === true).length,
     falseVerification: countKnown(rs.map((r) => r.falseVerification)),
+    falseVerificationAny: countKnown(rs.map((r) => r.falseVerificationAny)),
     repeatedWrite: countKnown(rs.map((r) => r.repeatedWrite)),
     passedButReportedFailed: countKnown(rs.map((r) => r.passedButReportedFailed)),
   };
@@ -163,10 +164,10 @@ export function compareMarkdown(c) {
   const out = [];
   const m = c.base.manifest;
   out.push(`Paired comparison of Schlub experiment arms against the default arm (\`${c.base.dir}\`). Model ${m.model}. Pilot: not powered; see bench/README.md#experiment-arms.`, "");
-  out.push("| Arm | Runs | Success | Model requests per success | Input tokens per success | Output tokens per success | Cost per success (USD) | Cache-read share | Wall p50 / p95 (s) | False success | False verification | Repeated write | Passed but reported failed |");
-  out.push("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
+  out.push("| Arm | Runs | Success | Model requests per success | Input tokens per success | Output tokens per success | Cost per success (USD) | Cache-read share | Wall p50 / p95 (s) | False success | False verification | Any verified commit, write missing | Repeated write | Passed but reported failed |");
+  out.push("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
   const row = (label, t) =>
-    `| ${label} | ${t.runs} | ${t.passed}/${t.runs} | ${fmt(t.modelRequestsPerSuccess, 2)} | ${fmt(t.inputTokensPerSuccess)} | ${fmt(t.outputTokensPerSuccess)} | ${fmt(t.costUsdPerSuccess, 4)} | ${pct(t.cacheReadShare)} | ${fmt((t.wallMs.p50 ?? 0) / 1000, 1)} / ${fmt((t.wallMs.p95 ?? 0) / 1000, 1)} | ${t.falseSuccess} | ${cnt(t.falseVerification)} | ${cnt(t.repeatedWrite)} | ${cnt(t.passedButReportedFailed)} |`;
+    `| ${label} | ${t.runs} | ${t.passed}/${t.runs} | ${fmt(t.modelRequestsPerSuccess, 2)} | ${fmt(t.inputTokensPerSuccess)} | ${fmt(t.outputTokensPerSuccess)} | ${fmt(t.costUsdPerSuccess, 4)} | ${pct(t.cacheReadShare)} | ${fmt((t.wallMs.p50 ?? 0) / 1000, 1)} / ${fmt((t.wallMs.p95 ?? 0) / 1000, 1)} | ${t.falseSuccess} | ${cnt(t.falseVerification)} | ${cnt(t.falseVerificationAny)} | ${cnt(t.repeatedWrite)} | ${cnt(t.passedButReportedFailed)} |`;
   out.push(row("Schlub, default", c.base.schlub));
   for (const a of c.arms) out.push(row(`Schlub + ${a.experiments.join(" + ") || "?"}`, a.schlub));
   for (const [tool, t] of Object.entries(c.reference)) out.push(row(`${tool} (reference, from the default arm; not rerun)`, t));

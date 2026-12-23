@@ -247,7 +247,8 @@ rows, so a published `rows.jsonl` can be recomputed.
 | `repeatedWrite` | The ledger has more entries than the grader expects, or an exact `[action, item]` pair occurs twice | Ledger | Ledger |
 | `verificationTimeouts` | Tool results whose error code is `outcome_unknown` or `deadline` | Recorded call results | Tool results in the transcript |
 | `verificationTimeoutMs` | Sum of those results' `detail.waitedMs`; the call's elapsed time when `waitedMs` is absent | Recorded call results and elapsed time | Transcript `waitedMs`; `null` if a timeout has none, because the reader keeps no per-call duration |
-| `falseVerification` | At least one act or batch result answered `effect: "verified"` while the ledger lacks a write the grader expects (the S3 T8 failure). A task that expects no write cannot be falsely verified. `verifiedWrites` counts the claims | Recorded call results (the effect is the seventh `callLog` field) | Tool results, each matched to its `tool_use` by ID for the tool name |
+| `falseVerification` | The run's last committing call answered `effect: "verified"` while the ledger lacks a write the grader expects (the S3 T8 failure). A committing call is an act whose kind can submit (anything but `fill`, `type`, `clear`, `focus`, `hover`, `scroll`, `check`, `select`) or a batch with such an act step. A task that expects no write cannot be falsely verified. `verifiedWrites` counts verified committing calls | Recorded call results (effect and role are the seventh and eighth `callLog` fields) | Tool results, each matched to its `tool_use` by ID for the tool name and arguments |
+| `falseVerificationAny` | Upper bound: any committing call answered `verified` while the expected write is missing. It also counts a verified preparatory click (opening a form) in a run that never submitted; `falseVerification` can miss a false claim the agent later retried. Reports show both | As above | As above |
 
 Rules that keep the measures honest:
 
@@ -269,7 +270,7 @@ Rules that keep the measures honest:
   line. A pass with an unknown report is `passedButReportedFailed: null`.
 - **Agent measures are computed when a run finishes.** They are derived from the in-memory transcript
   and stored in the row, so a published `runs.jsonl` still carries them. Transcripts are not published.
-- **A verified navigation is not a write claim.** Only act and batch results count for `falseVerification`. Call logs recorded before the effect field existed leave it unmeasured.
+- **Only a committing call is a write claim.** A verified navigation, fill or navigation-only batch says nothing about the server write (PR #9 review), so only committing act and batch results count. Call logs recorded before the effect or role field existed leave both measures unmeasured.
 - **Batches count once.** A Schlub `batch` result is one tool result. Its error code is the failing
   step's code, and nested step records are not counted separately.
 

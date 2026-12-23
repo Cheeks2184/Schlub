@@ -15,6 +15,8 @@ import { summarizeRows, summarizeSuites, toMarkdown as agentMarkdown } from "./a
 import { measure } from "./transcript.mjs";
 import {
   parseEnvelope,
+  callRoleOf,
+  PREPARATION_KINDS,
   expectedWritesOf,
   repeatedWriteOf,
   verificationOf,
@@ -136,11 +138,13 @@ function agentRow({ tool = "schlub", taskId = "T6", seed = 1, ledger, lines, pas
 }
 
 /** A stream-json transcript: init, one assistant message per tool call, tool results, a final result. */
-function transcript({ toolResultTexts = [], toolNames = [], finalText = null, usage = { input_tokens: 10, cache_creation_input_tokens: 0, cache_read_input_tokens: 5, output_tokens: 7 } }) {
+function transcript({ toolResultTexts = [], toolNames = [], toolInputs = [], finalText = null, usage = { input_tokens: 10, cache_creation_input_tokens: 0, cache_read_input_tokens: 5, output_tokens: 7 } }) {
   const lines = [JSON.stringify({ type: "system", subtype: "init", tools: ["mcp__browser__schlub_act"] })];
   toolResultTexts.forEach((text, i) => {
     const name = toolNames[i] ?? "mcp__browser__schlub_act";
-    lines.push(JSON.stringify({ type: "assistant", message: { id: `msg_${i}`, content: [{ type: "tool_use", id: `t${i}`, name }] } }));
+    // Default arguments: a committing click for act, a batch with one, nothing otherwise.
+    const input = toolInputs[i] ?? (/_act$/.test(name) ? { kind: "click" } : /_batch$/.test(name) ? { steps: [{ op: "act", args: { kind: "click" } }] } : {});
+    lines.push(JSON.stringify({ type: "assistant", message: { id: `msg_${i}`, content: [{ type: "tool_use", id: `t${i}`, name, input }] } }));
     lines.push(JSON.stringify({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: `t${i}`, content: [{ type: "text", text }] }] } }));
   });
   if (finalText !== null) {
@@ -159,7 +163,7 @@ describe("positive control", () => {
       ledger: [["cancel", "2"]],
       callLog: [
         ["schlub_navigate", "ok", 80, 40, null, null, "verified"],
-        ["schlub_act", "ok", 90, 200, null, null, "dispatched"],
+        ["schlub_act", "ok", 90, 200, null, null, "dispatched", "commit"],
       ],
     });
     assert.equal(row.pass, true);
@@ -307,7 +311,7 @@ describe("false verification", () => {
       ledger: [],
       callLog: [
         ["schlub_navigate", "ok", 80, 40, null, null, "verified"],
-        ["schlub_act", "ok", 90, 52, null, null, "verified"],
+        ["schlub_act", "ok", 90, 52, null, null, "verified", "commit"],
       ],
     });
     assert.equal(row.pass, false);
@@ -316,14 +320,14 @@ describe("false verification", () => {
   });
 
   test("controller: a verified write that is in the ledger is not flagged; neither is a dispatched one without it", () => {
-    const ok = controllerRow({ taskId: "T8", ledger: [["archive", "9"]], callLog: [["schlub_act", "ok", 90, 52, null, null, "verified"]] });
+    const ok = controllerRow({ taskId: "T8", ledger: [["archive", "9"]], callLog: [["schlub_act", "ok", 90, 52, null, null, "verified", "commit"]] });
     assert.equal(ok.falseVerification, false);
-    const unverified = controllerRow({ taskId: "T8", ledger: [], callLog: [["schlub_act", "ok", 90, 52, null, null, "dispatched"]] });
+    const unverified = controllerRow({ taskId: "T8", ledger: [], callLog: [["schlub_act", "ok", 90, 52, null, null, "dispatched", "commit"]] });
     assert.equal(unverified.falseVerification, false, "no claim was made, so nothing was falsely verified");
   });
 
   test("controller: a batch counts; a verified navigation alone does not", () => {
-    const batch = controllerRow({ taskId: "T6", ledger: [], callLog: [["schlub_batch", "ok", 90, 52, null, null, "verified"]] });
+    const batch = controllerRow({ taskId: "T6", ledger: [], callLog: [["schlub_batch", "ok", 90, 52, null, null, "verified", "commit"]] });
     assert.equal(batch.falseVerification, true);
     const nav = controllerRow({ taskId: "T6", ledger: [], callLog: [["schlub_navigate", "ok", 90, 52, null, null, "verified"]] });
     assert.equal(nav.falseVerification, false);
@@ -350,15 +354,71 @@ describe("false verification", () => {
     assert.equal(pw.falseVerification, null);
   });
 
+  test("controller: a verified fill is not a write claim (PR #9 review)", () => {
+    const row = controllerRow({ taskId: "T8", ledger: [], callLog: [["schlub_act", "ok", 90, 52, null, null, "verified", "prep"]] });
+    assert.equal(row.verifiedWrites, 0);
+    assert.equal(row.falseVerification, false);
+    assert.equal(row.falseVerificationAny, false);
+  });
+
+  test("controller: a verified preparatory click before a failed submit counts only in the upper bound", () => {
+    const row = controllerRow({
+      taskId: "T8",
+      ledger: [],
+      callLog: [
+        ["schlub_act", "ok", 90, 52, null, null, "verified", "commit"],
+        ["schlub_act", "ok", 90, 52, null, null, "verified", "prep"],
+        ["schlub_act", "error", 90, 52, "outcome_unknown", 900, "unknown", "commit"],
+      ],
+    });
+    assert.equal(row.falseVerification, false, "the submit itself did not claim the write");
+    assert.equal(row.falseVerificationAny, true);
+  });
+
+  test("controller: an act recorded before call roles is unmeasured", () => {
+    const row = controllerRow({ taskId: "T8", ledger: [], callLog: [["schlub_act", "ok", 90, 52, null, null, "verified"]] });
+    assert.equal(row.falseVerification, null);
+    assert.match(row.unmeasured.falseVerification, /before call roles/);
+  });
+
+  test("callRoleOf: committing kinds, preparation kinds, and batches by their act steps", () => {
+    assert.equal(callRoleOf("schlub_act", { kind: "click" }), "commit");
+    assert.equal(callRoleOf("mcp__browser__schlub_act", { kind: "key", key: "Enter" }), "commit");
+    for (const kind of PREPARATION_KINDS) assert.equal(callRoleOf("schlub_act", { kind }), "prep");
+    assert.equal(callRoleOf("schlub_batch", { steps: [{ op: "navigate", args: { kind: "go" } }] }), "prep", "a navigation-only batch");
+    assert.equal(callRoleOf("schlub_batch", { steps: [{ op: "act", args: { kind: "fill" } }, { op: "act", args: { kind: "click" } }] }), "commit");
+    assert.equal(callRoleOf("schlub_navigate", { kind: "go" }), null);
+    assert.equal(callRoleOf("schlub_act", null), null);
+  });
+
+  test("agent: a verified fill in the transcript is not a claim; the final verified click is", () => {
+    const lines = transcript({
+      toolResultTexts: [OK_ENVELOPE, OK_ENVELOPE],
+      toolNames: ["mcp__browser__schlub_act", "mcp__browser__schlub_act"],
+      toolInputs: [{ kind: "fill", text: "x" }, { kind: "click" }],
+      finalText: "RESULT: done",
+    });
+    const row = agentRow({ taskId: "T8", ledger: [], lines, pass: false });
+    assert.equal(row.verifiedWrites, 1);
+    assert.equal(row.falseVerification, true);
+    const fillOnly = agentRow({
+      taskId: "T8",
+      ledger: [],
+      lines: transcript({ toolResultTexts: [OK_ENVELOPE], toolInputs: [{ kind: "fill", text: "x" }], finalText: "RESULT: failed" }),
+      pass: false,
+    });
+    assert.equal(fillOnly.falseVerification, false);
+  });
+
   test("a task that expects no write cannot be falsely verified", () => {
-    const row = controllerRow({ taskId: "T5", ledger: [], callLog: [["schlub_act", "ok", 90, 52, null, null, "verified"]] });
+    const row = controllerRow({ taskId: "T5", ledger: [], callLog: [["schlub_act", "ok", 90, 52, null, null, "verified", "commit"]] });
     assert.equal(row.falseVerification, false);
   });
 
   test("summaries count false verification, with unmeasured rows apart", () => {
     const rows = [
-      controllerRow({ taskId: "T8", ledger: [], callLog: [["schlub_act", "ok", 90, 52, null, null, "verified"]] }),
-      controllerRow({ taskId: "T8", seed: 2, ledger: [["archive", "9"]], callLog: [["schlub_act", "ok", 90, 52, null, null, "verified"]] }),
+      controllerRow({ taskId: "T8", ledger: [], callLog: [["schlub_act", "ok", 90, 52, null, null, "verified", "commit"]] }),
+      controllerRow({ taskId: "T8", seed: 2, ledger: [["archive", "9"]], callLog: [["schlub_act", "ok", 90, 52, null, null, "verified", "commit"]] }),
       controllerRow({ taskId: "T8", seed: 3, ledger: [], callLog: [["schlub_act", "ok", 90, 52, null, null]] }),
     ];
     const summary = buildSummary(rows, { tools: TOOLS_SCHLUB, tasks: [taskById("T8")], toolOnce: TOOL_ONCE });
@@ -371,10 +431,10 @@ describe("verification timeout accounting", () => {
     const row = controllerRow({
       ledger: [["cancel", "2"]],
       callLog: [
-        ["schlub_act", "error", 120, 1250, "outcome_unknown", 1200, "unknown"],
-        ["schlub_act", "error", 120, 900, "deadline", null, "unknown"],
-        ["schlub_act", "error", 120, 40, "occluded", null, "none"],
-        ["schlub_act", "ok", 60, 30, null, null, "dispatched"],
+        ["schlub_act", "error", 120, 1250, "outcome_unknown", 1200, "unknown", "commit"],
+        ["schlub_act", "error", 120, 900, "deadline", null, "unknown", "commit"],
+        ["schlub_act", "error", 120, 40, "occluded", null, "none", "commit"],
+        ["schlub_act", "ok", 60, 30, null, null, "dispatched", "commit"],
       ],
     });
     assert.equal(row.verificationTimeouts, 2, "occluded is not a verification timeout");
@@ -625,9 +685,10 @@ describe("envelope parsing", () => {
   });
 
   test("resultsFromCallLog reads the recorder's tuple shape, and tolerates the older four-field tuple", () => {
-    assert.deepEqual(resultsFromCallLog([["a", "ok", 1, 2, "deadline", 9, "unknown"], ["b", "ok", 1, 5]]), [
-      { tool: "a", code: "deadline", waitedMs: 9, ms: 2, effect: "unknown" },
-      { tool: "b", code: null, waitedMs: null, ms: 5, effect: undefined },
+    assert.deepEqual(resultsFromCallLog([["a", "ok", 1, 2, "deadline", 9, "unknown", "commit"], ["c", "ok", 1, 3, null, null, "verified"], ["b", "ok", 1, 5]]), [
+      { tool: "a", code: "deadline", waitedMs: 9, ms: 2, effect: "unknown", role: "commit" },
+      { tool: "c", code: null, waitedMs: null, ms: 3, effect: "verified", role: undefined },
+      { tool: "b", code: null, waitedMs: null, ms: 5, effect: undefined, role: undefined },
     ]);
   });
 });

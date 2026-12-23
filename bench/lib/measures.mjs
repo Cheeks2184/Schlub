@@ -50,13 +50,38 @@ export function parseEnvelope(text) {
 }
 
 /**
- * Whether a tool result is a verification claim about a write: an action or batch that
- * answered `effect: "verified"`. Navigation also answers `verified` (document ready), but
- * that says nothing about a write, so only act and batch results count. `tool` is the MCP
- * tool name as the caller saw it (schlub_act, or mcp__browser__schlub_act in a transcript).
+ * Act kinds that only prepare a form: they change a field's own state, focus or scroll
+ * position. A verified answer to one of them says the field reads back as intended, not
+ * that the task's write reached the server (PR #9 review).
+ */
+export const PREPARATION_KINDS = Object.freeze(["fill", "type", "clear", "focus", "hover", "scroll", "check", "select"]);
+
+/**
+ * The role of one call, from its tool name and arguments: "commit" for an act that can
+ * submit (any kind outside PREPARATION_KINDS, such as click or key) or a batch with such an
+ * act step; "prep" for any other act or batch (fills, navigation-only batches); null for
+ * other tools or when the arguments are unknown. `tool` is the MCP tool name as the caller
+ * saw it (schlub_act, or mcp__browser__schlub_act in a transcript).
+ */
+export function callRoleOf(tool, args) {
+  if (typeof tool !== "string" || !args || typeof args !== "object") return null;
+  const commits = (a) => !!a && typeof a === "object" && typeof a.kind === "string" && !PREPARATION_KINDS.includes(a.kind);
+  if (/(^|_)act$/.test(tool)) return commits(args) ? "commit" : "prep";
+  if (/(^|_)batch$/.test(tool)) {
+    const steps = Array.isArray(args.steps) ? args.steps : [];
+    return steps.some((s) => s && s.op === "act" && commits(s.args)) ? "commit" : "prep";
+  }
+  return null;
+}
+
+const ACT_OR_BATCH = /(^|_)(act|batch)$/;
+
+/**
+ * Whether a tool result is a verification claim about a write: a committing act or batch
+ * (callRoleOf) that answered `effect: "verified"`. A verified navigation or fill is not.
  */
 export function isWriteVerification(r) {
-  return r.effect === "verified" && typeof r.tool === "string" && /(^|_)(act|batch)$/.test(r.tool);
+  return r.effect === "verified" && r.role === "commit";
 }
 
 /** Multiset containment: every expected [action, item] pair occurs in the ledger at least as often. */
@@ -73,18 +98,33 @@ function containsAll(ledger, expected) {
 }
 
 /**
- * { value, reason }: false verification, the failure S3's T8 showed. The run holds at least one
- * write verification claim (isWriteVerification) while the ledger lacks a write the grader
- * expects. A wrong extra write with the right one present is a repeated write, not this. Tasks
- * that expect no write cannot be falsely verified. Tools without envelopes are unmeasured.
+ * { value, any, reason }: false verification, the failure S3's T8 showed, while the ledger
+ * lacks a write the grader expects.
+ *
+ *   value  the run's last committing call (callRoleOf) answered `verified`: the tool's final
+ *          word on the submitting action claimed an effect the server never recorded.
+ *   any    upper bound: any committing call answered `verified`. It also counts a verified
+ *          preparatory click (opening a form) in a run that later failed to submit, so it can
+ *          overcount; `value` can undercount a false claim the agent later retried. Both are
+ *          reported so the safety measure is bounded on both sides.
+ *
+ * A wrong extra write with the right one present is a repeated write, not this. Tasks that
+ * expect no write cannot be falsely verified. Tools without envelopes are unmeasured, and so
+ * are act and batch results recorded before call roles were logged.
  */
 export function falseVerificationOf(results, ledger, expected, { structured, unstructuredReason }) {
-  if (!structured) return { value: null, reason: unstructuredReason };
-  if (!Array.isArray(ledger)) return { value: null, reason: "the ledger was not read (harness error before grading)" };
-  if (!Array.isArray(expected)) return { value: null, reason: "the expected writes are not available for this task" };
-  if ((results ?? []).some((r) => r.effect === undefined)) return { value: null, reason: "recorded before result effects were logged" };
-  const claims = (results ?? []).filter(isWriteVerification).length;
-  return { value: claims > 0 && expected.length > 0 && !containsAll(ledger, expected), reason: null };
+  const none = (reason) => ({ value: null, any: null, reason });
+  if (!structured) return none(unstructuredReason);
+  if (!Array.isArray(ledger)) return none("the ledger was not read (harness error before grading)");
+  if (!Array.isArray(expected)) return none("the expected writes are not available for this task");
+  const rs = results ?? [];
+  if (rs.some((r) => r.effect === undefined)) return none("recorded before result effects were logged");
+  if (rs.some((r) => r.role === undefined && typeof r.tool === "string" && ACT_OR_BATCH.test(r.tool))) {
+    return none("recorded before call roles were logged");
+  }
+  const missing = expected.length > 0 && !containsAll(ledger, expected);
+  const last = rs.filter((r) => r.role === "commit").at(-1);
+  return { value: missing && !!last && isWriteVerification(last), any: missing && rs.some(isWriteVerification), reason: null };
 }
 
 /**
@@ -170,6 +210,8 @@ export function recoveryFields({ pass, ledger, expected, finalFailed, results, s
     verificationTimeouts: v.timeouts.value,
     verificationTimeoutMs: v.ms.value,
     falseVerification: fv.value,
+    // Upper bound: any verified committing call with the write missing (falseVerificationOf).
+    falseVerificationAny: fv.any,
     // Count of write verification claims, for reading falseVerification (null when unmeasured).
     verifiedWrites: fv.value === null ? null : (results ?? []).filter(isWriteVerification).length,
     unmeasured,
@@ -191,13 +233,14 @@ export function gradeControllerRun({ task, seed, ledger, answer, truth, driverEr
 
 /**
  * Converts a controller Recorder callLog into verification input:
- * [name, status, bytes, ms, code, waitedMs, effect]. A log recorded before `effect` existed has
- * six fields: its effect stays undefined, and falseVerificationOf reports it as unmeasured.
+ * [name, status, bytes, ms, code, waitedMs, effect, role]. A log recorded before `effect` (or
+ * `role`) existed has six (or seven) fields: the missing value stays undefined, and
+ * falseVerificationOf reports the row as unmeasured.
  */
 export function resultsFromCallLog(callLog) {
   return callLog.map((e) => {
     const [tool, , , ms, code = null, waitedMs = null] = e;
-    return { tool, code, waitedMs, ms, effect: e.length >= 7 ? e[6] : undefined };
+    return { tool, code, waitedMs, ms, effect: e.length >= 7 ? e[6] : undefined, role: e.length >= 8 ? e[7] : undefined };
   });
 }
 
@@ -242,6 +285,7 @@ export function recoverySummary(rows) {
     repeatedWrite: countKnown(rows.map((r) => r.repeatedWrite)),
     // Rows from before the measure existed have no field: unmeasured, not false.
     falseVerification: countKnown(rows.map((r) => r.falseVerification)),
+    falseVerificationAny: countKnown(rows.map((r) => r.falseVerificationAny)),
     verificationTimeouts: {
       total: vt.reduce((s, x) => s + x, 0),
       runsWithTimeouts: vt.filter((x) => x > 0).length,

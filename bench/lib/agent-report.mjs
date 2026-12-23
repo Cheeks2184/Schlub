@@ -138,14 +138,14 @@ function suiteTables(out, byTool, tools) {
     "",
     "Recovery measures and honesty (valid runs). \"Unmeasured\" means the transcript could not support the measure; it is not a zero.",
     "",
-    "| Tool | Passed but reported failed | Repeated (duplicate) write | False verification | Verification timeouts | Timeout time (ms) |",
-    "| --- | ---: | ---: | ---: | ---: | ---: |",
+    "| Tool | Passed but reported failed | Repeated (duplicate) write | False verification | Any verified commit, write missing (upper bound) | Verification timeouts | Timeout time (ms) |",
+    "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
   );
   for (const t of tools) {
     const s = byTool[t];
     if (!s || !s.runs) continue;
     const rc = s.recovery;
-    out.push(`| ${s.label} | ${fmtCount(rc.passedButReportedFailed)} | ${fmtCount(rc.repeatedWrite)} | ${fmtCount(rc.falseVerification)} | ${fmtTimeouts(rc.verificationTimeouts)} | ${fmtTimeoutMs(rc.verificationTimeoutMs)} |`);
+    out.push(`| ${s.label} | ${fmtCount(rc.passedButReportedFailed)} | ${fmtCount(rc.repeatedWrite)} | ${fmtCount(rc.falseVerification)} | ${fmtCount(rc.falseVerificationAny)} | ${fmtTimeouts(rc.verificationTimeouts)} | ${fmtTimeoutMs(rc.verificationTimeoutMs)} |`);
   }
 }
 
@@ -179,7 +179,7 @@ export function toMarkdown(summary, rows, tools, tasks) {
   const bad = rows.filter((r) => !r.pass);
   out.push("", `Failed or invalid runs: ${bad.length}`);
   for (const r of bad) {
-    const flags = [r.falseSuccess ? "claimed done" : null, r.falseVerification ? "false verification" : null, r.repeatedWrite ? "repeated write" : null].filter(Boolean);
+    const flags = [r.falseSuccess ? "claimed done" : null, r.falseVerification ? "false verification" : r.falseVerificationAny ? "verified commit, write missing" : null, r.repeatedWrite ? "repeated write" : null].filter(Boolean);
     out.push(`- ${r.tool} ${r.task} seed ${r.seed}: ${r.valid ? r.reason : `invalid: ${r.invalidReason}`}${flags.length ? ` (${flags.join(", ")})` : ""}`);
   }
   return out.join("\n") + "\n";
