@@ -1,6 +1,6 @@
 # Visual workflows
 
-An agent should be able to ask “What changed after opening this menu?” and receive a small crop, a geometry change and a precise way to inspect the relevant control. Pixel capture, layout facts and heuristic findings are different kinds of evidence. Return them separately.
+**Proposed S6–S7.** The controller supplies evidence for one requested configuration at a time. An agent should be able to ask “What changed after opening this menu?” and receive a small crop, a geometry change and a precise way to inspect the relevant control. Pixel capture, layout facts and heuristic findings are different kinds of evidence. Return them separately.
 
 ## Capture pipeline
 
@@ -15,7 +15,7 @@ An agent should be able to ask “What changed after opening this menu?” and r
 | Viewport | Capture visible content, including fixed UI. Do not scroll. Prefer for transient state and pointer targeting. |
 | Region | Accept explicit CSS rectangle and viewport or document space. Intersect with supported bounds, report clipping. Never silently stretch. |
 | Element | Resolve ref, collect [content quads and box model](https://chromedevtools.github.io/devtools-protocol/tot/DOM/), include optional padding and indicate occlusion. Explicit reveal may scroll and change the page. Report before and after offsets. |
-| Full page | Use bounded beyond-viewport capture if supported. Otherwise return ordered overlapping tiles with coverage and seams. Detect fixed/sticky repetition, infinite growth, virtual lists and lazy-loading gaps. Do not claim offscreen data was rendered. Scrolling sweeps need consent because they can trigger effects. |
+| Full page | Use bounded beyond-viewport capture if supported. Otherwise return bounded coverage with explicit gaps or refuse. Any tiled result must describe overlaps and seams. Detect fixed/sticky repetition, infinite growth, virtual lists and lazy-loading gaps. Do not claim offscreen data was rendered. Scrolling sweeps need consent because they can trigger effects. |
 
 Proposed ceilings for calibration are 16 megapixels per image, 64 megapixels total per tiled request, 8 MiB encoded per image and a separate decoded-memory semaphore. Reject or propose smaller regions when limits are exceeded. A single full-page screenshot may be slower and less readable than a few full-resolution crops.
 
@@ -25,32 +25,30 @@ Compute an explicit mapping from screenshot pixels to top-level viewport CSS pix
 
 Return a compact map of ref, polygon, role, clipped label, hit point, overlap and hittability. Suppress decorative nodes, flag ambiguous overlaps, place labels away from text where possible and cap density. Preserve a clean image for evaluation. A canvas point has no implied semantic identity.
 
-Default to text geometry when it answers the question. Then offer a small preview, changed crops, a region at native scale and finally the full image. Keep PNG for small text and comparison baselines. Evaluate JPEG or WebP for photographic previews when the client accepts them. Never use a lossy preview as the definitive pixel diff. Count actual host image preprocessing and model charges. Encoded file size measures transport cost. Tokenization depends on the receiving model.
+Default to text geometry when it answers the question. Then offer a small preview, changed crops, a region at native scale and finally the full image. Keep PNG for small text and comparison baselines. Defer additional codecs until a photographic-preview workload justifies them. Never use a lossy preview as the definitive pixel diff. Count actual host image preprocessing and model charges. Encoded file size measures transport cost. Tokenization depends on the receiving model.
 
 ## Incremental evidence
 
-- Keep a bounded, tenant-local base keyed by capture ID, document, policy epoch, viewport, scale and capture settings. Normalize color and alpha consistently. Compute lossless tile hashes, compare candidate pixels, coalesce adjacent rectangles and add context padding. A small configured changed-area threshold can select crops versus a fresh frame. Benchmark the crossover.
-- For identical geometry return changed rectangles, total changed area, max channel difference, affected refs, optional heatmap and crops. A missed or expired base returns `stale_view`. A different viewport or document needs a fresh base. Allow an explicit side-by-side comparison across configurations with the differences declared.
+- Keep a bounded, session-local base keyed by capture ID, document, policy epoch, viewport, scale and capture settings. Normalize color and alpha consistently. Compute lossless tile hashes, compare candidate pixels, coalesce adjacent rectangles and add context padding. A small configured changed-area threshold can select crops versus a fresh frame. Benchmark the crossover.
+- For identical geometry return changed rectangles, total changed area, max channel difference, affected refs, and crops. A missed or expired base returns `stale_view`. A different viewport or document needs a fresh base. A caller can place independent captures side by side with their settings declared.
 - DOM changes can prioritize inspection. They cannot prove pixel equality for video, canvas or animations. A tile diff after full capture saves delivery bytes but may add capture latency. Measure both. Distinguish scroll, reflow and insertion. Never hide changes behind automatic masks. Record explicit exclusions and masked area.
 - Pin browser, fonts, GPU/software path, locales, timezone, theme and fixture data for goldens. Keep a separate live-fidelity lane with ordinary rendering. [Playwright's comparison guidance](https://playwright.dev/docs/test-snapshots) describes environmental variation. Require review for updated baselines.
 
 ## Responsive and interaction testing
 
-Run a declared matrix of CSS width and height, DPR, touch, orientation, media preferences and optional user-agent overrides. Begin with 360×800, 768×1024 and 1440×900 plus breakpoint neighbors. These examples cover common layout sizes. Compare responsive emulation with selected real devices before making device-specific claims.
+Schlub applies one explicit viewport, DPR, orientation, touch and media configuration at a time where supported. Return the actual settings and invalidate earlier point mappings. A live resize may trigger page behavior. Record prior settings and report restoration failures. A harness can request 360×800, 768×1024 and 1440×900 plus breakpoint neighbors on independent seeded pages. Never clone live accounts or repeat effects for comparison. Emulation cannot establish real-device behavior.
 
-Use independent disposable pages and identical seeded fixture state. Run serial first, then bounded parallel variants under CPU and memory limits. Never clone live accounts or repeat purchases to create a matrix. Live resize is explicit, records prior settings and attempts restoration. Preserve per-variant failures and compare serial versus parallel outcomes.
+Pair a before and after capture with a monotonic time, action receipt and event positions. Disclose drift and gaps. The pair cannot establish what happened between frames. Continuous recording, video encoding and timeline playback are deferred. A future extension would have to justify the cost against paired evidence, bound time, frames, bytes and queue growth, account for dropped frames and stop before any protected interaction.
 
-Record browser frames with monotonic timestamps and sanitized input markers using a capability-tested [screencast](https://chromedevtools.github.io/devtools-protocol/tot/Page/) or bounded sampled captures. Acknowledge frames promptly, use a bounded queue, count drops and stop on expiry, policy change, handoff or resource pressure. Proposed default 10 fps for 10 seconds, no audio or raw keystrokes. Provide a contact sheet and seekable frame index first. Export video optionally. A sampled recording cannot establish frame-perfect timing. For animation diagnosis report actual intervals, event-to-frame gaps and long stalls.
+## Layout and accessibility evidence
 
-## Layout and accessibility findings
+Fetch only requested properties and a bounded ancestor chain. Include units, source ref, viewport, coverage and optional crop. Keep diagnostics to aggregate status and error classes. Never return raw logs, headers, bodies or stack traces. Use known fixtures to test each measurement independently.
 
-Fetch only requested computed properties and a bounded ancestor chain. Include box edges, scroll and client sizes, gaps, alignment, stacking, clipping, transforms, computed font family, size, weight, line height, letter spacing, text and background colors. Distinguish specified family from actual rendered font where available. Include source, ref, viewport, measured values, severity, confidence, crop and explanation for each finding.
-
-| Check | Evidence | Avoid false certainty |
+| Question | Return | Limit |
 | --- | --- | --- |
-| Overflow or clipping | Compare scroll/client geometry, ancestor clips and rendered text bounds at each width | Horizontal carousels, intentional ellipsis and hidden panels need context |
-| Obstruction or poor reachability | Visible quads, sampled hit tests, sticky regions, focus order and keyboard traversal | A single center point cannot establish full obstruction. Do not activate destructive controls during a scan |
-| Typography and color | Computed values and composited contrast where foreground and backdrop are known | Report unknown for gradients, imagery and uncertain compositing |
-| Accessibility | Names, roles, labels, focus visibility, target size, keyboard reachability, reflow and contrast | Cite applicable [WCAG 2.2](https://www.w3.org/TR/WCAG22/) criteria and exceptions. A finding needs review. Silence cannot certify compliance |
+| Does this fit? | Scroll and client sizes, box edges, ancestor clips, text bounds and transforms | Intentional ellipsis and horizontal carousels also clip |
+| Can it be reached? | Visible quads, sampled hit tests, covering refs and observed focus | One blocked point cannot prove total obstruction. No automatic activation |
+| Why did it move? | Gaps, alignment, computed font family, size, weight, line height and spacing | Separate specified from actual rendered font. Report uncertainty |
+| Can the label be read? | Accessible name, role, state and computed colors | Unknown compositing, gradients or imagery preclude a simple contrast conclusion |
 
-Evaluate optional [axe-core](https://github.com/dequelabs/axe-core) in controlled developer sessions with license and script-isolation review. Do not inject third-party scripts into privileged pages. Use labeled positive and negative fixtures, measure precision and recall by finding type, and preserve a human review lane per [W3C guidance](https://www.w3.org/WAI/test-evaluate/tools/selecting/).
+Leave judgment, matrix scheduling and reports to callers. For formal audits use separately reviewed tools such as [axe-core](https://github.com/dequelabs/axe-core) on controlled pages and follow [W3C evaluation guidance](https://www.w3.org/WAI/test-evaluate/tools/selecting/). No script injection tool or compliance score. If rule-based findings are proposed later, retain the original minimum of ten positive and ten negative fixtures per rule, published precision and recall of at least 90% each on that set and human review.

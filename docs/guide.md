@@ -30,7 +30,7 @@ apt-get update && apt-get install -y curl gnupg ca-certificates sudo
    sudo apt-get update && sudo apt-get install -y google-chrome-stable
    ```
 
-   Distribution Chromium packages in the known locations also work (see [browser selection](#choosing-a-browser)). Snap packages and wrapper scripts are not used.
+   Schlub recognizes distribution Chromium packages in [known locations](#choosing-a-browser). The [lab](compatibility.md#coverage) has not verified those packages. Snap packages and wrapper scripts are not used.
 2. **Rust**, through [rustup](https://rustup.rs), and a C linker. The repository pins 1.95.0 in `rust-toolchain.toml`, and rustup installs it on first use.
 
    ```sh
@@ -57,7 +57,7 @@ apt-get update && apt-get install -y curl gnupg ca-certificates sudo
 
    Doctor starts the browser once on a blank page, with every site blocked, then removes it. It reports the platform, the sandbox, the temporary directory, the installed browsers and their compatibility, and the result of every capability check. Exit status is 0 if Schlub can run (possibly with warnings) and 4 if it cannot. Add `--json` for machine-readable output and `--no-launch` to skip starting the browser. `--no-launch` checks the installation only; it says "the browser was not started" and does not prove the sandbox works. In a container, see [containers](#containers).
 
-**Uninstall.** Delete the binary and, if you like, the font cache in `~/.cache/schlub`. Schlub keeps no other state: every browser profile is created in a private temporary directory and removed after use.
+**Uninstall.** Delete the binary and, if you like, the font cache in `~/.cache/schlub`. Normal shutdown removes the disposable profile. After a forced kill, check for an owned temporary root as described [below](#what-it-touches-on-the-host).
 
 ## Choosing a browser
 
@@ -161,9 +161,9 @@ Key behaviour:
 
 ## Connect an agent host (MCP)
 
-`schlub mcp` serves eight tools: `schlub_navigate`, `schlub_observe`, `schlub_act`, `schlub_wait`, `schlub_batch`, `schlub_session`, `schlub_request` and `schlub_describe`. It supports MCP protocol 2026-07-28, plus 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05 through `initialize`.
+`schlub mcp` serves ten tools: `schlub_navigate`, `schlub_observe`, `schlub_act`, `schlub_wait`, `schlub_batch`, `schlub_extract`, `schlub_events`, `schlub_session`, `schlub_request` and `schlub_describe`. It supports MCP protocol 2026-07-28, plus 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05 through `initialize`.
 
-Each host process gets its own disposable browser. Use an absolute path to the binary. The operator chooses the origins; an agent cannot widen them.
+Each Schlub subprocess owns its own disposable session. Use an absolute path to the binary. The operator chooses the origins; an agent cannot widen them.
 
 **Claude Code** (tested: 2.1.353):
 
@@ -171,7 +171,7 @@ Each host process gets its own disposable browser. Use an absolute path to the b
 claude mcp add --scope user schlub -- /home/you/.local/bin/schlub mcp --allow-origin http://127.0.0.1:8400
 ```
 
-Keep the server in user scope, not in a shared project file. Results are at most 64 KiB, which is within Claude Code's default `MAX_MCP_OUTPUT_TOKENS` (25,000).
+Keep the server in user scope, not in a shared project file. The 64 KiB result ceiling measures bytes. A host token limit can still truncate output. Request a narrower view if needed.
 
 **Codex** (tested: 0.179.0), in `~/.codex/config.toml`:
 
@@ -189,6 +189,8 @@ tool_timeout_sec = 90   # a batch may use up to 60 s plus browser start-up
                            "args": ["mcp", "--allow-origin", "http://127.0.0.1:8400"]}}}
 ```
 
+**OpenClaw** (unverified). In [MCP settings](https://docs.openclaw.ai/tools/mcp) choose Stdio. Use the absolute Schlub executable on the agent host with arguments `mcp`, `--allow-origin`, `http://127.0.0.1:8400` for the fixture. Check discovery, run the fixture and check cancellation before relying on this route. Host reset can end the session.
+
 **Other MCP clients.** Give the client the command and argument array above. `schlub schema mcp-tools` prints the exact tool definitions.
 
 The [compatibility page](compatibility.md#agent-hosts) records which hosts and SDKs were tested, and how.
@@ -205,7 +207,7 @@ let saved = client.call(Call::click(Target::role("button", "Save"))
 client.close().await?;
 ```
 
-`call` returns the typed `Outcome` for every request the controller answered, including failed ones. `Err` means the transport failed; after the request was sent, that is indeterminate, so check `Call::status` before retrying. Dropping a call future cancels the request. The runnable versions are [`examples/s1_task.rs`](../examples/s1_task.rs), and [`examples/client_run.rs`](../examples/client_run.rs), which pipes one request through the client.
+`call` returns the typed `Outcome` for every request the controller answered, including failed ones. `Err` means the transport failed; after the request was sent, that is indeterminate, so check `Call::status` if that lifetime is still available. A new process cannot recover the receipt. Reconcile with the site or stop. Dropping a call future cancels the request. The runnable versions are [`examples/s1_task.rs`](../examples/s1_task.rs), and [`examples/client_run.rs`](../examples/client_run.rs), which pipes one request through the client.
 
 ## Reading results
 
@@ -306,5 +308,5 @@ Never use `--privileged`, `--cap-add SYS_ADMIN` or a browser flag that disables 
 | `internal` with "temporary directory path is too long" | Set `TMPDIR` to a shorter directory, such as `/tmp`. |
 | `denied` | The URL, a redirect or the final page was outside the `--allow-origin` grants. |
 | `navigation_failed` | The site could not be reached. The message includes the Chromium network error name. |
-| `id_conflict` / `busy` | The ID was already used for a different request, or the same request is still running. Use a new ID, or ask `request status`. |
+| `id_conflict` / `busy` | The ID was already used for a different request, or the same request is still running. Check `request status` in the original lifetime. A new ID means new work and can repeat a write. |
 | `session_lost` | The session was closed or the browser died. Run `session open` (stdio, MCP) to start a new one. |

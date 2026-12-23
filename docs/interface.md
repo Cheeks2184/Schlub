@@ -1,10 +1,10 @@
 # Agent interface proposal · v1 draft
 
-One typed operation registry drives CLI parsing, library methods, wire schemas, MCP projection, help, policy checks and examples. This is a design contract for future implementation. The table defines the intended surface. Stages implement subsets and advertise only working capabilities.
+One typed operation registry drives CLI parsing, library methods, wire schemas, MCP projection, help, policy checks and examples. This is a design contract for future implementation. For working operations use the [S3 subset](#s3-implemented-subset) and its predecessors. The draft below proposes extensions. Existing unavailable metadata such as `record` scheduled for S7 predates [D15](decisions/D15-product-scope.md) and is due for correction in S4a. Stages implement subsets and advertise only working capabilities.
 
 ## Calls and results
 
-The local service and `schlub stdio` subprocess use newline-delimited JSON-RPC 2.0, one request per line. Use method `schlub.call` with the object below as `params`. The CLI job and Rust method receive that object directly. The service limits each frame before parsing. MCP uses its own negotiated framing and tool projection. A JSON-RPC correlation ID is distinct from the operation ID. A malformed envelope is a protocol error. A valid call returns one typed result, even if an action failed.
+The `schlub stdio` subprocess uses newline-delimited JSON-RPC 2.0, one request per line. Use method `schlub.call` with the object below as `params`. The CLI job receives that object directly. The Rust client builds it from a `Call`. The adapter limits each frame before parsing. MCP uses its own negotiated framing and tool projection. A JSON-RPC correlation ID is distinct from the operation ID. A malformed envelope is a protocol error. A valid call returns one typed result, even if an action failed.
 
 ```json
 {
@@ -30,8 +30,8 @@ The local service and `schlub stdio` subprocess use newline-delimited JSON-RPC 2
 
 Illustrative values only. “Verified” here means the heading became visible. It does not establish server-side persistence.
 
-- Require `v`, `id`, `op` and a closed `args` object. IDs are caller-chosen ASCII strings, 1–64 characters from letters, digits, dot, underscore and hyphen. Scope them to principal and session generation, or connection for creation. Reusing an ID with different arguments is a conflict. Identical repeats return the in-flight status or retained receipt without dispatch. After receipt expiry reject old mutating IDs for that lease or retire the lease. Never infer that a new session can replay prior work safely.
-- Require `session` for session operations and `tab` for page operations. No global active tab. A frame defaults to the top document for locators. Refs carry their frame. A supplied conflicting scope fails. Optional `ifRevision` demands a matching refreshed checkpoint. A viewport point requires its source capture and transform. Handle strings are opaque and principal-bound.
+- Require `v`, `id`, `op` and a closed `args` object. IDs are caller-chosen ASCII strings, 1–64 characters from letters, digits, dot, underscore and hyphen. Scope them to one client lifetime, including across session close and reopen. Reusing an ID with different arguments is a conflict. Identical repeats return the in-flight status or retained receipt without dispatch. Retain compact receipts after result eviction and refuse new IDs at capacity. Never infer that a new session can replay prior work safely.
+- Accept omitted handles only when unambiguous. Bind implicit scope at admission and refuse changed scope at dispatch. With multiple targets require an explicit tab for page operations. No global active tab. A frame defaults to the top document for locators. Refs carry their frame. A supplied conflicting scope fails. Optional `ifRevision` demands a matching refreshed checkpoint. An image-derived point requires its source capture and transform. Handle strings are opaque and principal-bound.
 - Proposed defaults are 10 s per call, 30 s for navigation, 60 s maximum job, 256 KiB request, 64 KiB inline JSON result excluding negotiated images, 8 KiB default observation and 100 nodes. Operator caps override requests. Measure UTF-8 bytes, never cut a JSON object or Unicode scalar. Include coverage, omission counts where known, `truncated` and a cursor scoped to a frozen view. If even one item cannot fit, return `budget_exceeded` with narrowing advice. Artifact bytes have separate limits.
 - Require `v,id,ok,effect,elapsedMs` and either `data` or `error`. Include relevant scope, sequence and revision when known. `effect` is `none`, `dispatched`, `verified`, `partial` or `unknown`. A requested expectation that failed makes `ok:false`. A click without expectation may succeed as dispatched. Report the evidence type, never claim business success from a toast. Include warnings for incomplete coverage. Treat all site strings, filenames, URLs and pixels as untrusted.
 - Strictly validate inputs, discriminators, finite coordinates, bounds and enum cases before work. Reject duplicate JSON keys, unknown input fields and conflicting selectors. Clients tolerate new optional result fields. Unknown major versions fail with supported versions. Schema changes require conformance fixtures and migration notes.
@@ -43,29 +43,30 @@ Notation below uses `?` for optional fields, `|` for alternatives and brackets f
 | Operation | Arguments and behavior | Main output |
 | --- | --- | --- |
 | `describe` | `op?, group?` · version, supported operations, grants, limits, capability flags, optional focused schema | Ordered catalog, schema revision and feature reasons |
-| `session` | `kind:open\|list\|info\|close`, open with `profile?` operator alias, `viewport?`, `ttlMs?` | Authorized handles, expiry and initial blank tab on open. Closing revokes all child handles |
+| `session` | `kind:open\|info\|close`, optional initial viewport | Disposable session and blank tab on open. Closing revokes child handles |
 | `tab` | `kind:list\|new\|focus\|close\|frames\|windows`, `window?`, `newWindow?` | Handles, opener, sanitized origin, focus and frame tree. New opens blank |
 | `navigate` | `kind:go\|back\|forward\|reload\|stop`, `url` only for go, `until?` defaults to DOM content loaded | Document, final permitted location, redirect summary, HTTP status when known, same-document flag |
 | `observe` | `view:semantic\|structure\|text\|delta`, `scope?, interactive?, depth?, maxBytes?, maxNodes?, since?, cursor?` | Ordered records or diff. Default to semantic with actionable controls and relevant context. Delta needs a compatible base |
 | `act` | One input variant below, optional `expect?, return:none\|summary\|delta, since?` | Dispatch, evidence, change summary, new tabs or blocking event. Default summary |
 | `wait` | `until:predicate, stableMs?` | Matched evidence and elapsed time. On expiry last safe observed state |
 | `extract` | `rows:selector, fields:[field], limit?, cursor?` | Ordered values, per-field provenance, nulls and issues |
-| `batch` | `steps:[step], return:last\|summary` | Per-step status, first failure, applied prefix, bounded evidence and next safe action |
+| `batch` | `steps:[step], return:last\|summary\|all` | Per-step status, first failure, applied prefix, bounded evidence and next safe action |
 | `events` | `after:seq, types?, limit?, waitMs?` | Ordered page of changes or gap, next sequence and current revision |
 | `dialog` | `kind:info\|accept\|dismiss, dialog, text?` · text only for ordinary prompts | Resolved or pending dialog, affected tab, interrupted request status |
 | `file` | `kind:upload\|downloads\|cancel\|collect\|printPdf\|readPdf`, typed handles per mode | Transfer state, sanitized metadata, artifact or page-indexed text with gaps |
 | `capture` | `kind:viewport\|page\|region\|element`, geometry or target, `format?, scale?, annotate?, since?` | Immutable image or changed tiles and geometry map |
-| `inspect` | `kind:layout\|styles\|issues\|compare\|matrix\|diagnostics`, target, artifact pair or viewport list by mode | Bounded properties, findings, crops or variant results |
-| `record` | `kind:start\|stop\|status`, `durationMs?, fps?, recording?` | Recording handle, frame timing, drops and artifact |
+| `inspect` | `kind:layout\|styles\|compare\|viewport\|diagnostics`, target, artifact pair or one viewport by mode | Bounded properties, applied settings, differences, crops or counts |
 | `artifact` | `kind:read\|release, handle, offset?, length?` | Authorized bounded chunk, type and EOF, or deletion receipt |
-| `human` | `kind:request\|status\|cancel`, request with `purpose:login\|secret\|challenge\|payment\|takeover` and optional target, otherwise `ticket` | Opaque ticket and coarse outcome. No approve action, credential selector or arbitrary message |
-| `request` | `kind:status\|cancel, requestId` | Safe receipt, pending, unknown or expired. Cancellation cannot undo effects |
+| `human` | `kind:request\|status\|cancel`, request with `purpose:export\|login\|challenge\|takeover` and optional target, otherwise `ticket` | Non-authorizing handle and coarse state. Only supported purposes are advertised |
+| `request` | `kind:status\|cancel\|recent`, request ID for status or cancel | Safe receipt or pending state. Cancellation cannot undo effects |
 
-For new profiles, grants, file imports, device pairing, full browser permissions and destructive profile deletion use a separate operator interface. The agent may request access but cannot mint it. No raw CDP, JS evaluation, cookie access, shell, arbitrary paths, network bodies or secret return types.
+For [S9 delegation](intervention.md#delegation-after-sign-in), a persistent client must negotiate support for a new authorization generation. Status separates the private step from current access. Only active access admits fresh scoped calls. Discard old handles and queued steps. The host or operator can terminate access independently. A caller can cancel its own work. No agent method signs in, grants, renews or imports a session.
+
+Separate operator launch policy, file grants and [private decisions](intervention.md) from the agent channel. No raw CDP, JS evaluation, cookie access, shell, arbitrary paths, network bodies, recording or secret return types. File transfer handles in S4 support approved collection. General chunked artifact reads arrive with S6. PDF reading depends on demonstrated engine coverage.
 
 ## Selectors, inputs and conditions
 
-A selector is exactly one of `{ref}`, `{role,name?,frame?}`, `{label,frame?}`, `{text,frame?}` or restricted `{css,frame?}` for developer scopes. Normalize whitespace and use exact case-sensitive matching by default. Child selectors are relative to scope. Ambiguity returns a bounded list with frame and context. Refs are stable under the [identity rules](architecture.md#identity-and-targeting). A point is `{capture,x,y}` in image pixels, mapped to viewport CSS coordinates only after freshness and hit checks. Mark coordinate-only actions lower assurance and disable them for protected decisions.
+Keep S3 `within` and `hasText` refinements where supported. The base selector is exactly one of `{ref}`, `{role,name?,frame?}`, `{label,frame?}`, `{text,frame?}` or restricted `{css,frame?}` for developer scopes. Normalize whitespace and use exact case-sensitive matching by default. Child selectors are relative to scope. Ambiguity returns a bounded list with frame and context. Refs are stable under the [identity rules](architecture.md#identity-and-targeting). A point is `{capture,x,y}` in image pixels, mapped to viewport CSS coordinates only after freshness and hit checks. Mark coordinate-only actions lower assurance and disable them for protected decisions.
 
 | `act.kind` | Required intent and checks |
 | --- | --- |
@@ -83,7 +84,7 @@ Extraction fields have `key`, relative `selector?`, `read:text|href|checked|sele
 
 ## Bounded workflows
 
-A one-shot `run` accepts a batch with implicit fresh session and blank tab, closes on completion and returns only inline results unless export was explicitly authorized. A persistent batch requires the session and tab. Each step has `op,args,when?`. Allow navigate, observe, act, wait and extract. Predicates are evaluated at the step boundary. False skips, unknown stops. Disallow nested batches, jumps, arbitrary interpolation and privilege changes. Validate every step before starting, then recheck grants before each effect. Proposed maximum 16 steps within one deadline. A batch is neither atomic nor rollback-capable.
+A one-shot `run` accepts a batch with implicit fresh session and blank tab, closes on completion and returns only inline results unless export was explicitly authorized. An interactive batch obeys the same unambiguous scope rule and stops at a handoff. Each step has `op,args,when?`. Allow navigate, observe, act, wait and extract. Predicates are evaluated at the step boundary. False skips, unknown stops. Disallow nested batches, jumps, arbitrary interpolation and privilege changes. Validate every step before starting, then recheck grants before each effect. Proposed maximum 16 steps within one deadline. A batch is neither atomic nor rollback-capable.
 
 ```json
 {
@@ -100,7 +101,7 @@ A one-shot `run` accepts a batch with implicit fresh session and blank tab, clos
 }
 ```
 
-The fixture origin needs an explicit local test grant. S1 supports just this straight-line subset. In an interactive session prefer `observe` → `act` with expectation and delta → scoped follow-up only if evidence is insufficient. Use `events` for bounded long polling or opt-in stream notifications where supported. Event classes include navigation, target, frame, focus, changed, dialog, transfer, human, crash and gap. Consumers resume by sequence, deduplicate, and refresh on gaps. No unsolicited full snapshots.
+The fixture origin needs an explicit local test grant. S1 supports just this straight-line subset. In an interactive session prefer `observe` → `act` with a specific expectation when observable and a delta when useful → scoped follow-up only if evidence is insufficient. Use `events` for bounded long polling. Event classes include navigation, target, frame, focus, changed, dialog, transfer, human, crash and gap. Consumers resume by sequence, deduplicate, and refresh on gaps. No unsolicited full snapshots.
 
 ## Recovery contract
 
@@ -229,13 +230,15 @@ Any of them except `ref` may add `within` (another target, one level). Matching 
 
 **Predicates.** `visible`, `hidden`, `enabled`, `checked`, `textEquals`, `count` (with `equals`), `urlMatches` (origin and path prefix), `documentReady`, `dialog` and `changedSince` (a revision; true when that view changed, not counting focus moves), combined with `all`/`any` to depth two and eight leaves. `textEquals` on an editable field compares its current value; a password field is never compared (unknown). Each is true, false or unknown. An absent target is definitely not visible, and is neither enabled nor disabled, checked nor unchecked (`enabled` and `checked` are false for either value); an ambiguous one is unknown. A ref whose element left the page (removed, or its document replaced) stays absent on every later check, so `hidden` on it can hold for `stableMs`; a ref whose element changed meaning is unknown. A CSS `count` above 2,000 matches is a lower bound: it decides `min` and a smaller `max`, and is unknown otherwise. Unknown is never treated as false: an `expect` that is unknown is not evidence, a `when` that is unknown stops the batch.
 
+**Current limitations.** The [official analysis](../evidence/s3/bench/analysis-a151d8b.md) found false `changedSince` verification after preparatory scrolling and missing timeout details. `textEquals` can compare a field without making its current value visible in semantic observations. The [S4a handoff](s4a.md) describes pending work. No new error code or delta default has shipped.
+
 **Results added in S3.**
 
 - `data.revision`, `data.source: "untrusted_page"` and, when cut, `truncated` with a `cursor` on views and extractions.
 - Action evidence: `{kind, before, after}` for expectations, `value` for fill and type when the field holds something else, `checked`, `selected`, `focus`, `scroll` and drag `mode`. `attempts` (more than 1) when an attempt was stopped before any input reached the page and the action was checked again ([guard](actionability.md#the-dispatch-guard)).
 - Records in a view that share a role and name carry `in`: their row's text without its controls' names, or their section's heading.
 - `status`, `alert` and `tooltip` records without a name carry their visible text as `text`, so a message such as "Saved" is part of the semantic view and of its deltas.
-- Page addresses in results are origin and path only. A withheld query or fragment shows as `?…` or `#…`.
+- Current-page addresses in results are origin and path only. Explicitly extracted links can include query strings and fragments. A withheld query or fragment shows as `?…` or `#…`.
 - `data.dialog: true` when a dialog is open after the action.
 
 **Error codes now in use.** `stale_view` (an evicted, never issued, other-document or differently scoped base or cursor, a scope that is gone, or a delta whose new view would be incomplete), `occluded` (with `detail.occludedBy`), `ambiguous` (with `error.candidates`: ref, role, name and surrounding text of up to five matches) and `outcome_unknown` (an action was sent and its expectation did not become true). S3 errors name their `phase`: `resolve`, `actionability`, `dispatch`, `verify`, `when`, `observe`, `wait`, `extract` or `events` (S1 and S2 phases such as `launch`, `navigate` and `queue` are unchanged).
@@ -261,9 +264,9 @@ Any of them except `ref` may add `within` (another target, one level). Matching 
 
 ## Adapter conformance
 
-- **CLI** emits one result on stdout for `run --json` and `call --json`. Human help and redacted diagnostics use stderr during machine operation. Exit 0 success, 2 invalid input, 3 policy or handoff required, 4 browser/session failure, 5 timeout, cancellation or uncertain effect, 1 other failure (including refused targets such as `not_found` or `stale_ref`). Trust the structured effect field for recovery.
-- **Rust** exposes an async `Client::call(Request) -> Result<Outcome, TransportError>` plus typed convenience methods and cancellable event reads. A transport error after send is indeterminate. Dropping a future requests cancellation. No promise of rollback.
+- **CLI** emits one result on stdout for `run --json`. Human help and redacted diagnostics use stderr during machine operation. Exit 0 success, 2 invalid input, 3 policy or handoff required, 4 browser/session failure, 5 timeout, cancellation or uncertain effect, 1 other failure (including refused targets such as `not_found` or `stale_ref`). Trust the structured effect field for recovery.
+- **Rust** exposes an async `Client::call(Call) -> Result<Outcome, ClientError>` plus typed convenience methods and cancellable event reads. A transport error after send is indeterminate. Dropping a future requests cancellation. No promise of rollback.
 - **MCP** uses the negotiated [transport](https://modelcontextprotocol.io/specification/latest/basic/transports) and [tools contract](https://modelcontextprotocol.io/specification/latest/server/tools). Offer stable `schlub_*` names matching operations, small core preset and opt-in file, visual and human groups. Project `op` from the tool name and inject version and unique call ID when omitted. Surface that ID for receipts. Keep schemas deterministic per authorized preset. Use structured content and a bounded compatible text representation, no duplicate large images. Tool failures use `isError`. Protocol errors remain protocol errors. Honor cancellation and capability negotiation. No non-protocol stdout, implicit sampling or secret elicitation through chat.
-- **Remote** maps the same contract to authenticated Streamable HTTP or a managed local stdio bridge at S10. Negotiate supported revisions, validate origins and bind authorization per request. A transport session ID never grants access.
+- **JSON-RPC stdio** keeps one subprocess open for a language-neutral interactive session. Hosts can run it wherever the agent executes. No gateway protocol. Use an explicit operation ID for consequential calls. Losing a response after send requires reconciliation even if the host restarts the tool automatically.
 
-Publish canonical golden requests and results, machine-readable schemas, and a short agent guide with recovery examples in S2. Test date-pinned MCP revisions against real clients before promising compatibility. Count tool definitions, repeated text and image representations in benchmarks.
+Maintain golden requests, results and the [agent guide](agent-guide.md) with each change. Test date-pinned MCP revisions against real clients before promising compatibility. Count tool definitions, repeated text and image representations in benchmarks. Keep discovery deterministic for a given preset. Report how to request an omitted group without suggesting a policy bypass.

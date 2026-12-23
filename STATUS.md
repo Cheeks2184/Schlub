@@ -1,8 +1,10 @@
 # Development state
 
-**S3 and its follow-up approved (2026-12-23); official benchmark baseline recorded; foreground focus fixed.** The maintainer gave S3 final approval on 2026-12-23. The comparative benchmarks then ran on the merged build `a151d8b` and are preserved as the official S3 baseline ([analysis](evidence/s3/bench/analysis-a151d8b.md)). After that, the focus issue found at PR review was resolved: Schlub's tab now looks to pages like a person's foreground tab in a focused window ([D14](docs/decisions/D14-foreground-focus.md), [evidence](evidence/s3/focus/README.md)). The maintainer approved the follow-up, including D14 and the benchmark evidence, and it was merged from branch `t3/schlub-s3-followup`. The maintainer agreed with the ten benchmark-driven recommendations; they are **not implemented** and are expected to be scheduled in S4a by the revised roadmap. **Stop before S4:** S4 has not started.
+**S1–S3 and the S3 follow-up are approved and merged. S4 has not started.** PR #6 merged at `0ec726e` after final S3 approval on 2026-12-23. It preserved the official [pre-focus benchmark](evidence/s3/bench/analysis-a151d8b.md) at `a151d8b` and fixed [foreground focus](docs/decisions/D14-foreground-focus.md). Current use remains limited to controlled sites, synthetic data and a disposable single page. See the [agent guide](docs/agent-guide.md).
 
-At merge (PR #5), the action and observation loop (one page index per read, exact deltas against cached revisions, refs that keep their identity through re-renders, actionability with an in-page dispatch guard, scrolling into panels, conditions, bounded batches, typed extraction and event replay) passed its gate, was approved by the maintainer subject to optimizing the post-action settle, and was merged into `main` in PR #5 after that change passed every gate again ([evidence](evidence/s3/README.md)). The S1 and S2 gates still pass on it.
+**Roadmap approved.** [D15](docs/decisions/D15-product-scope.md) sets the v1 boundary. [D16](docs/decisions/D16-authenticated-browsing.md) makes authenticated research a conditional objective. Both private sign-in and delegated access stay disabled until separately qualified. S10 and S11 are retired. No implementation or release is authorized by this record.
+
+**Next assignment when authorized.** Follow [S4a](docs/roadmap.md#s4a--recovery-and-scale) and its [implementation handoff](docs/s4a.md). First reproduce T8 with preparatory scrolling as the only change. Then restore missing reasons and safe values in unmet expectations. The ten recommendations are accepted for work or evaluation as specified there. None is implemented. Preserve D14 and use a focus-enabled control when measuring new changes.
 
 S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was approved and merged in PR #2. S3 was provisionally approved on 2026-12-22 on three conditions: optimize the 100 ms settle, rerun the affected gates and record the measurements, and keep the benchmark tooling and earlier results with the full comparison deferred. All three are met below.
 
@@ -10,18 +12,22 @@ S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was appr
 | --- | --- | --- |
 | S1 Local browser | **Passed and approved** at `1a67186`, merged in PR #2 | [Gate report](evidence/s1/README.md), [D1](docs/decisions/D1-backend.md) |
 | S2 Contracts and clients | **Passed and approved** at `983f377`, merged in PR #4 | [Gate report](evidence/s2/README.md), [D10](docs/decisions/D10-contract-and-adapters.md), [compatibility](docs/compatibility.md) |
-| S3 Reliable actions and observation | **Passed and approved** at `3dc2bb7` (settling change `fe3bdee`, review fixes `3dc2bb7`), merged in PR #5; final approval 2026-12-23. Baseline benchmarks at `a151d8b`. Focus follow-up (D14) on `t3/schlub-s3-followup` | [Gate report](evidence/s3/README.md), [D11](docs/decisions/D11-observation-loop.md), [baseline analysis](evidence/s3/bench/analysis-a151d8b.md), [D14](docs/decisions/D14-foreground-focus.md) |
-| S4 Browser surfaces and files | Pending; not started | — |
-| S5 Service and identities | Pending | — |
-| S6 Visual capture | Pending | — |
-| S7 Visual analysis | Pending | — |
-| S8 Protected desktop handoff | Pending | — |
-| S9 Scoped authorization | Pending | — |
-| S10 Remote deployment | Pending | — |
-| S11 Paired phone | Pending | — |
-| S12 Stable release | Pending | — |
+| S3 Reliable actions and observation | **Passed and approved** at `3dc2bb7` (settling change `fe3bdee`), PR #5. Follow-up in PR #6 | [Gate report](evidence/s3/README.md), [D11](docs/decisions/D11-observation-loop.md), [baseline](docs/comparison.md#merged-build-follow-up), [focus results](evidence/s3/focus/README.md) |
+| S4 Complete browser surfaces | Priority approved, not started. Recovery and scale, targets, transfers | — |
+| S5 Local operation and integration | Priority approved | — |
+| S6 Fast visual evidence | Priority approved | — |
+| S7 Layout and change evidence | Priority approved | — |
+| S8 Human intervention contract | Priority approved | — |
+| S9 Authenticated browsing | Direction approved. Separate S9a and S9b gates pending | [D16](docs/decisions/D16-authenticated-browsing.md) |
+| S10 Remote deployment | Retired, host responsibility | [D15](docs/decisions/D15-product-scope.md) |
+| S11 Paired phone | Retired, notification external | [D15](docs/decisions/D15-product-scope.md) |
+| S12 Stable public release | Pending S4–S8 and both S9 dispositions. Release also blocked by issue #3 | — |
 
 No release exists or is authorized. **Release prerequisite:** independent security review of the S2 sandbox-evidence check (`src/engine/sandbox.rs`, see [security](docs/security.md#s2-implementation)), tracked in issue #3.
+
+## Historical implementation records
+
+These entries describe each stage at close. Later evidence and the current next task are summarized above. The original approvals and limits remain in force.
 
 ## S3 follow-up (2026-12-23)
 
@@ -31,10 +37,10 @@ No release exists or is authorized. **Release prerequisite:** independent securi
 
 - **Scripted controller, 40 runs per tool, all passed.** Schlub 2.9 calls and 1,713 response bytes per task, wall p50 674 ms, 730 ms CPU, 193.5 MiB peak; Playwright MCP 3.7, 3,662, 1,558 ms; agent-browser 4.0, 2,221, 729 ms (agent-browser has the tighter p95, 884 against 1,236 ms).
 - **Model-driven pilot, `claude-haiku-5-5`, 72 runs.** Passed: Schlub 21/24, Playwright MCP 20/24, agent-browser 18/24, with no false success from any tool. Per success: Schlub 7.76 model requests and 77,296 input tokens, Playwright 5.90 and 62,018, agent-browser 10.61 and 129,085. Wall p50: 17.0, 8.6 and 10.9 s. The rates are a pilot, not a powered comparison.
-- **Findings.** Schlub's 5–10 s waits for expectations that could not come true (19 times in 10 runs, 190 s in all) explain its whole time and request gap; without them its p50 is 6.9 s. In 7 Schlub runs the task succeeded but the model reported failure. One correctness defect: in T8 Schlub answered `verified` because its own scrolling before the click satisfied `changedSince`. Unmet-expectation errors drop the reason and the last value seen. Schlub won the virtualized list (T1, 3/3 against Playwright's 0/3) and the nested scroller (T8).
-- **Recommendations.** Ten, ordered by evidence and risk, in the [analysis](evidence/s3/bench/analysis-a151d8b.md#recommendations). Numbers 1 and 2 fix defects against Schlub's documented behaviour; 3–9 are usability changes awaiting review; 10 improves the benchmark protocol. **None is implemented.**
+- **Findings.** Schlub's 5–10 s waits for expectations that could not come true (19 times in 10 runs, 190 s in all) were a major cost. The subset without timeouts had a 6.9 s median. That subset cannot predict the savings from a fix. In 7 Schlub runs the task succeeded but the model reported failure. One correctness defect: in T8 Schlub answered `verified` because its own scrolling before the click satisfied `changedSince`. Unmet-expectation errors drop the reason and the last value seen. Schlub won the virtualized list (T1, 3/3 against Playwright's 0/3) and the nested scroller (T8).
+- **Recommendations.** Ten, ordered by evidence and risk, in the [analysis](evidence/s3/bench/analysis-a151d8b.md#recommendations). Numbers 1 and 2 fix defects against Schlub's documented behaviour; 3–9 cover usability improvements and experiments detailed in the [S4a handoff](docs/s4a.md). Recommendation 10 improves the benchmark protocol. **None is implemented.**
 
-**Foreground focus (D14).** Headless Chrome treats its only window as unfocused until the first input reaches it. Until then pages see `document.hasFocus()` false, `autofocus` and focus Schlub causes fire no events, and the first click releases held-back events out of order (some never fire). Schlub now brings its tab to the front and turns on Chrome's focus emulation at attach, before any page loads (`foreground` in `src/browser/session.rs`). A probe page in headless and headed Chrome showed that this, and only this, matches a headed window brought to the front event for event, and that it lasts through cross-site navigation ([D14](docs/decisions/D14-foreground-focus.md), `experiments/focus-probe/`). A browser that refuses either command is refused at attach, and `schlub doctor` has a new required check, `foreground_focus`. The design leaves room for S4: a background tab or window will turn emulation off for its own target.
+**Foreground focus (D14).** Headless Chrome treats its only window as unfocused until the first input reaches it. Until then pages see `document.hasFocus()` false, `autofocus` and focus Schlub causes fire no events, and the first click releases held-back events out of order (some never fire). Schlub now brings its tab to the front and turns on Chrome's focus emulation at attach, before any page loads (`foreground` in `src/browser/session.rs`). A probe page in headless and headed Chrome showed that this matches a headed window brought to the front event for event, and that it lasts through cross-site navigation ([D14](docs/decisions/D14-foreground-focus.md), `experiments/focus-probe/`). A browser that refuses either command is refused at attach, and `schlub doctor` has a new required check, `foreground_focus`. The design leaves room for S4: a background tab or window will turn emulation off for its own target.
 
 - **Tests.** New `pages_see_a_focused_foreground_tab` (fixture page `focus`) checks the exact event order on a first and a second document. It fails 2/2 with the step disabled. `native_select_resolves_values_when_applied` no longer needs its warm-up click.
 - **Gates on the change: all pass** ([evidence](evidence/s3/focus/README.md)). S3 all 8 criteria, with mutation, delta and byte results identical to the baseline; S1 30/30 and 14/14; S2 all 9 criteria. `tests/s3_loop.rs` 25/25, workspace 183 tests, `fmt` and `clippy -D warnings` clean.
@@ -47,8 +53,6 @@ No release exists or is authorized. **Release prerequisite:** independent securi
 **Open decisions.** D14 (foreground focus) is decided and approved. D12 now has a task-success pilot, still not powered.
 
 **Approval.** The maintainer approved the follow-up on 2026-12-23 and agreed with the [recommendations](evidence/s3/bench/analysis-a151d8b.md#recommendations), deferring their implementation.
-
-**Next smallest unblocked task.** None until the maintainer assigns one. A revised architecture and roadmap is being prepared separately and will fold the recommendations into S4a. When work resumes, fix the two defects first (1, false `verified` from Schlub's own scrolling; 2, lost reasons and values in unmet expectations), each measured against this baseline. Do not start S4 before it is authorized.
 
 ## S3 record
 

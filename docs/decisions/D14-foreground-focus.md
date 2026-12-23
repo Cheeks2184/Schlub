@@ -34,7 +34,9 @@ Both are required. A browser that lacks either fails attach with `engine_incompa
 
 ## Background tabs and windows (S4)
 
-When Schlub manages several tabs, exactly one is presented this way. The others are put in the background by turning focus emulation off for them. That gives them the state a real background tab has: `document.hasFocus()` false, `blur` on the active element and `window` `blur`. Switching tabs then means bringing the new one to the front, turning its emulation on, and turning the old one's off, in that order, so no moment has two focused tabs. Headless Chrome keeps every tab `visible`; whether background tabs can be made `hidden` faithfully must be measured in S4 before it is promised.
+The approved implementation covers one tab. For S4b the goal is one focused foreground tab across windows. Background targets have emulation off and should report `document.hasFocus()` false with the appropriate element and window blur events. Headless Chrome can keep background tabs `visible`. Measure visibility separately before promising `hidden`.
+
+**S4b planning clarification.** The original proposal was to bring the new tab to the front, enable its emulation, then disable the old target’s emulation. The single-tab probe cannot establish that this order prevents two focused tabs during a switch. The commands are separate and the old target may retain focus. Before selecting an order, add a two-tab regression that records both targets’ focus and blur events and compares them with a headed reference. Include a switch back, popup, navigation and closure during the transition. Serialize the switch, block agent input until exclusive foreground ownership is confirmed and stop on uncertainty. See the [target lifecycle gate](../roadmap.md#s4b--target-lifecycle).
 
 ## Alternatives considered
 

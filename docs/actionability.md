@@ -64,6 +64,8 @@ The section is the nearest heading before the target or a labelled container aro
 
 A dispatched action is never sent again automatically, whatever its result.
 
+**Known S3 limitations.** The initial sample precedes preparatory scrolling, so `changedSince` can yield a false verification. On timeout, the last check can lose the reason, observed value and action read-back. See the [S4a regressions](s4a.md#start-with-two-independent-fixes).
+
 ## Settling
 
 After input, a page usually keeps reacting for a moment: a status appears, a list re-renders, a button shows up. The page counts as settled when no navigation is pending and its own activity counter (DOM changes, input and focus events in Schlub's isolated world) has reported nothing for 100 ms since the last input, bounded at 1.5 s for pages that never go quiet (clocks, animations, long polling). Quiet is measured from the last input, so a page that has been quiet since then is settled at once.

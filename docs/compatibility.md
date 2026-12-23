@@ -28,7 +28,7 @@ Three sources are combined, cheapest first (`src/compat/`):
 
 1. **The manifest**, [`compat/chromium.json`](../compat/chromium.json). It is compiled into the binary and versioned with Schlub. It is never downloaded or overridden at run time; updating Schlub updates the manifest.
 2. **The version the browser reports**: `--version` before launch, then `Browser.getVersion` after. The product name must identify Chrome or Chromium.
-3. **Capability checks** against the live browser on its blank start page. They use the exact engine commands Schlub's actions depend on, cannot change any page or server state, and take a few milliseconds. They run whenever the manifest cannot vouch for a build, and always in `schlub doctor`.
+3. **Capability checks** against the live browser on its blank start page. They use the exact engine commands Schlub's actions depend on, cannot change any page or server state, and take a few milliseconds. They run whenever the manifest cannot vouch for a build, and in `schlub doctor` when it launches the browser.
 
 | Check | What it proves |
 | --- | --- |
@@ -39,7 +39,9 @@ Three sources are combined, cheapest first (`src/compat/`):
 | `accessibility_query`, `accessibility_tree` | Semantic observation and strict locators work |
 | `isolated_world` | Schlub's page reads run apart from page scripts |
 | `input_dispatch`, `text_insertion` | Clicks and fills can be delivered |
-| `foreground_focus` | Pages see a focused foreground tab from their first script, as in a person's browser ([D14](decisions/D14-foreground-focus.md)) |
+| `foreground_focus` | The attached blank page reports `document.hasFocus()` true ([D14](decisions/D14-foreground-focus.md)) |
+
+Every headless attach requires `Page.bringToFront` and `Emulation.setFocusEmulationEnabled` before navigation. Missing support fails with `engine_incompatible`. The [probe](../src/compat/probe.rs) checks initial focus. The [regression tests](../evidence/s3/focus/README.md) cover first-script focus and event order across documents. A passing probe does not qualify background visibility, multi-tab switches or headed operation. Recheck those separately in S4b and S9.
 
 A missing protocol command found at any later time is also reported as `engine_incompatible`, never as an internal error.
 
@@ -75,7 +77,7 @@ Every assessment has the same machine-readable shape. It appears in `schlub doct
 }
 ```
 
-`checks` is present only when the checks ran; the example shows one of the eleven. `schlubOutdated: true` is added when the browser is more than `staleAfterMajors` majors ahead. Agent-facing outputs carry no host paths. Only `schlub doctor`, which is for operators, prints paths.
+`checks` is present only when the checks ran; the example shows one entry from the [required list](../src/compat/probe.rs). `schlubOutdated: true` is added when the browser is more than `staleAfterMajors` majors ahead. Agent-facing outputs carry no host paths. Only `schlub doctor`, which is for operators, prints paths.
 
 ## `schlub doctor`
 
@@ -86,7 +88,7 @@ Every assessment has the same machine-readable shape. It appears in `schlub doct
 | Component | Supported |
 | --- | --- |
 | Platform | Linux x86-64. Tested on Ubuntu 24.04. |
-| Browser | Google Chrome or Chromium from a distribution package, with a working sandbox, major `minimumMajor` (132) or newer. Builds marked `tested` or `supported` in the manifest are promised; newer builds are accepted after their checks pass and are best effort until tested. |
+| Browser | Chrome or Chromium with a working sandbox, major `minimumMajor` (132) or newer. Support applies to builds marked `tested` or `supported` in the manifest. Unverified builds, including untested distribution packages, are best effort after successful probes. See [coverage](#coverage). |
 | Sandbox | Required. Downloaded builds (Chrome for Testing, Playwright's browsers) need a setuid `chrome-sandbox` helper or an AppArmor profile on hosts that restrict user namespaces. Containers must allow user namespaces ([guide](guide.md#containers)). Schlub never adds `--no-sandbox`. |
 | Protocol | DevTools protocol 1.3 over `--remote-debugging-pipe`. No debugging port is opened. |
 | MCP | Revisions 2026-07-28, 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05 over stdio. |
@@ -96,7 +98,7 @@ Every assessment has the same machine-readable shape. It appears in `schlub doct
 
 ## Agent hosts
 
-Each host was given Schlub as an MCP server and asked to complete the S1 task (look up a city and record it) with no other help. Raw transcripts are kept out of the repository because they contain local paths; the summaries are in the [S2 evidence](../evidence/s2/README.md#host-smoke).
+At S2 each host below was given Schlub as an MCP server and asked to complete the S1 task (look up a city and record it) with no other help. Raw transcripts are kept out of the repository because they contain local paths; the summaries are in the [S2 evidence](../evidence/s2/README.md#host-smoke).
 
 | Host | Version | Model | MCP revision | Result |
 | --- | --- | --- | --- | --- |
@@ -107,6 +109,8 @@ Each host was given Schlub as an MCP server and asked to complete the S1 task (l
 | TypeScript MCP SDK | `@modelcontextprotocol/sdk` 1.32.3 | — | 2025-11-25 | Passed discovery, tool call and cancellation, 3 of 3 runs (`reference/mcp-clients/node`) |
 
 Revisions 2025-06-18, 2025-03-26 and 2024-11-05 are covered only by Schlub's own tests (`tests/s2_adapters.rs`), not by an independent client.
+
+The S2 results establish the listed checks only. S3 adds extraction and events. S5 should repeat discovery, use and cancellation with the current tool groups, include [OpenClaw](guide.md#connect-an-agent-host-mcp) as an unverified candidate, and record what happens on host reset. S12 requires a fresh pass for every advertised integration. A working MCP connection gives no authority to approve a protected request.
 
 ## Coverage
 

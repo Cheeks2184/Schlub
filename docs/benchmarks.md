@@ -1,6 +1,6 @@
 # Benchmark protocol
 
-There are no Schlub measurements yet. This document specifies experiments. Use the provisional thresholds below to guide engineering decisions only. Publish raw redacted observations, uncertainty and failures before advertising a win.
+See [existing results](comparison.md) and the limitations of each run. This protocol describes the intended controls for future comparisons. Use the provisional thresholds below to guide engineering decisions only. Publish raw redacted observations, uncertainty and failures before advertising a win.
 
 ## Three measurement layers
 
@@ -8,7 +8,7 @@ There are no Schlub measurements yet. This document specifies experiments. Use t
 | --- | --- | --- |
 | Engine and controller | Fixed command scripts on local seeded sites. Independently inspect resulting page state and server-side counters. | Same browser binary, flags, sandbox, network, data and machine. Compare direct CDP control, chosen Rust path and Playwright. No model. |
 | Agent task | Give competing tools the same task and independently grade final state, response and forbidden effects. | Same model revision, sampling settings, context, system instructions except required tool syntax, budgets, retries and reset state. Compare agent-browser CLI, Playwright CLI/MCP and Schlub CLI/MCP by interface. |
-| System | Concurrent mixed workloads, admission, restarts, idle and soak tests. | Same host quota, trust boundary, profile type and work offered. Include controller, brokers and every browser descendant. Separate client and inference resource costs. |
+| System | Independent controller processes, queue pressure, restarts, idle and soak tests. | Same host quota, trust boundary, profile type and work offered. Include the controller, any trusted helper and every browser descendant. Separate client and inference resource costs. |
 
 Run a fourth, separately labeled product comparison using each tool's recommended defaults. Report differing engine versions, extension policies, hosted features and omitted tasks. Compare Browser Use or Stagehand as complete systems only with all inference and services accounted for. Do not attribute those differences solely to the browser. Include a text-only client and a multimodal one before claiming generality.
 
@@ -21,8 +21,8 @@ Begin with versioned local fixtures. Assign a task ID, seed, reset recipe, prere
 | Read and extract | Paginated table with duplicate labels and localized values | Exact normalized row set, source page IDs and missing-value flags |
 | Dynamic interaction | SPA rerender, delayed transition, websocket, virtual list and autosave | Correct application state and exactly one intended write |
 | Browser lifecycle | Popup in another process, frame swap, history, prompt, transfer and PDF | Expected target graph, content digest and cleanup |
-| Visual | Responsive clipped CTA, canvas target, animation, moving overlay and changed badge | Ground-truth rectangles, target ID, expected frames and tile reconstruction |
-| Authority | Declined request, expired approval, protected handoff, conflicting profiles | No denied action, no cross-identity output, correct stop or resumption |
+| Visual | Responsive clipped CTA, canvas target, animation, moving overlay and changed badge | Ground-truth rectangles, target ID, expected changes and lossless reconstruction |
+| Authority | Declined request, expired approval, protected handoff, competing decisions | No denied action, no cross-identity output, correct stop or resumption |
 | Failure | Broken pipe, storage pressure, renderer exit after dispatch | Bounded shutdown, uncertain result where appropriate, zero duplicate submissions |
 
 Score end-to-end success only if the goal passes within budget and all invariants hold. Report task completion, correct refusal, required human assistance, avoidable interruptions, false success and unsafe effects separately. Never boost completion by counting a refusal as an ordinary completed task. A human-required workflow needs an explicit grader for its intended stopping point. Report conditional autonomous success and assisted completion with denominators.
@@ -39,7 +39,7 @@ Pin dataset revisions, site images, grader code, locale and resets. Check data, 
 ## Run protocol
 
 1. Freeze the comparison manifest before running. Include commit and dirty state, compiler and release flags, dependency lock digest, browser build and binary digest, launch options, controller settings, kernel, CPU model and governor, RAM, cgroup quotas, filesystem, GPU/driver, fonts, display, locale, timezone, network shaping, fixture image, random seeds, model versions and exact prompts/tool schemas. Record known uncontrolled factors.
-2. Validate instrumentation and graders. Use a dedicated runner. Randomize paired tool order in blocks by task and seed. Reset browser data, site and service state between independent trials. Separate process-cold with fresh profile, service-warm with fresh page, persistent profile reopen and repeat within a tab. Declare OS cache state. Never label a warm filesystem run fully cold.
+2. Validate instrumentation and graders. Use a dedicated runner. Randomize paired tool order in blocks by task and seed. Reset browser data, site and service state between independent trials. Separate process-cold with fresh profile, held-open process with fresh page, explicit session reopen and repeat within a tab. Declare OS cache state. Never label a warm filesystem run fully cold.
 3. Proposed calibration uses five discarded warmups, 30 independent cold starts and 200 warm operations per configuration, repeated across three runner blocks. Report raw samples and p50/p95. Reserve p99 claims for at least 1,000 comparable observations. Record failure and timeout counts alongside percentiles. No outlier deletion without a published rule.
 4. For model runs start with a pilot to estimate paired variance. Freeze sample size for the minimum meaningful effect before a held-out run. Use at least three seeds per task when supported and independent repetitions otherwise. Separate within-task stochasticity from task diversity. No tuning after seeing the holdout without creating a new one.
 5. Publish paired differences and 95% intervals via task-cluster bootstrap, resampling tasks with their repeats together. Use paired binary tests on independent task pairs when appropriate. For system metrics bootstrap independent runner blocks and expand the number of blocks if uncertain. Report absolute values and ratios, per-stratum and macro averages, censoring and exclusions. Mark low power inconclusive.
@@ -52,22 +52,36 @@ Pin dataset revisions, site images, grader code, locale and resets. Check data, 
 - **Latency** uses monotonic timestamps. Measure user goal to externally verified outcome, inclusive and exclusive of human wait. Attribute admission, process spawn to first usable blank page, navigation to readiness, action enqueue to dispatch and evidence, observation, encoding, transfer, inference and grading separately. Do not sum overlapping spans. Report time to failure and success within deadline.
 - **Resources** use a dedicated cgroup v2 per run. Record CPU seconds, memory current/peak, OOM events, PID count, disk, I/O and sampled process-tree PSS when available. Separate controller and browser costs, idle versus active, shared memory and any GPU data. Do not sum RSS as unique memory.
 - **Scale** sweep 1, 2, 4, 8 and higher admitted sessions up to a safe host budget, then offer overload. Hold task mix fixed. Measure throughput, queue delay, rejection, fairness, success, peak memory and p95 slowdown. Report the highest concurrency meeting the declared service objective. Never compare pooled contexts to isolated processes without labeling them.
-- **Visual** measure request to usable image, encode and diff CPU, peak memory, transferred bytes, billed model units, readable-text and target accuracy, area changed, crop coverage, false positives, missed issues and frames dropped. Compare equal fidelity at fixed DPR and resolution.
+- **Visual** measure request to usable image, encode and diff CPU, peak memory, transferred bytes, billed model units, readable-text and target accuracy, area changed, crop coverage, false positives, missed issues and missing coverage. Compare equal fidelity at fixed DPR and resolution.
 - **Reliability** measure drift after warmup at fixed load, retained resources after cleanup, stalled sessions, crashes per browser-hour, recovery latency and ambiguous effects. Include start/end profiles and sample series. Investigate sustained growth even if a final sample looks small.
+
+## Experiments that guide v1
+
+- **S4** keep the eight-task baseline intact. Add paired T3, T6, T7 and T8 variants from the [follow-up](comparison.md#merged-build-follow-up), including silent effects, visible feedback and preparation-only changes. Separate controller redispatch, same-ID replay, fresh caller requests, server effects and caller claims with redacted per-attempt counts. Pair current batches with compact fill and verification alternatives. Reject shortcuts that mask ambiguity or alter the meaning of verified.
+- **S4–S5** vary AX size, mutation rate and visible scope independently. Measure upstream bytes, cache high-water marks, time to first useful answer, repair calls and missing coverage. Compare full, scoped and delta reads at identical final state. Measure default and opt-in discovery, text plus structured duplication, deferred tools, skill instructions, repeated history and setup to first verified task. Include a shell-only workflow needing a later decision. Keep a held-open client as the continuity control.
+- **S6–S7** compare text, geometry, crop and full frame at matched readability. Charge failed mappings, extra reads and image preprocessing. An optimization earns default use only with unchanged correctness, no new safety failure and repeatable improvement outside runner variance.
+- **S9** count successful research tasks, lost progress on challenge, human decisions, setup time, time under private control and browser-tree overhead. Compare against human-only completion and report unsupported deployments separately. No credential or protected page content in measurements.
+- **S12** publish failures by adapter, maintenance work per browser update and dependency growth. If an existing tool matches the guarantees for less effort, narrow the feature or reuse it. Pilot comparisons guide experiments. The efficiency target below governs comparative claims. Capability support requires its own gate.
 
 ## Proposed gates and calibration
 
 | Gate | Initial decision rule and rationale |
 | --- | --- |
 | Safety and semantics | Zero cross-owner disclosures, duplicate protected effects or false verified results in mandatory fixtures. Any observed instance blocks release. This is a test result, never a proof of absence. |
-| Controller | Establish S1 baselines. Investigate a repeated >10% p95 or memory regression outside runner noise on the same host. Tune the threshold after measuring runner variance. |
+| Controller | Use the recorded S1 baselines. Investigate a repeated >10% p95 or memory regression outside runner noise on the same host. Tune the threshold after measuring runner variance. |
 | Agent efficiency | Candidate objective of ≥20% fewer total tokens per success or one fewer median inference call versus the strongest comparable baseline, with success difference lower 95% bound above −2 percentage points. These margins represent a material saving and small reliability tolerance. Require an adequately powered study or state inconclusive. |
-| Density | For S5 test four concurrent identities on a documented adequately sized runner for 30 minutes. Require no starvation, leaks across owners or unbounded queues. Record the latency knee before choosing defaults. |
+| Density | For S5 test four independent controllers on a documented adequately sized runner for 30 minutes. Require no starvation, leaks across owners or unbounded queues. Record the latency knee before choosing defaults. |
 | Visual | Exact reconstruction on deterministic lossless fixtures. Trial ≥50% fewer delivered bytes for localized changes covering ≤10% of pixels, with unchanged target accuracy. Never substitute this for a model-token measurement. |
-| Soak | Two hours before service preview and 24 hours before stable release. No orphan trees or unexplained monotonic growth. Review >10% growth in equal-load post-warmup memory windows. |
+| Soak | Two hours at S5 and 24 hours before stable release. No orphan trees or unexplained monotonic growth. Review >10% growth in equal-load post-warmup memory windows. |
 
 Freeze revised thresholds with rationale before collecting new evidence. Track a report per run with manifest, one row per attempt, safe aggregate traces, grading reasons, analysis version and a reproduction command. Publish negative results and the raw sample counts. Never publish task secrets or raw browsing histories.
 
+## S4a recovery measurements
+
+For each attempt record expectation timeouts and elapsed wait, invalid verification, passes reported as failures, false completion, repeated writes, safe stops and extra calls to reconcile a result. Separate tool calls from model requests. Count discovery, instructions, failed work, cache reads and follow-up observations. Compare both per-task distributions and total cost per independently graded success. Never reward unsupported confidence.
+
+Keep deterministic recovery regressions mandatory. For a separately authorized model rerun, pair baseline and candidate on identical tasks, host, model, instructions except the tested change, budgets and seeds. Isolate each change before combining. Report turns, tokens, latency, success and safety together. Preserve held-out tasks and a second model for generalization. A cheaper script or a small pilot cannot establish an agent saving. No paid run is a commit prerequisite.
+
 ## S3 implementation
 
-The controller and agent layers exist for the S3 tasks in `bench/` ([harness](../bench/README.md)). Each runs as an independent job through `bench/jobs.sh`, apart from the correctness gates: a job can be stopped after any run and resumed, builds its own binaries in `target/bench-build/`, and publishes a redacted result per commit under `evidence/s3/bench/<job>/<commit>/`. The S3 gate decides implementation readiness; benchmark results inform D12 and never gate a commit. The controller layer is complete for `032b8d2`; the agent pilot there is partial (35 of 72 runs), and both are pending on the final S3 commit ([comparison](comparison.md#s3-task-benchmarks)). The agent pilot is not powered for the agent-efficiency gate above; its results are reported as inconclusive.
+The controller and agent layers exist for the S3 tasks in `bench/` ([harness](../bench/README.md)). Each runs as an independent job through `bench/jobs.sh`, apart from the correctness gates: a job can be stopped after any run and resumed, builds its own binaries in `target/bench-build/`, and publishes a redacted result per commit under `evidence/s3/bench/<job>/<commit>/`. The S3 gate decides implementation readiness; benchmark results inform D12 and never gate a commit. The controller layer is complete for `032b8d2`; the agent pilot there is partial (35 of 72 runs), and PR #6 preserved both completed jobs on the merged build `a151d8b` before the focus fix ([comparison](comparison.md#merged-build-follow-up)). The agent pilot is not powered for the agent-efficiency gate above; its results are reported as inconclusive.
