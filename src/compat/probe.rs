@@ -32,6 +32,7 @@ pub const REQUIRED: &[&str] = &[
     "dom_hit_testing",
     "input_dispatch",
     "text_insertion",
+    "foreground_focus",
 ];
 
 /// Capabilities that a successful launch and attach have already proven.
@@ -67,6 +68,18 @@ pub async fn run(session: &Session, deadline: Instant) -> Vec<Check> {
         Err(_) => false,
     };
     checks.push(Check { name: "isolated_world", ok: world });
+
+    // The page must see a focused document from the start, as in a person's
+    // foreground tab (`session::foreground`, D14). Without it, focus events are
+    // deferred until the first click and page focus handlers run late.
+    let focused = match session.world(deadline).await {
+        Ok(ctx) => session
+            .page("Runtime.evaluate", json!({"expression": "document.hasFocus()", "contextId": ctx, "returnByValue": true}), deadline)
+            .await
+            .is_ok_and(|r| r["result"]["value"] == true),
+        Err(_) => false,
+    };
+    checks.push(Check { name: "foreground_focus", ok: focused });
 
     let hit = session.page("DOM.getNodeForLocation", json!({"x": 1, "y": 1, "ignorePointerEventsNone": true}), deadline).await;
     checks.push(Check { name: "dom_hit_testing", ok: hit.is_ok_and(|r| r["backendNodeId"].is_i64()) });

@@ -36,6 +36,8 @@ The answer to an action that ran out of time names the last reason it was waitin
 
 Passwords are never typed or filled: `human_required`. Text over 16 KiB (fill) or 2 KiB (type) is refused before anything starts.
 
+Pages see a person's foreground tab in a focused window ([D14](decisions/D14-foreground-focus.md)). When an action focuses an element (`focus`, `fill`, `clear`, `select`, `key` with a target), the page's `focus` and `blur` handlers run at that moment, before the input. A page that formats a field on `blur` or changes a list on `focus` behaves as it would for a person.
+
 ## The dispatch guard
 
 Between the last check and the input event there is still a window in which the page can move or re-render. Virtual lists use it all the time: the same DOM node now shows a different row. The guard closes that window inside the page:

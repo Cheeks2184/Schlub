@@ -1,0 +1,293 @@
+# run 1
+# Google Chrome 159.0.8154.112 
+######## headless none
+== page 1 127.0.0.1:8731
+-- after load ["36 script hasFocus=false vis=visible","45 load hasFocus=false active=BODY"]
+   state {"hasFocus":false,"vis":"visible","active":"auto"}
+-- el.focus() a []
+-- DOM.focus b []
+-- mouse click btn ["688 window focus","688 focus b","688 focusin b","689 focusout b","689 focus btn","689 focusin btn"]
+-- Tab key ["742 focusout btn","742 focus sel","742 focusin sel"]
+   after {"hasFocus":true,"active":"sel","focusVisible":true}
+== page 2 127.0.0.2:8732
+-- after load ["11 script hasFocus=true vis=visible","15 focus auto","15 focusin auto","16 load hasFocus=true active=auto"]
+   state {"hasFocus":true,"vis":"visible","active":"auto"}
+-- el.focus() a ["609 focusout auto","609 focus a","609 focusin a"]
+-- DOM.focus b ["611 focusout a","611 focus b","611 focusin b"]
+-- mouse click btn ["664 focusout b","664 focus btn","664 focusin btn"]
+-- Tab key ["716 focusout btn","716 focus sel","716 focusin sel"]
+   after {"hasFocus":true,"active":"sel","focusVisible":true}
+######## headless emulation
+setFocusEmulationEnabled "ok"
+== page 1 127.0.0.1:8731
+-- after load ["42 script hasFocus=true vis=visible","50 load hasFocus=true active=BODY","52 focus auto","52 focusin auto"]
+   state {"hasFocus":true,"vis":"visible","active":"auto"}
+-- el.focus() a ["638 focusout auto","638 focus a","638 focusin a"]
+-- DOM.focus b ["641 focusout a","642 focus b","642 focusin b"]
+-- mouse click btn ["695 focusout b","695 focus btn","695 focusin btn"]
+-- Tab key ["748 focusout btn","748 focus sel","748 focusin sel"]
+   after {"hasFocus":true,"active":"sel","focusVisible":true}
+== page 2 127.0.0.2:8732
+-- after load ["9 script hasFocus=true vis=visible","14 focus auto","14 focusin auto","15 load hasFocus=true active=auto"]
+   state {"hasFocus":true,"vis":"visible","active":"auto"}
+-- el.focus() a ["607 focusout auto","607 focus a","607 focusin a"]
+-- DOM.focus b ["609 focusout a","609 focus b","609 focusin b"]
+-- mouse click btn ["662 focusout b","662 focus btn","662 focusin btn"]
+-- Tab key ["715 focusout btn","715 focus sel","715 focusin sel"]
+   after {"hasFocus":true,"active":"sel","focusVisible":true}
+######## headless front
+bringToFront "ok"
+== page 1 127.0.0.1:8731
+-- after load ["44 script hasFocus=true vis=visible","51 load hasFocus=true active=BODY","52 focus auto","52 focusin auto"]
+   state {"hasFocus":true,"vis":"visible","active":"auto"}
+-- el.focus() a ["640 focusout auto","640 focus a","640 focusin a"]
+-- DOM.focus b ["642 focusout a","642 focus b","642 focusin b"]
+-- mouse click btn ["695 focusout b","695 focus btn","695 focusin btn"]
+-- Tab key ["748 focusout btn","748 focus sel","748 focusin sel"]
+   after {"hasFocus":true,"active":"sel","focusVisible":true}
+== page 2 127.0.0.2:8732
+-- after load ["8 script hasFocus=true vis=visible","12 focus auto","12 focusin auto","14 load hasFocus=true active=auto"]
+   state {"hasFocus":true,"vis":"visible","active":"auto"}
+-- el.focus() a ["605 focusout auto","606 focus a","606 focusin a"]
+-- DOM.focus b ["607 focusout a","607 focus b","607 focusin b"]
+-- mouse click btn ["660 focusout b","660 focus btn","660 focusin btn"]
+-- Tab key ["712 focusout btn","713 focus sel","713 focusin sel"]
+   after {"hasFocus":true,"active":"sel","focusVisible":true}
+######## headless both
+setFocusEmulationEnabled "ok"
+bringToFront "ok"
+== page 1 127.0.0.1:8731
+-- after load ["33 script hasFocus=true vis=visible","41 load hasFocus=true active=BODY","46 focus auto","46 focusin auto"]
+   state {"hasFocus":true,"vis":"visible","active":"auto"}
+-- el.focus() a ["632 focusout auto","632 focus a","632 focusin a"]
+-- DOM.focus b ["635 focusout a","635 focus b","635 focusin b"]
+-- mouse click btn ["688 focusout b","688 focus btn","688 focusin btn"]
+-- Tab key ["740 focusout btn","740 focus sel","741 focusin sel"]
+   after {"hasFocus":true,"active":"sel","focusVisible":true}
+== page 2 127.0.0.2:8732
+-- after load ["8 script hasFocus=true vis=visible","11 focus auto","11 focusin auto","12 load hasFocus=true active=auto"]
+   state {"hasFocus":true,"vis":"visible","active":"auto"}
+-- el.focus() a ["606 focusout auto","607 focus a","607 focusin a"]
+-- DOM.focus b ["609 focusout a","609 focus b","609 focusin b"]
+-- mouse click btn ["662 focusout b","662 focus btn","662 focusin btn"]
+-- Tab key ["714 focusout btn","714 focus sel","714 focusin sel"]
+   after {"hasFocus":true,"active":"sel","focusVisible":true}
+######## headed none
+== page 1 127.0.0.1:8731
+-- after load ["142 script hasFocus=false vis=visible","152 load hasFocus=false active=BODY"]
+   state {"hasFocus":false,"vis":"visible","active":"auto"}
+-- el.focus() a []
+-- DOM.focus b []
+-- mouse click btn ["795 window focus","795 focus b","795 focusin b","796 focusout b","796 focus btn","796 focusin btn"]
+-- Tab key ["849 focusout btn","849 focus sel","849 focusin sel"]
+   after {"hasFocus":true,"active":"sel","focusVisible":true}
+== page 2 127.0.0.2:8732
+-- after load ["9 script hasFocus=false vis=visible","14 load hasFocus=false active=auto"]
+   state {"hasFocus":false,"vis":"visible","active":"auto"}
+-- el.focus() a []
+-- DOM.focus b []
+-- mouse click btn ["661 window focus","661 focus b","661 focusin b","661 focusout b","661 focus btn","661 focusin btn"]
+-- Tab key ["714 focusout btn","714 focus sel","714 focusin sel"]
+   after {"hasFocus":true,"active":"sel","focusVisible":true}
+######## headed emulation
+setFocusEmulationEnabled "ok"
+== page 1 127.0.0.1:8731
+-- after load ["232 script hasFocus=true vis=visible","240 load hasFocus=true active=BODY","247 focus auto","247 focusin auto"]
+   state {"hasFocus":true,"vis":"visible","active":"auto"}
+-- el.focus() a ["831 focusout auto","831 focus a","831 focusin a"]
+-- DOM.focus b ["835 focusout a","835 focus b","835 focusin b"]
+-- mouse click btn ["889 focusout b","889 focus btn","889 focusin btn"]
+-- Tab key ["941 focusout btn","942 focus sel","942 focusin sel"]
+   after {"hasFocus":true,"active":"sel","focusVisible":true}
+== page 2 127.0.0.2:8732
+-- after load ["10 script hasFocus=true vis=visible","14 focus auto","14 focusin auto","15 load hasFocus=true active=auto"]
+   state {"hasFocus":true,"vis":"visible","active":"auto"}
+-- el.focus() a ["607 focusout auto","607 focus a","607 focusin a"]
+-- DOM.focus b ["610 focusout a","611 focus b","611 focusin b"]
+-- mouse click btn ["664 focusout b","664 focus btn","664 focusin btn"]
+-- Tab key ["717 focusout btn","717 focus sel","717 focusin sel"]
+   after {"hasFocus":true,"active":"sel","focusVisible":true}
+######## headed front
+bringToFront "ok"
+== page 1 127.0.0.1:8731
+-- after load ["119 script hasFocus=true vis=visible","126 focus auto","126 focusin auto","127 load hasFocus=true active=auto"]
+   state {"hasFocus":true,"vis":"visible","active":"auto"}
+-- el.focus() a ["717 focusout auto","717 focus a","717 focusin a"]
+-- DOM.focus b ["720 focusout a","720 focus b","720 focusin b"]
+-- mouse click btn ["773 focusout b","773 focus btn","773 focusin btn"]
+-- Tab key ["826 focusout btn","826 focus sel","826 focusin sel"]
+   after {"hasFocus":true,"active":"sel","focusVisible":true}
+== page 2 127.0.0.2:8732
+-- after load ["9 script hasFocus=true vis=visible","14 focus auto","14 focusin auto","15 load hasFocus=true active=auto"]
+   state {"hasFocus":true,"vis":"visible","active":"auto"}
+-- el.focus() a ["606 focusout auto","606 focus a","606 focusin a"]
+-- DOM.focus b ["607 focusout a","607 focus b","607 focusin b"]
+-- mouse click btn ["660 focusout b","660 focus btn","660 focusin btn"]
+-- Tab key ["713 focusout btn","713 focus sel","713 focusin sel"]
+   after {"hasFocus":true,"active":"sel","focusVisible":true}
+######## headed both
+setFocusEmulationEnabled "ok"
+bringToFront "ok"
+== page 1 127.0.0.1:8731
+-- after load ["177 script hasFocus=true vis=visible","183 focus auto","183 focusin auto","185 load hasFocus=true active=auto"]
+   state {"hasFocus":true,"vis":"visible","active":"auto"}
+-- el.focus() a ["775 focusout auto","775 focus a","775 focusin a"]
+-- DOM.focus b ["777 focusout a","777 focus b","777 focusin b"]
+-- mouse click btn ["830 focusout b","830 focus btn","830 focusin btn"]
+-- Tab key ["882 focusout btn","883 focus sel","883 focusin sel"]
+   after {"hasFocus":true,"active":"sel","focusVisible":true}
+== page 2 127.0.0.2:8732
+-- after load ["9 script hasFocus=true vis=visible","13 focus auto","13 focusin auto","14 load hasFocus=true active=auto"]
+   state {"hasFocus":true,"vis":"visible","active":"auto"}
+-- el.focus() a ["608 focusout auto","608 focus a","608 focusin a"]
+-- DOM.focus b ["610 focusout a","610 focus b","610 focusin b"]
+-- mouse click btn ["663 focusout b","663 focus btn","663 focusin btn"]
+-- Tab key ["717 focusout btn","717 focus sel","717 focusin sel"]
+   after {"hasFocus":true,"active":"sel","focusVisible":true}
+
+# run 2
+# Google Chrome 159.0.8154.112 
+######## headless none
+== page 1 127.0.0.1:8731
+-- after load ["63 script hasFocus=false vis=visible","73 load hasFocus=false active=BODY"]
+   state {"hasFocus":false,"vis":"visible","active":"auto"}
+-- el.focus() a []
+-- DOM.focus b []
+-- mouse click btn ["714 window focus","714 focus b","714 focusin b","715 focusout b","715 focus btn","715 focusin btn"]
+-- Tab key ["768 focusout btn","769 focus sel","769 focusin sel"]
+   after {"hasFocus":true,"active":"sel","focusVisible":true}
+== page 2 127.0.0.2:8732
+-- after load ["11 script hasFocus=true vis=visible","17 focus auto","17 focusin auto","18 load hasFocus=true active=auto"]
+   state {"hasFocus":true,"vis":"visible","active":"auto"}
+-- el.focus() a ["608 focusout auto","609 focus a","609 focusin a"]
+-- DOM.focus b ["612 focusout a","612 focus b","612 focusin b"]
+-- mouse click btn ["665 focusout b","665 focus btn","665 focusin btn"]
+-- Tab key ["718 focusout btn","718 focus sel","718 focusin sel"]
+   after {"hasFocus":true,"active":"sel","focusVisible":true}
+######## headless emulation
+setFocusEmulationEnabled "ok"
+== page 1 127.0.0.1:8731
+-- after load ["47 script hasFocus=true vis=visible","58 load hasFocus=true active=BODY","61 focus auto","61 focusin auto"]
+   state {"hasFocus":true,"vis":"visible","active":"auto"}
+-- el.focus() a ["644 focusout auto","644 focus a","644 focusin a"]
+-- DOM.focus b ["646 focusout a","646 focus b","646 focusin b"]
+-- mouse click btn ["699 focusout b","699 focus btn","700 focusin btn"]
+-- Tab key ["752 focusout btn","752 focus sel","752 focusin sel"]
+   after {"hasFocus":true,"active":"sel","focusVisible":true}
+== page 2 127.0.0.2:8732
+-- after load ["8 script hasFocus=true vis=visible","13 focus auto","13 focusin auto","14 load hasFocus=true active=auto"]
+   state {"hasFocus":true,"vis":"visible","active":"auto"}
+-- el.focus() a ["606 focusout auto","606 focus a","606 focusin a"]
+-- DOM.focus b ["608 focusout a","608 focus b","608 focusin b"]
+-- mouse click btn ["662 focusout b","662 focus btn","662 focusin btn"]
+-- Tab key ["716 focusout btn","716 focus sel","716 focusin sel"]
+   after {"hasFocus":true,"active":"sel","focusVisible":true}
+######## headless front
+bringToFront "ok"
+== page 1 127.0.0.1:8731
+-- after load ["36 script hasFocus=false vis=visible","45 window focus","45 load hasFocus=true active=BODY","49 focus auto","49 focusin auto"]
+   state {"hasFocus":true,"vis":"visible","active":"auto"}
+-- el.focus() a ["634 focusout auto","635 focus a","635 focusin a"]
+-- DOM.focus b ["637 focusout a","637 focus b","637 focusin b"]
+-- mouse click btn ["690 focusout b","690 focus btn","690 focusin btn"]
+-- Tab key ["743 focusout btn","744 focus sel","744 focusin sel"]
+   after {"hasFocus":true,"active":"sel","focusVisible":true}
+== page 2 127.0.0.2:8732
+-- after load ["8 script hasFocus=true vis=visible","13 focus auto","13 focusin auto","14 load hasFocus=true active=auto"]
+   state {"hasFocus":true,"vis":"visible","active":"auto"}
+-- el.focus() a ["605 focusout auto","606 focus a","606 focusin a"]
+-- DOM.focus b ["609 focusout a","609 focus b","609 focusin b"]
+-- mouse click btn ["662 focusout b","662 focus btn","662 focusin btn"]
+-- Tab key ["715 focusout btn","715 focus sel","715 focusin sel"]
+   after {"hasFocus":true,"active":"sel","focusVisible":true}
+######## headless both
+setFocusEmulationEnabled "ok"
+bringToFront "ok"
+== page 1 127.0.0.1:8731
+-- after load ["36 script hasFocus=true vis=visible","43 load hasFocus=true active=BODY","49 focus auto","49 focusin auto"]
+   state {"hasFocus":true,"vis":"visible","active":"auto"}
+-- el.focus() a ["633 focusout auto","633 focus a","633 focusin a"]
+-- DOM.focus b ["635 focusout a","635 focus b","635 focusin b"]
+-- mouse click btn ["688 focusout b","688 focus btn","688 focusin btn"]
+-- Tab key ["741 focusout btn","741 focus sel","741 focusin sel"]
+   after {"hasFocus":true,"active":"sel","focusVisible":true}
+== page 2 127.0.0.2:8732
+-- after load ["9 script hasFocus=true vis=visible","13 focus auto","13 focusin auto","14 load hasFocus=true active=auto"]
+   state {"hasFocus":true,"vis":"visible","active":"auto"}
+-- el.focus() a ["606 focusout auto","606 focus a","606 focusin a"]
+-- DOM.focus b ["608 focusout a","608 focus b","608 focusin b"]
+-- mouse click btn ["661 focusout b","661 focus btn","661 focusin btn"]
+-- Tab key ["714 focusout btn","714 focus sel","714 focusin sel"]
+   after {"hasFocus":true,"active":"sel","focusVisible":true}
+######## headed none
+== page 1 127.0.0.1:8731
+-- after load ["172 script hasFocus=false vis=visible","180 load hasFocus=false active=auto"]
+   state {"hasFocus":false,"vis":"visible","active":"auto"}
+-- el.focus() a []
+-- DOM.focus b []
+-- mouse click btn ["825 window focus","825 focus b","825 focusin b","825 focusout b","825 focus btn","825 focusin btn"]
+-- Tab key ["877 focusout btn","878 focus sel","878 focusin sel"]
+   after {"hasFocus":true,"active":"sel","focusVisible":true}
+== page 2 127.0.0.2:8732
+-- after load ["9 script hasFocus=false vis=visible","13 load hasFocus=false active=auto"]
+   state {"hasFocus":false,"vis":"visible","active":"auto"}
+-- el.focus() a []
+-- DOM.focus b []
+-- mouse click btn ["661 window focus","661 focus b","661 focusin b","661 focusout b","661 focus btn","661 focusin btn"]
+-- Tab key ["714 focusout btn","714 focus sel","714 focusin sel"]
+   after {"hasFocus":true,"active":"sel","focusVisible":true}
+######## headed emulation
+setFocusEmulationEnabled "ok"
+== page 1 127.0.0.1:8731
+-- after load ["295 script hasFocus=true vis=visible","302 load hasFocus=true active=BODY","311 focus auto","311 focusin auto"]
+   state {"hasFocus":true,"vis":"visible","active":"auto"}
+-- el.focus() a ["893 focusout auto","893 focus a","893 focusin a"]
+-- DOM.focus b ["895 focusout a","895 focus b","895 focusin b"]
+-- mouse click btn ["948 focusout b","948 focus btn","948 focusin btn"]
+-- Tab key ["1002 focusout btn","1002 focus sel","1002 focusin sel"]
+   after {"hasFocus":true,"active":"sel","focusVisible":true}
+== page 2 127.0.0.2:8732
+-- after load ["9 script hasFocus=true vis=visible","13 focus auto","13 focusin auto","15 load hasFocus=true active=auto"]
+   state {"hasFocus":true,"vis":"visible","active":"auto"}
+-- el.focus() a ["606 focusout auto","606 focus a","606 focusin a"]
+-- DOM.focus b ["609 focusout a","609 focus b","609 focusin b"]
+-- mouse click btn ["663 focusout b","663 focus btn","663 focusin btn"]
+-- Tab key ["716 focusout btn","716 focus sel","716 focusin sel"]
+   after {"hasFocus":true,"active":"sel","focusVisible":true}
+######## headed front
+bringToFront "ok"
+== page 1 127.0.0.1:8731
+-- after load ["209 script hasFocus=true vis=visible","215 focus auto","215 focusin auto","216 load hasFocus=true active=auto"]
+   state {"hasFocus":true,"vis":"visible","active":"auto"}
+-- el.focus() a ["808 focusout auto","808 focus a","808 focusin a"]
+-- DOM.focus b ["810 focusout a","811 focus b","811 focusin b"]
+-- mouse click btn ["864 focusout b","864 focus btn","864 focusin btn"]
+-- Tab key ["917 focusout btn","917 focus sel","917 focusin sel"]
+   after {"hasFocus":true,"active":"sel","focusVisible":true}
+== page 2 127.0.0.2:8732
+-- after load ["76 script hasFocus=true vis=visible","81 focus auto","81 focusin auto","82 load hasFocus=true active=auto"]
+   state {"hasFocus":true,"vis":"visible","active":"auto"}
+-- el.focus() a ["606 focusout auto","606 focus a","606 focusin a"]
+-- DOM.focus b ["608 focusout a","608 focus b","608 focusin b"]
+-- mouse click btn ["661 focusout b","661 focus btn","661 focusin btn"]
+-- Tab key ["715 focusout btn","715 focus sel","715 focusin sel"]
+   after {"hasFocus":true,"active":"sel","focusVisible":true}
+######## headed both
+setFocusEmulationEnabled "ok"
+bringToFront "ok"
+== page 1 127.0.0.1:8731
+-- after load ["230 script hasFocus=true vis=visible","237 focus auto","237 focusin auto","238 load hasFocus=true active=auto"]
+   state {"hasFocus":true,"vis":"visible","active":"auto"}
+-- el.focus() a ["829 focusout auto","829 focus a","829 focusin a"]
+-- DOM.focus b ["831 focusout a","831 focus b","831 focusin b"]
+-- mouse click btn ["884 focusout b","884 focus btn","884 focusin btn"]
+-- Tab key ["936 focusout btn","937 focus sel","937 focusin sel"]
+   after {"hasFocus":true,"active":"sel","focusVisible":true}
+== page 2 127.0.0.2:8732
+-- after load ["8 script hasFocus=true vis=visible","14 focus auto","14 focusin auto","16 load hasFocus=true active=auto"]
+   state {"hasFocus":true,"vis":"visible","active":"auto"}
+-- el.focus() a ["606 focusout auto","607 focus a","607 focusin a"]
+-- DOM.focus b ["609 focusout a","609 focus b","609 focusin b"]
+-- mouse click btn ["663 focusout b","663 focus btn","663 focusin btn"]
+-- Tab key ["717 focusout btn","717 focus sel","717 focusin sel"]
+   after {"hasFocus":true,"active":"sel","focusVisible":true}
