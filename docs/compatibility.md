@@ -39,6 +39,7 @@ Three sources are combined, cheapest first (`src/compat/`):
 | `accessibility_query`, `accessibility_tree` | Semantic observation and strict locators work |
 | `isolated_world` | Schlub's page reads run apart from page scripts |
 | `input_dispatch`, `text_insertion` | Clicks and fills can be delivered |
+| `foreground_focus` | Pages see a focused foreground tab from their first script, as in a person's browser ([D14](decisions/D14-foreground-focus.md)) |
 
 A missing protocol command found at any later time is also reported as `engine_incompatible`, never as an internal error.
 

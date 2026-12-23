@@ -34,7 +34,7 @@ The diagram shows logical ownership. In protected mode the agent process has acc
 | Principal | Derived from the trusted channel and operator policy. Cannot be supplied by a page or request field. |
 | Identity | One owner, storage partition, policy and browser process tree. Disposable by default. Persistent identities have an exclusive data-directory lock. |
 | Session | Expiring lease on an identity with one writer and a command queue. Default one session per identity. No implicit sharing between independent agents. |
-| Target | Tab, popup or window mapped to a browser target and attachment generation. Track opener, lifecycle and visibility. Do not select a newly opened target implicitly. |
+| Target | Tab, popup or window mapped to a browser target and attachment generation. Track opener, lifecycle and visibility. Do not select a newly opened target implicitly. Exactly one tab is in the foreground: brought to the front with focus emulation on, so its pages see a focused window as in a person's browser; background tabs have focus emulation off ([D14](decisions/D14-foreground-focus.md)). |
 | Frame/document | Parent chain, target session, security origin and document generation. Cross-process frames may move between targets. |
 | Observation | Immutable bounded view at a revision, with filter, provenance and a policy epoch. A revision is a controller checkpoint, never an atomic snapshot of the web. |
 | Ref | Short session-local alias tied to a specific target, frame, document and node incarnation. No capability conferred by possession. |
