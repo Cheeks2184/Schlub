@@ -45,7 +45,7 @@ use tokio::sync::{mpsc, watch};
 use tokio::time::Instant;
 
 use crate::cdp::{CdpError, Connection, Event};
-use crate::policy::{OriginPolicy, origin_of, redact_url};
+use crate::policy::{Access, OriginPolicy, origin_of, redact_url};
 use crate::protocol::outcome::ErrorCode;
 
 use super::frames::{Child, MAX_CHILD_SESSIONS, handle_child_event, set_up_child};
@@ -1569,6 +1569,20 @@ impl Tabs {
     /// The tab whose frame made a request, or the foreground tab when the
     /// frame is not known (a new frame's first request can precede its
     /// attach event).
+    /// What a paused request needs from the policy (S5, `policy::Access`): a
+    /// document in a tab's main frame is a page (a tab's main frame has the
+    /// page target's ID, and every page target is attached, paused, before it
+    /// navigates); any other document is a frame; everything else is a
+    /// resource load.
+    fn access_needed(&self, ev: &Event, frame: &str) -> Access {
+        if ev.params["resourceType"] != "Document" {
+            return Access::Resource;
+        }
+        let top =
+            !frame.is_empty() && self.with(|r| r.tabs.iter().any(|t| t.target_id == frame) || r.agent_targets.iter().any(|t| t == frame));
+        if top { Access::Page } else { Access::Frame }
+    }
+
     fn state_for_frame(&self, frame: &str) -> Option<StateHandle> {
         self.with(|r| {
             let h = r.frames.get(frame).cloned().or_else(|| r.fg_handle().map(str::to_string))?;
@@ -1620,7 +1634,7 @@ async fn route(tabs: Weak<Tabs>, mut events: mpsc::Receiver<Event>) {
             "Fetch.requestPaused" => {
                 let frame = ev.params["frameId"].as_str().unwrap_or_default();
                 let state = t.state_for_frame(frame);
-                policy_decision(&ev, &t.conn, &t.policy, state.as_ref());
+                policy_decision(&ev, &t.conn, &t.policy, state.as_ref(), t.access_needed(&ev, frame));
             }
             "Target.attachedToTarget" if ev.session_id.is_none() => t.on_attached(&ev),
             // A tab or frame session attached one of its out-of-process frames.

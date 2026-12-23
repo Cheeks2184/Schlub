@@ -14,7 +14,7 @@ use tokio::time::Instant;
 
 use crate::cdp::{CdpError, Connection, Event};
 use crate::limits;
-use crate::policy::{OriginPolicy, origin_of, redact_url};
+use crate::policy::{Access, OriginPolicy, origin_of, redact_url};
 use crate::protocol::outcome::ErrorCode;
 
 use super::refs::RefTable;
@@ -764,14 +764,15 @@ fn plain_word(s: &str) -> bool {
 }
 
 /// Answer one paused request from the exact-origin policy (browser-wide
-/// interception). `state` is the tab whose frame made the request, for the
-/// `blocked_requests` warning and the `network-hints` experiment; `None` when
-/// no tab is known yet (the decision is the same). Detached sends keep the
-/// router from ever blocking.
-pub(crate) fn policy_decision(ev: &Event, conn: &Connection, policy: &OriginPolicy, state: Option<&StateHandle>) {
+/// interception). `need` is what the request is for (a tab's page, a frame's
+/// document or a resource load, S5). `state` is the tab whose frame made the
+/// request, for the `blocked_requests` warning and the `network-hints`
+/// experiment; `None` when no tab is known yet (the decision is the same).
+/// Detached sends keep the router from ever blocking.
+pub(crate) fn policy_decision(ev: &Event, conn: &Connection, policy: &OriginPolicy, state: Option<&StateHandle>, need: Access) {
     let request_id = ev.params["requestId"].as_str().unwrap_or_default().to_string();
     let url = ev.params["request"]["url"].as_str().unwrap_or_default();
-    if policy.allows(url) {
+    if policy.allows_as(url, need) {
         conn.send_detached("Fetch.continueRequest", json!({"requestId": request_id}), ev.session_id.as_deref());
         let kind = ev.params["resourceType"].as_str().unwrap_or_default();
         if let Some(state) = state
@@ -801,6 +802,7 @@ pub(crate) fn policy_decision(ev: &Event, conn: &Connection, policy: &OriginPoli
             json!({"requestId": request_id, "errorReason": "BlockedByClient"}),
             ev.session_id.as_deref(),
         );
+        policy.record_blocked(url, need);
         let origin = origin_of(url);
         let is_nav = ev.params["resourceType"] == "Document";
         if let Some(state) = state {

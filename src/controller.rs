@@ -354,7 +354,11 @@ impl Controller {
         started: Instant,
     ) -> Result<tokio::sync::MutexGuard<'_, Slot>, Outcome> {
         let deadline = started + req.budget();
-        if self.queued.fetch_add(1, Ordering::SeqCst) > limits::MAX_QUEUED_OPS {
+        // `queued` counts requests waiting for the slot (the holder has already
+        // left it), so the previous value is how many wait ahead of this one:
+        // with MAX_QUEUED_OPS already waiting, this request is refused (S5; it
+        // was `>` before, which admitted one more than the documented bound).
+        if self.queued.fetch_add(1, Ordering::SeqCst) >= limits::MAX_QUEUED_OPS {
             self.queued.fetch_sub(1, Ordering::SeqCst);
             return Err(fail(
                 &req.id,
@@ -690,15 +694,23 @@ impl Controller {
                 }
             },
         };
-        let mut origins: Vec<String> = self.cfg.policy.origins().collect();
-        origins.sort();
+        // `origins` keeps its S1 meaning (sites a tab may open); frame-only
+        // and resource-only origins are listed only when granted (S5).
+        let origins = self.cfg.policy.origins_at(crate::policy::Access::Page);
+        let mut grants = json!({"origins": origins, "files": self.cfg.grants.to_json()});
+        for (key, access) in [("frameOrigins", crate::policy::Access::Frame), ("resourceOrigins", crate::policy::Access::Resource)] {
+            let list = self.cfg.policy.origins_at(access);
+            if !list.is_empty() {
+                grants[key] = json!(list);
+            }
+        }
         let data = json!({
             "schlub": env!("CARGO_PKG_VERSION"),
             "contract": {"versions": crate::protocol::request::SUPPORTED_VERSIONS, "revision": registry::SCHEMA_REVISION},
             "adapter": self.adapter,
             "lifetime": match self.mode { Mode::OneShot => "one_shot", Mode::Persistent => "persistent" },
             "operations": registry::catalog(),
-            "grants": {"origins": origins, "files": self.cfg.grants.to_json()},
+            "grants": grants,
             "limits": {
                 "requestBytes": limits::MAX_REQUEST_BYTES,
                 "resultBytes": limits::MAX_RESULT_BYTES,

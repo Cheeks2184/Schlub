@@ -1636,8 +1636,8 @@ impl Session {
         if !self.policy.allows(&url) {
             return Err(BrowserError::new(ErrorCode::Denied, "The page is no longer on an allowed site.").phase("dispatch"));
         }
-        // A target inside a frame: the frame's document must be on an allowed
-        // site too. A frame on another site can only have loaded through the
+        // A target inside a frame: the frame's document must be on a site
+        // allowed as a frame or page (S5: never a resource-only origin). A frame on another site can only have loaded through the
         // browser-wide request policy; a document without a network address
         // (`about:srcdoc`, `about:blank`) belongs to the page that wrote it;
         // anything else (`data:`, `blob:`) is refused.
@@ -1645,7 +1645,7 @@ impl Session {
         if slot != 0 {
             let frame_url = self.state.with(|s| s.frames.doc(slot).map(|d| d.url.clone())).unwrap_or_default();
             let local = frame_url == "about:srcdoc" || frame_url == "about:blank";
-            if !local && !self.policy.allows(&frame_url) {
+            if !local && !self.policy.allows_as(&frame_url, crate::policy::Access::Frame) {
                 return Err(
                     BrowserError::new(ErrorCode::Denied, "The frame holding the target is not on an allowed site.").phase("dispatch")
                 );

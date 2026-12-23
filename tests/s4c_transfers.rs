@@ -98,6 +98,10 @@ struct Grants {
 }
 
 impl Grants {
+    fn any(&self) -> bool {
+        !self.uploads.is_empty() || self.download_dir.is_some()
+    }
+
     fn args(&self) -> Vec<String> {
         let mut a = Vec::new();
         for (n, p) in &self.uploads {
@@ -183,6 +187,11 @@ impl S {
                 cmd.args(["--engine", &e]);
             }
             cmd.args(g.args());
+            // Two sites are allowed, so file grants name the sites that may
+            // take part (S5); both do here (the framed upload is on the second).
+            if g.any() {
+                cmd.args(["--transfer-origin", &fx.allowed_origin(), "--transfer-origin", &fx.second_origin()]);
+            }
             if let Some(t) = &g.tmpdir {
                 cmd.env("TMPDIR", t);
             }
@@ -207,6 +216,9 @@ impl S {
             }
             if let Some(t) = g.ttl {
                 b = b.grant_ttl(t);
+            }
+            if g.any() {
+                b = b.transfer_origin(&fx.allowed_origin()).transfer_origin(&fx.second_origin());
             }
             Driver::Stdio(b.spawn().await.expect("controller starts"))
         };

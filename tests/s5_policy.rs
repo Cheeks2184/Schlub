@@ -1,0 +1,333 @@
+//! S5 origin policy (docs/s5.md#origin-policy): page, frame and resource-only
+//! origins, the operator's blocked-origin report and a reviewed relaunch, and
+//! file transfers bound to sites.
+//!
+//! Grading never takes Schlub's word for what reached a site: the fixture logs
+//! every request per site (`FixtureState::site_paths`), and the tests check
+//! there. Three loopback sites: main (`127.0.0.1`), second (`127.0.0.2`) and
+//! third (`127.0.0.3`).
+//!
+//! | Requirement | Test |
+//! | --- | --- |
+//! | Each kind of access is enforced for navigation, links, new tabs, redirects, frames and loads | `three_kinds_of_access` |
+//! | Blocked origins are reported per kind of access, granted only after review | `three_kinds_of_access`, `a_reviewed_relaunch_widens_only_what_was_accepted` |
+//! | Policy files, transfer sites and their errors are checked at launch | `launch_checks_policy_files_and_transfer_sites` |
+//! | Files go only to, and come only from, the granted sites | `transfers_are_bound_to_sites` |
+
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
+
+use schlub::client::{Call, Client, ClientBuilder};
+use schlub_fixture::Fixture;
+use schlub_fixture::s5::{DATA_TEXT, EMBED_TEXT, LIB_TEXT};
+use serde_json::{Value, json};
+
+fn exe() -> PathBuf {
+    PathBuf::from(env!("CARGO_BIN_EXE_schlub"))
+}
+
+fn engine() -> Option<String> {
+    std::env::var("SCHLUB_TEST_ENGINE").ok().filter(|e| !e.is_empty())
+}
+
+struct TempDir(PathBuf);
+
+impl TempDir {
+    fn new(tag: &str) -> TempDir {
+        static N: AtomicU64 = AtomicU64::new(0);
+        let p = std::env::temp_dir().join(format!("schlub-s5-{}-{tag}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+        let _ = std::fs::remove_dir_all(&p);
+        std::fs::create_dir_all(&p).unwrap();
+        TempDir(p)
+    }
+
+    fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+static IDS: AtomicU64 = AtomicU64::new(0);
+
+struct S {
+    c: Client,
+}
+
+impl S {
+    async fn start(b: ClientBuilder) -> S {
+        let b = match engine() {
+            Some(e) => b.engine(&e),
+            None => b,
+        };
+        S { c: b.spawn().await.expect("controller starts") }
+    }
+
+    /// Call an operation; a `timeoutMs` key in `args` is the request's own
+    /// timeout (the envelope field, not an operation argument).
+    async fn call(&self, op: &str, mut args: Value) -> Value {
+        let timeout = args.as_object_mut().and_then(|m| m.remove("timeoutMs")).and_then(|v| v.as_u64());
+        let id = format!("s5-{}", IDS.fetch_add(1, Ordering::Relaxed));
+        let mut call = Call::new(op, args).with_id(&id);
+        if let Some(ms) = timeout {
+            call = call.with_timeout(Duration::from_millis(ms));
+        }
+        serde_json::to_value(self.c.call(call).await.expect("transport works")).unwrap()
+    }
+
+    async fn ok(&self, op: &str, args: Value) -> Value {
+        let o = self.call(op, args.clone()).await;
+        assert_eq!(o["ok"], true, "{op} {args} failed: {o}");
+        o
+    }
+
+    async fn visible(&self, target: Value) -> Value {
+        self.call("wait", json!({"until": {"kind": "visible", "target": target}, "timeoutMs": 5000})).await
+    }
+
+    async fn frame(&self, title: &str) -> Option<String> {
+        let v = self.ok("observe", json!({"view": "structure"})).await;
+        v["data"]["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["role"] == "frame" && r["name"] == title)
+            .and_then(|r| r["holds"].as_str())
+            .map(str::to_string)
+    }
+
+    async fn close(self) {
+        self.c.close().await.expect("closes");
+    }
+}
+
+fn builder() -> ClientBuilder {
+    Client::builder(exe())
+}
+
+/// Wait (bounded) until `site` has received `path`, or give up.
+async fn received(fx: &Fixture, site: &str, path: &str) -> bool {
+    let end = tokio::time::Instant::now() + Duration::from_secs(5);
+    loop {
+        if fx.paths_of(site).iter().any(|p| p == path) {
+            return true;
+        }
+        if tokio::time::Instant::now() > end {
+            return false;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn three_kinds_of_access() {
+    let fx = Fixture::start().await.unwrap();
+    let dir = TempDir::new("tiers");
+    let report = dir.path().join("blocked.txt");
+    let (main, second, third) = (fx.allowed_origin(), fx.second_origin(), fx.third_origin());
+    let s = S::start(builder().allow_origin(&main).allow_frame_origin(&second).allow_resource_origin(&third).blocked_report(&report)).await;
+    let d = s.ok("describe", json!({})).await;
+    assert_eq!(d["data"]["grants"]["origins"], json!([main]), "{d}");
+    assert_eq!(d["data"]["grants"]["frameOrigins"], json!([second]), "{d}");
+    assert_eq!(d["data"]["grants"]["resourceOrigins"], json!([third]), "{d}");
+
+    // The page uses all three: a script and image from the resource origin, a
+    // readable frame and a fetch from the frame origin.
+    s.ok("navigate", json!({"kind": "go", "url": fx.s5_url("page")})).await;
+    assert_eq!(s.visible(json!({"text": LIB_TEXT})).await["ok"], true, "the script from the resource origin ran");
+    assert_eq!(s.visible(json!({"text": DATA_TEXT})).await["ok"], true, "the fetch to the frame origin worked");
+    let f = s.frame("Embedded").await.expect("the frame-origin frame is observed");
+    assert_eq!(s.visible(json!({"text": EMBED_TEXT, "frame": f})).await["ok"], true);
+    s.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Press inside", "frame": f}})).await;
+    assert_eq!(s.visible(json!({"text": "Pressed inside", "frame": f})).await["ok"], true);
+    // The resource origin's frame stays empty: its document was never fetched.
+    if let Some(t) = s.frame("From the third site").await {
+        let w = s.call("wait", json!({"until": {"kind": "visible", "target": {"text": EMBED_TEXT, "frame": t}}, "timeoutMs": 1000})).await;
+        assert_ne!(w["ok"], true, "a resource-only origin was shown as a frame: {w}");
+    }
+
+    // Neither the frame origin nor the resource origin can be opened as a tab:
+    // directly, by a link, in a new tab, or through a redirect.
+    for url in [format!("{third}/s5/landing"), format!("{second}/s5/landing")] {
+        let n = s.call("navigate", json!({"kind": "go", "url": url})).await;
+        assert_eq!((n["error"]["code"].clone(), n["effect"].clone()), (json!("denied"), json!("none")), "{n}");
+        assert!(n["error"]["message"].as_str().unwrap().contains("only inside other pages"), "{n}");
+    }
+    for link in ["Open the third site", "Go through a redirect", "Open the second site in a new tab"] {
+        s.ok("navigate", json!({"kind": "go", "url": fx.s5_url("page")})).await;
+        let _ = s.call("act", json!({"kind": "click", "target": {"role": "link", "name": link}})).await;
+    }
+    tokio::time::sleep(Duration::from_millis(500)).await;
+
+    // What each site actually received.
+    assert!(received(&fx, "third", "/s5/lib.js").await && received(&fx, "third", "/s5/pixel.svg").await);
+    assert!(received(&fx, "second", "/s5/embed").await && received(&fx, "second", "/s5/data.json").await);
+    let third_paths = fx.paths_of("third");
+    let second_paths = fx.paths_of("second");
+    assert!(!third_paths.iter().any(|p| p == "/s5/embed" || p == "/s5/landing"), "the resource origin served a document: {third_paths:?}");
+    assert!(!second_paths.iter().any(|p| p == "/s5/landing"), "the frame origin was opened as a tab: {second_paths:?}");
+    assert_eq!(fx.snapshot().denied_arrivals, 0);
+    s.close().await;
+
+    // The operator's report: each origin and kind of access that was refused,
+    // nothing granted, origins only.
+    let text = std::fs::read_to_string(&report).expect("report written");
+    for want in [format!("# page {third} "), format!("# frame {third} "), format!("# page {second} ")] {
+        assert!(text.contains(&want), "missing {want:?} in:\n{text}");
+    }
+    assert!(text.contains("granted only as resource") && text.contains("granted only as frame"), "{text}");
+    assert!(!text.contains("/s5/"), "the report carries paths: {text}");
+    assert!(schlub::policy::parse_policy_file(&text).unwrap().is_empty(), "the report grants something:\n{text}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_reviewed_relaunch_widens_only_what_was_accepted() {
+    let fx = Fixture::start().await.unwrap();
+    let dir = TempDir::new("review");
+    let report = dir.path().join("blocked.txt");
+    let (main, third) = (fx.allowed_origin(), fx.third_origin());
+    // First run: only the main site. The page's dependencies are blocked.
+    let s = S::start(builder().allow_origin(&main).blocked_report(&report)).await;
+    s.ok("navigate", json!({"kind": "go", "url": fx.s5_url("page")})).await;
+    let w = s.call("wait", json!({"until": {"kind": "visible", "target": {"text": LIB_TEXT}}, "timeoutMs": 1000})).await;
+    assert_ne!(w["ok"], true, "{w}");
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    s.close().await;
+    let text = std::fs::read_to_string(&report).unwrap();
+    assert!(text.contains(&format!("# resource {third} ")), "{text}");
+    assert!(text.contains(&format!("# frame {third} ")), "{text}");
+
+    // The operator accepts the third site as a resource and nothing else.
+    let reviewed: String = text
+        .lines()
+        .map(|l| match l.strip_prefix("# resource ") {
+            Some(rest) if rest.starts_with(&third) => format!("resource {rest}"),
+            _ => l.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    let policy = dir.path().join("policy.txt");
+    std::fs::write(&policy, format!("page {main}\n{reviewed}\n")).unwrap();
+    let s = S::start(builder().policy_file(&policy)).await;
+    let d = s.ok("describe", json!({})).await;
+    assert_eq!(d["data"]["grants"]["resourceOrigins"], json!([third]), "{d}");
+    assert!(d["data"]["grants"].get("frameOrigins").is_none(), "{d}");
+    s.ok("navigate", json!({"kind": "go", "url": fx.s5_url("page")})).await;
+    assert_eq!(s.visible(json!({"text": LIB_TEXT})).await["ok"], true);
+    // Still not a frame, still not a page.
+    if let Some(t) = s.frame("From the third site").await {
+        let w = s.call("wait", json!({"until": {"kind": "visible", "target": {"text": EMBED_TEXT, "frame": t}}, "timeoutMs": 1000})).await;
+        assert_ne!(w["ok"], true, "{w}");
+    }
+    let n = s.call("navigate", json!({"kind": "go", "url": format!("{third}/s5/landing")})).await;
+    assert_eq!(n["error"]["code"], "denied", "{n}");
+    s.close().await;
+    assert!(!fx.paths_of("third").iter().any(|p| p == "/s5/embed" || p == "/s5/landing"));
+}
+
+/// Launch `schlub stdio` with `args` and no input; returns (exit code, stderr).
+fn launch(args: &[&str]) -> (i32, String) {
+    let out = std::process::Command::new(exe()).arg("stdio").args(args).stdin(Stdio::null()).output().unwrap();
+    (out.status.code().unwrap_or(-1), String::from_utf8_lossy(&out.stderr).into_owned())
+}
+
+#[test]
+fn launch_checks_policy_files_and_transfer_sites() {
+    let dir = TempDir::new("launch");
+    let bad = dir.path().join("bad.txt");
+    std::fs::write(&bad, "page http://127.0.0.1:9\nframes http://127.0.0.2:9\n").unwrap();
+    let (code, err) = launch(&["--policy", bad.to_str().unwrap()]);
+    assert_eq!(code, 2, "{err}");
+    assert!(err.contains("line 2"), "{err}");
+    let (code, err) = launch(&["--policy", dir.path().join("missing.txt").to_str().unwrap()]);
+    assert_eq!(code, 2, "{err}");
+
+    let out = dir.path().join("out");
+    std::fs::create_dir(&out).unwrap();
+    let out = out.to_str().unwrap();
+    // Two sites and a file grant: the operator must say which sites get files.
+    let (code, err) = launch(&["--allow-origin", "http://127.0.0.1:9", "--allow-origin", "http://127.0.0.2:9", "--download-dir", out]);
+    assert_eq!(code, 2, "{err}");
+    assert!(err.contains("--transfer-origin"), "{err}");
+    // A transfer site must be a page or frame origin.
+    let (code, err) = launch(&[
+        "--allow-origin",
+        "http://127.0.0.1:9",
+        "--allow-resource-origin",
+        "http://127.0.0.3:9",
+        "--download-dir",
+        out,
+        "--transfer-origin",
+        "http://127.0.0.3:9",
+    ]);
+    assert_eq!(code, 2, "{err}");
+    assert!(err.contains("page or frame origin"), "{err}");
+    // A transfer site needs a file grant.
+    let (code, err) = launch(&["--allow-origin", "http://127.0.0.1:9", "--transfer-origin", "http://127.0.0.1:9"]);
+    assert_eq!(code, 2, "{err}");
+    assert!(err.contains("needs a file grant"), "{err}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn transfers_are_bound_to_sites() {
+    let fx = Fixture::start().await.unwrap();
+    let dir = TempDir::new("sites");
+    let file = dir.path().join("receipt.txt");
+    std::fs::write(&file, b"receipt for the main site\n").unwrap();
+    let out = dir.path().join("out");
+    std::fs::create_dir(&out).unwrap();
+    let (main, second) = (fx.allowed_origin(), fx.second_origin());
+    let s =
+        S::start(builder().allow_origin(&main).allow_origin(&second).upload("receipt", &file).download_dir(&out).transfer_origin(&main))
+            .await;
+    let d = s.ok("describe", json!({})).await;
+    assert_eq!(d["data"]["grants"]["files"]["sites"], json!([main]), "{d}");
+
+    // The main site's input takes the file; the second site's framed input,
+    // on the same page, does not.
+    s.ok("navigate", json!({"kind": "go", "url": fx.s4c_url("uploads")})).await;
+    let up = s.ok("file", json!({"kind": "upload", "target": {"label": "Receipt"}, "files": ["receipt"]})).await;
+    assert_eq!(up["effect"], "verified", "{up}");
+    s.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Send"}})).await;
+    let f = s.frame("Framed upload").await.expect("framed upload");
+    let refused = s.call("file", json!({"kind": "upload", "target": {"label": "Statement", "frame": f}, "files": ["receipt"]})).await;
+    assert_eq!(
+        (refused["error"]["code"].clone(), refused["error"]["detail"]["reason"].clone(), refused["effect"].clone()),
+        (json!("denied"), json!("site_not_granted"), json!("none")),
+        "{refused}"
+    );
+    assert_eq!(refused["error"]["detail"]["site"], json!(second), "{refused}");
+    // The page's own send finds no file to send.
+    s.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Send statement", "frame": f}})).await;
+
+    // Printing: the main site yes, the second site no.
+    s.ok("navigate", json!({"kind": "go", "url": fx.s4c_url("print")})).await;
+    s.ok("file", json!({"kind": "printPdf"})).await;
+    s.ok("navigate", json!({"kind": "go", "url": format!("{second}/s4c/print")})).await;
+    let p = s.call("file", json!({"kind": "printPdf"})).await;
+    assert_eq!(p["error"]["detail"]["reason"], "site_not_granted", "{p}");
+
+    // A download the second site starts is not kept.
+    s.ok("navigate", json!({"kind": "go", "url": format!("{second}/s4c/downloads")})).await;
+    let _ = s.call("act", json!({"kind": "click", "target": {"role": "link", "name": "Download report"}})).await;
+    tokio::time::sleep(Duration::from_millis(800)).await;
+    let l = s.ok("file", json!({"kind": "downloads"})).await;
+    let items: Vec<Value> = l["data"]["transfers"].as_array().unwrap().iter().filter(|t| t["type"] == "download").cloned().collect();
+    assert_eq!(items.len(), 1, "{l}");
+    assert_eq!(items[0]["state"], "refused", "{l}");
+    assert!(items[0]["reason"].as_str().unwrap_or_default().contains("other sites"), "{l}");
+    s.close().await;
+
+    // Server-side: exactly one upload, the receipt, to the main site's field.
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let ups = fx.snapshot().s4c_uploads;
+    assert_eq!(ups.len(), 1, "{ups:?}");
+    assert_eq!(ups[0].field, "receipt", "{ups:?}");
+    assert!(std::fs::read_dir(&out).unwrap().next().is_none(), "nothing was collected");
+}

@@ -342,10 +342,16 @@ impl Transfers {
             None => (None, None),
         };
         let name = safe_name(p["suggestedFilename"].as_str().unwrap_or_default()).unwrap_or_else(|| "download".into());
+        // The site that started it: the tab's page (S5). A download without a
+        // known tab (one a service worker started) has no site to check, so it
+        // is refused too.
+        let site_ok = tab_state.as_ref().is_some_and(|st| self.grants.site_allowed(&st.with(|s| s.url.clone())));
         let refused = if self.grants.destination.is_none() {
             Some("No download folder was granted, so the browser did not save it.")
         } else if self.grants.expired() {
             Some("The operator's file grants have expired.")
+        } else if !site_ok {
+            Some("The site that started it may not save files: the operator granted file transfers to other sites only.")
         } else {
             None
         };
@@ -824,8 +830,40 @@ impl Session {
 
     /// `file upload` (module comment). Returns the result data and whether
     /// the files were read back from the input (verified).
+    /// The address of the document holding `backend`: its frame's document,
+    /// or the page itself. A frame document without its own address
+    /// (`about:srcdoc`, `about:blank`) inherits the site of whichever document
+    /// wrote it, which may be another frame; it is not resolved further and
+    /// is refused (an empty address matches no site).
+    fn document_url(&self, backend: i64) -> String {
+        let slot = super::frames::slot_of(backend);
+        if slot == 0 {
+            return self.state.with(|s| s.url.clone());
+        }
+        self.state.with(|s| s.frames.doc(slot).map(|d| d.url.clone())).unwrap_or_default()
+    }
+
     pub async fn upload(&self, target: &Selector, names: &[String], mark: &DispatchMark, deadline: Instant) -> Res<(Value, bool)> {
         let transfers = self.transfers()?;
+        self.check_input()?;
+        let (t, _) = self.resolve(target, deadline).await?;
+        // The document that would receive the file must be a granted site
+        // (S5); checked before anything is clicked, and again just before the
+        // files are set.
+        let transfers_for_site = transfers.clone();
+        let site_check = |doc: String| -> Res<()> {
+            if transfers_for_site.grants().site_allowed(&doc) {
+                Ok(())
+            } else {
+                Err(BrowserError::new(
+                    ErrorCode::Denied,
+                    "This site may not receive files: the operator granted file transfers to other sites only. Nothing was sent.",
+                )
+                .detail(json!({"reason": "site_not_granted", "site": crate::policy::origin_of(&doc)})))
+            }
+        };
+        site_check(self.document_url(t.backend))?;
+        // Copies of the granted files, checked against their fingerprints.
         let mut paths = Vec::with_capacity(names.len());
         for n in names {
             paths.push(transfers.stage(n).await?);
@@ -838,8 +876,6 @@ impl Session {
                 (g.file_name.clone(), g.bytes)
             })
             .collect();
-        self.check_input()?;
-        let (t, _) = self.resolve(target, deadline).await?;
         let probe = self.call_on(t.backend, FILE_INPUT_FN, vec![], deadline).await?.unwrap_or(Value::Null);
         let (sid, backend, multiple, via) = if probe["file"] == true {
             if probe["disabled"] == true {
@@ -886,6 +922,7 @@ impl Session {
                 },
             ));
         }
+        site_check(self.document_url(t.backend))?;
         mark.mark();
         self.page_in(&sid, "DOM.setFileInputFiles", json!({"files": files, "backendNodeId": backend}), deadline).await?;
         // Read back what the input holds now (names and sizes only).
@@ -1032,6 +1069,17 @@ impl Session {
             });
         }
         self.check_alive()?;
+        // Only a granted site's page may be printed into the operator's reach
+        // (S5). Frames inside it are printed with it; the protected-value
+        // check below covers them.
+        let page = self.state.with(|s| s.url.clone());
+        if !transfers.grants().site_allowed(&page) {
+            return Err(BrowserError::new(
+                ErrorCode::Denied,
+                "This site may not be printed: the operator granted file transfers to other sites only. Nothing was printed.",
+            )
+            .detail(json!({"reason": "site_not_granted", "site": crate::policy::origin_of(&page)})));
+        }
         // Refuse before printing when the page shows a protected value: the
         // PDF would carry what views never show (docs/security.md).
         self.check_no_protected_values(deadline).await?;

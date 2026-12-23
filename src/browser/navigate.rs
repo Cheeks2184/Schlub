@@ -11,7 +11,7 @@ use tokio::time::Instant;
 
 use super::session::Session;
 use super::{BrowserError, DispatchMark, Res};
-use crate::policy::{OriginPolicy, Refusal, redact_url};
+use crate::policy::{Access, OriginPolicy, Refusal, redact_url};
 use crate::protocol::outcome::ErrorCode;
 use crate::protocol::request::{NavKind, NavigateArgs};
 
@@ -24,13 +24,23 @@ pub struct Navigated {
 }
 
 /// Whether policy allows opening `url`, as a typed refusal before anything is sent.
+/// A refused site is recorded for the operator's review (`policy::Blocked`).
 pub fn check_url(policy: &OriginPolicy, url: &str) -> Res<()> {
     match policy.check(url) {
         Ok(_) => Ok(()),
         Err(Refusal::Unparseable) => Err(BrowserError::new(ErrorCode::InvalidRequest, "The URL could not be parsed.").phase("validate")),
         Err(Refusal::Scheme) => Err(BrowserError::new(ErrorCode::Denied, "Only http and https pages can be opened.").phase("validate")),
         Err(Refusal::Origin) => {
+            policy.record_blocked(url, Access::Page);
             Err(BrowserError::new(ErrorCode::Denied, "That site is not on the operator's allowed list.").phase("validate"))
+        }
+        Err(Refusal::Scope(_)) => {
+            policy.record_blocked(url, Access::Page);
+            Err(BrowserError::new(
+                ErrorCode::Denied,
+                "That site is allowed only inside other pages (in a frame or as a resource), not opened in a tab.",
+            )
+            .phase("validate"))
         }
     }
 }

@@ -11,6 +11,11 @@
 //! * the **second site** (S4b, `127.0.0.2`) serves the same pages as the allowed
 //!   origin from another site, for cross-site frames and process swaps. Tests
 //!   that use it allow it explicitly; others never see it.
+//! * the **third site** (S5, `127.0.0.3`) plays a content-delivery host: the
+//!   same pages again, granted in tests as a resource-only origin.
+//!
+//! Every request that reaches the main, second or third site is logged with its
+//! site (`site_paths`), so a test can check independently what each received.
 //!
 //! The HTTP handling is intentionally tiny and hand-written: one request per
 //! connection, `Connection: close`, bounded header and body sizes. That keeps the
@@ -56,6 +61,11 @@ pub struct FixtureState {
     pub s3: Vec<S3Entry>,
     /// Files received by `POST /s4c/upload`, hashed by the server (S4c).
     pub s4c_uploads: Vec<crate::s4c::UploadEntry>,
+    /// `(site, path)` of every request the main, second and third sites
+    /// received: `"main"`, `"second"` or `"third"` (S5).
+    pub site_paths: Vec<(String, String)>,
+    /// Raw TCP connections accepted by the third site (S5).
+    pub third_accepts: u64,
 }
 
 /// Notification sent when a submission arrives for the `crash` variant, so the test
@@ -71,6 +81,7 @@ pub struct Fixture {
     allowed_port: u16,
     denied_port: u16,
     second_port: u16,
+    third_port: u16,
     state: Arc<Mutex<FixtureState>>,
     shutdown: watch::Sender<bool>,
     commits: Mutex<Option<mpsc::Receiver<WriteCommitted>>>,
@@ -83,6 +94,8 @@ impl Fixture {
         let denied = TcpListener::bind(("127.0.0.1", 0)).await?;
         // Linux routes all of 127.0.0.0/8 to loopback.
         let second = TcpListener::bind(("127.0.0.2", 0)).await?;
+        let third = TcpListener::bind(("127.0.0.3", 0)).await?;
+        let third_port = third.local_addr()?.port();
         let allowed_port = allowed.local_addr()?.port();
         let denied_port = denied.local_addr()?.port();
         let second_port = second.local_addr()?.port();
@@ -94,17 +107,25 @@ impl Fixture {
             denied_origin: format!("http://127.0.0.1:{denied_port}"),
             allowed_origin: format!("http://127.0.0.1:{allowed_port}"),
             second_origin: format!("http://127.0.0.2:{second_port}"),
+            third_origin: format!("http://127.0.0.3:{third_port}"),
             commit_tx,
         });
         tokio::spawn(accept_loop(allowed, ctx.clone(), shutdown_rx.clone(), Side::Allowed));
         tokio::spawn(accept_loop(second, ctx.clone(), shutdown_rx.clone(), Side::Second));
+        tokio::spawn(accept_loop(third, ctx.clone(), shutdown_rx.clone(), Side::Third));
         tokio::spawn(accept_loop(denied, ctx, shutdown_rx, Side::Denied));
-        Ok(Fixture { allowed_port, denied_port, second_port, state, shutdown, commits: Mutex::new(Some(commit_rx)) })
+        Ok(Fixture { allowed_port, denied_port, second_port, third_port, state, shutdown, commits: Mutex::new(Some(commit_rx)) })
     }
 
     /// The second site (S4b): same pages, another site, another process.
     pub fn second_origin(&self) -> String {
         format!("http://127.0.0.2:{}", self.second_port)
+    }
+
+    /// The third site (S5): same pages, a third site, granted in tests as a
+    /// resource-only origin.
+    pub fn third_origin(&self) -> String {
+        format!("http://127.0.0.3:{}", self.third_port)
     }
 
     pub fn allowed_origin(&self) -> String {
@@ -219,6 +240,8 @@ enum Side {
     Denied,
     /// The second site: serves like `Allowed`, counted separately.
     Second,
+    /// The third site (S5): serves like `Allowed`, counted separately.
+    Third,
 }
 
 /// Shared handler context. `pub(crate)` so the S3 pages in `s3.rs` can reuse the ledger and helpers.
@@ -228,6 +251,7 @@ pub(crate) struct Ctx {
     pub(crate) denied_origin: String,
     pub(crate) allowed_origin: String,
     pub(crate) second_origin: String,
+    pub(crate) third_origin: String,
     pub(crate) commit_tx: mpsc::Sender<WriteCommitted>,
 }
 
@@ -245,6 +269,7 @@ async fn accept_loop(listener: TcpListener, ctx: Arc<Ctx>, mut shutdown: watch::
                         Side::Allowed => st.allowed_accepts += 1,
                         Side::Denied => st.denied_arrivals += 1,
                         Side::Second => st.second_accepts += 1,
+                        Side::Third => st.third_accepts += 1,
                     }
                 }
                 let ctx = ctx.clone();
@@ -343,7 +368,21 @@ async fn handle(mut stream: TcpStream, ctx: Arc<Ctx>, mut shutdown: watch::Recei
         ctx.state.lock().expect("fixture state poisoned").denied_paths.push(req.path.clone());
         return respond(&mut stream, "200 OK", "text/plain", "", b"denied-origin").await;
     }
-    ctx.state.lock().expect("fixture state poisoned").allowed_paths.push(req.path.clone());
+    {
+        let mut st = ctx.state.lock().expect("fixture state poisoned");
+        st.allowed_paths.push(req.path.clone());
+        let site = match side {
+            Side::Second => "second",
+            Side::Third => "third",
+            _ => "main",
+        };
+        if st.site_paths.len() < 100_000 {
+            st.site_paths.push((site.to_string(), req.path.clone()));
+        }
+    }
+    if req.path.starts_with("/s5/") {
+        return crate::s5::serve(&mut stream, &req, &ctx).await;
+    }
     if req.path.starts_with("/s3/") {
         return s3::serve(&mut stream, &req, &ctx, &mut shutdown).await;
     }

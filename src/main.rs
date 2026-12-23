@@ -24,7 +24,7 @@ use std::sync::Arc;
 
 use schlub::compat::detect::Choice;
 use schlub::controller::{Controller, Mode};
-use schlub::policy::OriginPolicy;
+use schlub::policy::{Access, OriginPolicy, parse_policy_file};
 use schlub::protocol::outcome::{ErrorBody, ErrorCode, Outcome};
 use schlub::protocol::registry;
 use schlub::runtime::{Experiments, RunConfig};
@@ -43,8 +43,17 @@ Usage:
   schlub --version | --help
 
 Options:
-  --allow-origin ORIGIN  Let pages load from exactly this origin, e.g. http://127.0.0.1:8400.
-                         Repeat for more. Everything else is blocked.
+  --allow-origin ORIGIN  Let tabs open this exact origin, e.g. http://127.0.0.1:8400 (it may
+                         also be framed and loaded from). Repeat for more. All else is blocked.
+  --allow-frame-origin ORIGIN
+                         Let pages show this origin in a frame (readable, never a tab).
+  --allow-resource-origin ORIGIN
+                         Let pages load scripts, styles, images and data from this origin;
+                         it is never opened or framed.
+  --policy FILE          Read grants from FILE, one per line: page, frame or resource, then
+                         the origin. # starts a comment.
+  --blocked-report FILE  When the run ends, write the blocked origins to FILE as a policy
+                         file with every line commented out, for review (docs/s5.md).
   --engine BROWSER       Browser to use: an installed ID (chrome, chrome-beta, chrome-dev,
                          chrome-canary, chromium, chromium-browser) or a path to the binary.
                          Defaults to $SCHLUB_ENGINE, then the first installed stable browser.
@@ -59,12 +68,19 @@ File grants (S4c; off by default, docs/file-grants.md):
                          and printed PDFs, into this folder. Never replaces a file.
   --transfer-max-bytes N Largest file in either direction (default 67108864, 64 MiB).
   --grant-ttl SECS       End every file grant this long after start.
+  --transfer-origin ORIGIN
+                         A site that may receive uploads, start kept downloads or be
+                         printed. Needed when more than one page or frame origin is allowed.
 
 Use only with sites and data you control. Docs: docs/guide.md, docs/interface.md.";
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 struct Common {
     allow: Vec<String>,
+    allow_frame: Vec<String>,
+    allow_resource: Vec<String>,
+    policy_file: Option<String>,
+    blocked_report: Option<String>,
     engine: Option<String>,
     experiments: Vec<String>,
     grants: GrantFlags,
@@ -84,12 +100,17 @@ enum Command {
 /// Options shared by `run`, `stdio` and `mcp`. `--json` is accepted only by `run`.
 fn parse_common(args: &[String], allow_json: bool) -> Result<(Common, bool), String> {
     let mut json = false;
-    let mut c = Common { allow: Vec::new(), engine: None, experiments: Vec::new(), grants: GrantFlags::default() };
+    let mut c = Common::default();
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
             "--json" if allow_json => json = true,
             "--allow-origin" => c.allow.push(it.next().ok_or("--allow-origin needs a value")?.clone()),
+            "--allow-frame-origin" => c.allow_frame.push(it.next().ok_or("--allow-frame-origin needs a value")?.clone()),
+            "--allow-resource-origin" => c.allow_resource.push(it.next().ok_or("--allow-resource-origin needs a value")?.clone()),
+            "--policy" => once(&mut c.policy_file, it.next(), "--policy")?,
+            "--blocked-report" => once(&mut c.blocked_report, it.next(), "--blocked-report")?,
+            "--transfer-origin" => c.grants.sites.push(it.next().ok_or("--transfer-origin needs a value")?.clone()),
             "--experiment" => c.experiments.push(it.next().ok_or("--experiment needs a value")?.clone()),
             "--upload" => c.grants.uploads.push(it.next().ok_or("--upload needs NAME=PATH")?.clone()),
             "--download-dir" => once(&mut c.grants.download_dir, it.next(), "--download-dir")?,
@@ -166,22 +187,78 @@ fn engine_choice(flag: Option<&str>) -> Result<Choice, String> {
     }
 }
 
-fn config(c: &Common) -> Result<RunConfig, String> {
-    let mut origins = Vec::new();
-    for o in &c.allow {
-        origins.push(OriginPolicy::parse_grant(o).map_err(|e| format!("--allow-origin {e}"))?);
+/// The origin policy from the flags and the optional policy file (S5). An
+/// origin named more than once keeps its highest access.
+fn origin_policy(c: &Common) -> Result<OriginPolicy, String> {
+    let mut grants = Vec::new();
+    for (flag, list, access) in [
+        ("--allow-origin", &c.allow, Access::Page),
+        ("--allow-frame-origin", &c.allow_frame, Access::Frame),
+        ("--allow-resource-origin", &c.allow_resource, Access::Resource),
+    ] {
+        for o in list {
+            grants.push((OriginPolicy::parse_grant(o).map_err(|e| format!("{flag} {e}"))?, access));
+        }
     }
+    if let Some(path) = &c.policy_file {
+        let text = read_small(path).map_err(|e| format!("--policy {path}: {e}"))?;
+        grants.extend(parse_policy_file(&text).map_err(|e| format!("--policy {path}: {e}"))?);
+    }
+    Ok(OriginPolicy::with_access(grants))
+}
+
+/// Read an operator file of at most 64 KiB.
+fn read_small(path: &str) -> std::io::Result<String> {
+    let mut s = String::new();
+    std::fs::File::open(path)?.take(64 * 1024 + 1).read_to_string(&mut s)?;
+    if s.len() > 64 * 1024 {
+        return Err(std::io::Error::other("larger than 64 KiB"));
+    }
+    Ok(s)
+}
+
+fn config(c: &Common) -> Result<RunConfig, String> {
+    let policy = origin_policy(c)?;
     let mut experiments = Experiments::default();
     for e in &c.experiments {
         experiments.enable(e).map_err(|m| format!("--experiment: {m}"))?;
     }
+    let mut grants = Grants::from_flags(&c.grants)?;
+    grants.bind_sites(&policy, &c.grants.sites)?;
     Ok(RunConfig {
         engine: engine_choice(c.engine.as_deref())?,
-        policy: Arc::new(OriginPolicy::new(origins)),
+        policy: Arc::new(policy),
         always_check: false,
         experiments,
-        grants: Arc::new(Grants::from_flags(&c.grants)?),
+        grants: Arc::new(grants),
     })
+}
+
+/// At the end of a run: give the operator the origins that were blocked, as
+/// a policy file to review (`--blocked-report`, or a short note on stderr).
+/// Origins only, never paths or queries; nothing in it is granted.
+fn report_blocked(c: &Common, policy: &OriginPolicy) {
+    let report = policy.blocked_report();
+    if let Some(path) = &c.blocked_report {
+        let text = report.clone().unwrap_or_else(|| "# Schlub: nothing was blocked in this run.\n".to_string());
+        if let Err(e) = write_private(path, &text) {
+            eprintln!("schlub: could not write the blocked-origin report to {path}: {e}");
+        }
+    }
+    if let Some(r) = report {
+        let n = r.lines().filter(|l| l.starts_with("# page ") || l.starts_with("# frame ") || l.starts_with("# resource ")).count();
+        match &c.blocked_report {
+            Some(path) => eprintln!("schlub: {n} origin(s) were blocked; review them in {path}"),
+            None => eprint!("{r}"),
+        }
+    }
+}
+
+/// Replace `path` with `text`, readable by this user only.
+fn write_private(path: &str, text: &str) -> std::io::Result<()> {
+    use std::os::unix::fs::OpenOptionsExt;
+    let mut f = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(path)?;
+    f.write_all(text.as_bytes())
 }
 
 fn usage_error(e: &str) -> ! {
@@ -240,6 +317,7 @@ fn main() {
 /// or a termination signal, after the session has been cleaned up.
 fn serve(c: &Common, mcp: bool) {
     let cfg = config(c).unwrap_or_else(|e| usage_error(&e));
+    let policy = cfg.policy.clone();
     supervise_or_exit();
     let controller = Arc::new(Controller::new(cfg, Mode::Persistent, if mcp { "mcp" } else { "stdio" }));
     let rt = runtime();
@@ -254,6 +332,7 @@ fn serve(c: &Common, mcp: bool) {
     // tokio's stdin reader is a blocking thread that cannot be interrupted;
     // don't wait for it.
     rt.shutdown_background();
+    report_blocked(c, &policy);
 }
 
 fn schema(what: Option<&str>) -> i32 {
@@ -276,6 +355,7 @@ fn schema(what: Option<&str>) -> i32 {
 /// `run --json`: one request, one result line on stdout.
 fn run_once(c: &Common) -> i32 {
     let cfg = config(c).unwrap_or_else(|e| usage_error(&e));
+    let policy = cfg.policy.clone();
     // Bounded stdin: read one byte past the cap so an oversized request is detected.
     let mut input = Vec::new();
     if let Err(e) = std::io::stdin().take(limits::MAX_REQUEST_BYTES as u64 + 1).read_to_end(&mut input) {
@@ -301,6 +381,7 @@ fn run_once(c: &Common) -> i32 {
     });
     // Leave the runtime without waiting on background tasks (the signal listener).
     rt.shutdown_background();
+    report_blocked(c, &policy);
     code
 }
 

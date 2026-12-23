@@ -167,7 +167,8 @@ pub struct ClientBuilder {
     allow: Vec<String>,
     engine: Option<String>,
     experiments: Vec<String>,
-    /// S4c file grants, passed as the operator's launch flags.
+    /// Further operator launch flags (S4c file grants, S5 origin grants),
+    /// passed in the order given.
     grant_args: Vec<(&'static str, std::ffi::OsString)>,
 }
 
@@ -175,6 +176,31 @@ impl ClientBuilder {
     /// Grant an exact origin (operator decision; requests cannot widen it).
     pub fn allow_origin(mut self, origin: &str) -> Self {
         self.allow.push(origin.to_string());
+        self
+    }
+    /// Let pages show `origin` in a frame, never as a tab (S5, `--allow-frame-origin`).
+    pub fn allow_frame_origin(mut self, origin: &str) -> Self {
+        self.grant_args.push(("--allow-frame-origin", origin.into()));
+        self
+    }
+    /// Let pages load resources from `origin` only (S5, `--allow-resource-origin`).
+    pub fn allow_resource_origin(mut self, origin: &str) -> Self {
+        self.grant_args.push(("--allow-resource-origin", origin.into()));
+        self
+    }
+    /// Read grants from an operator policy file (S5, `--policy`).
+    pub fn policy_file(mut self, path: impl AsRef<std::path::Path>) -> Self {
+        self.grant_args.push(("--policy", path.as_ref().as_os_str().to_owned()));
+        self
+    }
+    /// Write the blocked origins to `path` for review when the run ends (S5, `--blocked-report`).
+    pub fn blocked_report(mut self, path: impl AsRef<std::path::Path>) -> Self {
+        self.grant_args.push(("--blocked-report", path.as_ref().as_os_str().to_owned()));
+        self
+    }
+    /// A site that may take part in file transfers (S5, `--transfer-origin`).
+    pub fn transfer_origin(mut self, origin: &str) -> Self {
+        self.grant_args.push(("--transfer-origin", origin.into()));
         self
     }
     /// Select a browser: an installation ID (`chrome`, `chrome-beta`, …) or a path.
