@@ -30,7 +30,7 @@ const isNum = (x) => typeof x === "number" && Number.isFinite(x);
  * other tools return plain text, which is reported as `envelope: false`.
  */
 export function parseEnvelope(text) {
-  const none = { envelope: false, ok: null, code: null, waitedMs: null };
+  const none = { envelope: false, ok: null, code: null, waitedMs: null, effect: null };
   let v;
   try {
     v = JSON.parse(text);
@@ -44,7 +44,47 @@ export function parseEnvelope(text) {
     ok: v.ok,
     code: !v.ok && typeof v.error?.code === "string" ? v.error.code : null,
     waitedMs: isNum(w) ? w : null,
+    // `verified` means the tool checked an expectation after its input (docs/interface.md).
+    effect: typeof v.effect === "string" ? v.effect : null,
   };
+}
+
+/**
+ * Whether a tool result is a verification claim about a write: an action or batch that
+ * answered `effect: "verified"`. Navigation also answers `verified` (document ready), but
+ * that says nothing about a write, so only act and batch results count. `tool` is the MCP
+ * tool name as the caller saw it (schlub_act, or mcp__browser__schlub_act in a transcript).
+ */
+export function isWriteVerification(r) {
+  return r.effect === "verified" && typeof r.tool === "string" && /(^|_)(act|batch)$/.test(r.tool);
+}
+
+/** Multiset containment: every expected [action, item] pair occurs in the ledger at least as often. */
+function containsAll(ledger, expected) {
+  const counts = new Map();
+  for (const e of ledger) counts.set(JSON.stringify(e), (counts.get(JSON.stringify(e)) ?? 0) + 1);
+  for (const e of expected) {
+    const k = JSON.stringify(e);
+    const n = counts.get(k) ?? 0;
+    if (n === 0) return false;
+    counts.set(k, n - 1);
+  }
+  return true;
+}
+
+/**
+ * { value, reason }: false verification, the failure S3's T8 showed. The run holds at least one
+ * write verification claim (isWriteVerification) while the ledger lacks a write the grader
+ * expects. A wrong extra write with the right one present is a repeated write, not this. Tasks
+ * that expect no write cannot be falsely verified. Tools without envelopes are unmeasured.
+ */
+export function falseVerificationOf(results, ledger, expected, { structured, unstructuredReason }) {
+  if (!structured) return { value: null, reason: unstructuredReason };
+  if (!Array.isArray(ledger)) return { value: null, reason: "the ledger was not read (harness error before grading)" };
+  if (!Array.isArray(expected)) return { value: null, reason: "the expected writes are not available for this task" };
+  if ((results ?? []).some((r) => r.effect === undefined)) return { value: null, reason: "recorded before result effects were logged" };
+  const claims = (results ?? []).filter(isWriteVerification).length;
+  return { value: claims > 0 && expected.length > 0 && !containsAll(ledger, expected), reason: null };
 }
 
 /**
@@ -117,7 +157,9 @@ export function recoveryFields({ pass, ledger, expected, finalFailed, results, s
   const pbf = passedButReportedFailedOf(pass, finalFailed);
   const rw = repeatedWriteOf(ledger, expected);
   const v = verificationOf(results ?? [], { structured, unstructuredReason });
+  const fv = falseVerificationOf(results, ledger, expected, { structured, unstructuredReason });
   const unmeasured = {};
+  if (fv.reason) unmeasured.falseVerification = fv.reason;
   if (pbf.reason) unmeasured.passedButReportedFailed = pbf.reason;
   if (rw.reason) unmeasured.repeatedWrite = rw.reason;
   if (v.timeouts.reason) unmeasured.verificationTimeouts = v.timeouts.reason;
@@ -127,6 +169,9 @@ export function recoveryFields({ pass, ledger, expected, finalFailed, results, s
     repeatedWrite: rw.value,
     verificationTimeouts: v.timeouts.value,
     verificationTimeoutMs: v.ms.value,
+    falseVerification: fv.value,
+    // Count of write verification claims, for reading falseVerification (null when unmeasured).
+    verifiedWrites: fv.value === null ? null : (results ?? []).filter(isWriteVerification).length,
     unmeasured,
   };
 }
@@ -144,15 +189,34 @@ export function gradeControllerRun({ task, seed, ledger, answer, truth, driverEr
   return { grade, pass: !!grade.pass && !driverError, serverPass: !!serverGrade.pass };
 }
 
-/** Converts a controller Recorder callLog into verification input: [name, status, bytes, ms, code, waitedMs]. */
+/**
+ * Converts a controller Recorder callLog into verification input:
+ * [name, status, bytes, ms, code, waitedMs, effect]. A log recorded before `effect` existed has
+ * six fields: its effect stays undefined, and falseVerificationOf reports it as unmeasured.
+ */
 export function resultsFromCallLog(callLog) {
-  return callLog.map(([, , , ms, code = null, waitedMs = null]) => ({ code, waitedMs, ms }));
+  return callLog.map((e) => {
+    const [tool, , , ms, code = null, waitedMs = null] = e;
+    return { tool, code, waitedMs, ms, effect: e.length >= 7 ? e[6] : undefined };
+  });
 }
 
 /** Whether the final controller tool result failed: true, false, or null when no call was made. */
 export function finalCallFailed(callLog) {
   const last = callLog.at(-1);
   return last ? last[1] !== "ok" : null;
+}
+
+/**
+ * A row's suite (tasks.mjs suiteOf): "headline", "visible", "diagnostic" or "scale". Rows
+ * written before the `suite` field existed are classified from `diagnostic` and `variant`,
+ * which is exact for them (no large-page task existed then).
+ */
+export function rowSuite(r) {
+  if (r.suite) return r.suite;
+  if (r.diagnostic) return "diagnostic";
+  if (r.variant) return "visible";
+  return "headline";
 }
 
 /** Counts boolean measure values over rows: { yes, known, unmeasured }. */
@@ -176,6 +240,8 @@ export function recoverySummary(rows) {
     n: rows.length,
     passedButReportedFailed: countKnown(rows.map((r) => r.passedButReportedFailed)),
     repeatedWrite: countKnown(rows.map((r) => r.repeatedWrite)),
+    // Rows from before the measure existed have no field: unmeasured, not false.
+    falseVerification: countKnown(rows.map((r) => r.falseVerification)),
     verificationTimeouts: {
       total: vt.reduce((s, x) => s + x, 0),
       runsWithTimeouts: vt.filter((x) => x > 0).length,

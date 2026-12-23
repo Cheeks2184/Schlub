@@ -2,7 +2,7 @@
 
 [Current state](../STATUS.md) · [Coding instructions](../AGENTS.md) · [Decision log](decisions.md)
 
-**S1–S3 are approved and merged. S4 has not started.** The original first three gates below remain as historical specifications. See the [S1](../evidence/s1/README.md), [S2](../evidence/s2/README.md) and [S3](../evidence/s3/README.md) reports for actual coverage and deviations. The maintainer approved the S4–S8 priorities and retirement of S10 and S11 in [D15](decisions/D15-product-scope.md). [D16](decisions/D16-authenticated-browsing.md) records the approved conditional path for S9. No implementation or release is authorized here.
+**S1–S3 and S4a are approved and merged. S4b is in progress.** The original first three gates below remain as historical specifications. See the [S1](../evidence/s1/README.md), [S2](../evidence/s2/README.md) and [S3](../evidence/s3/README.md) reports for actual coverage and deviations. The maintainer approved the S4–S8 priorities and retirement of S10 and S11 in [D15](decisions/D15-product-scope.md). [D16](decisions/D16-authenticated-browsing.md) records the approved conditional path for S9. No implementation or release is authorized here.
 
 ## How to advance
 

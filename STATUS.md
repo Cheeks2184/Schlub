@@ -1,10 +1,12 @@
 # Development state
 
-**S1–S3 and the S3 follow-up are approved and merged. S4a (recovery and scale) is implemented on branch `t3/schlub-s4a-recovery` and awaits review; it is not merged.** PR #6 merged at `0ec726e` after final S3 approval on 2026-12-23. It preserved the official [pre-focus benchmark](evidence/s3/bench/analysis-a151d8b.md) at `a151d8b` and fixed [foreground focus](docs/decisions/D14-foreground-focus.md). Current use remains limited to controlled sites, synthetic data and a disposable single page. See the [agent guide](docs/agent-guide.md).
+**S1–S3, the S3 follow-up and S4a (recovery and scale) are approved and merged.** S4a was approved on 2026-12-23 and merged in PR #8 at `34661d0` after two fixes from its automated review ([PR #8 review](docs/s4a.md#pr-8-review)); CI passed on the merged commit. PR #6 merged at `0ec726e` after final S3 approval. It preserved the official [pre-focus benchmark](evidence/s3/bench/analysis-a151d8b.md) at `a151d8b` and fixed [foreground focus](docs/decisions/D14-foreground-focus.md). Current use remains limited to controlled sites, synthetic data and a disposable single page. See the [agent guide](docs/agent-guide.md). S4a's experiments stay disabled by default pending model-driven evaluation.
 
 **Roadmap approved.** [D15](docs/decisions/D15-product-scope.md) sets the v1 boundary. [D16](docs/decisions/D16-authenticated-browsing.md) makes authenticated research a conditional objective. Both private sign-in and delegated access stay disabled until separately qualified. S10 and S11 are retired. No release is authorized by this record.
 
-**Next.** Review of the [S4a record](#s4a-record-2026-12-23) by the maintainer. A matched model-driven benchmark (the `agent` job: the default arm plus the `write-delta` and `scoped-reads` arms, same model and seeds as the baseline) is prepared but needs explicit authorization; until it runs, every model-turn benefit below is unverified. S4b (target lifecycle) has not started and needs its own assignment.
+**Benchmark plan prepared, not run.** The [S4 evaluation plan](docs/benchmarks.md#s4-evaluation-plan) is ready as resumable jobs (`bench/overnight.sh`): a complete comparison of the default S4a configuration, Schlub-only `scoped-reads` and `write-delta` arms paired against it, a large-page suite, visible-confirmation variants and the full set of measures. Its harness was checked end to end with a stand-in CLI that makes no model request. The model-driven run needs separate authorization; until it runs, every model-turn benefit is unverified.
+
+**Next.** S4b (target lifecycle), per the [roadmap](docs/roadmap.md#s4b--target-lifecycle).
 
 S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was approved and merged in PR #2. S3 was provisionally approved on 2026-12-22 on three conditions: optimize the 100 ms settle, rerun the affected gates and record the measurements, and keep the benchmark tooling and earlier results with the full comparison deferred. All three are met below.
 
@@ -13,7 +15,7 @@ S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was appr
 | S1 Local browser | **Passed and approved** at `1a67186`, merged in PR #2 | [Gate report](evidence/s1/README.md), [D1](docs/decisions/D1-backend.md) |
 | S2 Contracts and clients | **Passed and approved** at `983f377`, merged in PR #4 | [Gate report](evidence/s2/README.md), [D10](docs/decisions/D10-contract-and-adapters.md), [compatibility](docs/compatibility.md) |
 | S3 Reliable actions and observation | **Passed and approved** at `3dc2bb7` (settling change `fe3bdee`), PR #5. Follow-up in PR #6 | [Gate report](evidence/s3/README.md), [D11](docs/decisions/D11-observation-loop.md), [baseline](docs/comparison.md#merged-build-follow-up), [focus results](evidence/s3/focus/README.md) |
-| S4 Complete browser surfaces | **S4a implemented on `t3/schlub-s4a-recovery`, awaiting review.** S4b targets and S4c transfers not started | [S4a progress](docs/s4a.md#progress), [evidence](evidence/s4a/README.md) |
+| S4 Complete browser surfaces | **S4a passed and approved**, merged in PR #8 (`34661d0`). S4b targets in progress. S4c transfers not started | [S4a progress](docs/s4a.md#progress), [evidence](evidence/s4a/README.md), [evaluation plan](docs/benchmarks.md#s4-evaluation-plan) |
 | S5 Local operation and integration | Priority approved | — |
 | S6 Fast visual evidence | Priority approved | — |
 | S7 Layout and change evidence | Priority approved | — |

@@ -35,15 +35,21 @@
 // Playwright and agent-browser return plain text, so their verification measures are null.
 // See lib/transcript.mjs, lib/measures.mjs and bench/README.md#recovery-measures.
 //
-// Usage: node agent/run.mjs --out DIR [--tools a,b] [--tasks T1,T2] [--seeds N]
-//          [--model claude-haiku-5-5] [--max-turns 40] [--timeout-ms 300000]
+// Suites (tasks.mjs SUITES): --suite headline (default; the original 8 tasks, unchanged since
+// S3), visible (T6-T8 with their result shown) or scale (the large-page tasks L1-L4 and their
+// visible variants). Each suite runs as its own job with its own runs.jsonl, so a headline run
+// stays comparable with earlier commits. --tasks overrides the suite's task list.
+//
+// Usage: node agent/run.mjs --out DIR [--suite headline|visible|scale] [--tools a,b]
+//          [--tasks T1,T2] [--seeds N] [--model claude-haiku-5-5] [--max-turns 40]
+//          [--timeout-ms 300000] [--report]
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync, appendFileSync, readFileSync, existsSync, copyFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { spawn, spawnSync } from "node:child_process";
-import { TASKS, taskById } from "../tasks.mjs";
+import { TASKS, SUITES, taskById, suiteOf } from "../tasks.mjs";
 import { startFixture } from "../lib/fixture.mjs";
 import { wrap, newRunId, stopSlice, readStats, liveProcessCount, versionOf } from "../lib/cgroup.mjs";
 import { shuffle, deriveSeed } from "../lib/prng.mjs";
@@ -51,7 +57,7 @@ import { repoFacts, sha256File } from "../lib/manifest.mjs";
 import { parseExperiments, experimentArgs } from "../lib/experiments.mjs";
 import { stopper, STOPPED_EXIT } from "../lib/stop.mjs";
 import { measure } from "../lib/transcript.mjs";
-import { summarizeRows, toMarkdown } from "../lib/agent-report.mjs";
+import { summarizeRows, summarizeSuites, toMarkdown } from "../lib/agent-report.mjs";
 import { expectedWritesOf, recoveryFields } from "../lib/measures.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -124,11 +130,12 @@ const TOOLS = {
 const LABELS = Object.fromEntries(Object.entries(TOOLS).map(([k, v]) => [k, v.label]));
 
 function parseArgs(argv) {
-  const a = { out: null, tools: Object.keys(TOOLS), tasks: TASKS.map((t) => t.id), seeds: 1, model: "claude-haiku-5-5", maxTurns: 40, timeoutMs: 300000, report: false };
+  const a = { out: null, suite: "headline", tools: Object.keys(TOOLS), tasks: null, seeds: 1, model: "claude-haiku-5-5", maxTurns: 40, timeoutMs: 300000, report: false };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
     const v = () => argv[++i];
     if (k === "--out") a.out = v();
+    else if (k === "--suite") a.suite = v();
     else if (k === "--tools") a.tools = v().split(",");
     else if (k === "--tasks") a.tasks = v().split(",");
     else if (k === "--seeds") a.seeds = Number(v());
@@ -139,6 +146,9 @@ function parseArgs(argv) {
     else throw new Error(`unknown argument ${k}`);
   }
   if (!a.out) throw new Error("--out DIR is required");
+  if (!SUITES[a.suite]) throw new Error(`unknown suite ${a.suite} (suites: ${Object.keys(SUITES).join(", ")})`);
+  a.tasks ??= [...SUITES[a.suite]];
+  for (const t of a.tasks) taskById(t);
   for (const t of a.tools) if (!TOOLS[t]) throw new Error(`unknown tool ${t}`);
   if (a.report) return a;
   if (a.tools.includes("playwright") && !CFG.playwrightCli) throw new Error("set BENCH_PLAYWRIGHT_CLI to @playwright/mcp's cli.js");
@@ -169,7 +179,7 @@ async function runOne({ a, toolId, task, seed, outDir, systemExtra }) {
   const fx = await startFixture(CFG.fixtureBin);
   const runId = newRunId();
   const work = mkdtempSync(join(tmpdir(), "sbench-agent-"));
-  const row = { tool: toolId, task: task.id, name: task.name, seed, model: a.model, runId, variant: task.variant ?? null, diagnostic: !!task.diagnostic };
+  const row = { tool: toolId, task: task.id, name: task.name, seed, model: a.model, runId, variant: task.variant ?? null, diagnostic: !!task.diagnostic, suite: suiteOf(task), schlubExperiments: toolId === "schlub" ? CFG.schlubExperiments : [] };
   try {
     await fx.reset();
     const url = fx.s3Url(task.pageFor(seed));
@@ -294,7 +304,14 @@ function reportOnly(a) {
   const tools = a.tools.filter((t) => rows.some((r) => r.tool === t));
   const tasks = a.tasks.filter((t) => rows.some((r) => r.task === t));
   const expected = a.tools.length * a.tasks.reduce((k, t) => k + Math.min(a.seeds, taskById(t).seeds.length), 0);
-  const summary = { manifest, partial: rows.length < expected, recordedRuns: rows.length, expectedRuns: expected, byTool: summarizeRows(rows, tools, tasks, LABELS) };
+  const summary = {
+    manifest,
+    partial: rows.length < expected,
+    recordedRuns: rows.length,
+    expectedRuns: expected,
+    byTool: summarizeRows(rows, tools, tasks, LABELS),
+    bySuite: summarizeSuites(rows, tools, tasks, LABELS),
+  };
   writeFileSync(join(outDir, "summary.json"), JSON.stringify(summary, null, 2) + "\n");
   const head = summary.partial ? `**Partial: ${rows.length} of ${expected} runs recorded.** Tools and tasks without runs are left out.\n\n` : "";
   writeFileSync(join(outDir, "summary.md"), head + toMarkdown(summary, rows, tools, tasks));
@@ -327,6 +344,8 @@ async function main() {
     tools: Object.fromEntries(a.tools.map((t) => [t, TOOLS[t].label])),
     systemPromptBytes: Object.fromEntries(a.tools.map((t) => [t, Buffer.byteLength(BASE_PROMPT + extras[t])])),
     basePrompt: BASE_PROMPT,
+    suite: a.suite,
+    tasks: a.tasks,
     maxTurns: a.maxTurns,
     timeoutMs: a.timeoutMs,
     masterSeed: MASTER_SEED,
@@ -342,6 +361,15 @@ async function main() {
   const manifestPath = join(outDir, "manifest.json");
   if (existsSync(manifestPath)) {
     const first = JSON.parse(readFileSync(manifestPath, "utf8"));
+    // A resume must continue the same experiment: refuse to mix rows from another model,
+    // experiment arm, suite or binary into one runs.jsonl. Older manifests lack some fields;
+    // a missing field is not a conflict.
+    const same = (k, x, y) => x === undefined || JSON.stringify(x) === JSON.stringify(y) || (() => { throw new Error(`cannot resume ${outDir}: its ${k} was ${JSON.stringify(x)}, this run's is ${JSON.stringify(y)}; use another --out`); })();
+    same("model", first.model, manifest.model);
+    same("Schlub experiments", first.schlubExperiments, manifest.schlubExperiments);
+    same("suite", first.suite, manifest.suite);
+    same("Schlub binary", first.binaries?.schlub?.sha256, manifest.binaries.schlub.sha256);
+    same("fixture binary", first.binaries?.fixture?.sha256, manifest.binaries.fixture.sha256);
     manifest.startedAt = first.startedAt;
     manifest.resumedAt = [...(first.resumedAt ?? []), new Date().toISOString()];
   }
@@ -375,10 +403,10 @@ async function main() {
     console.error(`stopped (${stopped}) after ${rows.length} runs; rerun the same command to resume`);
     process.exit(STOPPED_EXIT);
   }
-  const summary = { manifest, byTool: summarizeRows(rows, a.tools, a.tasks, LABELS) };
+  const summary = { manifest, byTool: summarizeRows(rows, a.tools, a.tasks, LABELS), bySuite: summarizeSuites(rows, a.tools, a.tasks, LABELS) };
   writeFileSync(join(outDir, "summary.json"), JSON.stringify(summary, null, 2) + "\n");
   writeFileSync(join(outDir, "summary.md"), toMarkdown(summary, rows, a.tools, a.tasks));
-  console.error(JSON.stringify(summary.byTool, null, 2));
+  console.error(summary.bySuite ? Object.keys(summary.bySuite).join(", ") + " summarized in " + outDir : "");
 }
 
 main().catch((e) => {

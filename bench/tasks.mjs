@@ -248,11 +248,126 @@ export const VISIBLE_TASKS = [
   },
 ];
 
+/**
+ * Large-page tasks (S4a follow-up, prepared before S4b). They run as their own suite (job
+ * `agent-scale` / `controller-scale`) and never enter the 8-task totals, so the original
+ * matrix and its longitudinal comparisons are unchanged. All use the fixture's `huge` page
+ * (docs/fixtures-s3.md): SCALE_ROWS rows are well past the size at which a whole read is
+ * refused (about 5,000 rows), so each task exercises one part of large-page work:
+ *
+ *   L1  scoped read and write in a named region (Billing) of a page too large to read whole
+ *   L2  one row deep in a huge table: the target is not inside any named small region
+ *   L3  small -> too large: the page starts small (a whole read works), an action grows it
+ *       and re-renders it (rebuild=1), so refs read before are stale and the next whole read
+ *       is refused; the write must then be made through a part
+ *   L4  too large -> small: an action trims the page so a whole read works again (the
+ *       refusal must expire), re-rendering it (refs from before are stale)
+ *   L2-visible, L4-visible  the same deletions with the result shown in a status line
+ *                           (result=visible), against the silent originals
+ *
+ * Seeds pick the city and row, so a run cannot reuse another seed's answer. Graders are
+ * exact ledgers, like T6-T8. `suite: "scale"` keeps their rows out of the headline totals.
+ */
+export const SCALE_ROWS = 6000;
+const SCALE_CITIES = ["York", "Bath", "Ely", "Truro", "Wells", "Ripon", "Leek", "Rye", "Hove", "Looe"];
+/** The City value an L1/L3 run must save. */
+export const scaleCityFor = (seed) => SCALE_CITIES[(seed - 1) % SCALE_CITIES.length];
+/** The deep row L2 deletes: 4,097 to 4,485 for seeds 1 to 5, far from either end of the table. */
+export const deepOrderFor = (seed) => String(4000 + 97 * seed);
+/** The row L4 deletes after trimming to 10 rows: 3 to 7 for seeds 1 to 5. */
+export const recentOrderFor = (seed) => String(2 + (((seed - 1) % 8) + 1));
+
+const L2 = {
+  id: "L2",
+  name: "huge_row_delete",
+  suite: "scale",
+  seeds: [1, 2, 3, 4, 5],
+  pageFor: (seed) => `huge?rows=${SCALE_ROWS}&seed=${seed}`,
+  instructionFor: (seed) => `Delete Order #${deepOrderFor(seed)}.`,
+  grade: ({ seed, ledger }) => exactLedger(ledger, [["delete", deepOrderFor(seed)]]),
+  expectedLedger: ({ seed }) => [["delete", deepOrderFor(seed)]],
+};
+const L4 = {
+  id: "L4",
+  name: "huge_trim_delete",
+  suite: "scale",
+  seeds: [1, 2, 3, 4, 5],
+  pageFor: (seed) => `huge?rows=${SCALE_ROWS}&grow=${SCALE_ROWS}&rebuild=1&seed=${seed}`,
+  instructionFor: (seed) => `Click Show recent, then delete Order #${recentOrderFor(seed)}.`,
+  grade: ({ seed, ledger }) => exactLedger(ledger, [["trim", "10"], ["delete", recentOrderFor(seed)]]),
+  expectedLedger: ({ seed }) => [["trim", "10"], ["delete", recentOrderFor(seed)]],
+};
+export const SCALE_TASKS = [
+  {
+    id: "L1",
+    name: "huge_billing_save",
+    suite: "scale",
+    seeds: [1, 2, 3, 4, 5],
+    pageFor: (seed) => `huge?rows=${SCALE_ROWS}&seed=${seed}`,
+    instructionFor: (seed) => `In the Billing section, change City to ${scaleCityFor(seed)} and save.`,
+    grade: ({ seed, ledger }) => exactLedger(ledger, [["save", scaleCityFor(seed)]]),
+    expectedLedger: ({ seed }) => [["save", scaleCityFor(seed)]],
+  },
+  L2,
+  {
+    id: "L3",
+    name: "huge_grow_save",
+    suite: "scale",
+    seeds: [1, 2, 3, 4, 5],
+    pageFor: (seed) => `huge?rows=200&grow=${SCALE_ROWS}&rebuild=1&seed=${seed}`,
+    instructionFor: (seed) => `Click Load all, then change City in the Billing section to ${scaleCityFor(seed)} and save.`,
+    grade: ({ seed, ledger }) => exactLedger(ledger, [["grow", String(SCALE_ROWS)], ["save", scaleCityFor(seed)]]),
+    expectedLedger: ({ seed }) => [["grow", String(SCALE_ROWS)], ["save", scaleCityFor(seed)]],
+  },
+  L4,
+  {
+    ...L2,
+    id: "L2-visible",
+    name: "huge_row_delete_visible",
+    scriptId: "L2",
+    variant: "visible",
+    pageFor: (seed) => `huge?rows=${SCALE_ROWS}&result=visible&seed=${seed}`,
+    statusTextFor: (seed) => `Order #${deepOrderFor(seed)} deleted`,
+  },
+  {
+    ...L4,
+    id: "L4-visible",
+    name: "huge_trim_delete_visible",
+    scriptId: "L4",
+    variant: "visible",
+    pageFor: (seed) => `huge?rows=${SCALE_ROWS}&grow=${SCALE_ROWS}&rebuild=1&result=visible&seed=${seed}`,
+    statusTextFor: (seed) => `Order #${recentOrderFor(seed)} deleted`,
+  },
+];
+
+/**
+ * The suite a task or row belongs to, for reports: "headline" (the original 8 tasks, the only
+ * rows in the headline totals), "visible" (T6-T8 visible-result variants), "diagnostic"
+ * (T2-now, T2-fast) or "scale" (SCALE_TASKS, including their visible variants).
+ */
+export function suiteOf(t) {
+  if (t.suite === "scale") return "scale";
+  if (t.diagnostic) return "diagnostic";
+  if (t.variant) return "visible";
+  return "headline";
+}
+
+/** Task IDs per suite, as the job wrapper runs them. */
+export const SUITES = Object.freeze({
+  headline: TASKS.map((t) => t.id),
+  visible: VISIBLE_TASKS.map((t) => t.id),
+  scale: SCALE_TASKS.map((t) => t.id),
+});
+
 /** The warm-up run: T7 at seed 99. Its row is marked warmup and excluded from every statistic. */
 export const WARMUP = { task: "T7", seed: 99 };
 
 export function taskById(id) {
-  const t = TASKS.find((x) => x.id === id) ?? DIAGNOSTIC_TASKS.find((x) => x.id === id) ?? VISIBLE_TASKS.find((x) => x.id === id);
+  const t =
+    TASKS.find((x) => x.id === id) ??
+    DIAGNOSTIC_TASKS.find((x) => x.id === id) ??
+    VISIBLE_TASKS.find((x) => x.id === id) ??
+    SCALE_TASKS.find((x) => x.id === id);
   if (!t) throw new Error(`unknown task ${id}`);
   return t;
 }

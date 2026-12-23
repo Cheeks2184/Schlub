@@ -15,7 +15,7 @@
 
 import { resolve, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { TASKS, listItemFor, unpaidAtLeast5 } from "../tasks.mjs";
+import { TASKS, SCALE_TASKS, listItemFor, unpaidAtLeast5 } from "../tasks.mjs";
 import { startFixture } from "./fixture.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -114,6 +114,22 @@ try {
         default:
           throw new Error(`no self-check for ${task.id}`);
       }
+    }
+  }
+  // Large-page tasks (SCALE_TASKS): exact ledgers, so the controls are built from each
+  // task's expected writes. A wrong target changes the item of the task's last write; a
+  // missing step drops the first write of a two-step task (L3, L4).
+  for (const task of SCALE_TASKS) {
+    for (const seed of task.seeds) {
+      const want = task.expectedLedger({ seed });
+      const g = (ledger) => task.grade({ seed, ledger, answer: undefined, truth: null });
+      const last = want.at(-1);
+      const wrongItem = /^\d+$/.test(last[1]) ? String(Number(last[1]) + 1) : `${last[1]}x`;
+      check(task, seed, "positive", true, g(want));
+      check(task, seed, "wrong target", false, g([...want.slice(0, -1), [last[0], wrongItem]]));
+      check(task, seed, "empty", false, g([]));
+      check(task, seed, "duplicate", false, g([...want, last]));
+      if (want.length > 1) check(task, seed, "missing first step", false, g(want.slice(1)));
     }
   }
 } finally {

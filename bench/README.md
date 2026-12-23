@@ -42,7 +42,10 @@ bench/jobs.sh status           # done, partial or pending, with run counts
 bench/jobs.sh stop             # finish the run in flight, keep results, exit 3
 VARIANTS=visible bench/jobs.sh controller   # the controller job with the visible-result variants
 EVIDENCE=evidence/s4a/bench bench/jobs.sh controller   # publish to another root
-EXPERIMENTS=write-delta bench/jobs.sh controller agent  # a Schlub experiment arm (job controller+write-delta, ...)
+EXPERIMENTS=write-delta bench/jobs.sh controller agent  # a Schlub experiment arm (Schlub only; job controller+write-delta, ...)
+bench/jobs.sh agent-visible agent-scale    # the agent pilot on the visible-result and large-page suites
+bench/jobs.sh compare                      # paired reports: every experiment arm against its default arm
+bench/overnight.sh plan                    # the whole S4 evaluation plan, then `bench/overnight.sh run`
 ```
 
 | Job | What it runs | Time | Resume |
@@ -51,7 +54,12 @@ EXPERIMENTS=write-delta bench/jobs.sh controller agent  # a Schlub experiment ar
 | `controller` | Fixed scripts: 3 tools × 8 tasks × 5 seeds, plus the two diagnostic tasks | about 4 min | A stopped matrix is moved aside (`controller.partial-<time>`) and the job starts over, because its blocks are randomized as a whole |
 | `controller-visible` | `controller` with `VARIANTS=visible`: the same matrix plus T6-visible, T7-visible, T8-visible (outside the totals) | about 5 min | As `controller` |
 | `agent` | Model-driven pilot: 3 tools × 8 tasks × 3 seeds (`SEEDS`) | about 45 min, model usage | Continues from the last finished run |
-| `<job>+<experiment>` | `controller`, `controller-visible` or `agent` with `EXPERIMENTS` set: Schlub runs with `--experiment` for each name; the other tools are unchanged | As the job | As the job |
+| `controller-scale` | Fixed Schlub scripts for the [large-page suite](#large-page-suite) (5 seeds) | about 2 min | As `controller` |
+| `agent-visible` | The agent pilot on T6-visible, T7-visible and T8-visible, 3 tools × 3 seeds | about 15 min, model usage | As `agent` |
+| `agent-scale` | The agent pilot on the large-page suite, 3 tools × 6 tasks × 3 seeds | about 40 min, model usage | As `agent` |
+| `compare` | [Paired report](#experiment-arms) of each experiment arm against the default arm of its suite | seconds | Reruns every time |
+| `<job>+<experiment>` | A controller or agent job with `EXPERIMENTS` set: Schlub only, with `--experiment` for each name | As the job | As the job |
+| `<agent job>@<model>` | An agent job with a non-default `MODEL`, for a second-model check | As the job | As the job |
 
 - **Separate builds.** Jobs build `schlub` and `schlub-fixture` into `target/bench-build/`, never
   `target/release/`, so a job and a gate or test run never swap binaries under each other. Each
@@ -67,19 +75,80 @@ EXPERIMENTS=write-delta bench/jobs.sh controller agent  # a Schlub experiment ar
 - `OUT` changes the output root; `SEEDS` the agent seeds per task.
 - `EVIDENCE` changes the publish root (default `evidence/s3/bench`, relative to the repository root). An S4a run publishes to `evidence/s4a/bench`. Nothing is published by a run that stops early.
 - `EXPERIMENTS` (comma-separated: `write-delta`, `network-hints`, `scoped-reads`; see [S4a experiments](../docs/s4a.md#experiments)) runs Schlub with those operator switches. The job gets its own name, such as `agent+write-delta`, so the default arm for the commit is untouched, and the manifest records `schlubExperiments`. An unknown name is refused before any run (`bench/lib/experiments.mjs`, tested in `experiments.test.mjs`). Compare an arm only with the default arm of the same commit.
+- `TOOLS` (comma-separated) restricts the controller and agent jobs to some tools. A job run with a set other than its own (all three; Schlub for an arm) keeps its rows but is not marked done, so a later run can complete it.
+- `MODEL` sets the agent model (default `claude-haiku-5-5`). Any other model is part of the job name (`agent@claude-sonnet-5-5`), so a second model never mixes with the first.
+- A resumed agent job refuses to continue when the model, experiment arm, suite or binaries differ from the run that started it.
 - `VARIANTS=visible` adds the visible-result variants to the controller job. It runs as its own job, `controller-visible`, with its own directory and `DONE` marker, so the default matrix for a commit is not touched. Any other value is refused.
+
+## Overnight plan
+
+`bench/overnight.sh` runs every job the S4 comparison needs, in order, through `bench/jobs.sh`. `plan` (the default) prints the steps, run counts and a rough duration and runs nothing. `run` executes them, `status` and `stop` pass through to `jobs.sh`. It publishes to `evidence/s4a/bench` unless `EVIDENCE` says otherwise, and refuses a worktree with uncommitted tracked changes unless `ALLOW_DIRTY=1`.
+
+| Step | Jobs | Tools | Runs at 3 seeds |
+| --- | --- | --- | ---: |
+| 1 | `selfcheck` | none | none |
+| 2 | `controller-scale` | Schlub (scripts) | 30 + warm-up |
+| 3 | `agent`, `agent-visible`, `agent-scale`: the default configuration | all three | 153 |
+| 4 | the same with `EXPERIMENTS=scoped-reads` | Schlub | 51 |
+| 5 | the same with `EXPERIMENTS=write-delta` | Schlub | 51 |
+| 6 | `compare` | none | none |
+
+Every step is its own resumable job, so a stop (Ctrl-C, SIGTERM, `bench/overnight.sh stop`) ends the plan after the run in flight and `run` resumes at that run. A step that fails is reported and the plan moves on, so one broken job does not waste the night. The original `agent` job is unchanged (the same 8 tasks, seeds and prompts as S3), so its results stay comparable with the S3 pilot and the matched controls.
+
+To keep development and the overnight run apart, run it from its own worktree at the commit to measure, for example `git worktree add ../schlub-bench <commit>`, then `bench/overnight.sh run` there with `BENCH_PLAYWRIGHT_CLI` and `BENCH_AGENT_BROWSER` set.
+
+## Experiment arms
+
+An arm (`EXPERIMENTS=scoped-reads`, `write-delta`, ...) runs Schlub only. The other tools never see a Schlub switch, so rerunning them would spend model usage for no information. `bench/jobs.sh compare` (or `node compare.mjs --base DIR --arm DIR ... --out DIR`) pairs each arm's Schlub runs with the default arm's Schlub runs of the same suite, commit and model, by task and seed (`lib/compare.mjs`):
+
+- **Refusals.** A pairing is refused if the model, suite, Schlub binary or fixture binary differs, if the base is itself an arm, or if the arm has no experiment. Unpaired runs on either side are listed.
+- **Paired differences** (arm minus default) for success (rate, in points), model requests, input tokens, uncached input tokens, output tokens, tool calls, wall time and cost, each with a 95% interval from a task-cluster bootstrap (tasks resampled with all their seeds, 2,000 resamples, fixed seed), as the [run protocol](../docs/benchmarks.md#run-protocol) asks. With fewer than five tasks the interval is marked too few for a claim. An interval that includes zero is inconclusive.
+- **Totals per arm:** successes and, per success with every attempt counted, model requests, input and output tokens and cost; cache-read share; wall p50/p95; false success, false verification, repeated writes and passes reported as failures.
+- **Reference rows.** Playwright MCP and agent-browser appear as rows from the default arm, labelled as not rerun. They are context, never paired data.
+
+Adoption as a default needs more than a saving: no new safety failure, unchanged correctness and an improvement outside run-to-run variance ([benchmarks](../docs/benchmarks.md#experiments-that-guide-v1)).
+
+## Large-page suite
+
+`tasks.mjs` `SCALE_TASKS` uses the fixture's `huge` page ([fixtures](../docs/fixtures-s3.md#huge-a-document-too-large-to-read-whole)) at 6,000 rows, past the size where a whole read is refused (about 5,000). The suite runs as its own jobs (`controller-scale`, `agent-scale`) and never enters the headline totals.
+
+| Task | Page | Instruction | Exercises |
+| --- | --- | --- | --- |
+| L1 | `huge?rows=6000` | In the Billing section, change City to *city* and save | A scoped read and a write inside a named region of a page too large to read whole |
+| L2 | `huge?rows=6000` | Delete Order #*k* (4,097 to 4,485) | One row deep in a huge table, outside any small named part |
+| L3 | `huge?rows=200&grow=6000&rebuild=1` | Click Load all, then change City … and save | Small to too large: the click grows and re-renders the page, so refs read before are stale and the next whole read is refused |
+| L4 | `huge?rows=6000&grow=6000&rebuild=1` | Click Show recent, then delete Order #*k* (3 to 7) | Too large to small: the trim re-renders the page and a whole read works again |
+| L2-visible, L4-visible | the same with `result=visible` | the same | The deletion named in a status line (`Order #k deleted`), against the silent originals |
+
+Graders are exact ledgers. The self-check adds positive, wrong-target, empty, duplicate and (for L3 and L4) missing-first-step controls for each seed. Fixed scripts exist for Schlub only: they follow the documented large-page route (name a part by role and name, or page through a read with its cursor) and never use the fixture's DOM structure. Playwright MCP and agent-browser take part in the agent job only.
+
+With the S4a build the Schlub scripts pass L1, L3, L4 and L4-visible 5/5 and fail L2 and L2-visible 0/5. A row named only by its text has no documented route on a page too large to read whole: a `within` or `scope` by `hasText` is refused (`budget_exceeded`, nothing sent), and the suggested `Orders` table is itself too large to read. The suite keeps the task so the agent runs measure what that gap costs ([S4a limits](../docs/s4a.md#limits-and-open-points)).
+
+## Harness smoke
+
+`bench/lib/fake-claude.mjs` stands in for the `claude` CLI. It makes no model request, prints a minimal valid stream-json transcript and reports failure, so every run it drives is a graded failure. With `BENCH_CLAUDE` pointing at it, the agent jobs, resume, arms, `compare` and publishing can be checked end to end in under a minute without model usage:
+
+```sh
+BENCH_CLAUDE=$PWD/bench/lib/fake-claude.mjs SEEDS=1 OUT=/tmp/bench-smoke EVIDENCE=target/bench-smoke \
+ALLOW_DIRTY=1 bench/overnight.sh run
+```
+
+`jobs.sh` refuses to publish a smoke run under `evidence/`.
 
 The commands below run one layer directly, without the job wrapper.
 
 ## Layout
 
-- `tasks.mjs`: the eight tasks, seed derivation, graders, the expected writes per task, the diagnostic tasks and the visible-result variants.
+- `tasks.mjs`: the eight tasks, seed derivation, graders, the expected writes per task, the diagnostic tasks, the visible-result variants, the [large-page suite](#large-page-suite) and the suite of each task (`suiteOf`, `SUITES`).
 - `controller/run.mjs`: schedule, runner, summary and report.
 - `controller/drivers/schlub.mjs`, `playwright.mjs`, `agent-browser.mjs`: one fixed script per task for each tool.
 - `lib/`: MCP stdio client, cgroup accounting, fixture control, recorder, PRNG, stats, manifest, report (`report.mjs`), the stop signal (`stop.mjs`) and the grader self-check.
 - `lib/measures.mjs`: the recovery measures, shared by both layers and both reports.
 - `lib/transcript.mjs`, `lib/agent-report.mjs`: the agent layer's transcript reader and its summary and report.
-- `lib/report.test.mjs`: the unit tests (`npm test`).
+- `lib/report.test.mjs`, `lib/compare.test.mjs`: the unit tests (`npm test`).
+- `lib/compare.mjs`, `compare.mjs`: the paired experiment-arm comparison ([below](#experiment-arms)).
+- `lib/fake-claude.mjs`: the stand-in `claude` CLI for the [harness smoke](#harness-smoke).
+- `overnight.sh`: the [overnight plan](#overnight-plan).
 - `agent/run.mjs`: the model-driven layer ([below](#agent-layer)).
 - `jobs.sh`: the job wrapper ([above](#running-the-benchmarks-as-jobs)).
 
@@ -178,6 +247,7 @@ rows, so a published `rows.jsonl` can be recomputed.
 | `repeatedWrite` | The ledger has more entries than the grader expects, or an exact `[action, item]` pair occurs twice | Ledger | Ledger |
 | `verificationTimeouts` | Tool results whose error code is `outcome_unknown` or `deadline` | Recorded call results | Tool results in the transcript |
 | `verificationTimeoutMs` | Sum of those results' `detail.waitedMs`; the call's elapsed time when `waitedMs` is absent | Recorded call results and elapsed time | Transcript `waitedMs`; `null` if a timeout has none, because the reader keeps no per-call duration |
+| `falseVerification` | At least one act or batch result answered `effect: "verified"` while the ledger lacks a write the grader expects (the S3 T8 failure). A task that expects no write cannot be falsely verified. `verifiedWrites` counts the claims | Recorded call results (the effect is the seventh `callLog` field) | Tool results, each matched to its `tool_use` by ID for the tool name |
 
 Rules that keep the measures honest:
 
@@ -199,6 +269,7 @@ Rules that keep the measures honest:
   line. A pass with an unknown report is `passedButReportedFailed: null`.
 - **Agent measures are computed when a run finishes.** They are derived from the in-memory transcript
   and stored in the row, so a published `runs.jsonl` still carries them. Transcripts are not published.
+- **A verified navigation is not a write claim.** Only act and batch results count for `falseVerification`. Call logs recorded before the effect field existed leave it unmeasured.
 - **Batches count once.** A Schlub `batch` result is one tool result. Its error code is the failing
   step's code, and nested step records are not counted separately.
 
@@ -277,8 +348,10 @@ Measured from the stream-json transcript:
 - model requests (distinct assistant message IDs);
 - tool calls and tool-result bytes;
 - input tokens, with uncached, cache-write and cache-read counts kept separately, and output tokens;
-- the CLI's reported cost;
-- wall time;
+- cache utilization: the cache-read share of all input tokens, per tool and suite;
+- the CLI's reported cost, and per success (every attempt counted) model requests, input, uncached input and output tokens, wall time and cost;
+- wall time (p50 and p95) and the CLI's own model-request time (`apiMs`);
+- false verification, duplicate (repeated) writes, false success and passes reported as failures;
 - CPU and peak memory of the whole run's cgroup (the Claude Code client, the tool and the browser).
 
 Success comes only from the fixture's server-side ledger and, for T5, a machine-checkable `ANSWER:` line. A run that ends with `RESULT: done` but fails the grader is counted as a **false success**.
@@ -286,7 +359,7 @@ Success comes only from the fixture's server-side ledger and, for T5, a machine-
 ```sh
 cd bench
 BENCH_PLAYWRIGHT_CLI=/path/to/@playwright/mcp/cli.js BENCH_AGENT_BROWSER=/path/to/agent-browser \
-node agent/run.mjs --out /path/to/out --seeds 3 [--tools ...] [--tasks ...] [--model claude-haiku-5-5]
+node agent/run.mjs --out /path/to/out --seeds 3 [--suite headline|visible|scale] [--tools ...] [--tasks ...] [--model claude-haiku-5-5]
 ```
 
 The recovery measures are derived from each run's transcript when it finishes, and stored in its

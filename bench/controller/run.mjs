@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 import { performance } from "node:perf_hooks";
 import { spawnSync } from "node:child_process";
 
-import { TASKS, WARMUP, taskById } from "../tasks.mjs";
+import { TASKS, WARMUP, taskById, suiteOf } from "../tasks.mjs";
 import { shuffle, deriveSeed } from "../lib/prng.mjs";
 import { startFixture } from "../lib/fixture.mjs";
 import { McpStdioClient } from "../lib/mcp-client.mjs";
@@ -427,6 +427,7 @@ async function runOne(entry, { fx, out, manifest, args, runNo }) {
     taskName: task.name,
     seed: entry.seed,
     variant: task.variant ?? null,
+    suite: suiteOf(task),
     pass,
     serverPass,
     failure: pass ? null : grade.reason,
