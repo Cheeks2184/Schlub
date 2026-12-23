@@ -103,7 +103,8 @@ impl Session {
 
     async fn extract_fresh(&self, a: &ExtractArgs, deadline: Instant) -> Res<Extraction> {
         let (idx, loader) = fresh_index(self, deadline).await?;
-        let hits = self.matches(&idx, &loader, &a.rows, deadline).await?;
+        let rows = a.rows.as_ref().expect("validated: a fresh extraction has rows");
+        let hits = self.matches(&idx, &loader, rows, deadline).await?;
         let capped = hits.len() > limits::MAX_EXTRACT_MATCHES;
         let mut columns = vec!["ref".to_string()];
         columns.extend(a.fields.iter().map(|f| f.key.clone()));
@@ -149,15 +150,33 @@ impl Session {
     /// Read and convert one field of the row at index node `row`. Returns the
     /// value (or null) and an issue reason when there is one.
     async fn field(&self, idx: &PageIndex, row: usize, f: &Field, deadline: Instant) -> Res<(Value, Option<&'static str>)> {
-        let node = match &f.selector {
+        // A column narrows the row to one cell first; the selector, if any, then
+        // applies inside that cell.
+        let base = match &f.column {
             None => row,
-            Some(sel) => match self.matches_in(idx, sel, Some(row), deadline).await {
-                Ok(h) => match h.as_slice() {
-                    [] => return Ok((Value::Null, Some("missing"))),
-                    [Hit::Node(i)] => *i,
-                    [Hit::Dom(_)] => return Ok((Value::Null, Some("not_rendered"))),
-                    _ => return Ok((Value::Null, Some("ambiguous"))),
-                },
+            Some(c) => match idx.cell_in_column(row, c) {
+                Some(cell) => cell,
+                None => return Ok((Value::Null, Some("no_column"))),
+            },
+        };
+        let node = match &f.selector {
+            None => base,
+            Some(sel) => match self.matches_in(idx, sel, Some(base), deadline).await {
+                Ok(h) => {
+                    let pick = match (f.nth, h.as_slice()) {
+                        (_, []) => return Ok((Value::Null, Some("missing"))),
+                        (Some(n), hits) => match hits.get(n) {
+                            Some(hit) => *hit,
+                            None => return Ok((Value::Null, Some("missing"))),
+                        },
+                        (None, [one]) => *one,
+                        (None, _) => return Ok((Value::Null, Some("ambiguous"))),
+                    };
+                    match pick {
+                        Hit::Node(i) => i,
+                        Hit::Dom(_) => return Ok((Value::Null, Some("not_rendered"))),
+                    }
+                }
                 Err(e) if e.code == ErrorCode::NotFound => return Ok((Value::Null, Some("missing"))),
                 Err(e) if e.code == ErrorCode::Ambiguous => return Ok((Value::Null, Some("ambiguous"))),
                 Err(e) => return Err(e),

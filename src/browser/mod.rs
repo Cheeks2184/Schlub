@@ -35,11 +35,15 @@ pub struct BrowserError {
     /// Structured recovery information (e.g. what covers a target, the revision
     /// to page an oversized delta from). Page-derived parts are tagged untrusted.
     pub detail: Option<Value>,
+    /// Internal: nothing was sent and the target changed during the last check,
+    /// so the action may be attempted again from the actionability loop. Never
+    /// set once anything crossed the dispatch boundary; never serialized.
+    pub retry: bool,
 }
 
 impl BrowserError {
     pub fn new(code: ErrorCode, message: impl Into<String>) -> Self {
-        BrowserError { code, message: message.into(), phase: None, candidates: Vec::new(), detail: None }
+        BrowserError { code, message: message.into(), phase: None, candidates: Vec::new(), detail: None, retry: false }
     }
 
     pub fn internal(what: &str) -> Self {

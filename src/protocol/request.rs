@@ -444,7 +444,8 @@ pub struct WaitArgs {
 #[derive(Debug, Clone)]
 pub struct ExtractArgs {
     /// Rows: every element this selector matches (more than one is expected).
-    pub rows: Selector,
+    /// Absent only with `cursor`, which continues a stored extraction.
+    pub rows: Option<Selector>,
     pub fields: Vec<Field>,
     pub limit: usize,
     /// Continue a stored extraction: `(extraction number, offset)`.
@@ -454,8 +455,14 @@ pub struct ExtractArgs {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Field {
     pub key: String,
-    /// Relative to the row; the row itself when absent.
+    /// Narrow the row to its cell under the table column with this exact header
+    /// name, before `selector` applies.
+    pub column: Option<String>,
+    /// Relative to the row (or column cell); the row itself when absent.
     pub selector: Option<Selector>,
+    /// Take the n-th (0-based, document order) of several selector matches
+    /// instead of reporting the field as ambiguous.
+    pub nth: Option<usize>,
     pub read: FieldRead,
     pub ty: FieldType,
     pub required: bool,
@@ -601,7 +608,9 @@ struct WireNavigate {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct WireObserve {
-    view: String,
+    /// Optional only with `cursor` (which continues a stored view).
+    #[serde(default)]
+    view: Option<String>,
     #[serde(default)]
     interactive: Option<bool>,
     #[serde(default)]
@@ -726,8 +735,10 @@ struct WireWait {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct WireExtract {
-    rows: WireSelector,
-    fields: Vec<WireField>,
+    #[serde(default)]
+    rows: Option<WireSelector>,
+    #[serde(default)]
+    fields: Option<Vec<WireField>>,
     #[serde(default)]
     limit: Option<u64>,
     #[serde(default)]
@@ -739,7 +750,11 @@ struct WireExtract {
 struct WireField {
     key: String,
     #[serde(default)]
+    column: Option<String>,
+    #[serde(default)]
     selector: Option<WireSelector>,
+    #[serde(default)]
+    nth: Option<u64>,
     read: String,
     #[serde(default, rename = "type")]
     ty: Option<String>,
@@ -1055,12 +1070,15 @@ fn parse_cursor(s: &str, prefix: char) -> Result<(u64, usize), RequestError> {
 }
 
 fn parse_observe(w: WireObserve) -> Result<ObserveArgs, RequestError> {
-    let view = match w.view.as_str() {
-        "semantic" => View::Semantic,
-        "structure" => View::Structure,
-        "text" => View::Text,
-        "delta" => View::Delta,
-        v => return Err(RequestError::invalid(format!("Unknown view `{v}`."))),
+    let view = match (w.view.as_deref(), &w.cursor) {
+        (Some("semantic"), _) => View::Semantic,
+        (Some("structure"), _) => View::Structure,
+        (Some("text"), _) => View::Text,
+        (Some("delta"), _) => View::Delta,
+        (Some(v), _) => return Err(RequestError::invalid(format!("Unknown view `{v}`."))),
+        // The stored revision decides what kind of records come back.
+        (None, Some(_)) => View::Semantic,
+        (None, None) => return Err(RequestError::invalid("`observe` needs a `view`, or a `cursor` from an earlier observation.")),
     };
     let max_bytes = bounded(w.max_bytes, limits::DEFAULT_OBSERVE_BYTES, limits::MIN_OBSERVE_BYTES, limits::MAX_OBSERVE_BYTES, "maxBytes")?;
     let max_nodes = bounded(w.max_nodes, limits::DEFAULT_OBSERVE_NODES, 1, limits::MAX_OBSERVE_NODES, "maxNodes")?;
@@ -1453,18 +1471,29 @@ fn parse_wait(w: WireWait) -> Result<WaitArgs, RequestError> {
 }
 
 fn parse_extract(w: WireExtract) -> Result<ExtractArgs, RequestError> {
-    if w.fields.is_empty() || w.fields.len() > limits::MAX_EXTRACT_FIELDS {
-        return Err(RequestError::invalid(format!("`fields` needs 1 to {} entries.", limits::MAX_EXTRACT_FIELDS)));
-    }
     let cursor = w.cursor.as_deref().map(|c| parse_cursor(c, 'x')).transpose()?;
     let limit = bounded(w.limit, limits::DEFAULT_EXTRACT_ROWS, 1, limits::MAX_EXTRACT_ROWS, "limit")?;
-    let rows = parse_selector(w.rows, true)?;
+    // A cursor continues a frozen extraction: its rows and fields come from it.
+    let (rows, wire_fields) = match (cursor, w.rows, w.fields) {
+        (Some(c), None, None) => return Ok(ExtractArgs { rows: None, fields: Vec::new(), limit, cursor: Some(c) }),
+        (Some(_), _, _) => {
+            return Err(RequestError::invalid("A `cursor` continues its stored extraction; do not repeat `rows` or `fields`."));
+        }
+        (None, Some(r), Some(f)) => (r, f),
+        (None, _, _) => {
+            return Err(RequestError::invalid("`extract` needs `rows` and `fields`, or a `cursor` from an earlier extraction."));
+        }
+    };
+    if wire_fields.is_empty() || wire_fields.len() > limits::MAX_EXTRACT_FIELDS {
+        return Err(RequestError::invalid(format!("`fields` needs 1 to {} entries.", limits::MAX_EXTRACT_FIELDS)));
+    }
+    let rows = parse_selector(rows, true)?;
     if rows.is_ref() {
         return Err(RequestError::invalid("`rows` must match a set of elements (role, text or css), not one ref."));
     }
-    let mut fields = Vec::with_capacity(w.fields.len());
+    let mut fields = Vec::with_capacity(wire_fields.len());
     let mut keys = std::collections::HashSet::new();
-    for f in w.fields {
+    for f in wire_fields {
         let key_ok = (1..=64).contains(&f.key.len()) && f.key.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
         if !key_ok {
             return Err(RequestError::invalid("A field `key` must be 1-64 letters, digits or underscores."));
@@ -1504,9 +1533,32 @@ fn parse_extract(w: WireExtract) -> Result<ExtractArgs, RequestError> {
         if selector.as_ref().is_some_and(Selector::is_ref) {
             return Err(RequestError::invalid("A field selector is relative to its row; a `ref` cannot be."));
         }
-        fields.push(Field { key: f.key, selector, read, ty, required: f.required.unwrap_or(false) });
+        if let Some(c) = &f.column
+            && (c.trim().is_empty() || c.len() > limits::MAX_NAME_BYTES)
+        {
+            return Err(RequestError::invalid(format!(
+                "Field `{}`: `column` must be a header name of 1 to {} bytes.",
+                f.key,
+                limits::MAX_NAME_BYTES
+            )));
+        }
+        let nth = match f.nth {
+            None => None,
+            Some(_) if selector.is_none() => {
+                return Err(RequestError::invalid(format!(
+                    "Field `{}`: `nth` picks among `selector` matches, so it needs a `selector`.",
+                    f.key
+                )));
+            }
+            Some(n) if n > limits::MAX_FIELD_NTH as u64 => {
+                return Err(RequestError::invalid(format!("Field `{}`: `nth` must be at most {}.", f.key, limits::MAX_FIELD_NTH)));
+            }
+            Some(n) => Some(n as usize),
+        };
+        let column = f.column.map(|c| normalize_ws(&c));
+        fields.push(Field { key: f.key, column, selector, nth, read, ty, required: f.required.unwrap_or(false) });
     }
-    Ok(ExtractArgs { rows, fields, limit, cursor })
+    Ok(ExtractArgs { rows: Some(rows), fields, limit, cursor })
 }
 
 fn parse_events(w: WireEvents) -> Result<EventsArgs, RequestError> {

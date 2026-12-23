@@ -54,7 +54,7 @@ impl Session {
             }
         }
         let denials_before = self.state.with(|s| s.denials.clone());
-        let (commits_before, loader_before) = self.state.with(|s| (s.commits, s.loader.clone()));
+        let (commits_before, loader_before, same_before) = self.state.with(|s| (s.commits, s.loader.clone(), s.same_doc_navs));
         mark.mark();
         let r = self.page(method, params, deadline).await.map_err(|e| BrowserError::from(e).phase("navigate"))?;
         let denials_after = self.state.with(|s| s.denials.clone());
@@ -75,20 +75,20 @@ impl Session {
         }
         let event = args.until.lifecycle_event();
         if method != "Page.navigate" {
-            // Reload and history moves do not return the new document's loader:
-            // wait for a commit (any new document), then for its readiness. A
-            // same-document history move commits nothing; it is done when the URL
-            // changes, which the event pump records synchronously enough that a
-            // short bounded wait suffices.
-            let same_doc_grace = (Instant::now() + std::time::Duration::from_millis(300)).min(deadline);
-            let committed = wait_state(&self.state, same_doc_grace, |s| s.commits > commits_before || s.nav_pending).await.is_ok();
-            if committed || method == "Page.reload" {
-                wait_state(&self.state, deadline, |s| {
-                    s.commits > commits_before && s.loader != loader_before && s.lifecycle.contains(event)
-                })
-                .await
-                .map_err(|e| e.phase("navigate"))?;
-            }
+            // Reload and history moves do not return the new document's loader,
+            // and a history move between pushState entries loads nothing at all.
+            let reload = method == "Page.reload";
+            // Done when a new document is ready, or (history moves only) when a
+            // same-document URL change happened and no document load is pending.
+            // A move that shows neither sign keeps waiting until the deadline
+            // rather than being reported as finished.
+            wait_state(&self.state, deadline, |s| {
+                let new_doc = s.commits > commits_before && s.loader != loader_before && s.lifecycle.contains(event);
+                let same_doc = !reload && s.same_doc_navs > same_before && s.commits == commits_before && !s.nav_pending;
+                new_doc || same_doc
+            })
+            .await
+            .map_err(|e| e.phase("navigate"))?;
         } else if let Some(loader) = r["loaderId"].as_str() {
             // No loader ID means a same-document navigation: nothing to wait for.
             let loader = loader.to_string();

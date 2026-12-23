@@ -74,6 +74,8 @@ pub const MAX_EXTRACT_ROWS: usize = 200;
 pub const MAX_EXTRACT_MATCHES: usize = 2000;
 /// Fields per extraction.
 pub const MAX_EXTRACT_FIELDS: usize = 16;
+/// Largest `nth` an extraction field may ask for (picks among a row's matches).
+pub const MAX_FIELD_NTH: usize = 99;
 /// Options named by one `select`.
 pub const MAX_SELECT_VALUES: usize = 32;
 /// Steps of one `pointer` sequence.

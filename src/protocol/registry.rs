@@ -372,16 +372,16 @@ fn args_schema_inner(op: &str, d: Detail) -> Option<Value> {
         ),
         "observe" => closed(
             json!({
-                "view": {"type": "string", "enum": ["semantic", "structure", "text", "delta"], "description": "semantic: controls and context with refs. structure: plus landmarks, lists, tables and rows, with depth. text: visible text. delta: only changes since `since`."},
+                "view": {"type": "string", "enum": ["semantic", "structure", "text", "delta"], "description": "semantic: controls and context with refs. structure: plus landmarks, lists, tables and rows, with depth. text: visible text. delta: only changes since `since`. Omit with `cursor`."},
                 "maxBytes": {"type": "integer", "minimum": limits::MIN_OBSERVE_BYTES, "maximum": limits::MAX_OBSERVE_BYTES, "description": "Output budget in UTF-8 bytes. Default 8192."},
                 "maxNodes": {"type": "integer", "minimum": 1, "maximum": limits::MAX_OBSERVE_NODES, "description": "Record views: records per answer. Default 100."},
                 "interactive": {"type": "boolean", "description": "semantic, structure: false also lists static text. Default true."},
                 "scope": selector(d),
                 "depth": {"type": "integer", "minimum": 0, "maximum": 64, "description": "structure only: deepest nesting level included."},
                 "since": {"type": "string", "pattern": "^r[0-9]{1,20}$", "description": "delta only: the revision to compare with (from an earlier answer)."},
-                "cursor": {"type": "string", "pattern": "^r[0-9]{1,20}[+][0-9]{1,9}$", "description": "Next page of a stored view, from the previous answer's `cursor`."}
+                "cursor": {"type": "string", "pattern": "^r[0-9]{1,20}[+][0-9]{1,9}$", "description": "Next page of a stored view, from the previous answer's `cursor`. Do not repeat the view's filters."}
             }),
-            &["view"],
+            &[],
         ),
         "act" => closed(
             json!({
@@ -420,15 +420,17 @@ fn args_schema_inner(op: &str, d: Detail) -> Option<Value> {
                 "rows": selector(d),
                 "fields": {"type": "array", "minItems": 1, "maxItems": limits::MAX_EXTRACT_FIELDS, "items": closed(json!({
                     "key": {"type": "string", "pattern": "^[A-Za-z0-9_]{1,64}$"},
+                    "column": {"type": "string", "minLength": 1, "maxLength": limits::MAX_NAME_BYTES, "description": "Table rows: use the cell under the column header with this exact name."},
                     "selector": selector_at(true, d),
+                    "nth": {"type": "integer", "minimum": 0, "maximum": limits::MAX_FIELD_NTH, "description": "Take the n-th selector match (0-based) instead of reporting ambiguous."},
                     "read": {"type": "string", "enum": ["text", "href", "checked", "selected", "accessibleName"]},
                     "type": {"type": "string", "enum": ["string", "url", "integer", "boolean"], "description": "Strict conversion; failures are null with a reason. Default from read."},
                     "required": {"type": "boolean", "description": "A row missing it is listed as invalid."}
                 }), &["key", "read"]), "description": "Read relative to each row (the row itself without selector)."},
                 "limit": {"type": "integer", "minimum": 1, "maximum": limits::MAX_EXTRACT_ROWS, "description": "Rows per answer. Default 50."},
-                "cursor": {"type": "string", "pattern": "^x[0-9]{1,20}[+][0-9]{1,9}$", "description": "Next page of a stored extraction."}
+                "cursor": {"type": "string", "pattern": "^x[0-9]{1,20}[+][0-9]{1,9}$", "description": "Next page of a stored extraction. Give it alone, without rows and fields."}
             }),
-            &["rows", "fields"],
+            &[],
         ),
         "events" => closed(
             json!({
@@ -479,7 +481,7 @@ pub fn examples(op: &str) -> Vec<Value> {
             json!({"view": "semantic", "maxNodes": 50}),
             json!({"view": "structure", "scope": {"role": "table", "name": "Orders"}}),
             json!({"view": "delta", "since": "r3"}),
-            json!({"view": "semantic", "cursor": "r3+50"}),
+            json!({"cursor": "r3+50"}),
             json!({"view": "text", "maxBytes": 1024}),
         ],
         "act" => vec![
@@ -499,9 +501,9 @@ pub fn examples(op: &str) -> Vec<Value> {
         "extract" => vec![json!({
             "rows": {"role": "row", "within": {"role": "table", "name": "Orders"}},
             "fields": [
-                {"key": "order", "selector": {"role": "cell"}, "read": "text"},
+                {"key": "order", "column": "Order", "read": "text"},
                 {"key": "link", "selector": {"role": "link"}, "read": "href"},
-                {"key": "qty", "selector": {"css": ".qty"}, "read": "text", "type": "integer", "required": true}
+                {"key": "qty", "column": "Qty", "read": "text", "type": "integer", "required": true}
             ],
             "limit": 20
         })],

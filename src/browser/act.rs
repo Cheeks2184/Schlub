@@ -47,9 +47,34 @@ use crate::protocol::request::{ActArgs, ActReturn, Action, Modifiers, MouseButto
 const SAMPLE: Duration = Duration::from_millis(40);
 /// Boxes closer than this (CSS px) count as unmoved.
 const STILL: f64 = 0.5;
+/// How long a dialog may keep covering a target before the action reports it
+/// (see `ready`).
+const MODAL_PATIENCE: Duration = Duration::from_millis(1000);
+/// How long a drag waits for the page to start an HTML drag-and-drop.
+const DRAG_START_WAIT: Duration = Duration::from_millis(250);
+
+/// DOM-side identity context of an element, the counterpart of the page index's
+/// context digest: the element's own text plus the text of its nearest ancestor
+/// (across shadow roots) whose text differs. Read at the actionability check,
+/// compared when arming the guard and again inside the guard for every input
+/// event. Text is whitespace-normalized and capped like the index's.
+macro_rules! sig_js {
+    () => {
+        r#"((t) => {
+    const norm = (s) => (s || '').replace(/\s+/g, ' ').trim().slice(0, 512);
+    const own = norm(t.textContent);
+    for (let n = t.parentNode || t.host || null; n; n = n.parentNode || n.host || null) {
+      const tx = norm(n.textContent);
+      if (tx && tx !== own) return own + '\u0000' + tx;
+    }
+    return own;
+  })"#
+    };
+}
 
 /// Everything about the target the actionability checks need, read in one call.
-const STATE_FN: &str = r#"function() {
+const STATE_FN: &str = concat!(
+    r#"function() {
   if (!this.isConnected) return {attached: false};
   const t = this;
   const disabled = (typeof t.matches === 'function' && t.matches(':disabled'))
@@ -65,8 +90,11 @@ const STATE_FN: &str = r#"function() {
     if (t.readOnly) why = 'readonly'; else edit = 'value';
   } else if (t.isContentEditable) edit = 'content';
   else why = 'not_editable';
-  return {attached: true, disabled, inert, edit, why, tag: (t.tagName || '').toLowerCase(), type: t.type || null};
-}"#;
+  return {attached: true, disabled, inert, edit, why, tag: (t.tagName || '').toLowerCase(), type: t.type || null, sig: ("#,
+    sig_js!(),
+    r#")(t)};
+}"#
+);
 
 /// Is `hit` the target, inside it (across shadow roots), or a label for it?
 const CONTAINS_FN: &str = r#"function(hit) {
@@ -80,11 +108,18 @@ const CONTAINS_FN: &str = r#"function(hit) {
 /// The dispatch guard (step 3 above). Installed on the target just before
 /// input; removed right after. Lives in the isolated world, invisible to page
 /// scripts. Only trusted (real input) events are judged.
-const GUARD_FN: &str = r#"function(types) {
+const GUARD_FN: &str = concat!(
+    r#"function(types, expect) {
   const target = this;
   const old = globalThis.__schlubGuard;
   if (old && old.off) old.off();
-  const st = {seen: 0, hits: 0, blocked: 0};
+  const sig = "#,
+    sig_js!(),
+    r#";
+  // Arm only if the target still reads as it did at the actionability check;
+  // otherwise report the change so the check runs again (nothing was sent).
+  if (expect !== null && sig(target) !== expect) return 'changed';
+  const st = {seen: 0, hits: 0, blocked: 0, changed: 0};
   const inside = (n) => {
     for (; n; n = n.parentNode || n.host || null) {
       if (n === target) return true;
@@ -92,11 +127,24 @@ const GUARD_FN: &str = r#"function(types) {
     }
     return false;
   };
+  // An event from inside a closed shadow root reaches `window` retargeted to
+  // the host of the outermost closed root around the target: that host is
+  // the only first path entry it can have.
+  let closedHost = null;
+  for (let r = target.getRootNode(); r instanceof ShadowRoot; r = r.host.getRootNode()) {
+    if (r.mode === 'closed') closedHost = r.host;
+  }
   const h = (e) => {
     if (!e.isTrusted) return;
     st.seen++;
     const p = e.composedPath();
-    if (p.length && inside(p[0])) { st.hits++; return; }
+    // Same node *and* same context: a recycled row keeps its button node but
+    // changes the text around it, which must not receive an input meant for
+    // the item that was there before.
+    if (p.length && (inside(p[0]) || (closedHost !== null && p[0] === closedHost))) {
+      if (expect === null || sig(target) === expect) { st.hits++; return; }
+      st.changed++;
+    }
     st.blocked++;
     e.stopImmediatePropagation();
     e.preventDefault();
@@ -105,9 +153,10 @@ const GUARD_FN: &str = r#"function(types) {
   st.off = () => { for (const t of types) window.removeEventListener(t, h, {capture: true}); };
   globalThis.__schlubGuard = st;
   return true;
-}"#;
+}"#
+);
 
-const GUARD_READ: &str = "(() => { const g = globalThis.__schlubGuard; if (!g) return null; g.off(); globalThis.__schlubGuard = null; return {seen: g.seen, hits: g.hits, blocked: g.blocked}; })()";
+const GUARD_READ: &str = "(() => { const g = globalThis.__schlubGuard; if (!g) return null; g.off(); globalThis.__schlubGuard = null; return {seen: g.seen, hits: g.hits, blocked: g.blocked, changed: g.changed}; })()";
 
 const POINTER_EVENTS: &[&str] = &["pointerdown", "mousedown", "pointerup", "mouseup", "click", "dblclick", "auxclick", "contextmenu"];
 const PRESS_EVENTS: &[&str] = &["pointerdown", "mousedown"];
@@ -296,7 +345,22 @@ impl Session {
             Some(p) => Some(self.eval(p, deadline).await.map_err(|e| e.phase("resolve"))?),
             None => None,
         };
-        let done = self.dispatch_action(args, mark, deadline).await?;
+        // A target that changed between the actionability check and arming the
+        // guard is checked again; this is safe only because nothing was sent.
+        let done = loop {
+            match self.dispatch_action(args, mark, deadline).await {
+                Err(e) if e.retry && !mark.dispatched() && Instant::now() + SAMPLE < deadline => {
+                    let mut rx = self.state.subscribe();
+                    rx.borrow_and_update();
+                    let _ = tokio::time::timeout(SAMPLE, rx.changed()).await;
+                }
+                Err(mut e) => {
+                    e.retry = false;
+                    return Err(e);
+                }
+                Ok(d) => break d,
+            }
+        };
         let settled = if done.dispatched { self.settle(deadline).await } else { true };
         let mut warnings = done.warnings;
         let mut evidence = done.evidence;
@@ -495,11 +559,29 @@ impl Session {
     async fn ready(&self, sel: &Selector, need: Need, deadline: Instant) -> Res<Ready> {
         let mut pending = Pending::Changing;
         let mut centered = false;
+        // A dialog that keeps covering the target needs a decision (accept,
+        // reject, close), not more waiting: after MODAL_PATIENCE of continuous
+        // cover by the same dialog, report it instead of using up the deadline.
+        // Transient covers (spinners, toasts, animations) are still waited out.
+        let mut modal_since: Option<(Value, Instant)> = None;
         loop {
             self.check_alive().map_err(|e| e.phase("actionability"))?;
             match self.ready_once(sel, need, &mut centered, deadline).await {
                 Ok(Ok(r)) => return Ok(r),
-                Ok(Err(p)) => pending = p,
+                Ok(Err(p)) => {
+                    match &p {
+                        Pending::Occluded(by) if matches!(by["role"].as_str(), Some("dialog" | "alertdialog")) => match &modal_since {
+                            Some((r, t)) if *r == by["ref"] => {
+                                if t.elapsed() >= MODAL_PATIENCE {
+                                    return Err(not_ready(p));
+                                }
+                            }
+                            _ => modal_since = Some((by["ref"].clone(), Instant::now())),
+                        },
+                        _ => modal_since = None,
+                    }
+                    pending = p;
+                }
                 // A probe cut off by the deadline: report what was pending.
                 Err(e) if e.code == ErrorCode::Deadline && Instant::now() >= deadline => return Err(not_ready(pending)),
                 Err(e) => return Err(e),
@@ -553,13 +635,16 @@ impl Session {
                 }
             }
         }
-        let (pt, quad) = match self.stable_point(t.backend, deadline).await? {
+        let (pt, quad, scroll) = match self.stable_point(t.backend, deadline).await? {
             Ok(v) => v,
             Err(p) => return Ok(Err(p)),
         };
         if matches!(need, Need::Pointer | Need::Hover) {
-            match self.hit_test(t.backend, pt, &idx, &loader, deadline).await? {
+            match self.hit_test(t.backend, pt, scroll, &idx, &loader, deadline).await? {
                 None => {}
+                // Nothing at the point (outside every box, e.g. clipped by a
+                // scroll container): not reachable yet, rather than covered.
+                Some(Value::Null) => return Ok(Err(Pending::Invisible)),
                 Some(occluder) => {
                     // Sticky headers and footers often cover an element that was
                     // scrolled just into view: centre it once and look again.
@@ -595,7 +680,9 @@ impl Session {
 
     /// Scroll into view and sample the box twice across an animation frame.
     /// Returns the point to press: the centre of the box's visible part.
-    async fn stable_point(&self, backend: i64, deadline: Instant) -> Res<Result<((f64, f64), [f64; 8]), Pending>> {
+    /// Returns the point to press (viewport coordinates), the box, and the
+    /// page's scroll offset at the time of measuring (for the hit test).
+    async fn stable_point(&self, backend: i64, deadline: Instant) -> Res<Result<((f64, f64), [f64; 8], (f64, f64)), Pending>> {
         let _ = self.page("DOM.scrollIntoViewIfNeeded", json!({"backendNodeId": backend}), deadline).await;
         let Some(first) = self.quads(backend, deadline).await?.into_iter().find(|q| quad_area(q) > 0.0) else {
             return Ok(Err(Pending::Invisible));
@@ -607,7 +694,7 @@ impl Session {
         if !same_quad(&first, &second) {
             return Ok(Err(Pending::Moving));
         }
-        let (vw, vh) = self.viewport(deadline).await?;
+        let (vw, vh, scroll) = self.viewport(deadline).await?;
         let xs = [second[0], second[2], second[4], second[6]];
         let ys = [second[1], second[3], second[5], second[7]];
         let (x0, x1) = (xs.iter().copied().fold(f64::MAX, f64::min).max(0.0), xs.iter().copied().fold(f64::MIN, f64::max).min(vw));
@@ -615,14 +702,20 @@ impl Session {
         if x1 - x0 < 1.0 || y1 - y0 < 1.0 {
             return Ok(Err(Pending::Invisible));
         }
-        Ok(Ok((((x0 + x1) / 2.0, (y0 + y1) / 2.0), second)))
+        Ok(Ok((((x0 + x1) / 2.0, (y0 + y1) / 2.0), second, scroll)))
     }
 
-    /// Visible viewport size in CSS pixels.
-    async fn viewport(&self, deadline: Instant) -> Res<(f64, f64)> {
+    /// Visible viewport size and the layout viewport's scroll offset, in CSS
+    /// pixels.
+    async fn viewport(&self, deadline: Instant) -> Res<(f64, f64, (f64, f64))> {
         let m = self.page("Page.getLayoutMetrics", json!({}), deadline).await?;
         let v = &m["cssVisualViewport"];
-        Ok((v["clientWidth"].as_f64().unwrap_or(1280.0), v["clientHeight"].as_f64().unwrap_or(720.0)))
+        let l = &m["cssLayoutViewport"];
+        Ok((
+            v["clientWidth"].as_f64().unwrap_or(1280.0),
+            v["clientHeight"].as_f64().unwrap_or(720.0),
+            (l["pageX"].as_f64().unwrap_or(0.0), l["pageY"].as_f64().unwrap_or(0.0)),
+        ))
     }
 
     /// Wait for one rendering frame; bounded, because throttled pages may not paint.
@@ -639,23 +732,36 @@ impl Session {
     }
 
     /// Hit test at `pt`. `None` when the target (or its descendant or label)
-    /// receives the pointer; otherwise a description of what covers it.
-    async fn hit_test(&self, backend: i64, pt: (f64, f64), idx: &PageIndex, loader: &str, deadline: Instant) -> Res<Option<Value>> {
+    /// receives the pointer; `Some(Null)` when no element is there; otherwise
+    /// a description of what covers it.
+    async fn hit_test(
+        &self,
+        backend: i64,
+        pt: (f64, f64),
+        scroll: (f64, f64),
+        idx: &PageIndex,
+        loader: &str,
+        deadline: Instant,
+    ) -> Res<Option<Value>> {
+        // `DOM.getNodeForLocation` takes document coordinates (probed on Chrome
+        // 159: viewport coordinates on a scrolled page miss), while quads and
+        // input events use viewport coordinates.
+        let (x, y) = ((pt.0 + scroll.0).round() as i64, (pt.1 + scroll.1).round() as i64);
         let hit = match self
             .page(
                 "DOM.getNodeForLocation",
                 // Elements with `pointer-events: none` do not receive input, so they
                 // do not count as covering the target.
-                json!({"x": pt.0.round() as i64, "y": pt.1.round() as i64, "includeUserAgentShadowDOM": false, "ignorePointerEventsNone": true}),
+                json!({"x": x, "y": y, "includeUserAgentShadowDOM": false, "ignorePointerEventsNone": true}),
                 deadline,
             )
             .await
         {
             Ok(v) => v,
-            Err(CdpError::Protocol { .. }) => return Ok(Some(json!({}))),
+            Err(CdpError::Protocol { .. }) => return Ok(Some(Value::Null)),
             Err(e) => return Err(e.into()),
         };
-        let Some(hit_backend) = hit["backendNodeId"].as_i64() else { return Ok(Some(json!({}))) };
+        let Some(hit_backend) = hit["backendNodeId"].as_i64() else { return Ok(Some(Value::Null)) };
         if hit_backend == backend {
             return Ok(None);
         }
@@ -665,10 +771,10 @@ impl Session {
             .await
         {
             Ok(v) => v,
-            Err(CdpError::Protocol { .. }) => return Ok(Some(json!({}))),
+            Err(CdpError::Protocol { .. }) => return Ok(Some(Value::Null)),
             Err(e) => return Err(e.into()),
         };
-        let Some(hit_obj) = obj["object"]["objectId"].as_str() else { return Ok(Some(json!({}))) };
+        let Some(hit_obj) = obj["object"]["objectId"].as_str() else { return Ok(Some(Value::Null)) };
         if self.call_on(backend, CONTAINS_FN, vec![json!({"objectId": hit_obj})], deadline).await? == Some(Value::Bool(true)) {
             return Ok(None);
         }
@@ -720,8 +826,17 @@ impl Session {
         Fut: std::future::Future<Output = Res<()>>,
     {
         self.revalidate(&r.t, deadline).await?;
-        let armed = self.call_on(r.t.backend, GUARD_FN, vec![json!({"value": types})], deadline).await? == Some(Value::Bool(true));
-        if !armed {
+        let expect = r.info.get("sig").cloned().unwrap_or(Value::Null);
+        let armed = self.call_on(r.t.backend, GUARD_FN, vec![json!({"value": types}), json!({"value": expect})], deadline).await?;
+        if armed == Some(json!("changed")) {
+            // The element now reads differently (e.g. a recycled row now shows
+            // another item). Nothing was sent: check again from the start.
+            let mut e =
+                BrowserError::new(ErrorCode::NotActionable, "The target kept changing before it could be used.").phase("actionability");
+            e.retry = true;
+            return Err(e);
+        }
+        if armed != Some(Value::Bool(true)) {
             return Err(
                 BrowserError::new(ErrorCode::StaleRef, "The target was removed just before the action. Observe again.").phase("dispatch")
             );
@@ -806,7 +921,13 @@ impl Session {
             let (x, y) = (x0 + (x1 - x0) * s.x, y0 + (y1 - y0) * s.y);
             last = (x, y);
             let p = match s.kind {
-                PointerKind::Move => json!({"type": "mouseMoved", "x": x, "y": y, "buttons": buttons}),
+                // A move while a button is held names it, as real input does
+                // (Chromium's drag detection relies on it).
+                PointerKind::Move => {
+                    let held =
+                        [MouseButton::Left, MouseButton::Right, MouseButton::Middle].into_iter().find(|b| buttons & button_bit(*b) != 0);
+                    json!({"type": "mouseMoved", "x": x, "y": y, "button": held.map_or("none", MouseButton::as_str), "buttons": buttons})
+                }
                 PointerKind::Down => {
                     buttons |= button_bit(s.button);
                     json!({"type": "mousePressed", "x": x, "y": y, "button": s.button.as_str(), "buttons": buttons, "clickCount": 1})
@@ -876,7 +997,9 @@ impl Session {
 
     /// Arm the guard for keyboard input on an editable target.
     async fn arm_keys(&self, t: &Target, deadline: Instant) -> Res<()> {
-        if self.call_on(t.backend, GUARD_FN, vec![json!({"value": KEY_EVENTS})], deadline).await? != Some(Value::Bool(true)) {
+        if self.call_on(t.backend, GUARD_FN, vec![json!({"value": KEY_EVENTS}), json!({"value": null})], deadline).await?
+            != Some(Value::Bool(true))
+        {
             return Err(
                 BrowserError::new(ErrorCode::StaleRef, "The target was removed just before the action. Observe again.").phase("dispatch")
             );
@@ -932,13 +1055,7 @@ impl Session {
                 "The field holds a different value than the text sent (the site may have reformatted or rejected it).",
             ));
         }
-        Ok(Done {
-            target: Some(r.t),
-            dispatched: true,
-            self_check: Some(matches),
-            evidence: json!({"kind": "value", "matches": matches}),
-            warnings,
-        })
+        Ok(Done { target: Some(r.t), dispatched: true, self_check: Some(matches), evidence: value_evidence(matches, actual), warnings })
     }
 
     /// Type text at the end of the field, key by key (characters no key produces,
@@ -983,13 +1100,7 @@ impl Session {
                 "The field does not end with exactly the typed text (the site may have reformatted, filtered or completed it).",
             ));
         }
-        Ok(Done {
-            target: Some(r.t),
-            dispatched: true,
-            self_check: Some(matches),
-            evidence: json!({"kind": "value", "matches": matches}),
-            warnings,
-        })
+        Ok(Done { target: Some(r.t), dispatched: true, self_check: Some(matches), evidence: value_evidence(matches, &after), warnings })
     }
 
     /// Press a key or chord, on the target (focused first) or on whatever has focus.
@@ -1270,12 +1381,24 @@ impl Session {
                 // Move in a few steps so drag thresholds and hover effects trigger.
                 for k in 1..=5 {
                     let f = f64::from(k) / 5.0;
-                    s.mouse(json!({"type": "mouseMoved", "x": ax + (bx - ax) * f, "y": ay + (by - ay) * f, "buttons": 1}), deadline)
-                        .await?;
+                    // `button` must name the held button: Chromium starts an HTML
+                    // drag only from moves that carry it (probed on Chrome 159).
+                    s.mouse(
+                        json!({"type": "mouseMoved", "x": ax + (bx - ax) * f, "y": ay + (by - ay) * f, "button": "left", "buttons": 1}),
+                        deadline,
+                    )
+                    .await?;
                 }
                 Ok(())
             })
             .await;
+        // `Input.dragIntercepted` arrives as an event, possibly after the last
+        // move returned. A page that starts no HTML drag never sends it, so the
+        // wait is short and bounded; then it is a plain pointer drag.
+        if result.is_ok() {
+            let d = (Instant::now() + DRAG_START_WAIT).min(deadline);
+            let _ = super::session::wait_state(&self.state, d, |s| s.drag.is_some()).await;
+        }
         let intercepted = self.state.with(|s| s.drag.clone());
         let mode = if let (Ok(()), Some(data)) = (&result, &intercepted) {
             for kind in ["dragEnter", "dragOver", "drop"] {
@@ -1334,6 +1457,26 @@ fn same_set(a: &Value, b: &Value) -> bool {
 
 fn dispatch_err(e: BrowserError) -> BrowserError {
     e.phase("dispatch")
+}
+
+/// Longest field value reported back when it differs from what was sent.
+const MAX_REPORTED_VALUE: usize = 256;
+
+/// Evidence of a text entry. When the field ended up different from what was
+/// sent (a formatting or filtering field), the value it now holds is included,
+/// cut to [`MAX_REPORTED_VALUE`] bytes: the agent needs it to decide whether
+/// the result is acceptable. Only fields the agent itself just typed into are
+/// read this way, and password fields are refused before input.
+fn value_evidence(matches: bool, actual: &str) -> Value {
+    if matches {
+        return json!({"kind": "value", "matches": true});
+    }
+    let shown = truncate(actual, MAX_REPORTED_VALUE);
+    let mut ev = json!({"kind": "value", "matches": false, "value": shown, "source": "untrusted_page"});
+    if actual.len() > MAX_REPORTED_VALUE {
+        ev["truncated"] = json!(true);
+    }
+    ev
 }
 
 fn not_ready(p: Pending) -> BrowserError {

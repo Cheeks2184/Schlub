@@ -66,6 +66,8 @@ pub struct PageState {
     /// A main-frame navigation was requested and has not reached its document's
     /// DOMContentLoaded (or been abandoned) yet.
     pub nav_pending: bool,
+    /// Same-document URL changes (pushState, hash, history between them).
+    pub same_doc_navs: u64,
     /// Data of an HTML drag the browser intercepted (`Input.dragIntercepted`),
     /// waiting to be dropped by a `drag` action.
     pub drag: Option<Value>,
@@ -546,7 +548,9 @@ fn handle_event(ev: &Event, conn: &Connection, policy: &OriginPolicy, sid: &str,
         "Page.frameRequestedNavigation" | "Page.frameStartedNavigating" => {
             let frame = ev.params["frameId"].as_str().unwrap_or_default();
             // Same-document navigations do not load a new document.
-            let same_doc = ev.params["navigationType"].as_str().is_some_and(|t| t.starts_with("sameDocument"));
+            // `sameDocument` and `historySameDocument` (a back/forward between
+            // pushState entries) load nothing.
+            let same_doc = ev.params["navigationType"].as_str().is_some_and(|t| t == "sameDocument" || t == "historySameDocument");
             state.update(|s| {
                 if (s.main_frame.is_empty() || frame == s.main_frame) && !same_doc {
                     s.nav_pending = true;
@@ -604,6 +608,7 @@ fn handle_event(ev: &Event, conn: &Connection, policy: &OriginPolicy, sid: &str,
                 s.events.push("navigation", json!({"url": redact_url(&url), "document": doc, "sameDocument": true}));
                 s.url = url;
                 s.nav_pending = false;
+                s.same_doc_navs += 1;
             });
         }
         "Runtime.bindingCalled" => {
@@ -667,5 +672,49 @@ pub async fn wait_state(state: &StateHandle, deadline: Instant, cond: impl Fn(&P
             Ok(Err(_)) => return Err(BrowserError::session_lost()),
             Err(_) => return Err(BrowserError::deadline("The page did not reach the requested state in time.")),
         }
+    }
+}
+
+#[cfg(test)]
+mod ring_tests {
+    use super::*;
+
+    #[test]
+    fn reads_in_order_and_reports_a_gap_after_wrapping() {
+        let mut r = EventRing::default();
+        r.push("navigation", json!({"url": "a"}));
+        r.push("focus", json!({}));
+        let (ev, gap) = r.read(0, &[], 10);
+        assert_eq!(ev.iter().map(|e| e.seq).collect::<Vec<_>>(), [1, 2]);
+        assert!(!gap);
+        // Filtering keeps order and sequence numbers.
+        let (ev, _) = r.read(0, &["focus".to_string()], 10);
+        assert_eq!(ev.iter().map(|e| (e.seq, e.kind)).collect::<Vec<_>>(), [(2, "focus")]);
+        // Wrap the ring: the first events are dropped, and a reader that had not
+        // seen them is told so instead of silently missing them.
+        for _ in 0..limits::EVENT_RING {
+            r.push("focus", json!({}));
+        }
+        let (ev, gap) = r.read(0, &[], 5);
+        assert!(gap, "reader behind the ring must see a gap");
+        assert_eq!(ev.first().map(|e| e.seq), Some(3), "oldest retained event comes first");
+        let (_, gap) = r.read(2, &[], 5);
+        assert!(!gap, "a reader exactly at the oldest retained event lost nothing");
+        let (_, gap) = r.read(r.last_seq(), &[], 5);
+        assert!(!gap);
+    }
+
+    #[test]
+    fn activity_is_merged_and_flushed_before_other_events() {
+        let mut r = EventRing::default();
+        r.activity(3);
+        r.activity(4);
+        // Another event first records the merged activity, so order holds.
+        r.push("focus", json!({}));
+        let (ev, _) = r.read(0, &[], 10);
+        let kinds: Vec<&str> = ev.iter().map(|e| e.kind).collect();
+        assert_eq!(kinds.last(), Some(&"focus"));
+        let total: u64 = ev.iter().filter(|e| e.kind == "changed").map(|e| e.detail["count"].as_u64().unwrap()).sum();
+        assert_eq!(total, 7, "every reported change is counted once");
     }
 }

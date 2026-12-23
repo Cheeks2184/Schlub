@@ -35,6 +35,11 @@ pub const MAX_INDEX_NODES: usize = 50_000;
 /// user types, which must not change identities).
 const VALUE_ROLES: &[&str] = &["textbox", "searchbox", "combobox", "spinbutton", "slider"];
 
+/// Table structure roles used by column lookups.
+const TABLE_ROLES: &[&str] = &["table", "grid", "treegrid"];
+const ROW_ROLES: &[&str] = &["row"];
+const CELL_ROLES: &[&str] = &["cell", "gridcell", "columnheader", "rowheader"];
+
 /// One accessibility node.
 #[derive(Debug, Clone)]
 pub struct AxNode {
@@ -188,6 +193,45 @@ impl PageIndex {
     /// Is `i` inside the subtree of `ancestor` (or equal to it)?
     pub fn within(&self, i: usize, ancestor: usize) -> bool {
         i >= ancestor && i < self.nodes[ancestor].end
+    }
+
+    /// The cell of row `row` under the column whose header is named `column`
+    /// (exactly), for table extraction. Columns are matched by position: the
+    /// header row is the first row of the same table that has a `columnheader`,
+    /// and a row's cells are its outermost cell-like descendants in order.
+    /// Spanning cells (`colspan`) are not modelled; a row whose cell count
+    /// differs from the header's answers `None` rather than guess.
+    pub fn cell_in_column(&self, row: usize, column: &str) -> Option<usize> {
+        let mut table = self.nodes[row].parent;
+        while let Some(t) = table {
+            if TABLE_ROLES.contains(&self.nodes[t].role.as_str()) {
+                break;
+            }
+            table = self.nodes[t].parent;
+        }
+        let table = table?;
+        let header = (table + 1..self.nodes[table].end).find(|&i| {
+            ROW_ROLES.contains(&self.nodes[i].role.as_str()) && self.cells(i).iter().any(|&c| self.nodes[c].role == "columnheader")
+        })?;
+        let heads = self.cells(header);
+        let pos = heads.iter().position(|&c| self.nodes[c].name == column)?;
+        let cells = self.cells(row);
+        (cells.len() == heads.len()).then(|| cells[pos])
+    }
+
+    /// Outermost cell-like descendants of a row, in document order.
+    fn cells(&self, row: usize) -> Vec<usize> {
+        let mut out = Vec::new();
+        let mut i = row + 1;
+        while i < self.nodes[row].end {
+            if CELL_ROLES.contains(&self.nodes[i].role.as_str()) {
+                out.push(i);
+                i = self.nodes[i].end;
+            } else {
+                i += 1;
+            }
+        }
+        out
     }
 
     /// Is `i` inside a value-bearing control (whose text is never shown)?
@@ -349,6 +393,32 @@ pub mod tests {
             with_parent(ax("8", "button", "Delete", &["8t"], Some(8)), "6"),
             with_parent(ax("8t", "StaticText", "Delete", &[], Some(80)), "8"),
         ]
+    }
+
+    #[test]
+    fn column_lookup_matches_header_positions() {
+        // table > [header row: Order | Qty], [row: #1 | 3 (inside a wrapper)], [short row: #2]
+        let raw = vec![
+            ax("1", "RootWebArea", "", &["t"], Some(1)),
+            with_parent(ax("t", "table", "Orders", &["h", "r1", "r2"], Some(2)), "1"),
+            with_parent(ax("h", "row", "", &["h1", "h2"], Some(3)), "t"),
+            with_parent(ax("h1", "columnheader", "Order", &[], Some(4)), "h"),
+            with_parent(ax("h2", "columnheader", "Qty", &[], Some(5)), "h"),
+            with_parent(ax("r1", "row", "", &["c1", "w"], Some(6)), "t"),
+            with_parent(ax("c1", "cell", "#1", &[], Some(7)), "r1"),
+            with_parent(ax("w", "generic", "", &["c2"], Some(8)), "r1"),
+            with_parent(ax("c2", "cell", "3", &["c2b"], Some(9)), "w"),
+            with_parent(ax("c2b", "cell", "nested", &[], Some(10)), "c2"),
+            with_parent(ax("r2", "row", "", &["c3"], Some(11)), "t"),
+            with_parent(ax("c3", "cell", "#2", &[], Some(12)), "r2"),
+        ];
+        let idx = PageIndex::from_ax(&raw).unwrap();
+        let r1 = idx.by_backend(6).unwrap();
+        let r2 = idx.by_backend(11).unwrap();
+        assert_eq!(idx.cell_in_column(r1, "Qty"), idx.by_backend(9), "outermost cell, through wrappers");
+        assert_eq!(idx.cell_in_column(r1, "Order"), idx.by_backend(7));
+        assert_eq!(idx.cell_in_column(r1, "Price"), None, "unknown header");
+        assert_eq!(idx.cell_in_column(r2, "Order"), None, "a row that does not line up is not guessed");
     }
 
     #[test]

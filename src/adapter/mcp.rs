@@ -404,7 +404,7 @@ mod tests {
         }
         // Keep discovery cheap: the list is sent to the model on every turn. S2's
         // eight tools were 8.7 KB (budget 12 KiB); S3 adds extract and events and
-        // fourteen action kinds in compact form, measured at 14.5 KB (D12), still
+        // fourteen action kinds in compact form, measured at 14.5 KB (D10, S3 update), still
         // a third smaller than Playwright MCP's default list. Budget: 16 KiB.
         let bytes = serde_json::to_vec(&t).unwrap().len();
         assert!(bytes < 16 * 1024, "tools/list is {bytes} bytes");

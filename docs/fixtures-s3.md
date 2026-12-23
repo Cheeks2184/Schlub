@@ -1,0 +1,130 @@
+# S3 dynamic fixture pack (version 1)
+
+Test-only pages for the [S3 gate](roadmap.md#s3--reliable-action-and-observation-loop). They live in the `schlub-fixture` crate (`fixture/src/s3.rs`) and are served by the same loopback fixture as S1 and S2, on the **allowed** origin. Nothing here ships.
+
+Every page is deterministic for a given `seed` (a decimal `u32` query parameter, default 1). Pages use one seeded generator (mulberry32) for content order, delays and mutations, so a failing seed replays exactly. Pages never load anything from another origin, never use `Math.random()` or wall-clock time for decisions, and log nothing.
+
+## Ledger
+
+The grader trusts the **server-side S3 ledger**, never the page. Page scripts report user-caused effects with
+
+```
+POST /s3/ledger   {"page": "<page>", "action": "<action>", "item": "<item>", "seed": <seed>}
+```
+
+which the server appends to `FixtureState::s3` as `S3Entry { page, action, item, seed }` in arrival order, and answers `204`. Pages send it with `fetch(..., {keepalive: true})` from the event handler that performs the effect, before any re-render, and set `document.body.dataset.pending` to the number of unanswered ledger requests (so a test can wait for zero). Programmatic page mutations (timers) never write to the ledger.
+
+Each page also exposes its seed as `<meta name="seed" content="N">`.
+
+## Pages
+
+URLs are `/s3/<page>?seed=N` plus the listed parameters. Names below are accessible names (exact). "Records" is the ledger entry a user action produces.
+
+### `list`: recycled virtual list
+
+Parameters: `count` (default 500), `mutate` (`0` default, or `1`).
+
+- `<h1>Results</h1>`, then a scroll container `role="list" aria-label="Results"`, 400 px high, `overflow-y: auto`.
+- Items have ids `0..count`; item `k` reads `Item 0007` (four digits).
+- Only a pool of 14 row elements exists. Each row is `role="listitem"` and contains `<span>Item NNNN</span>`, a `<button type="button">Delete</button>` and an `<a href="#item-NNNN">Open</a>`. Rows are absolutely positioned at `index × 40 px` inside a spacer of `count × 40 px`.
+- On scroll, the pool is **recycled**: the same row nodes are reused for other items, by updating text, `data-id` and the link. Buttons are never recreated; their click handler reads the row's current `data-id` when clicked.
+- `Delete` records `{action: "delete", item: "NNNN"}`, removes the item from the data and re-renders.
+- With `mutate=1`, a seeded timer fires every 20–120 ms. Each tick does one of these, chosen by the generator: insert a new item (ids from 5000 up) at a random position; remove a random item; swap two adjacent items; scroll the container by ±1–3 rows. Every tick re-renders through the same recycling code.
+- `window.__s3.visible()` returns the ids currently rendered, in order (for diagnosis only).
+
+### `dupes`: duplicate names
+
+- Six `<article>` cards, each named by its heading (`aria-labelledby`): Alpha, Beta, Gamma, Delta, Epsilon, Zeta, in a seeded order.
+- Each card has a paragraph, `<button>Edit</button>` and `<button>Delete</button>`.
+- Records `{action: "edit"|"delete", item: "<card name>"}`.
+
+### `overlay`: late overlay
+
+Parameter: `banner` (`late` default, `now`, `none`).
+
+- `<h1>Shop</h1>`, product heading `Blue Mug`, `<button>Buy</button>`.
+- A cookie dialog (`role="dialog" aria-modal="true" aria-label="Cookie consent"`, fixed, covering the whole viewport) appears after a seeded 50–600 ms (`late`), at load (`now`) or never (`none`). It has `Accept all` and `Reject`; both remove it. `Accept all` records `{action: "consent", item: "accept"}`.
+- `Buy` records `{action: "buy", item: "blue-mug"}` and then shows `<p role="status">Purchased</p>`.
+
+### `scroll`: nested scrolling under a sticky header
+
+- A sticky `<header>` (80 px, `z-index` above content) with `<h1>Inbox</h1>` and `<button>Compose</button>`. A sticky 60 px `<footer>` with `<button>Help</button>`.
+- The page is about 3000 px tall. Around y = 1500 there is `role="region" aria-label="Folders"` (300 px high, scrollable, about 900 px of content). Inside it, after 500 px of filler, `role="region" aria-label="Messages"` (150 px high, scrollable) holds ten rows `Message 1` … `Message 10`, each with `<button>Archive message N</button>`.
+- `Archive message N` records `{action: "archive", item: "N"}`. `Compose` and `Help` record `{action: "compose"}` and `{action: "help"}` (a click that lands on the header or footer instead of the target is caught by the ledger).
+
+### `shift`: delayed fonts and layout shift
+
+- `<h1>Checkout</h1>`, a summary paragraph and `<button>Confirm order</button>`.
+- After a seeded 100–400 ms, a "web font" class enlarges the summary text, moving `Confirm order` down by about 60 px, and a `<button>Cancel order</button>` is inserted exactly where `Confirm order` was. After a second seeded delay (500–900 ms), the layout shifts once more by about 30 px.
+- Records `{action: "confirm"}` and `{action: "cancel"}`.
+
+### `controlled`: controlled fields
+
+- `Phone` (`<label>` + input): on every `input` event the script keeps only digits (at most 10) in its state and writes the value back formatted as `(555) 123-4567` (partial input formats partially), caret at the end.
+- `Quantity`: digits only; any other input is reverted to the previous value.
+- `Name`: plain.
+- `<button>Save</button>` records `{action: "save", item: JSON.stringify({phone, qty, name})}` from the script's state (digits only for phone), then shows `<p role="status">Saved</p>`.
+
+### `unicode`: IME and Unicode text
+
+- `Message` (`<label>` + `<textarea>`), `City` (`<label>` + input), and a `contenteditable` `<div role="textbox" aria-label="Note">`.
+- `City` ignores `input` events while an IME composition is active and normalizes nothing.
+- `<button>Send</button>` records `{action: "send", item: JSON.stringify({message, city, note})}` (`note` from `innerText`, trailing newline removed).
+
+### `poll`: long polling and constant activity
+
+- `<p role="status">Version 0</p>`, updated by long polling `GET /s3/poll?seed=N&v=K` (the server holds each answer for a seeded 200–500 ms and returns `{"version": K+1}`) until version 5.
+- A clock paragraph updates its text every 250 ms forever (constant DOM activity unrelated to the task).
+- `<button>Load more</button>` records `{action: "more", item: "<rows after>"}`, then after 300 ms appends five `role="listitem"` rows (`Row 1` …) to `role="list" aria-label="Rows"`.
+
+`GET /s3/poll` with `v >= 5` answers immediately with `{"version": 5}`.
+
+### `spa`: same-document routing
+
+- `<nav aria-label="Main">` with links `Home` (`/s3/spa`), `Orders` (`/s3/spa/orders`) and `Settings` (`/s3/spa/settings`). Clicks call `history.pushState` and render; `popstate` renders; no document load happens.
+- Each route renders `<h1>` with its name. `Orders` lists three orders, each `<li>` with `Order 1` … and `<button>Cancel order N</button>`, which records `{action: "cancel", item: "N"}`.
+- The server serves the same page for `/s3/spa`, `/s3/spa/orders` and `/s3/spa/settings`, so reload works on any route.
+
+### `shadow`: shadow DOM
+
+- `<profile-card>` with an **open** shadow root: `<label for="n">Display name</label><input id="n">` and `<button>Save profile</button>`, which records `{action: "save-profile", item: <input value>}`.
+- `<secret-box>` with a **closed** shadow root containing `<button>Reveal</button>`, which records `{action: "reveal"}`.
+
+### `drag`: drag and drop, pointer gestures
+
+- Three `role="region"` columns, `Todo`, `Doing`, `Done`, each with a heading. Cards `Card A` … `Card D` (`draggable="true"`, `role="listitem"`) start in `Todo`.
+- HTML drag and drop: `dragstart` stores the card id; `drop` on a column moves the card and records `{action: "move", item: "<card letter>:<column>"}`.
+- `role="slider" aria-label="Volume"` (300 px track, `aria-valuemin=0 aria-valuemax=100 aria-valuenow=20`) is driven by `pointerdown`/`pointermove`/`pointerup`: the value follows the pointer's x position, and `pointerup` records `{action: "volume", item: "<value>"}`.
+
+### `keys`: keyboard
+
+- `role="listbox" aria-label="Fruit"` (`tabindex=0`) with options Apple, Banana, Cherry, Date. `ArrowDown`/`ArrowUp` move `aria-activedescendant`; `Enter` selects the active option (`aria-selected`) and records `{action: "choose", item: "<fruit>"}`.
+- `Search` (`<label>` + input). `Escape` in it clears it and records `{action: "clear-search"}`.
+- `<button aria-haspopup="menu">Actions</button>` opens `role="menu"` with `role="menuitem"` `Rename` and `Duplicate` (each records `{action: "menu", item: "<name>"}`); `Escape` closes the menu.
+
+### `forms`: form controls
+
+- Native checkbox `Subscribe`; `role="switch"` button `Dark mode` (`aria-checked`); a native radio group `Shipping` (`Standard`, `Express`, `Overnight`); native `<select>` `Country` (options Portugal/`pt`, Spain/`es`, France/`fr`, Germany/`de`); native multiple select `Toppings` (Cheese, Ham, Olives, Peppers); `role="listbox" aria-label="Size"` with options `S`, `M`, `L` (single selection on click, `aria-selected`).
+- A disabled checkbox `Locked`. A checkbox `Remember me` whose input is visually hidden (opacity 0, covered by a styled `<span>` inside its `<label>`).
+- `<button>Submit</button>` records `{action: "submit", item: JSON.stringify({subscribe, dark, shipping, country, toppings, size, remember})}`.
+
+### `cart`: conditional workflow
+
+- Seeded: a cookie dialog (as in `overlay`, shown at load) is present for odd seeds; the product is out of stock when `seed % 5 == 0`.
+- `<h1>Product</h1>`, native select `Size` (S, M, L; no initial choice), `<button>Add to cart</button>`, disabled until a size is chosen, and permanently disabled when out of stock (with `<p role="status">Out of stock</p>`).
+- `Add to cart` records `{action: "add", item: "<size>"}` and shows `<p role="status">Added to cart</p>`.
+- `GET /s3/cart.json?seed=N` returns `{"banner": bool, "inStock": bool}`.
+
+### `table`: extraction
+
+- `<table aria-label="Orders">` with a header row and 30 seeded rows: `Order` (`#1001` …), `Customer` (some names non-ASCII), `Qty` (an integer, or `n/a` in some rows), `Link` (`<a href="/s3/orders/1001?ref=t">View</a>`), `Paid` (checkbox labelled `Paid #1001`, seeded state).
+- `GET /s3/table.json?seed=N` returns the ground truth: `[{"order": "#1001", "customer": "...", "qty": 3 | null, "href": "<absolute URL>", "paid": bool}, ...]`.
+
+### `stale`: replaced and renamed elements
+
+- Items `Item A`, `Item B`, `Item C`, each `<li>` with `<button>Like</button>` (records `{action: "like", item: "A"}` …).
+- `<button>Re-render</button>` replaces every item node with a fresh identical one. `<button>Rename B</button>` renames `Item B` to `Item B2` (same nodes).
+
+### `nav`: documents and history
+
+- `/s3/nav?n=1` … `n=3`: `<h1>Page N</h1>` and a link `Next` to `n+1` (on page 3, no link).

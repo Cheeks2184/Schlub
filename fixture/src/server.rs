@@ -21,6 +21,8 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{mpsc, watch};
 
+use crate::s3::{self, S3Entry};
+
 /// Header and body limits for fixture requests. Anything larger is rejected.
 const MAX_HEAD: usize = 16 * 1024;
 const MAX_BODY: usize = 16 * 1024;
@@ -45,6 +47,8 @@ pub struct FixtureState {
     pub denied_paths: Vec<String>,
     /// Request paths seen by the allowed origin.
     pub allowed_paths: Vec<String>,
+    /// User-caused effects reported by the S3 dynamic pages (`POST /s3/ledger`), in arrival order.
+    pub s3: Vec<S3Entry>,
 }
 
 /// Notification sent when a submission arrives for the `crash` variant, so the test
@@ -74,7 +78,12 @@ impl Fixture {
         let state = Arc::new(Mutex::new(FixtureState::default()));
         let (shutdown, shutdown_rx) = watch::channel(false);
         let (commit_tx, commit_rx) = mpsc::channel(16);
-        let ctx = Arc::new(Ctx { state: state.clone(), denied_origin: format!("http://127.0.0.1:{denied_port}"), commit_tx });
+        let ctx = Arc::new(Ctx {
+            state: state.clone(),
+            denied_origin: format!("http://127.0.0.1:{denied_port}"),
+            allowed_origin: format!("http://127.0.0.1:{allowed_port}"),
+            commit_tx,
+        });
         tokio::spawn(accept_loop(allowed, ctx.clone(), shutdown_rx.clone(), Side::Allowed));
         tokio::spawn(accept_loop(denied, ctx, shutdown_rx, Side::Denied));
         Ok(Fixture { allowed_port, denied_port, state, shutdown, commits: Mutex::new(Some(commit_rx)) })
@@ -192,11 +201,13 @@ enum Side {
     Denied,
 }
 
+/// Shared handler context. `pub(crate)` so the S3 pages in `s3.rs` can reuse the ledger and helpers.
 #[derive(Debug)]
-struct Ctx {
-    state: Arc<Mutex<FixtureState>>,
-    denied_origin: String,
-    commit_tx: mpsc::Sender<WriteCommitted>,
+pub(crate) struct Ctx {
+    pub(crate) state: Arc<Mutex<FixtureState>>,
+    pub(crate) denied_origin: String,
+    pub(crate) allowed_origin: String,
+    pub(crate) commit_tx: mpsc::Sender<WriteCommitted>,
 }
 
 async fn accept_loop(listener: TcpListener, ctx: Arc<Ctx>, mut shutdown: watch::Receiver<bool>, side: Side) {
@@ -224,11 +235,11 @@ async fn accept_loop(listener: TcpListener, ctx: Arc<Ctx>, mut shutdown: watch::
     }
 }
 
-struct Request {
-    method: String,
-    path: String,
-    query: String,
-    body: Vec<u8>,
+pub(crate) struct Request {
+    pub(crate) method: String,
+    pub(crate) path: String,
+    pub(crate) query: String,
+    pub(crate) body: Vec<u8>,
 }
 
 async fn read_request(stream: &mut TcpStream) -> std::io::Result<Option<Request>> {
@@ -279,11 +290,17 @@ async fn read_request(stream: &mut TcpStream) -> std::io::Result<Option<Request>
     Ok(Some(Request { method, path, query, body }))
 }
 
-fn query_param<'a>(query: &'a str, key: &str) -> Option<&'a str> {
+pub(crate) fn query_param<'a>(query: &'a str, key: &str) -> Option<&'a str> {
     query.split('&').filter_map(|kv| kv.split_once('=')).find(|(k, _)| *k == key).map(|(_, v)| v)
 }
 
-async fn respond(stream: &mut TcpStream, status: &str, content_type: &str, extra_headers: &str, body: &[u8]) -> std::io::Result<()> {
+pub(crate) async fn respond(
+    stream: &mut TcpStream,
+    status: &str,
+    content_type: &str,
+    extra_headers: &str,
+    body: &[u8],
+) -> std::io::Result<()> {
     let head = format!(
         "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n{extra_headers}\r\n",
         body.len()
@@ -302,6 +319,9 @@ async fn handle(mut stream: TcpStream, ctx: Arc<Ctx>, mut shutdown: watch::Recei
         return respond(&mut stream, "200 OK", "text/plain", "", b"denied-origin").await;
     }
     ctx.state.lock().expect("fixture state poisoned").allowed_paths.push(req.path.clone());
+    if req.path.starts_with("/s3/") {
+        return s3::serve(&mut stream, &req, &ctx, &mut shutdown).await;
+    }
 
     match (req.method.as_str(), req.path.as_str()) {
         ("GET", "/form") => {
