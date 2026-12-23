@@ -97,7 +97,7 @@ S2 must make the S1 contract usable from the CLI, a persistent subprocess, MCP a
   Framing and negotiation tests cover malformed lines, duplicate keys, oversized frames, notifications, batches, version errors and stdout/stderr cleanliness.
 - **Independent clients.** In [`reference/mcp-clients/`](../../reference/mcp-clients/), two official SDKs complete discovery, the task and cancellation: Python `mcp` 2.4.0 over the modern era and Node `@modelcontextprotocol/sdk` 1.32.3 over 2025-11-25.
 - **Real hosts.** Claude Code 2.1.353 and Codex 0.179.0 completed the task from a natural-language prompt ([S2 evidence](../../evidence/s2/README.md#host-smoke)). Codex first sent a batch with an `id` inside one step's args. The batch was refused during validation, with effect `none` and the failing step named. The agent recovered with single tools, and the fixture recorded exactly one write.
-- **Size.** The stripped controller grew from 1,404,880 B (S1) to 1,929,168 B. By unstripped symbol size, the largest increases are:
+- **Size.** The stripped controller grew from 1,404,880 B (S1) to 1,929,168 B at the contract milestone, and 1,955,224 B at the final S2 commit (compatibility lab fixes, container-aware doctor). By unstripped symbol size, the largest increases at the milestone were:
 
   | Component | Increase |
   | --- | --- |

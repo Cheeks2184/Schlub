@@ -1,0 +1,179 @@
+{
+  "format": 1,
+  "label": "cft-125",
+  "source": "cft",
+  "engine_path": "/opt/schlub-lab/cft-125/chrome-linux64/chrome",
+  "date": "2026-12-22",
+  "version": "125.0.6422.141",
+  "major": 125,
+  "install": {
+    "label": "cft-125",
+    "source": "cft",
+    "status": "installed",
+    "version": "125.0.6422.141",
+    "archive_url": "https://storage.googleapis.com/chrome-for-testing-public/125.0.6422.141/linux64/chrome-linux64.zip",
+    "archive_sha256": "757868feb1aeae73a1bfcb1c40c3d0ee0eb03051a3300171fd47e355c15214ec",
+    "archive_file": "chrome-125.0.6422.141-linux64.zip",
+    "install_dir": "/opt/schlub-lab/cft-125",
+    "binary": "/opt/schlub-lab/cft-125/chrome-linux64/chrome",
+    "sandbox_helper": "/opt/schlub-lab/cft-125/chrome-linux64/chrome-sandbox",
+    "sandbox_owner_mode": "root:root 4755",
+    "binary_version_output": "Google Chrome for Testing 125.0.6422.141 ",
+    "install_bytes": 376064238
+  },
+  "doctor": {
+    "exit": 4,
+    "status": "fail",
+    "compatibility": {
+      "status": "too_old",
+      "reason": "Chrome or Chromium 125.0.6422.141 is older than the oldest supported version (132).",
+      "remedy": {
+        "action": "select_browser",
+        "message": "Update the browser to Chrome or Chromium 132 or newer (current stable recommended). Compatible browsers found on this system: chrome."
+      },
+      "policy": null
+    },
+    "manifest": {
+      "minimumMajor": 132,
+      "newestKnownMajor": 159,
+      "revision": 1,
+      "testedBuilds": [
+        "159.0.8154.112"
+      ],
+      "updated": "2026-12-22"
+    },
+    "capability_checks": null,
+    "failed_capability_checks": [],
+    "checks": [
+      {
+        "level": "ok",
+        "message": "linux x86_64",
+        "name": "platform"
+      },
+      {
+        "level": "info",
+        "message": "AppArmor restricts unprivileged user namespaces. Packaged Google Chrome is allowed by its AppArmor profile; downloaded builds such as Chrome for Testing need a setuid sandbox helper or a matching profile.",
+        "name": "user_namespaces"
+      },
+      {
+        "level": "ok",
+        "message": "Private data roots can be created in /tmp.",
+        "name": "temp_dir"
+      },
+      {
+        "level": "ok",
+        "message": "Shared font cache at ~/.cache/schlub/fontconfig.",
+        "name": "font_cache"
+      },
+      {
+        "level": "ok",
+        "message": "Selected custom (custom) at /opt/schlub-lab/cft-125/chrome-linux64/chrome.",
+        "name": "browser"
+      },
+      {
+        "level": "fail",
+        "message": "Chrome or Chromium 125.0.6422.141 is older than the oldest supported version (132). [too_old]",
+        "name": "compatibility",
+        "remedy": "Update the browser to Chrome or Chromium 132 or newer (current stable recommended). Compatible browsers found on this system: chrome."
+      }
+    ],
+    "evidence": "raw/cft-125/doctor.json"
+  },
+  "runs": [
+    {
+      "n": 1,
+      "exit": 4,
+      "evidence": "raw/cft-125/run-1.json",
+      "fixture_writes": [],
+      "fixture_denied_arrivals": 0,
+      "parsed": true,
+      "ok": false,
+      "effect": "none",
+      "error_code": "engine_incompatible",
+      "error_message": "Chrome or Chromium 125.0.6422.141 is older than the oldest supported version (132). Update the browser to Chrome or Chromium 132 or newer (current stable recommended). Compatible browsers found on this system: chrome.",
+      "warning_codes": [],
+      "elapsed_ms": 170,
+      "timings": {
+        "launchMs": 170,
+        "stepsMs": 0,
+        "closeMs": 0
+      },
+      "text_saved": false,
+      "task_pass": false
+    },
+    {
+      "n": 2,
+      "exit": 4,
+      "evidence": "raw/cft-125/run-2.json",
+      "fixture_writes": [],
+      "fixture_denied_arrivals": 0,
+      "parsed": true,
+      "ok": false,
+      "effect": "none",
+      "error_code": "engine_incompatible",
+      "error_message": "Chrome or Chromium 125.0.6422.141 is older than the oldest supported version (132). Update the browser to Chrome or Chromium 132 or newer (current stable recommended). Compatible browsers found on this system: chrome.",
+      "warning_codes": [],
+      "elapsed_ms": 199,
+      "timings": {
+        "launchMs": 199,
+        "stepsMs": 0,
+        "closeMs": 0
+      },
+      "text_saved": false,
+      "task_pass": false
+    },
+    {
+      "n": 3,
+      "exit": 4,
+      "evidence": "raw/cft-125/run-3.json",
+      "fixture_writes": [],
+      "fixture_denied_arrivals": 0,
+      "parsed": true,
+      "ok": false,
+      "effect": "none",
+      "error_code": "engine_incompatible",
+      "error_message": "Chrome or Chromium 125.0.6422.141 is older than the oldest supported version (132). Update the browser to Chrome or Chromium 132 or newer (current stable recommended). Compatible browsers found on this system: chrome.",
+      "warning_codes": [],
+      "elapsed_ms": 134,
+      "timings": {
+        "launchMs": 134,
+        "stepsMs": 0,
+        "closeMs": 0
+      },
+      "text_saved": false,
+      "task_pass": false
+    }
+  ],
+  "summary": {
+    "task_runs": 3,
+    "task_pass": 0,
+    "outcome": "none_pass",
+    "median_elapsed_ms": 170,
+    "elapsed_ms": [
+      170,
+      199,
+      134
+    ],
+    "error_codes": [
+      "engine_incompatible"
+    ],
+    "warning_codes": []
+  },
+  "sandbox_observation": {
+    "sampled": false,
+    "note": "no browser process was seen before doctor ended"
+  },
+  "expectation": {
+    "doctor_exit": 4,
+    "compat_status": [
+      "too_old"
+    ],
+    "remedy": null,
+    "runs": "refused",
+    "warning": null,
+    "refusal_code": "engine_incompatible",
+    "cls": "too_old"
+  },
+  "deviations": [],
+  "expectation_met": true
+}

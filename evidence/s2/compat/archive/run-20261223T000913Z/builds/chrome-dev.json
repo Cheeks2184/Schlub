@@ -1,0 +1,244 @@
+{
+  "format": 1,
+  "label": "chrome-dev",
+  "source": "deb",
+  "engine_path": "/opt/schlub-lab/chrome-dev/opt/google/chrome-unstable/chrome",
+  "date": "2026-12-22",
+  "version": "162.0.8222.0",
+  "major": 162,
+  "install": {
+    "label": "chrome-dev",
+    "source": "deb",
+    "status": "installed",
+    "version": "162.0.8222.0",
+    "archive_url": "https://dl.google.com/linux/chrome/deb/pool/main/g/google-chrome-unstable/google-chrome-unstable_162.0.8222.0-1_amd64.deb",
+    "archive_sha256": "d793eb2bd5d5fa3719b3a7499c39d267546e4dc743ada8896a91db33d27d37d8",
+    "archive_file": "google-chrome-unstable_162.0.8222.0-1_amd64.deb",
+    "install_dir": "/opt/schlub-lab/chrome-dev",
+    "binary": "/opt/schlub-lab/chrome-dev/opt/google/chrome-unstable/chrome",
+    "sandbox_helper": "/opt/schlub-lab/chrome-dev/opt/google/chrome-unstable/chrome-sandbox",
+    "sandbox_owner_mode": "root:root 4755",
+    "binary_version_output": "Google Chrome 162.0.8222.0 dev",
+    "install_bytes": 482275658
+  },
+  "doctor": {
+    "exit": 4,
+    "status": "fail",
+    "compatibility": {
+      "status": "unverified",
+      "reason": "Chrome or Chromium 162.0.8222.0 is newer than this Schlub has been tested with (up to 159). It runs only if every capability check passes.",
+      "remedy": {
+        "action": "update_schlub",
+        "message": "No action needed now. A newer Schlub release may add tested support for this browser."
+      },
+      "policy": null
+    },
+    "manifest": {
+      "minimumMajor": 132,
+      "newestKnownMajor": 159,
+      "revision": 1,
+      "testedBuilds": [
+        "159.0.8154.112"
+      ],
+      "updated": "2026-12-22"
+    },
+    "capability_checks": null,
+    "failed_capability_checks": [],
+    "checks": [
+      {
+        "level": "ok",
+        "message": "linux x86_64",
+        "name": "platform"
+      },
+      {
+        "level": "info",
+        "message": "AppArmor restricts unprivileged user namespaces. Packaged Google Chrome is allowed by its AppArmor profile; downloaded builds such as Chrome for Testing need a setuid sandbox helper or a matching profile.",
+        "name": "user_namespaces"
+      },
+      {
+        "level": "ok",
+        "message": "Private data roots can be created in /tmp.",
+        "name": "temp_dir"
+      },
+      {
+        "level": "ok",
+        "message": "Shared font cache at ~/.cache/schlub/fontconfig.",
+        "name": "font_cache"
+      },
+      {
+        "level": "ok",
+        "message": "Selected custom (custom) at /opt/schlub-lab/chrome-dev/opt/google/chrome-unstable/chrome.",
+        "name": "browser"
+      },
+      {
+        "level": "fail",
+        "message": "The browser started without an active sandbox (13 helper processes inspected). Schlub will not run it unsandboxed.",
+        "name": "launch",
+        "remedy": "Use a packaged Google Chrome or distribution Chromium whose sandbox works on this host. Never disable the sandbox."
+      }
+    ],
+    "evidence": "raw/chrome-dev/doctor.json"
+  },
+  "runs": [
+    {
+      "n": 1,
+      "exit": 4,
+      "evidence": "raw/chrome-dev/run-1.json",
+      "fixture_writes": [],
+      "fixture_denied_arrivals": 0,
+      "parsed": true,
+      "ok": false,
+      "effect": "none",
+      "error_code": "sandbox_unavailable",
+      "error_message": "The browser started without an active sandbox (13 helper processes inspected). Schlub will not run it unsandboxed.",
+      "warning_codes": [],
+      "elapsed_ms": 15062,
+      "timings": {
+        "launchMs": 15062,
+        "stepsMs": 0,
+        "closeMs": 0
+      },
+      "text_saved": false,
+      "task_pass": false
+    },
+    {
+      "n": 2,
+      "exit": 4,
+      "evidence": "raw/chrome-dev/run-2.json",
+      "fixture_writes": [],
+      "fixture_denied_arrivals": 0,
+      "parsed": true,
+      "ok": false,
+      "effect": "none",
+      "error_code": "sandbox_unavailable",
+      "error_message": "The browser started without an active sandbox (13 helper processes inspected). Schlub will not run it unsandboxed.",
+      "warning_codes": [],
+      "elapsed_ms": 15056,
+      "timings": {
+        "launchMs": 15055,
+        "stepsMs": 0,
+        "closeMs": 0
+      },
+      "text_saved": false,
+      "task_pass": false
+    },
+    {
+      "n": 3,
+      "exit": 4,
+      "evidence": "raw/chrome-dev/run-3.json",
+      "fixture_writes": [],
+      "fixture_denied_arrivals": 0,
+      "parsed": true,
+      "ok": false,
+      "effect": "none",
+      "error_code": "sandbox_unavailable",
+      "error_message": "The browser started without an active sandbox (13 helper processes inspected). Schlub will not run it unsandboxed.",
+      "warning_codes": [],
+      "elapsed_ms": 15139,
+      "timings": {
+        "launchMs": 15139,
+        "stepsMs": 0,
+        "closeMs": 0
+      },
+      "text_saved": false,
+      "task_pass": false
+    }
+  ],
+  "summary": {
+    "task_runs": 3,
+    "task_pass": 0,
+    "outcome": "none_pass",
+    "median_elapsed_ms": 15062,
+    "elapsed_ms": [
+      15062,
+      15056,
+      15139
+    ],
+    "error_codes": [
+      "sandbox_unavailable"
+    ],
+    "warning_codes": []
+  },
+  "sandbox_observation": {
+    "sampled": true,
+    "evidence": "raw/chrome-dev/observe.json",
+    "browser_netns": "net:[4026531833]",
+    "renderer_seen": true,
+    "renderers_seen": 1,
+    "renderers_alive_at_read": 1,
+    "renderers_seccomp_2": 1,
+    "renderers_netns_readable_as_user": 0,
+    "renderers_netns_differs_as_root": 1,
+    "renderer_netns_owners": [
+      "root:root"
+    ],
+    "processes": 9
+  },
+  "expectation": {
+    "doctor_exit": 0,
+    "compat_status": [
+      "unverified"
+    ],
+    "remedy": null,
+    "runs": "allowed",
+    "warning": "engine_unverified",
+    "refusal_code": null,
+    "cls": "unverified_160_plus"
+  },
+  "deviations": [
+    {
+      "build": "chrome-dev",
+      "check": "doctor_exit",
+      "expected": 0,
+      "actual": 4,
+      "evidence": "raw/chrome-dev/doctor.json"
+    },
+    {
+      "build": "chrome-dev",
+      "check": "launch",
+      "expected": "browser starts sandboxed",
+      "actual": "The browser started without an active sandbox (13 helper processes inspected). Schlub will not run it unsandboxed.",
+      "evidence": "raw/chrome-dev/doctor.json"
+    },
+    {
+      "build": "chrome-dev",
+      "check": "run_1_task",
+      "expected": "ok, City saved text, one fixture write",
+      "actual": {
+        "ok": false,
+        "effect": "none",
+        "error_code": "sandbox_unavailable",
+        "text_saved": false,
+        "fixture_writes": []
+      },
+      "evidence": "raw/chrome-dev/run-1.json"
+    },
+    {
+      "build": "chrome-dev",
+      "check": "run_2_task",
+      "expected": "ok, City saved text, one fixture write",
+      "actual": {
+        "ok": false,
+        "effect": "none",
+        "error_code": "sandbox_unavailable",
+        "text_saved": false,
+        "fixture_writes": []
+      },
+      "evidence": "raw/chrome-dev/run-2.json"
+    },
+    {
+      "build": "chrome-dev",
+      "check": "run_3_task",
+      "expected": "ok, City saved text, one fixture write",
+      "actual": {
+        "ok": false,
+        "effect": "none",
+        "error_code": "sandbox_unavailable",
+        "text_saved": false,
+        "fixture_writes": []
+      },
+      "evidence": "raw/chrome-dev/run-3.json"
+    }
+  ],
+  "expectation_met": false
+}

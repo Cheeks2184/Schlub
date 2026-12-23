@@ -38,7 +38,7 @@ apt-get update && apt-get install -y curl gnupg ca-certificates sudo
    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
    . ~/.cargo/env
    ```
-3. **Build and install** the controller. It is a single binary of about 1.9 MB.
+3. **Build and install** the controller. It is a single binary of about 2 MB.
 
    ```sh
    cargo build --release --locked -p schlub
@@ -260,6 +260,18 @@ scripts/compat-lab.sh    # several Chrome builds side by side; see docs/compatib
 ```
 
 The gate scripts create a loopback-only network namespace and capture its packets. They need passwordless `sudo` for `unshare`, `ip` and `tcpdump` only, and report the gate as blocked without it. Everything else, including the browser, runs as you. Options are set through the environment (`RUNS`, `OUT`, `TESTS=0`, `CLIENTS=0`, `ENGINE`). The MCP client checks need a one-time install with network access ([reference/mcp-clients](../reference/mcp-clients/)).
+
+### The S1 gate
+
+`scripts/s1-gate.sh` writes `evidence/s1/gate.json` by default. To rerun it on a newer build without touching the approved S1 record, set `OUT`, as S2 did: `OUT=evidence/s2/s1-regression scripts/s1-gate.sh`. It also runs the Playwright reference unless `REFERENCE=0`.
+
+### The S2 gate
+
+`scripts/s2-gate.sh` writes `evidence/s2/gate.json` and `runs.jsonl`. It runs the golden replay, the workspace tests and the two MCP clients inside the offline namespace and records each result as a gate criterion ([S2 evidence](../evidence/s2/README.md)).
+
+### The compatibility lab
+
+`scripts/compat-lab.sh` installs pinned builds under `/opt/schlub-lab` (as root, with each build's setuid `chrome-sandbox` helper) and runs doctor and the S1 task on each. `--phase run` reruns it against the installed builds. Remove the lab with `sudo rm -rf /opt/schlub-lab`. See [compatibility](compatibility.md#automated-testing).
 
 ## Containers
 

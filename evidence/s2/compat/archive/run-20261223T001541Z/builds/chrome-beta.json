@@ -1,0 +1,270 @@
+{
+  "format": 1,
+  "label": "chrome-beta",
+  "source": "deb",
+  "engine_path": "/opt/schlub-lab/chrome-beta/opt/google/chrome-beta/chrome",
+  "date": "2026-12-23",
+  "version": "161.0.8219.4",
+  "major": 161,
+  "install": {
+    "label": "chrome-beta",
+    "source": "deb",
+    "status": "installed",
+    "version": "161.0.8219.4",
+    "archive_url": "https://dl.google.com/linux/chrome/deb/pool/main/g/google-chrome-beta/google-chrome-beta_161.0.8219.4-1_amd64.deb",
+    "archive_sha256": "d405ea3409c4ea704e5d423ae32d4c5bb7d5f3e56b9a48560fb77e7cc65c8964",
+    "archive_file": "google-chrome-beta_161.0.8219.4-1_amd64.deb",
+    "install_dir": "/opt/schlub-lab/chrome-beta",
+    "binary": "/opt/schlub-lab/chrome-beta/opt/google/chrome-beta/chrome",
+    "sandbox_helper": "/opt/schlub-lab/chrome-beta/opt/google/chrome-beta/chrome-sandbox",
+    "sandbox_owner_mode": "root:root 4755",
+    "binary_version_output": "Google Chrome 161.0.8219.4 beta",
+    "install_bytes": 480191075
+  },
+  "doctor": {
+    "exit": 0,
+    "status": "warn",
+    "compatibility": {
+      "status": "unverified",
+      "reason": "Chrome or Chromium 161.0.8219.4 is newer than this Schlub has been tested with (up to 159). It runs only if every capability check passes.",
+      "remedy": {
+        "action": "update_schlub",
+        "message": "No action needed now. A newer Schlub release may add tested support for this browser."
+      },
+      "policy": null
+    },
+    "manifest": {
+      "minimumMajor": 132,
+      "newestKnownMajor": 159,
+      "revision": 2,
+      "testedBuilds": [
+        "132.0.6834.159",
+        "140.0.7339.207",
+        "150.0.7871.124",
+        "155.0.8059.84",
+        "158.0.8127.107",
+        "159.0.8154.112"
+      ],
+      "updated": "2026-12-22"
+    },
+    "capability_checks": [
+      {
+        "name": "protocol_version",
+        "ok": true
+      },
+      {
+        "name": "target_attach",
+        "ok": true
+      },
+      {
+        "name": "request_interception",
+        "ok": true
+      },
+      {
+        "name": "page_lifecycle",
+        "ok": true
+      },
+      {
+        "name": "download_policy",
+        "ok": true
+      },
+      {
+        "name": "renderer_sandbox",
+        "ok": true
+      },
+      {
+        "name": "dom_document",
+        "ok": true
+      },
+      {
+        "name": "accessibility_query",
+        "ok": true
+      },
+      {
+        "name": "accessibility_tree",
+        "ok": true
+      },
+      {
+        "name": "isolated_world",
+        "ok": true
+      },
+      {
+        "name": "dom_hit_testing",
+        "ok": true
+      },
+      {
+        "name": "input_dispatch",
+        "ok": true
+      },
+      {
+        "name": "text_insertion",
+        "ok": true
+      }
+    ],
+    "failed_capability_checks": [],
+    "checks": [
+      {
+        "level": "ok",
+        "message": "linux x86_64",
+        "name": "platform"
+      },
+      {
+        "level": "info",
+        "message": "AppArmor restricts unprivileged user namespaces. Packaged Google Chrome is allowed by its AppArmor profile; downloaded builds such as Chrome for Testing need a setuid sandbox helper or a matching profile.",
+        "name": "user_namespaces"
+      },
+      {
+        "level": "ok",
+        "message": "Private data roots can be created in /tmp.",
+        "name": "temp_dir"
+      },
+      {
+        "level": "ok",
+        "message": "Shared font cache at ~/.cache/schlub/fontconfig.",
+        "name": "font_cache"
+      },
+      {
+        "level": "ok",
+        "message": "Selected custom (custom) at /opt/schlub-lab/chrome-beta/opt/google/chrome-beta/chrome.",
+        "name": "browser"
+      },
+      {
+        "level": "ok",
+        "message": "The browser started sandboxed (4 sandboxed helper processes, isolated through the setuid sandbox helper) in 408 ms.",
+        "name": "launch"
+      },
+      {
+        "level": "warn",
+        "message": "Chrome or Chromium 161.0.8219.4 is newer than this Schlub has been tested with (up to 159). It runs only if every capability check passes. [unverified] All capability checks passed.",
+        "name": "compatibility",
+        "remedy": "No action needed now. A newer Schlub release may add tested support for this browser."
+      },
+      {
+        "level": "ok",
+        "message": "Closed cleanly in 54 ms.",
+        "name": "cleanup"
+      }
+    ],
+    "evidence": "raw/chrome-beta/doctor.json"
+  },
+  "runs": [
+    {
+      "n": 1,
+      "exit": 0,
+      "evidence": "raw/chrome-beta/run-1.json",
+      "fixture_writes": [
+        "Lisbon"
+      ],
+      "fixture_denied_arrivals": 0,
+      "parsed": true,
+      "ok": true,
+      "effect": "verified",
+      "error_code": null,
+      "error_message": null,
+      "warning_codes": [
+        "engine_unverified"
+      ],
+      "elapsed_ms": 830,
+      "timings": {
+        "launchMs": 196,
+        "stepsMs": 531,
+        "closeMs": 101
+      },
+      "text_saved": true,
+      "task_pass": true
+    },
+    {
+      "n": 2,
+      "exit": 0,
+      "evidence": "raw/chrome-beta/run-2.json",
+      "fixture_writes": [
+        "Lisbon"
+      ],
+      "fixture_denied_arrivals": 0,
+      "parsed": true,
+      "ok": true,
+      "effect": "verified",
+      "error_code": null,
+      "error_message": null,
+      "warning_codes": [
+        "engine_unverified"
+      ],
+      "elapsed_ms": 773,
+      "timings": {
+        "launchMs": 156,
+        "stepsMs": 531,
+        "closeMs": 84
+      },
+      "text_saved": true,
+      "task_pass": true
+    },
+    {
+      "n": 3,
+      "exit": 0,
+      "evidence": "raw/chrome-beta/run-3.json",
+      "fixture_writes": [
+        "Lisbon"
+      ],
+      "fixture_denied_arrivals": 0,
+      "parsed": true,
+      "ok": true,
+      "effect": "verified",
+      "error_code": null,
+      "error_message": null,
+      "warning_codes": [
+        "engine_unverified"
+      ],
+      "elapsed_ms": 843,
+      "timings": {
+        "launchMs": 203,
+        "stepsMs": 517,
+        "closeMs": 123
+      },
+      "text_saved": true,
+      "task_pass": true
+    }
+  ],
+  "summary": {
+    "task_runs": 3,
+    "task_pass": 3,
+    "outcome": "all_pass",
+    "median_elapsed_ms": 830,
+    "elapsed_ms": [
+      830,
+      773,
+      843
+    ],
+    "error_codes": [],
+    "warning_codes": [
+      "engine_unverified"
+    ]
+  },
+  "sandbox_observation": {
+    "sampled": true,
+    "evidence": "raw/chrome-beta/observe.json",
+    "browser_netns": "net:[4026531833]",
+    "renderer_seen": true,
+    "renderers_seen": 3,
+    "renderers_alive_at_read": 1,
+    "renderers_seccomp_2": 1,
+    "renderers_netns_readable_as_user": 0,
+    "renderers_netns_differs_as_root": 0,
+    "renderer_netns_owners": [
+      "root:root"
+    ],
+    "processes": 11
+  },
+  "expectation": {
+    "doctor_exit": 0,
+    "compat_status": [
+      "unverified"
+    ],
+    "remedy": null,
+    "runs": "allowed",
+    "warning": "engine_unverified",
+    "refusal_code": null,
+    "cls": "unverified_160_plus"
+  },
+  "deviations": [],
+  "expectation_met": true
+}

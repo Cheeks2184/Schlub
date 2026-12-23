@@ -1,0 +1,241 @@
+{
+  "format": 1,
+  "label": "system-chrome",
+  "source": "system",
+  "engine_path": "/opt/google/chrome/chrome",
+  "date": "2026-12-23",
+  "version": "159.0.8154.112",
+  "major": 159,
+  "install": null,
+  "doctor": {
+    "exit": 0,
+    "status": "ok",
+    "compatibility": {
+      "status": "tested",
+      "reason": "Chrome or Chromium 159.0.8154.112 has been tested with this Schlub.",
+      "remedy": {
+        "action": "none",
+        "message": "No action needed."
+      },
+      "policy": null
+    },
+    "manifest": {
+      "minimumMajor": 132,
+      "newestKnownMajor": 159,
+      "revision": 1,
+      "testedBuilds": [
+        "159.0.8154.112"
+      ],
+      "updated": "2026-12-22"
+    },
+    "capability_checks": [
+      {
+        "name": "protocol_version",
+        "ok": true
+      },
+      {
+        "name": "target_attach",
+        "ok": true
+      },
+      {
+        "name": "request_interception",
+        "ok": true
+      },
+      {
+        "name": "page_lifecycle",
+        "ok": true
+      },
+      {
+        "name": "download_policy",
+        "ok": true
+      },
+      {
+        "name": "renderer_sandbox",
+        "ok": true
+      },
+      {
+        "name": "dom_document",
+        "ok": true
+      },
+      {
+        "name": "accessibility_query",
+        "ok": true
+      },
+      {
+        "name": "accessibility_tree",
+        "ok": true
+      },
+      {
+        "name": "isolated_world",
+        "ok": true
+      },
+      {
+        "name": "dom_hit_testing",
+        "ok": true
+      },
+      {
+        "name": "input_dispatch",
+        "ok": true
+      },
+      {
+        "name": "text_insertion",
+        "ok": true
+      }
+    ],
+    "failed_capability_checks": [],
+    "checks": [
+      {
+        "level": "ok",
+        "message": "linux x86_64",
+        "name": "platform"
+      },
+      {
+        "level": "info",
+        "message": "AppArmor restricts unprivileged user namespaces. Packaged Google Chrome is allowed by its AppArmor profile; downloaded builds such as Chrome for Testing need a setuid sandbox helper or a matching profile.",
+        "name": "user_namespaces"
+      },
+      {
+        "level": "ok",
+        "message": "Private data roots can be created in /tmp.",
+        "name": "temp_dir"
+      },
+      {
+        "level": "ok",
+        "message": "Shared font cache at ~/.cache/schlub/fontconfig.",
+        "name": "font_cache"
+      },
+      {
+        "level": "ok",
+        "message": "Selected chrome (stable) at /opt/google/chrome/chrome.",
+        "name": "browser"
+      },
+      {
+        "level": "ok",
+        "message": "The browser started sandboxed (4 sandboxed helper processes) in 232 ms.",
+        "name": "launch"
+      },
+      {
+        "level": "ok",
+        "message": "Chrome or Chromium 159.0.8154.112 has been tested with this Schlub. [tested] All capability checks passed.",
+        "name": "compatibility"
+      },
+      {
+        "level": "ok",
+        "message": "Closed cleanly in 61 ms.",
+        "name": "cleanup"
+      }
+    ],
+    "evidence": "raw/system-chrome/doctor.json"
+  },
+  "runs": [
+    {
+      "n": 1,
+      "exit": 0,
+      "evidence": "raw/system-chrome/run-1.json",
+      "fixture_writes": [
+        "Lisbon"
+      ],
+      "fixture_denied_arrivals": 0,
+      "parsed": true,
+      "ok": true,
+      "effect": "verified",
+      "error_code": null,
+      "error_message": null,
+      "warning_codes": [],
+      "elapsed_ms": 737,
+      "timings": {
+        "launchMs": 109,
+        "stepsMs": 574,
+        "closeMs": 52
+      },
+      "text_saved": true,
+      "task_pass": true
+    },
+    {
+      "n": 2,
+      "exit": 0,
+      "evidence": "raw/system-chrome/run-2.json",
+      "fixture_writes": [
+        "Lisbon"
+      ],
+      "fixture_denied_arrivals": 0,
+      "parsed": true,
+      "ok": true,
+      "effect": "verified",
+      "error_code": null,
+      "error_message": null,
+      "warning_codes": [],
+      "elapsed_ms": 828,
+      "timings": {
+        "launchMs": 174,
+        "stepsMs": 593,
+        "closeMs": 60
+      },
+      "text_saved": true,
+      "task_pass": true
+    },
+    {
+      "n": 3,
+      "exit": 0,
+      "evidence": "raw/system-chrome/run-3.json",
+      "fixture_writes": [
+        "Lisbon"
+      ],
+      "fixture_denied_arrivals": 0,
+      "parsed": true,
+      "ok": true,
+      "effect": "verified",
+      "error_code": null,
+      "error_message": null,
+      "warning_codes": [],
+      "elapsed_ms": 832,
+      "timings": {
+        "launchMs": 241,
+        "stepsMs": 537,
+        "closeMs": 53
+      },
+      "text_saved": true,
+      "task_pass": true
+    }
+  ],
+  "summary": {
+    "task_runs": 3,
+    "task_pass": 3,
+    "outcome": "all_pass",
+    "median_elapsed_ms": 828,
+    "elapsed_ms": [
+      737,
+      828,
+      832
+    ],
+    "error_codes": [],
+    "warning_codes": []
+  },
+  "sandbox_observation": {
+    "sampled": true,
+    "evidence": "raw/system-chrome/observe.json",
+    "browser_netns": "net:[4026531833]",
+    "renderer_seen": true,
+    "renderers_seen": 1,
+    "renderers_alive_at_read": 0,
+    "renderers_seccomp_2": 0,
+    "renderers_netns_readable_as_user": 0,
+    "renderers_netns_differs_as_root": 0,
+    "renderer_netns_owners": [],
+    "processes": 8
+  },
+  "expectation": {
+    "doctor_exit": 0,
+    "compat_status": [
+      "tested",
+      "supported"
+    ],
+    "remedy": "none",
+    "runs": "allowed",
+    "warning": null,
+    "refusal_code": null,
+    "cls": "tested_or_supported"
+  },
+  "deviations": [],
+  "expectation_met": true
+}
