@@ -193,9 +193,15 @@ const GUARD_FN: &str = concat!(
   // An event from inside a closed shadow root reaches `window` retargeted to
   // the host of the outermost closed root around the target: that host is
   // the only first path entry it can have.
+  // A root the browser itself attached (the parts of date fields and media
+  // controls) behaves as closed. Pages can attach roots only to custom
+  // elements and a fixed set of tags, so any other host means the browser's;
+  // its `mode` is never read: Chrome 159 stops answering when it is.
+  const PAGE_HOSTS = /^(article|aside|blockquote|body|div|footer|h[1-6]|header|main|nav|p|section|span)$/;
+  const browsers = (r) => !(r.host.localName.includes('-') || PAGE_HOSTS.test(r.host.localName));
   let closedHost = null;
   for (let r = target.getRootNode(); r instanceof ShadowRoot; r = r.host.getRootNode()) {
-    if (r.mode === 'closed') closedHost = r.host;
+    if (browsers(r) || r.mode === 'closed') closedHost = r.host;
   }
   // Moves are judged only when they are ours: at the point Schlub aims for
   // (`pt`, viewport CSS pixels) and before the press landed. Chrome also sends
@@ -366,11 +372,28 @@ enum Proof {
     PressOnly,
 }
 
+/// Which browser-drawn picker a press on this element would open, if any:
+/// `color` for a colour field, `date` for the calendar button inside a
+/// date or time field's own shadow tree. Clicking the field's text parts
+/// only focuses them (digits can then be typed with `key`).
+const PICKER_FN: &str = r#"function() {
+  const kind = (n) => n instanceof HTMLInputElement ? n.type : '';
+  if (kind(this) === 'color') return 'color';
+  const root = this.getRootNode && this.getRootNode();
+  const host = root && root.host;
+  if (host && ['date', 'datetime-local', 'month', 'week', 'time'].includes(kind(host)) &&
+      this.getAttribute && this.getAttribute('pseudo') === '-webkit-calendar-picker-indicator') return 'date';
+  return null;
+}"#;
+
 const FOCUSED_FN: &str = r#"function() {
   let a = document.activeElement;
   while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement;
   for (let n = a; n; n = n.parentNode || n.host || null) if (n === this) return true;
-  return false;
+  // Inside a shadow tree a page cannot open (a date field's day, month and
+  // year parts), focus is visible only from that tree's own root.
+  const r = this.getRootNode && this.getRootNode();
+  return !!(r && r !== document && r.host && r.activeElement === this);
 }"#;
 
 const SELECT_ALL_FN: &str = r#"function() {
@@ -739,6 +762,7 @@ impl Session {
         // Tabs this input opens are found by creation order and the page's
         // own count of window requests (`Tabs::opened_since`).
         let tab_mark = self.tabs.upgrade().map(|t| (t.mark(), self.state.with(|s| s.window_opens)));
+        let choosers_before = self.state.with(|s| s.file_choosers);
         // S4a experiment #9 (`--experiment write-delta`, off by default): an
         // action that can write and names no `return` answers with a delta.
         let with_delta;
@@ -924,10 +948,32 @@ impl Session {
         {
             self.report_new_tabs(&tabs, mark_seq, opens, &mut data, &mut warnings, deadline).await;
         }
+        if done.dispatched && self.state.with(|s| s.file_choosers) > choosers_before {
+            data["fileChooser"] = json!({"refused": true});
+            warnings.push(Warning::new(
+                "file_chooser_refused",
+                "The page asked to choose a file. Choosing files is not available, so it got none.",
+            ));
+        }
         if let Some(n) = self.network_note(gate.marked_at()) {
             evidence["network"] = n;
         }
         Ok(ActResult { dispatched: done.dispatched, verified, evidence, target, data, warnings })
+    }
+
+    /// Browser-drawn pickers (colour, calendar) have no page content to act
+    /// on and no window Schlub can drive: a press that would open one is
+    /// refused before anything is sent.
+    async fn refuse_picker(&self, t: &Target, deadline: Instant) -> Res<()> {
+        let kind = self.call_on(t.backend, PICKER_FN, vec![], deadline).await?;
+        let msg = match kind.as_ref().and_then(Value::as_str) {
+            Some("color") => "This opens the browser's colour picker, which is not available. Nothing was sent.",
+            Some(_) => {
+                "This opens the browser's calendar, which is not available. Nothing was sent. Click the day, month or year part of the field and type the digits with `key` instead."
+            }
+            None => return Ok(()),
+        };
+        Err(BrowserError::new(ErrorCode::Unsupported, msg).phase("actionability"))
     }
 
     /// The answer for input that a page dialog interrupted (see `act`):
@@ -1225,6 +1271,12 @@ impl Session {
             Err(e) if e.code == ErrorCode::NotFound && !sel.is_ref() => return Ok(Err(Pending::Missing(e.phase("resolve")))),
             Err(e) => return Err(e.phase("resolve")),
         };
+        // A press that would open a browser-drawn picker is refused before
+        // any waiting: the calendar button lives in its field's own shadow
+        // tree, where the hit test would report it covered until the deadline.
+        if matches!(need, Need::Pointer) {
+            self.refuse_picker(&t, deadline).await?;
+        }
         // An option of a closed drop-down list has no box to click and never
         // will by waiting (S3 baseline T4: ten seconds each, twice). Say how to
         // choose it instead (S4a #8). Views list such choices on the list.
@@ -1391,8 +1443,11 @@ impl Session {
             .page(
                 "DOM.getNodeForLocation",
                 // Elements with `pointer-events: none` do not receive input, so they
-                // do not count as covering the target.
-                json!({"x": x, "y": y, "includeUserAgentShadowDOM": false, "ignorePointerEventsNone": true}),
+                // do not count as covering the target. The browser's own shadow
+                // parts are included, so a date field's month part or a media
+                // control's button can be the hit itself; any other target still
+                // contains a hit on its parts (`CONTAINS_FN` crosses to the host).
+                json!({"x": x, "y": y, "includeUserAgentShadowDOM": true, "ignorePointerEventsNone": true}),
                 deadline,
             )
             .await
@@ -1771,6 +1826,7 @@ impl Session {
 
     /// Arm the guard for keyboard input on an editable target.
     async fn arm_keys(&self, t: &Target, deadline: Instant) -> Res<()> {
+        let d = Instant::now() + Duration::from_millis(500);
         if self
             .call_on(
                 t.backend,
@@ -1945,6 +2001,10 @@ impl Session {
         let target = match sel {
             Some(sel) => {
                 let r = self.ready(sel, Need::Visible, deadline).await?;
+                // Enter and Space open a colour field's picker as a press does.
+                if matches!(c.key.key.as_str(), "Enter" | " ") {
+                    self.refuse_picker(&r.t, deadline).await?;
+                }
                 mark.sample(self, deadline).await?;
                 self.revalidate(&r.t, deadline).await?;
                 mark.mark();

@@ -69,6 +69,10 @@ pub struct PageState {
     /// action compares the count before and after its input to know how many
     /// new tabs to wait for (`Tabs::opened_since`).
     pub window_opens: u64,
+    /// File choosers the page opened. Choosing files is not available, so
+    /// each is intercepted and closed without a file (`Page.fileChooserOpened`);
+    /// an action reports one its input opened.
+    pub file_choosers: u64,
     pub denials: Denials,
     /// Isolated world for the current document: (loader, execution context id).
     pub world: Option<(String, i64)>,
@@ -403,7 +407,7 @@ impl Session {
         deadline: Instant,
     ) -> Res<PendingSetup> {
         let s = Some(sid.as_str());
-        let mut queued = Vec::with_capacity(5);
+        let mut queued = Vec::with_capacity(6);
         queued.push(conn.enqueue("Page.enable", json!({}), s, deadline).await?);
         queued.push(conn.enqueue("Page.setLifecycleEventsEnabled", json!({"enabled": true}), s, deadline).await?);
         // Activity reports from our isolated world. Scoped to contexts named like
@@ -425,6 +429,9 @@ impl Session {
             )
             .await?,
         );
+        // File choosers open no browser window: the page's request is
+        // reported instead (`Page.fileChooserOpened`) and gets no file.
+        queued.push(conn.enqueue("Page.setInterceptFileChooserDialog", json!({"enabled": true}), s, deadline).await?);
         queued.push(conn.enqueue("Page.getFrameTree", json!({}), s, deadline).await?);
         Ok(PendingSetup { queued, conn, sid, target_id, handle, state, policy, experiments, tabs })
     }
@@ -753,6 +760,10 @@ pub(crate) fn policy_decision(ev: &Event, conn: &Connection, policy: &OriginPoli
 pub(crate) fn handle_event(ev: &Event, state: &StateHandle) {
     match ev.method.as_str() {
         "Page.windowOpen" => state.update(|s| s.window_opens += 1),
+        "Page.fileChooserOpened" => state.update(|s| {
+            s.file_choosers += 1;
+            s.events.push("dialog", json!({"dialogType": "fileChooser", "open": false, "refused": true}));
+        }),
         "Page.lifecycleEvent" => {
             let frame = ev.params["frameId"].as_str().unwrap_or_default();
             let loader = ev.params["loaderId"].as_str().unwrap_or_default().to_string();

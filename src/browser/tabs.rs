@@ -123,6 +123,37 @@ struct Tab {
     url: String,
 }
 
+/// Permissions a page can ask a person for. Schlub has no one to ask, so
+/// every request is refused at once, browser-wide, the same way on every
+/// build (not left to whatever a headless browser does without a prompt).
+/// The page sees an ordinary refusal (`PERMISSION_DENIED`, `"denied"`).
+const DENIED_PERMISSIONS: &[&str] = &[
+    "geolocation",
+    "notifications",
+    "camera",
+    "microphone",
+    "midi",
+    "clipboard-read",
+    "idle-detection",
+    "window-management",
+    "local-fonts",
+];
+
+async fn deny_permissions(conn: &Connection, deadline: Instant) -> Res<()> {
+    for name in DENIED_PERMISSIONS {
+        let mut perm = json!({"name": name});
+        if *name == "midi" {
+            perm["sysex"] = json!(true);
+        }
+        match conn.call("Browser.setPermission", json!({"permission": perm, "setting": "denied"}), None, deadline).await {
+            // A permission this build does not know cannot be requested on it either.
+            Ok(_) | Err(CdpError::Protocol { .. }) => {}
+            Err(e) => return Err(e.into()),
+        }
+    }
+    Ok(())
+}
+
 /// What `begin_switch` decided: the new tab's session and the tab that was
 /// in front before (with its page, to confirm it lost focus).
 struct SwitchPlan {
@@ -271,6 +302,7 @@ impl Tabs {
         // every target (pages, frames, popups, redirect hops, subresources).
         conn.call("Fetch.enable", json!({"patterns": [{"urlPattern": "*", "requestStage": "Request"}]}), None, deadline).await?;
         conn.call("Browser.setDownloadBehavior", json!({"behavior": "deny"}), None, deadline).await?;
+        deny_permissions(&conn, deadline).await?;
         let (version, _) = watch::channel(0);
         let tabs = Arc::new_cyclic(|me| Tabs {
             conn: conn.clone(),

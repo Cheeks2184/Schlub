@@ -648,6 +648,108 @@ async fn leave_page_dialogs() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn history_moves_and_restores() {
+    let h = H::start().await;
+    h.go(None, "history?n=1").await;
+    let heading = |n: u32| json!({"until": {"kind": "visible", "target": {"role": "heading", "name": format!("History {n}")}}});
+    let status = |v: &Value| v["text"].as_str().unwrap_or_default().lines().last().unwrap_or_default().to_string();
+    h.ok("act", json!({"kind": "click", "target": {"role": "link", "name": "Next"}})).await;
+    h.ok("wait", heading(2)).await;
+    h.ok("act", json!({"kind": "fill", "target": {"role": "textbox", "name": "Draft"}, "text": "kept"})).await;
+    let d2 = h.ok("observe", json!({"view": "text"})).await["document"].clone();
+    h.ok("act", json!({"kind": "click", "target": {"role": "link", "name": "Next"}})).await;
+    h.ok("wait", heading(3)).await;
+
+    // Back: page 2 again, the same document restored from the back/forward
+    // cache with its draft (the page itself reports the restore).
+    let b = h.ok("navigate", json!({"kind": "back"})).await;
+    assert_eq!(b["document"], d2, "a restored page keeps its document handle: {b}");
+    assert_eq!(h.entries("history", "show", 4).await, ["1 loaded", "2 loaded", "3 loaded", "2 restored"].map(String::from).to_vec());
+    let v = h.ok("observe", json!({"view": "semantic"})).await;
+    let draft = v["nodes"].as_array().unwrap().iter().find(|n| n["name"] == "Draft").cloned().unwrap();
+    assert_eq!(draft["value"], "kept", "{v}");
+
+    // Same-document steps (pushState) move without a new document.
+    h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Next step"}})).await;
+    assert_eq!(status(&h.ok("observe", json!({"view": "text"})).await), "Step 1");
+    let b = h.ok("navigate", json!({"kind": "back"})).await;
+    assert_eq!(b["document"], d2, "{b}");
+    assert_eq!(status(&h.ok("observe", json!({"view": "text"})).await), "Step 0");
+    let f = h.ok("navigate", json!({"kind": "forward"})).await;
+    assert_eq!(f["document"], d2, "{f}");
+    assert_eq!(status(&h.ok("observe", json!({"view": "text"})).await), "Step 1");
+
+    // Reload: a new document of the same page, the draft gone.
+    let r = h.ok("navigate", json!({"kind": "reload"})).await;
+    assert_ne!(r["document"], d2, "{r}");
+    let v = h.ok("observe", json!({"view": "semantic"})).await;
+    let draft = v["nodes"].as_array().unwrap().iter().find(|n| n["name"] == "Draft").cloned().unwrap();
+    assert!(draft.get("value").is_none_or(|x| x == ""), "{v}");
+    // Forward with nothing ahead is refused without effect.
+    let f = h.call("navigate", json!({"kind": "forward"})).await;
+    assert!(!f.ok && f.effect == Effect::None, "{}", show(&f));
+    h.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn pickers_and_permissions_are_refused_honestly() {
+    let h = H::start().await;
+    h.go(None, "pickers").await;
+    let node = |v: &Value, prefix: &str| -> String {
+        v["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|n| n["name"].as_str().is_some_and(|x| x.starts_with(prefix)))
+            .unwrap_or_else(|| panic!("no {prefix}: {v}"))["ref"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+    let v = h.ok("observe", json!({"view": "semantic"})).await;
+
+    // A file chooser: the click is sent, the chooser refused, no file chosen.
+    let o = h.click(None, "Photo").await;
+    assert_eq!(o.effect, Effect::Dispatched, "{}", show(&o));
+    assert_eq!(o.data.as_ref().unwrap()["fileChooser"]["refused"], true, "{}", show(&o));
+    assert!(o.warnings.iter().any(|w| w.code == "file_chooser_refused"), "{}", show(&o));
+
+    // Browser-drawn colour and calendar pickers: refused before sending.
+    let o = h.call("act", json!({"kind": "click", "target": {"label": "Colour"}})).await;
+    assert_eq!((code(&o), o.effect), ("unsupported", Effect::None), "{}", show(&o));
+    let o = h.call("act", json!({"kind": "key", "key": "Enter", "target": {"label": "Colour"}})).await;
+    assert_eq!((code(&o), o.effect), ("unsupported", Effect::None), "{}", show(&o));
+    let cal = node(&v, "Show date picker");
+    let o = h.call("act", json!({"kind": "click", "target": {"ref": cal}})).await;
+    assert_eq!((code(&o), o.effect), ("unsupported", Effect::None), "{}", show(&o));
+    // The field itself takes typed digits.
+    let month = node(&v, "Month");
+    for k in ["1", "2"] {
+        h.ok("act", json!({"kind": "key", "key": k, "target": {"ref": month}})).await;
+    }
+    let v2 = h.ok("observe", json!({"view": "semantic"})).await;
+    let m = v2["nodes"].as_array().unwrap().iter().find(|n| n["ref"] == json!(month)).cloned().unwrap();
+    assert_eq!(m["value"], "12", "{v2}");
+
+    // Permission prompts: refused at once, as the page sees it.
+    h.click(None, "Find me").await;
+    h.click(None, "Allow notifications").await;
+    assert_eq!(h.entries("pickers", "geo", 1).await, vec!["denied:1".to_string()]);
+    assert_eq!(h.entries("pickers", "notify", 1).await, vec!["denied".to_string()]);
+
+    // Native media controls are in the page's view and work.
+    let play = node(&v, "play");
+    h.ok("act", json!({"kind": "click", "target": {"ref": play}})).await;
+    assert_eq!(h.entries("pickers", "media", 1).await, vec!["play".to_string()]);
+    let v3 = h.ok("observe", json!({"view": "semantic"})).await;
+    let pause = node(&v3, "pause");
+    h.ok("act", json!({"kind": "click", "target": {"ref": pause}})).await;
+    assert_eq!(h.entries("pickers", "media", 2).await, vec!["play".to_string(), "pause".to_string()]);
+    assert!(h.ledger().iter().all(|e| !(e.page == "pickers" && e.action == "file")), "no file reached the page");
+    h.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn stop_ends_a_slow_load() {
     let h = H::start().await;
     let o = h.call("navigate", json!({"kind": "go", "url": h.fx.s4_url("slow"), "until": "load", "timeoutMs": 1500})).await;

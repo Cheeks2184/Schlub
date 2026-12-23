@@ -59,6 +59,7 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx, shut
         "frame" => name_param(query, "f").map(|n| frame_page(&n, query_param(query, "nest") == Some("1"))),
         "pickers" => Some(pickers_page()),
         "slow" => return slow_page(stream, shutdown).await,
+        "tone.wav" => return respond(stream, "200 OK", "audio/wav", "", &tone_wav()).await,
         _ => None,
     };
     match html {
@@ -260,6 +261,30 @@ document.getElementById('save').addEventListener('click', () => {{
     shell(name, &body, &script)
 }
 
+/// Two seconds of a quiet 440 Hz tone: 8 kHz, 8-bit mono PCM (16 KiB), so
+/// the native audio controls have something to play.
+fn tone_wav() -> Vec<u8> {
+    const RATE: u32 = 8000;
+    let samples: Vec<u8> =
+        (0..RATE * 2).map(|i| (128.0 + 8.0 * (f64::from(i) * 440.0 * std::f64::consts::TAU / f64::from(RATE)).sin()) as u8).collect();
+    let len = samples.len() as u32;
+    let mut w = Vec::with_capacity(44 + samples.len());
+    w.extend_from_slice(b"RIFF");
+    w.extend_from_slice(&(36 + len).to_le_bytes());
+    w.extend_from_slice(b"WAVEfmt ");
+    w.extend_from_slice(&16u32.to_le_bytes()); // fmt chunk size
+    w.extend_from_slice(&1u16.to_le_bytes()); // PCM
+    w.extend_from_slice(&1u16.to_le_bytes()); // mono
+    w.extend_from_slice(&RATE.to_le_bytes());
+    w.extend_from_slice(&RATE.to_le_bytes()); // bytes per second
+    w.extend_from_slice(&1u16.to_le_bytes()); // block align
+    w.extend_from_slice(&8u16.to_le_bytes()); // bits per sample
+    w.extend_from_slice(b"data");
+    w.extend_from_slice(&len.to_le_bytes());
+    w.extend_from_slice(&samples);
+    w
+}
+
 /// `/s4/pickers`: controls that open browser-drawn pickers or ask for
 /// permissions, and native media controls.
 fn pickers_page() -> String {
@@ -269,7 +294,7 @@ fn pickers_page() -> String {
 <label>Date <input type="date" id="date"></label>
 <button type="button" id="locate">Find me</button>
 <button type="button" id="notify">Allow notifications</button>
-<video id="clip" controls width="240" height="120" aria-label="Clip"></video>
+<audio id="tone" controls src="/s4/tone.wav" aria-label="Tone"></audio>
 <p role="status" id="status"></p>"##;
     let script = r#"
 const status = (t) => { document.getElementById('status').textContent = t; };
@@ -277,6 +302,11 @@ document.getElementById('photo').addEventListener('change', (e) => { post('picke
 document.getElementById('locate').addEventListener('click', () => {
   navigator.geolocation.getCurrentPosition(() => { post('pickers', 'geo', 'granted'); status('Located'); }, (err) => { post('pickers', 'geo', 'denied:' + err.code); status('Location refused'); });
 });
+// Native media controls: record what the player did, not what was clicked.
+const tone = document.getElementById('tone');
+tone.addEventListener('play', () => post('pickers', 'media', 'play'));
+tone.addEventListener('pause', () => post('pickers', 'media', 'pause'));
+tone.addEventListener('volumechange', () => post('pickers', 'media', tone.muted ? 'muted' : 'unmuted'));
 document.getElementById('notify').addEventListener('click', async () => {
   const r = await Notification.requestPermission(); post('pickers', 'notify', r); status('Notifications ' + r);
 });
