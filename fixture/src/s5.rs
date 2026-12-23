@@ -16,6 +16,8 @@
 //!   origin) loads.
 //! * `/s5/workers`: a shared worker and a service worker, each fetching from
 //!   its own site and from the denied listener.
+//! * `/s5/marked`, `/s5/bounce`, `/s5/bounce-out`: the output-policy page
+//!   and its redirects, carrying the synthetic marker [`MARK`].
 //! * `/s5/embed`: the framed document, with a button that reports a press.
 //! * `/s5/lib.js`, `/s5/pixel.svg`, `/s5/data.json`: resources.
 //! * `/s5/landing`: the page a tab must never reach on a frame or resource
@@ -56,6 +58,15 @@ pub const WORKER_TEXT: &str = "Worker: third site ok, denied site blocked";
 pub const SHARED_TEXT: &str = "Shared worker: own site ok, denied site blocked";
 pub const SERVICE_TEXT: &str = "Service worker: own site ok, denied site blocked";
 
+/// A synthetic sensitive marker (S5 output policy): `/s5/marked` and its
+/// redirects put it in queries, fragments, redirect targets and a denied
+/// request. No result, warning, error, receipt, replay or operator report may
+/// contain it.
+pub const MARK: &str = "zq81mark";
+/// Page text that is meant to reach the agent: the page's title. Titles and
+/// text are page content, delivered as untrusted data, never filtered.
+pub const TITLE_MARK: &str = "Statement for TITLEMARK";
+
 /// Worker-side probe: fetch from the worker's own site and from `denied`.
 const WORKER_PROBE: &str = "const ok = (u) => fetch(u).then(r => r.ok, () => false);\nconst probe = (who, denied) => Promise.all([ok('/s5/data.json'), ok(denied + '/s5/data.json')]).then(([own, d]) => own && !d ? who + ': own site ok, denied site blocked' : who + ': unexpected ' + own + ' ' + d);";
 
@@ -90,6 +101,15 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx) -> i
                 "{WORKER_PROBE}\nself.addEventListener('install', () => self.skipWaiting());\nself.addEventListener('activate', (e) => e.waitUntil(clients.claim()));\nself.addEventListener('message', (e) => {{ e.waitUntil(probe('Service worker', e.data).then((t) => e.source.postMessage(t))); }});\n"
             );
             respond(stream, "200 OK", "text/javascript", "", js.as_bytes()).await
+        }
+        ("GET", "marked") => html(stream, &marked_page(&ctx.third_origin)).await,
+        ("GET", "bounce") => {
+            let loc = format!("Location: /s5/landing?next={MARK}next#{MARK}frag\r\n");
+            respond(stream, "302 Found", "text/plain", &loc, b"").await
+        }
+        ("GET", "bounce-out") => {
+            let loc = format!("Location: {}/s5/landing?token={MARK}out\r\n", ctx.third_origin);
+            respond(stream, "302 Found", "text/plain", &loc, b"").await
         }
         ("GET", "hop-third.svg") => {
             let loc = format!("Location: {}/s5/pixel.svg\r\n", ctx.third_origin);
@@ -161,6 +181,24 @@ fn main_page(second: &str, third: &str, denied: &str, query: &str) -> String {
         format!("{second}/s5/data.json")
     );
     shell("Shop", &body, &script)
+}
+
+/// The output-policy page: links whose targets carry [`MARK`], an image from
+/// the (ungranted in that test) third site with it, and the title
+/// [`TITLE_MARK`].
+fn marked_page(third: &str) -> String {
+    shell(
+        TITLE_MARK,
+        &format!(
+            r#"<h1>Statement</h1>
+<ul aria-label="Links">
+<li>Next step <a href="/s5/landing?token={MARK}tok#{MARK}frag">Continue</a></li>
+<li>Elsewhere <a href="/s5/bounce?token={MARK}bounce">Bounce</a></li>
+</ul>
+<img alt="Badge" src="{third}/s5/pixel.svg?token={MARK}deny" width="4" height="4">"#
+        ),
+        "",
+    )
 }
 
 /// A shared worker and a service worker, each told the denied listener's

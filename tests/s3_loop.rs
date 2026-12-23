@@ -978,7 +978,10 @@ async fn extraction_matches_ground_truth() {
             let get = |k: &str| row[cols.iter().position(|c| c == k).unwrap()].clone();
             assert_eq!(get("order"), t["order"], "row {i}");
             assert_eq!(get("customer"), t["customer"], "row {i}");
-            assert_eq!(get("href"), t["href"], "row {i}");
+            // Link targets are origin and path; the query is withheld (S5
+            // output policy, docs/s5.md#output-policy).
+            assert_eq!(get("href"), json!(schlub::policy::redact_url(t["href"].as_str().unwrap())), "row {i}");
+            assert!(get("href").as_str().unwrap().ends_with("?…"), "row {i}");
             assert_eq!(get("paid"), t["paid"], "row {i}");
             // "n/a" is not an integer: null plus an issue, never a guess.
             assert_eq!(get("qty"), t["qty"], "row {i}");

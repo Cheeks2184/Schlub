@@ -14,6 +14,7 @@
 //! | Policy files, transfer sites and their errors are checked at launch | `launch_checks_policy_files_and_transfer_sites` |
 //! | Files go only to, and come only from, the granted sites | `transfers_are_bound_to_sites` |
 //! | Dedicated, shared and service workers run, under the same policy | `three_kinds_of_access`, `workers_run_under_the_policy` |
+//! | Output policy: a marker in queries, fragments, redirects and denied requests reaches no result, link extraction, diagnostic, receipt, replay or report; a link whose target is withheld is still usable through its ref | `addresses_never_carry_a_withheld_marker` |
 
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -22,7 +23,7 @@ use std::time::Duration;
 
 use schlub::client::{Call, Client, ClientBuilder};
 use schlub_fixture::Fixture;
-use schlub_fixture::s5::{DATA_TEXT, EMBED_TEXT, HOP_TEXT, LIB_TEXT, SERVICE_TEXT, SHARED_TEXT, WORKER_TEXT};
+use schlub_fixture::s5::{DATA_TEXT, EMBED_TEXT, HOP_TEXT, LIB_TEXT, MARK, SERVICE_TEXT, SHARED_TEXT, TITLE_MARK, WORKER_TEXT};
 use serde_json::{Value, json};
 
 fn exe() -> PathBuf {
@@ -101,6 +102,11 @@ impl S {
             .find(|r| r["role"] == "frame" && r["name"] == title)
             .and_then(|r| r["holds"].as_str())
             .map(str::to_string)
+    }
+
+    /// Call with a chosen request ID (for replay).
+    async fn call_id(&self, id: &str, op: &str, args: Value) -> Value {
+        serde_json::to_value(self.c.call(Call::new(op, args).with_id(id)).await.expect("transport works")).unwrap()
     }
 
     async fn close(self) {
@@ -357,4 +363,85 @@ async fn workers_run_under_the_policy() {
     let st = fx.snapshot();
     assert_eq!((st.denied_arrivals, st.denied_paths.clone()), (0, vec![]), "a worker reached the denied listener");
     assert_eq!(fx.paths_of("main").iter().filter(|p| *p == "/s5/data.json").count(), 2, "each worker reached its own site");
+}
+
+/// Output policy (docs/s5.md#output-policy). Every address Schlub reports is
+/// origin and path; a marker placed in queries, fragments, redirect targets
+/// and a denied request appears nowhere: not in results, extracted links,
+/// warnings, errors, receipts, replays or the operator's report. Page text is
+/// page content: the title marker is delivered, as untrusted page data.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn addresses_never_carry_a_withheld_marker() {
+    let fx = Fixture::start().await.unwrap();
+    let dir = TempDir::new("marks");
+    let report = dir.path().join("blocked.txt");
+    let s = S::start(builder().allow_origin(&fx.allowed_origin()).blocked_report(&report)).await;
+    let mut seen: Vec<Value> = Vec::new();
+
+    let n = s.ok("navigate", json!({"kind": "go", "url": fx.s5_url(&format!("marked?token={MARK}page#{MARK}"))})).await;
+    assert!(n["data"]["url"].as_str().unwrap().starts_with(&fx.s5_url("marked?…")), "{n}");
+    assert_eq!(n["data"]["title"], TITLE_MARK, "page text is delivered: {n}");
+    seen.push(n);
+    seen.push(s.ok("observe", json!({"view": "semantic"})).await);
+    // The ungranted image's request was refused: the warning names its origin.
+    seen.push(s.ok("observe", json!({"view": "text"})).await);
+
+    // Extracted links: origin and path only.
+    let x = s
+        .call_id(
+            "s5-extract-links",
+            "extract",
+            json!({"rows": {"role": "listitem", "within": {"role": "list", "name": "Links"}},
+                   "fields": [{"key": "link", "selector": {"role": "link"}, "read": "href", "type": "url"},
+                              {"key": "raw", "selector": {"role": "link"}, "read": "href", "type": "string"}]}),
+        )
+        .await;
+    assert_eq!(x["ok"], true, "{x}");
+    let rows = x["data"]["rows"].as_array().unwrap().clone();
+    assert_eq!(rows.len(), 2, "{x}");
+    assert_eq!(rows[0][1], json!(fx.s5_url("landing?…#…")), "{x}");
+    assert_eq!(rows[0][2], rows[0][1], "a string read is the same withheld address: {x}");
+    assert_eq!(rows[1][1], json!(fx.s5_url("bounce?…")), "{x}");
+    seen.push(x.clone());
+    // The same request again is a replay of the same withheld data.
+    let again = s
+        .call_id(
+            "s5-extract-links",
+            "extract",
+            json!({"rows": {"role": "listitem", "within": {"role": "list", "name": "Links"}},
+                   "fields": [{"key": "link", "selector": {"role": "link"}, "read": "href", "type": "url"},
+                              {"key": "raw", "selector": {"role": "link"}, "read": "href", "type": "string"}]}),
+        )
+        .await;
+    assert_eq!(again["data"], x["data"], "{again}");
+    seen.push(again);
+
+    // The withheld link is still usable: act on it through its row's ref.
+    let row_ref = rows[0][0].as_str().unwrap().to_string();
+    let c = s.ok("act", json!({"kind": "click", "target": {"role": "link", "within": {"ref": row_ref}}, "expect": {"kind": "urlMatches", "pathPrefix": "/s5/landing"}})).await;
+    seen.push(c);
+    assert!(fx.paths_of("main").iter().any(|p| p == "/s5/landing"), "the click reached the target");
+    seen.push(s.ok("tab", json!({"kind": "list"})).await);
+
+    // Redirects: the final address is reported without the redirect's query.
+    let b = s.ok("navigate", json!({"kind": "go", "url": fx.s5_url(&format!("bounce?token={MARK}b"))})).await;
+    assert!(b["data"]["url"].as_str().unwrap().starts_with(&fx.s5_url("landing?…")), "{b}");
+    seen.push(b);
+    // A redirect to a site that is not granted: refused, and the error names
+    // no address.
+    let out = s.call("navigate", json!({"kind": "go", "url": fx.s5_url("bounce-out")})).await;
+    assert_ne!(out["ok"], true, "{out}");
+    seen.push(out);
+    // A refused navigation with the marker in its own address.
+    seen.push(s.call("navigate", json!({"kind": "go", "url": format!("{}/s5/x?token={MARK}", fx.third_origin())})).await);
+    seen.push(s.ok("describe", json!({})).await);
+    seen.push(s.ok("request", json!({"kind": "recent", "limit": 32})).await);
+    seen.push(s.ok("request", json!({"kind": "status", "requestId": "s5-extract-links"})).await);
+    s.close().await;
+
+    for v in &seen {
+        assert!(!v.to_string().contains(MARK), "a withheld marker was reported: {v}");
+    }
+    let text = std::fs::read_to_string(&report).unwrap();
+    assert!(text.contains(&fx.third_origin()) && !text.contains(MARK), "{text}");
 }
