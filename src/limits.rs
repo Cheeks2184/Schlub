@@ -119,3 +119,9 @@ pub const MAX_NAME_SUFFIX: u32 = 99;
 /// back to do so). Larger prints are kept and fingerprinted but report no
 /// `pages`, rather than holding a big file in memory.
 pub const MAX_PDF_COUNT_BYTES: u64 = 32 * 1024 * 1024;
+
+/// Copies `collect` may write into the operator's folder per session, and
+/// their total bytes, so an agent cannot fill the operator's disk by
+/// collecting one download again and again under new names.
+pub const MAX_COLLECTS: u64 = 128;
+pub const MAX_COLLECTED_BYTES: u64 = 2 * 1024 * 1024 * 1024;

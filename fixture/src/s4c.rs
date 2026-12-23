@@ -102,7 +102,13 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx, shut
         ("GET", "uploads") => html(stream, &uploads_page(&ctx.second_origin)).await,
         ("GET", "upload-frame") => html(stream, &upload_frame_page()).await,
         ("GET", "downloads") => html(stream, &downloads_page()).await,
-        ("GET", "print") => html(stream, &print_page()).await,
+        ("GET", "print") => {
+            let (card, frame) = (query_param(query, "card") == Some("1"), query_param(query, "frame") == Some("1"));
+            html(stream, &print_page(card, frame, &ctx.second_origin)).await
+        }
+        ("GET", "card-frame") => {
+            html(stream, &shell("Card", r#"<label>Card number <input id="card" autocomplete="cc-number"></label>"#, "")).await
+        }
         ("GET", "doc.pdf") => respond(stream, "200 OK", "application/pdf", "", &pdf_bytes(DOC_PDF_PAGES)).await,
         ("GET", "dl/report") => attachment(stream, "text/csv", "report.csv", REPORT_CSV).await,
         // A name that tries to climb out of the folder and hide itself.
@@ -334,11 +340,19 @@ document.getElementById('export').addEventListener('click', () => {
     shell("Downloads", body, script)
 }
 
-/// `/s4c/print`: exactly [`PRINT_PAGES`] printed pages.
-fn print_page() -> String {
+/// `/s4c/print`: exactly [`PRINT_PAGES`] printed pages. `card=1` adds a
+/// card-number field (a protected field); `frame=1` adds one inside a frame
+/// from the second site. Page counts are graded only without either.
+fn print_page(card: bool, frame: bool, second: &str) -> String {
     let mut body = String::from(
         "<style>@page{margin:0.5in} section{break-after:page;height:9in;overflow:hidden} section:last-child{break-after:auto}</style>\n",
     );
+    if card {
+        body.push_str("<label>Card number <input id=\"card\" autocomplete=\"cc-number\"></label>\n");
+    }
+    if frame {
+        body.push_str(&format!("<iframe title=\"Payment\" src=\"{second}/s4c/card-frame\"></iframe>\n"));
+    }
     for i in 1..=PRINT_PAGES {
         body.push_str(&format!("<section><h1>Printed page {i}</h1><p>Line for page {i}.</p></section>\n"));
     }

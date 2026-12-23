@@ -154,7 +154,7 @@ impl Grants {
     pub fn to_json(&self) -> Value {
         let mut v = json!({
             "uploads": self.uploads.iter().map(|u| json!({"name": u.name, "fileName": u.file_name, "bytes": u.bytes, "sha256": u.sha256})).collect::<Vec<_>>(),
-            "downloads": self.destination.is_some(),
+            "downloads": self.downloads(),
             "maxBytes": self.max_bytes,
         });
         if let Some(t) = self.ttl {
@@ -291,9 +291,15 @@ impl Destination {
         if r != 0 {
             return Err(std::io::Error::last_os_error());
         }
-        // Make the new name durable before reporting it.
+        // Make the new name durable before reporting it. If that fails, take
+        // the name back, so a reported copy is never one a crash could lose.
         // SAFETY: the directory descriptor is open.
-        unsafe { libc::fsync(self.dir.as_raw_fd()) };
+        if unsafe { libc::fsync(self.dir.as_raw_fd()) } != 0 {
+            let e = std::io::Error::last_os_error();
+            // SAFETY: as above; `to` is NUL-terminated.
+            unsafe { libc::unlinkat(self.dir.as_raw_fd(), to.as_ptr(), 0) };
+            return Err(e);
+        }
         Ok(())
     }
 
@@ -434,9 +440,17 @@ fn hex(b: &[u8]) -> String {
 /// A file name that is safe in one folder: no separators, NUL or control
 /// characters, no leading dot (hidden or `..`), no trailing dots or spaces, at
 /// most 200 bytes. Returns `None` when nothing usable is left.
+/// Characters that change how a name looks without being seen: line and
+/// paragraph separators, zero-width characters, and bidirectional controls
+/// (so `payroll\u{202E}fdp.exe` cannot pose as `payrollexe.pdf`).
+fn invisible(c: char) -> bool {
+    matches!(c,
+        '\u{00AD}' | '\u{061C}' | '\u{180E}' | '\u{200B}'..='\u{200F}' | '\u{2028}'..='\u{202E}' | '\u{2060}'..='\u{2064}'
+            | '\u{2066}'..='\u{206F}' | '\u{FEFF}' | '\u{FFF9}'..='\u{FFFB}')
+}
+
 pub fn safe_name(raw: &str) -> Option<String> {
-    let mut s: String =
-        raw.chars().map(|c| if c == '/' || c == '\\' || c.is_control() || c == '\u{2028}' || c == '\u{2029}' { '_' } else { c }).collect();
+    let mut s: String = raw.chars().map(|c| if c == '/' || c == '\\' || c.is_control() || invisible(c) { '_' } else { c }).collect();
     s = s.trim().trim_start_matches('.').trim_end_matches(['.', ' ']).to_string();
     // Keep the extension when shortening.
     if s.len() > 200 {
@@ -531,6 +545,9 @@ mod tests {
         assert_eq!(safe_name("..").as_deref(), None);
         assert_eq!(safe_name("a\nb\u{0}c").as_deref(), Some("a_b_c"));
         assert_eq!(safe_name("report. . ").as_deref(), Some("report"));
+        // Bidirectional and zero-width characters cannot disguise a name.
+        assert_eq!(safe_name("payroll\u{202E}fdp.exe").as_deref(), Some("payroll_fdp.exe"));
+        assert_eq!(safe_name("in\u{200B}voice\u{FEFF}.pdf").as_deref(), Some("in_voice_.pdf"));
         let long = format!("{}.pdf", "x".repeat(300));
         let s = safe_name(&long).unwrap();
         assert!(s.len() <= 200 && s.ends_with(".pdf"));

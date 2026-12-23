@@ -123,6 +123,10 @@ impl Item {
             v["url"] = json!(redact_url(u));
             v["origin"] = json!(origin_of(u));
         }
+        // A download's name and address come from the page.
+        if self.guid.is_some() {
+            v["source"] = json!("untrusted_page");
+        }
         if let Some(t) = &self.tab {
             v["tab"] = json!(t);
         }
@@ -164,6 +168,12 @@ struct Store {
     over_limit: u64,
     /// Grant name -> staged copy in this session.
     staged: HashMap<String, PathBuf>,
+    /// Staging attempts so far: each gets its own folder, so a refused
+    /// attempt never blocks the next one.
+    stage_attempts: u64,
+    /// Copies written into the operator's folder, and their bytes.
+    collected_count: u64,
+    collected_bytes: u64,
 }
 
 /// The session's transfer store (module comment).
@@ -174,7 +184,17 @@ pub struct Transfers {
     conn: Connection,
     store: Mutex<Store>,
     version: watch::Sender<u64>,
+    /// Set once the record limit was reached and the browser told to refuse
+    /// further downloads, so a page starting thousands costs nothing more.
+    refusing: std::sync::atomic::AtomicBool,
+    /// Cancel requests in flight (bounded by [`MAX_STOPS`]).
+    stops: std::sync::atomic::AtomicUsize,
 }
+
+/// Cancel requests for unwanted downloads in flight at once; past this the
+/// browser's own refusal (after the record limit) and the session's cleanup
+/// cover the rest.
+const MAX_STOPS: usize = 8;
 
 /// `Page.printToPDF` options.
 #[derive(Debug, Clone)]
@@ -194,7 +214,15 @@ impl Transfers {
             std::fs::DirBuilder::new().mode(0o700).create(dir.join(sub))?;
         }
         let (version, _) = watch::channel(0);
-        Ok(Arc::new(Transfers { grants, dir, conn, store: Mutex::new(Store::default()), version }))
+        Ok(Arc::new(Transfers {
+            grants,
+            dir,
+            conn,
+            store: Mutex::new(Store::default()),
+            version,
+            refusing: Default::default(),
+            stops: Default::default(),
+        }))
     }
 
     pub fn grants(&self) -> &Grants {
@@ -234,7 +262,7 @@ impl Transfers {
             s.items
                 .iter()
                 .filter(|i| i.seq > mark && i.guid.is_some() && i.tab.as_deref() == Some(tab))
-                .map(|i| json!({"handle": i.handle, "name": i.name, "state": i.state.name()}))
+                .map(|i| json!({"handle": i.handle, "name": i.name, "state": i.state.name(), "source": "untrusted_page"}))
                 .collect()
         })
     }
@@ -351,6 +379,16 @@ impl Transfers {
             });
             false
         });
+        if over && !self.refusing.swap(true, std::sync::atomic::Ordering::SeqCst) {
+            // From now on the browser itself refuses downloads (and still
+            // reports them), so a page cannot make Schlub do more work.
+            let me = self.clone();
+            tokio::spawn(async move {
+                let deadline = Instant::now() + std::time::Duration::from_secs(5);
+                let _ =
+                    me.conn.call("Browser.setDownloadBehavior", json!({"behavior": "deny", "eventsEnabled": true}), None, deadline).await;
+            });
+        }
         if over || (refused.is_some() && self.grants.destination.is_some()) {
             // Over the record limit, or allowed by the browser but the grants
             // expired: stop it and delete whatever was written.
@@ -379,13 +417,20 @@ impl Transfers {
             match (i.state, state) {
                 (State::InProgress, "inProgress") => {
                     let promised = i.total.unwrap_or(0).max(received);
-                    if promised > max {
+                    if self.grants.expired() {
+                        i.state = State::Refused;
+                        i.reason = Some("The operator's file grants expired while it was downloading.".into());
+                        Next::Stop
+                    } else if promised > max {
                         i.state = State::TooLarge;
                         i.reason = Some(format!("It is larger than the transfer limit of {max} bytes."));
                         Next::Stop
                     } else if held_by_others + promised > limits::MAX_QUARANTINE_BYTES {
                         i.state = State::TooLarge;
-                        i.reason = Some("Quarantine is full; collect or wait for earlier downloads first.".into());
+                        i.reason = Some(format!(
+                            "This session's downloads may hold at most {} bytes in all, and that is reached; it is cleared when the session ends.",
+                            limits::MAX_QUARANTINE_BYTES
+                        ));
                         Next::Stop
                     } else {
                         Next::Nothing
@@ -435,6 +480,7 @@ impl Transfers {
                             Err(_) => {
                                 i.state = State::Failed;
                                 i.reason = Some("The finished file could not be checked.".into());
+                                let _ = std::fs::remove_file(&i.path);
                             }
                         }
                     });
@@ -447,13 +493,22 @@ impl Transfers {
     }
 
     /// Ask the browser to cancel a download and delete its partial file.
+    /// At most [`MAX_STOPS`] at once; anything past that is left to the
+    /// browser's refusal and to the session's cleanup of quarantine.
     fn stop(self: &Arc<Self>, guid: &str) {
+        use std::sync::atomic::Ordering;
+        if self.stops.fetch_add(1, Ordering::SeqCst) >= MAX_STOPS {
+            self.stops.fetch_sub(1, Ordering::SeqCst);
+            let _ = std::fs::remove_file(self.dir.join("q").join(guid));
+            return;
+        }
         let me = self.clone();
         let guid = guid.to_string();
         tokio::spawn(async move {
             let deadline = Instant::now() + std::time::Duration::from_secs(5);
             let _ = me.conn.call("Browser.cancelDownload", json!({"guid": guid}), None, deadline).await;
             let _ = std::fs::remove_file(me.dir.join("q").join(&guid));
+            me.stops.fetch_sub(1, Ordering::SeqCst);
         });
     }
 
@@ -461,7 +516,9 @@ impl Transfers {
     /// that matters (began, finished, stopped).
     fn announce(&self, guid: &str) {
         let (state, detail) = self.read(|s| match s.items.iter().find(|i| i.guid.as_deref() == Some(guid)) {
-            Some(i) => (i.tab_state.clone(), json!({"download": i.handle, "state": i.state.name(), "name": i.name})),
+            Some(i) => {
+                (i.tab_state.clone(), json!({"download": i.handle, "state": i.state.name(), "name": i.name, "source": "untrusted_page"}))
+            }
             None => (None, Value::Null),
         });
         if let Some(st) = state {
@@ -473,7 +530,7 @@ impl Transfers {
 
     /// `file cancel`. Returns the transfer and whether a cancel was sent (a
     /// finished or already stopped download is left as it is).
-    pub async fn cancel(self: &Arc<Self>, handle: &str, deadline: Instant) -> Res<(Value, bool)> {
+    pub async fn cancel(self: &Arc<Self>, handle: &str, mark: &DispatchMark, deadline: Instant) -> Res<(Value, bool)> {
         let guid = self.with(|s| match s.items.iter_mut().find(|i| i.handle == handle) {
             None => Err(BrowserError::new(ErrorCode::InvalidRequest, format!("There is no download {handle} in this session."))),
             Some(i) if i.state.terminal() || i.state == State::Checking => Ok(None),
@@ -484,6 +541,8 @@ impl Transfers {
         })?;
         let sent = guid.is_some();
         if let Some(g) = guid {
+            // From here a lost reply leaves the stop uncertain (effect unknown).
+            mark.mark();
             self.conn.call("Browser.cancelDownload", json!({"guid": g}), None, deadline).await?;
             // The browser confirms with a `canceled` progress event.
             let _ = self.wait_terminal(handle, deadline).await;
@@ -535,6 +594,18 @@ impl Transfers {
                 i.name.clone(),
             )),
         })?;
+        let over = self
+            .read(|s| s.collected_count >= limits::MAX_COLLECTS || s.collected_bytes.saturating_add(bytes) > limits::MAX_COLLECTED_BYTES);
+        if over {
+            return Err(BrowserError::new(
+                ErrorCode::BudgetExceeded,
+                format!(
+                    "This session has copied as much into the operator's folder as it may ({} files or {} bytes). Nothing was written.",
+                    limits::MAX_COLLECTS,
+                    limits::MAX_COLLECTED_BYTES
+                ),
+            ));
+        }
         let wanted = match name {
             Some(n) => safe_name(n)
                 .ok_or_else(|| BrowserError::new(ErrorCode::InvalidRequest, "That name has nothing usable left once made safe."))?,
@@ -560,6 +631,8 @@ impl Transfers {
         match r {
             Ok(final_name) => {
                 self.with(|s| {
+                    s.collected_count += 1;
+                    s.collected_bytes += bytes;
                     if let Some(i) = s.items.iter_mut().find(|i| i.handle == handle) {
                         i.collected.push(final_name.clone());
                     }
@@ -604,8 +677,12 @@ impl Transfers {
             )
             .detail(json!({"reason": "not_granted", "granted": names})));
         };
-        let k = self.with(|s| s.staged.len());
+        let k = self.with(|s| {
+            s.stage_attempts += 1;
+            s.stage_attempts
+        });
         let folder = self.dir.join("up").join(k.to_string());
+        let cleanup = folder.clone();
         let to = folder.join(&g.file_name);
         let name2 = name.to_string();
         let r = tokio::task::spawn_blocking(move || {
@@ -620,12 +697,17 @@ impl Transfers {
                 self.with(|s| s.staged.insert(name.to_string(), p.clone()));
                 Ok(p)
             }
-            Err(StageError::Changed(why)) => Err(BrowserError::new(
-                ErrorCode::Denied,
-                format!("`{name}` is no longer the file the operator approved ({why}), so it was not sent."),
-            )
-            .detail(json!({"reason": "changed"}))),
-            Err(StageError::Io(e)) => Err(BrowserError::internal(&format!("the granted file could not be prepared: {e}"))),
+            Err(e) => {
+                let _ = std::fs::remove_dir_all(&cleanup);
+                Err(match e {
+                    StageError::Changed(why) => BrowserError::new(
+                        ErrorCode::Denied,
+                        format!("`{name}` is no longer the file the operator approved ({why}), so it was not sent."),
+                    )
+                    .detail(json!({"reason": "changed"})),
+                    StageError::Io(e) => BrowserError::internal(&format!("the granted file could not be prepared: {e}")),
+                })
+            }
         }
     }
 
@@ -661,7 +743,8 @@ impl Transfers {
         })
     }
 
-    fn print_slot(&self) -> Res<PathBuf> {
+    /// Where the next print goes, and how many bytes quarantine has left for it.
+    fn print_slot(&self) -> Res<(PathBuf, u64)> {
         self.read(|s| {
             let held: u64 = s.items.iter().map(held_bytes).sum();
             if s.items.len() >= limits::MAX_TRANSFERS {
@@ -673,7 +756,7 @@ impl Transfers {
             if held >= limits::MAX_QUARANTINE_BYTES {
                 return Err(BrowserError::new(ErrorCode::BudgetExceeded, "Quarantine is full; close the session to start fresh."));
             }
-            Ok(self.dir.join("pdf").join(format!("{}.pdf", s.next_print + 1)))
+            Ok((self.dir.join("pdf").join(format!("{}.pdf", s.next_print + 1)), limits::MAX_QUARANTINE_BYTES - held))
         })
     }
 }
@@ -711,6 +794,18 @@ fn check_file(path: &Path, max: u64) -> Result<(u64, String, &'static str), Stri
 const FILE_INPUT_FN: &str = "function() { if (!(this instanceof HTMLInputElement) || this.type !== 'file') return {file: false}; return {file: true, multiple: this.multiple, disabled: this.disabled}; }";
 /// The files an input holds now: names and sizes only.
 const FILES_FN: &str = "function() { return Array.from(this.files || []).map((f) => [f.name, f.size]); }";
+
+/// Whether any protected field (the shared `sensitive_js` rule) in this
+/// document holds a value. Read in a fresh isolated world, so page scripts
+/// cannot answer for it.
+const PROTECTED_FILLED_JS: &str = concat!(
+    "(() => { const S = ",
+    sensitive_js!(),
+    "; for (const el of document.querySelectorAll('input, textarea, [contenteditable]')) { if (!S(el)) continue; const v = el.isContentEditable ? el.textContent : el.value; if (v && v.length) return true; } return false; })()"
+);
+
+/// Frames a print check reads at most (the frame limits make more impossible).
+const MAX_PRINT_CHECK_FRAMES: usize = 64;
 
 /// How long an upload waits for the chooser its click opens.
 const CHOOSER_WAIT: std::time::Duration = std::time::Duration::from_millis(2000);
@@ -780,7 +875,11 @@ impl Session {
         if names.len() > 1 && !multiple {
             return Err(BrowserError::new(
                 ErrorCode::InvalidRequest,
-                format!("The input takes one file; {} were named. No file was chosen.", names.len()),
+                if via == "chooser" {
+                    format!("The click opened a chooser for one file; {} were named. No file was chosen.", names.len())
+                } else {
+                    format!("The input takes one file; {} were named. Nothing was sent.", names.len())
+                },
             ));
         }
         mark.mark();
@@ -820,6 +919,83 @@ impl Session {
         Ok((data, verified))
     }
 
+    /// Refuse when a protected field anywhere on the page (top document,
+    /// same-process and out-of-process frames) holds a value, or when some
+    /// frame could not be checked: a printed page would carry a value that
+    /// every view withholds. Shadow roots are not searched (a documented
+    /// limit, as for views).
+    async fn check_no_protected_values(&self, deadline: Instant) -> Res<()> {
+        let (children, refused) = self.state.with(|s| (s.frames.children.clone(), s.frames.refused));
+        let unchecked = || {
+            BrowserError::new(
+                ErrorCode::Denied,
+                "A frame on the page could not be checked for protected values (passwords, card numbers, codes), so nothing was printed. Try again once the page has finished loading.",
+            )
+            .detail(json!({"reason": "protected_unchecked"}))
+        };
+        if refused > 0 || children.iter().any(|c| !c.ready) {
+            return Err(unchecked());
+        }
+        // Each session reports its own frames; a frame held by a child
+        // session is checked there, not in its parent.
+        let remote: std::collections::HashSet<&str> = children.iter().map(|c| c.frame_id.as_str()).collect();
+        let sessions: Vec<(String, Option<&str>)> =
+            std::iter::once((self.sid.clone(), None)).chain(children.iter().map(|c| (c.sid.clone(), Some(c.frame_id.as_str())))).collect();
+        let mut checked = 0usize;
+        for (sid, own) in sessions {
+            let tree = self.page_in(&sid, "Page.getFrameTree", json!({}), deadline).await.map_err(|_| unchecked())?;
+            let mut frames = Vec::new();
+            let mut stack = vec![&tree["frameTree"]];
+            while let Some(node) = stack.pop() {
+                if let Some(id) = node["frame"]["id"].as_str()
+                    && (Some(id) == own || !remote.contains(id))
+                {
+                    frames.push(id.to_string());
+                }
+                if let Some(kids) = node["childFrames"].as_array() {
+                    stack.extend(kids.iter());
+                }
+            }
+            for frame in frames {
+                checked += 1;
+                if checked > MAX_PRINT_CHECK_FRAMES {
+                    return Err(unchecked());
+                }
+                let world = self
+                    .page_in(
+                        &sid,
+                        "Page.createIsolatedWorld",
+                        json!({"frameId": frame, "worldName": "schlub-print-check", "grantUniveralAccess": false}),
+                        deadline,
+                    )
+                    .await
+                    .map_err(|_| unchecked())?;
+                let ctx = world["executionContextId"].as_i64().ok_or_else(unchecked)?;
+                let r = self
+                    .page_in(
+                        &sid,
+                        "Runtime.evaluate",
+                        json!({"expression": PROTECTED_FILLED_JS, "contextId": ctx, "returnByValue": true}),
+                        deadline,
+                    )
+                    .await
+                    .map_err(|_| unchecked())?;
+                match r["result"]["value"].as_bool() {
+                    Some(false) => {}
+                    Some(true) => {
+                        return Err(BrowserError::new(
+                            ErrorCode::Denied,
+                            "A protected field on the page (a password, card number or code) holds a value, and printing would copy it into the PDF. Nothing was printed. Clear the field first, or leave this to the operator.",
+                        )
+                        .detail(json!({"reason": "protected_values"})));
+                    }
+                    None => return Err(unchecked()),
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// `file printPdf`: print this tab to a PDF in quarantine.
     pub async fn print_pdf(&self, o: &PrintOptions, deadline: Instant) -> Res<Value> {
         let transfers = self.transfers()?;
@@ -832,7 +1008,10 @@ impl Session {
             });
         }
         self.check_alive()?;
-        let path = transfers.print_slot()?;
+        // Refuse before printing when the page shows a protected value: the
+        // PDF would carry what views never show (docs/security.md).
+        self.check_no_protected_values(deadline).await?;
+        let (path, room) = transfers.print_slot()?;
         let (w, h) = o.paper.inches();
         let mut params = json!({
             "transferMode": "ReturnAsStream",
@@ -854,7 +1033,8 @@ impl Session {
             }
         })?;
         let stream = r["stream"].as_str().ok_or_else(|| BrowserError::internal("the browser returned no print stream"))?.to_string();
-        let max = transfers.grants().max_bytes;
+        // The per-file limit, and never past the quarantine total.
+        let max = transfers.grants().max_bytes.min(room);
         let read = self.read_stream(&stream, &path, max, deadline).await;
         let _ = self.page("IO.close", json!({"handle": stream}), deadline).await;
         let (bytes, sha, pages) = match read {
@@ -894,7 +1074,9 @@ impl Session {
             if n + bytes.len() as u64 > max {
                 return Err(BrowserError::new(
                     ErrorCode::TransferFailed,
-                    format!("The PDF is larger than the transfer limit of {max} bytes; nothing was kept. Print fewer `pages`."),
+                    format!(
+                        "The PDF is larger than the {max} bytes allowed (the transfer limit, or what is left of this session's quarantine); nothing was kept. Print fewer `pages`."
+                    ),
                 ));
             }
             f.write_all(&bytes).map_err(|e| BrowserError::internal(&format!("cannot write the PDF: {e}")))?;

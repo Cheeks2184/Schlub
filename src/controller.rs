@@ -917,6 +917,16 @@ async fn file_op(live: &Live, req: &Request, a: &FileArgs, deadline: Instant, st
                 .phase("validate");
         return (fail(&req.id, body, started), None);
     }
+    // Transfers belong to the session: a tab on a kind that does not use
+    // one is refused rather than ignored.
+    if !a.uses_tab() && req.tab.is_some() {
+        let body = ErrorBody::new(
+            ErrorCode::InvalidRequest,
+            format!("`tab` does not apply to file {}: downloads belong to the whole session. Nothing was done.", a.kind_name()),
+        )
+        .phase("validate");
+        return (fail(&req.id, body, started), None);
+    }
     let page = if a.uses_tab() {
         match live.tabs.resolve(req.tab.as_deref()) {
             Ok(p) => Some(p),
@@ -930,7 +940,7 @@ async fn file_op(live: &Live, req: &Request, a: &FileArgs, deadline: Instant, st
         FileArgs::Downloads => Ok((transfers.list(), Effect::None)),
         // Verified only when the browser confirmed the stop; a download that
         // had already ended is left alone (no effect).
-        FileArgs::Cancel { handle } => transfers.cancel(handle, deadline).await.map(|(d, sent)| {
+        FileArgs::Cancel { handle } => transfers.cancel(handle, &mark, deadline).await.map(|(d, sent)| {
             let effect = match (sent, d["state"].as_str()) {
                 (false, _) => Effect::None,
                 (true, Some("cancelled")) => Effect::Verified,

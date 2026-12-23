@@ -23,7 +23,8 @@
 //! | grants expire; a changed file is not sent | `expired_grants_and_changed_files_are_refused` |
 //! | unsafe grants are refused at launch | `unsafe_grants_are_refused_at_launch` |
 //! | `downloadComplete` in `wait` and `expect`; download navigation | `download_complete_and_pdf_navigation` |
-//! | PDF text is refused, not guessed | `pdf_text_is_refused` |
+//! | PDF text is refused, not guessed; `tab` refused on session kinds | `pdf_text_is_refused` |
+//! | printing never exports a protected value (page or cross-site frame) | `printing_refuses_protected_values` |
 //!
 //! Requires a supported Chromium (`SCHLUB_TEST_ENGINE` selects one). Never
 //! silently skipped.
@@ -91,6 +92,9 @@ struct Grants {
     download_dir: Option<PathBuf>,
     max_bytes: Option<u64>,
     ttl: Option<u64>,
+    /// MCP only: the controller's `TMPDIR`, so a test can look inside the
+    /// session's data root (quarantine) from outside.
+    tmpdir: Option<PathBuf>,
 }
 
 impl Grants {
@@ -179,11 +183,15 @@ impl S {
                 cmd.args(["--engine", &e]);
             }
             cmd.args(g.args());
+            if let Some(t) = &g.tmpdir {
+                cmd.env("TMPDIR", t);
+            }
             let mut child = cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit()).kill_on_drop(true).spawn().unwrap();
             let stdin = child.stdin.take().unwrap();
             let lines = BufReader::new(child.stdout.take().unwrap()).lines();
             Driver::Mcp(Box::new(McpPeer { _child: child, stdin, lines, next: 0 }))
         } else {
+            assert!(g.tmpdir.is_none(), "TMPDIR is set only for MCP sessions");
             let mut b = Client::builder(exe()).allow_origin(&fx.allowed_origin()).allow_origin(&fx.second_origin());
             if let Some(e) = engine() {
                 b = b.engine(&e);
@@ -358,6 +366,16 @@ fn pdfinfo_pages(p: &Path) -> Option<u64> {
     s.lines().find_map(|l| l.strip_prefix("Pages:")).and_then(|v| v.trim().parse().ok())
 }
 
+/// Files in every session quarantine under `tmp` (`schlub-*/transfers/q`).
+fn quarantine_files(tmp: &Path) -> Vec<String> {
+    let mut out = Vec::new();
+    for root in names_in(tmp) {
+        let q = tmp.join(&root).join("transfers/q");
+        out.extend(names_in(&q).into_iter().map(|n| format!("{root}/{n}")));
+    }
+    out
+}
+
 fn sha256sum(p: &Path) -> String {
     let out = std::process::Command::new("sha256sum").arg(p).output().expect("sha256sum runs");
     String::from_utf8_lossy(&out.stdout).split_whitespace().next().unwrap_or_default().to_string()
@@ -529,6 +547,19 @@ async fn collected_names_never_replace_or_escape() {
     assert_eq!(names_in(root.path()), vec!["out".to_string()], "nothing outside the folder");
     let bad = s.file(json!({"kind": "collect", "handle": d3, "name": "..."})).await;
     assert_eq!(bad["error"]["code"], "invalid_request", "{bad}");
+    // Copies per session are bounded: collecting again and again stops.
+    let mut made = names_in(&out).len() - 1; // without the operator's own file
+    let refusal = loop {
+        let c = s.file(json!({"kind": "collect", "handle": d1, "name": format!("copy-{made}.csv")})).await;
+        if c["ok"] != true {
+            break c;
+        }
+        made += 1;
+        assert!(made <= 128, "no bound on copies");
+    };
+    assert_eq!(refusal["error"]["code"], "budget_exceeded", "{refusal}");
+    assert_eq!(made, 128);
+    assert_eq!(names_in(&out).len(), 129);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -555,9 +586,16 @@ async fn a_replaced_folder_does_not_redirect_collection() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn failed_downloads_leave_nothing() {
     let out = TempDir::new("fail");
+    let tmp = TempDir::new("fail-tmp");
     // 1 MiB limit: `big` (2 MiB) is over it; `slow` declares exactly 1 MiB.
-    let g = Grants { download_dir: Some(out.path().to_path_buf()), max_bytes: Some(1024 * 1024), ..Grants::default() };
-    let s = S::start(&g, false).await;
+    // On MCP, with the data root under a folder this test can list.
+    let g = Grants {
+        download_dir: Some(out.path().to_path_buf()),
+        max_bytes: Some(1024 * 1024),
+        tmpdir: Some(tmp.path().to_path_buf()),
+        ..Grants::default()
+    };
+    let s = S::start(&g, true).await;
     s.go("downloads").await;
 
     // An expectation that a download completes, after a click, follows the
@@ -585,6 +623,7 @@ async fn failed_downloads_leave_nothing() {
         // `wait` (no input) answers with the transfer's own failure.
         let w = s.call("wait", json!({"until": {"kind": "downloadComplete", "download": t["handle"]}, "timeoutMs": 2000})).await;
         assert_eq!(w["error"]["code"], "transfer_failed", "{w}");
+        assert!(quarantine_empty_soon(tmp.path()).await, "{link}: partial file left: {:?}", quarantine_files(tmp.path()));
     }
 
     // Still arriving: cancel it; the browser confirms.
@@ -599,9 +638,48 @@ async fn failed_downloads_leave_nothing() {
     let w = s.call("wait", json!({"until": {"kind": "downloadComplete", "download": h}, "timeoutMs": 5000})).await;
     assert_eq!(w["error"]["code"], "transfer_failed", "a cancelled download never completes: {w}");
 
-    // Quarantine holds nothing for these, and the folder got nothing.
+    // Quarantine holds nothing for these, on record and on disk, and the
+    // folder got nothing.
     assert_eq!(s.ok("file", json!({"kind": "downloads"})).await["data"]["quarantineBytes"], 0);
+    assert!(quarantine_empty_soon(tmp.path()).await, "partial files left: {:?}", quarantine_files(tmp.path()));
+    assert!(!names_in(tmp.path()).is_empty(), "the session's data root was found");
     assert!(out.names().is_empty(), "{:?}", out.names());
+}
+
+/// Whether quarantine under `tmp` is empty within a few seconds (the
+/// browser's cancel and Schlub's deletion run after the answer).
+async fn quarantine_empty_soon(tmp: &Path) -> bool {
+    for _ in 0..50 {
+        if quarantine_files(tmp).is_empty() {
+            return true;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    false
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn printing_refuses_protected_values() {
+    let out = TempDir::new("protect");
+    let g = Grants { download_dir: Some(out.path().to_path_buf()), ..Grants::default() };
+    let s = S::start(&g, false).await;
+    s.go("print?card=1&frame=1").await;
+    // Nothing typed yet: printing is fine.
+    s.ok("file", json!({"kind": "printPdf"})).await;
+    // A card number in the page itself.
+    s.ok("act", json!({"kind": "fill", "target": {"label": "Card number"}, "text": "4111111111111111"})).await;
+    let p = s.file(json!({"kind": "printPdf"})).await;
+    assert_eq!((p["error"]["code"].clone(), p["error"]["detail"]["reason"].clone()), (json!("denied"), json!("protected_values")), "{p}");
+    assert_eq!(p["effect"], "none", "{p}");
+    // A card number inside a cross-site frame.
+    s.go("print?frame=1").await;
+    let f = s.frame("Payment").await;
+    s.ok("act", json!({"kind": "fill", "target": {"label": "Card number", "frame": f}, "text": "4111111111111111"})).await;
+    let p = s.file(json!({"kind": "printPdf"})).await;
+    assert_eq!(p["error"]["detail"]["reason"], "protected_values", "{p}");
+    // Only the first print exists.
+    let l = s.ok("file", json!({"kind": "downloads"})).await;
+    assert_eq!(l["data"]["transfers"].as_array().unwrap().len(), 1, "{l}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -669,9 +747,14 @@ async fn expired_grants_and_changed_files_are_refused() {
     std::fs::write(&a, b"tampered\n").unwrap();
     let u = s.file(json!({"kind": "upload", "target": {"label": "Receipt"}, "files": ["a"]})).await;
     assert_eq!((u["error"]["code"].clone(), u["error"]["detail"]["reason"].clone()), (json!("denied"), json!("changed")), "{u}");
+    // A refused file does not block the next upload (each attempt is staged apart).
+    let ok = s.file(json!({"kind": "upload", "target": {"label": "Photos"}, "files": ["b"]})).await;
+    assert_eq!(ok["effect"], "verified", "{ok}");
     let held = s.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Send"}})).await;
     let _ = held;
-    assert!(s.uploads(1).await.is_empty(), "nothing reached the server");
+    let got = s.uploads(1).await;
+    assert_eq!(got.len(), 1, "only the unchanged file reached the server: {got:?}");
+    assert_eq!((got[0].field.as_str(), got[0].sha256.clone()), ("photos", s4c::sha256_hex(b"approved too\n")));
     // A file that is not granted.
     let u = s.file(json!({"kind": "upload", "target": {"label": "Receipt"}, "files": ["c"]})).await;
     assert_eq!(u["error"]["detail"]["reason"], "not_granted", "{u}");
@@ -761,6 +844,9 @@ async fn pdf_text_is_refused() {
     let out = TempDir::new("pdftext");
     let g = Grants { download_dir: Some(out.path().to_path_buf()), ..Grants::default() };
     let s = S::start(&g, true).await;
+    // Transfers belong to the session: a tab is refused, not ignored.
+    let t = s.file(json!({"kind": "downloads", "tab": "t1"})).await;
+    assert_eq!(t["error"]["code"], "invalid_request", "{t}");
     let o = s.file(json!({"kind": "readPdf", "handle": "d1"})).await;
     assert_eq!(o["error"]["code"], "unsupported", "{o}");
     assert_eq!(o["error"]["detail"]["coverage"], "docs/s4c.md#pdf-coverage", "{o}");
