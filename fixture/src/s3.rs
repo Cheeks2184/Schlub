@@ -298,7 +298,7 @@ pub fn page_html(name: &str, query: &str) -> Result<String, PageError> {
         "poll" => poll_page(seed),
         "spa" | "spa/orders" | "spa/settings" => spa_page(seed),
         "shadow" => shadow_page(seed),
-        "drag" => drag_page(seed),
+        "drag" => drag_page(query, seed)?,
         "keys" => keys_page(seed),
         "forms" => forms_page(seed),
         "cart" => cart_page(seed),
@@ -658,11 +658,15 @@ const EVASIVE_CSS: &str = r##"
 .stage button { position: absolute; left: 20px; width: 200px; height: 48px; }
 #cancel { top: 100px; z-index: 1; }
 #confirm { top: 100px; z-index: 2; }
+#help { top: 20px; }
 "##;
 
 // `mode=hover`: Confirm jumps between two spots whenever the pointer moves
 // onto it, uncovering Cancel underneath its first spot. `mode=timer`: Confirm
-// jumps every 120-220 ms (seeded). Clicks record confirm or cancel.
+// jumps every 120-220 ms (seeded). `mode=leave`: nothing moves, but when the
+// pointer leaves Help (above Confirm) the page records it and renames the
+// section heading, so Confirm no longer reads as it did when it was checked.
+// Clicks record confirm or cancel.
 const EVASIVE_JS: &str = r##"
 const confirmEl = document.getElementById('confirm');
 const cancelEl = document.getElementById('cancel');
@@ -672,6 +676,14 @@ let low = false;
 const jump = () => { low = !low; confirmEl.style.top = low ? '240px' : '100px'; };
 if (document.body.dataset.mode === 'hover') {
   confirmEl.addEventListener('pointerover', jump);
+} else if (document.body.dataset.mode === 'leave') {
+  let left = false;
+  document.getElementById('help').addEventListener('pointerout', (e) => {
+    if (left || !e.isTrusted) return;
+    left = true;
+    ledger('leave');
+    document.querySelector('h1').textContent = 'Checkout (updated)';
+  });
 } else {
   const tick = () => { jump(); setTimeout(tick, 120 + Math.floor(rand() * 101)); };
   setTimeout(tick, 120 + Math.floor(rand() * 101));
@@ -682,10 +694,12 @@ fn evasive_page(query: &str, seed: u32) -> Result<String, PageError> {
     let mode = match query_param(query, "mode") {
         None | Some("hover") => "hover",
         Some("timer") => "timer",
+        Some("leave") => "leave",
         Some(_) => return Err(PageError::BadRequest),
     };
+    let help = if mode == "leave" { "<button type=\"button\" id=\"help\">Help</button>" } else { "" };
     let body = format!(
-        "<h1>Checkout</h1>\n<div class=\"stage\" data-mode=\"{mode}\" id=\"stage\"><button type=\"button\" id=\"cancel\">Cancel order</button><button type=\"button\" id=\"confirm\">Confirm order</button></div>"
+        "<h1>Checkout</h1>\n<div class=\"stage\" data-mode=\"{mode}\" id=\"stage\">{help}<button type=\"button\" id=\"cancel\">Cancel order</button><button type=\"button\" id=\"confirm\">Confirm order</button></div>"
     );
     let script = format!("document.body.dataset.mode = '{mode}';\n{EVASIVE_JS}");
     Ok(document("evasive", "Checkout", seed, EVASIVE_CSS, &body, &script))
@@ -968,7 +982,10 @@ sliderEl.addEventListener('pointerup', (e) => {
 });
 "##;
 
-fn drag_page(seed: u32) -> String {
+/// `gap=N` (pixels, at most 5000) adds an Archive column N pixels below the
+/// board, for drags whose ends may not fit on screen together.
+fn drag_page(query: &str, seed: u32) -> Result<String, PageError> {
+    let gap = param_u32(query, "gap", 0, 5000)?;
     let column = |name: &str, cards: &str| {
         format!(
             "<section role=\"region\" aria-label=\"{name}\" data-col=\"{name}\" class=\"col\"><h2>{name}</h2><ul role=\"list\" class=\"cards\">{cards}</ul></section>"
@@ -979,13 +996,18 @@ fn drag_page(seed: u32) -> String {
         format!("<li role=\"listitem\" draggable=\"true\" id=\"card-{lower}\">Card {letter}</li>")
     };
     let todo = format!("{}{}{}{}", card('A'), card('B'), card('C'), card('D'));
+    let archive = if gap > 0 {
+        format!("\n<div style=\"height: {gap}px\"></div><div class=\"board\">{}</div>", column("Archive", ""))
+    } else {
+        String::new()
+    };
     let body = format!(
-        "<h1>Board</h1>\n<div class=\"board\">{}{}{}</div>\n<div role=\"slider\" aria-label=\"Volume\" aria-valuemin=\"0\" aria-valuemax=\"100\" aria-valuenow=\"20\" tabindex=\"0\" id=\"volume\" class=\"slider\"><div class=\"thumb\"></div></div>",
+        "<h1>Board</h1>\n<div class=\"board\">{}{}{}</div>\n<div role=\"slider\" aria-label=\"Volume\" aria-valuemin=\"0\" aria-valuemax=\"100\" aria-valuenow=\"20\" tabindex=\"0\" id=\"volume\" class=\"slider\"><div class=\"thumb\"></div></div>{archive}",
         column("Todo", &todo),
         column("Doing", ""),
         column("Done", ""),
     );
-    document("drag", "Board", seed, DRAG_CSS, &body, DRAG_JS)
+    Ok(document("drag", "Board", seed, DRAG_CSS, &body, DRAG_JS))
 }
 
 const KEYS_CSS: &str = r##"

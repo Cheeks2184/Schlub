@@ -24,6 +24,7 @@ use super::locate::{RefState, Target, fresh_index};
 use super::session::Session;
 use super::view::{self, Unusable};
 use super::{BrowserError, Res};
+use crate::limits;
 use crate::protocol::outcome::ErrorCode;
 use crate::protocol::request::{Predicate, Selector, SelectorKind};
 
@@ -236,6 +237,24 @@ impl Session {
                     _ => {
                         let (idx, loader) = pass.index(self, deadline).await?;
                         match self.matches(idx, loader, target, deadline).await {
+                            // CSS matches stop one past the cap: the count is
+                            // then only a lower bound, which decides `min` and a
+                            // smaller `max` but not a larger one.
+                            Ok(h) if matches!(target.kind, SelectorKind::Css(_)) && h.len() > limits::MAX_EXTRACT_MATCHES => {
+                                let n = h.len() as u64;
+                                return Ok(match (min, max) {
+                                    (Some(m), _) if n < *m => Tri::Unknown(format!(
+                                        "More than {} elements match, and only that many are counted.",
+                                        limits::MAX_EXTRACT_MATCHES
+                                    )),
+                                    (_, Some(m)) if n > *m => Tri::False,
+                                    (_, None) => Tri::True,
+                                    _ => Tri::Unknown(format!(
+                                        "More than {} elements match, and only that many are counted.",
+                                        limits::MAX_EXTRACT_MATCHES
+                                    )),
+                                });
+                            }
                             Ok(h) => Some(h.len() as u64),
                             Err(e) if is_undecided(&e) => return Ok(Tri::Unknown(e.message)),
                             Err(e) if e.code == ErrorCode::NotFound => Some(0),

@@ -71,6 +71,9 @@ pub struct PageState {
     /// Data of an HTML drag the browser intercepted (`Input.dragIntercepted`),
     /// waiting to be dropped by a `drag` action.
     pub drag: Option<Value>,
+    /// Document (loader) whose dispatch guard could not be read back after
+    /// input: it is removed before the next action (`act::disarm_unread_guard`).
+    pub guard_unread: Option<String>,
     pub events: EventRing,
     /// Loader ID → document number, for `d<n>` handles.
     docs: HashMap<String, u64>,
@@ -562,8 +565,12 @@ fn handle_event(ev: &Event, conn: &Connection, policy: &OriginPolicy, sid: &str,
             // `sameDocument` and `historySameDocument` (a back/forward between
             // pushState entries) load nothing.
             let same_doc = ev.params["navigationType"].as_str().is_some_and(|t| t == "sameDocument" || t == "historySameDocument");
+            // A request that opens a new tab or window or becomes a download
+            // (`disposition`, requested navigations only) never replaces this
+            // document, and no lifecycle event would end the wait for it.
+            let elsewhere = ev.params["disposition"].as_str().is_some_and(|d| d != "currentTab");
             state.update(|s| {
-                if (s.main_frame.is_empty() || frame == s.main_frame) && !same_doc {
+                if (s.main_frame.is_empty() || frame == s.main_frame) && !same_doc && !elsewhere {
                     s.nav_pending = true;
                 }
             });

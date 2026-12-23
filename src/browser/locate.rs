@@ -199,7 +199,10 @@ impl Session {
         };
         let ids: Vec<i64> = found["nodeIds"].as_array().map(|a| a.iter().filter_map(Value::as_i64).collect()).unwrap_or_default();
         let mut hits = Vec::new();
-        for id in ids.into_iter().take(crate::limits::MAX_EXTRACT_MATCHES) {
+        // One past the cap, so callers can tell a capped result from one that
+        // fits exactly (`extract_fresh` reports `capped`); they keep at most
+        // the cap.
+        for id in ids.into_iter().take(crate::limits::MAX_EXTRACT_MATCHES + 1) {
             let d = self.page("DOM.describeNode", json!({"nodeId": id}), deadline).await?;
             let Some(b) = d["node"]["backendNodeId"].as_i64() else { continue };
             hits.push(match idx.by_backend(b) {

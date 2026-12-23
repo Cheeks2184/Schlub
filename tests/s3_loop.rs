@@ -485,6 +485,20 @@ async fn evasive_targets_are_never_misclicked_and_refusals_are_honest() {
     assert_eq!(o.effect.as_str(), "unknown", "input reached the page, so the effect is not `none`: {}", show(&o));
     assert!(entries(&h.ledger_settled(0, Duration::from_millis(200)).await).is_empty(), "Cancel was never clicked");
 
+    // Leave mode: the pointer rests on Help; moving it to Confirm makes the
+    // page see it leave Help (a boundary event, before any move or press),
+    // and the page reacts by renaming Confirm's section. Everything after is
+    // stopped, but the page already saw input, so this is not "nothing sent":
+    // no silent retry, effect unknown, and Confirm is never clicked.
+    h.fx.reset();
+    h.go("evasive?mode=leave").await;
+    h.ok("act", json!({"kind": "hover", "target": {"role": "button", "name": "Help"}})).await;
+    let o = h.c.call(Call::new("act", click.clone()).with_timeout(Duration::from_secs(3))).await.expect("transport works");
+    assert!(!o.ok, "{}", show(&o));
+    assert_eq!(code(&o), "stale_ref", "{}", show(&o));
+    assert_eq!(o.effect.as_str(), "unknown", "the page saw the pointer leave Help: {}", show(&o));
+    assert_eq!(entries(&h.ledger_settled(1, Duration::from_secs(2)).await), vec![pair("leave", "")], "Confirm was never clicked");
+
     // Timer mode: Confirm jumps every 120-220 ms. Every attempt either confirms
     // or is refused; none ever reaches Cancel, and a refusal says whether input
     // was sent.
@@ -629,6 +643,37 @@ async fn drag_and_pointer_gestures() {
     assert_eq!(l[1].action, "volume");
     let v: i64 = l[1].item.parse().unwrap();
     assert!((70..=80).contains(&v), "slider follows the pointer: {v}");
+
+    // Ends that fit on screen together only at one scroll position: readying
+    // the destination scrolls the card away, so the card is brought back with
+    // the least scrolling and both are measured again in place. The press
+    // lands on the card and the drop on the column (measuring each end with
+    // its own scroll used to drop at a stale point and lose the move).
+    h.fx.reset();
+    h.go("drag?gap=300").await;
+    let o = h
+        .call(
+            "act",
+            json!({"kind": "drag", "target": {"role": "listitem", "hasText": "Card B"}, "to": {"role": "region", "name": "Archive"}}),
+        )
+        .await;
+    assert!(o.ok, "{}", show(&o));
+    assert_eq!(entries(&h.ledger_settled(1, Duration::from_secs(3)).await), vec![pair("move", "B:Archive")]);
+
+    // Ends too far apart for the viewport: refused before any input, never
+    // dragged to where the destination used to be.
+    h.fx.reset();
+    h.go("drag?gap=3000").await;
+    let o = h
+        .call(
+            "act",
+            json!({"kind": "drag", "target": {"role": "listitem", "hasText": "Card C"}, "to": {"role": "region", "name": "Archive"}}),
+        )
+        .await;
+    assert!(!o.ok, "{}", show(&o));
+    assert_eq!(code(&o), "not_actionable", "{}", show(&o));
+    assert_eq!(o.effect.as_str(), "none", "{}", show(&o));
+    assert!(entries(&h.ledger_settled(0, Duration::from_millis(300)).await).is_empty());
     h.close().await;
 }
 

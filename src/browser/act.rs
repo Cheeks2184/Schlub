@@ -52,6 +52,8 @@ const STILL: f64 = 0.5;
 const MODAL_PATIENCE: Duration = Duration::from_millis(1000);
 /// How long a drag waits for the page to start an HTML drag-and-drop.
 const DRAG_START_WAIT: Duration = Duration::from_millis(250);
+/// Samples of an in-place actionability check (`ready_in_place`).
+const IN_PLACE_SAMPLES: usize = 5;
 
 /// DOM-side identity signature of an element, the counterpart of the page
 /// index's context digest (`PageIndex::context`), following the same rules:
@@ -149,7 +151,7 @@ const CONTAINS_FN: &str = r#"function(hit) {
 /// input; removed right after. Lives in the isolated world, invisible to page
 /// scripts. Only trusted (real input) events are judged.
 const GUARD_FN: &str = concat!(
-    r#"function(types, expect, pt) {
+    r#"function(types, expect, pt, ms) {
   const target = this;
   const old = globalThis.__schlubGuard;
   if (old && old.off) old.off();
@@ -160,10 +162,19 @@ const GUARD_FN: &str = concat!(
   // otherwise report the change so the check runs again (nothing was sent).
   if (expect !== null && sig(target) !== expect) return 'changed';
   const MOVES = ['pointermove', 'mousemove', 'pointerover', 'mouseover'];
+  // Boundary events go to the elements the pointer leaves and enters (one
+  // enter/leave per ancestor), not to the node under the pointer, so their
+  // own path says nothing about where the input lands.
+  const ENTRY = ['pointerout', 'pointerleave', 'mouseout', 'mouseleave', 'pointerenter', 'mouseenter'];
   // `first`: the listeners were installed when the document was created
   // (GUARD_PRE), before any page script, so a blocked event reached no page
   // listener at all. Otherwise listeners are added now, after the page's own.
-  const st = {seen: 0, hits: 0, pressHits: 0, blocked: 0, changed: 0, first: globalThis.__schlubPre === true};
+  // `passed`: boundary events let through because the point was on the target.
+  // `late`: events after the guard expired (`ms`, the action's remaining
+  // time), let through unjudged; a guard that could not be read back must not
+  // judge later, unguarded input.
+  const st = {seen: 0, hits: 0, pressHits: 0, blocked: 0, changed: 0, passed: 0, late: 0, first: globalThis.__schlubPre === true};
+  const until = performance.now() + (ms > 0 ? ms : 0);
   const inside = (n) => {
     for (; n; n = n.parentNode || n.host || null) {
       if (n === target) return true;
@@ -182,9 +193,36 @@ const GUARD_FN: &str = concat!(
   // (`pt`, viewport CSS pixels) and before the press landed. Chrome also sends
   // hover-update moves of its own when the layout under a resting pointer
   // changes (a dialog closing after the click); those are left alone.
+  // The deepest element under the point, through open shadow roots (a closed
+  // root stops at its host, matched against `closedHost` like event paths).
+  const under = (x, y) => {
+    let h = document.elementFromPoint(x, y);
+    while (h && h.shadowRoot) {
+      const d = h.shadowRoot.elementFromPoint(x, y);
+      if (!d || d === h) break;
+      h = d;
+    }
+    return h;
+  };
+  const onTarget = (n) => !!n && (inside(n) || (closedHost !== null && n === closedHost)) && (expect === null || sig(target) === expect);
   let pressed = false;
   const judge = (e) => {
     if (!e.isTrusted || !types.includes(e.type)) return;
+    if (performance.now() > until) { st.late++; return; }
+    if (ENTRY.includes(e.type)) {
+      // Once the press landed, later boundary events are the page's own
+      // hover updates (a menu closing under the resting pointer): left alone.
+      if (!pt || (pressed && st.pressHits > 0)) return;
+      // Judged by what is under Schlub's point: entering or leaving because
+      // the pointer arrives on the target is part of the intended input;
+      // anything else is stopped like a misdirected move, before the page
+      // sees it, so a fully stopped sequence still proves nothing arrived.
+      if (onTarget(under(pt[0], pt[1]))) { st.passed++; return; }
+      st.seen++;
+      st.blocked++;
+      e.stopImmediatePropagation();
+      return;
+    }
     if (MOVES.includes(e.type)
       && (pressed || !pt || Math.abs(e.clientX - pt[0]) > 1.5 || Math.abs(e.clientY - pt[1]) > 1.5)) return;
     if (!MOVES.includes(e.type)) pressed = true;
@@ -226,17 +264,26 @@ const GUARD_FN: &str = concat!(
 pub const GUARD_PRE: &str = r#"(() => {
   if (globalThis.__schlubPre) return;
   const types = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick', 'auxclick', 'contextmenu',
-    'touchstart', 'touchend', 'pointermove', 'mousemove', 'pointerover', 'mouseover', 'keydown', 'keypress', 'beforeinput'];
+    'touchstart', 'touchend', 'pointermove', 'mousemove', 'pointerover', 'mouseover', 'keydown', 'keypress', 'beforeinput',
+    'pointerout', 'pointerleave', 'mouseout', 'mouseleave', 'pointerenter', 'mouseenter'];
   const h = (e) => { const g = globalThis.__schlubGuard; if (g && g.handle) g.handle(e); };
   for (const t of types) window.addEventListener(t, h, {capture: true});
   globalThis.__schlubPre = true;
 })()"#;
 
-const GUARD_READ: &str = "(() => { const g = globalThis.__schlubGuard; if (!g) return null; g.off(); globalThis.__schlubGuard = null; return {seen: g.seen, hits: g.hits, pressHits: g.pressHits, blocked: g.blocked, changed: g.changed, first: g.first}; })()";
+const GUARD_READ: &str = "(() => { const g = globalThis.__schlubGuard; if (!g) return null; g.off(); globalThis.__schlubGuard = null; return {seen: g.seen, hits: g.hits, pressHits: g.pressHits, blocked: g.blocked, changed: g.changed, passed: g.passed, late: g.late, first: g.first}; })()";
 
 /// Pointer input that should land on the target, including the move that
-/// brings the pointer there (a hover on the wrong element is stopped too).
+/// brings the pointer there and the boundary events it causes (a hover on the
+/// wrong element is stopped too). Every event a click sends is judged, so a
+/// fully stopped click proves nothing reached the page.
 const POINTER_EVENTS: &[&str] = &[
+    "pointerout",
+    "pointerleave",
+    "mouseout",
+    "mouseleave",
+    "pointerenter",
+    "mouseenter",
     "pointermove",
     "mousemove",
     "pointerover",
@@ -251,9 +298,59 @@ const POINTER_EVENTS: &[&str] = &[
     "contextmenu",
 ];
 /// Drag: only the press must land on the source; the moves go elsewhere.
+/// The moves and the release are not judged, so a stopped press is never
+/// proof that nothing reached the page (see `Proof`).
 const PRESS_EVENTS: &[&str] = &["pointerdown", "mousedown"];
-const TOUCH_EVENTS: &[&str] = &["touchstart", "touchend", "pointerdown", "pointerup", "mousedown", "mouseup", "click"];
+/// A tap: Chromium sends `pointerover`/`pointerenter` at the touch point
+/// before the press, and the trailing `pointerout`/`pointerleave` after it;
+/// compatibility mouse events follow only if the touch was not cancelled.
+const TOUCH_EVENTS: &[&str] = &[
+    "pointerover",
+    "pointerenter",
+    "pointerout",
+    "pointerleave",
+    "touchstart",
+    "touchend",
+    "pointerdown",
+    "pointerup",
+    "mousedown",
+    "mouseup",
+    "click",
+];
 const KEY_EVENTS: &[&str] = &["keydown", "keypress", "beforeinput"];
+
+/// Extra lifetime of a dispatch guard beyond the action's deadline, for the
+/// read that follows the input.
+const GUARD_EXPIRY_MARGIN_MS: u64 = 600;
+
+/// Lifetime of a dispatch guard in milliseconds: the action's remaining time
+/// plus [`GUARD_EXPIRY_MARGIN_MS`]. A guard that could not be read back thus
+/// never judges input sent by a later action (see `GUARD_FN`, `late`).
+fn guard_ms(deadline: Instant) -> u64 {
+    u64::try_from(deadline.saturating_duration_since(Instant::now()).as_millis()).unwrap_or(u64::MAX / 2) + GUARD_EXPIRY_MARGIN_MS
+}
+
+/// Result of reading the dispatch guard back after input.
+enum GuardRead {
+    /// The guard's counters.
+    Read(Value),
+    /// The document (and the guard with it) was replaced.
+    Gone,
+    /// The read failed while the document stayed: the verdict is unknown.
+    Failed,
+}
+
+/// What a guard that stopped every event it judged can prove (`guarded`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Proof {
+    /// Every event the input sends is judged (`POINTER_EVENTS`,
+    /// `TOUCH_EVENTS`): if all were stopped, nothing reached the page and the
+    /// action may check again and retry.
+    Complete,
+    /// Only the press is judged (`PRESS_EVENTS`): moves and the release go to
+    /// the page regardless, so a stopped press leaves the effect uncertain.
+    PressOnly,
+}
 
 const FOCUSED_FN: &str = r#"function() {
   let a = document.activeElement;
@@ -339,6 +436,8 @@ const SELECTED_FN: &str = "function() { return Array.from(this.options).filter(o
 const ARIA_SELECTED_FN: &str =
     "function() { return this.getAttribute('aria-selected') === 'true' || this.getAttribute('aria-checked') === 'true'; }";
 
+/// Scroll the element into view with the least movement (`drag_ends`).
+const NEAREST_FN: &str = "function() { this.scrollIntoView({block: 'nearest', inline: 'nearest', behavior: 'instant'}); return true; }";
 const CENTER_FN: &str = "function() { this.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'}); return true; }";
 
 /// The element that actually scrolls for a scroll aimed at `this`: `this` if it
@@ -465,6 +564,7 @@ impl Session {
     /// Perform one action, verify it and shape its answer.
     pub async fn act(&self, args: &ActArgs, mark: &DispatchMark, deadline: Instant) -> Res<ActResult> {
         self.check_alive()?;
+        self.disarm_unread_guard(deadline).await?;
         let pre_loader = self.current_loader();
         let pre_changes = self.state.with(|s| s.changes);
         // Pre-state: an expectation that is already true cannot serve as evidence.
@@ -592,6 +692,15 @@ impl Session {
             }
             ActReturn::Delta => {
                 let Some(loader) = loader else { return };
+                // A dialog pauses the page's scripts, so no view can be read
+                // until it is answered (`data.dialog` says so too).
+                if self.state.with(|s| s.dialog.is_some()) {
+                    warnings.push(Warning::new(
+                        "view_unavailable",
+                        "A page dialog is open, so the page cannot be read until it is answered. Dialog handling is not available yet.",
+                    ));
+                    return;
+                }
                 let base = match args.since {
                     Some(r) => Some(r),
                     None => self.views.lock().expect("views poisoned").latest(&loader).map(|s| s.rev),
@@ -636,13 +745,18 @@ impl Session {
         match &args.action {
             Action::Click { button, modifiers } => {
                 let r = self.ready(args.target(), Need::Pointer, deadline).await?;
-                self.guarded(&r, POINTER_EVENTS, mark, deadline, |s| s.mouse_click(r.pt, *button, *modifiers, 1, deadline)).await?;
+                self.guarded(&r, POINTER_EVENTS, Proof::Complete, mark, deadline, |s| {
+                    s.mouse_click(r.pt, *button, *modifiers, 1, deadline)
+                })
+                .await?;
                 Ok(Done::sent(Some(r.t), json!({"kind": "dispatch", "input": "click"})))
             }
             Action::DoubleClick { modifiers } => {
                 let r = self.ready(args.target(), Need::Pointer, deadline).await?;
-                self.guarded(&r, POINTER_EVENTS, mark, deadline, |s| s.mouse_click(r.pt, MouseButton::Left, *modifiers, 2, deadline))
-                    .await?;
+                self.guarded(&r, POINTER_EVENTS, Proof::Complete, mark, deadline, |s| {
+                    s.mouse_click(r.pt, MouseButton::Left, *modifiers, 2, deadline)
+                })
+                .await?;
                 Ok(Done::sent(Some(r.t), json!({"kind": "dispatch", "input": "doubleClick"})))
             }
             Action::Hover => {
@@ -654,7 +768,7 @@ impl Session {
             }
             Action::Tap => {
                 let r = self.ready(args.target(), Need::Pointer, deadline).await?;
-                self.guarded(&r, TOUCH_EVENTS, mark, deadline, |s| s.tap(r.pt, deadline)).await?;
+                self.guarded(&r, TOUCH_EVENTS, Proof::Complete, mark, deadline, |s| s.tap(r.pt, deadline)).await?;
                 Ok(Done::sent(Some(r.t), json!({"kind": "dispatch", "input": "tap"})))
             }
             Action::Focus => {
@@ -679,7 +793,7 @@ impl Session {
             Action::Key { chord } => self.key(args.target.as_ref(), chord, mark, deadline).await,
             Action::Pointer { steps } => {
                 let r = self.ready(args.target(), Need::Pointer, deadline).await?;
-                self.guarded(&r, PRESS_EVENTS, mark, deadline, |s| s.pointer_steps(&r.quad, steps, deadline)).await?;
+                self.guarded(&r, PRESS_EVENTS, Proof::PressOnly, mark, deadline, |s| s.pointer_steps(&r.quad, steps, deadline)).await?;
                 Ok(Done::sent(Some(r.t), json!({"kind": "dispatch", "input": "pointer", "steps": steps.len()})))
             }
             Action::Scroll { dx, dy, to } => self.scroll(args.target.as_ref(), *dx, *dy, to.as_ref(), mark, deadline).await,
@@ -700,7 +814,7 @@ impl Session {
         let mut modal_since: Option<(Value, Instant)> = None;
         loop {
             self.check_alive().map_err(|e| e.phase("actionability"))?;
-            match self.ready_once(sel, need, &mut centered, deadline).await {
+            match self.ready_once(sel, need, false, &mut centered, deadline).await {
                 Ok(Ok(r)) => return Ok(r),
                 Ok(Err(p)) => {
                     match &p {
@@ -731,7 +845,16 @@ impl Session {
     }
 
     /// One actionability attempt. `Ok(Err(pending))` means "not yet".
-    async fn ready_once(&self, sel: &Selector, need: Need, centered: &mut bool, deadline: Instant) -> Res<Result<Ready, Pending>> {
+    /// `in_place`: measure without scrolling anything (`drag_ends`), so a
+    /// target outside the viewport stays pending.
+    async fn ready_once(
+        &self,
+        sel: &Selector,
+        need: Need,
+        in_place: bool,
+        centered: &mut bool,
+        deadline: Instant,
+    ) -> Res<Result<Ready, Pending>> {
         let t0 = self.activity_total(deadline).await?;
         let (idx, loader) = fresh_index(self, deadline).await?;
         let t = match self.resolve_in(&idx, &loader, sel, deadline).await {
@@ -769,7 +892,7 @@ impl Session {
                 }
             }
         }
-        let (pt, quad, scroll) = match self.stable_point(t.backend, deadline).await? {
+        let (pt, quad, scroll) = match self.stable_point(t.backend, !in_place, deadline).await? {
             Ok(v) => v,
             Err(p) => return Ok(Err(p)),
         };
@@ -782,7 +905,7 @@ impl Session {
                 Some(occluder) => {
                     // Sticky headers and footers often cover an element that was
                     // scrolled just into view: centre it once and look again.
-                    if !*centered {
+                    if !*centered && !in_place {
                         *centered = true;
                         let _ = self.call_on(t.backend, CENTER_FN, vec![], deadline).await?;
                         return Ok(Err(Pending::Occluded(occluder)));
@@ -816,8 +939,15 @@ impl Session {
     /// Returns the point to press: the centre of the box's visible part.
     /// Returns the point to press (viewport coordinates), the box, and the
     /// page's scroll offset at the time of measuring (for the hit test).
-    async fn stable_point(&self, backend: i64, deadline: Instant) -> Res<Result<((f64, f64), [f64; 8], (f64, f64)), Pending>> {
-        let _ = self.page("DOM.scrollIntoViewIfNeeded", json!({"backendNodeId": backend}), deadline).await;
+    async fn stable_point(
+        &self,
+        backend: i64,
+        scroll: bool,
+        deadline: Instant,
+    ) -> Res<Result<((f64, f64), [f64; 8], (f64, f64)), Pending>> {
+        if scroll {
+            let _ = self.page("DOM.scrollIntoViewIfNeeded", json!({"backendNodeId": backend}), deadline).await;
+        }
         let Some(first) = self.quads(backend, deadline).await?.into_iter().find(|q| quad_area(q) > 0.0) else {
             return Ok(Err(Pending::Invisible));
         };
@@ -954,7 +1084,15 @@ impl Session {
 
     /// Run `send` with the dispatch guard armed on the target (module comment,
     /// step 3). Marks the dispatch boundary.
-    async fn guarded<'a, F, Fut>(&'a self, r: &Ready, types: &[&str], mark: &DispatchMark, deadline: Instant, send: F) -> Res<()>
+    async fn guarded<'a, F, Fut>(
+        &'a self,
+        r: &Ready,
+        types: &[&str],
+        proof: Proof,
+        mark: &DispatchMark,
+        deadline: Instant,
+        send: F,
+    ) -> Res<()>
     where
         F: FnOnce(&'a Session) -> Fut,
         Fut: std::future::Future<Output = Res<()>>,
@@ -965,7 +1103,12 @@ impl Session {
             .call_on(
                 r.t.backend,
                 GUARD_FN,
-                vec![json!({"value": types}), json!({"value": expect}), json!({"value": [r.pt.0, r.pt.1]})],
+                vec![
+                    json!({"value": types}),
+                    json!({"value": expect}),
+                    json!({"value": [r.pt.0, r.pt.1]}),
+                    json!({"value": guard_ms(deadline)}),
+                ],
                 deadline,
             )
             .await?;
@@ -984,19 +1127,39 @@ impl Session {
         }
         mark.mark();
         let sent = send(self).await;
-        let guard = self.read_guard(deadline).await;
+        let guard = self.read_guard(&r.t, deadline).await;
         sent?;
-        if let Some(g) = guard
-            && g["blocked"].as_u64().unwrap_or(0) > 0
-        {
+        let g = match guard {
+            GuardRead::Read(g) => g,
+            // The document was replaced (a link or form navigated): the guard
+            // went with it, and nothing after the navigation was judged.
+            GuardRead::Gone => return Ok(()),
+            GuardRead::Failed => {
+                return Err(BrowserError::new(
+                    ErrorCode::OutcomeUnknown,
+                    "Schlub could not confirm where the input landed. Check the page before retrying.",
+                )
+                .phase("dispatch"));
+            }
+        };
+        let n = |k: &str| g[k].as_u64().unwrap_or(0);
+        if n("blocked") > 0 {
             // Proof that nothing reached the page: the guard's listeners ran
             // before every page listener (installed at document creation) and
             // stopped every event Schlub sent, including the move that brings
-            // the pointer over the target (a hover the page reacted to is an
-            // effect). Then the input was effectively never sent, and checking
-            // again is as safe as before the first attempt.
-            let n = |k: &str| g[k].as_u64().unwrap_or(0);
-            if g["first"] == true && n("seen") > 0 && n("hits") == 0 && n("blocked") == n("seen") {
+            // the pointer over the target and the boundary events it causes (a
+            // hover the page reacted to is an effect), and judged every one of
+            // them (`Proof::Complete`, none expired). Then the input was
+            // effectively never sent, and checking again is as safe as before
+            // the first attempt.
+            if proof == Proof::Complete
+                && g["first"] == true
+                && n("seen") > 0
+                && n("hits") == 0
+                && n("passed") == 0
+                && n("late") == 0
+                && n("blocked") == n("seen")
+            {
                 mark.clear();
                 let mut e = BrowserError::new(ErrorCode::NotActionable, "The target kept moving or changing at the moment of input.")
                     .phase("actionability")
@@ -1014,13 +1177,54 @@ impl Session {
         Ok(())
     }
 
-    /// Read and remove the dispatch guard. `None` if the document went away.
-    async fn read_guard(&self, deadline: Instant) -> Option<Value> {
-        let ctx = self.state.with(|s| s.world.as_ref().map(|(_, c)| *c))?;
+    /// Read and remove the dispatch guard armed for `t`.
+    async fn read_guard(&self, t: &Target, deadline: Instant) -> GuardRead {
+        let Some(ctx) = self.state.with(|s| s.world.as_ref().map(|(_, c)| *c)) else {
+            return GuardRead::Gone;
+        };
         let d = (Instant::now() + Duration::from_millis(500)).min(deadline.max(Instant::now() + Duration::from_millis(100)));
-        let r = self.page("Runtime.evaluate", json!({"expression": GUARD_READ, "contextId": ctx, "returnByValue": true}), d).await.ok()?;
-        let v = r["result"]["value"].clone();
-        (!v.is_null()).then_some(v)
+        match self.page("Runtime.evaluate", json!({"expression": GUARD_READ, "contextId": ctx, "returnByValue": true}), d).await {
+            Ok(r) => {
+                let v = r["result"]["value"].clone();
+                if v.is_null() { GuardRead::Gone } else { GuardRead::Read(v) }
+            }
+            // A context that went away with its document is expected after a
+            // navigating click; anything else leaves the guard's verdict, and
+            // so the input's destination, unknown.
+            Err(_)
+                if self.current_loader().as_deref() != Some(t.loader.as_str())
+                    || self.state.with(|s| s.world.as_ref().map(|(_, c)| *c)) != Some(ctx) =>
+            {
+                GuardRead::Gone
+            }
+            Err(_) => {
+                self.state.quietly(|s| s.guard_unread = Some(t.loader.clone()));
+                GuardRead::Failed
+            }
+        }
+    }
+
+    /// A guard whose read failed may still be armed in its document; remove it
+    /// before any further input, which it would otherwise judge (or stop).
+    /// Nothing has been sent yet, so a page that does not answer is reported
+    /// without an effect.
+    async fn disarm_unread_guard(&self, deadline: Instant) -> Res<()> {
+        let Some(loader) = self.state.with(|s| s.guard_unread.clone()) else { return Ok(()) };
+        let ctx = self.state.with(|s| s.world.as_ref().filter(|(l, _)| *l == loader).map(|(_, c)| *c));
+        if self.current_loader().as_deref() == Some(loader.as_str())
+            && let Some(ctx) = ctx
+        {
+            let d = (Instant::now() + Duration::from_millis(500)).min(deadline);
+            if self.page("Runtime.evaluate", json!({"expression": GUARD_READ, "contextId": ctx, "returnByValue": true}), d).await.is_err() {
+                return Err(BrowserError::new(
+                    ErrorCode::NotActionable,
+                    "The page is not responding, so no input was sent. Wait or reload the page.",
+                )
+                .phase("actionability"));
+            }
+        }
+        self.state.quietly(|s| s.guard_unread = None);
+        Ok(())
     }
 
     // ---- input primitives ---------------------------------------------------------
@@ -1154,7 +1358,12 @@ impl Session {
     /// Arm the guard for keyboard input on an editable target.
     async fn arm_keys(&self, t: &Target, deadline: Instant) -> Res<()> {
         if self
-            .call_on(t.backend, GUARD_FN, vec![json!({"value": KEY_EVENTS}), json!({"value": null}), json!({"value": null})], deadline)
+            .call_on(
+                t.backend,
+                GUARD_FN,
+                vec![json!({"value": KEY_EVENTS}), json!({"value": null}), json!({"value": null}), json!({"value": guard_ms(deadline)})],
+                deadline,
+            )
             .await?
             != Some(Value::Bool(true))
         {
@@ -1165,18 +1374,21 @@ impl Session {
         Ok(())
     }
 
-    async fn check_guard(&self, deadline: Instant) -> Res<()> {
-        if let Some(g) = self.read_guard(deadline).await
-            && g["blocked"].as_u64().unwrap_or(0) > 0
-        {
-            return Err(BrowserError::new(
+    async fn check_guard(&self, t: &Target, deadline: Instant) -> Res<()> {
+        match self.read_guard(t, deadline).await {
+            GuardRead::Read(g) if g["blocked"].as_u64().unwrap_or(0) > 0 => Err(BrowserError::new(
                 ErrorCode::OutcomeUnknown,
                 "Focus moved to another element while typing, so Schlub stopped the input there. Part of the text may have been entered. Check the field.",
             )
             .phase("dispatch")
-            .detail(json!({"guard": g})));
+            .detail(json!({"guard": g}))),
+            GuardRead::Failed => Err(BrowserError::new(
+                ErrorCode::OutcomeUnknown,
+                "Schlub could not confirm where the keys landed. Check the field before retrying.",
+            )
+            .phase("dispatch")),
+            _ => Ok(()),
         }
-        Ok(())
     }
 
     /// Replace the field's content with `text` (empty clears it).
@@ -1201,7 +1413,7 @@ impl Session {
             }
         }
         .await;
-        self.check_guard(deadline).await?;
+        self.check_guard(&r.t, deadline).await?;
         sent?;
         let value = self.call_on(r.t.backend, VALUE_FN, vec![], deadline).await?;
         let actual = value.as_ref().and_then(Value::as_str).unwrap_or_default();
@@ -1244,7 +1456,7 @@ impl Session {
             Ok::<(), BrowserError>(())
         }
         .await;
-        self.check_guard(deadline).await?;
+        self.check_guard(&r.t, deadline).await?;
         sent?;
         let after =
             self.call_on(r.t.backend, VALUE_FN, vec![], deadline).await?.and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
@@ -1280,8 +1492,8 @@ impl Session {
             }
         };
         let sent = self.press(&c, deadline).await;
-        if target.is_some() {
-            self.check_guard(deadline).await?;
+        if let Some(t) = &target {
+            self.check_guard(t, deadline).await?;
         }
         sent?;
         Ok(Done::sent(target, json!({"kind": "dispatch", "input": "key", "key": chord})))
@@ -1317,8 +1529,10 @@ impl Session {
             .phase("actionability"));
         }
         let r = self.ready(sel, Need::Pointer, deadline).await?;
-        self.guarded(&r, POINTER_EVENTS, mark, deadline, |s| s.mouse_click(r.pt, MouseButton::Left, Modifiers::default(), 1, deadline))
-            .await?;
+        self.guarded(&r, POINTER_EVENTS, Proof::Complete, mark, deadline, |s| {
+            s.mouse_click(r.pt, MouseButton::Left, Modifiers::default(), 1, deadline)
+        })
+        .await?;
         self.settle(deadline).await;
         let now = self.call_on(r.t.backend, CHECK_STATE_FN, vec![], deadline).await?.unwrap_or(Value::Null);
         if now["state"] != Value::Bool(want) {
@@ -1412,8 +1626,10 @@ impl Session {
             within: t.r#ref.clone().map(|r| Box::new(Selector::new(crate::protocol::request::SelectorKind::Ref(r)))),
         };
         let r = self.ready(&option, Need::Pointer, deadline).await?;
-        self.guarded(&r, POINTER_EVENTS, mark, deadline, |s| s.mouse_click(r.pt, MouseButton::Left, Modifiers::default(), 1, deadline))
-            .await?;
+        self.guarded(&r, POINTER_EVENTS, Proof::Complete, mark, deadline, |s| {
+            s.mouse_click(r.pt, MouseButton::Left, Modifiers::default(), 1, deadline)
+        })
+        .await?;
         self.settle(deadline).await;
         let ok = self.call_on(r.t.backend, ARIA_SELECTED_FN, vec![], deadline).await? == Some(Value::Bool(true));
         Ok(Done {
@@ -1471,7 +1687,15 @@ impl Session {
                         let _ = self.call_on(t.backend, CENTER_FN, vec![], deadline).await?;
                         self.settle(deadline).await;
                     }
-                    return Ok(Done::sent(Some(t), json!({"kind": "scrolledTo", "steps": steps})));
+                    // Already in view without scrolling: nothing was sent.
+                    let dispatched = mark.dispatched();
+                    return Ok(Done {
+                        target: Some(t),
+                        dispatched,
+                        self_check: None,
+                        evidence: json!({"kind": "scrolledTo", "steps": steps}),
+                        warnings: Vec::new(),
+                    });
                 }
                 Err(e) if e.code == ErrorCode::NotFound && !to.is_ref() => {}
                 Err(e) => return Err(e.phase("resolve")),
@@ -1555,29 +1779,36 @@ impl Session {
     /// Drag the target onto `to`. HTML drag and drop is completed through the
     /// browser's drag interception; pointer-driven drags get real mouse moves.
     async fn drag(&self, sel: &Selector, to: &Selector, mark: &DispatchMark, deadline: Instant) -> Res<Done> {
-        let dest = self.ready(to, Need::Hover, deadline).await?;
-        let src = self.ready(sel, Need::Pointer, deadline).await?;
+        let (src, dest) = self.drag_ends(sel, to, deadline).await?;
         let (ax, ay) = src.pt;
         let (bx, by) = dest.pt;
         self.state.quietly(|s| s.drag = None);
-        self.page("Input.setInterceptDrags", json!({"enabled": true}), deadline).await?;
+        self.page("Input.setInterceptDrags", json!({"enabled": true}), deadline).await.map_err(|e| dispatch_err(e.into()))?;
+        // Set once the press may have been sent: only then can a button be
+        // held, and only then is a release sent (a stray release when nothing
+        // was pressed would itself be unrecorded input).
+        let pressed = std::sync::atomic::AtomicBool::new(false);
         let result = self
-            .guarded(&src, PRESS_EVENTS, mark, deadline, |s| async move {
-                s.mouse(json!({"type": "mouseMoved", "x": ax, "y": ay}), deadline).await?;
-                s.mouse(json!({"type": "mousePressed", "x": ax, "y": ay, "button": "left", "buttons": 1, "clickCount": 1}), deadline)
-                    .await?;
-                // Move in a few steps so drag thresholds and hover effects trigger.
-                for k in 1..=5 {
-                    let f = f64::from(k) / 5.0;
-                    // `button` must name the held button: Chromium starts an HTML
-                    // drag only from moves that carry it (probed on Chrome 159).
-                    s.mouse(
-                        json!({"type": "mouseMoved", "x": ax + (bx - ax) * f, "y": ay + (by - ay) * f, "button": "left", "buttons": 1}),
-                        deadline,
-                    )
-                    .await?;
+            .guarded(&src, PRESS_EVENTS, Proof::PressOnly, mark, deadline, |s| {
+                let pressed = &pressed;
+                async move {
+                    s.mouse(json!({"type": "mouseMoved", "x": ax, "y": ay}), deadline).await?;
+                    pressed.store(true, std::sync::atomic::Ordering::SeqCst);
+                    s.mouse(json!({"type": "mousePressed", "x": ax, "y": ay, "button": "left", "buttons": 1, "clickCount": 1}), deadline)
+                        .await?;
+                    // Move in a few steps so drag thresholds and hover effects trigger.
+                    for k in 1..=5 {
+                        let f = f64::from(k) / 5.0;
+                        // `button` must name the held button: Chromium starts an HTML
+                        // drag only from moves that carry it (probed on Chrome 159).
+                        s.mouse(
+                            json!({"type": "mouseMoved", "x": ax + (bx - ax) * f, "y": ay + (by - ay) * f, "button": "left", "buttons": 1}),
+                            deadline,
+                        )
+                        .await?;
+                    }
+                    Ok(())
                 }
-                Ok(())
             })
             .await;
         // `Input.dragIntercepted` arrives as an event, possibly after the last
@@ -1588,26 +1819,78 @@ impl Session {
             let _ = super::session::wait_state(&self.state, d, |s| s.drag.is_some()).await;
         }
         let intercepted = self.state.with(|s| s.drag.clone());
-        let mode = if let (Ok(()), Some(data)) = (&result, &intercepted) {
+        let mut mode = "pointer";
+        let mut dropped: Res<()> = Ok(());
+        if let (Ok(()), Some(data)) = (&result, &intercepted) {
+            mode = "html";
             for kind in ["dragEnter", "dragOver", "drop"] {
-                self.page("Input.dispatchDragEvent", json!({"type": kind, "x": bx, "y": by, "data": data}), deadline)
-                    .await
-                    .map_err(|e| dispatch_err(e.into()))?;
+                if let Err(e) = self.page("Input.dispatchDragEvent", json!({"type": kind, "x": bx, "y": by, "data": data}), deadline).await
+                {
+                    dropped = Err(dispatch_err(e.into()));
+                    break;
+                }
             }
-            "html"
-        } else {
-            "pointer"
-        };
-        let release = json!({"type": "mouseReleased", "x": bx, "y": by, "button": "left", "buttons": 0, "clickCount": 1});
-        if result.is_err() {
-            self.release_safely(release).await;
-        } else {
-            self.mouse(release, deadline).await?;
         }
-        let _ = self.page("Input.setInterceptDrags", json!({"enabled": false}), deadline).await;
+        // Cleanup runs on every path: never leave a button held or drags
+        // intercepted, whatever failed above.
+        let release = json!({"type": "mouseReleased", "x": bx, "y": by, "button": "left", "buttons": 0, "clickCount": 1});
+        let released = if !pressed.load(std::sync::atomic::Ordering::SeqCst) {
+            Ok(())
+        } else if result.is_err() || dropped.is_err() {
+            self.release_safely(release).await;
+            Ok(())
+        } else {
+            self.mouse(release, deadline).await
+        };
+        if !self.conn.is_closed() {
+            let _ = self.page("Input.setInterceptDrags", json!({"enabled": false}), Instant::now() + Duration::from_millis(500)).await;
+        }
         self.state.quietly(|s| s.drag = None);
         result?;
+        dropped?;
+        released?;
         Ok(Done::sent(Some(src.t), json!({"kind": "dispatch", "input": "drag", "mode": mode, "to": dest.t.to_json()})))
+    }
+
+    /// Ready both ends of a drag so that both are on screen at once. Making one
+    /// end actionable may scroll the other away, so the other is then measured
+    /// *in place* (no scrolling): both points hold for the same scroll
+    /// position. If the source went out of view, it is brought back with the
+    /// least scrolling (`block: 'nearest'`), which keeps the destination on
+    /// screen whenever both fit, and both are measured in place again. Ends
+    /// that cannot both be visible are refused rather than dragged blind.
+    async fn drag_ends(&self, sel: &Selector, to: &Selector, deadline: Instant) -> Res<(Ready, Ready)> {
+        let first = self.ready(sel, Need::Pointer, deadline).await?;
+        let dest = self.ready(to, Need::Hover, deadline).await?;
+        if let Some(src) = self.ready_in_place(sel, Need::Pointer, deadline).await? {
+            return Ok((src, dest));
+        }
+        let _ = self.call_on(first.t.backend, NEAREST_FN, vec![], deadline).await?;
+        if let Some(src) = self.ready_in_place(sel, Need::Pointer, deadline).await?
+            && let Some(dest) = self.ready_in_place(to, Need::Hover, deadline).await?
+        {
+            return Ok((src, dest));
+        }
+        Err(BrowserError::new(
+            ErrorCode::NotActionable,
+            "The item and the place to drop it could not be brought on screen together, so nothing was dragged. Make the window larger or move them closer first.",
+        )
+        .phase("actionability"))
+    }
+
+    /// Actionability without scrolling: `None` if the target is not usable
+    /// where it is now. Transient states (moving, changing) are sampled a few
+    /// times; a target outside the viewport or covered is not waited for.
+    async fn ready_in_place(&self, sel: &Selector, need: Need, deadline: Instant) -> Res<Option<Ready>> {
+        let mut centered = true;
+        for _ in 0..IN_PLACE_SAMPLES {
+            match self.ready_once(sel, need, true, &mut centered, deadline).await? {
+                Ok(r) => return Ok(Some(r)),
+                Err(Pending::Moving | Pending::Changing) if Instant::now() + SAMPLE < deadline => tokio::time::sleep(SAMPLE).await,
+                Err(_) => return Ok(None),
+            }
+        }
+        Ok(None)
     }
 }
 
