@@ -54,6 +54,13 @@ fn navigate() -> Value {
 }
 
 /// Run `schlub <args>` with `stdin`; returns (exit code, stdout, stderr).
+///
+/// Input is written on its own thread while the output is collected, so a
+/// large input cannot deadlock against a full output pipe. A child may exit
+/// without reading its input at all (a usage error is reported before any
+/// input is read), and then the write fails with a broken pipe, sooner or
+/// later depending on timing: that is accepted, since the exit code and
+/// output are what the tests check. Any other write error fails the test.
 fn run(args: &[&str], env: &[(&str, &str)], stdin: &str) -> (i32, String, String) {
     let mut cmd = Command::new(exe());
     cmd.args(args).env_remove("SCHLUB_ENGINE").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
@@ -61,8 +68,16 @@ fn run(args: &[&str], env: &[(&str, &str)], stdin: &str) -> (i32, String, String
         cmd.env(k, v);
     }
     let mut child = cmd.spawn().unwrap();
-    child.stdin.take().unwrap().write_all(stdin.as_bytes()).unwrap();
+    let mut input = child.stdin.take().unwrap();
+    let bytes = stdin.as_bytes().to_vec();
+    // Dropping `input` at the end of the thread closes the child's stdin.
+    let writer = std::thread::spawn(move || input.write_all(&bytes));
     let out = child.wait_with_output().unwrap();
+    match writer.join().expect("stdin writer thread") {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => {}
+        Err(e) => panic!("writing the child's stdin failed: {e}"),
+    }
     (out.status.code().unwrap_or(-1), String::from_utf8(out.stdout).unwrap(), String::from_utf8(out.stderr).unwrap())
 }
 
@@ -139,6 +154,12 @@ fn doctor_reports_versions_without_launching() {
 fn selection_errors_are_explicit() {
     // Unknown ID: a usage error before anything runs.
     let (code, out, err) = run(&["run", "--json", "--engine", "netscape"], &[], &navigate().to_string());
+    assert_eq!((code, out.as_str()), (2, ""));
+    assert!(err.contains("unknown browser"), "{err}");
+    // The refusal does not depend on reading the input: with more input than a
+    // pipe holds, the child still exits before reading any of it (and the
+    // harness must not mistake the closed pipe for a failure).
+    let (code, out, err) = run(&["run", "--json", "--engine", "netscape"], &[], &" ".repeat(1 << 20));
     assert_eq!((code, out.as_str()), (2, ""));
     assert!(err.contains("unknown browser"), "{err}");
     // Missing path: engine_missing, never a fallback to an installed browser.
