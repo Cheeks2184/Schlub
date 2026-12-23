@@ -191,29 +191,34 @@ fn headed_switch(old: &str, new: &str) -> Vec<String> {
 }
 
 /// Check a switch's focus log against the headed reference:
-/// - the old tab sees the reference's events in the reference's order;
-/// - the new tab sees the reference's events, `focusin` last;
-/// - everything the old tab loses in focus (focusout, blur) comes before
-///   anything the new tab gains, so no moment has two focused tabs.
+/// - each tab sees exactly the reference's events for it;
+/// - each tab's focus events keep the reference's order (old: `focusout`
+///   then `blur`; new: `focus` then `focusin`);
+/// - everything the old tab loses in focus comes before anything the new
+///   tab gains, so no moment has two focused tabs.
 ///
 /// Not asserted, because no browser command orders them (docs/s4b.md,
-/// "Transition order"): the old tab's `visibility hidden` against the new
-/// tab's events (one bring-to-front causes both, in two renderer processes),
-/// and the new tab's `visibility visible` against its `window focus` (the
-/// same command causes both; headless Chrome 159 sometimes delivers the focus
-/// first). Returns whether the whole sequence matched the reference exactly.
+/// "Transition order"): where a tab's visibility event falls among its own
+/// focus events, and the old tab's visibility against the new tab's events.
+/// One bring-to-front causes the focus change and the visibility change of
+/// both tabs, and headless Chrome 159 delivers them to each page by separate
+/// routes; under load either can come first. Returns whether the whole
+/// sequence matched the reference exactly.
 fn check_switch(log: &[String], old: &str, new: &str) -> bool {
     let reference = headed_switch(old, new);
     let of = |v: &[String], who: &str| v.iter().filter(|e| e.starts_with(&format!("{who} "))).cloned().collect::<Vec<_>>();
-    assert_eq!(of(log, old), of(&reference, old), "old tab {old}: {log:?}");
-    let (mut got, mut want) = (of(log, new), of(&reference, new));
-    assert_eq!(got.last(), want.last(), "new tab {new} ends focused on its field: {log:?}");
-    got.sort();
-    want.sort();
-    assert_eq!(got, want, "new tab {new}: {log:?}");
+    let focus_only = |v: Vec<String>| v.into_iter().filter(|e| !e.contains(" visibility ")).collect::<Vec<_>>();
+    for who in [old, new] {
+        let (got, want) = (of(log, who), of(&reference, who));
+        assert_eq!(focus_only(got.clone()), focus_only(want.clone()), "tab {who}'s focus events: {log:?}");
+        let (mut got, mut want) = (got, want);
+        got.sort();
+        want.sort();
+        assert_eq!(got, want, "tab {who}'s events: {log:?}");
+    }
     let pos = |e: String| log.iter().position(|x| *x == e).unwrap();
     let lost = pos(format!("{old} window blur")).max(pos(format!("{old} focusout note")));
-    let gained = pos(format!("{new} visibility visible")).min(pos(format!("{new} window focus")));
+    let gained = pos(format!("{new} window focus")).min(pos(format!("{new} focusin note")));
     assert!(lost < gained, "the old tab loses focus before the new one gains it: {log:?}");
     log == reference.as_slice()
 }
