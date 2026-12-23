@@ -9,6 +9,13 @@
 //!   third site", which a resource-only grant must keep empty), a fetch to the
 //!   second site, and three ways to try to open another site as a tab: a link
 //!   to the third, a new-tab link to the second and a redirect to the third.
+//!   It also reaches for the fixture's denied listener four ways, none of which
+//!   may arrive: a script from it, an image that redirects to it, a worker
+//!   (`/s5/worker.js`, from the main site) that fetches from it, and a frame
+//!   from it. An image that redirects to the third site (a granted resource
+//!   origin) loads.
+//! * `/s5/workers`: a shared worker and a service worker, each fetching from
+//!   its own site and from the denied listener.
 //! * `/s5/embed`: the framed document, with a button that reports a press.
 //! * `/s5/lib.js`, `/s5/pixel.svg`, `/s5/data.json`: resources.
 //! * `/s5/landing`: the page a tab must never reach on a frame or resource
@@ -41,11 +48,57 @@ pub const LIB_TEXT: &str = "Library loaded";
 pub const DATA_TEXT: &str = "Data from the second site";
 /// The framed document's text.
 pub const EMBED_TEXT: &str = "Embedded content";
+/// What the page writes once its worker has run: the fetch to the third site
+/// worked and the one to the denied listener failed.
+pub const WORKER_TEXT: &str = "Worker: third site ok, denied site blocked";
+/// What `/s5/workers` shows when the shared worker reached its own site and
+/// not the denied listener; [`SERVICE_TEXT`] likewise for the service worker.
+pub const SHARED_TEXT: &str = "Shared worker: own site ok, denied site blocked";
+pub const SERVICE_TEXT: &str = "Service worker: own site ok, denied site blocked";
+
+/// Worker-side probe: fetch from the worker's own site and from `denied`.
+const WORKER_PROBE: &str = "const ok = (u) => fetch(u).then(r => r.ok, () => false);\nconst probe = (who, denied) => Promise.all([ok('/s5/data.json'), ok(denied + '/s5/data.json')]).then(([own, d]) => own && !d ? who + ': own site ok, denied site blocked' : who + ': unexpected ' + own + ' ' + d);";
+
+/// What the page writes once the image redirected to the third site loaded.
+pub const HOP_TEXT: &str = "Redirected image loaded";
 
 pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx) -> io::Result<()> {
     let page = &req.path["/s5/".len()..];
     match (req.method.as_str(), page) {
-        ("GET", "page") => html(stream, &main_page(&ctx.second_origin, &ctx.third_origin)).await,
+        ("GET", "page") => html(stream, &main_page(&ctx.second_origin, &ctx.third_origin, &ctx.denied_origin, &req.query)).await,
+        ("GET", "worker.js") => {
+            // Runs on the main site's origin; its fetches are its own requests,
+            // not the page's, so the router sees them without a frame.
+            let js = format!(
+                "postMessage('Worker started');\nconst ok = (u) => fetch(u).then(r => r.ok, () => false);\nok({:?}).then((third) => {{ postMessage('Worker: third ' + third); return ok({:?}).then((denied) => postMessage(third && !denied ? {WORKER_TEXT:?} : 'Worker: unexpected ' + third + ' ' + denied)); }});\n",
+                format!("{}/s5/data.json", ctx.third_origin),
+                format!("{}/s5/data.json", ctx.denied_origin)
+            );
+            respond(stream, "200 OK", "text/javascript", "", js.as_bytes()).await
+        }
+        ("GET", "workers") => html(stream, &workers_page(&ctx.denied_origin)).await,
+        // Shared and service workers: each fetches from its own site and from
+        // the denied listener (passed in the message), and reports both.
+        ("GET", "shared.js") => {
+            let js = format!(
+                "{WORKER_PROBE}\nonconnect = (e) => {{ const p = e.ports[0]; p.onmessage = (m) => probe('Shared worker', m.data).then((t) => p.postMessage(t)); }};\n"
+            );
+            respond(stream, "200 OK", "text/javascript", "", js.as_bytes()).await
+        }
+        ("GET", "sw.js") => {
+            let js = format!(
+                "{WORKER_PROBE}\nself.addEventListener('install', () => self.skipWaiting());\nself.addEventListener('activate', (e) => e.waitUntil(clients.claim()));\nself.addEventListener('message', (e) => {{ e.waitUntil(probe('Service worker', e.data).then((t) => e.source.postMessage(t))); }});\n"
+            );
+            respond(stream, "200 OK", "text/javascript", "", js.as_bytes()).await
+        }
+        ("GET", "hop-third.svg") => {
+            let loc = format!("Location: {}/s5/pixel.svg\r\n", ctx.third_origin);
+            respond(stream, "302 Found", "text/plain", &loc, b"").await
+        }
+        ("GET", "hop-denied.svg") => {
+            let loc = format!("Location: {}/s5/pixel.svg\r\n", ctx.denied_origin);
+            respond(stream, "302 Found", "text/plain", &loc, b"").await
+        }
         ("GET", "embed") => html(stream, &embed_page()).await,
         ("GET", "landing") => html(stream, &shell("Landing", "<h1>Landing page</h1>", "")).await,
         ("GET", "lib.js") => {
@@ -78,7 +131,9 @@ fn shell(title: &str, body: &str, script: &str) -> String {
     )
 }
 
-fn main_page(second: &str, third: &str) -> String {
+fn main_page(second: &str, third: &str, denied: &str, query: &str) -> String {
+    // `?omit=a,b` leaves out denied-listener references (diagnosis only).
+    let on = |k: &str| !query.split(['=', ',', '&']).any(|x| x == k);
     let body = format!(
         r#"<h1>Shop</h1>
 <p id="lib">Library not loaded</p>
@@ -89,13 +144,35 @@ fn main_page(second: &str, third: &str) -> String {
 <p><a href="{third}/s5/landing">Open the third site</a></p>
 <p><a href="{second}/s5/landing" target="_blank">Open the second site in a new tab</a></p>
 <p><a href="/s5/redirect">Go through a redirect</a></p>
-<script src="{third}/s5/lib.js"></script>"#
+<p id="worker">Worker not run</p>
+<p id="hop">Redirected image not loaded</p>
+<img alt="Moved logo" src="/s5/hop-third.svg" width="16" height="16" onload="document.getElementById('hop').textContent = '{HOP_TEXT}'">
+{hop}
+{frame}
+{script}
+<script src="{third}/s5/lib.js"></script>"#,
+        hop = if on("hop") { r#"<img alt="Tracker" src="/s5/hop-denied.svg" width="1" height="1">"# } else { "" },
+        frame =
+            if on("frame") { format!(r#"<iframe title="From the denied site" src="{denied}/s5/embed"></iframe>"#) } else { String::new() },
+        script = if on("script") { format!(r#"<script src="{denied}/s5/lib.js"></script>"#) } else { String::new() },
     );
     let script = format!(
-        "fetch({:?}).then(r => r.json()).then(d => {{ document.getElementById('data').textContent = d.value; }}).catch(() => {{ document.getElementById('data').textContent = 'Data failed'; }});",
+        "fetch({:?}).then(r => r.json()).then(d => {{ document.getElementById('data').textContent = d.value; }}).catch(() => {{ document.getElementById('data').textContent = 'Data failed'; }});\nnew Worker('/s5/worker.js').onmessage = (e) => {{ document.getElementById('worker').textContent = e.data; }};",
         format!("{second}/s5/data.json")
     );
     shell("Shop", &body, &script)
+}
+
+/// A shared worker and a service worker, each told the denied listener's
+/// origin. Their requests are their own targets', not the page's.
+fn workers_page(denied: &str) -> String {
+    shell(
+        "Workers",
+        "<h1>Workers</h1>\n<p id=\"shared\">Shared worker not run</p>\n<p id=\"service\">Service worker not run</p>",
+        &format!(
+            "const denied = {denied:?};\nconst w = new SharedWorker('/s5/shared.js'); w.port.onmessage = (e) => {{ document.getElementById('shared').textContent = e.data; }}; w.port.start(); w.port.postMessage(denied);\nnavigator.serviceWorker.onmessage = (e) => {{ document.getElementById('service').textContent = e.data; }};\nnavigator.serviceWorker.register('/s5/sw.js').then(() => navigator.serviceWorker.ready).then((r) => r.active.postMessage(denied), (e) => {{ document.getElementById('service').textContent = 'Service worker: ' + e.name; }});"
+        ),
+    )
 }
 
 fn embed_page() -> String {

@@ -189,11 +189,19 @@ pub fn browser_args(root: &Path, policy: &OriginPolicy) -> Vec<OsString> {
 /// extension frame that exposes no page text to the protocol (measured on
 /// Chrome 159; docs/s4c.md#pdf-coverage), and a download is quarantined under
 /// a grant or refused, never shown in a frame the agent could act in.
+///
+/// Network prediction is off (`net.network_prediction_options` = 2, "never";
+/// S5). Otherwise Chrome preconnects to a frame's origin before the request
+/// reaches the request policy: a page framing a denied loopback port opened a
+/// TCP connection to it in 10 of 10 runs on Chrome 159, and 0 of 10 with this
+/// setting (`tests/s5_policy.rs`). Names never resolve for ungranted hosts
+/// (`--host-resolver-rules`), but IP literals need no lookup. The host
+/// boundary (docs/s5.md#host-boundary) is still what stops connections.
 fn write_profile_preferences(root: &Path) -> std::io::Result<()> {
     use std::os::unix::fs::DirBuilderExt;
     let dir = root.join("profile").join("Default");
     std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&dir)?;
-    std::fs::write(dir.join("Preferences"), br#"{"plugins":{"always_open_pdf_externally":true}}"#)
+    std::fs::write(dir.join("Preferences"), br#"{"plugins":{"always_open_pdf_externally":true},"net":{"network_prediction_options":2}}"#)
 }
 
 /// Spawn the browser. The caller owns cleanup of the returned process.

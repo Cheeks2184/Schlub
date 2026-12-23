@@ -9,10 +9,11 @@
 //!
 //! | Requirement | Test |
 //! | --- | --- |
-//! | Each kind of access is enforced for navigation, links, new tabs, redirects, frames and loads | `three_kinds_of_access` |
+//! | Each kind of access is enforced for navigation, links, new tabs, redirects, frames, loads, redirected loads and a worker; the denied listener receives nothing, not even a preconnect for a denied frame | `three_kinds_of_access` |
 //! | Blocked origins are reported per kind of access, granted only after review | `three_kinds_of_access`, `a_reviewed_relaunch_widens_only_what_was_accepted` |
 //! | Policy files, transfer sites and their errors are checked at launch | `launch_checks_policy_files_and_transfer_sites` |
 //! | Files go only to, and come only from, the granted sites | `transfers_are_bound_to_sites` |
+//! | Dedicated, shared and service workers run, under the same policy | `three_kinds_of_access`, `workers_run_under_the_policy` |
 
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -21,7 +22,7 @@ use std::time::Duration;
 
 use schlub::client::{Call, Client, ClientBuilder};
 use schlub_fixture::Fixture;
-use schlub_fixture::s5::{DATA_TEXT, EMBED_TEXT, LIB_TEXT};
+use schlub_fixture::s5::{DATA_TEXT, EMBED_TEXT, HOP_TEXT, LIB_TEXT, SERVICE_TEXT, SHARED_TEXT, WORKER_TEXT};
 use serde_json::{Value, json};
 
 fn exe() -> PathBuf {
@@ -142,6 +143,12 @@ async fn three_kinds_of_access() {
     s.ok("navigate", json!({"kind": "go", "url": fx.s5_url("page")})).await;
     assert_eq!(s.visible(json!({"text": LIB_TEXT})).await["ok"], true, "the script from the resource origin ran");
     assert_eq!(s.visible(json!({"text": DATA_TEXT})).await["ok"], true, "the fetch to the frame origin worked");
+    // A worker's own requests are checked too: its fetch to the resource
+    // origin works, its fetch to the denied listener does not.
+    assert_eq!(s.visible(json!({"text": WORKER_TEXT})).await["ok"], true, "the worker ran under the same policy");
+    // A resource redirected to a granted resource origin loads; one redirected
+    // to the denied listener does not arrive (checked below).
+    assert_eq!(s.visible(json!({"text": HOP_TEXT})).await["ok"], true);
     let f = s.frame("Embedded").await.expect("the frame-origin frame is observed");
     assert_eq!(s.visible(json!({"text": EMBED_TEXT, "frame": f})).await["ok"], true);
     s.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Press inside", "frame": f}})).await;
@@ -168,11 +175,13 @@ async fn three_kinds_of_access() {
     // What each site actually received.
     assert!(received(&fx, "third", "/s5/lib.js").await && received(&fx, "third", "/s5/pixel.svg").await);
     assert!(received(&fx, "second", "/s5/embed").await && received(&fx, "second", "/s5/data.json").await);
+    assert!(received(&fx, "third", "/s5/data.json").await, "the worker's fetch to the resource origin");
     let third_paths = fx.paths_of("third");
     let second_paths = fx.paths_of("second");
     assert!(!third_paths.iter().any(|p| p == "/s5/embed" || p == "/s5/landing"), "the resource origin served a document: {third_paths:?}");
     assert!(!second_paths.iter().any(|p| p == "/s5/landing"), "the frame origin was opened as a tab: {second_paths:?}");
-    assert_eq!(fx.snapshot().denied_arrivals, 0);
+    let st = fx.snapshot();
+    assert_eq!((st.denied_arrivals, st.denied_paths.clone()), (0, vec![]), "the denied listener was reached");
     s.close().await;
 
     // The operator's report: each origin and kind of access that was refused,
@@ -330,4 +339,22 @@ async fn transfers_are_bound_to_sites() {
     assert_eq!(ups.len(), 1, "{ups:?}");
     assert_eq!(ups[0].field, "receipt", "{ups:?}");
     assert!(std::fs::read_dir(&out).unwrap().next().is_none(), "nothing was collected");
+}
+
+/// Workers are attached and let run (dedicated workers were held paused before
+/// S5: the tab's auto-attach waited for a debugger on every child, and only
+/// frames were released), and their own requests are under the same policy.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn workers_run_under_the_policy() {
+    let fx = Fixture::start().await.unwrap();
+    let s = S::start(builder().allow_origin(&fx.allowed_origin())).await;
+    s.ok("navigate", json!({"kind": "go", "url": fx.s5_url("workers")})).await;
+    for text in [SHARED_TEXT, SERVICE_TEXT] {
+        let w = s.visible(json!({"text": text})).await;
+        assert_eq!(w["ok"], true, "{text}: {w}");
+    }
+    s.close().await;
+    let st = fx.snapshot();
+    assert_eq!((st.denied_arrivals, st.denied_paths.clone()), (0, vec![]), "a worker reached the denied listener");
+    assert_eq!(fx.paths_of("main").iter().filter(|p| *p == "/s5/data.json").count(), 2, "each worker reached its own site");
 }

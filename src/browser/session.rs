@@ -444,10 +444,16 @@ impl Session {
         // reported instead (`Page.fileChooserOpened`) and gets no file.
         queued.push(conn.enqueue("Page.setInterceptFileChooserDialog", json!({"enabled": true}), s, deadline).await?);
         // Out-of-process frames, attached paused like tabs (`frames`).
+        // Workers are in the filter too: with `waitForDebuggerOnStart`, Chrome
+        // holds every new child paused, including ones the filter leaves
+        // unattached, so a worker outside the filter would never run (measured
+        // on Chrome 159, S5). Attached workers are released at once
+        // (`Tabs::on_child_attached`); their requests are under the
+        // browser-wide policy.
         queued.push(
             conn.enqueue(
                 "Target.setAutoAttach",
-                json!({"autoAttach": true, "waitForDebuggerOnStart": true, "flatten": true, "filter": [{"type": "iframe"}]}),
+                json!({"autoAttach": true, "waitForDebuggerOnStart": true, "flatten": true, "filter": [{"type": "iframe"}, {"type": "worker"}]}),
                 s,
                 deadline,
             )

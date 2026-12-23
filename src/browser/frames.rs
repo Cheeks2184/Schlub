@@ -838,9 +838,11 @@ pub async fn set_up_child(conn: Connection, state: StateHandle, sid: String, wai
         ("Page.enable", json!({})),
         ("Page.addScriptToEvaluateOnNewDocument", json!({"source": super::act::GUARD_PRE, "worldName": WORLD_NAME})),
         ("Page.setInterceptFileChooserDialog", json!({"enabled": true})),
+        // Workers too, so they are released rather than held (see the tab's
+        // auto-attach in `session`).
         (
             "Target.setAutoAttach",
-            json!({"autoAttach": true, "waitForDebuggerOnStart": true, "flatten": true, "filter": [{"type": "iframe"}]}),
+            json!({"autoAttach": true, "waitForDebuggerOnStart": true, "flatten": true, "filter": [{"type": "iframe"}, {"type": "worker"}]}),
         ),
     ];
     for (m, p) in cmds {
