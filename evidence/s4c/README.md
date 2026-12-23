@@ -2,7 +2,7 @@
 
 The checks for [S4c transfers](../../docs/s4c.md), on branch `t3/schlub-s4c-transfers`.
 
-**Tested revision.** The final code is `1c6fa25`. All three gates ran on it, and the gate files in `regression/` are from that run. Before its first push, the branch was rebuilt without its change to `.github/workflows/compat.yml`, because the push credential may not change workflow files. Every commit therefore has a new hash, and the source trees are otherwise identical. The gates ran under the original hash `3e28282`, which `regression/s1/gate.json` records. That workflow change (adding `s4c_transfers` to the channel matrix) is prepared but not pushed. The platform was Ubuntu 24.04.5 on x86-64 with kernel 7.0.0-44, packaged Google Chrome 159.0.8154.112 (headless) and Rust 1.95.0. Only controlled synthetic sites were used. No real account, no paid inference and no external write.
+**Tested revision.** The final code is `1c6fa25`. All three gates ran on it, and the gate files in `regression/` are from that run. Before its first push, the branch was rebuilt without its change to `.github/workflows/compat.yml`, because the push credential may not change workflow files. Every commit therefore has a new hash, and the source trees are otherwise identical. The gates ran under the original hash `3e28282`, which `regression/s1/gate.json` records. That workflow change (adding `s4c_transfers` to the channel matrix) came in a separate, later commit. The platform was Ubuntu 24.04.5 on x86-64 with kernel 7.0.0-44, packaged Google Chrome 159.0.8154.112 (headless) and Rust 1.95.0. Only controlled synthetic sites were used. No real account, no paid inference and no external write.
 
 ## Checks
 

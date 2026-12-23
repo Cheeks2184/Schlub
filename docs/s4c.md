@@ -160,4 +160,4 @@ The S3, S1 and S2 gates passed on `f13ee51`. On `f24a6a8` (review fixes and docu
 - **No origin binding.** A grant applies to every site the session allows. Allow only the sites the task needs; binding a grant to sites is a candidate for S8's one-use confirmations.
 - **Protected values in shadow roots** are not found by the print check (nor hidden by views).
 - **TTL** counts from launch, not from the first transfer.
-- **Engine coverage.** Measured on Chrome 159 (local) and run in CI on 158. The PDF viewer preference and the download events are Chrome behaviour. CI runs the suite on every push (stable). Running it on beta, dev and canary through the compatibility matrix is prepared but not yet pushed (it needs a credential allowed to change workflow files).
+- **Engine coverage.** Measured on Chrome 159 (local) and run in CI on 158. The PDF viewer preference and the download events are Chrome behaviour, rechecked by the compatibility suite on every channel.

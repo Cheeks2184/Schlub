@@ -45,7 +45,7 @@ Every headless attach requires `Page.bringToFront` and `Emulation.setFocusEmulat
 
 A missing protocol command found at any later time is also reported as `engine_incompatible`, never as an internal error.
 
-S4c depends on Chrome behaviour the probe does not check: `Browser.setDownloadBehavior` with `allowAndName` and its download events, `Page.printToPDF` with `ReturnAsStream`, `DOM.setFileInputFiles`, file chooser interception, and the profile preference that downloads PDFs instead of opening the viewer. `tests/s4c_transfers.rs` exercises each of them. It runs in CI on every push, as part of the workspace tests on stable Chrome. Adding it to the channel matrix (`compat.yml`), so that a change shows up in beta or dev first, is prepared but not yet pushed: that needs a credential allowed to change workflow files ([S4c](s4c.md)).
+S4c depends on Chrome behaviour the probe does not check: `Browser.setDownloadBehavior` with `allowAndName` and its download events, `Page.printToPDF` with `ReturnAsStream`, `DOM.setFileInputFiles`, file chooser interception, and the profile preference that downloads PDFs instead of opening the viewer. `tests/s4c_transfers.rs` exercises each of them and runs in the compatibility workflow on every channel, so a change shows up there first ([S4c](s4c.md)).
 
 ## Statuses and what happens
 
@@ -135,7 +135,7 @@ Not covered: distribution Chromium packages, other distributions and kernels, ar
 ## Automated testing
 
 - **Every push and pull request** ([`ci.yml`](../.github/workflows/ci.yml)): format, lint and the full test suite on Ubuntu 24.04 with the current stable Google Chrome. The compatibility logic itself is tested without a browser using fake browser programs (`tests/s2_compat.rs`) that report too-old, newer-than-known and non-Chromium versions.
-- **Twice a week and on demand** ([`compat.yml`](../.github/workflows/compat.yml)): a matrix over the stable, beta, dev and canary channels from Google's signed packages. Each job records `schlub doctor --json` in the run summary, then runs the browser suites (`s1_cli`, `s2_adapters`, `engine_lifecycle`) with `SCHLUB_TEST_ENGINE` set to that channel. A beta or dev failure is the early warning, normally four to eight weeks before the change reaches stable.
+- **Twice a week and on demand** ([`compat.yml`](../.github/workflows/compat.yml)): a matrix over the stable, beta, dev and canary channels from Google's signed packages. Each job records `schlub doctor --json` in the run summary, then runs the browser suites (`s1_cli`, `s2_adapters`, `engine_lifecycle`, `s4c_transfers`) with `SCHLUB_TEST_ENGINE` set to that channel. A beta or dev failure is the early warning, normally four to eight weeks before the change reaches stable.
 - **The lab** (`scripts/compat-lab.sh`): runs doctor and the suites against every browser listed in a local lab directory, including pinned Chrome for Testing builds at chosen majors, and writes a report under `evidence/`. It is how the floor and ranges get evidence.
 
 ## Maintenance process
