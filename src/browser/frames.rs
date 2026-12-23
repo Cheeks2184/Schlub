@@ -94,6 +94,9 @@ pub struct FrameDoc {
     pub url: String,
     /// Schlub's isolated world in this document (created on first use).
     pub world: Option<i64>,
+    /// Whether the document has an opaque origin (sandboxed), once known.
+    /// Fixed for a document's lifetime, so it is read once per slot.
+    pub opaque: Option<bool>,
 }
 
 /// An out-of-process frame session of this tab.
@@ -142,6 +145,7 @@ impl Frames {
             loader: loader.to_string(),
             url: url.to_string(),
             world: None,
+            opaque: None,
         });
         self.last_slot
     }
@@ -282,6 +286,42 @@ impl Session {
             }
         });
         Ok(ctx)
+    }
+
+    /// Whether the document in `slot` has an opaque origin (a sandbox
+    /// without `allow-same-origin`, or a CSP sandbox).
+    ///
+    /// The browser's frame tree does not say so consistently: Chrome 159
+    /// reports such a frame's `securityOrigin` as `"://"`, Chrome 158 as the
+    /// site it came from. The document itself knows: `self.origin` is
+    /// `"null"` for an opaque origin, read in Schlub's isolated world so the
+    /// page cannot change the answer. Cached per document slot. When the
+    /// document cannot be read (an error page, a frame going away) only the
+    /// browser's report is used.
+    async fn opaque_in(&self, slot: u32, reported: &str, deadline: Instant) -> bool {
+        if let Some(known) = self.state.with(|s| s.frames.doc(slot).and_then(|d| d.opaque)) {
+            return known;
+        }
+        let by_report = matches!(reported, "://" | "null" | "");
+        let opaque = if by_report {
+            true
+        } else {
+            let Ok(ctx) = self.world_in(slot, deadline).await else { return false };
+            let sid = self.state.with(|s| s.frames.doc(slot).and_then(|d| d.sid.clone())).unwrap_or_else(|| self.sid.clone());
+            match self
+                .page_in(&sid, "Runtime.evaluate", json!({"expression": "self.origin", "contextId": ctx, "returnByValue": true}), deadline)
+                .await
+            {
+                Ok(r) => r["result"]["value"] == "null",
+                Err(_) => return false,
+            }
+        };
+        self.state.quietly(|s| {
+            if let Some(d) = s.frames.doc_mut(slot) {
+                d.opaque = Some(opaque);
+            }
+        });
+        opaque
     }
 
     /// The frame sessions from the top down to `sid` (empty for the tab's
@@ -546,8 +586,7 @@ impl Session {
                     frame_id: d.frame_id.clone(),
                     slot,
                     url: d.url.clone(),
-                    // Chrome 159 reports an opaque (sandboxed) origin as "://".
-                    opaque: matches!(d.origin.as_str(), "://" | "null" | ""),
+                    opaque: self.opaque_in(slot, &d.origin, deadline).await,
                 });
                 splice(&mut out, &mut pos, at, nodes, slot, docno);
             }
