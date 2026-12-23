@@ -692,10 +692,17 @@ impl Session {
                     }
                 }
                 // Waiting cannot help: stop now and say why (S4a #4).
+                // A failed download is the one case that is decided: the
+                // condition is false for good, not unreadable.
                 (Some(Tri::Never(code, why)), _) => {
                     let (_, notes) = last.take().expect("just set");
-                    return Err(BrowserError::new(*code, format!("The condition can never be decided: {why}")).detail(unmet_detail(
-                        "unknown",
+                    let (lead, seen) = if *code == ErrorCode::TransferFailed {
+                        ("The condition can never become true", "false")
+                    } else {
+                        ("The condition can never be decided", "unknown")
+                    };
+                    return Err(BrowserError::new(*code, format!("{lead}: {why}")).detail(unmet_detail(
+                        seen,
                         Some(why),
                         notes,
                         started,

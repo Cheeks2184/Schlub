@@ -414,6 +414,47 @@ fn refuse_oversized(frame: &[u8], shared: &Shared) -> bool {
     true
 }
 
+/// Replace every `\uXXXX` escape of an unpaired UTF-16 surrogate with
+/// `\uFFFD`. Returns None when there was nothing to repair. A backslash in
+/// valid JSON occurs only inside strings and always starts an escape, so a
+/// linear scan that steps over each escape is exact.
+fn repair_lone_surrogates(frame: &[u8]) -> Option<Vec<u8>> {
+    fn unit(b: &[u8], i: usize) -> Option<u16> {
+        if b.get(i) != Some(&b'\\') || b.get(i + 1) != Some(&b'u') {
+            return None;
+        }
+        let hex = std::str::from_utf8(b.get(i + 2..i + 6)?).ok()?;
+        u16::from_str_radix(hex, 16).ok()
+    }
+    let high = |u: u16| (0xD800..0xDC00).contains(&u);
+    let low = |u: u16| (0xDC00..0xE000).contains(&u);
+    let mut out: Option<Vec<u8>> = None;
+    let mut i = 0;
+    while i < frame.len() {
+        if frame[i] != b'\\' {
+            if let Some(o) = out.as_mut() {
+                o.push(frame[i]);
+            }
+            i += 1;
+            continue;
+        }
+        let (len, lone) = match unit(frame, i) {
+            Some(u) if high(u) && unit(frame, i + 6).is_some_and(low) => (12, false),
+            Some(u) if high(u) || low(u) => (6, true),
+            Some(_) => (6, false),
+            None => (2, false),
+        };
+        let end = (i + len).min(frame.len());
+        if lone {
+            out.get_or_insert_with(|| frame[..i].to_vec()).extend_from_slice(b"\\uFFFD");
+        } else if let Some(o) = out.as_mut() {
+            o.extend_from_slice(&frame[i..end]);
+        }
+        i = end;
+    }
+    out
+}
+
 /// The ID of a reply from its first bytes, which Chromium always writes as
 /// `{"id":<digits>,`. Only this exact prefix counts: an event (`{"method":…`)
 /// or anything unexpected yields None.
@@ -430,7 +471,18 @@ fn dispatch(frame: &[u8], shared: &Shared, events: &mpsc::Sender<Event>) -> Resu
     if frame.is_empty() {
         return Ok(());
     }
-    let msg: Incoming = serde_json::from_slice(frame).map_err(|_| CloseReason::Malformed)?;
+    // Chromium serialises strings as UTF-16 and escapes an unpaired surrogate
+    // as `\uD8xx`, which is not valid JSON text for serde (seen in S4c: a
+    // page posting binary data puts it in `Fetch.requestPaused`'s
+    // `postData`). Such a frame is repaired (unpaired surrogates become
+    // U+FFFD) and parsed again; anything else malformed still closes.
+    let msg: Incoming = match serde_json::from_slice(frame) {
+        Ok(m) => m,
+        Err(_) => match repair_lone_surrogates(frame) {
+            Some(fixed) => serde_json::from_slice(&fixed).map_err(|_| CloseReason::Malformed)?,
+            None => return Err(CloseReason::Malformed),
+        },
+    };
     if let Some(id) = msg.id {
         let tx = shared.pending.lock().expect("pending poisoned").remove(&id);
         if let Some((_, tx)) = tx {
@@ -477,6 +529,34 @@ mod tests {
     use super::*;
     use std::time::Duration;
     use tokio::io::{AsyncBufReadExt, BufReader, DuplexStream, duplex};
+
+    #[test]
+    fn unpaired_surrogates_are_repaired_and_nothing_else_changes() {
+        // A valid pair, an escaped backslash before `u`, and plain text stay.
+        let fine = br#"{"a":"\ud83d\ude00 \\ud800 ok"}"#;
+        assert!(repair_lone_surrogates(fine).is_none());
+        // Lone high, lone low, a high followed by a non-surrogate, and one at
+        // the very end of a string.
+        let bad = br#"{"a":"x\ud800y\udc00z\ud83d\u0041","b":"\udbff"}"#;
+        let fixed = repair_lone_surrogates(bad).expect("repaired");
+        assert_eq!(fixed, br#"{"a":"x\uFFFDy\uFFFDz\uFFFD\u0041","b":"\uFFFD"}"#.to_vec());
+        let v: Value = serde_json::from_slice(&fixed).unwrap();
+        assert_eq!(v["a"], "x\u{FFFD}y\u{FFFD}z\u{FFFD}A");
+        assert!(serde_json::from_slice::<Value>(bad).is_err(), "serde rejects the original");
+    }
+
+    #[tokio::test]
+    async fn an_event_with_unpaired_surrogates_is_delivered_not_fatal() {
+        let (conn, mut events, mut fake) = pair();
+        fake.send_raw(
+            b"{\"method\":\"Fetch.requestPaused\",\"params\":{\"requestId\":\"r1\",\"request\":{\"postData\":\"\\ud800\\u0001\"}}}\0",
+        )
+        .await;
+        let ev = tokio::time::timeout(Duration::from_secs(2), events.recv()).await.unwrap().unwrap();
+        assert_eq!(ev.params["requestId"], "r1");
+        assert_eq!(ev.params["request"]["postData"], "\u{FFFD}\u{1}");
+        assert!(conn.close_reason().is_none());
+    }
 
     /// A fake browser: the test reads our commands and writes replies byte by byte.
     struct Fake {

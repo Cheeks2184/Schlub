@@ -928,7 +928,16 @@ async fn file_op(live: &Live, req: &Request, a: &FileArgs, deadline: Instant, st
     let mark = crate::browser::DispatchMark::default();
     let r: Result<(Value, Effect), crate::browser::BrowserError> = match a {
         FileArgs::Downloads => Ok((transfers.list(), Effect::None)),
-        FileArgs::Cancel { handle } => transfers.cancel(handle, deadline).await.map(|d| (d, Effect::Dispatched)),
+        // Verified only when the browser confirmed the stop; a download that
+        // had already ended is left alone (no effect).
+        FileArgs::Cancel { handle } => transfers.cancel(handle, deadline).await.map(|(d, sent)| {
+            let effect = match (sent, d["state"].as_str()) {
+                (false, _) => Effect::None,
+                (true, Some("cancelled")) => Effect::Verified,
+                (true, _) => Effect::Dispatched,
+            };
+            (d, effect)
+        }),
         FileArgs::Collect { handle, name } => transfers.collect(handle, name.as_deref()).await.map(|d| (d, Effect::Verified)),
         FileArgs::ReadPdf { .. } => Err(crate::browser::BrowserError::new(
             ErrorCode::Unsupported,

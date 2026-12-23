@@ -2775,6 +2775,9 @@ fn unmet(e: BrowserError, done: &Done, expect: &Predicate, loading: bool) -> Bro
     }
     let what = if unreadable {
         "could not be checked because the page is too large to read that way (see detail.reason)".to_string()
+    } else if e.code == ErrorCode::TransferFailed {
+        // `downloadComplete`: the download ended without completing.
+        "will never appear: the download ended without completing (see detail.reason)".to_string()
     } else if permanent {
         "can never be checked (see detail.reason)".to_string()
     } else {

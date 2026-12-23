@@ -298,7 +298,7 @@ impl Destination {
     }
 
     /// Copy `src` (a quarantined file of `bytes` bytes with digest `sha256`)
-    /// into the destination as `name`, or as `name (2)` ... when that exists.
+    /// into the destination as `name`, or as `name (1)` ... when that exists.
     /// The copy is checked before it gets a name. Returns the name used.
     pub fn collect(&self, src: &Path, bytes: u64, sha256: &str, name: &str) -> Result<String, CollectError> {
         let input = open_regular(src).map_err(|_| CollectError::Changed)?;
@@ -309,8 +309,10 @@ impl Destination {
             Err(e) => return Err(CollectError::Io(e)),
         }
         out.sync_all().map_err(|e| CollectError::Io(e.to_string()))?;
-        for n in 1..=limits::MAX_NAME_SUFFIX {
-            let candidate = if n == 1 { name.to_string() } else { numbered(name, n) };
+        // The name itself, then "name (1).ext" ... like the browser's own
+        // download shelf, so the numbering looks familiar to the operator.
+        for n in 0..=limits::MAX_NAME_SUFFIX {
+            let candidate = if n == 0 { name.to_string() } else { numbered(name, n) };
             match self.publish(&out, &candidate) {
                 Ok(()) => return Ok(candidate),
                 Err(e) if e.raw_os_error() == Some(libc::EEXIST) => continue,
@@ -331,7 +333,7 @@ pub enum CollectError {
     Io(String),
 }
 
-/// `report.pdf` -> `report (2).pdf`; names without an extension get the
+/// `report.pdf` -> `report (1).pdf`; names without an extension get the
 /// number at the end.
 fn numbered(name: &str, n: u32) -> String {
     match name.rfind('.') {
@@ -402,6 +404,27 @@ pub fn digest_file(path: &Path, max: u64) -> Result<(u64, String), String> {
 /// SHA-256 of bytes in memory, as lowercase hex.
 pub fn digest_bytes(b: &[u8]) -> String {
     hex(&Sha256::digest(b))
+}
+
+/// Incremental SHA-256 for data that arrives in pieces (a print stream), so
+/// the whole file never has to be held in memory to fingerprint it.
+#[derive(Default)]
+pub struct Hasher(Sha256);
+
+impl std::fmt::Debug for Hasher {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Hasher")
+    }
+}
+
+impl Hasher {
+    pub fn update(&mut self, b: &[u8]) {
+        self.0.update(b);
+    }
+
+    pub fn finish(self) -> String {
+        hex(&self.0.finalize())
+    }
 }
 
 fn hex(b: &[u8]) -> String {
@@ -588,11 +611,11 @@ mod tests {
         let dst = g.destination.as_ref().unwrap();
         let sha = digest_bytes(b"hello");
         assert_eq!(dst.collect(&d.join("q"), 5, &sha, "r.txt").unwrap(), "r.txt");
-        assert_eq!(dst.collect(&d.join("q"), 5, &sha, "r.txt").unwrap(), "r (2).txt");
+        assert_eq!(dst.collect(&d.join("q"), 5, &sha, "r.txt").unwrap(), "r (1).txt");
         // A symlink planted at the next name is not followed or replaced.
-        std::os::unix::fs::symlink("/etc/passwd", dest.join("r (3).txt")).unwrap();
-        assert_eq!(dst.collect(&d.join("q"), 5, &sha, "r.txt").unwrap(), "r (4).txt");
-        assert_eq!(std::fs::read(dest.join("r (4).txt")).unwrap(), b"hello");
+        std::os::unix::fs::symlink("/etc/passwd", dest.join("r (2).txt")).unwrap();
+        assert_eq!(dst.collect(&d.join("q"), 5, &sha, "r.txt").unwrap(), "r (3).txt");
+        assert_eq!(std::fs::read(dest.join("r (3).txt")).unwrap(), b"hello");
         // A digest mismatch writes nothing.
         assert!(matches!(dst.collect(&d.join("q"), 5, &digest_bytes(b"other"), "x.txt"), Err(CollectError::Changed)));
         // Renaming the folder after launch does not redirect writes.
@@ -603,7 +626,7 @@ mod tests {
         let mut names: Vec<String> =
             std::fs::read_dir(d.join("moved")).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
         names.sort();
-        assert_eq!(names, ["r (2).txt", "r (3).txt", "r (4).txt", "r.txt", "y.txt"]);
+        assert_eq!(names, ["r (1).txt", "r (2).txt", "r (3).txt", "r.txt", "y.txt"]);
         std::fs::remove_dir_all(&d).unwrap();
     }
 }

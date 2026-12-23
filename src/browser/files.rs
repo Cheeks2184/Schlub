@@ -471,8 +471,9 @@ impl Transfers {
 
     // ---- requests ---------------------------------------------------------------------
 
-    /// `file cancel`.
-    pub async fn cancel(self: &Arc<Self>, handle: &str, deadline: Instant) -> Res<Value> {
+    /// `file cancel`. Returns the transfer and whether a cancel was sent (a
+    /// finished or already stopped download is left as it is).
+    pub async fn cancel(self: &Arc<Self>, handle: &str, deadline: Instant) -> Res<(Value, bool)> {
         let guid = self.with(|s| match s.items.iter_mut().find(|i| i.handle == handle) {
             None => Err(BrowserError::new(ErrorCode::InvalidRequest, format!("There is no download {handle} in this session."))),
             Some(i) if i.state.terminal() || i.state == State::Checking => Ok(None),
@@ -481,12 +482,13 @@ impl Transfers {
                 Ok(i.guid.clone())
             }
         })?;
+        let sent = guid.is_some();
         if let Some(g) = guid {
             self.conn.call("Browser.cancelDownload", json!({"guid": g}), None, deadline).await?;
             // The browser confirms with a `canceled` progress event.
             let _ = self.wait_terminal(handle, deadline).await;
         }
-        Ok(self.item_json(handle))
+        Ok((self.item_json(handle), sent))
     }
 
     async fn wait_terminal(&self, handle: &str, deadline: Instant) -> bool {
@@ -508,11 +510,10 @@ impl Transfers {
 
     /// `file collect`: copy a completed transfer into the operator's folder.
     pub async fn collect(self: &Arc<Self>, handle: &str, name: Option<&str>) -> Res<Value> {
-        let Some(dest) = self.grants.destination.as_ref() else {
+        if self.grants.destination.is_none() {
             return Err(BrowserError::new(ErrorCode::Denied, "No download folder was granted, so nothing can be kept.")
                 .detail(json!({"reason": "not_granted"})));
-        };
-        let _ = dest;
+        }
         if self.grants.expired() {
             return Err(expired());
         }
@@ -878,7 +879,10 @@ impl Session {
             .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC)
             .open(path)
             .map_err(|e| BrowserError::internal(&format!("cannot write the PDF: {e}")))?;
-        let mut all: Vec<u8> = Vec::new();
+        // Write and hash as the chunks arrive; the limit is checked before
+        // each write, so at most `max` bytes ever reach the disk.
+        let mut hasher = crate::transfer::Hasher::default();
+        let mut n: u64 = 0;
         loop {
             let r = self.page("IO.read", json!({"handle": stream, "size": 1 << 20}), deadline).await?;
             let chunk = r["data"].as_str().unwrap_or_default();
@@ -887,21 +891,29 @@ impl Session {
             } else {
                 chunk.as_bytes().to_vec()
             };
-            if (all.len() + bytes.len()) as u64 > max {
+            if n + bytes.len() as u64 > max {
                 return Err(BrowserError::new(
                     ErrorCode::TransferFailed,
                     format!("The PDF is larger than the transfer limit of {max} bytes; nothing was kept. Print fewer `pages`."),
                 ));
             }
             f.write_all(&bytes).map_err(|e| BrowserError::internal(&format!("cannot write the PDF: {e}")))?;
-            all.extend_from_slice(&bytes);
+            hasher.update(&bytes);
+            n += bytes.len() as u64;
             if r["eof"] == true {
                 break;
             }
         }
         f.sync_all().map_err(|e| BrowserError::internal(&format!("cannot write the PDF: {e}")))?;
-        let sha = crate::transfer::digest_bytes(&all);
-        Ok((all.len() as u64, sha, pdf_page_count(&all)))
+        drop(f);
+        // Count pages from the file Schlub just wrote (bounded; see the limit).
+        let pages = if n <= limits::MAX_PDF_COUNT_BYTES {
+            let p = path.to_path_buf();
+            tokio::task::spawn_blocking(move || std::fs::read(p).ok().and_then(|b| pdf_page_count(&b))).await.ok().flatten()
+        } else {
+            None
+        };
+        Ok((n, hasher.finish(), pages))
     }
 }
 

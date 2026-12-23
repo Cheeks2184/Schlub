@@ -112,5 +112,10 @@ pub const MAX_TRANSFER_BYTES: u64 = 1024 * 1024 * 1024;
 pub const MAX_QUARANTINE_BYTES: u64 = 256 * 1024 * 1024;
 /// Downloads and printed PDFs one session records; later ones are refused.
 pub const MAX_TRANSFERS: usize = 32;
-/// Copies `collect` may make under one name before refusing (`name (2).pdf` ...).
+/// Copies `collect` may make under one name before refusing (`name (1).pdf` ...).
 pub const MAX_NAME_SUFFIX: u32 = 99;
+
+/// Largest printed PDF whose pages Schlub counts (it reads the finished file
+/// back to do so). Larger prints are kept and fingerprinted but report no
+/// `pages`, rather than holding a big file in memory.
+pub const MAX_PDF_COUNT_BYTES: u64 = 32 * 1024 * 1024;
