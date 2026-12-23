@@ -14,6 +14,8 @@ In [`regression/`](regression/). Each gate ran in a fresh output directory insid
 
 The same gates also passed on `9db69b6`, before the fixes from the [independent review](../../docs/s4a.md#independent-review).
 
+After the [PR #8 review](../../docs/s4a.md#pr-8-review) fixes (`6d23f4a`, which change the protected-field scan in observations and the controller bench's grading), the S3 gate ran again: [`regression/pr8/s3/gate.json`](regression/pr8/s3/gate.json), **pass**, all 8 criteria (mutation run 0 wrong-node actions, 90 `ok`, 10 `stale_ref`; 160/160 deltas exact; workspace tests included). S1 and S2 cover no code those fixes touch and were not rerun.
+
 ## Scripted benchmarks
 
 In [`bench/`](bench/): `bench/jobs.sh` with `EVIDENCE=evidence/s4a/bench`. Scripts only; no model was used and no `agent` job was run.
