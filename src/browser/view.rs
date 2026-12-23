@@ -1,0 +1,640 @@
+//! Views, revisions and deltas.
+//!
+//! A *view* is the ordered list of records an observation returns, determined by a
+//! [`ViewSpec`] (kind, text inclusion, scope and depth). Every observation that
+//! reads the page stores the complete filtered list as a *revision* (`r<n>`) in a
+//! small per-session cache. That cache makes three things exact and cheap:
+//!
+//! * **paging**: a `cursor` continues the same frozen revision, so pages never mix
+//!   two states of the page;
+//! * **deltas**: `observe view=delta since=r3` re-reads the page with r3's spec
+//!   and returns only what changed. Applying the delta to r3 reproduces the new
+//!   revision exactly (see [`apply`]); this is a tested property, not a hope;
+//! * **staleness**: a revision from another document, an evicted revision or an
+//!   incomplete base is refused explicitly (`stale_view`), never diffed.
+//!
+//! Records are JSON objects with a `ref`, unique within one view. Identity comes
+//! from the ref table (`refs.rs`): a node keeps its ref while its role, name and
+//! identity context hold, so a rename or a recycled row shows up as a removal and
+//! an addition, never as a silent change of meaning.
+
+use std::collections::{HashMap, VecDeque};
+
+use serde_json::{Map, Value, json};
+
+use super::index::{PageIndex, cap};
+use super::refs::RefTable;
+
+/// Records kept per revision. A larger view is stored up to this many records
+/// and marked incomplete; deltas from or to it are refused.
+pub const MAX_SNAPSHOT_RECORDS: usize = 2000;
+/// Revisions kept per session.
+pub const MAX_REVISIONS: usize = 16;
+/// Longest name included per record (bytes; cut on a character boundary).
+pub const MAX_RECORD_NAME: usize = 200;
+
+/// Controls that can be acted on.
+pub const INTERACTIVE: &[&str] = &[
+    "button",
+    "link",
+    "textbox",
+    "searchbox",
+    "checkbox",
+    "radio",
+    "combobox",
+    "listbox",
+    "option",
+    "menuitem",
+    "menuitemcheckbox",
+    "menuitemradio",
+    "tab",
+    "switch",
+    "slider",
+    "spinbutton",
+    "treeitem",
+];
+/// Context that explains the controls: headings, messages and dialogs.
+pub const CONTEXT: &[&str] = &["heading", "alert", "status", "dialog", "alertdialog", "progressbar", "meter", "tooltip"];
+/// Containers added by the structure view.
+pub const STRUCTURE: &[&str] = &[
+    "main",
+    "navigation",
+    "banner",
+    "contentinfo",
+    "complementary",
+    "region",
+    "form",
+    "search",
+    "list",
+    "listitem",
+    "table",
+    "grid",
+    "treegrid",
+    "row",
+    "cell",
+    "gridcell",
+    "columnheader",
+    "rowheader",
+    "tablist",
+    "tabpanel",
+    "menu",
+    "menubar",
+    "toolbar",
+    "radiogroup",
+    "tree",
+    "group",
+    "article",
+    "figure",
+];
+/// States reported when set. `false` states are omitted.
+const STATES: &[&str] = &["disabled", "checked", "selected", "expanded", "required", "readonly", "focused", "invalid", "pressed", "busy"];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ViewKind {
+    /// Flat records in document order.
+    Semantic,
+    /// Records plus their containers, each with a nesting `depth`.
+    Structure,
+}
+
+impl ViewKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ViewKind::Semantic => "semantic",
+            ViewKind::Structure => "structure",
+        }
+    }
+}
+
+/// What a view contains. Two revisions are comparable only with equal specs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ViewSpec {
+    pub kind: ViewKind,
+    /// Include static text records too (`interactive: false`).
+    pub include_text: bool,
+    /// Ref of the scope element, or `None` for the whole document.
+    pub scope: Option<String>,
+    /// Deepest nesting included (structure view; 0 = top level only).
+    pub depth: Option<u32>,
+}
+
+/// One stored revision.
+#[derive(Debug, Clone)]
+pub struct Snapshot {
+    pub rev: u64,
+    /// Loader ID of the document the records were read from.
+    pub loader: String,
+    pub spec: ViewSpec,
+    pub records: Vec<Value>,
+    /// False when the view was larger than [`MAX_SNAPSHOT_RECORDS`].
+    pub complete: bool,
+}
+
+/// Decide whether node `i` is a record of `spec`, and with which role label.
+fn wanted(idx: &PageIndex, i: usize, spec: &ViewSpec) -> Option<&'static str> {
+    let n = &idx.nodes[i];
+    if n.ignored || n.backend.is_none() {
+        return None;
+    }
+    let role = n.role.as_str();
+    if let Some(r) = INTERACTIVE.iter().chain(CONTEXT).find(|r| **r == role) {
+        return Some(r);
+    }
+    if role == "img" && !n.name.is_empty() {
+        return Some("img");
+    }
+    if spec.kind == ViewKind::Structure
+        && let Some(r) = STRUCTURE.iter().find(|r| **r == role)
+    {
+        // Unnamed regions and groups are layout wrappers, not structure.
+        if matches!(role, "region" | "group" | "form") && n.name.is_empty() {
+            return None;
+        }
+        return Some(r);
+    }
+    if spec.include_text && n.is_text() && !n.name.is_empty() && !idx.inside_value(i) {
+        return Some("text");
+    }
+    None
+}
+
+/// Build the records of `spec` from an index. `scope` is the index of the scope
+/// node (already resolved). Refs are issued or reused through `refs`.
+pub fn build(idx: &PageIndex, spec: &ViewSpec, scope: Option<usize>, loader: &str, refs: &mut RefTable) -> (Vec<Value>, bool) {
+    let range = match scope {
+        Some(s) => s..idx.nodes[s].end,
+        None => 0..idx.len(),
+    };
+    let mut out = Vec::new();
+    // Ends of the emitted records that enclose the current position, for depth.
+    let mut open: Vec<usize> = Vec::new();
+    let mut complete = !idx.incomplete;
+    for i in range {
+        let Some(role) = wanted(idx, i, spec) else { continue };
+        while open.last().is_some_and(|&end| i >= end) {
+            open.pop();
+        }
+        let depth = open.len() as u32;
+        if spec.depth.is_some_and(|d| depth > d) {
+            continue;
+        }
+        if out.len() >= MAX_SNAPSHOT_RECORDS {
+            complete = false;
+            break;
+        }
+        let n = &idx.nodes[i];
+        let backend = n.backend.expect("wanted() requires a backend");
+        let r = refs.alias(loader, backend, &n.role, &n.name, idx.context(i));
+        out.push(record(idx, i, role, &r, (spec.kind == ViewKind::Structure).then_some(depth)));
+        if spec.kind == ViewKind::Structure {
+            open.push(n.end);
+        }
+    }
+    (out, complete)
+}
+
+fn record(idx: &PageIndex, i: usize, role: &str, r: &str, depth: Option<u32>) -> Value {
+    let n = &idx.nodes[i];
+    let mut rec = Map::new();
+    rec.insert("ref".into(), json!(r));
+    rec.insert("role".into(), json!(role));
+    if !n.name.is_empty() {
+        let name = cap(&n.name, MAX_RECORD_NAME);
+        let name = if name.len() < n.name.len() { format!("{name}…") } else { name };
+        rec.insert("name".into(), json!(name));
+    }
+    if let Some(d) = depth {
+        rec.insert("depth".into(), json!(d));
+    }
+    let mut states = Map::new();
+    for (pname, pval) in &n.props {
+        if pname == "level" {
+            rec.insert("level".into(), pval.clone());
+        } else if STATES.contains(&pname.as_str()) && !(pval == &Value::Bool(false) || pval == "false") {
+            states.insert(pname.clone(), pval.clone());
+        }
+    }
+    if !states.is_empty() {
+        rec.insert("states".into(), Value::Object(states));
+    }
+    Value::Object(rec)
+}
+
+pub fn ref_of(rec: &Value) -> &str {
+    rec["ref"].as_str().unwrap_or_default()
+}
+
+// ---------------------------------------------------------------------------
+// Deltas
+// ---------------------------------------------------------------------------
+
+/// The difference between two complete views with the same spec.
+///
+/// Reconstruction ([`apply`]): drop `removed` and the `moved` refs from the base;
+/// replace each `changed` record by ref; then insert `added` and `moved` entries
+/// in ascending `at` order, each at index `at` of the new view. Records not
+/// mentioned keep their relative order, which is what makes this exact.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Delta {
+    pub removed: Vec<String>,
+    /// Full new records (same ref, different content).
+    pub changed: Vec<Value>,
+    /// `(at, record)`, ascending.
+    pub added: Vec<(usize, Value)>,
+    /// `(at, ref)`, ascending.
+    pub moved: Vec<(usize, String)>,
+}
+
+impl Delta {
+    pub fn is_empty(&self) -> bool {
+        self.removed.is_empty() && self.changed.is_empty() && self.added.is_empty() && self.moved.is_empty()
+    }
+
+    /// Wire form (without base/revision, which the caller adds). Empty lists are
+    /// omitted to save tokens; [`Delta::from_json`] reads them as empty.
+    pub fn to_json(&self) -> Value {
+        let mut out = Map::new();
+        if !self.removed.is_empty() {
+            out.insert("removed".into(), json!(self.removed));
+        }
+        if !self.changed.is_empty() {
+            out.insert("changed".into(), json!(self.changed));
+        }
+        if !self.added.is_empty() {
+            let added: Vec<Value> = self
+                .added
+                .iter()
+                .map(|(at, r)| {
+                    let mut r = r.clone();
+                    r["at"] = json!(at);
+                    r
+                })
+                .collect();
+            out.insert("added".into(), json!(added));
+        }
+        if !self.moved.is_empty() {
+            out.insert("moved".into(), json!(self.moved.iter().map(|(at, r)| json!({"ref": r, "at": at})).collect::<Vec<_>>()));
+        }
+        Value::Object(out)
+    }
+
+    /// Number of entries (removed, changed, added and moved).
+    pub fn len(&self) -> usize {
+        self.removed.len() + self.changed.len() + self.added.len() + self.moved.len()
+    }
+
+    /// Parse the wire form produced by [`Delta::to_json`] (used by tests and the
+    /// gate's independent reconstruction check).
+    pub fn from_json(v: &Value) -> Option<Delta> {
+        v.as_object()?;
+        let empty = Vec::new();
+        let list = |k: &str| -> Option<&Vec<Value>> {
+            match v.get(k) {
+                None => Some(&empty),
+                Some(x) => x.as_array(),
+            }
+        };
+        let removed = list("removed")?.iter().map(|x| x.as_str().map(str::to_string)).collect::<Option<Vec<_>>>()?;
+        let changed = list("changed")?.clone();
+        let mut added = Vec::new();
+        for a in list("added")? {
+            let at = a["at"].as_u64()? as usize;
+            let mut r = a.clone();
+            r.as_object_mut()?.remove("at");
+            added.push((at, r));
+        }
+        let mut moved = Vec::new();
+        for m in list("moved")? {
+            moved.push((m["at"].as_u64()? as usize, m["ref"].as_str()?.to_string()));
+        }
+        Some(Delta { removed, changed, added, moved })
+    }
+}
+
+/// Compute the delta from `base` to `new`. Both must have unique refs.
+pub fn diff(base: &[Value], new: &[Value]) -> Delta {
+    let base_pos: HashMap<&str, usize> = base.iter().enumerate().map(|(i, r)| (ref_of(r), i)).collect();
+    let new_pos: HashMap<&str, usize> = new.iter().enumerate().map(|(i, r)| (ref_of(r), i)).collect();
+    let removed: Vec<String> = base.iter().map(ref_of).filter(|r| !new_pos.contains_key(r)).map(str::to_string).collect();
+    // Records in both, in base order, with their new positions. The records that
+    // keep their relative order are a longest increasing subsequence of the new
+    // positions; everything else in common has moved.
+    let common: Vec<(usize, usize)> = base.iter().enumerate().filter_map(|(bi, r)| new_pos.get(ref_of(r)).map(|&ni| (bi, ni))).collect();
+    let stable = lis(&common.iter().map(|&(_, ni)| ni).collect::<Vec<_>>());
+    let mut is_stable = vec![false; new.len()];
+    for k in stable {
+        is_stable[common[k].1] = true;
+    }
+    let mut changed = Vec::new();
+    let mut added = Vec::new();
+    let mut moved = Vec::new();
+    for (ni, rec) in new.iter().enumerate() {
+        match base_pos.get(ref_of(rec)) {
+            None => added.push((ni, rec.clone())),
+            Some(&bi) => {
+                if base[bi] != *rec {
+                    changed.push(rec.clone());
+                }
+                if !is_stable[ni] {
+                    moved.push((ni, ref_of(rec).to_string()));
+                }
+            }
+        }
+    }
+    Delta { removed, changed, added, moved }
+}
+
+/// Indices (into `xs`) of one longest strictly increasing subsequence.
+fn lis(xs: &[usize]) -> Vec<usize> {
+    // Patience sorting with predecessor links, O(n log n).
+    let mut tails: Vec<usize> = Vec::new(); // indices into xs
+    let mut prev: Vec<Option<usize>> = vec![None; xs.len()];
+    for i in 0..xs.len() {
+        let pos = tails.partition_point(|&t| xs[t] < xs[i]);
+        if pos > 0 {
+            prev[i] = Some(tails[pos - 1]);
+        }
+        if pos == tails.len() {
+            tails.push(i);
+        } else {
+            tails[pos] = i;
+        }
+    }
+    let mut out = Vec::with_capacity(tails.len());
+    let mut cur = tails.last().copied();
+    while let Some(i) = cur {
+        out.push(i);
+        cur = prev[i];
+    }
+    out.reverse();
+    out
+}
+
+/// Apply a delta to a base view. Returns `None` if the delta does not fit the
+/// base (unknown refs, out-of-range positions): a reconstruction that cannot be
+/// exact is refused rather than approximated.
+pub fn apply(base: &[Value], d: &Delta) -> Option<Vec<Value>> {
+    let gone: std::collections::HashSet<&str> =
+        d.removed.iter().map(String::as_str).chain(d.moved.iter().map(|(_, r)| r.as_str())).collect();
+    let mut by_ref: HashMap<&str, &Value> = base.iter().map(|r| (ref_of(r), r)).collect();
+    for r in &d.removed {
+        by_ref.remove(r.as_str())?;
+    }
+    let changed: HashMap<&str, &Value> = d.changed.iter().map(|r| (ref_of(r), r)).collect();
+    let mut out: Vec<Value> = base
+        .iter()
+        .filter(|r| !gone.contains(ref_of(r)))
+        .map(|r| changed.get(ref_of(r)).map(|c| (*c).clone()).unwrap_or_else(|| r.clone()))
+        .collect();
+    // Merge the two ascending insertion lists.
+    let mut inserts: Vec<(usize, Value)> = d.added.clone();
+    for (at, r) in &d.moved {
+        let rec = changed.get(r.as_str()).copied().or_else(|| by_ref.get(r.as_str()).copied())?;
+        inserts.push((*at, rec.clone()));
+    }
+    inserts.sort_by_key(|(at, _)| *at);
+    for (at, rec) in inserts {
+        if at > out.len() {
+            return None;
+        }
+        out.insert(at, rec);
+    }
+    Some(out)
+}
+
+// ---------------------------------------------------------------------------
+// Revision cache and paging
+// ---------------------------------------------------------------------------
+
+/// Why a stored view cannot be used.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unusable {
+    /// Never issued, or evicted from the cache.
+    Unknown,
+    /// From a document that has since been replaced.
+    OtherDocument,
+    /// The base was larger than the stored limit.
+    Incomplete,
+}
+
+#[derive(Debug, Default)]
+pub struct ViewCache {
+    last_rev: u64,
+    snaps: VecDeque<Snapshot>,
+}
+
+impl ViewCache {
+    /// Store a view and return its revision number. An identical view of the same
+    /// document and spec as the newest such revision reuses that revision, so an
+    /// unchanged page keeps its revision.
+    pub fn store(&mut self, loader: &str, spec: &ViewSpec, records: Vec<Value>, complete: bool) -> u64 {
+        if let Some(s) = self.snaps.iter().rev().find(|s| s.loader == loader && s.spec == *spec)
+            && s.complete == complete
+            && s.records == records
+        {
+            return s.rev;
+        }
+        self.last_rev += 1;
+        if self.snaps.len() >= MAX_REVISIONS {
+            self.snaps.pop_front();
+        }
+        self.snaps.push_back(Snapshot { rev: self.last_rev, loader: loader.to_string(), spec: spec.clone(), records, complete });
+        self.last_rev
+    }
+
+    pub fn get(&self, rev: u64) -> Option<&Snapshot> {
+        self.snaps.iter().find(|s| s.rev == rev)
+    }
+
+    /// A stored revision usable as a base in document `loader`.
+    pub fn base(&self, rev: u64, loader: &str) -> Result<&Snapshot, Unusable> {
+        let s = self.get(rev).ok_or(Unusable::Unknown)?;
+        if s.loader != loader {
+            return Err(Unusable::OtherDocument);
+        }
+        if !s.complete {
+            return Err(Unusable::Incomplete);
+        }
+        Ok(s)
+    }
+
+    /// The newest revision of the current document (any spec), used as the
+    /// default base of `act return=delta`.
+    pub fn latest(&self, loader: &str) -> Option<&Snapshot> {
+        self.snaps.iter().rev().find(|s| s.loader == loader)
+    }
+}
+
+/// Parse `r<n>`.
+pub fn parse_rev(s: &str) -> Option<u64> {
+    s.strip_prefix('r')?.parse().ok()
+}
+
+/// Parse a cursor `r<n>+<offset>`.
+pub fn parse_cursor(s: &str) -> Option<(u64, usize)> {
+    let (r, o) = s.split_once('+')?;
+    Some((parse_rev(r)?, o.parse().ok()?))
+}
+
+/// One page of records within byte and count budgets. Returns the page and the
+/// offset of the first record not included (`None` when the view is exhausted).
+/// `Err(())` when not even one record fits.
+#[allow(clippy::result_unit_err)]
+pub fn page(records: &[Value], offset: usize, max_bytes: usize, max_nodes: usize) -> Result<(Vec<Value>, Option<usize>), ()> {
+    let mut used = 0usize;
+    let mut out = Vec::new();
+    for (k, rec) in records.iter().enumerate().skip(offset) {
+        let size = serde_json::to_string(rec).map(|s| s.len() + 1).unwrap_or(usize::MAX);
+        if out.len() >= max_nodes || used + size > max_bytes {
+            if out.is_empty() {
+                return Err(());
+            }
+            return Ok((out, Some(k)));
+        }
+        used += size;
+        out.push(rec.clone());
+    }
+    Ok((out, None))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::browser::index::tests::rows;
+
+    fn spec() -> ViewSpec {
+        ViewSpec { kind: ViewKind::Semantic, include_text: false, scope: None, depth: None }
+    }
+
+    fn rec(r: &str, name: &str) -> Value {
+        json!({"ref": r, "role": "button", "name": name})
+    }
+
+    /// Small deterministic PRNG for the property tests (xorshift64*).
+    struct Rng(u64);
+    impl Rng {
+        fn next(&mut self) -> u64 {
+            self.0 ^= self.0 >> 12;
+            self.0 ^= self.0 << 25;
+            self.0 ^= self.0 >> 27;
+            self.0.wrapping_mul(0x2545_F491_4F6C_DD1D)
+        }
+        fn below(&mut self, n: usize) -> usize {
+            (self.next() % n.max(1) as u64) as usize
+        }
+    }
+
+    #[test]
+    fn records_carry_refs_states_and_depth() {
+        let idx = PageIndex::from_ax(&rows()).unwrap();
+        let mut refs = RefTable::default();
+        let (sem, complete) = build(&idx, &spec(), None, "L", &mut refs);
+        assert!(complete);
+        assert_eq!(sem.len(), 2);
+        assert_ne!(sem[0]["ref"], sem[1]["ref"]);
+        let st = ViewSpec { kind: ViewKind::Structure, ..spec() };
+        let (tree, _) = build(&idx, &st, None, "L", &mut refs);
+        let shape: Vec<(String, u64)> =
+            tree.iter().map(|r| (r["role"].as_str().unwrap().to_string(), r["depth"].as_u64().unwrap())).collect();
+        assert_eq!(shape, [("list", 0), ("listitem", 1), ("button", 2), ("listitem", 1), ("button", 2)].map(|(a, b)| (a.to_string(), b)));
+        // Same node, same semantics: the same ref in both views.
+        assert_eq!(tree[2]["ref"], sem[0]["ref"]);
+        let shallow = ViewSpec { depth: Some(1), ..st };
+        assert_eq!(build(&idx, &shallow, None, "L", &mut refs).0.len(), 3);
+        // Scope: the second row only.
+        let row2 = idx.by_backend(6).unwrap();
+        let (scoped, _) = build(&idx, &spec(), Some(row2), "L", &mut refs);
+        assert_eq!(scoped.len(), 1);
+        assert_eq!(scoped[0]["ref"], sem[1]["ref"]);
+    }
+
+    #[test]
+    fn delta_examples() {
+        let base = vec![rec("e1", "A"), rec("e2", "B"), rec("e3", "C"), rec("e4", "D")];
+        let new = vec![rec("e3", "C"), rec("e1", "A"), rec("e5", "E"), rec("e4", "D2")];
+        let d = diff(&base, &new);
+        assert_eq!(d.removed, ["e2"]);
+        assert_eq!(d.changed, [rec("e4", "D2")]);
+        assert_eq!(d.added, [(2, rec("e5", "E"))]);
+        assert_eq!(d.moved.len(), 1);
+        assert_eq!(apply(&base, &d).unwrap(), new);
+        let wire = d.to_json();
+        assert_eq!(apply(&base, &Delta::from_json(&wire).unwrap()).unwrap(), new);
+        assert!(diff(&new, &new).is_empty());
+        // A delta that does not fit its base is refused, not approximated.
+        let bogus = Delta { removed: vec!["e9".into()], ..Delta::default() };
+        assert!(apply(&base, &bogus).is_none());
+    }
+
+    #[test]
+    fn delta_reconstructs_exactly_over_random_edits() {
+        let mut rng = Rng(0x5eed);
+        let mut next_ref = 1000;
+        for case in 0..3000 {
+            let n = rng.below(40);
+            let base: Vec<Value> = (0..n).map(|i| rec(&format!("e{i}"), &format!("n{}", rng.below(3)))).collect();
+            let mut new = base.clone();
+            for _ in 0..rng.below(12) {
+                match rng.below(5) {
+                    0 if !new.is_empty() => {
+                        new.remove(rng.below(new.len()));
+                    }
+                    1 => {
+                        next_ref += 1;
+                        let at = rng.below(new.len() + 1);
+                        new.insert(at, rec(&format!("e{next_ref}"), "new"));
+                    }
+                    2 if !new.is_empty() => {
+                        let from = rng.below(new.len());
+                        let r = new.remove(from);
+                        let to = rng.below(new.len() + 1);
+                        new.insert(to, r);
+                    }
+                    3 if !new.is_empty() => {
+                        let k = rng.below(new.len());
+                        new[k]["states"] = json!({"checked": rng.below(2) == 0});
+                    }
+                    _ => {}
+                }
+            }
+            let d = diff(&base, &new);
+            let rebuilt = apply(&base, &Delta::from_json(&d.to_json()).unwrap());
+            assert_eq!(rebuilt.as_ref(), Some(&new), "case {case}: {d:?}");
+            // Minimality: unmoved common records are never reported as moved.
+            if base == new {
+                assert!(d.is_empty());
+            }
+        }
+    }
+
+    #[test]
+    fn cache_reuses_identical_revisions_and_refuses_bad_bases() {
+        let mut c = ViewCache::default();
+        let s = spec();
+        let r1 = c.store("L1", &s, vec![rec("e1", "A")], true);
+        assert_eq!(c.store("L1", &s, vec![rec("e1", "A")], true), r1);
+        let r2 = c.store("L1", &s, vec![rec("e1", "B")], true);
+        assert_ne!(r1, r2);
+        assert_eq!(c.base(r1, "L2").unwrap_err(), Unusable::OtherDocument);
+        assert_eq!(c.base(999, "L1").unwrap_err(), Unusable::Unknown);
+        let r3 = c.store("L1", &s, vec![rec("e1", "C")], false);
+        assert_eq!(c.base(r3, "L1").unwrap_err(), Unusable::Incomplete);
+        for i in 0..MAX_REVISIONS {
+            c.store("L1", &s, vec![rec("e1", &format!("x{i}"))], true);
+        }
+        assert_eq!(c.base(r1, "L1").unwrap_err(), Unusable::Unknown);
+    }
+
+    #[test]
+    fn paging_respects_budgets_and_cursors_parse() {
+        let recs: Vec<Value> = (0..10).map(|i| rec(&format!("e{i}"), "x")).collect();
+        let (p, next) = page(&recs, 0, 10_000, 4).unwrap();
+        assert_eq!((p.len(), next), (4, Some(4)));
+        let (p, next) = page(&recs, 8, 10_000, 4).unwrap();
+        assert_eq!((p.len(), next), (2, None));
+        assert!(page(&recs, 0, 5, 4).is_err());
+        assert_eq!(parse_cursor("r12+40"), Some((12, 40)));
+        assert_eq!(parse_cursor("r12"), None);
+        assert_eq!(parse_rev("r7"), Some(7));
+    }
+}

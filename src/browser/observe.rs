@@ -1,162 +1,245 @@
 //! Bounded observations of the top-level document.
 //!
-//! * `text`: visible rendered text (`innerText`), cut on a UTF-8 boundary.
-//! * `semantic`: accessibility records in document order: actionable controls plus
-//!   headings and live regions for context, each with a ref when it maps to a DOM
-//!   node. Input *values* are never included (they may be sensitive); states are.
+//! * `semantic`: actionable controls plus the context that explains them
+//!   (headings, messages, dialogs, named images) in document order, each with a
+//!   ref. Input *values* are never included (they may be sensitive); states are.
+//! * `structure`: the same plus landmarks, lists, tables and other containers,
+//!   each with its nesting `depth`, so an agent can see which row a button is in.
+//! * `text`: visible rendered text (`innerText`) of the page or of one element.
+//! * `delta`: only what changed since an earlier revision of a record view.
+//!
+//! Every record view is stored as a revision (`r<n>`, see `view.rs`). A view too
+//! large for one answer returns its first page plus a `cursor`; later pages come
+//! from the same frozen revision. A delta is exact: applying it to its base
+//! reproduces the new revision. Bases that cannot give an exact delta (unknown,
+//! evicted, from a replaced document, too large to store, or whose scope element
+//! is gone) are refused with `stale_view`, never approximated.
 //!
 //! Everything returned is page-derived and tagged `source: "untrusted_page"`.
 
-use std::collections::HashMap;
-
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use tokio::time::Instant;
 
-use super::locate::truncate;
+use super::index::PageIndex;
+use super::locate::{RefState, Target, fresh_index, truncate};
 use super::session::Session;
+use super::view::{self, Snapshot, Unusable, ViewKind, ViewSpec};
 use super::{BrowserError, Res};
 use crate::policy::redact_url;
-use crate::protocol::request::normalize_ws;
+use crate::protocol::outcome::ErrorCode;
+use crate::protocol::request::{ObserveArgs, Selector, View};
 
-const INTERACTIVE: &[&str] = &[
-    "button",
-    "link",
-    "textbox",
-    "searchbox",
-    "checkbox",
-    "radio",
-    "combobox",
-    "listbox",
-    "option",
-    "menuitem",
-    "menuitemcheckbox",
-    "menuitemradio",
-    "tab",
-    "switch",
-    "slider",
-    "spinbutton",
-    "treeitem",
-];
-const CONTEXT: &[&str] = &["heading", "alert", "status", "dialog", "alertdialog"];
-const STATES: &[&str] = &["disabled", "checked", "selected", "expanded", "required", "readonly", "focused", "invalid", "pressed"];
-/// Longest name included per record.
-const MAX_RECORD_NAME: usize = 200;
+/// Longest title included.
+const MAX_TITLE: usize = 200;
 
 impl Session {
-    pub async fn observe_text(&self, max_bytes: usize, deadline: Instant) -> Res<Value> {
+    pub async fn observe(&self, a: &ObserveArgs, deadline: Instant) -> Res<Value> {
         self.check_alive()?;
-        let ctx = self.world(deadline).await?;
+        match (a.view, a.cursor) {
+            (View::Text, _) => self.observe_text(a.scope.as_ref(), a.max_bytes, deadline).await,
+            (View::Delta, _) => {
+                let since = a.since.expect("validated: delta has since");
+                self.observe_delta(since, a.max_bytes, a.max_nodes, deadline).await
+            }
+            (_, Some((rev, offset))) => self.observe_page(rev, offset, a.max_bytes, a.max_nodes),
+            (View::Semantic | View::Structure, None) => {
+                let kind = if a.view == View::Structure { ViewKind::Structure } else { ViewKind::Semantic };
+                let (idx, loader) = fresh_index(self, deadline).await?;
+                let (scope_ref, scope) = match &a.scope {
+                    None => (None, None),
+                    Some(sel) => {
+                        let (r, i) = self.scope_node(&idx, &loader, sel, deadline).await?;
+                        (Some(r), Some(i))
+                    }
+                };
+                let spec = ViewSpec { kind, include_text: a.include_text, scope: scope_ref, depth: a.depth };
+                let snap = self.store_view(&idx, &loader, &spec, scope);
+                let mut out = self.record_page(&snap, 0, a.max_bytes, a.max_nodes)?;
+                out.insert("title".into(), json!(truncate(idx.title(), MAX_TITLE)));
+                Ok(Value::Object(out))
+            }
+        }
+    }
+
+    /// Resolve an observation scope: exactly one rendered element. Returns its
+    /// ref (stored in the view spec) and index position.
+    async fn scope_node(&self, idx: &PageIndex, loader: &str, sel: &Selector, deadline: Instant) -> Res<(String, usize)> {
+        let t = self.resolve_in(idx, loader, sel, deadline).await?;
+        match (t.node, t.r#ref) {
+            (Some(i), Some(r)) => Ok((r, i)),
+            _ => Err(BrowserError::new(ErrorCode::NotFound, "The scope element is not rendered, so there is nothing to show inside it.")),
+        }
+    }
+
+    /// Build the records of `spec`, store them as a revision and return it.
+    fn store_view(&self, idx: &PageIndex, loader: &str, spec: &ViewSpec, scope: Option<usize>) -> Snapshot {
+        let (records, complete) = {
+            let mut refs = self.refs.lock().expect("refs poisoned");
+            view::build(idx, spec, scope, loader, &mut refs)
+        };
+        let mut views = self.views.lock().expect("views poisoned");
+        let rev = views.store(loader, spec, records, complete);
+        views.get(rev).expect("just stored").clone()
+    }
+
+    /// Common header of page-derived answers.
+    fn header(&self, view: &str, loader: &str) -> Map<String, Value> {
+        let url = self.state.with(|s| s.url.clone());
+        let mut m = Map::new();
+        m.insert("source".into(), json!("untrusted_page"));
+        m.insert("view".into(), json!(view));
+        m.insert("url".into(), json!(redact_url(&url)));
+        m.insert("document".into(), json!(self.document_handle(loader)));
+        m
+    }
+
+    /// One page of a stored revision.
+    fn record_page(&self, snap: &Snapshot, offset: usize, max_bytes: usize, max_nodes: usize) -> Res<Map<String, Value>> {
+        let (nodes, next) = view::page(&snap.records, offset, max_bytes, max_nodes).map_err(|()| {
+            BrowserError::new(ErrorCode::BudgetExceeded, "Not even one record fits in maxBytes. Ask for a larger maxBytes.")
+        })?;
+        let mut out = self.header(snap.spec.kind.as_str(), &snap.loader);
+        out.insert("revision".into(), json!(format!("r{}", snap.rev)));
+        if let Some(scope) = &snap.spec.scope {
+            out.insert("scope".into(), json!(scope));
+        }
+        let shown = nodes.len();
+        out.insert("nodes".into(), Value::Array(nodes));
+        // `truncated`/`omitted` keep their S2 meaning: records of this view that
+        // are not in this answer. `cursor` fetches the next page of the same revision.
+        let omitted = snap.records.len() - offset - shown;
+        out.insert("truncated".into(), json!(next.is_some()));
+        out.insert("omitted".into(), json!(omitted));
+        if let Some(n) = next {
+            out.insert("cursor".into(), json!(format!("r{}+{n}", snap.rev)));
+        }
+        if !snap.complete {
+            // The view itself was cut at the stored limit: more exists on the page
+            // than any cursor can reach. Narrow it with `scope`.
+            out.insert("complete".into(), json!(false));
+        }
+        Ok(out)
+    }
+
+    /// Continue a stored revision. Only revisions of the current document can be
+    /// paged: refs in an old document's pages would all be stale.
+    fn observe_page(&self, rev: u64, offset: usize, max_bytes: usize, max_nodes: usize) -> Res<Value> {
+        let loader = self.current_loader().ok_or_else(|| BrowserError::new(ErrorCode::NotFound, "No page is loaded yet."))?;
+        let snap = {
+            let views = self.views.lock().expect("views poisoned");
+            match views.get(rev) {
+                None => Err(Unusable::Unknown),
+                Some(s) if s.loader != loader => Err(Unusable::OtherDocument),
+                Some(s) => Ok(s.clone()),
+            }
+        }
+        .map_err(|u| stale_view(rev, u))?;
+        if offset > snap.records.len() {
+            return Err(BrowserError::new(ErrorCode::InvalidRequest, "The cursor is past the end of its view."));
+        }
+        Ok(Value::Object(self.record_page(&snap, offset, max_bytes, max_nodes)?))
+    }
+
+    /// The changes since revision `since`, re-read with the same filters. Stores
+    /// the new revision. An oversized delta is refused with `budget_exceeded`
+    /// and the new revision's cursor, so nothing is lost.
+    pub async fn observe_delta(&self, since: u64, max_bytes: usize, max_nodes: usize, deadline: Instant) -> Res<Value> {
+        let (idx, loader) = fresh_index(self, deadline).await?;
+        let base = {
+            let views = self.views.lock().expect("views poisoned");
+            views.base(since, &loader).cloned()
+        }
+        .map_err(|u| stale_view(since, u))?;
+        let scope = match &base.spec.scope {
+            None => None,
+            Some(r) => match self.ref_state(&idx, &loader, r, deadline).await? {
+                RefState::Live(Target { node: Some(i), .. }) => Some(i),
+                _ => {
+                    return Err(BrowserError::new(
+                        ErrorCode::StaleView,
+                        format!("The scope element of r{since} ({r}) is gone or changed, so no exact delta exists. Observe again."),
+                    ));
+                }
+            },
+        };
+        let snap = self.store_view(&idx, &loader, &base.spec, scope);
+        if !snap.complete {
+            return Err(BrowserError::new(
+                ErrorCode::StaleView,
+                format!("The view is now larger than can be stored, so no exact delta from r{since} exists. Observe with a `scope`."),
+            )
+            .detail(json!({"revision": format!("r{}", snap.rev)})));
+        }
+        let d = view::diff(&base.records, &snap.records);
+        let wire = d.to_json();
+        let size = serde_json::to_string(&wire).map_or(usize::MAX, |s| s.len());
+        if size > max_bytes || d.len() > max_nodes {
+            return Err(BrowserError::new(
+                ErrorCode::BudgetExceeded,
+                format!(
+                    "{} changes since r{since} do not fit the budget. Read the new view r{} page by page from its cursor, or raise maxBytes.",
+                    d.len(),
+                    snap.rev
+                ),
+            )
+            .detail(json!({"base": format!("r{since}"), "revision": format!("r{}", snap.rev), "cursor": format!("r{}+0", snap.rev), "changes": d.len(), "bytes": size})));
+        }
+        let mut out = self.header("delta", &loader);
+        out.insert("base".into(), json!(format!("r{since}")));
+        out.insert("revision".into(), json!(format!("r{}", snap.rev)));
+        out.insert("unchanged".into(), json!(d.is_empty()));
+        if let Value::Object(m) = wire {
+            out.extend(m);
+        }
+        Ok(Value::Object(out))
+    }
+
+    /// Visible text of the page, or of one element.
+    pub async fn observe_text(&self, scope: Option<&Selector>, max_bytes: usize, deadline: Instant) -> Res<Value> {
+        let loader = self.current_loader().ok_or_else(|| BrowserError::new(ErrorCode::NotFound, "No page is loaded yet."))?;
         // Slice in the page so a huge document never crosses the pipe whole. One
         // UTF-16 unit is at least one UTF-8 byte, so max_bytes + 1 units suffice to
         // detect truncation.
-        let expr = format!(
-            "(() => {{ const t = document.body ? document.body.innerText : ''; return {{len: t.length, text: t.slice(0, {})}}; }})()",
-            max_bytes + 1
-        );
-        let r = self.page("Runtime.evaluate", json!({"expression": expr, "contextId": ctx, "returnByValue": true}), deadline).await?;
-        let v = &r["result"]["value"];
+        let v = match scope {
+            None => {
+                let ctx = self.world(deadline).await?;
+                let expr = format!(
+                    "(() => {{ const t = document.body ? document.body.innerText : ''; return {{len: t.length, text: t.slice(0, {})}}; }})()",
+                    max_bytes + 1
+                );
+                let r =
+                    self.page("Runtime.evaluate", json!({"expression": expr, "contextId": ctx, "returnByValue": true}), deadline).await?;
+                r["result"]["value"].clone()
+            }
+            Some(sel) => {
+                let (t, _) = self.resolve(sel, deadline).await?;
+                let f = "function(max) { const t = (typeof this.innerText === 'string' ? this.innerText : this.textContent) || ''; return {len: t.length, text: t.slice(0, max)}; }";
+                self.call_on(t.backend, f, vec![json!({"value": max_bytes + 1})], deadline).await?.ok_or_else(|| {
+                    BrowserError::new(ErrorCode::StaleRef, "The element was removed while it was being read. Observe again.")
+                })?
+            }
+        };
         let full = v["text"].as_str().unwrap_or_default();
         let total_units = v["len"].as_u64().unwrap_or(0);
         let text = cut_utf8(full, max_bytes);
         let truncated = text.len() < full.len() || (total_units as usize) > full.encode_utf16().count();
-        let url = self.state.with(|s| s.url.clone());
-        Ok(json!({
-            "source": "untrusted_page",
-            "view": "text",
-            "url": redact_url(&url),
-            "text": text,
-            "truncated": truncated,
-        }))
+        let mut out = self.header("text", &loader);
+        out.insert("text".into(), json!(text));
+        out.insert("truncated".into(), json!(truncated));
+        Ok(Value::Object(out))
     }
+}
 
-    pub async fn observe_semantic(&self, max_bytes: usize, max_nodes: usize, include_text: bool, deadline: Instant) -> Res<Value> {
-        self.check_alive()?;
-        let loader = self.current_loader().ok_or_else(|| BrowserError::internal("no document"))?;
-        let r = self.page("Accessibility.getFullAXTree", json!({}), deadline).await?;
-        let nodes = r["nodes"].as_array().cloned().unwrap_or_default();
-        let by_id: HashMap<&str, &Value> = nodes.iter().filter_map(|n| Some((n["nodeId"].as_str()?, n))).collect();
-        let Some(root) = nodes.iter().find(|n| n.get("parentId").is_none_or(Value::is_null)) else {
-            return Err(BrowserError::internal("empty accessibility tree"));
-        };
-        let title = normalize_ws(root["name"]["value"].as_str().unwrap_or_default());
-
-        // Pre-order walk; ignored nodes are skipped but their children are visited.
-        let mut records: Vec<Value> = Vec::new();
-        let mut used = 0usize;
-        let mut omitted = 0usize;
-        let mut stack = vec![root];
-        let mut refs = self.refs.lock().expect("refs poisoned");
-        while let Some(n) = stack.pop() {
-            if let Some(children) = n["childIds"].as_array() {
-                for c in children.iter().rev() {
-                    if let Some(child) = c.as_str().and_then(|id| by_id.get(id)) {
-                        stack.push(child);
-                    }
-                }
-            }
-            if n["ignored"] == true {
-                continue;
-            }
-            let role = n["role"]["value"].as_str().unwrap_or_default();
-            let name = normalize_ws(n["name"]["value"].as_str().unwrap_or_default());
-            let (keep, refable) = if INTERACTIVE.contains(&role) || CONTEXT.contains(&role) {
-                (true, true)
-            } else if include_text && role == "StaticText" && !name.is_empty() {
-                (true, false)
-            } else {
-                (false, false)
-            };
-            if !keep {
-                continue;
-            }
-            let mut rec = serde_json::Map::new();
-            if refable && let Some(b) = n["backendDOMNodeId"].as_i64() {
-                rec.insert("ref".into(), json!(refs.alias(&loader, b, role, &name)));
-            }
-            rec.insert("role".into(), json!(if role == "StaticText" { "text" } else { role }));
-            if !name.is_empty() {
-                rec.insert("name".into(), json!(truncate(&name, MAX_RECORD_NAME)));
-            }
-            let mut states = serde_json::Map::new();
-            for p in n["properties"].as_array().into_iter().flatten() {
-                let pname = p["name"].as_str().unwrap_or_default();
-                let pval = &p["value"]["value"];
-                if pname == "level" {
-                    rec.insert("level".into(), pval.clone());
-                } else if STATES.contains(&pname) && !(pval == false || pval == "false") {
-                    states.insert(pname.into(), pval.clone());
-                }
-            }
-            if !states.is_empty() {
-                rec.insert("states".into(), Value::Object(states));
-            }
-            let rec = Value::Object(rec);
-            let size = serde_json::to_string(&rec).map(|s| s.len() + 1).unwrap_or(usize::MAX);
-            if records.len() >= max_nodes || used + size > max_bytes {
-                omitted += 1;
-                continue;
-            }
-            used += size;
-            records.push(rec);
+/// `stale_view` for a base that cannot give an exact answer.
+pub fn stale_view(rev: u64, why: Unusable) -> BrowserError {
+    let msg = match why {
+        Unusable::Unknown => format!("Revision r{rev} is not available (never issued in this session, or too old). Observe again."),
+        Unusable::OtherDocument => format!("Revision r{rev} belongs to a page that has since been replaced. Observe again."),
+        Unusable::Incomplete => {
+            format!("Revision r{rev} was too large to store completely, so changes cannot be computed from it. Observe with a `scope`.")
         }
-        drop(refs);
-        if records.is_empty() && omitted > 0 {
-            return Err(BrowserError::new(
-                crate::protocol::outcome::ErrorCode::BudgetExceeded,
-                "Not even one record fits in maxBytes. Ask for a larger maxBytes.",
-            ));
-        }
-        let url = self.state.with(|s| s.url.clone());
-        Ok(json!({
-            "source": "untrusted_page",
-            "view": "semantic",
-            "url": redact_url(&url),
-            "title": truncate(&title, MAX_RECORD_NAME),
-            "nodes": records,
-            "truncated": omitted > 0,
-            "omitted": omitted,
-        }))
-    }
+    };
+    BrowserError::new(ErrorCode::StaleView, msg)
 }
 
 /// Longest prefix of `s` that is at most `max` bytes and ends on a char boundary.

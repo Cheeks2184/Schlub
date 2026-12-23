@@ -1,0 +1,327 @@
+//! Typed extraction: one value per field for every row a selector matches.
+//!
+//! The rows and their values are read once, from one page index, and stored as
+//! an extraction (`x<n>`); a `cursor` pages through that frozen result, so pages
+//! never mix two states of the page. Values come from the browser's
+//! accessibility tree (text, accessible name, checked and selected states, and
+//! link URLs already resolved against the document base), so extraction makes
+//! no per-row page calls except for `css` field selectors.
+//!
+//! Conversions are strict: an integer is an optional sign and digits, a URL is
+//! an absolute http(s) URL, a boolean is a state or the text `true`/`false`.
+//! Units, currencies and locale formats are never guessed. A value that cannot be
+//! read or converted is `null` with an issue naming the reason; a missing
+//! required field marks its row invalid. Rows keep document order and carry the
+//! ref of their element (provenance), so an agent can act on a row it read.
+
+use std::collections::VecDeque;
+
+use serde_json::{Value, json};
+use tokio::time::Instant;
+use url::Url;
+
+use super::index::{MAX_TEXT, PageIndex};
+use super::locate::{Hit, fresh_index};
+use super::session::Session;
+use super::{BrowserError, Res};
+use crate::limits;
+use crate::protocol::outcome::ErrorCode;
+use crate::protocol::request::{ExtractArgs, Field, FieldRead, FieldType};
+
+/// Extractions kept per session (for cursors).
+const MAX_EXTRACTIONS: usize = 8;
+
+/// One stored extraction.
+#[derive(Debug, Clone)]
+pub struct Extraction {
+    pub n: u64,
+    pub loader: String,
+    /// `ref` then the field keys.
+    pub columns: Vec<String>,
+    /// One array per row: the row's ref (or null) then the field values.
+    pub rows: Vec<Value>,
+    /// Per-row issues: `(row, field key, reason)`.
+    pub issues: Vec<(usize, String, &'static str)>,
+    /// Rows missing a required field.
+    pub invalid: Vec<usize>,
+    /// More rows matched than are kept.
+    pub capped: bool,
+}
+
+#[derive(Debug, Default)]
+pub struct ExtractCache {
+    last: u64,
+    items: VecDeque<Extraction>,
+}
+
+impl ExtractCache {
+    fn store(&mut self, mut x: Extraction) -> Extraction {
+        self.last += 1;
+        x.n = self.last;
+        if self.items.len() >= MAX_EXTRACTIONS {
+            self.items.pop_front();
+        }
+        self.items.push_back(x.clone());
+        x
+    }
+
+    fn get(&self, n: u64) -> Option<&Extraction> {
+        self.items.iter().find(|x| x.n == n)
+    }
+}
+
+impl Session {
+    pub async fn extract(&self, a: &ExtractArgs, deadline: Instant) -> Res<Value> {
+        self.check_alive()?;
+        let (x, offset) = match a.cursor {
+            Some((n, offset)) => {
+                let loader = self.current_loader().unwrap_or_default();
+                let x = self.extracts.lock().expect("extracts poisoned").get(n).cloned();
+                match x {
+                    Some(x) if x.loader == loader => (x, offset),
+                    Some(_) => {
+                        return Err(BrowserError::new(
+                            ErrorCode::StaleView,
+                            format!("Extraction x{n} belongs to a page that has since been replaced. Extract again."),
+                        ));
+                    }
+                    None => {
+                        return Err(BrowserError::new(
+                            ErrorCode::StaleView,
+                            format!("Extraction x{n} is not available (never made in this session, or too old). Extract again."),
+                        ));
+                    }
+                }
+            }
+            None => (self.extract_fresh(a, deadline).await?, 0),
+        };
+        if offset > x.rows.len() {
+            return Err(BrowserError::new(ErrorCode::InvalidRequest, "The cursor is past the end of its extraction."));
+        }
+        Ok(page(&x, offset, a.limit, &self.document_handle(&x.loader)))
+    }
+
+    async fn extract_fresh(&self, a: &ExtractArgs, deadline: Instant) -> Res<Extraction> {
+        let (idx, loader) = fresh_index(self, deadline).await?;
+        let hits = self.matches(&idx, &loader, &a.rows, deadline).await?;
+        let capped = hits.len() > limits::MAX_EXTRACT_MATCHES;
+        let mut columns = vec!["ref".to_string()];
+        columns.extend(a.fields.iter().map(|f| f.key.clone()));
+        let mut rows = Vec::new();
+        let mut issues = Vec::new();
+        let mut invalid = Vec::new();
+        for (r, hit) in hits.into_iter().take(limits::MAX_EXTRACT_MATCHES).enumerate() {
+            let mut row = Vec::with_capacity(columns.len());
+            let row_node = match hit {
+                Hit::Node(i) => {
+                    let t = self.target_for(&idx, &loader, hit);
+                    row.push(json!(t.r#ref));
+                    Some(i)
+                }
+                Hit::Dom(_) => {
+                    row.push(Value::Null);
+                    None
+                }
+            };
+            let mut bad = false;
+            for f in &a.fields {
+                let (v, why) = match row_node {
+                    None => (Value::Null, Some("not_rendered")),
+                    Some(i) => self.field(&idx, i, f, deadline).await?,
+                };
+                if let Some(w) = why {
+                    issues.push((r, f.key.clone(), w));
+                }
+                if v.is_null() && f.required {
+                    bad = true;
+                }
+                row.push(v);
+            }
+            if bad {
+                invalid.push(r);
+            }
+            rows.push(Value::Array(row));
+        }
+        let x = Extraction { n: 0, loader, columns, rows, issues, invalid, capped };
+        Ok(self.extracts.lock().expect("extracts poisoned").store(x))
+    }
+
+    /// Read and convert one field of the row at index node `row`. Returns the
+    /// value (or null) and an issue reason when there is one.
+    async fn field(&self, idx: &PageIndex, row: usize, f: &Field, deadline: Instant) -> Res<(Value, Option<&'static str>)> {
+        let node = match &f.selector {
+            None => row,
+            Some(sel) => match self.matches_in(idx, sel, Some(row), deadline).await {
+                Ok(h) => match h.as_slice() {
+                    [] => return Ok((Value::Null, Some("missing"))),
+                    [Hit::Node(i)] => *i,
+                    [Hit::Dom(_)] => return Ok((Value::Null, Some("not_rendered"))),
+                    _ => return Ok((Value::Null, Some("ambiguous"))),
+                },
+                Err(e) if e.code == ErrorCode::NotFound => return Ok((Value::Null, Some("missing"))),
+                Err(e) if e.code == ErrorCode::Ambiguous => return Ok((Value::Null, Some("ambiguous"))),
+                Err(e) => return Err(e),
+            },
+        };
+        let n = &idx.nodes[node];
+        let raw = match f.read {
+            FieldRead::Text => Raw::Text(n.text.clone(), n.text.len() >= MAX_TEXT),
+            FieldRead::AccessibleName => Raw::Text(n.name.clone(), false),
+            FieldRead::Href => match n.prop("url").and_then(Value::as_str) {
+                Some(u) => Raw::Text(u.to_string(), false),
+                None => return Ok((Value::Null, Some("no_link"))),
+            },
+            FieldRead::Checked => match n.prop("checked") {
+                Some(v) => match tristate(v) {
+                    Some(b) => Raw::Bool(b),
+                    None => return Ok((Value::Null, Some("mixed"))),
+                },
+                None => return Ok((Value::Null, Some("not_checkable"))),
+            },
+            FieldRead::Selected => match n.prop("selected") {
+                Some(v) => Raw::Bool(tristate(v).unwrap_or(false)),
+                None => Raw::Bool(false),
+            },
+        };
+        Ok(convert(raw, f.ty))
+    }
+}
+
+enum Raw {
+    /// Text and whether it was cut at the text limit.
+    Text(String, bool),
+    Bool(bool),
+}
+
+fn tristate(v: &Value) -> Option<bool> {
+    match v {
+        Value::Bool(b) => Some(*b),
+        Value::String(s) if s == "true" => Some(true),
+        Value::String(s) if s == "false" => Some(false),
+        _ => None,
+    }
+}
+
+/// Strict typed conversion. Never guesses.
+fn convert(raw: Raw, ty: FieldType) -> (Value, Option<&'static str>) {
+    match (raw, ty) {
+        (Raw::Bool(b), FieldType::Boolean) => (json!(b), None),
+        (Raw::Bool(b), _) => (json!(b.to_string()), None),
+        (Raw::Text(t, cut), FieldType::String) => (json!(t), cut.then_some("truncated")),
+        (Raw::Text(t, _), FieldType::Integer) => {
+            let s = t.trim();
+            let digits = s.strip_prefix(['+', '-']).unwrap_or(s);
+            if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+                return (Value::Null, Some("not_integer"));
+            }
+            match s.parse::<i64>() {
+                Ok(n) => (json!(n), None),
+                Err(_) => (Value::Null, Some("out_of_range")),
+            }
+        }
+        (Raw::Text(t, _), FieldType::Boolean) => match t.trim() {
+            "true" => (json!(true), None),
+            "false" => (json!(false), None),
+            _ => (Value::Null, Some("not_boolean")),
+        },
+        (Raw::Text(t, _), FieldType::Url) => match Url::parse(t.trim()) {
+            Ok(mut u) if matches!(u.scheme(), "http" | "https") => {
+                // Credentials in a link are never passed on.
+                let _ = u.set_username("");
+                let _ = u.set_password(None);
+                (json!(u.as_str()), None)
+            }
+            Ok(_) => (Value::Null, Some("not_web_link")),
+            Err(_) => (Value::Null, Some("not_url")),
+        },
+    }
+}
+
+/// One page of an extraction, bounded by `limit` rows and the observation byte
+/// cap. Issues and invalid rows are reported for the rows in this page.
+fn page(x: &Extraction, offset: usize, limit: usize, document: &str) -> Value {
+    let mut rows = Vec::new();
+    let mut used = 0usize;
+    let mut next = None;
+    for (k, row) in x.rows.iter().enumerate().skip(offset) {
+        let size = serde_json::to_string(row).map_or(usize::MAX, |s| s.len() + 1);
+        if rows.len() >= limit || (!rows.is_empty() && used + size > limits::MAX_OBSERVE_BYTES) {
+            next = Some(k);
+            break;
+        }
+        used += size;
+        rows.push(row.clone());
+    }
+    let end = offset + rows.len();
+    let in_page = |r: usize| r >= offset && r < end;
+    let issues: Vec<Value> =
+        x.issues.iter().filter(|(r, ..)| in_page(*r)).map(|(r, f, why)| json!({"row": r, "field": f, "reason": why})).collect();
+    let invalid: Vec<usize> = x.invalid.iter().copied().filter(|r| in_page(*r)).collect();
+    let mut out = json!({
+        "source": "untrusted_page",
+        "document": document,
+        "extraction": format!("x{}", x.n),
+        "columns": x.columns,
+        "rows": rows,
+        "offset": offset,
+        "total": x.rows.len(),
+    });
+    if !issues.is_empty() {
+        out["issues"] = json!(issues);
+    }
+    if !invalid.is_empty() {
+        out["invalid"] = json!(invalid);
+    }
+    if let Some(n) = next {
+        out["cursor"] = json!(format!("x{}+{n}", x.n));
+    }
+    if x.capped {
+        // More rows matched than one extraction keeps: narrow the row selector.
+        out["complete"] = json!(false);
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn conversions_are_strict() {
+        let t = |s: &str| Raw::Text(s.to_string(), false);
+        assert_eq!(convert(t(" 42 "), FieldType::Integer), (json!(42), None));
+        assert_eq!(convert(t("-7"), FieldType::Integer), (json!(-7), None));
+        assert_eq!(convert(t("1,234"), FieldType::Integer).1, Some("not_integer"));
+        assert_eq!(convert(t("$12"), FieldType::Integer).1, Some("not_integer"));
+        assert_eq!(convert(t("99999999999999999999"), FieldType::Integer).1, Some("out_of_range"));
+        assert_eq!(convert(t("true"), FieldType::Boolean), (json!(true), None));
+        assert_eq!(convert(t("yes"), FieldType::Boolean).1, Some("not_boolean"));
+        assert_eq!(convert(t("https://u:p@a.test/x?q=1"), FieldType::Url), (json!("https://a.test/x?q=1"), None));
+        assert_eq!(convert(t("javascript:void 0"), FieldType::Url).1, Some("not_web_link"));
+        assert_eq!(convert(t("/relative"), FieldType::Url).1, Some("not_url"));
+        assert_eq!(convert(Raw::Bool(true), FieldType::Boolean), (json!(true), None));
+        assert_eq!(convert(Raw::Text("x".into(), true), FieldType::String).1, Some("truncated"));
+    }
+
+    #[test]
+    fn pages_are_bounded_and_report_their_issues() {
+        let x = Extraction {
+            n: 3,
+            loader: "L".into(),
+            columns: vec!["ref".into(), "a".into()],
+            rows: (0..5).map(|i| json!([format!("e{i}"), i])).collect(),
+            issues: vec![(1, "a".into(), "missing"), (4, "a".into(), "missing")],
+            invalid: vec![4],
+            capped: false,
+        };
+        let p = page(&x, 0, 2, "d1");
+        assert_eq!(p["rows"].as_array().unwrap().len(), 2);
+        assert_eq!(p["cursor"], "x3+2");
+        assert_eq!(p["issues"].as_array().unwrap().len(), 1);
+        assert!(p.get("invalid").is_none());
+        let p = page(&x, 4, 2, "d1");
+        assert_eq!(p["invalid"], json!([4]));
+        assert!(p.get("cursor").is_none());
+        assert_eq!(p["total"], 5);
+    }
+}

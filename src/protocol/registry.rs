@@ -19,7 +19,7 @@ use crate::limits;
 use crate::protocol::outcome::{Effect, ErrorCode};
 
 /// Contract revision. Changes whenever a schema, example or default changes.
-pub const SCHEMA_REVISION: &str = "2026-12-22.s2";
+pub const SCHEMA_REVISION: &str = "2026-12-22.s3";
 
 /// MCP behavior hints for a tool.
 #[derive(Debug, Clone, Copy)]
@@ -51,7 +51,7 @@ pub const OPS: &[OpSpec] = &[
     OpSpec {
         name: "navigate",
         available: true,
-        summary: "Open a URL on an allowed origin in the session's tab and wait until it is ready.",
+        summary: "Open a URL on an allowed origin, or go back, forward or reload, and wait until the page is ready.",
         planned_for: None,
         persistent_only: false,
         mcp: Some(Hints { read_only: false, destructive: false, idempotent: false, open_world: true }),
@@ -59,7 +59,7 @@ pub const OPS: &[OpSpec] = &[
     OpSpec {
         name: "observe",
         available: true,
-        summary: "Read the page: semantic records with refs for targeting, or visible text.",
+        summary: "Read the page as records with refs (semantic or structure), visible text, or only what changed since a revision (delta).",
         planned_for: None,
         persistent_only: false,
         mcp: Some(READ),
@@ -67,7 +67,7 @@ pub const OPS: &[OpSpec] = &[
     OpSpec {
         name: "act",
         available: true,
-        summary: "Click or fill one strictly matched element, optionally verifying an expected result.",
+        summary: "Click, type, fill, check, select, press keys, scroll or drag on one strictly matched element; waits until it can be used, verifies an expected result and can return what changed.",
         planned_for: None,
         persistent_only: false,
         mcp: Some(Hints { read_only: false, destructive: true, idempotent: false, open_world: true }),
@@ -75,7 +75,7 @@ pub const OPS: &[OpSpec] = &[
     OpSpec {
         name: "wait",
         available: true,
-        summary: "Wait until an element is visible or hidden.",
+        summary: "Wait until a condition holds (optionally for a stable period): element state, text, count, URL, readiness or change.",
         planned_for: None,
         persistent_only: false,
         mcp: Some(READ),
@@ -83,7 +83,7 @@ pub const OPS: &[OpSpec] = &[
     OpSpec {
         name: "batch",
         available: true,
-        summary: "Run up to 16 navigate, observe, act and wait steps in order; stops at the first failure.",
+        summary: "Run up to 16 navigate, observe, act, wait and extract steps in one request; steps can be conditional (`when`); stops at the first failure.",
         planned_for: None,
         persistent_only: false,
         mcp: Some(Hints { read_only: false, destructive: true, idempotent: false, open_world: true }),
@@ -122,19 +122,19 @@ pub const OPS: &[OpSpec] = &[
     },
     OpSpec {
         name: "extract",
-        available: false,
-        summary: "Typed row extraction.",
-        planned_for: Some("S3"),
+        available: true,
+        summary: "Read typed fields from every row a selector matches, with refs for each row; pages with a cursor.",
+        planned_for: None,
         persistent_only: false,
-        mcp: None,
+        mcp: Some(READ),
     },
     OpSpec {
         name: "events",
-        available: false,
-        summary: "Ordered page change events.",
-        planned_for: Some("S3"),
+        available: true,
+        summary: "Ordered page events since a sequence number (navigation, readiness, changes, focus, dialogs), with optional long polling.",
+        planned_for: None,
         persistent_only: true,
-        mcp: None,
+        mcp: Some(READ),
     },
     OpSpec {
         name: "dialog",
@@ -181,78 +181,276 @@ pub fn spec(name: &str) -> Option<&'static OpSpec> {
 // Argument schemas
 // ---------------------------------------------------------------------------
 
-fn selector() -> Value {
+fn selector_at(nested: bool, d: Detail) -> Value {
+    if d == Detail::Compact {
+        return compact_selector(nested);
+    }
+    let mut props = json!({
+        "ref": {"type": "string", "pattern": "^e[0-9]{1,20}$", "description": "Ref from an earlier observe, act or extract in this session, e.g. e7."},
+        "role": {"type": "string", "pattern": "^[A-Za-z]{1,40}$", "description": "Accessibility role, e.g. button, link, textbox, heading, row."},
+        "name": {"type": "string", "minLength": 1, "maxLength": limits::MAX_NAME_BYTES, "description": "Exact accessible name. Only with role."},
+        "hasText": {"type": "string", "minLength": 1, "maxLength": limits::MAX_NAME_BYTES, "description": "Only with role: the element's text must contain this."},
+        "label": {"type": "string", "minLength": 1, "maxLength": limits::MAX_NAME_BYTES, "description": "Exact label of a form field."},
+        "text": {"type": "string", "minLength": 1, "maxLength": limits::MAX_NAME_BYTES, "description": "Exact visible text; matches the smallest element with exactly this text."},
+        "css": {"type": "string", "minLength": 1, "maxLength": limits::MAX_CSS_BYTES, "description": "CSS selector (top document; does not enter shadow roots). Prefer role, label or text."}
+    });
+    if !nested {
+        props["within"] = selector_at(true, d);
+    }
     json!({
         "type": "object",
-        "description": "Exactly one of: ref; role (optionally with name); label. Matching is exact after collapsing whitespace, in the top document. A target matching nothing or several elements fails instead of guessing.",
-        "properties": {
-            "ref": {"type": "string", "pattern": "^e[0-9]{1,20}$", "description": "Ref from an earlier observe or act in this session, e.g. e7."},
-            "role": {"type": "string", "pattern": "^[A-Za-z]{1,40}$", "description": "Accessibility role, e.g. button, link, textbox, heading."},
-            "name": {"type": "string", "minLength": 1, "maxLength": limits::MAX_NAME_BYTES, "description": "Accessible name. Only with role."},
-            "label": {"type": "string", "minLength": 1, "maxLength": limits::MAX_NAME_BYTES, "description": "Visible label of a form field."}
+        "description": if nested {
+            "The container: exactly one of ref, role (+name/hasText), label, text or css."
+        } else {
+            "Exactly one of: ref; role (optionally with name and/or hasText); label; text; css. Optionally `within` another element (not with ref). Names and text match exactly after collapsing whitespace, in the top document, including open shadow roots. A target matching nothing or several elements fails instead of guessing."
         },
+        "properties": props,
         "additionalProperties": false
     })
 }
 
-fn predicate() -> Value {
+fn selector(d: Detail) -> Value {
+    selector_at(false, d)
+}
+
+/// How much a schema explains. MCP tool lists are sent to the model on every
+/// turn, so they use the compact form: the same fields and closed objects, with
+/// nested selectors and conditions described once in words instead of spelled
+/// out at every use. `describe` with an `op` and `schlub schema` give the full form.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Detail {
+    Full,
+    Compact,
+}
+
+const SELECTOR_WORDS: &str = "Exactly one of ref (e.g. e7); role (+ name, hasText); label; text; css. Optional within: {container target}. Exact match after collapsing whitespace; zero or several matches fail.";
+const PREDICATE_WORDS: &str = "Condition {kind, ...}: visible|hidden {target}; enabled|checked {target, value?}; textEquals {target, text}; count {target, equals|min|max}; urlMatches {origin?, pathPrefix?}; documentReady {state?}; dialog; changedSince {revision}; all|any {of:[conditions]}. Ambiguous targets make it unknown.";
+
+fn compact_selector(nested: bool) -> Value {
+    let s = json!({"type": "string"});
+    let mut props = json!({
+        "ref": {"type": "string", "pattern": "^e[0-9]{1,20}$"},
+        "role": s, "name": s, "hasText": s, "label": s, "text": s, "css": s,
+    });
+    if !nested {
+        props["within"] = json!({"type": "object"});
+    }
+    json!({"type": "object", "description": SELECTOR_WORDS, "properties": props, "additionalProperties": false})
+}
+
+fn compact_predicate() -> Value {
+    let s = json!({"type": "string"});
+    let n = json!({"type": "integer", "minimum": 0});
     json!({
         "type": "object",
+        "description": PREDICATE_WORDS,
         "properties": {
-            "kind": {"type": "string", "enum": ["visible", "hidden"]},
-            "target": selector()
+            "kind": {"type": "string", "enum": PREDICATE_KINDS},
+            "target": {"type": "object"},
+            "value": {"type": "boolean"}, "text": s, "equals": n, "min": n, "max": n,
+            "origin": s, "pathPrefix": s, "state": s, "revision": s,
+            "of": {"type": "array", "items": {"type": "object"}}
         },
-        "required": ["kind", "target"],
+        "required": ["kind"],
         "additionalProperties": false
     })
+}
+
+const PREDICATE_KINDS: &[&str] = &[
+    "visible",
+    "hidden",
+    "enabled",
+    "checked",
+    "textEquals",
+    "count",
+    "urlMatches",
+    "documentReady",
+    "dialog",
+    "changedSince",
+    "all",
+    "any",
+];
+
+/// A condition schema. `levels` bounds `all`/`any` nesting (the portable dialect
+/// has no references, so nesting is spelled out).
+fn predicate_at(levels: usize, d: Detail) -> Value {
+    if d == Detail::Compact {
+        return compact_predicate();
+    }
+    let kinds: Vec<&str> = if levels == 0 {
+        PREDICATE_KINDS.iter().copied().filter(|k| !matches!(*k, "all" | "any")).collect()
+    } else {
+        PREDICATE_KINDS.to_vec()
+    };
+    let mut props = json!({
+        "kind": {"type": "string", "enum": kinds, "description": "visible/hidden/enabled/checked/textEquals/count need target. Absent targets are not visible; ambiguous ones make the condition unknown."},
+        "target": selector(d),
+        "value": {"type": "boolean", "description": "enabled, checked: the wanted state. Default true."},
+        "text": {"type": "string", "maxLength": limits::MAX_NAME_BYTES, "description": "textEquals: exact visible text after collapsing whitespace."},
+        "equals": {"type": "integer", "minimum": 0, "description": "count: exact number of matches."},
+        "min": {"type": "integer", "minimum": 0, "description": "count: at least."},
+        "max": {"type": "integer", "minimum": 0, "description": "count: at most."},
+        "origin": {"type": "string", "description": "urlMatches: exact origin, e.g. https://example.test."},
+        "pathPrefix": {"type": "string", "pattern": "^/", "description": "urlMatches: the path starts with this."},
+        "state": {"type": "string", "enum": ["domContentLoaded", "load"], "description": "documentReady. Default domContentLoaded."},
+        "revision": {"type": "string", "pattern": "^r[0-9]{1,20}$", "description": "changedSince: true when that view of the page has changed."}
+    });
+    if levels > 0 {
+        props["of"] = json!({"type": "array", "minItems": 1, "maxItems": limits::MAX_PREDICATE_LEAVES, "items": predicate_at(levels - 1, d), "description": "all, any: the conditions to combine."});
+    }
+    json!({"type": "object", "properties": props, "required": ["kind"], "additionalProperties": false})
+}
+
+fn predicate(d: Detail) -> Value {
+    predicate_at(limits::MAX_PREDICATE_DEPTH, d)
 }
 
 fn closed(properties: Value, required: &[&str]) -> Value {
     json!({"type": "object", "properties": properties, "required": required, "additionalProperties": false})
 }
 
-/// The `args` schema of an available operation.
+/// The full `args` schema of an available operation.
 pub fn args_schema(op: &str) -> Option<Value> {
+    args_schema_with(op, Detail::Full)
+}
+
+/// The `args` schema of an available operation at the given detail.
+pub fn args_schema_with(op: &str, d: Detail) -> Option<Value> {
+    let mut v = args_schema_inner(op, d)?;
+    if d == Detail::Compact {
+        trim(&mut v, true);
+    }
+    Some(v)
+}
+
+/// Compact form: numeric and length bounds are left to the parser (which
+/// enforces them and explains violations), and descriptions keep their first
+/// sentence. Enumerations, required fields and closed objects stay.
+fn trim(v: &mut Value, top: bool) {
+    if let Some(m) = v.as_object_mut() {
+        for k in ["minimum", "maximum", "minLength", "maxLength", "minItems", "maxItems"] {
+            m.remove(k);
+        }
+        if !top
+            && let Some(Value::String(d)) = m.get_mut("description")
+            && let Some(end) = first_sentence_end(d)
+        {
+            d.truncate(end + 1);
+        }
+        for (_, child) in m.iter_mut() {
+            trim(child, false);
+        }
+    } else if let Some(a) = v.as_array_mut() {
+        for child in a {
+            trim(child, false);
+        }
+    }
+}
+
+/// End of the first sentence (its period), not counting "e.g." and "i.e.".
+fn first_sentence_end(d: &str) -> Option<usize> {
+    let mut from = 0;
+    while let Some(k) = d[from..].find(". ") {
+        let at = from + k;
+        if !(d[..at].ends_with("e.g") || d[..at].ends_with("i.e")) {
+            return Some(at);
+        }
+        from = at + 2;
+    }
+    None
+}
+
+fn args_schema_inner(op: &str, d: Detail) -> Option<Value> {
     Some(match op {
         "navigate" => closed(
             json!({
-                "kind": {"type": "string", "enum": ["go"]},
-                "url": {"type": "string", "minLength": 1, "maxLength": limits::MAX_URL_BYTES, "description": "Absolute http(s) URL on an origin the operator allowed."},
+                "kind": {"type": "string", "enum": ["go", "back", "forward", "reload"]},
+                "url": {"type": "string", "minLength": 1, "maxLength": limits::MAX_URL_BYTES, "description": "go only: absolute http(s) URL on an origin the operator allowed."},
                 "until": {"type": "string", "enum": ["domContentLoaded", "load"], "description": "Readiness to wait for. Default domContentLoaded."}
             }),
-            &["kind", "url"],
+            &["kind"],
         ),
         "observe" => closed(
             json!({
-                "view": {"type": "string", "enum": ["semantic", "text"], "description": "semantic: interactive elements and context with refs. text: visible text."},
+                "view": {"type": "string", "enum": ["semantic", "structure", "text", "delta"], "description": "semantic: controls and context with refs. structure: plus landmarks, lists, tables and rows, with depth. text: visible text. delta: only changes since `since`."},
                 "maxBytes": {"type": "integer", "minimum": limits::MIN_OBSERVE_BYTES, "maximum": limits::MAX_OBSERVE_BYTES, "description": "Output budget in UTF-8 bytes. Default 8192."},
-                "maxNodes": {"type": "integer", "minimum": 1, "maximum": limits::MAX_OBSERVE_NODES, "description": "semantic only. Default 100."},
-                "interactive": {"type": "boolean", "description": "semantic only. false also lists static text. Default true."}
+                "maxNodes": {"type": "integer", "minimum": 1, "maximum": limits::MAX_OBSERVE_NODES, "description": "Record views: records per answer. Default 100."},
+                "interactive": {"type": "boolean", "description": "semantic, structure: false also lists static text. Default true."},
+                "scope": selector(d),
+                "depth": {"type": "integer", "minimum": 0, "maximum": 64, "description": "structure only: deepest nesting level included."},
+                "since": {"type": "string", "pattern": "^r[0-9]{1,20}$", "description": "delta only: the revision to compare with (from an earlier answer)."},
+                "cursor": {"type": "string", "pattern": "^r[0-9]{1,20}[+][0-9]{1,9}$", "description": "Next page of a stored view, from the previous answer's `cursor`."}
             }),
             &["view"],
         ),
         "act" => closed(
             json!({
-                "kind": {"type": "string", "enum": ["click", "fill"]},
-                "target": selector(),
-                "text": {"type": "string", "maxLength": limits::MAX_FILL_BYTES, "description": "fill only: replaces the field's value."},
-                "expect": predicate(),
-                "return": {"type": "string", "enum": ["summary", "none"]}
+                "kind": {"type": "string", "enum": ["click", "doubleClick", "hover", "focus", "tap", "fill", "type", "clear", "check", "select", "key", "pointer", "scroll", "drag"]},
+                "target": selector(d),
+                "text": {"type": "string", "maxLength": limits::MAX_FILL_BYTES, "description": "fill: replaces the value. type: appended key by key."},
+                "button": {"type": "string", "enum": ["left", "right", "middle"], "description": "click only. Default left."},
+                "modifiers": {"type": "array", "maxItems": 4, "items": {"type": "string", "enum": ["Alt", "Control", "Meta", "Shift"]}, "description": "click, doubleClick: keys held."},
+                "checked": {"type": "boolean", "description": "check: the wanted state. Default true. Nothing is sent if it already is."},
+                "values": {"type": "array", "minItems": 1, "maxItems": limits::MAX_SELECT_VALUES, "items": {"type": "string"}, "description": "select: option values or exact labels."},
+                "key": {"type": "string", "maxLength": limits::MAX_KEY_BYTES, "description": "key: a key or chord, e.g. Enter, Escape, ArrowDown, Shift+Tab, Control+A. Goes to the target (focused first) or to the focused element."},
+                "steps": {"type": "array", "minItems": 1, "maxItems": limits::MAX_POINTER_STEPS, "items": closed(json!({
+                    "kind": {"type": "string", "enum": ["down", "move", "up"]},
+                    "x": {"type": "number", "minimum": 0, "maximum": 1, "description": "Fraction of the target's width. Default 0.5."},
+                    "y": {"type": "number", "minimum": 0, "maximum": 1, "description": "Fraction of the target's height. Default 0.5."},
+                    "button": {"type": "string", "enum": ["left", "right", "middle"]}
+                }), &["kind"]), "description": "pointer: a press-move-release sequence within the target's box."},
+                "dx": {"type": "integer", "minimum": -limits::MAX_SCROLL_DELTA, "maximum": limits::MAX_SCROLL_DELTA, "description": "scroll: pixels right."},
+                "dy": {"type": "integer", "minimum": -limits::MAX_SCROLL_DELTA, "maximum": limits::MAX_SCROLL_DELTA, "description": "scroll: pixels down."},
+                "to": if d == Detail::Compact { json!({"type": "object", "description": "drag: drop target. scroll: scroll until this target exists."}) } else { selector(d) },
+                "expect": predicate(d),
+                "return": {"type": "string", "enum": ["summary", "delta", "none"], "description": "summary (default): URL, document and whether the page changed. delta: changes since the newest view of this page (or `since`)."},
+                "since": {"type": "string", "pattern": "^r[0-9]{1,20}$", "description": "With return delta: the base revision."}
             }),
-            &["kind", "target"],
+            &["kind"],
         ),
-        "wait" => closed(json!({"until": predicate()}), &["until"]),
+        "wait" => closed(
+            json!({
+                "until": predicate(d),
+                "stableMs": {"type": "integer", "minimum": 1, "maximum": limits::MAX_STABLE.as_millis() as u64, "description": "The condition must hold this long without interruption."}
+            }),
+            &["until"],
+        ),
+        "extract" => closed(
+            json!({
+                "rows": selector(d),
+                "fields": {"type": "array", "minItems": 1, "maxItems": limits::MAX_EXTRACT_FIELDS, "items": closed(json!({
+                    "key": {"type": "string", "pattern": "^[A-Za-z0-9_]{1,64}$"},
+                    "selector": selector_at(true, d),
+                    "read": {"type": "string", "enum": ["text", "href", "checked", "selected", "accessibleName"]},
+                    "type": {"type": "string", "enum": ["string", "url", "integer", "boolean"], "description": "Strict conversion; failures are null with a reason. Default from read."},
+                    "required": {"type": "boolean", "description": "A row missing it is listed as invalid."}
+                }), &["key", "read"]), "description": "Read relative to each row (the row itself without selector)."},
+                "limit": {"type": "integer", "minimum": 1, "maximum": limits::MAX_EXTRACT_ROWS, "description": "Rows per answer. Default 50."},
+                "cursor": {"type": "string", "pattern": "^x[0-9]{1,20}[+][0-9]{1,9}$", "description": "Next page of a stored extraction."}
+            }),
+            &["rows", "fields"],
+        ),
+        "events" => closed(
+            json!({
+                "after": {"type": "integer", "minimum": 0, "description": "Return events after this sequence number: 0, or the previous answer's `next`."},
+                "types": {"type": "array", "maxItems": 7, "items": {"type": "string", "enum": crate::protocol::request::EVENT_TYPES}, "description": "Only these event types."},
+                "limit": {"type": "integer", "minimum": 1, "maximum": limits::MAX_EVENTS_LIMIT, "description": "Default 50."},
+                "waitMs": {"type": "integer", "minimum": 0, "maximum": limits::MAX_EVENTS_WAIT.as_millis() as u64, "description": "Wait up to this long for a first event. The default timeout is this plus 2000 ms."}
+            }),
+            &["after"],
+        ),
         "batch" => closed(
             json!({
                 "steps": {
                     "type": "array", "minItems": 1, "maxItems": limits::MAX_BATCH_STEPS,
                     "items": closed(json!({
-                        "op": {"type": "string", "enum": ["navigate", "observe", "act", "wait"]},
+                        "op": {"type": "string", "enum": ["navigate", "observe", "act", "wait", "extract"]},
                         "args": {"type": "object", "description": "Arguments of that operation, exactly as for the single operation."},
+                        "when": predicate(d),
                         "timeoutMs": {"type": "integer", "minimum": 1, "maximum": limits::MAX_JOB_TIMEOUT.as_millis() as u64}
                     }), &["op", "args"])
                 },
-                "return": {"type": "string", "enum": ["last", "summary"], "description": "last (default) includes the final step's data."}
+                "return": {"type": "string", "enum": ["last", "summary", "all"], "description": "last (default): the final step's data. all: every step's data. summary: status only."}
             }),
             &["steps"],
         ),
@@ -276,19 +474,51 @@ pub fn args_schema(op: &str) -> Option<Value> {
 /// Example `args` per operation. Used in focused `describe`, docs and tests.
 pub fn examples(op: &str) -> Vec<Value> {
     match op {
-        "navigate" => vec![json!({"kind": "go", "url": "http://127.0.0.1:8400/form"})],
-        "observe" => vec![json!({"view": "semantic", "maxNodes": 50}), json!({"view": "text", "maxBytes": 1024})],
+        "navigate" => vec![json!({"kind": "go", "url": "http://127.0.0.1:8400/form"}), json!({"kind": "back"})],
+        "observe" => vec![
+            json!({"view": "semantic", "maxNodes": 50}),
+            json!({"view": "structure", "scope": {"role": "table", "name": "Orders"}}),
+            json!({"view": "delta", "since": "r3"}),
+            json!({"view": "semantic", "cursor": "r3+50"}),
+            json!({"view": "text", "maxBytes": 1024}),
+        ],
         "act" => vec![
             json!({"kind": "fill", "target": {"label": "City"}, "text": "Leeds"}),
             json!({"kind": "click", "target": {"role": "button", "name": "Save"}, "expect": {"kind": "visible", "target": {"role": "heading", "name": "Saved"}}}),
+            json!({"kind": "click", "target": {"role": "button", "name": "Delete", "within": {"role": "row", "hasText": "Order 17"}}, "return": "delta"}),
+            json!({"kind": "check", "target": {"label": "Subscribe"}}),
+            json!({"kind": "select", "target": {"label": "Country"}, "values": ["Portugal"]}),
+            json!({"kind": "key", "key": "Enter"}),
+            json!({"kind": "scroll", "target": {"role": "list", "name": "Results"}, "to": {"role": "link", "name": "Item 250"}}),
+            json!({"kind": "drag", "target": {"text": "Card A"}, "to": {"role": "region", "name": "Done"}}),
         ],
-        "wait" => vec![json!({"until": {"kind": "visible", "target": {"role": "heading", "name": "Saved"}}})],
-        "batch" => vec![json!({"return": "last", "steps": [
-            {"op": "navigate", "args": {"kind": "go", "url": "http://127.0.0.1:8400/form"}},
-            {"op": "act", "args": {"kind": "fill", "target": {"label": "City"}, "text": "Leeds"}},
-            {"op": "act", "args": {"kind": "click", "target": {"role": "button", "name": "Save"}, "expect": {"kind": "visible", "target": {"role": "heading", "name": "Saved"}}}},
-            {"op": "observe", "args": {"view": "text", "maxBytes": 1024}}
-        ]})],
+        "wait" => vec![
+            json!({"until": {"kind": "visible", "target": {"role": "heading", "name": "Saved"}}}),
+            json!({"until": {"kind": "all", "of": [{"kind": "urlMatches", "pathPrefix": "/done"}, {"kind": "documentReady"}]}, "stableMs": 200}),
+        ],
+        "extract" => vec![json!({
+            "rows": {"role": "row", "within": {"role": "table", "name": "Orders"}},
+            "fields": [
+                {"key": "order", "selector": {"role": "cell"}, "read": "text"},
+                {"key": "link", "selector": {"role": "link"}, "read": "href"},
+                {"key": "qty", "selector": {"css": ".qty"}, "read": "text", "type": "integer", "required": true}
+            ],
+            "limit": 20
+        })],
+        "events" => vec![json!({"after": 0}), json!({"after": 41, "types": ["navigation", "changed"], "waitMs": 5000})],
+        "batch" => vec![
+            json!({"return": "last", "steps": [
+                {"op": "navigate", "args": {"kind": "go", "url": "http://127.0.0.1:8400/form"}},
+                {"op": "act", "args": {"kind": "fill", "target": {"label": "City"}, "text": "Leeds"}},
+                {"op": "act", "args": {"kind": "click", "target": {"role": "button", "name": "Save"}, "expect": {"kind": "visible", "target": {"role": "heading", "name": "Saved"}}}},
+                {"op": "observe", "args": {"view": "text", "maxBytes": 1024}}
+            ]}),
+            json!({"return": "all", "steps": [
+                {"op": "act", "args": {"kind": "click", "target": {"role": "button", "name": "Accept cookies"}}, "when": {"kind": "visible", "target": {"role": "button", "name": "Accept cookies"}}},
+                {"op": "act", "args": {"kind": "click", "target": {"role": "button", "name": "Add to cart"}, "expect": {"kind": "textEquals", "target": {"role": "status"}, "text": "Added"}}, "when": {"kind": "enabled", "target": {"role": "button", "name": "Add to cart"}}},
+                {"op": "extract", "args": {"rows": {"role": "listitem", "within": {"role": "list", "name": "Cart"}}, "fields": [{"key": "item", "read": "text"}]}}
+            ]}),
+        ],
         "session" => vec![json!({"kind": "info"})],
         "request" => vec![json!({"kind": "status", "requestId": "save.1"}), json!({"kind": "recent", "limit": 5})],
         "describe" => vec![json!({}), json!({"op": "act"})],
@@ -302,6 +532,8 @@ pub fn default_timeout_ms(op: &str) -> u64 {
         "navigate" => limits::DEFAULT_NAVIGATE_TIMEOUT,
         "batch" => limits::MAX_JOB_TIMEOUT,
         "session" => limits::LAUNCH_BUDGET + limits::CLEANUP_GRACE,
+        // Plus `waitMs` (see the events argument description).
+        "events" => std::time::Duration::from_secs(2),
         _ => limits::DEFAULT_STEP_TIMEOUT,
     };
     d.as_millis() as u64

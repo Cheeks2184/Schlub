@@ -3,11 +3,17 @@
 //! job layer sees only typed results and [`BrowserError`].
 
 pub mod act;
+pub mod events;
+pub mod extract;
+pub mod index;
+pub mod keys;
 pub mod locate;
 pub mod navigate;
 pub mod observe;
+pub mod predicate;
 pub mod refs;
 pub mod session;
+pub mod view;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -26,11 +32,14 @@ pub struct BrowserError {
     pub message: String,
     pub phase: Option<&'static str>,
     pub candidates: Vec<Value>,
+    /// Structured recovery information (e.g. what covers a target, the revision
+    /// to page an oversized delta from). Page-derived parts are tagged untrusted.
+    pub detail: Option<Value>,
 }
 
 impl BrowserError {
     pub fn new(code: ErrorCode, message: impl Into<String>) -> Self {
-        BrowserError { code, message: message.into(), phase: None, candidates: Vec::new() }
+        BrowserError { code, message: message.into(), phase: None, candidates: Vec::new(), detail: None }
     }
 
     pub fn internal(what: &str) -> Self {
@@ -56,10 +65,16 @@ impl BrowserError {
         self
     }
 
+    pub fn detail(mut self, detail: Value) -> Self {
+        self.detail = Some(detail);
+        self
+    }
+
     pub fn into_body(self) -> ErrorBody {
         let mut b = ErrorBody::new(self.code, self.message);
         b.phase = self.phase.map(std::borrow::Cow::Borrowed);
         b.candidates = self.candidates;
+        b.detail = self.detail;
         b
     }
 }

@@ -34,7 +34,8 @@ pub struct RunConfig {
 #[derive(Debug)]
 pub struct Live {
     pub engine: Engine,
-    pub page: Session,
+    /// Shared so `events` can read the page's event ring without the slot lock.
+    pub page: Arc<Session>,
     pub launch_ms: u64,
     /// Compatibility warning to deliver with the result that opened the session.
     pub warning: Option<Warning>,
@@ -117,7 +118,7 @@ pub async fn open(cfg: &RunConfig, deadline: Instant, cancel: &mut watch::Receiv
         .assessment
         .warning_message()
         .map(|m| Warning::new("engine_unverified", m).detail(json!({"compatibility": engine.assessment.to_value()})));
-    Ok(Live { engine, page, launch_ms: ms(started.elapsed()), warning })
+    Ok(Live { engine, page: Arc::new(page), launch_ms: ms(started.elapsed()), warning })
 }
 
 impl Live {

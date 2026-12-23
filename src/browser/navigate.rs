@@ -1,4 +1,10 @@
-//! `navigate go`: policy check, dispatch, readiness and document generation.
+//! `navigate`: `go`, `back`, `forward` and `reload`, with a policy check before
+//! dispatch, readiness waiting and document generations.
+//!
+//! History moves are checked against policy like any other navigation: the
+//! target entry's URL must be allowed before anything is sent. A history move
+//! that stays in the same document (a single-page app route) completes without
+//! a new document.
 
 use serde_json::{Value, json};
 use tokio::time::Instant;
@@ -7,7 +13,7 @@ use super::session::{Session, wait_state};
 use super::{BrowserError, DispatchMark, Res};
 use crate::policy::{Refusal, redact_url};
 use crate::protocol::outcome::ErrorCode;
-use crate::protocol::request::NavigateArgs;
+use crate::protocol::request::{NavKind, NavigateArgs};
 
 #[derive(Debug)]
 pub struct Navigated {
@@ -17,7 +23,25 @@ pub struct Navigated {
 impl Session {
     pub async fn navigate(&self, args: &NavigateArgs, mark: &DispatchMark, deadline: Instant) -> Res<Navigated> {
         self.check_alive()?;
-        match self.policy.check(&args.url) {
+        // What to send, and the URL that policy must allow first.
+        let (method, params, url) = match &args.kind {
+            NavKind::Go(url) => ("Page.navigate", json!({"url": url}), url.clone()),
+            NavKind::Reload => ("Page.reload", json!({}), self.state.with(|s| s.url.clone())),
+            NavKind::Back | NavKind::Forward => {
+                let h = self.page("Page.getNavigationHistory", json!({}), deadline).await?;
+                let cur = h["currentIndex"].as_i64().unwrap_or(0);
+                let want = if args.kind == NavKind::Back { cur - 1 } else { cur + 1 };
+                let entry = h["entries"].as_array().and_then(|e| usize::try_from(want).ok().and_then(|i| e.get(i)));
+                let Some(entry) = entry else {
+                    let which = if args.kind == NavKind::Back { "back" } else { "forward" };
+                    return Err(BrowserError::new(ErrorCode::NotFound, format!("There is no page to go {which} to.")).phase("validate"));
+                };
+                let id = entry["id"].as_i64().ok_or_else(|| BrowserError::internal("history entry without an id"))?;
+                let url = entry["url"].as_str().unwrap_or_default().to_string();
+                ("Page.navigateToHistoryEntry", json!({"entryId": id}), url)
+            }
+        };
+        match self.policy.check(&url) {
             Ok(_) => {}
             Err(Refusal::Unparseable) => {
                 return Err(BrowserError::new(ErrorCode::InvalidRequest, "The URL could not be parsed.").phase("validate"));
@@ -30,10 +54,9 @@ impl Session {
             }
         }
         let denials_before = self.state.with(|s| s.denials.clone());
-        let commits_before = self.state.with(|s| s.commits);
+        let (commits_before, loader_before) = self.state.with(|s| (s.commits, s.loader.clone()));
         mark.mark();
-        let r =
-            self.page("Page.navigate", json!({"url": args.url}), deadline).await.map_err(|e| BrowserError::from(e).phase("navigate"))?;
+        let r = self.page(method, params, deadline).await.map_err(|e| BrowserError::from(e).phase("navigate"))?;
         let denials_after = self.state.with(|s| s.denials.clone());
         if let Some(err) = r["errorText"].as_str().filter(|e| !e.is_empty()) {
             // A navigation refused by our own request policy (e.g. a redirect to another
@@ -51,8 +74,23 @@ impl Session {
             return Err(BrowserError::new(ErrorCode::NavigationFailed, format!("The page could not be loaded ({code}).")).phase("navigate"));
         }
         let event = args.until.lifecycle_event();
-        // No loader ID means a same-document navigation: nothing to wait for.
-        if let Some(loader) = r["loaderId"].as_str() {
+        if method != "Page.navigate" {
+            // Reload and history moves do not return the new document's loader:
+            // wait for a commit (any new document), then for its readiness. A
+            // same-document history move commits nothing; it is done when the URL
+            // changes, which the event pump records synchronously enough that a
+            // short bounded wait suffices.
+            let same_doc_grace = (Instant::now() + std::time::Duration::from_millis(300)).min(deadline);
+            let committed = wait_state(&self.state, same_doc_grace, |s| s.commits > commits_before || s.nav_pending).await.is_ok();
+            if committed || method == "Page.reload" {
+                wait_state(&self.state, deadline, |s| {
+                    s.commits > commits_before && s.loader != loader_before && s.lifecycle.contains(event)
+                })
+                .await
+                .map_err(|e| e.phase("navigate"))?;
+            }
+        } else if let Some(loader) = r["loaderId"].as_str() {
+            // No loader ID means a same-document navigation: nothing to wait for.
             let loader = loader.to_string();
             // Ready when our document (or a later one that replaced it, e.g. a
             // client-side redirect) has reached the requested lifecycle point.
@@ -83,7 +121,13 @@ impl Session {
             .ok()
             .and_then(|v| v["result"]["value"].as_str().map(|t| super::locate::truncate(t, 200)));
         Ok(Navigated {
-            data: json!({"url": redact_url(&url), "title": title, "until": args.until.lifecycle_event(), "source": "untrusted_page"}),
+            data: json!({
+                "url": redact_url(&url),
+                "title": title,
+                "until": args.until.lifecycle_event(),
+                "document": loader.as_deref().map(|l| self.document_handle(l)),
+                "source": "untrusted_page",
+            }),
         })
     }
 }

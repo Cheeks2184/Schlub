@@ -69,7 +69,7 @@ fn invalid() -> Value {
 
 fn unsupported() -> Value {
     // A planned navigation kind: well-formed, recognized, not available yet.
-    json!({"v": 1, "id": "g-unsupported", "op": "navigate", "args": {"kind": "back"}})
+    json!({"v": 1, "id": "g-unsupported", "op": "navigate", "args": {"kind": "stop"}})
 }
 
 fn never(id: &str, timeout_ms: u64) -> Value {
@@ -599,14 +599,14 @@ async fn mcp_negotiates_both_eras() {
     assert!(bad["error"]["data"]["supported"].as_array().unwrap().contains(&json!("2025-06-18")));
     let tools = p.request("tools/list", json!({"_meta": meta()})).await;
     let list = tools["result"]["tools"].as_array().unwrap();
-    assert_eq!(list.len(), 8);
+    assert_eq!(list.len(), 10, "one tool per available operation with MCP hints");
     assert!(tools["result"]["ttlMs"].is_u64());
     for t in list {
         assert_eq!(t["inputSchema"]["type"], "object", "{t}");
         assert_eq!(t["inputSchema"]["additionalProperties"], false, "{t}");
     }
     assert_eq!(code(&p.request("ping", json!({"_meta": meta()})).await), -32601, "ping is not part of the modern era");
-    assert_eq!(code(&p.request("tools/call", json!({"_meta": meta(), "name": "schlub_extract", "arguments": {}})).await), -32602);
+    assert_eq!(code(&p.request("tools/call", json!({"_meta": meta(), "name": "schlub_capture", "arguments": {}})).await), -32602);
     let r = p.request("tools/call", json!({"_meta": meta(), "name": "schlub_describe", "arguments": {"op": "act"}})).await;
     assert_eq!(tool_outcome(&r)["ok"], true);
     p.close().await;

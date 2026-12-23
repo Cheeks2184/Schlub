@@ -109,6 +109,30 @@ pub fn redact_url(url: &str) -> String {
     }
 }
 
+/// Normalize an exact origin written by a caller (for `urlMatches`): the same rules
+/// as an operator grant. Returns its ASCII serialization.
+pub fn exact_origin(s: &str) -> Option<String> {
+    OriginPolicy::parse_grant(s).ok().map(|o| o.ascii_serialization())
+}
+
+/// Does `url` have this exact origin and/or a path starting with `path_prefix`?
+/// Parsed comparison: origins by scheme, host and effective port; paths as the
+/// browser normalized them. No regular expressions, no substring tricks.
+pub fn url_matches(url: &str, origin: Option<&str>, path_prefix: Option<&str>) -> bool {
+    let Ok(u) = Url::parse(url) else { return false };
+    if let Some(o) = origin
+        && u.origin().ascii_serialization() != o
+    {
+        return false;
+    }
+    if let Some(p) = path_prefix
+        && !u.path().starts_with(p)
+    {
+        return false;
+    }
+    true
+}
+
 /// Just the origin of a URL, for denial summaries.
 pub fn origin_of(url: &str) -> String {
     match Url::parse(url) {
