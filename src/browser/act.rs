@@ -1826,7 +1826,6 @@ impl Session {
 
     /// Arm the guard for keyboard input on an editable target.
     async fn arm_keys(&self, t: &Target, deadline: Instant) -> Res<()> {
-        let d = Instant::now() + Duration::from_millis(500);
         if self
             .call_on(
                 t.backend,
