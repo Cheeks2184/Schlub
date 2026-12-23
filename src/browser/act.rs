@@ -3,8 +3,7 @@
 //!
 //! The action algorithm (docs/architecture.md, "Action algorithm"):
 //!
-//! 1. evaluate the expectation *before* dispatch, so an already-true condition
-//!    is not mistaken for evidence;
+//! 1. (no page read yet: the expectation is sampled at step 4, see below);
 //! 2. **actionability loop** (until the deadline): read a fresh page index and
 //!    resolve the target strictly (a ref must still match its fingerprint; a
 //!    semantic selector may re-resolve to a re-rendered node, but never to two),
@@ -20,10 +19,19 @@
 //!    element, the guard stops it before page handlers run and the action fails
 //!    with an uncertain effect, so a late re-render cannot turn into a silent
 //!    wrong-element action;
-//! 4. revalidate document and policy, mark the dispatch boundary, send real
-//!    browser input events;
-//! 5. let the page settle, verify the expectation, and return a summary or a
-//!    delta. A dispatched action is never repeated automatically.
+//! 4. sample the expectation (if any), revalidate document and policy, mark
+//!    the dispatch boundary, send real browser input events. The sample is
+//!    taken here, after all of the action's preparation, so a change the
+//!    action itself caused while getting ready (scrolling the target into
+//!    view) is never mistaken for the page's response to the input (S4a #1,
+//!    [`Gate`]);
+//! 5. let the page settle, verify the expectation against that sample, and
+//!    return a summary or a delta. A dispatched action is never repeated
+//!    automatically. When the expectation is not met the answer stays
+//!    `outcome_unknown`, but its detail separates input that provably reached
+//!    its target (`delivered`) from input whose arrival is uncertain, says
+//!    whether the condition was false or undecidable (`last`, `permanent`),
+//!    and keeps what was observed (S4a #2, #3).
 
 use std::time::Duration;
 
@@ -33,7 +41,7 @@ use tokio::time::Instant;
 use super::index::PageIndex;
 use super::keys::{Chord, KeyDef, char_key, parse_chord};
 use super::locate::{Target, fresh_index, quad_area, truncate};
-use super::predicate::Tri;
+use super::predicate::{MAX_OBSERVED_VALUE, Sample, Tri};
 use super::session::Session;
 use super::view::{INTERACTIVE, STRUCTURE};
 use super::{BrowserError, DispatchMark, Res};
@@ -41,7 +49,7 @@ use crate::cdp::CdpError;
 use crate::limits;
 use crate::policy::redact_url;
 use crate::protocol::outcome::{ErrorCode, Warning};
-use crate::protocol::request::{ActArgs, ActReturn, Action, Modifiers, MouseButton, PointerKind, PointerStep, Selector};
+use crate::protocol::request::{ActArgs, ActReturn, Action, Modifiers, MouseButton, PointerKind, PointerStep, Predicate, Selector};
 
 /// Re-sampling interval while waiting for actionability.
 const SAMPLE: Duration = Duration::from_millis(40);
@@ -386,9 +394,17 @@ const CARET_END_FN: &str = r#"function() {
   return true;
 }"#;
 
-const VALUE_FN: &str = r#"function() {
+/// A field's value after input, or `{secret: true}` for a protected field
+/// (`sensitive_js!`), whose value is never read back or reported.
+const VALUE_FN: &str = concat!(
+    r#"function() {
+  const sensitive = "#,
+    sensitive_js!(),
+    r#";
+  if (sensitive(this)) return {secret: true};
   return (this instanceof HTMLInputElement || this instanceof HTMLTextAreaElement) ? this.value : this.innerText;
-}"#;
+}"#
+);
 
 /// Checked state for `check`: true/false, 'mixed', or the kind of control.
 const CHECK_STATE_FN: &str = r#"function() {
@@ -475,6 +491,27 @@ const ARIA_SELECTED_FN: &str =
     "function() { return this.getAttribute('aria-selected') === 'true' || this.getAttribute('aria-checked') === 'true'; }";
 
 /// Scroll the element into view with the least movement (`drag_ends`).
+/// Is any part of the element on screen: inside the viewport and not clipped
+/// away by a scrolling (or clipping) ancestor? A rendered element below the fold
+/// or inside a panel scrolled elsewhere is not. Used by scroll-to, whose job is
+/// to bring the element into view: a rendered element is not "in view" merely
+/// because it has a box.
+const IN_VIEW_FN: &str = r#"function() {
+  if (!this.isConnected) return false;
+  let r = this.getBoundingClientRect();
+  if (r.width <= 0 && r.height <= 0) return false;
+  let top = Math.max(r.top, 0), left = Math.max(r.left, 0);
+  let bottom = Math.min(r.bottom, window.innerHeight), right = Math.min(r.right, window.innerWidth);
+  for (let a = this.parentElement || (this.getRootNode() && this.getRootNode().host); a && a !== document.documentElement;
+       a = a.parentElement || (a.getRootNode() && a.getRootNode().host) || null) {
+    const st = getComputedStyle(a);
+    if (st.overflowX === 'visible' && st.overflowY === 'visible') continue;
+    const c = a.getBoundingClientRect();
+    top = Math.max(top, c.top); left = Math.max(left, c.left);
+    bottom = Math.min(bottom, c.bottom); right = Math.min(right, c.right);
+  }
+  return bottom - top > 0 && right - left > 0;
+}"#;
 const NEAREST_FN: &str = "function() { this.scrollIntoView({block: 'nearest', inline: 'nearest', behavior: 'instant'}); return true; }";
 const CENTER_FN: &str = "function() { this.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'}); return true; }";
 
@@ -596,6 +633,14 @@ struct PageBefore {
 struct Done {
     target: Option<Target>,
     dispatched: bool,
+    /// The input provably reached the target: the dispatch guard saw the press
+    /// (or the keys) arrive there and stopped nothing, or the action read its
+    /// own result back from the target (a focused element, a changed check
+    /// box, a list showing the choice). False when it may have been sent but
+    /// its arrival is not proven (a navigation took the guard with it, no
+    /// guard covers the input). Reported as `detail.delivered` and chooses the
+    /// recovery message when an expectation is not met (S4a #3).
+    delivered: bool,
     /// The action verifies itself (fill reads the value back, check reads the
     /// state): Some(ok). None for input whose effect only an expectation shows.
     self_check: Option<bool>,
@@ -604,8 +649,68 @@ struct Done {
 }
 
 impl Done {
-    fn sent(target: Option<Target>, evidence: Value) -> Done {
-        Done { target, dispatched: true, self_check: None, evidence, warnings: Vec::new() }
+    fn sent(target: Option<Target>, evidence: Value, delivered: bool) -> Done {
+        Done { target, dispatched: true, delivered, self_check: None, evidence, warnings: Vec::new() }
+    }
+}
+
+/// The dispatch boundary of one action, and its expectation's pre-input sample.
+///
+/// Verification compares the page immediately before the input with the page
+/// after it (S4a #1; the S3 baseline's T8 runs were wrongly verified because
+/// Schlub's own scrolling counted as the page's response). Everything an action
+/// does before its first input (resolving, waiting for actionability,
+/// scrolling the target into view, attempts that ended before any input) is
+/// preparation. So the expectation is sampled whenever the action is about to
+/// cross from "nothing sent" to "sent": again on every attempt after a guard
+/// proved that nothing arrived, so the sample always belongs to the input that
+/// counts. Sampling reads the page; if that read fails, the action stops before
+/// any input (effect `none`) rather than go on without a valid comparison.
+pub(super) struct Gate<'a> {
+    mark: &'a DispatchMark,
+    expect: Option<&'a Predicate>,
+    sample: std::sync::Mutex<Option<Sample>>,
+}
+
+impl<'a> Gate<'a> {
+    fn new(mark: &'a DispatchMark, expect: Option<&'a Predicate>) -> Gate<'a> {
+        Gate { mark, expect, sample: std::sync::Mutex::new(None) }
+    }
+
+    fn dispatched(&self) -> bool {
+        self.mark.dispatched()
+    }
+
+    /// Mark the boundary (after [`Gate::sample`]).
+    fn mark(&self) {
+        self.mark.mark();
+    }
+
+    /// Undo the boundary: only for input the guard proved never arrived.
+    fn clear(&self) {
+        self.mark.clear();
+    }
+
+    /// Sample the expectation now, unless input was already sent.
+    async fn sample(&self, s: &Session, deadline: Instant) -> Res<()> {
+        if let Some(p) = self.expect
+            && !self.mark.dispatched()
+        {
+            let taken = s.sample(p, deadline).await.map_err(|e| e.phase("actionability"))?;
+            *self.sample.lock().expect("sample poisoned") = Some(taken);
+        }
+        Ok(())
+    }
+
+    /// Sample, then mark the boundary: for input sent without a guard.
+    async fn cross(&self, s: &Session, deadline: Instant) -> Res<()> {
+        self.sample(s, deadline).await?;
+        self.mark();
+        Ok(())
+    }
+
+    fn take_sample(&self) -> Option<Sample> {
+        self.sample.lock().expect("sample poisoned").take()
     }
 }
 
@@ -624,11 +729,9 @@ impl Session {
             _ => None,
         };
         self.state.quietly(|s| s.input_settled_from = None);
-        // Pre-state: an expectation that is already true cannot serve as evidence.
-        let before = match &args.expect {
-            Some(p) => Some(self.eval(p, deadline).await.map_err(|e| e.phase("resolve"))?),
-            None => None,
-        };
+        // The expectation is sampled at the dispatch boundary, after the
+        // action's own preparation, not here (`Gate`, module comment step 4).
+        let gate = Gate::new(mark, args.expect.as_ref());
         // A target that changed between the actionability check and arming the
         // guard is checked again; this is safe only because nothing was sent.
         // Attempts that ended before any input reached the page (see
@@ -636,8 +739,8 @@ impl Session {
         let mut attempts = 0u32;
         let done = loop {
             attempts += 1;
-            match self.dispatch_action(args, mark, deadline).await {
-                Err(e) if e.retry && !mark.dispatched() && Instant::now() + SAMPLE < deadline => {
+            match self.dispatch_action(args, &gate, deadline).await {
+                Err(e) if e.retry && !gate.dispatched() && Instant::now() + SAMPLE < deadline => {
                     let mut rx = self.state.subscribe();
                     rx.borrow_and_update();
                     let _ = tokio::time::timeout(SAMPLE, rx.changed()).await;
@@ -653,58 +756,65 @@ impl Session {
         // settle after its input (check, select, scroll-to) leaves the instant
         // its settle was measured from, so a later settle is free.
         let input_at = self.state.with(|s| s.input_settled_from).unwrap_or_else(Instant::now);
-        let mut warnings = done.warnings;
-        let mut evidence = done.evidence;
+        let mut warnings = done.warnings.clone();
+        let mut evidence = done.evidence.clone();
         let mut verified = done.self_check.unwrap_or(false);
         if let Some(expect) = &args.expect {
-            let met = match self.wait_for(expect, None, deadline).await {
-                Ok(_) => true,
-                Err(e) if e.code == ErrorCode::Deadline && !done.dispatched => {
-                    return Err(BrowserError::new(ErrorCode::Deadline, "Nothing needed to be sent, but the expected result is not true.")
-                        .phase("verify"));
+            if !done.dispatched {
+                // Nothing was sent (already in the requested state): the
+                // expectation must simply hold now.
+                match self.wait_for(expect, None, deadline).await {
+                    Ok(_) => {}
+                    Err(e) if e.code == ErrorCode::Deadline => {
+                        let mut err =
+                            BrowserError::new(ErrorCode::Deadline, "Nothing needed to be sent, but the expected result is not true.")
+                                .phase("verify");
+                        err.detail = e.detail;
+                        return Err(err);
+                    }
+                    Err(e) => return Err(e.phase("verify")),
                 }
-                Err(e) if e.code == ErrorCode::Deadline => {
-                    let mut err = BrowserError::new(
-                        ErrorCode::OutcomeUnknown,
-                        "The action was sent, but the expected result did not appear in time. Check the page before trying again.",
-                    )
-                    .phase("verify");
-                    err.detail = e.detail;
-                    return Err(err);
+                evidence = json!({"kind": expect.kind_name(), "before": Value::Null, "after": true, "action": evidence});
+                verified = done.self_check != Some(false);
+            } else {
+                let sample = gate.take_sample().expect("an action with an expectation samples it before dispatch");
+                if let Err(e) = self.verify_after_input(expect, sample.bases.clone(), deadline).await {
+                    // A new document still loading at the deadline means the
+                    // site's answer is in flight (e.g. a form post the server
+                    // has not answered): that stays an unknown outcome even
+                    // when the input itself provably arrived.
+                    let loading = self.state.with(|s| s.nav_pending);
+                    return Err(unmet(e, &done, expect, loading));
                 }
-                Err(e) => return Err(e.phase("verify")),
-            };
-            let was = before.expect("evaluated with expect");
-            // Only a condition known to be false before the action makes its
-            // becoming true evidence of the action's effect.
-            let was_false = matches!(was, Tri::False);
-            if done.dispatched {
+                let was = sample.tri;
+                // Only a condition known to be false just before the input makes
+                // its becoming true evidence of the input's effect.
                 match &was {
                     Tri::True => warnings.push(Warning::new(
                         "expectation_already_met",
-                        "The expected condition was already true before the action, so it does not show that the action worked.",
+                        "The expected condition was already true just before the input, so it does not show that the action worked.",
                     )),
-                    Tri::Unknown(why) => warnings.push(Warning::new(
+                    Tri::Unknown(why) | Tri::Never(_, why) => warnings.push(Warning::new(
                         "expectation_unchecked",
                         format!(
-                            "The expected condition could not be checked before the action ({why}), so it does not prove the action worked."
+                            "The expected condition could not be checked just before the input ({why}), so it does not prove the action worked."
                         ),
                     )),
                     Tri::False => {}
                 }
+                let before_json = match was {
+                    Tri::True => json!(true),
+                    Tri::False => json!(false),
+                    Tri::Unknown(_) | Tri::Never(..) => Value::Null,
+                };
+                let action_evidence = evidence;
+                evidence = json!({"kind": expect.kind_name(), "before": before_json, "after": true});
+                // Plain dispatch evidence adds nothing; reads (value, checked, ...) do.
+                if action_evidence["kind"] != "dispatch" {
+                    evidence["action"] = action_evidence;
+                }
+                verified = matches!(was, Tri::False) && done.self_check != Some(false);
             }
-            let before_json = match was {
-                Tri::True => json!(true),
-                Tri::False => json!(false),
-                Tri::Unknown(_) => Value::Null,
-            };
-            let action_evidence = evidence;
-            evidence = json!({"kind": expect.kind_name(), "before": before_json, "after": met});
-            // Plain dispatch evidence adds nothing; reads (value, checked, ...) do.
-            if action_evidence["kind"] != "dispatch" {
-                evidence["action"] = action_evidence;
-            }
-            verified = met && (was_false || !done.dispatched) && done.self_check != Some(false);
         }
         if attempts > 1 && evidence.is_object() {
             evidence["attempts"] = json!(attempts);
@@ -824,38 +934,41 @@ impl Session {
         }
     }
 
-    async fn dispatch_action(&self, args: &ActArgs, mark: &DispatchMark, deadline: Instant) -> Res<Done> {
+    async fn dispatch_action(&self, args: &ActArgs, mark: &Gate<'_>, deadline: Instant) -> Res<Done> {
         match &args.action {
             Action::Click { button, modifiers } => {
                 let r = self.ready(args.target(), Need::Pointer, deadline).await?;
-                self.guarded(&r, POINTER_EVENTS, Proof::Complete, mark, deadline, |s| {
-                    s.mouse_click(r.pt, *button, *modifiers, 1, deadline)
-                })
-                .await?;
-                Ok(Done::sent(Some(r.t), json!({"kind": "dispatch", "input": "click"})))
+                let delivered = self
+                    .guarded(&r, POINTER_EVENTS, Proof::Complete, mark, deadline, |s| s.mouse_click(r.pt, *button, *modifiers, 1, deadline))
+                    .await?;
+                Ok(Done::sent(Some(r.t), json!({"kind": "dispatch", "input": "click"}), delivered))
             }
             Action::DoubleClick { modifiers } => {
                 let r = self.ready(args.target(), Need::Pointer, deadline).await?;
-                self.guarded(&r, POINTER_EVENTS, Proof::Complete, mark, deadline, |s| {
-                    s.mouse_click(r.pt, MouseButton::Left, *modifiers, 2, deadline)
-                })
-                .await?;
-                Ok(Done::sent(Some(r.t), json!({"kind": "dispatch", "input": "doubleClick"})))
+                let delivered = self
+                    .guarded(&r, POINTER_EVENTS, Proof::Complete, mark, deadline, |s| {
+                        s.mouse_click(r.pt, MouseButton::Left, *modifiers, 2, deadline)
+                    })
+                    .await?;
+                Ok(Done::sent(Some(r.t), json!({"kind": "dispatch", "input": "doubleClick"}), delivered))
             }
             Action::Hover => {
                 let r = self.ready(args.target(), Need::Hover, deadline).await?;
+                mark.sample(self, deadline).await?;
                 self.revalidate(&r.t, deadline).await?;
                 mark.mark();
                 self.mouse(json!({"type": "mouseMoved", "x": r.pt.0, "y": r.pt.1}), deadline).await?;
-                Ok(Done::sent(Some(r.t), json!({"kind": "dispatch", "input": "hover"})))
+                // No guard covers a hover: its arrival is not proven.
+                Ok(Done::sent(Some(r.t), json!({"kind": "dispatch", "input": "hover"}), false))
             }
             Action::Tap => {
                 let r = self.ready(args.target(), Need::Pointer, deadline).await?;
-                self.guarded(&r, TOUCH_EVENTS, Proof::Complete, mark, deadline, |s| s.tap(r.pt, deadline)).await?;
-                Ok(Done::sent(Some(r.t), json!({"kind": "dispatch", "input": "tap"})))
+                let delivered = self.guarded(&r, TOUCH_EVENTS, Proof::Complete, mark, deadline, |s| s.tap(r.pt, deadline)).await?;
+                Ok(Done::sent(Some(r.t), json!({"kind": "dispatch", "input": "tap"}), delivered))
             }
             Action::Focus => {
                 let r = self.ready(args.target(), Need::Visible, deadline).await?;
+                mark.sample(self, deadline).await?;
                 self.revalidate(&r.t, deadline).await?;
                 mark.mark();
                 self.page("DOM.focus", json!({"backendNodeId": r.t.backend}), deadline).await.map_err(|e| dispatch_err(e.into()))?;
@@ -863,6 +976,7 @@ impl Session {
                 Ok(Done {
                     target: Some(r.t),
                     dispatched: true,
+                    delivered: focused,
                     self_check: Some(focused),
                     evidence: json!({"kind": "focus", "focused": focused}),
                     warnings: Vec::new(),
@@ -876,8 +990,9 @@ impl Session {
             Action::Key { chord } => self.key(args.target.as_ref(), chord, mark, deadline).await,
             Action::Pointer { steps } => {
                 let r = self.ready(args.target(), Need::Pointer, deadline).await?;
-                self.guarded(&r, PRESS_EVENTS, Proof::PressOnly, mark, deadline, |s| s.pointer_steps(&r.quad, steps, deadline)).await?;
-                Ok(Done::sent(Some(r.t), json!({"kind": "dispatch", "input": "pointer", "steps": steps.len()})))
+                let delivered =
+                    self.guarded(&r, PRESS_EVENTS, Proof::PressOnly, mark, deadline, |s| s.pointer_steps(&r.quad, steps, deadline)).await?;
+                Ok(Done::sent(Some(r.t), json!({"kind": "dispatch", "input": "pointer", "steps": steps.len()}), delivered))
             }
             Action::Scroll { dx, dy, to } => self.scroll(args.target.as_ref(), *dx, *dy, to.as_ref(), mark, deadline).await,
             Action::Drag { to } => self.drag(args.target(), to, mark, deadline).await,
@@ -946,6 +1061,20 @@ impl Session {
             Err(e) if e.code == ErrorCode::NotFound && !sel.is_ref() => return Ok(Err(Pending::Missing(e.phase("resolve")))),
             Err(e) => return Err(e.phase("resolve")),
         };
+        // An option of a closed drop-down list has no box to click and never
+        // will by waiting (S3 baseline T4: ten seconds each, twice). Say how to
+        // choose it instead (S4a #8). Views list such choices on the list.
+        if matches!(need, Need::Pointer | Need::Hover)
+            && let Some(i) = t.node
+            && idx.nodes[i].role == "option"
+            && super::view::closed_list(&idx, i).is_some()
+        {
+            return Err(BrowserError::new(
+                ErrorCode::NotActionable,
+                "This choice belongs to a closed drop-down list, which cannot be clicked. Use `select` on the list with the choice's value or label.",
+            )
+            .phase("actionability"));
+        }
         let Some(info) = self.call_on(t.backend, STATE_FN, vec![], deadline).await? else {
             return Ok(Err(Pending::Changing));
         };
@@ -1166,20 +1295,25 @@ impl Session {
     }
 
     /// Run `send` with the dispatch guard armed on the target (module comment,
-    /// step 3). Marks the dispatch boundary.
+    /// step 3). Samples the expectation, then marks the dispatch boundary.
+    /// Answers whether the input provably reached the target ([`Done::delivered`]):
+    /// the guard judged the press there and stopped nothing.
     async fn guarded<'a, F, Fut>(
         &'a self,
         r: &Ready,
         types: &[&str],
         proof: Proof,
-        mark: &DispatchMark,
+        mark: &Gate<'_>,
         deadline: Instant,
         send: F,
-    ) -> Res<()>
+    ) -> Res<bool>
     where
         F: FnOnce(&'a Session) -> Fut,
         Fut: std::future::Future<Output = Res<()>>,
     {
+        // The sample comes first and the target is revalidated after it, so the
+        // identity checks still run immediately before the input.
+        mark.sample(self, deadline).await?;
         self.revalidate(&r.t, deadline).await?;
         let expect = r.info.get("sig").cloned().unwrap_or(Value::Null);
         let armed = self
@@ -1216,7 +1350,7 @@ impl Session {
             GuardRead::Read(g) => g,
             // The document was replaced (a link or form navigated): the guard
             // went with it, and nothing after the navigation was judged.
-            GuardRead::Gone => return Ok(()),
+            GuardRead::Gone => return Ok(false),
             GuardRead::Failed => {
                 return Err(BrowserError::new(
                     ErrorCode::OutcomeUnknown,
@@ -1257,7 +1391,9 @@ impl Session {
             .phase("dispatch")
             .detail(json!({"guard": g})));
         }
-        Ok(())
+        // Nothing stopped and the press itself was judged on the target: the
+        // input arrived there (page listeners ran after the guard's).
+        Ok(n("pressHits") > 0 && n("late") == 0)
     }
 
     /// Read and remove the dispatch guard armed for `t`.
@@ -1467,7 +1603,9 @@ impl Session {
         Ok(())
     }
 
-    async fn check_guard(&self, t: &Target, deadline: Instant) -> Res<()> {
+    /// Read the keyboard guard back. Answers whether the keys provably went to
+    /// the target (the guard read back and stopped nothing).
+    async fn check_guard(&self, t: &Target, deadline: Instant) -> Res<bool> {
         match self.read_guard(t, deadline).await {
             GuardRead::Read(g) if g["blocked"].as_u64().unwrap_or(0) > 0 => Err(BrowserError::new(
                 ErrorCode::OutcomeUnknown,
@@ -1480,14 +1618,16 @@ impl Session {
                 "Schlub could not confirm where the keys landed. Check the field before retrying.",
             )
             .phase("dispatch")),
-            _ => Ok(()),
+            GuardRead::Read(_) => Ok(true),
+            GuardRead::Gone => Ok(false),
         }
     }
 
     /// Replace the field's content with `text` (empty clears it).
-    async fn fill(&self, sel: &Selector, text: &str, mark: &DispatchMark, deadline: Instant) -> Res<Done> {
+    async fn fill(&self, sel: &Selector, text: &str, mark: &Gate<'_>, deadline: Instant) -> Res<Done> {
         let r = self.ready(sel, Need::Edit, deadline).await?;
         let content = r.info["edit"] == "content";
+        mark.sample(self, deadline).await?;
         self.revalidate(&r.t, deadline).await?;
         // Focus already changes page state (focus handlers can run).
         mark.mark();
@@ -1506,9 +1646,12 @@ impl Session {
             }
         }
         .await;
-        self.check_guard(&r.t, deadline).await?;
+        let keys_arrived = self.check_guard(&r.t, deadline).await?;
         sent?;
         let value = self.call_on(r.t.backend, VALUE_FN, vec![], deadline).await?;
+        if is_secret(&value) {
+            return Ok(protected_entry(r.t, keys_arrived));
+        }
         let actual = value.as_ref().and_then(Value::as_str).unwrap_or_default();
         let matches = if content { actual.trim_end_matches('\n') == text } else { actual == text };
         let mut warnings = Vec::new();
@@ -1518,16 +1661,29 @@ impl Session {
                 "The field holds a different value than the text sent (the site may have reformatted or rejected it).",
             ));
         }
-        Ok(Done { target: Some(r.t), dispatched: true, self_check: Some(matches), evidence: value_evidence(matches, actual), warnings })
+        Ok(Done {
+            target: Some(r.t),
+            dispatched: true,
+            delivered: keys_arrived,
+            self_check: Some(matches),
+            evidence: value_evidence(matches, actual, text),
+            warnings,
+        })
     }
 
     /// Type text at the end of the field, key by key (characters no key produces,
     /// such as most non-Latin text and emoji, are inserted as composed text).
-    async fn type_text(&self, sel: &Selector, text: &str, mark: &DispatchMark, deadline: Instant) -> Res<Done> {
+    async fn type_text(&self, sel: &Selector, text: &str, mark: &Gate<'_>, deadline: Instant) -> Res<Done> {
         let r = self.ready(sel, Need::Edit, deadline).await?;
+        mark.sample(self, deadline).await?;
         self.revalidate(&r.t, deadline).await?;
         mark.mark();
         self.focus_target(&r.t, deadline).await?;
+        let before_value = self.call_on(r.t.backend, VALUE_FN, vec![], deadline).await?;
+        if is_secret(&before_value) {
+            // A protected field is typed into but never read: no comparison.
+            return self.type_protected(&r.t, text, deadline).await;
+        }
         let before =
             self.call_on(r.t.backend, VALUE_FN, vec![], deadline).await?.and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
         let _ = self.call_on(r.t.backend, CARET_END_FN, vec![], deadline).await?;
@@ -1549,7 +1705,7 @@ impl Session {
             Ok::<(), BrowserError>(())
         }
         .await;
-        self.check_guard(&r.t, deadline).await?;
+        let keys_arrived = self.check_guard(&r.t, deadline).await?;
         sent?;
         let after =
             self.call_on(r.t.backend, VALUE_FN, vec![], deadline).await?.and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
@@ -1563,15 +1719,47 @@ impl Session {
                 "The field does not end with exactly the typed text (the site may have reformatted, filtered or completed it).",
             ));
         }
-        Ok(Done { target: Some(r.t), dispatched: true, self_check: Some(matches), evidence: value_evidence(matches, &after), warnings })
+        Ok(Done {
+            target: Some(r.t),
+            dispatched: true,
+            delivered: keys_arrived,
+            self_check: Some(matches),
+            evidence: value_evidence(matches, &after, &expected),
+            warnings,
+        })
+    }
+
+    /// `type` into a protected field: the same keys, with the guard, but the
+    /// field is never read, before or after.
+    async fn type_protected(&self, t: &Target, text: &str, deadline: Instant) -> Res<Done> {
+        let _ = self.call_on(t.backend, CARET_END_FN, vec![], deadline).await?;
+        self.arm_keys(t, deadline).await?;
+        let sent = async {
+            for c in text.chars() {
+                match char_key(c) {
+                    Some((k, shift)) => self.press(&Chord { alt: false, control: false, meta: false, shift, key: k }, deadline).await?,
+                    None => {
+                        self.page("Input.insertText", json!({"text": c.to_string()}), deadline)
+                            .await
+                            .map_err(|e| dispatch_err(e.into()))?;
+                    }
+                }
+            }
+            Ok::<(), BrowserError>(())
+        }
+        .await;
+        let keys_arrived = self.check_guard(t, deadline).await?;
+        sent?;
+        Ok(protected_entry(t.clone(), keys_arrived))
     }
 
     /// Press a key or chord, on the target (focused first) or on whatever has focus.
-    async fn key(&self, sel: Option<&Selector>, chord: &str, mark: &DispatchMark, deadline: Instant) -> Res<Done> {
+    async fn key(&self, sel: Option<&Selector>, chord: &str, mark: &Gate<'_>, deadline: Instant) -> Res<Done> {
         let c = parse_chord(chord).map_err(|m| BrowserError::new(ErrorCode::InvalidRequest, m).phase("validate"))?;
         let target = match sel {
             Some(sel) => {
                 let r = self.ready(sel, Need::Visible, deadline).await?;
+                mark.sample(self, deadline).await?;
                 self.revalidate(&r.t, deadline).await?;
                 mark.mark();
                 self.focus_target(&r.t, deadline).await?;
@@ -1580,23 +1768,25 @@ impl Session {
             }
             None => {
                 self.check_alive().map_err(|e| e.phase("dispatch"))?;
-                mark.mark();
+                mark.cross(self, deadline).await?;
                 None
             }
         };
         let sent = self.press(&c, deadline).await;
-        if let Some(t) = &target {
-            self.check_guard(t, deadline).await?;
-        }
+        // Keys sent to whatever has focus are not guarded: arrival unproven.
+        let delivered = match &target {
+            Some(t) => self.check_guard(t, deadline).await?,
+            None => false,
+        };
         sent?;
-        Ok(Done::sent(target, json!({"kind": "dispatch", "input": "key", "key": chord})))
+        Ok(Done::sent(target, json!({"kind": "dispatch", "input": "key", "key": chord}), delivered))
     }
 
     // ---- form controls ------------------------------------------------------------
 
     /// Set a checkbox, radio button or switch to `want`. Does nothing (and sends
     /// nothing) when it is already in that state.
-    async fn check(&self, sel: &Selector, want: bool, mark: &DispatchMark, deadline: Instant) -> Res<Done> {
+    async fn check(&self, sel: &Selector, want: bool, mark: &Gate<'_>, deadline: Instant) -> Res<Done> {
         let (t, _) = self.resolve(sel, deadline).await.map_err(|e| e.phase("resolve"))?;
         let st = self.call_on(t.backend, CHECK_STATE_FN, vec![], deadline).await?.unwrap_or(Value::Null);
         let state = &st["state"];
@@ -1609,6 +1799,7 @@ impl Session {
             return Ok(Done {
                 target: Some(t),
                 dispatched: false,
+                delivered: false,
                 self_check: Some(true),
                 evidence: json!({"kind": "checked", "checked": want, "already": true}),
                 warnings: Vec::new(),
@@ -1627,6 +1818,7 @@ impl Session {
         })
         .await?;
         self.settle_input(deadline).await;
+        // The control's own state read back proves arrival (or the error below).
         let now = self.call_on(r.t.backend, CHECK_STATE_FN, vec![], deadline).await?.unwrap_or(Value::Null);
         if now["state"] != Value::Bool(want) {
             return Err(BrowserError::new(
@@ -1641,6 +1833,7 @@ impl Session {
         Ok(Done {
             target: Some(r.t),
             dispatched: true,
+            delivered: true,
             self_check: Some(true),
             evidence: json!({"kind": "checked", "checked": want}),
             warnings: Vec::new(),
@@ -1649,7 +1842,7 @@ impl Session {
 
     /// Choose options: a native `<select>` by option value or label, or one
     /// option of an ARIA listbox by its exact name (clicked like a user would).
-    async fn select(&self, sel: &Selector, values: &[String], mark: &DispatchMark, deadline: Instant) -> Res<Done> {
+    async fn select(&self, sel: &Selector, values: &[String], mark: &Gate<'_>, deadline: Instant) -> Res<Done> {
         let (t, _) = self.resolve(sel, deadline).await.map_err(|e| e.phase("resolve"))?;
         let plan = self.call_on(t.backend, SELECT_PLAN_FN, vec![json!({"value": values})], deadline).await?.unwrap_or(Value::Null);
         if plan["native"] == true {
@@ -1669,12 +1862,14 @@ impl Session {
                 return Ok(Done {
                     target: Some(t),
                     dispatched: false,
+                    delivered: false,
                     self_check: Some(true),
                     evidence: json!({"kind": "selected", "values": values, "already": true}),
                     warnings: Vec::new(),
                 });
             }
             let r = self.ready(sel, Need::Visible, deadline).await?;
+            mark.sample(self, deadline).await?;
             self.revalidate(&r.t, deadline).await?;
             mark.mark();
             let _ = self.page("DOM.focus", json!({"backendNodeId": r.t.backend}), deadline).await;
@@ -1710,9 +1905,11 @@ impl Session {
                     "The list shows a different choice than the one made (the site may have changed it).",
                 ));
             }
+            // The choice was applied to the list itself (`applied`).
             return Ok(Done {
                 target: Some(r.t),
                 dispatched: true,
+                delivered: true,
                 self_check: Some(ok),
                 evidence: json!({"kind": "selected", "values": values, "matches": ok}),
                 warnings,
@@ -1739,15 +1936,17 @@ impl Session {
             within: t.r#ref.clone().map(|r| Box::new(Selector::new(crate::protocol::request::SelectorKind::Ref(r)))),
         };
         let r = self.ready(&option, Need::Pointer, deadline).await?;
-        self.guarded(&r, POINTER_EVENTS, Proof::Complete, mark, deadline, |s| {
-            s.mouse_click(r.pt, MouseButton::Left, Modifiers::default(), 1, deadline)
-        })
-        .await?;
+        let delivered = self
+            .guarded(&r, POINTER_EVENTS, Proof::Complete, mark, deadline, |s| {
+                s.mouse_click(r.pt, MouseButton::Left, Modifiers::default(), 1, deadline)
+            })
+            .await?;
         self.settle_input(deadline).await;
         let ok = self.call_on(r.t.backend, ARIA_SELECTED_FN, vec![], deadline).await? == Some(Value::Bool(true));
         Ok(Done {
             target: Some(r.t),
             dispatched: true,
+            delivered,
             self_check: Some(ok),
             evidence: json!({"kind": "selected", "values": values, "matches": ok}),
             warnings: Vec::new(),
@@ -1763,7 +1962,7 @@ impl Session {
         dx: i64,
         dy: i64,
         to: Option<&Selector>,
-        mark: &DispatchMark,
+        mark: &Gate<'_>,
         deadline: Instant,
     ) -> Res<Done> {
         // The scroll container: the target, or the document.
@@ -1773,11 +1972,14 @@ impl Session {
         };
         let on = |c: &Option<Target>| c.as_ref().map(|t| t.backend);
         let Some(to) = to else {
-            mark.mark();
+            // Scrolling is this action's input, so the sample precedes it and the
+            // scroll itself can be its verified effect.
+            mark.cross(self, deadline).await?;
             let moved = self.scroll_by(on(&container), dx as f64, dy as f64, deadline).await?;
             return Ok(Done::sent(
                 container,
                 json!({"kind": "scroll", "moved": {"dx": moved["dx"], "dy": moved["dy"]}, "atEnd": moved["atEnd"]}),
+                true,
             ));
         };
         // Scroll-to-find: look, then scroll by most of a screen, until the element
@@ -1795,8 +1997,9 @@ impl Session {
             let (idx, loader) = fresh_index(self, deadline).await?;
             match self.resolve_in(&idx, &loader, to, deadline).await {
                 Ok(t) => {
-                    if steps > 0 || !self.is_visible(t.backend, deadline).await? {
-                        mark.mark();
+                    let in_view = self.call_on(t.backend, IN_VIEW_FN, vec![], deadline).await? == Some(Value::Bool(true));
+                    if steps > 0 || !in_view {
+                        mark.cross(self, deadline).await?;
                         let _ = self.call_on(t.backend, CENTER_FN, vec![], deadline).await?;
                         self.settle_input(deadline).await;
                     }
@@ -1805,6 +2008,7 @@ impl Session {
                     return Ok(Done {
                         target: Some(t),
                         dispatched,
+                        delivered: dispatched,
                         self_check: None,
                         evidence: json!({"kind": "scrolledTo", "steps": steps}),
                         warnings: Vec::new(),
@@ -1826,7 +2030,7 @@ impl Session {
             let at = boxes[current];
             let st = self.scroll_state(at, deadline).await?;
             let page = st["ch"].as_f64().unwrap_or(600.0).max(50.0);
-            mark.mark();
+            mark.cross(self, deadline).await?;
             let moved = self.scroll_by(at, 0.0, (page * 0.85).round(), deadline).await?;
             steps += 1;
             if moved["dy"].as_f64().unwrap_or(0.0).abs() < 1.0 {
@@ -1891,7 +2095,7 @@ impl Session {
 
     /// Drag the target onto `to`. HTML drag and drop is completed through the
     /// browser's drag interception; pointer-driven drags get real mouse moves.
-    async fn drag(&self, sel: &Selector, to: &Selector, mark: &DispatchMark, deadline: Instant) -> Res<Done> {
+    async fn drag(&self, sel: &Selector, to: &Selector, mark: &Gate<'_>, deadline: Instant) -> Res<Done> {
         let (src, dest) = self.drag_ends(sel, to, deadline).await?;
         let (ax, ay) = src.pt;
         let (bx, by) = dest.pt;
@@ -1934,7 +2138,7 @@ impl Session {
         let intercepted = self.state.with(|s| s.drag.clone());
         let mut mode = "pointer";
         let mut dropped: Res<()> = Ok(());
-        if let (Ok(()), Some(data)) = (&result, &intercepted) {
+        if let (Ok(_), Some(data)) = (&result, &intercepted) {
             mode = "html";
             for kind in ["dragEnter", "dragOver", "drop"] {
                 if let Err(e) = self.page("Input.dispatchDragEvent", json!({"type": kind, "x": bx, "y": by, "data": data}), deadline).await
@@ -1959,10 +2163,10 @@ impl Session {
             let _ = self.page("Input.setInterceptDrags", json!({"enabled": false}), Instant::now() + Duration::from_millis(500)).await;
         }
         self.state.quietly(|s| s.drag = None);
-        result?;
+        let delivered = result?;
         dropped?;
         released?;
-        Ok(Done::sent(Some(src.t), json!({"kind": "dispatch", "input": "drag", "mode": mode, "to": dest.t.to_json()})))
+        Ok(Done::sent(Some(src.t), json!({"kind": "dispatch", "input": "drag", "mode": mode, "to": dest.t.to_json()}), delivered))
     }
 
     /// Ready both ends of a drag so that both are on screen at once. Making one
@@ -2035,14 +2239,17 @@ fn dispatch_err(e: BrowserError) -> BrowserError {
 }
 
 /// Longest field value reported back when it differs from what was sent.
-const MAX_REPORTED_VALUE: usize = 256;
+const MAX_REPORTED_VALUE: usize = MAX_OBSERVED_VALUE;
 
 /// Evidence of a text entry. When the field ended up different from what was
 /// sent (a formatting or filtering field), the value it now holds is included,
 /// cut to [`MAX_REPORTED_VALUE`] bytes: the agent needs it to decide whether
-/// the result is acceptable. Only fields the agent itself just typed into are
-/// read this way, and password fields are refused before input.
-fn value_evidence(matches: bool, actual: &str) -> Value {
+/// the result is acceptable. `reformatted` says when the field holds the same
+/// letters and digits in another layout (`(555) 123-4567` for `5551234567`):
+/// that explains the difference but proves nothing about what the site will
+/// accept, so `matches` stays false. Only fields the agent itself just typed
+/// into are read this way; protected fields are never read (`protected_entry`).
+fn value_evidence(matches: bool, actual: &str, sent: &str) -> Value {
     if matches {
         return json!({"kind": "value", "matches": true});
     }
@@ -2051,7 +2258,99 @@ fn value_evidence(matches: bool, actual: &str) -> Value {
     if actual.len() > MAX_REPORTED_VALUE {
         ev["truncated"] = json!(true);
     }
+    let core = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect::<String>();
+    if actual.is_empty() && !sent.is_empty() {
+        ev["empty"] = json!(true);
+    } else if core(actual) == core(sent) {
+        ev["reformatted"] = json!(true);
+    }
     ev
+}
+
+/// Did a value read (`VALUE_FN`) refuse because the field is protected?
+fn is_secret(v: &Option<Value>) -> bool {
+    v.as_ref().is_some_and(|v| v.get("secret").is_some())
+}
+
+/// Result of typing into a protected field: delivered or not, never read.
+/// Nothing proves what the field now holds, so the action verifies nothing by
+/// itself (`self_check: None`).
+fn protected_entry(t: Target, delivered: bool) -> Done {
+    Done {
+        target: Some(t),
+        dispatched: true,
+        delivered,
+        self_check: None,
+        evidence: json!({"kind": "value", "protected": true}),
+        warnings: vec![Warning::new(
+            "value_protected",
+            "This looks like a protected field (password, code or card number), so its value is never read back or shown.",
+        )],
+    }
+}
+
+/// The answer when an action's expectation was not met after its input
+/// (S4a #2, #3). Waiting ended at the deadline, or the condition turned out to
+/// be undecidable for good (`detail.permanent`); other failures (a lost
+/// browser, a dialog, cancellation) pass through unchanged.
+///
+/// The code is always `outcome_unknown` with effect `unknown`: whatever the
+/// page shows, the *site's* state is not known. A silent write (S3 T8) and a
+/// request the server has not answered yet (the S1 stall gate, a `fetch` in
+/// flight) look the same from the page, and the right move is the same: look,
+/// do not resend. This was reviewed against D10 in S4a: a separate code was
+/// prototyped and dropped, because it changed no correct recovery and would
+/// have split one uncertain state across two codes on every adapter.
+///
+/// What S4a adds is in the detail and the message:
+/// * `delivered` – the dispatch guard (or the action's own read-back) proved
+///   the input reached its target, so a lost click is ruled out;
+/// * `pageLoading` – a new document was still loading at the deadline;
+/// * `last`, `reason`, `observed`, `waitedMs`, `permanent` – what the
+///   condition last saw, from the predicate layer;
+/// * `action` – the action's own read-back (such as the value a formatting
+///   field now holds) and `target`.
+///
+/// Page text in it is capped and tagged as page content.
+fn unmet(e: BrowserError, done: &Done, expect: &Predicate, loading: bool) -> BrowserError {
+    let permanent = e.detail.as_ref().is_some_and(|d| d["permanent"] == true);
+    if e.code != ErrorCode::Deadline && !permanent {
+        return e.phase("verify");
+    }
+    let mut detail = match e.detail {
+        Some(Value::Object(m)) => Value::Object(m),
+        _ => json!({}),
+    };
+    detail["condition"] = json!(expect.kind_name());
+    detail["delivered"] = json!(done.delivered);
+    if loading {
+        detail["pageLoading"] = json!(true);
+    }
+    if done.evidence["kind"] != "dispatch" {
+        detail["action"] = done.evidence.clone();
+    }
+    if let Some(t) = &done.target {
+        detail["target"] = t.to_json();
+    }
+    let what = if permanent {
+        "can never be checked (see detail.reason)".to_string()
+    } else {
+        format!("did not appear within {} ms", detail["waitedMs"].as_u64().unwrap_or(0))
+    };
+    let message = if loading {
+        format!(
+            "The input was sent and the page started loading a response that had not finished, so the expected result {what}. Do not repeat the action: the site may already have acted on it. Check the page before anything else."
+        )
+    } else if done.delivered {
+        format!(
+            "The input reached its target, but the expected result {what}. Do not repeat the action: the site may already have acted on it. Read detail.observed, observe the page, and report the result as unconfirmed if nothing on the page shows it."
+        )
+    } else {
+        format!(
+            "The action was sent, but its arrival is not certain and the expected result {what}. Check the page before anything else; repeat the action only if the page shows it had no effect."
+        )
+    };
+    BrowserError::new(ErrorCode::OutcomeUnknown, message).phase("verify").detail(detail)
 }
 
 fn not_ready(p: Pending) -> BrowserError {

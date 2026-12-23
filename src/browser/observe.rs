@@ -23,7 +23,7 @@ use tokio::time::Instant;
 use super::index::PageIndex;
 use super::locate::{RefState, Target, fresh_index, truncate};
 use super::session::Session;
-use super::view::{self, Scrollers, Snapshot, Unusable, ViewKind, ViewSpec};
+use super::view::{self, PageMarks, Scrollers, Snapshot, Unusable, ViewKind, ViewSpec};
 use super::{BrowserError, Res};
 use crate::policy::redact_url;
 use crate::protocol::outcome::ErrorCode;
@@ -53,8 +53,8 @@ impl Session {
                     }
                 };
                 let spec = ViewSpec { kind, include_text: a.include_text, scope: scope_ref, depth: a.depth };
-                let scrollers = self.scrollers(deadline).await?;
-                let snap = self.store_view(&idx, &loader, &spec, scope, &scrollers);
+                let marks = self.page_marks(deadline).await?;
+                let snap = self.store_view(&idx, &loader, &spec, scope, &marks);
                 let mut out = self.record_page(&snap, 0, a.max_bytes, a.max_nodes)?;
                 out.insert("title".into(), json!(truncate(idx.title(), MAX_TITLE)));
                 Ok(Value::Object(out))
@@ -73,10 +73,10 @@ impl Session {
     }
 
     /// Build the records of `spec`, store them as a revision and return it.
-    fn store_view(&self, idx: &PageIndex, loader: &str, spec: &ViewSpec, scope: Option<usize>, scrollers: &Scrollers) -> Snapshot {
+    fn store_view(&self, idx: &PageIndex, loader: &str, spec: &ViewSpec, scope: Option<usize>, marks: &PageMarks) -> Snapshot {
         let (records, complete) = {
             let mut refs = self.refs.lock().expect("refs poisoned");
-            view::build(idx, spec, scope, loader, scrollers, &mut refs)
+            view::build(idx, spec, scope, loader, marks, &mut refs)
         };
         let mut views = self.views.lock().expect("views poisoned");
         let rev = views.store(loader, spec, records, complete);
@@ -163,8 +163,8 @@ impl Session {
                 }
             },
         };
-        let scrollers = self.scrollers(deadline).await?;
-        let snap = self.store_view(&idx, &loader, &base.spec, scope, &scrollers);
+        let marks = self.page_marks(deadline).await?;
+        let snap = self.store_view(&idx, &loader, &base.spec, scope, &marks);
         if !snap.complete {
             return Err(BrowserError::new(
                 ErrorCode::StaleView,
@@ -240,13 +240,22 @@ const MAX_SCROLLERS: usize = 16;
 /// content beyond their box, in document order, through open shadow roots.
 /// The page itself (root and body) is not included: every page may scroll.
 /// Returns `{els, dirs}`; `els` is read by reference to get backend node IDs.
-const SCROLLERS_FN: &str = r#"(max) => {
-  const els = [], dirs = [];
+/// One pass over the document (and open shadow roots) for what the
+/// accessibility tree lacks: scroll containers that hide content, with their
+/// directions, and protected fields (`sensitive_js!`) whose values views must
+/// not show. Elements are returned by reference, directions by value.
+const PAGE_MARKS_FN: &str = concat!(
+    r#"(max) => {
+  const sensitive = "#,
+    sensitive_js!(),
+    r#";
+  const els = [], dirs = [], secret = [];
   const root = document.scrollingElement || document.documentElement;
   const scrolls = (v) => v === 'auto' || v === 'scroll' || v === 'overlay';
   const visit = (start) => {
     const w = document.createTreeWalker(start, NodeFilter.SHOW_ELEMENT);
     for (let e = w.currentNode; e && els.length < max; e = w.nextNode()) {
+      if (e.nodeType === 1 && secret.length < max && sensitive(e)) secret.push(e);
       if (e.nodeType === 1 && e !== root && e !== document.body && e !== document.documentElement) {
         const y = e.scrollHeight > e.clientHeight + 1, x = e.scrollWidth > e.clientWidth + 1;
         if ((y || x) && e.clientHeight > 0 && e.clientWidth > 0) {
@@ -267,16 +276,24 @@ const SCROLLERS_FN: &str = r#"(max) => {
     }
   };
   visit(document.documentElement);
-  return {els, dirs};
-}"#;
+  return {els, dirs, secret, n: secret.length};
+}"#
+);
 
 impl Session {
-    /// Read the page's scroll containers ([`Scrollers`]). Costs one evaluation
-    /// plus one lookup per container found (at most [`MAX_SCROLLERS`]); used only
-    /// where a record view is built, not on every action.
+    /// The page's scroll containers ([`Scrollers`]).
     pub async fn scrollers(&self, deadline: Instant) -> Res<Scrollers> {
+        Ok(self.page_marks(deadline).await?.scrollers)
+    }
+
+    /// Read what views need beyond the accessibility tree ([`PageMarks`]).
+    /// Costs one evaluation plus one lookup per scroll container and per
+    /// protected field found (each at most [`MAX_SCROLLERS`]); used only where a
+    /// record view is built, not on every action. A protected field beyond the
+    /// cap would go unmarked, so then every value is withheld (fail closed).
+    pub async fn page_marks(&self, deadline: Instant) -> Res<PageMarks> {
         let ctx = self.world(deadline).await?;
-        let expr = format!("({SCROLLERS_FN})({MAX_SCROLLERS})");
+        let expr = format!("({PAGE_MARKS_FN})({MAX_SCROLLERS})");
         let r = self
             .page(
                 "Runtime.evaluate",
@@ -287,7 +304,8 @@ impl Session {
         if r.get("exceptionDetails").is_some() {
             return Err(BrowserError::internal("the scroll container read failed"));
         }
-        let Some(obj) = r["result"]["objectId"].as_str() else { return Ok(Scrollers::new()) };
+        let Some(obj) = r["result"]["objectId"].as_str() else { return Ok(PageMarks::default()) };
+        let (protected, withhold_values) = self.protected_fields(obj, deadline).await?;
         // Directions by value, elements by reference.
         let dirs = self
             .page(
@@ -305,7 +323,7 @@ impl Session {
             )
             .await?;
         let mut out = Scrollers::new();
-        let Some(arr) = els["result"]["objectId"].as_str() else { return Ok(out) };
+        let Some(arr) = els["result"]["objectId"].as_str() else { return Ok(PageMarks { scrollers: out, protected, withhold_values }) };
         let props = self.page("Runtime.getProperties", json!({"objectId": arr, "ownProperties": true}), deadline).await?;
         for p in props["result"].as_array().map(Vec::as_slice).unwrap_or(&[]) {
             let Some(k) = p["name"].as_str().and_then(|n| n.parse::<usize>().ok()) else { continue };
@@ -331,7 +349,52 @@ impl Session {
                 out.insert(backend, names);
             }
         }
-        Ok(out)
+        Ok(PageMarks { scrollers: out, protected, withhold_values })
+    }
+
+    /// Backend nodes of the protected fields found by `PAGE_MARKS_FN` (its
+    /// result object `obj`), and whether every value must be withheld because
+    /// they could not all be identified. Usually none, one small call.
+    async fn protected_fields(&self, obj: &str, deadline: Instant) -> Res<(std::collections::HashSet<i64>, bool)> {
+        let mut out = std::collections::HashSet::new();
+        let n = self
+            .page(
+                "Runtime.callFunctionOn",
+                json!({"functionDeclaration": "function() { return this.n; }", "objectId": obj, "returnByValue": true}),
+                deadline,
+            )
+            .await?;
+        let n = n["result"]["value"].as_u64().unwrap_or(0);
+        if n == 0 {
+            return Ok((out, false));
+        }
+        if n >= MAX_SCROLLERS as u64 {
+            return Ok((out, true));
+        }
+        let list = self
+            .page(
+                "Runtime.callFunctionOn",
+                json!({"functionDeclaration": "function() { return this.secret; }", "objectId": obj, "objectGroup": "schlub", "returnByValue": false}),
+                deadline,
+            )
+            .await?;
+        let Some(arr) = list["result"]["objectId"].as_str() else { return Ok((out, true)) };
+        let props = self.page("Runtime.getProperties", json!({"objectId": arr, "ownProperties": true}), deadline).await?;
+        for p in props["result"].as_array().map(Vec::as_slice).unwrap_or(&[]) {
+            if p["name"].as_str().and_then(|n| n.parse::<usize>().ok()).is_none() {
+                continue;
+            }
+            let Some(id) = p["value"]["objectId"].as_str() else { continue };
+            let d = self.page("DOM.describeNode", json!({"objectId": id}), deadline).await?;
+            match d["node"]["backendNodeId"].as_i64() {
+                Some(b) => {
+                    out.insert(b);
+                }
+                // A field that cannot be identified cannot be excluded: fail closed.
+                None => return Ok((out, true)),
+            }
+        }
+        Ok((out, false))
     }
 }
 

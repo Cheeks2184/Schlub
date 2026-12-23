@@ -98,7 +98,7 @@ pub enum Hit {
 }
 
 impl Session {
-    fn describe(sel: &Selector) -> String {
+    pub(super) fn describe(sel: &Selector) -> String {
         let base = match &sel.kind {
             SelectorKind::Ref(r) => format!("ref {r}"),
             SelectorKind::Role { role, name: Some(n), .. } => format!("{role} named {n:?}"),
@@ -270,7 +270,7 @@ impl Session {
         }
     }
 
-    fn candidate(&self, idx: &PageIndex, loader: &str, hit: Hit) -> Value {
+    pub(super) fn candidate(&self, idx: &PageIndex, loader: &str, hit: Hit) -> Value {
         let t = self.target_for(idx, loader, hit);
         let mut v = t.to_json();
         if let Some(i) = t.node

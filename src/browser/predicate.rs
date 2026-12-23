@@ -13,7 +13,29 @@
 //! is true when any part is true and false when every part is false; otherwise
 //! both are unknown. One evaluation reads the accessibility tree at most once and
 //! shares it between leaves, so a compound condition sees one consistent page.
+//!
+//! Some undecidable answers can never change by waiting (S4a): a ref that was
+//! retired or never issued, a revision that is gone or was too large to keep.
+//! Those are [`Tri::Never`], so a wait or an action's expectation stops at once
+//! with the reason instead of spending its whole deadline. An ambiguous match is
+//! only [`Tri::Unknown`]: the page may still remove the extra matches.
+//!
+//! Every evaluation also keeps short notes of what it saw (the text a
+//! `textEquals` read, the candidates of an ambiguous target, whether a view
+//! changed), so a condition that is never met can say why without another
+//! request (`wait_for`'s error detail). Page text in notes is capped and tagged
+//! as page content; protected fields are never read.
+//!
+//! **Action evidence (S4a #1).** An action's expectation is sampled immediately
+//! before its input ([`Session::sample`]), after all of the action's own
+//! preparation (resolving, scrolling the target into view, attempts that sent
+//! nothing). A `changedSince` condition in an expectation is then judged against
+//! the view as it was at that moment, not against the caller's older revision:
+//! otherwise Schlub's own scrolling would look like the page's response to the
+//! input. Waits and deltas keep the caller's revision.
 
+use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -56,6 +78,10 @@ pub enum Tri {
     False,
     /// Undecidable now, with the reason (agent-safe message).
     Unknown(String),
+    /// Undecidable now and forever, whatever the page does: the condition
+    /// itself names something that no longer exists (a retired ref, an evicted
+    /// revision). Carries the error code that describes the problem.
+    Never(ErrorCode, String),
 }
 
 impl Tri {
@@ -67,7 +93,15 @@ impl Tri {
         match self {
             Tri::True => "true",
             Tri::False => "false",
-            Tri::Unknown(_) => "unknown",
+            Tri::Unknown(_) | Tri::Never(..) => "unknown",
+        }
+    }
+
+    /// Why the condition is undecided, if it is.
+    pub fn reason(&self) -> Option<&str> {
+        match self {
+            Tri::Unknown(why) | Tri::Never(_, why) => Some(why),
+            _ => None,
         }
     }
 
@@ -76,10 +110,44 @@ impl Tri {
     }
 }
 
+/// The views `changedSince` conditions compared with just before an action's
+/// input, by revision number. `None`: the view could not be read in full then,
+/// so a later change cannot be told apart from the action's preparation.
+pub type Bases = HashMap<u64, Option<Vec<Value>>>;
+
+/// An expectation sampled immediately before an action's input.
+#[derive(Debug, Clone)]
+pub struct Sample {
+    /// The condition at that moment, with every `changedSince` judged against
+    /// the view at that moment (so it is false unless the view was unreadable).
+    pub tri: Tri,
+    /// Those views, for [`Session::verify_after_input`].
+    pub bases: Arc<Bases>,
+}
+
+/// Notes kept per evaluation (what a failed condition reports).
+const MAX_NOTES: usize = 8;
+/// Longest page text quoted in a note (bytes, cut on a character boundary).
+pub const MAX_OBSERVED_VALUE: usize = 256;
+
 /// One evaluation pass: the page index is read lazily, once.
 #[derive(Default)]
 struct Pass {
     index: Option<(PageIndex, String)>,
+    /// Sampling before input: record the view each `changedSince` compares.
+    capture: Option<Bases>,
+    /// Verifying after input: compare `changedSince` with these views.
+    rebase: Option<Arc<Bases>>,
+    /// What this evaluation saw, for an error that says why.
+    notes: Vec<Value>,
+}
+
+impl Pass {
+    fn note(&mut self, v: Value) {
+        if self.notes.len() < MAX_NOTES {
+            self.notes.push(v);
+        }
+    }
 }
 
 impl Pass {
@@ -95,7 +163,12 @@ impl Pass {
 enum Found {
     One(Target),
     Absent,
-    Undecided(String),
+    /// Several matches (or a `within` that could not be resolved), with the
+    /// reason and up to [`limits::MAX_CANDIDATES`] candidates. May resolve.
+    Undecided(String, Vec<Value>),
+    /// A ref that no longer points at its element, or was never issued: no
+    /// later page state can make it point there again.
+    Never(String),
 }
 
 const DISABLED_FN: &str = r#"function() {
@@ -117,16 +190,20 @@ const CHECKED_FN: &str = r#"function() {
   return 'none';
 }"#;
 
-/// Visible text of an element, whitespace-normalized (values of fields excluded).
 /// The text a person sees in an element: for an editable field its current
 /// value (an `<input>` has no inner text), for a `<select>` its selected
-/// options, otherwise its rendered text. A password field is never read and
-/// answers `{secret: true}`: comparing it with a guess would leak it bit by bit.
-pub const TEXT_FN: &str = r#"function(max) {
+/// options, otherwise its rendered text, whitespace-normalized. A protected
+/// field ([`super::sensitive`]) is never read and answers `{secret: true}`:
+/// comparing it with a guess would leak it bit by bit.
+pub const TEXT_FN: &str = concat!(
+    r#"function(max) {
   if (!this.isConnected) return null;
+  const sensitive = "#,
+    sensitive_js!(),
+    r#";
+  if (sensitive(this)) return {secret: true};
   let t;
   if (this instanceof HTMLInputElement) {
-    if (this.type === 'password') return {secret: true};
     t = ['checkbox', 'radio', 'button', 'submit', 'reset', 'image', 'file', 'hidden'].includes(this.type) ? '' : this.value;
   } else if (this instanceof HTMLTextAreaElement) {
     t = this.value;
@@ -136,13 +213,24 @@ pub const TEXT_FN: &str = r#"function(max) {
     t = (typeof this.innerText === 'string' ? this.innerText : this.textContent) || '';
   }
   return t.replace(/\s+/g, ' ').trim().slice(0, max);
-}"#;
+}"#
+);
 
 impl Session {
     /// Evaluate a condition once.
     pub async fn eval(&self, p: &Predicate, deadline: Instant) -> Res<Tri> {
         let mut pass = Pass::default();
         Box::pin(self.eval_in(p, &mut pass, deadline)).await
+    }
+
+    /// Sample an action's expectation immediately before its input (module
+    /// comment, "Action evidence"). Every `changedSince` in it records the view
+    /// as it is now and answers false against it (unknown when the view cannot
+    /// be read in full, because then no later change could be attributed).
+    pub async fn sample(&self, p: &Predicate, deadline: Instant) -> Res<Sample> {
+        let mut pass = Pass { capture: Some(Bases::new()), ..Pass::default() };
+        let tri = Box::pin(self.eval_in(p, &mut pass, deadline)).await?;
+        Ok(Sample { tri, bases: Arc::new(pass.capture.unwrap_or_default()) })
     }
 
     async fn eval_in(&self, p: &Predicate, pass: &mut Pass, deadline: Instant) -> Res<Tri> {
@@ -159,80 +247,153 @@ impl Session {
                 return Ok(Tri::from_bool(ready));
             }
             Predicate::All(parts) => {
-                let mut unknown = None;
+                // False wins; then a part that can never be decided (the whole
+                // can then never become true); then an ordinary unknown.
+                let (mut unknown, mut never) = (None, None);
                 for q in parts {
                     match Box::pin(self.eval_in(q, pass, deadline)).await? {
                         Tri::False => return Ok(Tri::False),
                         Tri::Unknown(why) => unknown = unknown.or(Some(why)),
+                        Tri::Never(c, why) => never = never.or(Some((c, why))),
                         Tri::True => {}
                     }
                 }
-                return Ok(unknown.map_or(Tri::True, Tri::Unknown));
+                return Ok(match (never, unknown) {
+                    (Some((c, why)), _) => Tri::Never(c, why),
+                    (None, Some(why)) => Tri::Unknown(why),
+                    (None, None) => Tri::True,
+                });
             }
             Predicate::Any(parts) => {
-                let mut unknown = None;
+                // True wins. `any` can never become true only when every part
+                // can never be decided; a false part may still turn true.
+                let (mut unknown, mut never, mut all_never) = (None, None, !parts.is_empty());
                 for q in parts {
                     match Box::pin(self.eval_in(q, pass, deadline)).await? {
                         Tri::True => return Ok(Tri::True),
-                        Tri::Unknown(why) => unknown = unknown.or(Some(why)),
-                        Tri::False => {}
+                        Tri::Unknown(why) => {
+                            unknown = unknown.or(Some(why));
+                            all_never = false;
+                        }
+                        Tri::Never(c, why) => never = never.or(Some((c, why))),
+                        Tri::False => all_never = false,
                     }
                 }
-                return Ok(unknown.map_or(Tri::False, Tri::Unknown));
+                return Ok(match (never, unknown) {
+                    (Some((c, why)), _) if all_never => Tri::Never(c, why),
+                    (_, Some(why)) => Tri::Unknown(why),
+                    (Some((_, why)), None) => Tri::Unknown(why),
+                    (None, None) => Tri::False,
+                });
             }
             _ => {}
         }
         self.check_alive()?;
+        let kind = p.kind_name();
         Ok(match p {
-            Predicate::Visible(sel) => match self.find(sel, pass, deadline).await? {
-                Found::One(t) => Tri::from_bool(self.is_visible(t.backend, deadline).await?),
-                Found::Absent => Tri::False,
-                Found::Undecided(why) => Tri::Unknown(why),
-            },
-            Predicate::Hidden(sel) => match self.find(sel, pass, deadline).await? {
-                Found::One(t) => Tri::from_bool(!self.is_visible(t.backend, deadline).await?),
-                Found::Absent => Tri::True,
-                Found::Undecided(why) => Tri::Unknown(why),
-            },
+            Predicate::Visible(sel) | Predicate::Hidden(sel) => {
+                let want_visible = matches!(p, Predicate::Visible(_));
+                match self.find(sel, pass, deadline).await? {
+                    Found::One(t) => {
+                        let shown = self.is_visible(t.backend, deadline).await?;
+                        if shown != want_visible {
+                            pass.note(json!({"condition": kind, "target": Session::describe(sel), "found": 1, "visible": shown}));
+                        }
+                        Tri::from_bool(shown == want_visible)
+                    }
+                    Found::Absent => {
+                        if want_visible {
+                            pass.note(json!({"condition": kind, "target": Session::describe(sel), "found": 0}));
+                        }
+                        Tri::from_bool(!want_visible)
+                    }
+                    other => undecided(other, kind, sel, pass),
+                }
+            }
             Predicate::Enabled(sel, want) => match self.find(sel, pass, deadline).await? {
                 Found::One(t) => match self.call_on(t.backend, DISABLED_FN, vec![], deadline).await? {
-                    Some(Value::Bool(disabled)) => Tri::from_bool(disabled != *want),
+                    Some(Value::Bool(disabled)) => {
+                        if disabled == *want {
+                            pass.note(json!({"condition": kind, "target": Session::describe(sel), "found": 1, "enabled": !disabled}));
+                        }
+                        Tri::from_bool(disabled != *want)
+                    }
                     _ => Tri::False,
                 },
-                Found::Absent => Tri::False,
-                Found::Undecided(why) => Tri::Unknown(why),
+                Found::Absent => {
+                    pass.note(json!({"condition": kind, "target": Session::describe(sel), "found": 0}));
+                    Tri::False
+                }
+                other => undecided(other, kind, sel, pass),
             },
             Predicate::Checked(sel, want) => match self.find(sel, pass, deadline).await? {
                 Found::One(t) => match self.call_on(t.backend, CHECKED_FN, vec![], deadline).await? {
-                    Some(Value::Bool(c)) => Tri::from_bool(c == *want),
+                    Some(Value::Bool(c)) => {
+                        if c != *want {
+                            pass.note(json!({"condition": kind, "target": Session::describe(sel), "found": 1, "checked": c}));
+                        }
+                        Tri::from_bool(c == *want)
+                    }
                     // Mixed is neither checked nor unchecked.
-                    Some(Value::String(s)) if s == "mixed" => Tri::False,
+                    Some(Value::String(s)) if s == "mixed" => {
+                        pass.note(json!({"condition": kind, "target": Session::describe(sel), "found": 1, "checked": "mixed"}));
+                        Tri::False
+                    }
                     Some(Value::String(_)) => Tri::Unknown("The target cannot be checked or unchecked.".into()),
                     _ => Tri::False,
                 },
-                Found::Absent => Tri::False,
-                Found::Undecided(why) => Tri::Unknown(why),
+                Found::Absent => {
+                    pass.note(json!({"condition": kind, "target": Session::describe(sel), "found": 0}));
+                    Tri::False
+                }
+                other => undecided(other, kind, sel, pass),
             },
             Predicate::TextEquals(sel, text) => match self.find(sel, pass, deadline).await? {
                 Found::One(t) => {
-                    let max = json!(text.len() + 1);
+                    // Read enough to compare exactly and to quote what was there.
+                    let max = json!((text.chars().count() + 1).max(MAX_OBSERVED_VALUE + 1));
                     match self.call_on(t.backend, TEXT_FN, vec![json!({"value": max})], deadline).await? {
-                        Some(Value::String(actual)) => Tri::from_bool(actual == *text),
+                        Some(Value::String(actual)) => {
+                            if actual != *text {
+                                let shown = super::locate::truncate(&actual, MAX_OBSERVED_VALUE);
+                                let mut n = json!({"condition": kind, "target": Session::describe(sel), "found": 1,
+                                    "text": shown, "source": "untrusted_page"});
+                                if shown.len() < actual.len() {
+                                    n["truncated"] = json!(true);
+                                }
+                                // Same characters, other spacing or formatting: say so,
+                                // because it is the commonest reason (a phone field that
+                                // shows "(555) 123-4567" for "5551234567"). This only
+                                // explains the mismatch; it never makes it a match.
+                                if normalized(&actual) == normalized(text) {
+                                    n["sameIgnoringFormatting"] = json!(true);
+                                }
+                                pass.note(n);
+                            }
+                            Tri::from_bool(actual == *text)
+                        }
                         Some(Value::Object(o)) if o.contains_key("secret") => {
-                            Tri::Unknown("Password fields are never read, so their text cannot be compared.".into())
+                            pass.note(json!({"condition": kind, "target": Session::describe(sel), "found": 1, "protected": true}));
+                            Tri::Unknown(
+                                "Protected fields (passwords, codes, card numbers) are never read, so their text cannot be compared."
+                                    .into(),
+                            )
                         }
                         _ => Tri::False,
                     }
                 }
-                Found::Absent => Tri::False,
-                Found::Undecided(why) => Tri::Unknown(why),
+                Found::Absent => {
+                    pass.note(json!({"condition": kind, "target": Session::describe(sel), "found": 0}));
+                    Tri::False
+                }
+                other => undecided(other, kind, sel, pass),
             },
             Predicate::Count { target, min, max } => {
                 let n = match &target.kind {
                     SelectorKind::Ref(_) => match self.find(target, pass, deadline).await? {
                         Found::One(_) => Some(1),
                         Found::Absent => Some(0),
-                        Found::Undecided(why) => return Ok(Tri::Unknown(why)),
+                        other => return Ok(undecided(other, kind, target, pass)),
                     },
                     _ => {
                         let (idx, loader) = pass.index(self, deadline).await?;
@@ -256,6 +417,7 @@ impl Session {
                                 });
                             }
                             Ok(h) => Some(h.len() as u64),
+                            Err(e) if e.code == ErrorCode::StaleRef => return Ok(Tri::Never(e.code, e.message)),
                             Err(e) if is_undecided(&e) => return Ok(Tri::Unknown(e.message)),
                             Err(e) if e.code == ErrorCode::NotFound => Some(0),
                             Err(e) => return Err(e),
@@ -263,7 +425,11 @@ impl Session {
                     }
                 };
                 let n = n.unwrap_or(0);
-                Tri::from_bool(min.is_none_or(|m| n >= m) && max.is_none_or(|m| n <= m))
+                let ok = min.is_none_or(|m| n >= m) && max.is_none_or(|m| n <= m);
+                if !ok {
+                    pass.note(json!({"condition": kind, "target": Session::describe(target), "count": n}));
+                }
+                Tri::from_bool(ok)
             }
             Predicate::ChangedSince(rev) => self.changed_since(*rev, pass, deadline).await?,
             Predicate::Dialog | Predicate::UrlMatches { .. } | Predicate::DocumentReady(_) | Predicate::All(_) | Predicate::Any(_) => {
@@ -280,19 +446,29 @@ impl Session {
             return Ok(match self.ref_state(idx, loader, r, deadline).await? {
                 RefState::Live(t) => Found::One(t),
                 RefState::Gone => Found::Absent,
-                RefState::Changed | RefState::Retired => Found::Undecided(format!(
-                    "Ref {r} no longer points at the element it was issued for, so the condition cannot be checked."
+                // A ref never comes back to its element once it changed meaning:
+                // waiting cannot decide the condition.
+                RefState::Changed | RefState::Retired => Found::Never(format!(
+                    "Ref {r} no longer points at the element it was issued for, so the condition cannot be checked. Observe again and use the new ref."
                 )),
-                RefState::Unknown => Found::Undecided(format!("Ref {r} was never issued in this session.")),
+                RefState::Unknown => Found::Never(format!("Ref {r} was never issued in this session.")),
             });
         }
         match self.matches(idx, loader, sel, deadline).await {
             Ok(hits) => Ok(match hits.as_slice() {
                 [] => Found::Absent,
                 [h] => Found::One(self.target_for(idx, loader, *h)),
-                many => Found::Undecided(format!("{} elements match the condition's target, so it cannot be checked.", many.len())),
+                many => Found::Undecided(
+                    format!(
+                        "{} elements match the condition's target, so it cannot be checked. Name one by ref, or narrow it with `within`.",
+                        many.len()
+                    ),
+                    many.iter().take(limits::MAX_CANDIDATES).map(|h| self.candidate(idx, loader, *h)).collect(),
+                ),
             }),
-            Err(e) if is_undecided(&e) => Ok(Found::Undecided(e.message)),
+            // A `within` ref that changed meaning stays that way.
+            Err(e) if e.code == ErrorCode::StaleRef => Ok(Found::Never(e.message)),
+            Err(e) if is_undecided(&e) => Ok(Found::Undecided(e.message, e.candidates)),
             Err(e) if e.code == ErrorCode::NotFound => Ok(Found::Absent),
             Err(e) => Err(e),
         }
@@ -300,6 +476,13 @@ impl Session {
 
     /// Has the stored view `rev` changed? Compares a fresh read with the same
     /// filters, exactly. A replaced document counts as changed.
+    ///
+    /// While sampling before input (`pass.capture`), the fresh read is kept as
+    /// the action's own base and the answer is false against it. While
+    /// verifying after input (`pass.rebase`), the fresh read is compared with
+    /// that base instead of `rev`, so only what changed after the input counts;
+    /// a view that differs from `rev` only by the action's preparation (Schlub
+    /// scrolling the target into view) is reported as such in the notes.
     async fn changed_since(&self, rev: u64, pass: &mut Pass, deadline: Instant) -> Res<Tri> {
         let (idx, loader) = pass.index(self, deadline).await?;
         let base = {
@@ -312,8 +495,18 @@ impl Session {
         let base = match base {
             Ok(b) => b,
             Err(Unusable::OtherDocument) => return Ok(Tri::True),
-            Err(Unusable::Unknown) => return Ok(Tri::Unknown(format!("Revision r{rev} is not available (never issued or too old)."))),
-            Err(Unusable::Incomplete) => return Ok(Tri::Unknown(format!("Revision r{rev} was too large to compare."))),
+            Err(Unusable::Unknown) => {
+                return Ok(Tri::Never(
+                    ErrorCode::StaleView,
+                    format!("Revision r{rev} is not available (never issued or too old). Observe again and use the new revision."),
+                ));
+            }
+            Err(Unusable::Incomplete) => {
+                return Ok(Tri::Never(
+                    ErrorCode::StaleView,
+                    format!("Revision r{rev} was too large to compare. Observe a narrower scope."),
+                ));
+            }
         };
         let scope = match &base.spec.scope {
             None => None,
@@ -323,41 +516,90 @@ impl Session {
                 _ => return Ok(Tri::True),
             },
         };
-        let scrollers = self.scrollers(deadline).await?;
+        let marks = self.page_marks(deadline).await?;
         let (records, complete) = {
             let mut refs = self.refs.lock().expect("refs poisoned");
-            view::build(idx, &base.spec, scope, loader, &scrollers, &mut refs)
+            view::build(idx, &base.spec, scope, loader, &marks, &mut refs)
         };
+        if let Some(cap) = pass.capture.as_mut() {
+            cap.insert(rev, complete.then(|| records.clone()));
+            return Ok(if complete { Tri::False } else { Tri::Unknown("The view was too large to read in full before the input.".into()) });
+        }
         if !complete {
             return Ok(Tri::Unknown("The view is too large to compare.".into()));
         }
         // Focus moves with every click and key press, so it would make almost
         // any action look effective: `changedSince` compares the view without it.
-        Ok(Tri::from_bool(!same_ignoring_focus(&records, &base.records)))
+        let since_rev = !same_ignoring_focus(&records, &base.records);
+        let pre = pass.rebase.as_ref().and_then(|b| b.get(&rev).cloned());
+        Ok(match pre {
+            // Not sampled before this input (the revision belonged to another
+            // document then, or the scope was gone): the caller's revision decides.
+            None => {
+                if !since_rev {
+                    pass.note(json!({"condition": "changedSince", "revision": format!("r{rev}"), "changed": false}));
+                }
+                Tri::from_bool(since_rev)
+            }
+            Some(None) => Tri::Unknown(
+                "The view was too large to read in full just before the input, so a change after it cannot be told apart from the action's preparation."
+                    .into(),
+            ),
+            Some(Some(pre)) => {
+                let after_input = !same_ignoring_focus(&records, &pre);
+                if !after_input {
+                    let mut n = json!({"condition": "changedSince", "revision": format!("r{rev}"), "changedAfterInput": false});
+                    if since_rev {
+                        // T8 in the S3 baseline: the only difference from the
+                        // caller's revision is the action's own preparation.
+                        n["changedBeforeInput"] = json!(true);
+                        n["why"] = json!(
+                            "The view differs from the revision only by changes made before the input (scrolling the target into view). Nothing changed after the input."
+                        );
+                    }
+                    pass.note(n);
+                }
+                Tri::from_bool(after_input)
+            }
+        })
     }
 
     /// Wait until a condition is true (and, with `stable`, stays true that long).
     /// On the deadline, the error says whether the condition was last false or
-    /// undecidable, and why.
+    /// undecidable, and why. A condition that can never be decided ends at once.
     pub async fn wait_for(&self, p: &Predicate, stable: Option<Duration>, deadline: Instant) -> Res<Value> {
+        self.wait_in(p, stable, None, deadline).await
+    }
+
+    /// Wait for an action's expectation after its input, judging `changedSince`
+    /// against the views sampled just before the input ([`Session::sample`]).
+    pub async fn verify_after_input(&self, p: &Predicate, bases: Arc<Bases>, deadline: Instant) -> Res<Value> {
+        self.wait_in(p, None, Some(bases), deadline).await
+    }
+
+    async fn wait_in(&self, p: &Predicate, stable: Option<Duration>, rebase: Option<Arc<Bases>>, deadline: Instant) -> Res<Value> {
         let started = Instant::now();
         let mut rx = self.state.subscribe();
         let mut true_since: Option<Instant> = None;
-        let mut last: Option<Tri> = None;
+        // The last complete evaluation and what it saw.
+        let mut last: Option<(Tri, Vec<Value>)> = None;
         loop {
             rx.borrow_and_update();
             let at = Instant::now();
-            let r = match self.eval(p, deadline).await {
-                Ok(r) => r,
+            let mut pass = Pass { rebase: rebase.clone(), ..Pass::default() };
+            let r = match Box::pin(self.eval_in(p, &mut pass, deadline)).await {
+                Ok(r) => Some(r),
                 // A probe cut off by this wait's own deadline: the condition was
                 // still unmet, not a browser stall. Report the last complete check.
-                Err(e) if e.code == ErrorCode::Deadline && Instant::now() >= deadline => last.take().unwrap_or(Tri::False),
+                Err(e) if e.code == ErrorCode::Deadline && Instant::now() >= deadline => None,
                 Err(e) => return Err(e),
             };
-            last = Some(r.clone());
+            if let Some(r) = &r {
+                last = Some((r.clone(), std::mem::take(&mut pass.notes)));
+            }
             match (&r, stable) {
-                (Tri::True, None) => return Ok(json!({"met": true, "waitedMs": crate::exec::ms(started.elapsed())})),
-                (Tri::True, Some(hold)) => {
+                (Some(Tri::True), None) => return Ok(json!({"met": true, "waitedMs": crate::exec::ms(started.elapsed())})),
+                (Some(Tri::True), Some(hold)) => {
                     let since = *true_since.get_or_insert(at);
                     if at.saturating_duration_since(since) >= hold {
                         return Ok(
@@ -365,21 +607,39 @@ impl Session {
                         );
                     }
                 }
+                // Waiting cannot help: stop now and say why (S4a #4).
+                (Some(Tri::Never(code, why)), _) => {
+                    let (_, notes) = last.take().expect("just set");
+                    return Err(BrowserError::new(*code, format!("The condition can never be decided: {why}")).detail(unmet_detail(
+                        "unknown",
+                        Some(why),
+                        notes,
+                        started,
+                        true,
+                    )));
+                }
                 _ => true_since = None,
             }
             let now = Instant::now();
             if now >= deadline {
-                return Err(match (r, true_since) {
+                let waited = started;
+                return Err(match last {
+                    None => BrowserError::deadline(
+                        "The condition could not be checked even once before the deadline (the page did not answer in time).",
+                    )
+                    .detail(unmet_detail("unsampled", None, Vec::new(), waited, false)),
                     // Undecidable is not the same as false: say why, so the caller
                     // can fix the condition instead of waiting longer.
-                    (Tri::Unknown(why), _) => {
+                    Some((Tri::Unknown(why), notes)) => {
                         BrowserError::deadline(format!("The condition could not be decided before the deadline: {why}"))
-                            .detail(json!({"last": "unknown"}))
+                            .detail(unmet_detail("unknown", Some(&why), notes, waited, false))
                     }
-                    (_, Some(_)) => {
+                    Some((_, notes)) if true_since.is_some() => {
                         BrowserError::deadline("The condition became true but did not stay true long enough before the deadline.")
+                            .detail(unmet_detail("unstable", None, notes, waited, false))
                     }
-                    _ => BrowserError::deadline("The condition did not become true before the deadline."),
+                    Some((_, notes)) => BrowserError::deadline("The condition did not become true before the deadline.")
+                        .detail(unmet_detail("false", None, notes, waited, false)),
                 });
             }
             // Next check: on page activity (not sooner than MIN_SPACING) or after
@@ -395,6 +655,50 @@ impl Session {
             }
         }
     }
+}
+
+/// The answer for a target that did not resolve to one element, with a note
+/// naming the candidates (page-derived, capped; see `Session::candidate`).
+fn undecided(found: Found, kind: &str, sel: &Selector, pass: &mut Pass) -> Tri {
+    match found {
+        Found::Undecided(why, candidates) => {
+            let mut n = json!({"condition": kind, "target": Session::describe(sel), "reason": why});
+            if !candidates.is_empty() {
+                n["candidates"] = json!(candidates);
+            }
+            pass.note(n);
+            Tri::Unknown(why)
+        }
+        Found::Never(why) => {
+            pass.note(json!({"condition": kind, "target": Session::describe(sel), "reason": why}));
+            Tri::Never(ErrorCode::StaleRef, why)
+        }
+        Found::One(_) | Found::Absent => unreachable!("only unresolved targets"),
+    }
+}
+
+/// Text with formatting removed, to explain (never to decide) a mismatch:
+/// letters and digits only, lower case.
+fn normalized(s: &str) -> String {
+    s.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
+}
+
+/// Error detail for a condition that was not met (S4a #2): how it last
+/// evaluated (`false`, `unknown`, `unstable`, or `unsampled` when no check
+/// completed), why, what the last check saw, how long it waited, and whether
+/// waiting longer could ever help.
+fn unmet_detail(last: &str, why: Option<&str>, observed: Vec<Value>, started: Instant, permanent: bool) -> Value {
+    let mut d = json!({"last": last, "waitedMs": crate::exec::ms(started.elapsed())});
+    if let Some(w) = why {
+        d["reason"] = json!(w);
+    }
+    if !observed.is_empty() {
+        d["observed"] = json!(observed);
+    }
+    if permanent {
+        d["permanent"] = json!(true);
+    }
+    d
 }
 
 /// Failures that leave a condition undecided rather than false.

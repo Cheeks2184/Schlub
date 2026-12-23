@@ -93,6 +93,13 @@ pub struct AxNode {
     /// control: page content rather than a label, so it is not part of a
     /// neighbour's identity context (see [`PageIndex::context`]).
     pub bulky: bool,
+    /// The control's current value as the accessibility tree reports it (a
+    /// text field's text, a list box's selected choice, a slider's number),
+    /// whitespace-normalized and capped at [`MAX_VALUE`] bytes. Empty when
+    /// there is none. Never part of identity: a field keeps its ref while its
+    /// value changes. Views show it only for fields that are not protected
+    /// (`view::record`).
+    pub value: String,
 }
 
 impl AxNode {
@@ -411,6 +418,9 @@ impl PageIndex {
     }
 }
 
+/// Longest value kept per node (bytes). Views cut shorter.
+pub const MAX_VALUE: usize = 512;
+
 fn node_from(n: &Value, parent: Option<usize>, depth: usize) -> AxNode {
     let role = n["role"]["value"].as_str().unwrap_or_default().to_string();
     let name = cap(&normalize_ws(n["name"]["value"].as_str().unwrap_or_default()), MAX_NAME);
@@ -430,6 +440,11 @@ fn node_from(n: &Value, parent: Option<usize>, depth: usize) -> AxNode {
         label_named: named_by_label(n),
         text: String::new(),
         bulky: false,
+        value: match &n["value"]["value"] {
+            Value::String(v) => cap(&normalize_ws(v), MAX_VALUE),
+            Value::Number(v) => v.to_string(),
+            _ => String::new(),
+        },
     }
 }
 

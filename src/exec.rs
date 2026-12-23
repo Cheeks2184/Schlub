@@ -261,7 +261,7 @@ async fn decide(session: &Session, cond: &Predicate, deadline: Instant, cancel: 
     match r {
         Ok(Tri::True) => Ok(true),
         Ok(Tri::False) => Ok(false),
-        Ok(Tri::Unknown(why)) => Err(BrowserError::new(
+        Ok(Tri::Unknown(why) | Tri::Never(_, why)) => Err(BrowserError::new(
             ErrorCode::NotActionable,
             format!("The step's `when` condition could not be decided, so the batch stopped here: {why}"),
         )

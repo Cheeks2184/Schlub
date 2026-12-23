@@ -18,7 +18,7 @@
 //! identity context hold, so a rename or a recycled row shows up as a removal and
 //! an addition, never as a silent change of meaning.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use serde_json::{Map, Value, json};
 
@@ -33,6 +33,25 @@ use super::refs::RefTable;
 /// Read by [`Session::scrollers`](super::session::Session::scrollers).
 pub type Scrollers = HashMap<i64, Vec<&'static str>>;
 
+/// What a view needs from the page besides the accessibility tree, read in one
+/// pass ([`Session::page_marks`](super::session::Session::page_marks)).
+#[derive(Debug, Clone, Default)]
+pub struct PageMarks {
+    pub scrollers: Scrollers,
+    /// Protected fields (passwords, codes, card numbers; `sensitive_js!`) by DOM
+    /// backend node. Their values are never shown: records say `protected`.
+    pub protected: HashSet<i64>,
+    /// Protected fields could not all be identified (too many, or one could
+    /// not be mapped to its node): no value is shown at all (fail closed).
+    pub withhold_values: bool,
+}
+
+impl From<Scrollers> for PageMarks {
+    fn from(scrollers: Scrollers) -> PageMarks {
+        PageMarks { scrollers, ..PageMarks::default() }
+    }
+}
+
 /// Records kept per revision. A larger view is stored up to this many records
 /// and marked incomplete; deltas from or to it are refused.
 pub const MAX_SNAPSHOT_RECORDS: usize = 2000;
@@ -40,6 +59,17 @@ pub const MAX_SNAPSHOT_RECORDS: usize = 2000;
 pub const MAX_REVISIONS: usize = 16;
 /// Longest name included per record (bytes; cut on a character boundary).
 pub const MAX_RECORD_NAME: usize = 200;
+/// Longest field value shown per record (bytes, cut with an ellipsis). Values
+/// cost tokens on every observation, so they are shorter than names; an agent
+/// that needs more reads the field with `extract` or a `textEquals` check.
+pub const MAX_RECORD_VALUE: usize = 100;
+/// Choices listed on a closed drop-down list's record.
+pub const MAX_LISTED_OPTIONS: usize = 20;
+/// Longest choice name listed (bytes, cut with an ellipsis).
+const MAX_OPTION_NAME: usize = 60;
+/// Roles whose current value a view shows (S4a #5): what a person sees in the
+/// field, which the accessible name (its label) does not include.
+const VALUE_ROLES: &[&str] = &["textbox", "searchbox", "combobox", "spinbutton", "slider"];
 
 /// Controls that can be acted on.
 pub const INTERACTIVE: &[&str] = &[
@@ -139,19 +169,25 @@ pub struct Snapshot {
 }
 
 /// Decide whether node `i` is a record of `spec`, and with which role label.
-fn wanted(idx: &PageIndex, i: usize, spec: &ViewSpec, scrollers: &Scrollers) -> Option<&'static str> {
+fn wanted(idx: &PageIndex, i: usize, spec: &ViewSpec, marks: &PageMarks) -> Option<&'static str> {
     let n = &idx.nodes[i];
     let backend = n.backend?;
     // A container that hides content behind scrolling is always a record, in
     // every record view and even when the accessibility tree ignores it: it is
     // the only sign that more rows exist and the handle to scroll them.
-    if scrollers.contains_key(&backend) && !n.is_text() {
+    if marks.scrollers.contains_key(&backend) && !n.is_text() {
         return Some(INTERACTIVE.iter().chain(CONTEXT).chain(STRUCTURE).find(|r| **r == n.role).copied().unwrap_or("scrollable"));
     }
     if n.ignored {
         return None;
     }
     let role = n.role.as_str();
+    // The options of a closed drop-down list cannot be clicked (S3 baseline T4:
+    // two runs spent ten seconds each on one). Their names are listed on the
+    // list's own record instead, and `select` chooses them (S4a #8).
+    if role == "option" && closed_list(idx, i).is_some() {
+        return None;
+    }
     if let Some(r) = INTERACTIVE.iter().chain(CONTEXT).find(|r| **r == role) {
         return Some(r);
     }
@@ -224,7 +260,7 @@ pub fn build(
     spec: &ViewSpec,
     scope: Option<usize>,
     loader: &str,
-    scrollers: &Scrollers,
+    marks: &PageMarks,
     refs: &mut RefTable,
 ) -> (Vec<Value>, bool) {
     let range = match scope {
@@ -238,7 +274,7 @@ pub fn build(
     let mut nodes: Vec<usize> = Vec::new();
     let mut complete = !idx.incomplete;
     for i in range {
-        let Some(role) = wanted(idx, i, spec, scrollers) else { continue };
+        let Some(role) = wanted(idx, i, spec, marks) else { continue };
         while open.last().is_some_and(|&end| i >= end) {
             open.pop();
         }
@@ -254,7 +290,8 @@ pub fn build(
         let backend = n.backend.expect("wanted() requires a backend");
         let r = refs.alias(loader, backend, &n.role, &n.name, idx.context(i));
         let mut rec = record(idx, i, role, &r, (spec.kind == ViewKind::Structure).then_some(depth));
-        if let Some(dirs) = scrollers.get(&backend) {
+        annotate_field(idx, i, role, backend, marks, &mut rec);
+        if let Some(dirs) = marks.scrollers.get(&backend) {
             rec.as_object_mut().expect("records are objects").insert("scroll".into(), json!(dirs));
         }
         out.push(rec);
@@ -331,6 +368,72 @@ fn record(idx: &PageIndex, i: usize, role: &str, r: &str, depth: Option<u32>) ->
         rec.insert("states".into(), Value::Object(states));
     }
     Value::Object(rec)
+}
+
+/// The closed drop-down list an option belongs to: its nearest `combobox`
+/// ancestor (a native `<select>`, or an ARIA combobox that owns its options)
+/// when that list is not expanded. A list box ancestor in between means the
+/// options are shown (`<select multiple>`, an open popup).
+pub fn closed_list(idx: &PageIndex, i: usize) -> Option<usize> {
+    let mut cur = idx.nodes[i].parent;
+    for _ in 0..4 {
+        let p = cur?;
+        match idx.nodes[p].role.as_str() {
+            "combobox" => return (!idx.nodes[p].flag("expanded")).then_some(p),
+            "listbox" | "dialog" | "grid" | "tree" | "menu" | "RootWebArea" => return None,
+            _ => cur = idx.nodes[p].parent,
+        }
+    }
+    None
+}
+
+/// Field state the accessible name leaves out (S4a #5): the current `value`
+/// of a text field or list, or `protected: true` instead for a protected field
+/// (whose value is never read into a view); and for a closed drop-down list,
+/// the `options` a `select` can choose from (their own records are withheld,
+/// see `wanted`). Values are page content, capped at [`MAX_RECORD_VALUE`].
+fn annotate_field(idx: &PageIndex, i: usize, role: &str, backend: i64, marks: &PageMarks, rec: &mut Value) {
+    let n = &idx.nodes[i];
+    let m = rec.as_object_mut().expect("records are objects");
+    if VALUE_ROLES.contains(&role) {
+        // Chrome reports no value for a native drop-down list: its value is
+        // the selected option's name.
+        let value = match n.value.as_str() {
+            "" if role == "combobox" => (i + 1..n.end)
+                .find(|&k| idx.nodes[k].role == "option" && idx.nodes[k].flag("selected"))
+                .map_or("", |k| idx.nodes[k].name.as_str()),
+            v => v,
+        };
+        if marks.protected.contains(&backend) {
+            m.insert("protected".into(), json!(true));
+        } else if !value.is_empty() && !marks.withhold_values {
+            let v = cap(value, MAX_RECORD_VALUE);
+            let v = if v.len() < value.len() { format!("{v}…") } else { v };
+            m.insert("value".into(), json!(v));
+        }
+    }
+    if role == "combobox" && !n.flag("expanded") {
+        let mut names = Vec::new();
+        let mut more = 0usize;
+        for k in i + 1..n.end {
+            let o = &idx.nodes[k];
+            if o.role != "option" || o.ignored || closed_list(idx, k) != Some(i) {
+                continue;
+            }
+            if names.len() < MAX_LISTED_OPTIONS {
+                let name = cap(&o.name, MAX_OPTION_NAME);
+                names.push(if name.len() < o.name.len() { format!("{name}…") } else { name });
+            } else {
+                more += 1;
+            }
+        }
+        if !names.is_empty() {
+            m.insert("options".into(), json!(names));
+            if more > 0 {
+                m.insert("moreOptions".into(), json!(more));
+            }
+        }
+    }
 }
 
 pub fn ref_of(rec: &Value) -> &str {
@@ -641,22 +744,22 @@ mod tests {
     fn records_carry_refs_states_and_depth() {
         let idx = PageIndex::from_ax(&rows()).unwrap();
         let mut refs = RefTable::default();
-        let (sem, complete) = build(&idx, &spec(), None, "L", &Scrollers::new(), &mut refs);
+        let (sem, complete) = build(&idx, &spec(), None, "L", &PageMarks::default(), &mut refs);
         assert!(complete);
         assert_eq!(sem.len(), 2);
         assert_ne!(sem[0]["ref"], sem[1]["ref"]);
         let st = ViewSpec { kind: ViewKind::Structure, ..spec() };
-        let (tree, _) = build(&idx, &st, None, "L", &Scrollers::new(), &mut refs);
+        let (tree, _) = build(&idx, &st, None, "L", &PageMarks::default(), &mut refs);
         let shape: Vec<(String, u64)> =
             tree.iter().map(|r| (r["role"].as_str().unwrap().to_string(), r["depth"].as_u64().unwrap())).collect();
         assert_eq!(shape, [("list", 0), ("listitem", 1), ("button", 2), ("listitem", 1), ("button", 2)].map(|(a, b)| (a.to_string(), b)));
         // Same node, same semantics: the same ref in both views.
         assert_eq!(tree[2]["ref"], sem[0]["ref"]);
         let shallow = ViewSpec { depth: Some(1), ..st };
-        assert_eq!(build(&idx, &shallow, None, "L", &Scrollers::new(), &mut refs).0.len(), 3);
+        assert_eq!(build(&idx, &shallow, None, "L", &PageMarks::default(), &mut refs).0.len(), 3);
         // Scope: the second row only.
         let row2 = idx.by_backend(6).unwrap();
-        let (scoped, _) = build(&idx, &spec(), Some(row2), "L", &Scrollers::new(), &mut refs);
+        let (scoped, _) = build(&idx, &spec(), Some(row2), "L", &PageMarks::default(), &mut refs);
         assert_eq!(scoped.len(), 1);
         assert_eq!(scoped[0]["ref"], sem[1]["ref"]);
     }
@@ -667,17 +770,17 @@ mod tests {
         let mut refs = RefTable::default();
         let scrollers: Scrollers = [(2, vec!["down"])].into_iter().collect();
         // Semantic views leave lists out, except one that hides content.
-        let (sem, _) = build(&idx, &spec(), None, "L", &scrollers, &mut refs);
+        let (sem, _) = build(&idx, &spec(), None, "L", &PageMarks::from(scrollers), &mut refs);
         assert_eq!(sem.len(), 3);
         assert_eq!((sem[0]["role"].as_str(), &sem[0]["scroll"]), (Some("list"), &json!(["down"])));
         // Scrolling changes only that field, so a delta reports one change.
         let up: Scrollers = [(2, vec!["up"])].into_iter().collect();
-        let (after, _) = build(&idx, &spec(), None, "L", &up, &mut refs);
+        let (after, _) = build(&idx, &spec(), None, "L", &PageMarks::from(up), &mut refs);
         let d = diff(&sem, &after);
         assert_eq!((d.changed.len(), d.added.len(), d.removed.len()), (1, 0, 0));
         assert_eq!(apply(&sem, &d).unwrap(), after);
         // Nothing hidden: no record, as before.
-        assert_eq!(build(&idx, &spec(), None, "L", &Scrollers::new(), &mut refs).0.len(), 2);
+        assert_eq!(build(&idx, &spec(), None, "L", &PageMarks::default(), &mut refs).0.len(), 2);
     }
 
     #[test]
@@ -691,11 +794,11 @@ mod tests {
         ];
         let idx = PageIndex::from_ax(&raw).unwrap();
         let mut refs = RefTable::default();
-        let (sem, _) = build(&idx, &spec(), None, "L", &Scrollers::new(), &mut refs);
+        let (sem, _) = build(&idx, &spec(), None, "L", &PageMarks::default(), &mut refs);
         assert_eq!(sem[0]["text"], "Saved", "{sem:?}");
         // With static text included, the words are not repeated as a text record.
         let with_text = ViewSpec { include_text: true, ..spec() };
-        let (all, _) = build(&idx, &with_text, None, "L", &Scrollers::new(), &mut refs);
+        let (all, _) = build(&idx, &with_text, None, "L", &PageMarks::default(), &mut refs);
         assert_eq!(all.len(), 2, "{all:?}");
     }
 
