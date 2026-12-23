@@ -196,6 +196,10 @@ struct Registry {
     windows: Vec<i64>,
     minimized: Vec<i64>,
     fg: Option<Foreground>,
+    /// The tab an uncertain foreground was being switched to, so that its
+    /// close or crash, reported after the switch already failed, still
+    /// brings the opener back (`on_gone`).
+    uncertain_to: Option<String>,
     switches: u64,
     seq: u64,
     /// `tab new` calls in flight, and targets they created: a tab attached
@@ -753,9 +757,13 @@ impl Tabs {
     /// front (a restore may follow). Anything else leaves the foreground
     /// uncertain, and input is refused until a later switch succeeds.
     fn switch_failed(&self, to: &str, e: &BrowserError) {
-        let closed = self.with(|r| r.by_handle(to).is_none_or(|t| matches!(t.status, Status::Closed(_) | Status::Crashed)));
+        // The tab's own close event can arrive after the command that failed
+        // because of it: a failure that says the tab closed counts as closed.
+        let closed = e.code == ErrorCode::TabClosed
+            || self.with(|r| r.by_handle(to).is_none_or(|t| matches!(t.status, Status::Closed(_) | Status::Crashed)));
         self.update(|r| {
             r.fg = Some(if closed { Foreground::None } else { Foreground::Uncertain(e.message.clone()) });
+            r.uncertain_to = (!closed).then(|| to.to_string());
         });
         if closed {
             self.spawn_restore(to.to_string());
@@ -1216,7 +1224,12 @@ impl Tabs {
         let change = self.update(|r| {
             // Only a stable foreground is restored here; a switch whose target
             // goes away fails and restores on its own (`switch_to`).
-            let was_fg = r.fg_handle().is_some_and(|h| r.by_handle(h).is_some_and(|t| t.target_id == target));
+            let is = |h: &str| r.by_handle(h).is_some_and(|t| t.target_id == target);
+            // Also when a switch to this tab already failed as uncertain
+            // because it was going away (a popup that closes itself while it
+            // is brought to the front): no other tab is in front either.
+            let was_fg = r.fg_handle().is_some_and(is)
+                || (matches!(r.fg, Some(Foreground::Uncertain(_))) && r.uncertain_to.as_deref().is_some_and(is));
             let t = r.by_target_mut(target)?;
             if matches!(t.status, Status::Closed(_)) || (t.status == Status::Crashed && status == Status::Crashed) {
                 return None;
