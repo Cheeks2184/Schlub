@@ -1,6 +1,6 @@
 # S3 evidence
 
-**Status: gate passes** with the code at commit `fe3bdee` on 2026-12-22. S3 was provisionally approved on 2026-12-22, subject to optimizing the post-action settle; that change is `fe3bdee`, and every gate below was rerun on it. [`gate.json`](gate.json) is the machine-readable gate report. It holds every workflow repetition summary, all 100 mutation trials, every delta check and every stale-base check. Reproduce with `scripts/s3-gate.sh` ([guide](../../docs/guide.md#the-s3-gate)). Logs stay local in `raw/`, which git ignores.
+**Status: gate passes** with the code at commit `3dc2bb7` on 2026-12-22. S3 was provisionally approved on 2026-12-22, subject to optimizing the post-action settle; that change is `fe3bdee`. Automated review of PR #5 then found two defects (a native `select` applying stale option positions, and a removed ref turning from absent to unknown), fixed in `3dc2bb7` with regression tests. Every gate below was rerun on `3dc2bb7`. [`gate.json`](gate.json) is the machine-readable gate report. It holds every workflow repetition summary, all 100 mutation trials, every delta check and every stale-base check. Reproduce with `scripts/s3-gate.sh` ([guide](../../docs/guide.md#the-s3-gate)). Logs stay local in `raw/`, which git ignores.
 
 **Implementation readiness and benchmarks are separate.** The gate criteria below, the S1 and S2 regressions and the workspace tests decide readiness. The comparative [benchmarks](#benchmarks) inform [D12](../../docs/decisions.md) and are partly pending.
 
@@ -30,21 +30,21 @@
 | --- | --- |
 | Each mandatory dynamic workflow passes ten seeded repetitions | 16 workflows × 10 seeds, 160/160. Graded by the fixture's server-side ledger and truth endpoints, never by Schlub's own success flag. |
 | A 100-seed mutation run produces zero wrong-node actions | 100 seeds, **0 wrong-node actions**. Half the trials target by semantic locator, half by a ref observed earlier with a 0–160 ms delay while the list recycles, inserts and removes rows. Outcomes: 90 `ok` (each exactly one write, on the intended row) and 10 `stale_ref` (all by ref, each with zero writes). |
-| Compatible complete deltas reconstruct the filtered view exactly | 160/160 deltas reproduce the stored target revision exactly. On static pages, 130/130 also match a fresh full read. 44 were `unchanged`. Delta bytes are 67% of the full views they replace (113,194 vs 169,104). |
+| Compatible complete deltas reconstruct the filtered view exactly | 160/160 deltas reproduce the stored target revision exactly. On static pages, 130/130 also match a fresh full read. 44 were `unchanged`. Delta bytes are 66% of the full views they replace (110,969 vs 169,104). |
 | All stale bases and missing scopes fail explicitly | 14/14: never-issued revision, cursor and extraction; renamed row ref; changed scope; replaced node; missing scope (observe and delta); wait on a gone ref is not `true`; delta, cursor, extraction and ref from a replaced document; and no ledger write from any of them |
 | A conditional three-step task uses one caller request and makes at most one intended write | 10 seeds through one `batch` call: banner on odd seeds, out of stock when the seed is a multiple of 5. Each seed took the expected branch at all three steps and made exactly its expected add (none when out of stock). The workflow suite repeats the task as `conditional_cart`, 10/10. |
 | Observation bytes and real or estimated tokens are reported | Per workflow in `gate.json` (`requestBytes`, `responseBytes`, `observationBytes`, `estTokens` = ceil(bytes/4)), and below. Real model tokens are in the [agent pilot](bench/agent/032b8d2/summary.md). |
-| S3 browser suite | `tests/s3_loop.rs`: 22/22 |
-| Workspace tests | `cargo test --workspace --locked`: 178 passed, 0 failed |
+| S3 browser suite | `tests/s3_loop.rs`: 24/24 |
+| Workspace tests | `cargo test --workspace --locked`: 182 passed, 0 failed |
 
-Also checked on `fe3bdee`: `cargo fmt --all --check` and `cargo clippy --workspace --all-targets --locked -- -D warnings` are clean.
+Also checked on `3dc2bb7`: `cargo fmt --all --check` and `cargo clippy --workspace --all-targets --locked -- -D warnings` are clean.
 
 ## Regression gates on the S3 build
 
 | Gate | Result |
 | --- | --- |
 | S1 ([`s1-regression/`](s1-regression/gate.json)) | **Pass.** 30/30 fresh runs, 14/14 negative cases, 0 arrivals at the denied origin, 0 surviving processes, profiles or ports. |
-| S2 ([`s2-regression/`](s2-regression/gate.json)) | **Pass**, all 9 criteria: each of the four adapters 10/10, network isolated, 1,452 packets with 0 non-fixture, golden replay, workspace tests, and the Python and Node MCP SDKs 3/3 each (their expected tool list now has S3's ten tools). |
+| S2 ([`s2-regression/`](s2-regression/gate.json)) | **Pass**, all 9 criteria: each of the four adapters 10/10, network isolated, 1,693 packets with 0 non-fixture, golden replay, workspace tests, and the Python and Node MCP SDKs 3/3 each (their expected tool list now has S3's ten tools). |
 
 **Settling and latency.** At review, the S1 task was slower on the S3 build (p95 +16%) because every action that sent input waited for 100 ms of page quiet before answering. `fe3bdee` makes that settle owed rather than always paid ([settling](../../docs/actionability.md#settling), [D11 item 9](../../docs/decisions/D11-observation-loop.md)): the answer waits only when its content depends on a settled page, and otherwise the next operation settles first, measured from the input. The S1 task, p50 / p95 in ms:
 
@@ -57,6 +57,8 @@ Also checked on `fe3bdee`: `cargo fmt --all --check` and `cargo clippy --workspa
 | Peak tree memory (PSS p50) | 409 MiB | 383 MiB | 382 MiB |
 
 `fill` no longer waits. The S1 script sends its click the moment the fill answers, so the click pays the fill's owed settle first and the whole run is unchanged: back-to-back operations still never read a page that is still reacting, which is the guarantee kept on purpose. The saving appears when time passes between calls (an agent choosing its next call takes seconds, by which time the owed settle is free) or when the verified action is the last one. The remaining gap against the S1 build comes from that settle and from the checks S3 adds to each action (the dispatch guard, scroll containers, identity signatures); it was not broken down further. The S3 workflows below gained where actions used to settle twice (`check`, `select` and scroll-to settle as part of their own check): `form_controls` p50 1,683 → 1,084 ms, `conditional_cart` 600 → 405 ms, `recycled_list` 1,133 → 934 ms, `late_overlay` 400 → 300 ms, `keyboard` 921 → 818 ms; none got slower beyond noise. The new regression test `unsettled_answers_owe_the_settle_to_the_next_operation` fails 3 of 3 runs with the owed settle disabled.
+
+Rerun on `3dc2bb7` after the review fixes, the S1 task measured `fill` 17 / 26, click with verification 616 / 619, navigate 48 / 67, whole run 914 / 1,029 and 382 MiB, and every workflow's p50 stayed within 20 ms of the `fe3bdee` figures below, so the fixes cost nothing measurable. The tables keep the `fe3bdee` figures.
 
 ## Per-workflow cost (means of 10 seeds)
 

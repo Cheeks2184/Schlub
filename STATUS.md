@@ -8,7 +8,7 @@ S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was appr
 | --- | --- | --- |
 | S1 Local browser | **Passed and approved** at `1a67186`, merged in PR #2 | [Gate report](evidence/s1/README.md), [D1](docs/decisions/D1-backend.md) |
 | S2 Contracts and clients | **Passed and approved** at `983f377`, merged in PR #4 | [Gate report](evidence/s2/README.md), [D10](docs/decisions/D10-contract-and-adapters.md), [compatibility](docs/compatibility.md) |
-| S3 Reliable actions and observation | **Passed and approved** at `fe3bdee`, merged in PR #5. Comparative benchmarks pending | [Gate report](evidence/s3/README.md), [D11](docs/decisions/D11-observation-loop.md), [comparison](docs/comparison.md#s3-task-benchmarks) |
+| S3 Reliable actions and observation | **Passed and approved** at `3dc2bb7` (settling change `fe3bdee`, review fixes `3dc2bb7`), merged in PR #5. Comparative benchmarks pending | [Gate report](evidence/s3/README.md), [D11](docs/decisions/D11-observation-loop.md), [comparison](docs/comparison.md#s3-task-benchmarks) |
 | S4 Browser surfaces and files | Pending; not started | — |
 | S5 Service and identities | Pending | — |
 | S6 Visual capture | Pending | — |
@@ -23,7 +23,7 @@ No release exists or is authorized. **Release prerequisite:** independent securi
 
 ## S3 record
 
-**Tested revision.** Code at commit `fe3bdee` on branch `t3/schlub-s3-loop` (later commits add only evidence and documentation). The review fixes were first gated at `018a0a1`; the settling change in `fe3bdee` was gated again in full. Same host and browser as S1 and S2: Ubuntu 24.04.5, kernel 7.0.0-44, x86-64, packaged Google Chrome 159.0.8154.112. Rust 1.95.0.
+**Tested revision.** Code at commit `3dc2bb7` on branch `t3/schlub-s3-loop` (later commits add only evidence and documentation). The review fixes were first gated at `018a0a1`; the settling change in `fe3bdee` and the PR review fixes in `3dc2bb7` were each gated again in full. Same host and browser as S1 and S2: Ubuntu 24.04.5, kernel 7.0.0-44, x86-64, packaged Google Chrome 159.0.8154.112. Rust 1.95.0.
 
 **Work completed.**
 
@@ -48,7 +48,7 @@ bench/jobs.sh                                     # benchmarks (separate; see be
 
 **Results (implementation readiness).**
 
-- **S3 gate: pass** on all eight criteria, offline. 16 workflows × 10 seeds; 100-seed mutation run with 0 wrong-node actions (90 `ok`, each one correct write; 10 `stale_ref`, no write); 160/160 deltas exact (130/130 also against a fresh read); 14/14 stale bases and scopes explicit; conditional cart task in one request on 10/10 seeds; observation bytes and estimated tokens per workflow; `tests/s3_loop.rs` 22/22; workspace 178/178 ([report](evidence/s3/README.md)).
+- **S3 gate: pass** on all eight criteria, offline. 16 workflows × 10 seeds; 100-seed mutation run with 0 wrong-node actions (90 `ok`, each one correct write; 10 `stale_ref`, no write); 160/160 deltas exact (130/130 also against a fresh read); 14/14 stale bases and scopes explicit; conditional cart task in one request on 10/10 seeds; observation bytes and estimated tokens per workflow; `tests/s3_loop.rs` 24/24; workspace 182/182 ([report](evidence/s3/README.md)).
 - **S1 gate on the S3 build: pass.** 30/30 runs, 14/14 negative cases, 0 denied-origin arrivals, nothing left behind. Wall p50 / p95 940 / 1,030 ms (S1 build 841 / 904). `fill` fell from 121 to 18 ms with the settle owed instead of paid; the scripted click that follows at once pays it instead (click with verification 617 ms, before 513), so the whole run is unchanged by design. Peak tree memory 382 MiB (409 at S1) ([settling and latency](evidence/s3/README.md#regression-gates-on-the-s3-build)).
 - **S2 gate on the S3 build: pass**, all 9 criteria, including both independent MCP SDKs 3/3.
 - **Formatting and lints** clean (`cargo fmt --check`, `clippy -D warnings`).
@@ -66,7 +66,7 @@ bench/jobs.sh                                     # benchmarks (separate; see be
 - **No touch gestures beyond tap.** `pointer` covers multi-step mouse gestures; multi-touch is not implemented.
 - **Dialogs are detected, not handled.** An open dialog fails actions with `dialog_pending`; handling is S4 work.
 
-**Changes at review.** The maintainer approved S3 on condition that the 100 ms post-action settle be optimized without trading away correctness. `fe3bdee` samples the expectation from the moment of input and makes the settle owed: an answer waits only when its content depends on a settled page (unverified outcome, requested delta, pending navigation); otherwise the next operation on the page settles first, measured from the input ([settling](docs/actionability.md#settling), D11 item 9). A new fixture page and test prove that a batch `when` and a later observation still see the page's full reaction (the test fails 3/3 with the owed settle disabled). Review also found D11 claiming that the model-driven pilot had been rerun; it had not, and the record was corrected.
+**Changes at review.** The maintainer approved S3 on condition that the 100 ms post-action settle be optimized without trading away correctness. `fe3bdee` samples the expectation from the moment of input and makes the settle owed: an answer waits only when its content depends on a settled page (unverified outcome, requested delta, pending navigation); otherwise the next operation on the page settles first, measured from the input ([settling](docs/actionability.md#settling), D11 item 9). A new fixture page and test prove that a batch `when` and a later observation still see the page's full reaction (the test fails 3/3 with the owed settle disabled). Review also found D11 claiming that the model-driven pilot had been rerun; it had not, and the record was corrected. Automated review of PR #5 found two more defects, both fixed with regression tests that fail without the fix: a native `select` applied the option positions it had planned, so a list re-ordered or trimmed in between (for example by a focus handler) got the wrong option and still reported `verified` (now every value is matched again by value or label when applied, and a value that no longer matches selects nothing and fails with `stale_ref`; `native_select_resolves_values_when_applied`); and a ref whose element had been removed read as absent once and then as unknown, so `wait hidden` with `stableMs` could never complete (the ref table now keeps the reason; `removed_refs_stay_absent_across_checks`). The select test also showed that, before the first click in a fresh browser, a page's focus handler ran only at that click, not when Schlub focused the list. That is consistent with Chrome deferring focus events while its window has not been focused; Schlub does not turn on focus emulation. The test clicks once first so the race happens every run. Whether to enable focus emulation is an open follow-up, not changed at S3.
 
 **Defects found and fixed during S3.**
 
@@ -89,7 +89,7 @@ bench/jobs.sh                                     # benchmarks (separate; see be
 
 **Open decisions.** D11's S3 part is decided and approved, with item 9 (owed settling) added at review. D12 has controller evidence but no powered task-success comparison. D10 records the larger tool list (10 tools, 14,779 bytes).
 
-**Next smallest unblocked task.** Run the pending benchmark jobs on the merged S3 build (`bench/jobs.sh`, overnight). S4 waits for the maintainer: when authorized, start with the target-lifecycle fixture (tabs and popups opened by a click, with the same strict ref and guard rules extended to frames).
+**Next smallest unblocked task.** Run the pending benchmark jobs on the merged S3 build (`bench/jobs.sh`, overnight). Then decide whether pages should always see a focused window (focus emulation, found at PR review above) and measure it against the gates before changing it. S4 waits for the maintainer: when authorized, start with the target-lifecycle fixture (tabs and popups opened by a click, with the same strict ref and guard rules extended to frames).
 
 ## S2 record
 
