@@ -1,10 +1,12 @@
 # Development state
 
-**S1–S3 approved and merged. S4 has not started.** The [scope review](docs/decisions/D14-product-scope.md) and [revised roadmap](docs/roadmap.md) await maintainer review. No implementation or release is authorized. Current operation is limited to controlled sites, disposable sessions and the top document. See the [agent guide](docs/agent-guide.md).
+**S1–S3 approved and merged. S4 has not started.** The maintainer approved the [S4–S8 priorities and S10/S11 retirements](docs/decisions/D15-product-scope.md). The [revised S9 proposal](docs/roadmap.md#s9--authenticated-browsing) awaits review. No implementation or release is authorized. Current operation is limited to controlled sites, disposable sessions and the top document. See the [agent guide](docs/agent-guide.md).
 
 **Planning pass, 2026-12-22.** Reviewed main at `a151d8b`, the existing gates, [open sandbox review](https://github.com/Cheeks2184/Schlub/issues/3) and [separate benchmark evidence](docs/comparison.md#merged-build-follow-up) at `57bdbdd`. The follow-up tested the merged build but is outside this branch's base. It supersedes the pending-run notes in the historical S3 record below. All three tools passed 40/40 scripted tasks. The small agent pilot does not establish superiority. Two Schlub T6 trials recorded duplicate cancellations. One T3 trial stopped without saving. No raw results were changed.
 
-**Next decision.** Review D14 and the [human intervention contract](docs/intervention.md). If separately authorized, begin S4a with a deterministic silent-write and lost-reply fixture using T6 seeds 1 and 2, then test delayed confirmation and same-ID replay. Compare the client report with the server ledger. Do not infer the cause from a pilot summary. The S3 first-focus question moves to S4b.
+**Planning pass, 2026-12-23.** Review [D16](docs/decisions/D16-authenticated-browsing.md) and the [intervention contract](docs/intervention.md#delegation-after-sign-in). Decide whether to target restricted authenticated research conditionally for v1, with a documented deferral if evidence is insufficient. The separate [S3 follow-up](docs/comparison.md#merged-build-follow-up) adds transcript analysis and a later [D14 focus decision](docs/decisions.md). Neither its implementation nor its evidence files were imported. The scope decision moved to D15.
+
+**Next implementation work, only when authorized.** Start [S4a](docs/roadmap.md#s4a--recovery-and-scale) with T8 preparation-only scrolling versus a real change, alongside T6 seeds 1 and 2, silent writes, delayed confirmation and lost replies. Distinguish dispatch, observation and application effect. Then test T3 recovery, count unnecessary model turns and retain the large-page tests. Reconcile foreground focus against the integrated base in S4b.
 
 S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was approved and merged in PR #2. S3 was provisionally approved on 2026-12-22 on three conditions: optimize the 100 ms settle, rerun the affected gates and record the measurements, and keep the benchmark tooling and earlier results with the full comparison deferred. All three are met below.
 
@@ -13,15 +15,15 @@ S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was appr
 | S1 Local browser | **Passed and approved** at `1a67186`, merged in PR #2 | [Gate report](evidence/s1/README.md), [D1](docs/decisions/D1-backend.md) |
 | S2 Contracts and clients | **Passed and approved** at `983f377`, merged in PR #4 | [Gate report](evidence/s2/README.md), [D10](docs/decisions/D10-contract-and-adapters.md), [compatibility](docs/compatibility.md) |
 | S3 Reliable actions and observation | **Passed and approved** at `3dc2bb7` (settling change `fe3bdee`), merged in PR #5 | [Gate report](evidence/s3/README.md), [D11](docs/decisions/D11-observation-loop.md), [comparison](docs/comparison.md#merged-build-follow-up) |
-| S4 Complete browser surfaces | Proposed, not started. Recovery and scale, targets, transfers | — |
-| S5 Local operation and integration | Proposed | — |
-| S6 Fast visual evidence | Proposed | — |
-| S7 Layout and change evidence | Proposed | — |
-| S8 Human intervention contract | Proposed | — |
-| S9 Protected use decision | Proposed, positive support conditional | — |
-| S10 Remote deployment | Retired in proposal, host responsibility | [D14](docs/decisions/D14-product-scope.md) |
-| S11 Paired phone | Retired in proposal, notification external | [D14](docs/decisions/D14-product-scope.md) |
-| S12 Stable public release | Pending S4–S8 and S9 disposition. Release also blocked by issue #3 | — |
+| S4 Complete browser surfaces | Priority approved, not started. Recovery and scale, targets, transfers | — |
+| S5 Local operation and integration | Priority approved | — |
+| S6 Fast visual evidence | Priority approved | — |
+| S7 Layout and change evidence | Priority approved | — |
+| S8 Human intervention contract | Priority approved | — |
+| S9 Authenticated browsing | Proposed. Private sign-in and separately authorized research conditional | [D16](docs/decisions/D16-authenticated-browsing.md) |
+| S10 Remote deployment | Retired, host responsibility | [D15](docs/decisions/D15-product-scope.md) |
+| S11 Paired phone | Retired, notification external | [D15](docs/decisions/D15-product-scope.md) |
+| S12 Stable public release | Pending S4–S8 and S9a and S9b dispositions. Release also blocked by issue #3 | — |
 
 No release exists or is authorized. **Release prerequisite:** independent security review of the S2 sandbox-evidence check (`src/engine/sandbox.rs`, see [security](docs/security.md#s2-implementation)), tracked in issue #3.
 

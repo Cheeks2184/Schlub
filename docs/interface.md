@@ -1,6 +1,6 @@
 # Agent interface proposal · v1 draft
 
-One typed operation registry drives CLI parsing, library methods, wire schemas, MCP projection, help, policy checks and examples. This is a design contract for future implementation. For working operations use the [S3 subset](#s3-implemented-subset) and its predecessors. The draft below proposes extensions. Existing unavailable metadata such as `record` scheduled for S7 predates [D14](decisions/D14-product-scope.md) and is due for correction in S4a. Stages implement subsets and advertise only working capabilities.
+One typed operation registry drives CLI parsing, library methods, wire schemas, MCP projection, help, policy checks and examples. This is a design contract for future implementation. For working operations use the [S3 subset](#s3-implemented-subset) and its predecessors. The draft below proposes extensions. Existing unavailable metadata such as `record` scheduled for S7 predates [D15](decisions/D15-product-scope.md) and is due for correction in S4a. Stages implement subsets and advertise only working capabilities.
 
 ## Calls and results
 
@@ -59,6 +59,8 @@ Notation below uses `?` for optional fields, `|` for alternatives and brackets f
 | `artifact` | `kind:read\|release, handle, offset?, length?` | Authorized bounded chunk, type and EOF, or deletion receipt |
 | `human` | `kind:request\|status\|cancel`, request with `purpose:export\|login\|challenge\|takeover` and optional target, otherwise `ticket` | Non-authorizing handle and coarse state. Only supported purposes are advertised |
 | `request` | `kind:status\|cancel\|recent`, request ID for status or cancel | Safe receipt or pending state. Cancellation cannot undo effects |
+
+For [S9 delegation](intervention.md#delegation-after-sign-in), a persistent client must negotiate support for a new authorization generation. Status separates the private step from current access. Only active access admits fresh scoped calls. Discard old handles and queued steps. The host or operator can terminate access independently. A caller can cancel its own work. No agent method signs in, grants, renews or imports a session.
 
 Separate operator launch policy, file grants and [private decisions](intervention.md) from the agent channel. No raw CDP, JS evaluation, cookie access, shell, arbitrary paths, network bodies, recording or secret return types. File transfer handles in S4 support approved collection. General chunked artifact reads arrive with S6. PDF reading depends on demonstrated engine coverage.
 

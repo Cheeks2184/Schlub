@@ -6,14 +6,14 @@ A Linux-native web browser for AI agents. Written in Rust, powered by Chromium, 
 
 A good browser turn should let an agent ask “Which size options are available?”, select one, and learn what changed. The browser can handle scrolling, synchronization, target validation and checking the selection. The agent decides which size to choose. A user retains control of identity, secrets and consequential decisions.
 
-Run Schlub locally beside the agent. When a harness places an agent on a VM, it can launch the same command there. Schlub provides no remote endpoint. Use one JSON job for a known sequence or keep stdio open for an interactive session. The harness chooses tasks and manages machines and communication. Schlub handles browser operations, limits and evidence. The [v1 roadmap](docs/roadmap.md) proposes broader surfaces, bounded visual evidence and a trusted intervention path. It requires no shared service, phone app or credential store.
+Run Schlub locally beside the agent. When a harness places an agent on a VM, it can launch the same command there. Schlub provides no remote endpoint. Use one JSON job for a known sequence or keep stdio open for an interactive session. The harness chooses tasks and manages machines and communication. Schlub handles browser operations, limits and evidence. The [v1 roadmap](docs/roadmap.md) proposes broader surfaces, bounded visual evidence and a trusted intervention path. It requires no shared service, phone app or credential store. [Authenticated research](docs/decisions/D16-authenticated-browsing.md) is a conditional S9 proposal. Current builds are for controlled sites with synthetic data only.
 
 ## Design record
 
 | To understand | Read |
 | --- | --- |
 | Product goals and responsibilities | [Vision](docs/vision.md) |
-| Proposed v1 scope and review of S1–S3 | [Architecture review](docs/decisions/D14-product-scope.md) |
+| Proposed v1 scope and review of S1–S3 | [Architecture review](docs/decisions/D15-product-scope.md) |
 | Using the current observation and action loop | [Agent guide](docs/agent-guide.md) |
 | Alternatives, prior art and sources | [Research](docs/research.md) |
 | Process model, state, scheduling and recovery | [Architecture](docs/architecture.md) |

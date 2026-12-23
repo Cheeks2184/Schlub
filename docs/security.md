@@ -9,7 +9,8 @@ This proposal has yet to undergo security review. The first stages are for synth
 | Disposable developer | Dedicated profile, sandbox, limited operations and bounded outputs. No intentional secret intake. | A caller with shell access as the controller's OS user can read its files or change its environment. Use synthetic data and isolated networks. |
 | Constrained local browsing (S5 proposal) | Operator-approved sites and dependencies, verified independent network boundary, one disposable tree per client. | No agent sandbox or protection against a hostile operator. A permitted site may change state through apparently harmless input. |
 | Intervention (S8 proposal) | Browser fence, independent decision path and one-use scope. | A notification or accessible tool channel cannot establish authority. Without a trusted integration the browser stops. |
-| Human-only browser (S9 conditional) | Clean isolated interaction, outcome only, no agent access to the authenticated session. | The recipient, OS, browser and trusted surface may see the input. No guarantee against compromise of those components, timing inference or later site disclosure. |
+| Human-only browser (S9 conditional) | Clean isolated interaction, outcome only, no delegation. | The recipient, OS, browser and trusted surface may see the input. No guarantee against compromise of those components, timing inference or later site disclosure. |
+| Delegated research (S9 conditional) | A further operator decision permits one time-limited task in the human-established disposable browser, under a restricted site role. | The site controls actual privileges. Permitted content reaches the named host and potentially its model. No universal read-only or secrecy guarantee. |
 
 ## Adversaries and boundaries
 
@@ -45,7 +46,15 @@ The [intervention contract](intervention.md) defines the two channels, state tra
 
 ### Credential and challenge handling
 
-Use direct human entry in isolation only. Password managers and [WebAuthn](https://www.w3.org/TR/webauthn-3/) stay with the platform. Leave MFA, recovery, CAPTCHA and account consent to the human. Never accept passcodes as tool arguments, read messages for codes, broker vault access, export session state or infer that an approval device is an authenticator. A signed-in browser carries authority even without a password. No standing grants or agent resumption in that browser.
+Use direct human entry in isolation only. Password managers and [WebAuthn](https://www.w3.org/TR/webauthn-3/) stay with the platform. Leave MFA, recovery, CAPTCHA and account consent to the human. Never accept passcodes as tool arguments, read messages for codes, broker vault access, export session state or infer that an approval device is an authenticator. A signed-in browser carries authority even without a password. No standing grants. Only the [separate S9 decision](intervention.md#delegation-after-sign-in) may authorize limited interaction in a human-established browser. Never give the agent the login page, unrestricted account or direct session access.
+
+### Limits of authenticated browsing
+
+Treat site access as authority even when every credential is invisible. The [D16 review](decisions/D16-authenticated-browsing.md) explains why a fresh tab, an origin allowlist, network method restrictions and browser sandboxing cannot establish read-only business semantics. Require a restricted site role and evidence that subject, tenant and permitted data remain bounded. Sign-in can involve an identity service with much broader access. Exclude it from agent work. Unsupported transitions or unexpected identity prompts must stop before related output is released. Never rely on recognizing every possible login screen.
+
+A host must isolate the private display, input, accessibility services, clipboard, recording, browser files, process controls and operator channel from the agent and its other tools. Constrain outbound data, including queries the agent can send to permitted sites. Check the human agrees to the named recipient and downstream processing, including model use and retention. A local browser cannot keep data local once a host forwards observations. If isolation, recipient restrictions or output filtering cannot be established, refuse delegation.
+
+Treat the private controller and browser as trusted components handling sensitive material. Prevent collection where possible and suppress logs, crash reports, replay, diagnostic capture and caches during private entry. A user must have a direct stop path independent of agent cooperation. On loss of control revoke immediately, destroy the browser and report uncertain cleanup privately. Local teardown cannot erase site records, revoke a remote session or recall released content. Provide site sign-out and revocation guidance separately.
 
 ### Payments and consequential actions
 

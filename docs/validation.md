@@ -39,7 +39,21 @@ For concurrency use reproducible barriers and seeded schedule permutations. Test
 
 Use the [roadmap](roadmap.md) for mandatory counts and dependencies. Freeze inputs, maximum bytes, deadlines and expected refusals before the run. Test both a positive and a broken control for every grader. Use a separate server ledger for writes, a target graph from the fixtures for routing, known digests for transfers, a host-side traffic observer for network limits and known geometry and pixels for visual claims. Never expose those oracles to the agent.
 
-For [intervention](intervention.md), use an independent operator process, a second integration and a caller with no operator access. Include wrong peer, stale binding, unknown revision, two responders, approval racing cancellation, disconnected user, revocation during output and restart after consumption. Inspect previously queued output, old ID replays, event gaps, files and image handles as well as fresh reads. Require a separate human review for every supported operator surface. S9 may conclude disabled only with documented negative evidence, no discovery and maintainer agreement.
+For [intervention](intervention.md), use an independent operator process, a second integration and a caller with no operator access. Include wrong peer, stale binding, unknown revision, two responders, approval racing cancellation, disconnected user, revocation during output and restart after consumption. Inspect previously queued output, old ID replays, event gaps, files and image handles as well as fresh reads. Require a separate human review for every supported operator surface. Apply the separate S9a and S9b dispositions in the [roadmap](roadmap.md#s9--authenticated-browsing).
+
+## Authenticated workflows
+
+Start with synthetic accounts and separate application, login and denied origins. Keep the authoritative role, request log and expected corpus outside the agent. Use the protected handoff canaries above throughout, including after access changes. Repeat by supported host, browser, operator surface and adapter.
+
+| Case | Independent pass condition |
+| --- | --- |
+| Private sign-in and refusal | Only the intended site receives input. No agent access to the human surface, browser state or private output. Login without delegation, a shared shell, missing display isolation, stale input handoff acknowledgment and an unsupported authenticator never activate access. |
+| Research task | A fresh approved tab searches a fixed corpus across pages. Match ordered citation IDs and permitted fields exactly within record, byte, time and operation limits. Check the server log for expected query logging and zero unapproved changes. Verify that direct navigation, arbitrary locators, raw output and action variants cannot widen the approved controls. |
+| Overbroad access | Withhold access on missing role evidence, wrong tenant, role drift during a request, lost policy source, changed recipient or retention, unexpected redirect, tab-only login or unapproved output. Include privileged links, free-form instructions, reflected markers and background activity. Exercise independent site denial even when the UI suggests an action is allowed. |
+| Challenge and stop | Race expiry, user stop, host loss and account change against admission, dispatch and buffered delivery. Check no later dispatch or release after fencing. Account separately for in-flight effects. Old refs, decisions and cached results remain unusable after a fresh grant. Resume only confirmed work without duplicate effects. |
+| End and restart | Verify teardown, private root cleanup and no restored authority. Neither a new client nor a restarted controller can continue. Record any server state that outlives local cleanup. |
+
+For any deployment claim require a separately authorized controlled environment, application-side evidence of effective and continuing restrictions, review of permitted data and human testing of consent, decline and timely stop. Record versions, resource cost and sign-in burden. Requalify on changes to the site, role, browser, isolation or output rules. No real accounts in the routine suite.
 
 ## Compatibility and CI
 

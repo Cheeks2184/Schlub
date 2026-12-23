@@ -57,9 +57,10 @@ Pin dataset revisions, site images, grader code, locale and resets. Check data, 
 
 ## Experiments that guide v1
 
-- **S4** keep the eight-task baseline intact. Add T3 and T6 variants from the [follow-up](comparison.md#merged-build-follow-up). Separate controller redispatch, same-ID replay, fresh caller requests, server effects and caller claims with redacted per-attempt counts. Pair current batches with compact fill and verification alternatives. Reject shortcuts that mask ambiguity or alter the meaning of verified.
+- **S4** keep the eight-task baseline intact. Add paired T3, T6, T7 and T8 variants from the [follow-up](comparison.md#merged-build-follow-up), including silent effects, visible feedback and preparation-only changes. Separate controller redispatch, same-ID replay, fresh caller requests, server effects and caller claims with redacted per-attempt counts. Pair current batches with compact fill and verification alternatives. Reject shortcuts that mask ambiguity or alter the meaning of verified.
 - **S4–S5** vary AX size, mutation rate and visible scope independently. Measure upstream bytes, cache high-water marks, time to first useful answer, repair calls and missing coverage. Compare full, scoped and delta reads at identical final state. Measure default and opt-in discovery, text plus structured duplication, deferred tools, skill instructions, repeated history and setup to first verified task. Include a shell-only workflow needing a later decision. Keep a held-open client as the continuity control.
 - **S6–S7** compare text, geometry, crop and full frame at matched readability. Charge failed mappings, extra reads and image preprocessing. An optimization earns default use only with unchanged correctness, no new safety failure and repeatable improvement outside runner variance.
+- **S9** count successful research tasks, lost progress on challenge, human decisions, setup time, time under private control and browser-tree overhead. Compare against human-only completion and report unsupported deployments separately. No credential or protected page content in measurements.
 - **S12** publish failures by adapter, maintenance work per browser update and dependency growth. If an existing tool matches the guarantees for less effort, narrow the feature or reuse it. Pilot comparisons guide experiments. The efficiency target below governs comparative claims. Capability support requires its own gate.
 
 ## Proposed gates and calibration
@@ -74,6 +75,12 @@ Pin dataset revisions, site images, grader code, locale and resets. Check data, 
 | Soak | Two hours at S5 and 24 hours before stable release. No orphan trees or unexplained monotonic growth. Review >10% growth in equal-load post-warmup memory windows. |
 
 Freeze revised thresholds with rationale before collecting new evidence. Track a report per run with manifest, one row per attempt, safe aggregate traces, grading reasons, analysis version and a reproduction command. Publish negative results and the raw sample counts. Never publish task secrets or raw browsing histories.
+
+## S4a recovery measurements
+
+For each attempt record expectation timeouts and elapsed wait, invalid verification, passes reported as failures, false completion, repeated writes, safe stops and extra calls to reconcile a result. Separate tool calls from model requests. Count discovery, instructions, failed work, cache reads and follow-up observations. Compare both per-task distributions and total cost per independently graded success. Never reward unsupported confidence.
+
+Keep deterministic recovery regressions mandatory. For a separately authorized model rerun, pair baseline and candidate on identical tasks, host, model, instructions except the tested change, budgets and seeds. Isolate each change before combining. Report turns, tokens, latency, success and safety together. Preserve held-out tasks and a second model for generalization. A cheaper script or a small pilot cannot establish an agent saving. No paid run is a commit prerequisite.
 
 ## S3 implementation
 

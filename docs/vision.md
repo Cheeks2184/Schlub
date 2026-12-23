@@ -2,7 +2,7 @@
 
 Schlub is a Linux-first browser for existing agents. Install a native controller beside a supported Chromium, give it a bounded task or keep its standard streams open, and get evidence the caller can use to decide the next step. The same contract should work in a terminal, a coding agent, a test harness and a VM with no desktop. No Schlub account, hosted service, model, telemetry or background setup.
 
-This is the proposed v1 scope. [Current capabilities](interface.md#s3-implemented-subset) cover controlled sites in a disposable, single-page session. [D14](decisions/D14-product-scope.md) accounts for the changes since the original plan.
+This is the proposed v1 scope. [Current capabilities](interface.md#s3-implemented-subset) cover controlled sites in a disposable, single-page session. [D15](decisions/D15-product-scope.md) accounts for the changes since the original plan.
 
 ## What success looks like
 
@@ -11,6 +11,12 @@ This is the proposed v1 scope. [Current capabilities](interface.md#s3-implemente
 - A coding agent checks a failing width. It gets a clipped box, computed styles and one legible crop. Its harness chooses other widths and writes the report.
 - A challenge interrupts a task. Schlub stops access and says what kind of help is needed. A trusted operator can decline. A host without an independent approval path can still use ordinary browsing and report the stop.
 - An operator launches the same executable on a laptop or beside an agent on a server. A missing browser, incompatible build, blocked destination or unavailable protection comes with a specific remedy.
+
+## Authenticated work
+
+A researcher should be able to sign in privately, authorize a limited search and receive citations without sharing login material with a model. This is a [conditional v1 objective](decisions/D16-authenticated-browsing.md). The site must independently limit the account. The user chooses the scope, recipient and duration and can stop the task. A new challenge ends access. Resuming requires fresh authorization and a safe checkpoint.
+
+Keep the browser alive for that task only. No saved login is required. Broader work such as editing draft listings or preparing an administrative change remains a post-v1 goal where a site can constrain the work. The human controls publication and other consequential execution. If trustworthy isolation is unavailable, stop and explain the limitation.
 
 ## Who owns what
 

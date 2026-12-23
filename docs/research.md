@@ -55,3 +55,7 @@ Start from behavior and public protocols. Prefer maintained libraries behind pri
 5. Treat arbitrary JavaScript, stealth, broad remote attach, automatic cross-origin credential filling, free-running macros and always-on tracing as negative defaults. Their convenience does not establish a safe permission model.
 
 See the [benchmark protocol](benchmarks.md) for comparison rules and the [decision log](decisions.md) for exit conditions.
+
+## Authenticated interaction
+
+[D16](decisions/D16-authenticated-browsing.md#existing-mechanisms-and-tradeoffs) compares live browser contexts, saved state, isolated headed takeover, native authenticators and site-side restrictions. Use browser continuity for one task. Treat role evidence, consent to release data and continuing human control as separate qualification questions. A narrower application API may better serve a harness when a browser session carries broad powers.
