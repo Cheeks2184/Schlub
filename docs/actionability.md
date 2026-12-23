@@ -40,12 +40,12 @@ Passwords are never typed or filled: `human_required`. Text over 16 KiB (fill) o
 
 Between the last check and the input event there is still a window in which the page can move or re-render. Virtual lists use it all the time: the same DOM node now shows a different row. The guard closes that window inside the page:
 
-- it is armed in Schlub's isolated world, invisible to page scripts, as capture listeners on `window`;
-- for each trusted event of the guarded kinds, it lets the event through only if it is aimed at the target (or inside it, or a label for it), and the target's own and surrounding text still match what the state check read;
-- a mismatch at arming time means nothing was sent, so the action starts its checks again;
-- a mismatch at event time stops the event before page handlers see it. The action fails with `stale_ref`, phase `dispatch`, effect `unknown` (input was sent), and is never repeated.
+- its listeners are installed in Schlub's isolated world, invisible to page scripts, as capture listeners on `window` when each document is created, before any page script runs. Listeners run in registration order, so they see every event before any page listener does. (A document that existed before the session started, the first blank page, gets them when a guard is armed instead.)
+- for each trusted event of the guarded kinds, the guard lets the event through only if it is aimed at the target (or inside it, or a label for it) and the target's own text and its row or section still match what the state check read. For pointer input this includes Schlub's own move onto the target point, so a hover cannot land on the wrong element either. Moves the browser makes on its own (hover updates after the layout changes under a resting pointer) are left alone.
+- a mismatch at arming time means nothing was sent, so the action starts its checks again.
+- a mismatch at event time stops the event. If every event Schlub sent was stopped before any page listener, nothing reached the page: the action starts its checks again, as if it had not been sent, and reports how many attempts it took in `evidence.attempts`. Otherwise (some input already reached the page, or the listeners were not installed first) the action fails with `stale_ref`, phase `dispatch`, effect `unknown`, and is never repeated.
 
-A host element of a closed shadow root is accepted as the target's stand-in, since events from inside a closed root reach `window` retargeted to it. Keyboard input is checked by focus identity only. Listeners the page itself registered on `window` in the capture phase before Schlub's can still run first; the action then still fails rather than report success.
+The section is the nearest heading before the target or a labelled container around it, so a clock or status message next to a button does not trip the guard. A host element of a closed shadow root is accepted as the target's stand-in, since events from inside a closed root reach `window` retargeted to it. Keyboard input is checked by focus identity only.
 
 ## Verification
 

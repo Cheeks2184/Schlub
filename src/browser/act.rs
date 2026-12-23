@@ -54,41 +54,60 @@ const MODAL_PATIENCE: Duration = Duration::from_millis(1000);
 const DRAG_START_WAIT: Duration = Duration::from_millis(250);
 
 /// DOM-side identity signature of an element, the counterpart of the page
-/// index's context digest (`PageIndex::context`): the element's own text plus
-/// the text around it — its ancestors' other children, up to two levels that
-/// add text, stopping at a collection (list, table, ...) or a boundary (body,
-/// main, dialog, form, shadow root). Read at the actionability check, compared
-/// when arming the guard and again inside the guard for every input event, so
-/// a node recycled for other data between check and input is refused. It only
-/// has to agree with itself, not with the index. Text is whitespace-normalized
-/// and capped like the index's.
+/// index's context digest (`PageIndex::context`), following the same rules:
+/// the element's own text, plus either the text of the item it is in (a list
+/// item, table row or option, or any child of a list or table) or the label
+/// of its section (the nearest heading before it, or an `aria-label`/
+/// `aria-labelledby` container around it), up to a page boundary (body, main,
+/// dialog, form, shadow root). Read at the actionability check, compared when
+/// arming the guard and again inside the guard for every input event, so a
+/// node recycled for other data between check and input is refused, while a
+/// ticking clock beside the target is not part of it. It only has to agree
+/// with itself, not with the index. Text is whitespace-normalized and capped
+/// like the index's.
 macro_rules! sig_js {
     () => {
         r#"((t) => {
-    const norm = (s) => (s || '').replace(/\s+/g, ' ').trim();
+    const norm = (s) => (s || '').replace(/\s+/g, ' ').trim().slice(0, 512);
+    const role = (n) => (n.getAttribute && n.getAttribute('role')) || '';
     const COLL = /^(UL|OL|TABLE|TBODY|THEAD|TFOOT|SELECT|DATALIST|MENU)$/;
     const COLL_ROLE = /^(list|listbox|grid|treegrid|table|rowgroup|tree|menu|menubar|tablist|feed|radiogroup)$/;
+    const ITEM = /^(LI|TR|OPTION)$/;
+    const ITEM_ROLE = /^(listitem|row|treeitem|option)$/;
     const BOUND = /^(HTML|BODY|MAIN|FORM|DIALOG|NAV|ASIDE)$/;
     const BOUND_ROLE = /^(dialog|alertdialog|main|form|navigation|region|complementary|banner|contentinfo|application|document)$/;
-    const role = (n) => (n.getAttribute && n.getAttribute('role')) || '';
-    const coll = (n) => n.nodeType === 1 && (COLL.test(n.tagName) || COLL_ROLE.test(role(n)));
-    const bound = (n) => n.nodeType !== 1 || BOUND.test(n.tagName) || BOUND_ROLE.test(role(n));
+    const HEADINGS = 'h1,h2,h3,h4,h5,h6,[role=heading]';
+    const CONTROLS = 'a[href],button,input,select,textarea,[role=button],[role=link],[role=checkbox],[role=radio],'
+      + '[role=tab],[role=menuitem],[role=option],[role=switch],[role=slider],[role=textbox],[role=combobox]';
+    const COLLS = 'ul,ol,table,select,[role=list],[role=listbox],[role=grid],[role=table],[role=tree],[role=menu],[role=feed]';
+    const el = (n) => !!n && n.nodeType === 1;
+    const coll = (n) => el(n) && (COLL.test(n.tagName) || COLL_ROLE.test(role(n)));
+    const item = (n) => el(n) && (ITEM.test(n.tagName) || ITEM_ROLE.test(role(n)) || coll(n.parentNode));
+    const bound = (n) => !el(n) || BOUND.test(n.tagName) || BOUND_ROLE.test(role(n));
     const up = (n) => n.parentNode || n.host || null;
-    const others = (p, c) => {
-      let s = '';
-      for (const k of p.childNodes) if (k !== c) { const x = norm(k.textContent); if (x) s += x + ' '; }
-      return s;
+    const bulky = (k) => k.matches(COLLS) || k.querySelector(COLLS) !== null
+      || (k.matches(CONTROLS) ? 1 : 0) + k.querySelectorAll(CONTROLS).length > 1;
+    const label = (n) => {
+      if (n.getAttribute('aria-label')) return n.getAttribute('aria-label');
+      const ids = (n.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean);
+      const root = n.getRootNode();
+      return ids.map((id) => { const e = root.getElementById ? root.getElementById(id) : null; return e ? e.textContent : ''; }).join(' ');
     };
-    let ctx = '', levels = 0;
-    for (let c = t, p = up(t); p; c = p, p = up(p)) {
-      const stop = coll(p) || bound(p);
-      if (stop && ctx) break;
-      const o = others(p, c);
-      ctx += o;
-      if (stop || ctx.length > 512) break;
-      if (o && ++levels >= 2) break;
+    const own = norm(t.textContent);
+    for (let a = t; el(a); a = up(a)) {
+      if (item(a)) return own + '\u0000i' + norm(a.textContent);
+      if (bound(up(a))) break;
     }
-    return norm(t.textContent).slice(0, 512) + '\u0000' + ctx.slice(0, 512);
+    for (let c = t, p = up(t); p; c = p, p = up(p)) {
+      for (let k = c.previousSibling; k; k = k.previousSibling) {
+        if (!el(k)) continue;
+        if (k.matches(HEADINGS)) return own + '\u0000h' + norm(k.textContent);
+        if (!bulky(k)) { const hs = k.querySelectorAll(HEADINGS); if (hs.length) return own + '\u0000h' + norm(hs[hs.length - 1].textContent); }
+      }
+      if (el(p) && p.parentNode && norm(label(p))) return own + '\u0000l' + norm(label(p));
+      if (bound(p)) break;
+    }
+    return own;
   })"#
     };
 }
@@ -130,7 +149,7 @@ const CONTAINS_FN: &str = r#"function(hit) {
 /// input; removed right after. Lives in the isolated world, invisible to page
 /// scripts. Only trusted (real input) events are judged.
 const GUARD_FN: &str = concat!(
-    r#"function(types, expect) {
+    r#"function(types, expect, pt) {
   const target = this;
   const old = globalThis.__schlubGuard;
   if (old && old.off) old.off();
@@ -140,7 +159,11 @@ const GUARD_FN: &str = concat!(
   // Arm only if the target still reads as it did at the actionability check;
   // otherwise report the change so the check runs again (nothing was sent).
   if (expect !== null && sig(target) !== expect) return 'changed';
-  const st = {seen: 0, hits: 0, blocked: 0, changed: 0};
+  const MOVES = ['pointermove', 'mousemove', 'pointerover', 'mouseover'];
+  // `first`: the listeners were installed when the document was created
+  // (GUARD_PRE), before any page script, so a blocked event reached no page
+  // listener at all. Otherwise listeners are added now, after the page's own.
+  const st = {seen: 0, hits: 0, pressHits: 0, blocked: 0, changed: 0, first: globalThis.__schlubPre === true};
   const inside = (n) => {
     for (; n; n = n.parentNode || n.host || null) {
       if (n === target) return true;
@@ -155,31 +178,79 @@ const GUARD_FN: &str = concat!(
   for (let r = target.getRootNode(); r instanceof ShadowRoot; r = r.host.getRootNode()) {
     if (r.mode === 'closed') closedHost = r.host;
   }
-  const h = (e) => {
-    if (!e.isTrusted) return;
+  // Moves are judged only when they are ours: at the point Schlub aims for
+  // (`pt`, viewport CSS pixels) and before the press landed. Chrome also sends
+  // hover-update moves of its own when the layout under a resting pointer
+  // changes (a dialog closing after the click); those are left alone.
+  let pressed = false;
+  const judge = (e) => {
+    if (!e.isTrusted || !types.includes(e.type)) return;
+    if (MOVES.includes(e.type)
+      && (pressed || !pt || Math.abs(e.clientX - pt[0]) > 1.5 || Math.abs(e.clientY - pt[1]) > 1.5)) return;
+    if (!MOVES.includes(e.type)) pressed = true;
     st.seen++;
     const p = e.composedPath();
     // Same node *and* same context: a recycled row keeps its button node but
     // changes the text around it, which must not receive an input meant for
     // the item that was there before.
     if (p.length && (inside(p[0]) || (closedHost !== null && p[0] === closedHost))) {
-      if (expect === null || sig(target) === expect) { st.hits++; return; }
+      if (expect === null || sig(target) === expect) {
+        st.hits++;
+        if (!MOVES.includes(e.type)) st.pressHits++;
+        return;
+      }
       st.changed++;
     }
     st.blocked++;
     e.stopImmediatePropagation();
     e.preventDefault();
   };
-  for (const t of types) window.addEventListener(t, h, {capture: true});
-  st.off = () => { for (const t of types) window.removeEventListener(t, h, {capture: true}); };
+  if (st.first) {
+    st.handle = judge;
+    st.off = () => {};
+  } else {
+    for (const t of types) window.addEventListener(t, judge, {capture: true});
+    st.off = () => { for (const t of types) window.removeEventListener(t, judge, {capture: true}); };
+  }
   globalThis.__schlubGuard = st;
   return true;
 }"#
 );
 
-const GUARD_READ: &str = "(() => { const g = globalThis.__schlubGuard; if (!g) return null; g.off(); globalThis.__schlubGuard = null; return {seen: g.seen, hits: g.hits, blocked: g.blocked, changed: g.changed}; })()";
+/// Installed in Schlub's isolated world when each document is created, before
+/// any page script runs (`Page.addScriptToEvaluateOnNewDocument`): one capture
+/// listener on `window` per guarded event type, idle until `GUARD_FN` arms a
+/// guard. Listeners on the same target run in registration order, so these run
+/// before every page listener, and an event they stop is seen by no page code.
+/// That is what lets a fully blocked dispatch count as "nothing sent".
+pub const GUARD_PRE: &str = r#"(() => {
+  if (globalThis.__schlubPre) return;
+  const types = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick', 'auxclick', 'contextmenu',
+    'touchstart', 'touchend', 'pointermove', 'mousemove', 'pointerover', 'mouseover', 'keydown', 'keypress', 'beforeinput'];
+  const h = (e) => { const g = globalThis.__schlubGuard; if (g && g.handle) g.handle(e); };
+  for (const t of types) window.addEventListener(t, h, {capture: true});
+  globalThis.__schlubPre = true;
+})()"#;
 
-const POINTER_EVENTS: &[&str] = &["pointerdown", "mousedown", "pointerup", "mouseup", "click", "dblclick", "auxclick", "contextmenu"];
+const GUARD_READ: &str = "(() => { const g = globalThis.__schlubGuard; if (!g) return null; g.off(); globalThis.__schlubGuard = null; return {seen: g.seen, hits: g.hits, pressHits: g.pressHits, blocked: g.blocked, changed: g.changed, first: g.first}; })()";
+
+/// Pointer input that should land on the target, including the move that
+/// brings the pointer there (a hover on the wrong element is stopped too).
+const POINTER_EVENTS: &[&str] = &[
+    "pointermove",
+    "mousemove",
+    "pointerover",
+    "mouseover",
+    "pointerdown",
+    "mousedown",
+    "pointerup",
+    "mouseup",
+    "click",
+    "dblclick",
+    "auxclick",
+    "contextmenu",
+];
+/// Drag: only the press must land on the source; the moves go elsewhere.
 const PRESS_EVENTS: &[&str] = &["pointerdown", "mousedown"];
 const TOUCH_EVENTS: &[&str] = &["touchstart", "touchend", "pointerdown", "pointerup", "mousedown", "mouseup", "click"];
 const KEY_EVENTS: &[&str] = &["keydown", "keypress", "beforeinput"];
@@ -368,7 +439,11 @@ impl Session {
         };
         // A target that changed between the actionability check and arming the
         // guard is checked again; this is safe only because nothing was sent.
+        // Attempts that ended before any input reached the page (see
+        // `guarded`); reported as evidence when there was more than one.
+        let mut attempts = 0u32;
         let done = loop {
+            attempts += 1;
             match self.dispatch_action(args, mark, deadline).await {
                 Err(e) if e.retry && !mark.dispatched() && Instant::now() + SAMPLE < deadline => {
                     let mut rx = self.state.subscribe();
@@ -435,6 +510,9 @@ impl Session {
                 evidence["action"] = action_evidence;
             }
             verified = met && (was_false || !done.dispatched) && done.self_check != Some(false);
+        }
+        if attempts > 1 && evidence.is_object() {
+            evidence["attempts"] = json!(attempts);
         }
         if !settled && done.dispatched {
             warnings.push(Warning::new(
@@ -848,7 +926,14 @@ impl Session {
     {
         self.revalidate(&r.t, deadline).await?;
         let expect = r.info.get("sig").cloned().unwrap_or(Value::Null);
-        let armed = self.call_on(r.t.backend, GUARD_FN, vec![json!({"value": types}), json!({"value": expect})], deadline).await?;
+        let armed = self
+            .call_on(
+                r.t.backend,
+                GUARD_FN,
+                vec![json!({"value": types}), json!({"value": expect}), json!({"value": [r.pt.0, r.pt.1]})],
+                deadline,
+            )
+            .await?;
         if armed == Some(json!("changed")) {
             // The element now reads differently (e.g. a recycled row now shows
             // another item). Nothing was sent: check again from the start.
@@ -869,6 +954,21 @@ impl Session {
         if let Some(g) = guard
             && g["blocked"].as_u64().unwrap_or(0) > 0
         {
+            // Proof that nothing reached the page: the guard's listeners ran
+            // before every page listener (installed at document creation) and
+            // stopped every event Schlub sent, including the move that brings
+            // the pointer over the target (a hover the page reacted to is an
+            // effect). Then the input was effectively never sent, and checking
+            // again is as safe as before the first attempt.
+            let n = |k: &str| g[k].as_u64().unwrap_or(0);
+            if g["first"] == true && n("seen") > 0 && n("hits") == 0 && n("blocked") == n("seen") {
+                mark.clear();
+                let mut e = BrowserError::new(ErrorCode::NotActionable, "The target kept moving or changing at the moment of input.")
+                    .phase("actionability")
+                    .detail(json!({"guard": g}));
+                e.retry = true;
+                return Err(e);
+            }
             return Err(BrowserError::new(
                 ErrorCode::StaleRef,
                 "The page changed at the last moment and the input would have reached a different element, so Schlub stopped it. Observe again before retrying.",
@@ -1018,7 +1118,9 @@ impl Session {
 
     /// Arm the guard for keyboard input on an editable target.
     async fn arm_keys(&self, t: &Target, deadline: Instant) -> Res<()> {
-        if self.call_on(t.backend, GUARD_FN, vec![json!({"value": KEY_EVENTS}), json!({"value": null})], deadline).await?
+        if self
+            .call_on(t.backend, GUARD_FN, vec![json!({"value": KEY_EVENTS}), json!({"value": null}), json!({"value": null})], deadline)
+            .await?
             != Some(Value::Bool(true))
         {
             return Err(

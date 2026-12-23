@@ -1,6 +1,6 @@
-# Build, install and run guide (S2)
+# Build, install and run guide (S3)
 
-Schlub drives a fresh, sandboxed, disposable Chromium on behalf of a software agent. Every interface speaks the same versioned contract ([interface](interface.md#s2-implemented-subset)):
+Schlub drives a fresh, sandboxed, disposable Chromium on behalf of a software agent. Every interface speaks the same versioned contract ([interface](interface.md#s3-implemented-subset)). For how an agent should use it, read the [agent guide](agent-guide.md).
 
 | Command | What it is for |
 | --- | --- |
@@ -256,6 +256,7 @@ After an intended contract change, regenerate the golden transcripts with `SCHLU
 ```sh
 scripts/s1-gate.sh       # S1: 30 graded CLI runs and 14 negative cases, offline, with packet capture
 scripts/s2-gate.sh       # S2: 10 graded runs per interface, golden replay, MCP clients, offline
+scripts/s3-gate.sh       # S3: dynamic workflows, 100-seed mutation run, exact deltas, stale bases, offline
 scripts/compat-lab.sh    # several Chrome builds side by side; see docs/compatibility.md
 ```
 
@@ -268,6 +269,12 @@ The gate scripts create a loopback-only network namespace and capture its packet
 ### The S2 gate
 
 `scripts/s2-gate.sh` writes `evidence/s2/gate.json` and `runs.jsonl`. It runs the golden replay, the workspace tests and the two MCP clients inside the offline namespace and records each result as a gate criterion ([S2 evidence](../evidence/s2/README.md)).
+
+### The S3 gate
+
+`scripts/s3-gate.sh` writes `evidence/s3/gate.json` and `raw/`. Inside the offline namespace it runs `s3-gate run` against the [S3 fixture pack](fixtures-s3.md): each of 16 dynamic workflows ten times with different seeds, the exact-delta and stale-base checks, the 100-seed mutation run and the conditional cart task, all graded from the fixture's server-side ledger. It then runs `tests/s3_loop.rs` and the workspace tests and records both. `SEEDS` and `REPS` change the run sizes; a run with fewer than 100 seeds or 10 repetitions cannot pass. No packet capture is taken: the namespace has no route out, and the S2 gate already holds the network evidence ([S3 evidence](../evidence/s3/README.md)).
+
+The browser-tool comparison is separate and needs Node.js and the other tools installed ([bench](../bench/README.md)).
 
 ### The compatibility lab
 

@@ -308,6 +308,17 @@ impl Session {
         // ours, so the page's own world never has the function. Runtime.enable is
         // not needed for `Runtime.bindingCalled` (checked against Chrome 159).
         conn.call("Runtime.addBinding", json!({"name": NOTIFY_BINDING, "executionContextName": WORLD_NAME}), Some(&sid), deadline).await?;
+        // The dispatch guard's listeners, installed in our world in every new
+        // document before page scripts run (see `act::GUARD_PRE`). Documents
+        // that existed before this call (the first blank page) fall back to
+        // listeners added when a guard is armed.
+        conn.call(
+            "Page.addScriptToEvaluateOnNewDocument",
+            json!({"source": super::act::GUARD_PRE, "worldName": WORLD_NAME}),
+            Some(&sid),
+            deadline,
+        )
+        .await?;
         let tree = conn.call("Page.getFrameTree", json!({}), Some(&sid), deadline).await?;
         let frame = &tree["frameTree"]["frame"];
         let main = frame["id"].as_str().ok_or_else(|| BrowserError::internal("no main frame"))?.to_string();

@@ -755,7 +755,10 @@ struct WireField {
     selector: Option<WireSelector>,
     #[serde(default)]
     nth: Option<u64>,
-    read: String,
+    /// Defaults to `text`, the common case, so a field can be just a key and
+    /// where to find it.
+    #[serde(default)]
+    read: Option<String>,
     #[serde(default, rename = "type")]
     ty: Option<String>,
     #[serde(default)]
@@ -1501,7 +1504,7 @@ fn parse_extract(w: WireExtract) -> Result<ExtractArgs, RequestError> {
         if !keys.insert(f.key.clone()) {
             return Err(RequestError::invalid(format!("Field key `{}` is used twice.", f.key)));
         }
-        let read = match f.read.as_str() {
+        let read = match f.read.as_deref().unwrap_or("text") {
             "text" => FieldRead::Text,
             "href" => FieldRead::Href,
             "checked" => FieldRead::Checked,

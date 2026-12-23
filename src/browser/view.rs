@@ -208,6 +208,8 @@ pub fn build(idx: &PageIndex, spec: &ViewSpec, scope: Option<usize>, loader: &st
     let mut out = Vec::new();
     // Ends of the emitted records that enclose the current position, for depth.
     let mut open: Vec<usize> = Vec::new();
+    // Index node of each record, for annotations made once the view is known.
+    let mut nodes: Vec<usize> = Vec::new();
     let mut complete = !idx.incomplete;
     for i in range {
         let Some(role) = wanted(idx, i, spec) else { continue };
@@ -226,11 +228,42 @@ pub fn build(idx: &PageIndex, spec: &ViewSpec, scope: Option<usize>, loader: &st
         let backend = n.backend.expect("wanted() requires a backend");
         let r = refs.alias(loader, backend, &n.role, &n.name, idx.context(i));
         out.push(record(idx, i, role, &r, (spec.kind == ViewKind::Structure).then_some(depth)));
+        nodes.push(i);
         if spec.kind == ViewKind::Structure {
             open.push(n.end);
         }
     }
+    mark_duplicates(idx, &mut out, &nodes);
     (out, complete)
+}
+
+/// Longest `in` hint on a record (bytes, cut with an ellipsis).
+const MAX_PLACE: usize = 60;
+
+/// Controls that look the same in a flat list ("Edit", "Edit", "Edit") are
+/// useless to an agent until it knows which is which, which otherwise costs a
+/// structure read. Records whose role and name occur more than once in the
+/// view get `in`: their row's other text or their section's heading
+/// ([`PageIndex::place`]). Derived from the view alone, so a delta reproduces
+/// it exactly.
+fn mark_duplicates(idx: &PageIndex, out: &mut [Value], nodes: &[usize]) {
+    let mut seen: HashMap<(&str, &str), u32> = HashMap::new();
+    for rec in out.iter() {
+        if let (Some(role), Some(name)) = (rec["role"].as_str(), rec["name"].as_str())
+            && role != "text"
+        {
+            *seen.entry((role, name)).or_default() += 1;
+        }
+    }
+    let dupes: Vec<bool> = out
+        .iter()
+        .map(|rec| matches!((rec["role"].as_str(), rec["name"].as_str()), (Some(r), Some(n)) if seen.get(&(r, n)).is_some_and(|c| *c > 1)))
+        .collect();
+    for ((rec, &i), dup) in out.iter_mut().zip(nodes).zip(dupes) {
+        if dup && let Some(place) = idx.place(i, MAX_PLACE) {
+            rec.as_object_mut().expect("records are objects").insert("in".into(), json!(place));
+        }
+    }
 }
 
 fn record(idx: &PageIndex, i: usize, role: &str, r: &str, depth: Option<u32>) -> Value {

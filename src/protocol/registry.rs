@@ -293,7 +293,7 @@ fn predicate_at(levels: usize, d: Detail) -> Value {
         "origin": {"type": "string", "description": "urlMatches: exact origin, e.g. https://example.test."},
         "pathPrefix": {"type": "string", "pattern": "^/", "description": "urlMatches: the path starts with this."},
         "state": {"type": "string", "enum": ["domContentLoaded", "load"], "description": "documentReady. Default domContentLoaded."},
-        "revision": {"type": "string", "pattern": "^r[0-9]{1,20}$", "description": "changedSince: true when that view of the page has changed."}
+        "revision": {"type": "string", "pattern": "^r[0-9]{1,20}$", "description": "changedSince: true when that view of the page has changed (focus moves alone do not count)."}
     });
     if levels > 0 {
         props["of"] = json!({"type": "array", "minItems": 1, "maxItems": limits::MAX_PREDICATE_LEAVES, "items": predicate_at(levels - 1, d), "description": "all, any: the conditions to combine."});
@@ -423,10 +423,10 @@ fn args_schema_inner(op: &str, d: Detail) -> Option<Value> {
                     "column": {"type": "string", "minLength": 1, "maxLength": limits::MAX_NAME_BYTES, "description": "Table rows: use the cell under the column header with this exact name."},
                     "selector": selector_at(true, d),
                     "nth": {"type": "integer", "minimum": 0, "maximum": limits::MAX_FIELD_NTH, "description": "Take the n-th selector match (0-based) instead of reporting ambiguous."},
-                    "read": {"type": "string", "enum": ["text", "href", "checked", "selected", "accessibleName"]},
+                    "read": {"type": "string", "enum": ["text", "href", "checked", "selected", "accessibleName"], "description": "Default text."},
                     "type": {"type": "string", "enum": ["string", "url", "integer", "boolean"], "description": "Strict conversion; failures are null with a reason. Default from read."},
                     "required": {"type": "boolean", "description": "A row missing it is listed as invalid."}
-                }), &["key", "read"]), "description": "Read relative to each row (the row itself without selector)."},
+                }), &["key"]), "description": "Read relative to each row (the row itself without selector)."},
                 "limit": {"type": "integer", "minimum": 1, "maximum": limits::MAX_EXTRACT_ROWS, "description": "Rows per answer. Default 50."},
                 "cursor": {"type": "string", "pattern": "^x[0-9]{1,20}[+][0-9]{1,9}$", "description": "Next page of a stored extraction. Give it alone, without rows and fields."}
             }),
@@ -501,7 +501,7 @@ pub fn examples(op: &str) -> Vec<Value> {
         "extract" => vec![json!({
             "rows": {"role": "row", "within": {"role": "table", "name": "Orders"}},
             "fields": [
-                {"key": "order", "column": "Order", "read": "text"},
+                {"key": "order", "column": "Order"},
                 {"key": "link", "selector": {"role": "link"}, "read": "href"},
                 {"key": "qty", "column": "Qty", "read": "text", "type": "integer", "required": true}
             ],
@@ -518,7 +518,7 @@ pub fn examples(op: &str) -> Vec<Value> {
             json!({"return": "all", "steps": [
                 {"op": "act", "args": {"kind": "click", "target": {"role": "button", "name": "Accept cookies"}}, "when": {"kind": "visible", "target": {"role": "button", "name": "Accept cookies"}}},
                 {"op": "act", "args": {"kind": "click", "target": {"role": "button", "name": "Add to cart"}, "expect": {"kind": "textEquals", "target": {"role": "status"}, "text": "Added"}}, "when": {"kind": "enabled", "target": {"role": "button", "name": "Add to cart"}}},
-                {"op": "extract", "args": {"rows": {"role": "listitem", "within": {"role": "list", "name": "Cart"}}, "fields": [{"key": "item", "read": "text"}]}}
+                {"op": "extract", "args": {"rows": {"role": "listitem", "within": {"role": "list", "name": "Cart"}}, "fields": [{"key": "item"}]}}
             ]}),
         ],
         "session" => vec![json!({"kind": "info"})],

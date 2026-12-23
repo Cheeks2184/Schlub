@@ -116,4 +116,11 @@ impl DispatchMark {
     pub fn dispatched(&self) -> bool {
         self.0.load(Ordering::SeqCst)
     }
+
+    /// Undo [`DispatchMark::mark`]. Only for input the dispatch guard proved
+    /// never reached the page (see `Session::guarded`): every event was stopped
+    /// by listeners that ran before any page listener.
+    pub fn clear(&self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
 }

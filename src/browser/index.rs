@@ -16,6 +16,7 @@
 
 use std::collections::HashMap;
 
+use super::view::INTERACTIVE;
 use serde_json::Value;
 
 use crate::protocol::request::normalize_ws;
@@ -44,6 +45,9 @@ const CELL_ROLES: &[&str] = &["cell", "gridcell", "columnheader", "rowheader"];
 /// [`PageIndex::context`]).
 const COLLECTION_ROLES: &[&str] =
     &["list", "listbox", "grid", "treegrid", "table", "rowgroup", "tree", "menu", "menubar", "tablist", "feed", "radiogroup"];
+
+/// Roles of the items of a collection, wherever they sit (identity context).
+const ITEM_ROLES: &[&str] = &["listitem", "row", "treeitem", "option"];
 
 /// Roles that end the identity context walk: page-level structure whose other
 /// content is unrelated to a node deep inside it.
@@ -85,6 +89,10 @@ pub struct AxNode {
     /// Normalized visible text of the subtree (non-ignored text nodes, excluding
     /// the inside of value-bearing controls), at most [`MAX_TEXT`] bytes.
     pub text: String,
+    /// The subtree holds a collection (list, table, ...) or more than one
+    /// control: page content rather than a label, so it is not part of a
+    /// neighbour's identity context (see [`PageIndex::context`]).
+    pub bulky: bool,
 }
 
 impl AxNode {
@@ -165,7 +173,22 @@ impl PageIndex {
         // Reverse pre-order visits every child before its parent, and siblings
         // last-first; `parts[p]` collects the children's texts in that order.
         let mut parts: Vec<Vec<String>> = vec![Vec::new(); self.nodes.len()];
+        // Controls in each subtree (counting stops at 2) and whether it holds a
+        // collection, accumulated the same way, for `bulky`.
+        let mut controls = vec![0u8; self.nodes.len()];
+        let mut collection = vec![false; self.nodes.len()];
         for i in (0..self.nodes.len()).rev() {
+            let n = &self.nodes[i];
+            let role = n.role.as_str();
+            if !n.ignored && INTERACTIVE.contains(&role) {
+                controls[i] = (controls[i] + 1).min(2);
+            }
+            collection[i] |= COLLECTION_ROLES.contains(&role);
+            if let Some(p) = n.parent {
+                controls[p] = (controls[p] + controls[i]).min(2);
+                collection[p] |= collection[i];
+            }
+            self.nodes[i].bulky = controls[i] > 1 || collection[i];
             let n = &self.nodes[i];
             let own = if n.is_text() {
                 if n.ignored { String::new() } else { n.name.clone() }
@@ -269,90 +292,101 @@ impl PageIndex {
         false
     }
 
-    /// Identity context of a node, part of every ref's fingerprint (D11).
+    /// Identity context of a node, part of every ref's fingerprint (D11). It
+    /// must change when the node starts to mean something else, and stay put
+    /// when unrelated content near it changes.
     ///
-    /// The context is the text *around* the node, never the node's own content
-    /// (that would retire a container's ref whenever anything inside it changes):
+    /// - **Inside an item** (a `listitem`, table `row`, `treeitem` or `option`,
+    ///   or any child of a list, table, listbox, menu, ...): the item's text.
+    ///   For a "Delete" button in a list row that is the row ("Order 17
+    ///   Delete"); when a virtual list recycles the row for "Order 42", the
+    ///   digest changes and the ref retires instead of deleting order 42. An
+    ///   item itself is identified by its own text, since items rarely have
+    ///   names.
+    /// - **Otherwise**: the section the node is in ([`PageIndex::section`]):
+    ///   the nearest heading before it, or the name of a labelled container
+    ///   around it. Two "Edit" buttons in two cards differ by the cards'
+    ///   headings; a detail pane that switches from "Order 17" to "Order 42"
+    ///   retires the refs inside it; a clock or status message next to a
+    ///   button does not.
     ///
-    /// - Walk up from the node. At each ancestor, take the text of its *other*
-    ///   children (siblings of the path). Stop after two levels that add text,
-    ///   or on reaching a collection (list, table, listbox, ...) or a boundary
-    ///   (document, main, dialog, form, region, ...). A collection or boundary
-    ///   contributes its other children only when nothing nearer did: the items
-    ///   of a list are not the context of a button in one of them.
-    /// - An unnamed item of a collection (a `listitem`, a table `row`) has no
-    ///   name to tell recycled data apart, so its own text is its context.
-    ///
-    /// For a "Delete" button in a list row the context is the row's other text
-    /// ("Order 17"); when a virtual list recycles the row's DOM node for other
-    /// data, the digest changes and the button's ref retires. The list itself is
-    /// identified by its surroundings (heading, toolbar), so adding a row keeps
-    /// its ref. Zero when there is no surrounding text. The dispatch guard's DOM
-    /// signature (`sig_js!` in act.rs) follows the same shape.
+    /// Zero when there is neither. The dispatch guard's DOM signature
+    /// (`sig_js!` in act.rs) follows the same rules.
     pub fn context(&self, i: usize) -> u64 {
-        let n = &self.nodes[i];
-        if !n.is_text()
-            && n.name.is_empty()
-            && let Some(p) = n.parent
-            && COLLECTION_ROLES.contains(&self.nodes[p].role.as_str())
-        {
-            return if n.text.is_empty() { 0 } else { digest(&n.text) };
-        }
-        let mut ctx = String::new();
-        let mut levels = 0;
-        let (mut c, mut p) = (i, n.parent);
-        while let Some(a) = p {
-            let role = self.nodes[a].role.as_str();
-            let stop = COLLECTION_ROLES.contains(&role) || BOUNDARY_ROLES.contains(&role);
-            if stop && !ctx.is_empty() {
-                break;
-            }
-            let before = ctx.len();
-            self.other_children_text(a, c, &mut ctx);
-            if stop || ctx.len() > MAX_TEXT {
-                break;
-            }
-            if ctx.len() > before {
-                levels += 1;
-                if levels >= 2 {
-                    break;
-                }
-            }
-            (c, p) = (a, self.nodes[a].parent);
-        }
-        if ctx.is_empty() { 0 } else { digest(&cap(&ctx, MAX_TEXT)) }
-    }
-
-    /// Append the texts of `parent`'s direct children other than `skip`.
-    fn other_children_text(&self, parent: usize, skip: usize, out: &mut String) {
-        let mut k = parent + 1;
-        while k < self.nodes[parent].end {
-            let t = &self.nodes[k].text;
-            if k != skip && !t.is_empty() {
-                if !out.is_empty() {
-                    out.push(' ');
-                }
-                out.push_str(t);
-                if out.len() > MAX_TEXT {
-                    return;
-                }
-            }
-            k = self.nodes[k].end;
+        let digest_of = |t: &str| if t.is_empty() { 0 } else { digest(t) };
+        match self.item_of(i) {
+            Some(item) => digest_of(&self.nodes[item].text),
+            None => self.section(i).map_or(0, |h| digest_of(&self.nodes[h].name)),
         }
     }
 
-    /// A short, human-readable hint of the same context, for ambiguity reports.
-    pub fn context_hint(&self, i: usize, max: usize) -> Option<String> {
-        let own = &self.nodes[i].text;
-        let mut p = self.nodes[i].parent;
-        while let Some(a) = p {
-            let t = &self.nodes[a].text;
-            if t != own && !t.is_empty() {
-                return Some(cap_ellipsis(t, max));
+    /// The nearest item (see [`PageIndex::context`]) at or above `i`, below
+    /// any page boundary.
+    pub fn item_of(&self, i: usize) -> Option<usize> {
+        let mut a = i;
+        loop {
+            let n = &self.nodes[a];
+            let in_collection = n.parent.is_some_and(|p| COLLECTION_ROLES.contains(&self.nodes[p].role.as_str()));
+            if !n.is_text() && (ITEM_ROLES.contains(&n.role.as_str()) || in_collection) {
+                return Some(a);
             }
-            p = self.nodes[a].parent;
+            match n.parent {
+                Some(p) if !BOUNDARY_ROLES.contains(&self.nodes[p].role.as_str()) => a = p,
+                _ => return None,
+            }
+        }
+    }
+
+    /// The node naming the section `i` is in: walking up, at each level the
+    /// last heading before the path (a sibling heading, or the last heading
+    /// inside a sibling that is not itself page content, see
+    /// [`AxNode::bulky`]), else the ancestor itself when a label names it
+    /// (`aria-label`, `aria-labelledby`). Stops after a page boundary.
+    pub fn section(&self, i: usize) -> Option<usize> {
+        let (mut c, mut p) = (i, self.nodes[i].parent);
+        while let Some(a) = p {
+            let mut found = None;
+            let mut k = a + 1;
+            while k < c {
+                let n = &self.nodes[k];
+                if n.role == "heading" && !n.name.is_empty() {
+                    found = Some(k);
+                } else if !n.bulky
+                    && let Some(h) = (k + 1..n.end).rev().find(|&h| self.nodes[h].role == "heading" && !self.nodes[h].name.is_empty())
+                {
+                    found = Some(h);
+                }
+                k = n.end;
+            }
+            if found.is_some() {
+                return found;
+            }
+            let an = &self.nodes[a];
+            if an.parent.is_some() && an.label_named && !an.name.is_empty() {
+                return Some(a);
+            }
+            if BOUNDARY_ROLES.contains(&an.role.as_str()) {
+                return None;
+            }
+            (c, p) = (a, an.parent);
         }
         None
+    }
+
+    /// Where a node is, in words, for telling identical controls apart: its
+    /// item's text without the node's own, or its section's name. Capped at
+    /// `max` bytes with an ellipsis.
+    pub fn place(&self, i: usize, max: usize) -> Option<String> {
+        let text = match self.item_of(i) {
+            Some(item) if item != i => {
+                let own = &self.nodes[i].text;
+                let t = &self.nodes[item].text;
+                if own.is_empty() { t.clone() } else { normalize_ws(&t.replacen(own.as_str(), " ", 1)) }
+            }
+            Some(item) => self.nodes[item].text.clone(),
+            None => self.section(i).map(|h| self.nodes[h].name.clone()).unwrap_or_default(),
+        };
+        (!text.is_empty()).then(|| cap_ellipsis(&text, max))
     }
 
     /// Nearest non-text ancestor-or-self that has a DOM node: the element to act
@@ -387,6 +421,7 @@ fn node_from(n: &Value, parent: Option<usize>, depth: usize) -> AxNode {
         props,
         label_named: named_by_label(n),
         text: String::new(),
+        bulky: false,
     }
 }
 
@@ -518,7 +553,7 @@ pub mod tests {
         let idx = PageIndex::from_ax(&rows()).unwrap();
         let (a, b) = (idx.by_backend(5).unwrap(), idx.by_backend(8).unwrap());
         assert_ne!(idx.context(a), idx.context(b));
-        assert_eq!(idx.context_hint(a, 80).as_deref(), Some("Order 17 Delete"));
+        assert_eq!(idx.place(a, 80).as_deref(), Some("Order 17"));
         // The first row's node is recycled for other data: same backend, same name.
         let mut raw = rows();
         raw[3]["name"]["value"] = json!("Order 42");
@@ -533,9 +568,11 @@ pub mod tests {
         // root > [heading "Orders", list > rows]; adding a row or renaming one
         // must not change the list's identity, but must change the row's.
         let mut raw = rows();
-        raw[0]["childIds"] = json!(["h", "2"]);
+        raw[0]["childIds"] = json!(["h", "2", "b"]);
         raw.push(with_parent(ax("h", "heading", "Orders", &["ht"], Some(90)), "1"));
         raw.push(with_parent(ax("ht", "StaticText", "Orders", &[], Some(91)), "h"));
+        raw.push(with_parent(ax("b", "button", "Refresh", &["bt"], Some(92)), "1"));
+        raw.push(with_parent(ax("bt", "StaticText", "Refresh", &[], Some(93)), "b"));
         let idx = PageIndex::from_ax(&raw).unwrap();
         let list = idx.by_backend(2).unwrap();
         let row = idx.by_backend(3).unwrap();
@@ -545,6 +582,11 @@ pub mod tests {
         changed[1]["childIds"] = json!(["3"]);
         let idx2 = PageIndex::from_ax(&changed).unwrap();
         assert_eq!(idx2.context(idx2.by_backend(2).unwrap()), idx.context(list));
+        // A control next to the list is identified by the heading and other
+        // labels around it, never by the list's content.
+        let refresh = idx.by_backend(92).unwrap();
+        assert_ne!(idx.context(refresh), 0);
+        assert_eq!(idx2.context(idx2.by_backend(92).unwrap()), idx.context(refresh));
         // The recycled row (no name of its own) is told apart by its content.
         assert_ne!(idx2.context(idx2.by_backend(3).unwrap()), idx.context(row));
         // The button's context is its row's other text, not the other rows.
@@ -554,6 +596,32 @@ pub mod tests {
         renamed_other[3]["name"]["value"] = json!("Order 99");
         let idx3 = PageIndex::from_ax(&renamed_other).unwrap();
         assert_eq!(idx3.context(idx3.by_backend(8).unwrap()), idx.context(del));
+    }
+
+    #[test]
+    fn clocks_do_not_move_identity_but_a_new_section_does() {
+        // root > [heading "Order 17", clock "12:00:01", button "Delete"]
+        let page = |heading: &str, clock: &str| {
+            vec![
+                ax("1", "RootWebArea", "Shop", &["h", "c", "b"], Some(1)),
+                with_parent(ax("h", "heading", heading, &["ht"], Some(2)), "1"),
+                with_parent(ax("ht", "StaticText", heading, &[], Some(3)), "h"),
+                with_parent(ax("c", "paragraph", "", &["ct"], Some(4)), "1"),
+                with_parent(ax("ct", "StaticText", clock, &[], Some(5)), "c"),
+                with_parent(ax("b", "button", "Delete", &["bt"], Some(6)), "1"),
+                with_parent(ax("bt", "StaticText", "Delete", &[], Some(7)), "b"),
+            ]
+        };
+        let ctx = |raw: Vec<Value>| {
+            let idx = PageIndex::from_ax(&raw).unwrap();
+            idx.context(idx.by_backend(6).unwrap())
+        };
+        let base = ctx(page("Order 17", "12:00:01"));
+        assert_ne!(base, 0);
+        assert_eq!(ctx(page("Order 17", "12:00:02")), base, "a ticking clock is not part of identity");
+        assert_ne!(ctx(page("Order 42", "12:00:01")), base, "the same button now acts on another order");
+        let idx = PageIndex::from_ax(&page("Order 17", "x")).unwrap();
+        assert_eq!(idx.place(idx.by_backend(6).unwrap(), 80).as_deref(), Some("Order 17"));
     }
 
     #[test]

@@ -33,6 +33,21 @@ const SAMPLE: Duration = Duration::from_millis(100);
 /// changes continuously cannot make a wait spin on full tree reads.
 const MIN_SPACING: Duration = Duration::from_millis(30);
 
+/// Do two record lists match once the `focused` state is left out?
+fn same_ignoring_focus(a: &[Value], b: &[Value]) -> bool {
+    fn strip(r: &Value) -> Value {
+        let mut r = r.clone();
+        if let Some(states) = r.get_mut("states").and_then(Value::as_object_mut) {
+            states.remove("focused");
+            if states.is_empty() {
+                r.as_object_mut().expect("records are objects").remove("states");
+            }
+        }
+        r
+    }
+    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x == y || strip(x) == strip(y))
+}
+
 /// Three-valued result.
 #[derive(Debug, Clone)]
 pub enum Tri {
@@ -279,7 +294,9 @@ impl Session {
         if !complete {
             return Ok(Tri::Unknown("The view is too large to compare.".into()));
         }
-        Ok(Tri::from_bool(records != base.records))
+        // Focus moves with every click and key press, so it would make almost
+        // any action look effective: `changedSince` compares the view without it.
+        Ok(Tri::from_bool(!same_ignoring_focus(&records, &base.records)))
     }
 
     /// Wait until a condition is true (and, with `stable`, stays true that long).
@@ -346,4 +363,20 @@ impl Session {
 /// Failures that leave a condition undecided rather than false.
 fn is_undecided(e: &BrowserError) -> bool {
     matches!(e.code, ErrorCode::Ambiguous | ErrorCode::StaleRef)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::same_ignoring_focus;
+    use serde_json::json;
+
+    #[test]
+    fn focus_alone_is_not_a_change() {
+        let before = vec![json!({"ref": "e1", "role": "button", "name": "Edit"})];
+        let focused = vec![json!({"ref": "e1", "role": "button", "name": "Edit", "states": {"focused": true}})];
+        let pressed = vec![json!({"ref": "e1", "role": "button", "name": "Edit", "states": {"focused": true, "pressed": true}})];
+        assert!(same_ignoring_focus(&before, &focused));
+        assert!(!same_ignoring_focus(&before, &pressed));
+        assert!(!same_ignoring_focus(&before, &[]));
+    }
 }

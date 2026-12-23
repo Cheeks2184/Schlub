@@ -270,7 +270,7 @@ impl Session {
         let t = self.target_for(idx, loader, hit);
         let mut v = t.to_json();
         if let Some(i) = t.node
-            && let Some(c) = idx.context_hint(i, 80)
+            && let Some(c) = idx.place(i, 80)
         {
             v["context"] = json!(c);
         }

@@ -58,6 +58,14 @@ Parameter: `banner` (`late` default, `now`, `none`).
 - After a seeded 100–400 ms, a "web font" class enlarges the summary text, moving `Confirm order` down by about 60 px, and a `<button>Cancel order</button>` is inserted exactly where `Confirm order` was. After a second seeded delay (500–900 ms), the layout shifts once more by about 30 px.
 - Records `{action: "confirm"}` and `{action: "cancel"}`.
 
+### `evasive`: a target that moves at the moment of input
+
+Parameter: `mode` (`hover` default, or `timer`).
+
+- `<h1>Checkout</h1>`, then `Cancel order` and `Confirm order` stacked at the same spot, with `Confirm order` on top.
+- `hover`: whenever the pointer moves onto `Confirm order`, it jumps between that spot and one 140 px lower, uncovering `Cancel order`. `timer`: it jumps every 120–220 ms (seeded).
+- Records `{action: "confirm"}` and `{action: "cancel"}`. A click on `Cancel order` is a wrong-node action.
+
 ### `controlled`: controlled fields
 
 - `Phone` (`<label>` + input): on every `input` event the script keeps only digits (at most 10) in its state and writes the value back formatted as `(555) 123-4567` (partial input formats partially), caret at the end.
@@ -128,3 +136,17 @@ Parameter: `banner` (`late` default, `now`, `none`).
 ### `nav`: documents and history
 
 - `/s3/nav?n=1` … `n=3`: `<h1>Page N</h1>` and a link `Next` to `n+1` (on page 3, no link).
+
+## As built: details beyond the outline above
+
+These details of version 1 are part of the contract; graders and tests rely on them.
+
+- **Routing.** `/s3/poll` with a `v` parameter is the long-poll endpoint; without it, the page. Invalid parameters answer `400` and unknown pages `404`. The ledger endpoint accepts only the exact JSON shape above (`seed` a non-negative integer, no other members) and answers `204` without a body or `Content-Length`. Ledger posts that fail are ignored by the page (the grader sees their absence).
+- **`nav`** records nothing.
+- **`dupes`.** `Edit` and `Delete` only record; the page does not change.
+- **`shift`.** `Cancel order` is inserted before `Confirm order` in the DOM, so it takes the old position of `Confirm order`.
+- **`poll`.** Each long-poll answer is delayed by `200 + floor(r × 301)` ms, where `r` is the first mulberry32 output for `seed + version × 0x9E3779B9` (wrapping). `Load more` records the total number of rows requested so far (`5`, `10`, …).
+- **`drag`.** The move record is `<card letter>:<column>`, such as `A:Doing`. The `Volume` slider responds to pointer events only, not keys.
+- **`forms`.** The submit record uses option values, not labels: shipping `standard`, `express` or `overnight`; toppings `cheese`, `ham`, `olives`, `peppers`; country `pt`, `es`, `fr`, `de`; size is the chosen label or `null`. The `Size` listbox responds to clicks only.
+- **`cart`.** The `Size` select stays enabled when the product is out of stock (only `Add to cart` is disabled). Accepting the cookie dialog records `{action: "consent", item: "accept"}`, as on `overlay`.
+- **`table`.** Links are relative in the HTML (`/s3/orders/1001?ref=t`) and absolute in `table.json`, which is what an extraction with `read: "href"` must return.

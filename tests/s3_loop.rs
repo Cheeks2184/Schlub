@@ -18,6 +18,7 @@
 //! | controlled fields | `controlled_fields_report_their_real_value` |
 //! | IME / Unicode | `unicode_text_round_trips` |
 //! | long polling | `long_polling_and_busy_pages` |
+//! | targets that move at the moment of input | `evasive_targets_are_never_misclicked_and_refusals_are_honest` |
 //! | event gaps | `events_replay_in_order_and_report_gaps` |
 //! | cancellation between steps | `cancellation_between_steps_stops_later_writes` |
 //! | conditional workflow | `conditional_three_step_task_is_one_request` |
@@ -432,6 +433,51 @@ async fn layout_shift_never_misclicks() {
         h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Confirm order"}})).await;
         assert_eq!(entries(&h.ledger_settled(1, Duration::from_secs(3)).await), vec![pair("confirm", "")], "seed {seed}");
     }
+    h.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn evasive_targets_are_never_misclicked_and_refusals_are_honest() {
+    let h = H::start().await;
+    // Hover mode: Schlub's own move reaches Confirm, and the page reacts by
+    // moving it away, uncovering Cancel under the pointer. The press is stopped
+    // before any page listener sees it, but the hover did reach the page, so
+    // the answer is a dispatch-phase stale_ref with an unknown effect, and it
+    // is not retried.
+    h.fx.reset();
+    h.go("evasive?mode=hover").await;
+    let click = json!({"kind": "click", "target": {"role": "button", "name": "Confirm order"}});
+    let o = h.c.call(Call::new("act", click.clone()).with_timeout(Duration::from_secs(3))).await.expect("transport works");
+    assert!(!o.ok, "{}", show(&o));
+    assert_eq!(code(&o), "stale_ref", "{}", show(&o));
+    assert_eq!(o.effect.as_str(), "unknown", "input reached the page, so the effect is not `none`: {}", show(&o));
+    assert!(entries(&h.ledger_settled(0, Duration::from_millis(200)).await).is_empty(), "Cancel was never clicked");
+
+    // Timer mode: Confirm jumps every 120-220 ms. Every attempt either confirms
+    // or is refused; none ever reaches Cancel, and a refusal says whether input
+    // was sent.
+    // Five clicks per page spread the attempts over the jump cycle; when one
+    // races a jump, the guard stops it before the page sees anything and the
+    // click is checked again (`evidence.attempts`).
+    let mut rechecked = 0;
+    for seed in 1..=10 {
+        h.fx.reset();
+        h.go(&format!("evasive?mode=timer&seed={seed}")).await;
+        let mut confirmed = 0;
+        for _ in 0..5 {
+            let o = h.c.call(Call::new("act", click.clone()).with_timeout(Duration::from_secs(5))).await.expect("transport works");
+            if o.ok {
+                confirmed += 1;
+                rechecked += usize::from(o.evidence.as_ref().is_some_and(|e| e["attempts"].as_u64().unwrap_or(1) > 1));
+            } else {
+                assert!(matches!(code(&o), "stale_ref" | "not_actionable" | "deadline"), "seed {seed}: {}", show(&o));
+            }
+        }
+        let l = entries(&h.ledger_settled(confirmed, Duration::from_secs(2)).await);
+        assert!(!l.iter().any(|(a, _)| a == "cancel"), "seed {seed}: wrong button clicked: {l:?}");
+        assert_eq!(l.len(), confirmed, "seed {seed}: one write per confirmed click, none for refusals: {l:?}");
+    }
+    eprintln!("evasive timer mode: {rechecked} of 50 clicks were checked again after a stopped attempt");
     h.close().await;
 }
 

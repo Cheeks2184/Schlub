@@ -292,6 +292,7 @@ pub fn page_html(name: &str, query: &str) -> Result<String, PageError> {
         "overlay" => overlay_page(query, seed)?,
         "scroll" => scroll_page(seed),
         "shift" => shift_page(seed),
+        "evasive" => evasive_page(query, seed)?,
         "controlled" => controlled_page(seed),
         "unicode" => unicode_page(seed),
         "poll" => poll_page(seed),
@@ -650,6 +651,44 @@ fn shift_page(seed: u32) -> String {
 <p class="summary">Your order ships in 2 days. Total: $42.00</p>
 <div class="actions" id="actions"><button type="button" id="confirm">Confirm order</button></div>"##;
     document("shift", "Checkout", seed, SHIFT_CSS, body, SHIFT_JS)
+}
+
+const EVASIVE_CSS: &str = r##"
+.stage { position: relative; height: 400px; }
+.stage button { position: absolute; left: 20px; width: 200px; height: 48px; }
+#cancel { top: 100px; z-index: 1; }
+#confirm { top: 100px; z-index: 2; }
+"##;
+
+// `mode=hover`: Confirm jumps between two spots whenever the pointer moves
+// onto it, uncovering Cancel underneath its first spot. `mode=timer`: Confirm
+// jumps every 120-220 ms (seeded). Clicks record confirm or cancel.
+const EVASIVE_JS: &str = r##"
+const confirmEl = document.getElementById('confirm');
+const cancelEl = document.getElementById('cancel');
+confirmEl.addEventListener('click', () => ledger('confirm'));
+cancelEl.addEventListener('click', () => ledger('cancel'));
+let low = false;
+const jump = () => { low = !low; confirmEl.style.top = low ? '240px' : '100px'; };
+if (document.body.dataset.mode === 'hover') {
+  confirmEl.addEventListener('pointerover', jump);
+} else {
+  const tick = () => { jump(); setTimeout(tick, 120 + Math.floor(rand() * 101)); };
+  setTimeout(tick, 120 + Math.floor(rand() * 101));
+}
+"##;
+
+fn evasive_page(query: &str, seed: u32) -> Result<String, PageError> {
+    let mode = match query_param(query, "mode") {
+        None | Some("hover") => "hover",
+        Some("timer") => "timer",
+        Some(_) => return Err(PageError::BadRequest),
+    };
+    let body = format!(
+        "<h1>Checkout</h1>\n<div class=\"stage\" data-mode=\"{mode}\" id=\"stage\"><button type=\"button\" id=\"cancel\">Cancel order</button><button type=\"button\" id=\"confirm\">Confirm order</button></div>"
+    );
+    let script = format!("document.body.dataset.mode = '{mode}';\n{EVASIVE_JS}");
+    Ok(document("evasive", "Checkout", seed, EVASIVE_CSS, &body, &script))
 }
 
 const CONTROLLED_JS: &str = r##"
