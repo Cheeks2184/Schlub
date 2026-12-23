@@ -1,4 +1,5 @@
-//! S4b fixture pages: tabs, popups, dialogs, history, slow loads and frames.
+//! S4b fixture pages: tabs, popups, dialogs, history, slow loads, frames and
+//! a service worker.
 //!
 //! Served under `/s4/` on both allowed listeners: the main site
 //! (`http://127.0.0.1:<port>`) and the second site (`http://127.0.0.2:<port>`).
@@ -60,6 +61,8 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx, shut
         "pickers" => Some(pickers_page()),
         "slow" => return slow_page(stream, shutdown).await,
         "tone.wav" => return respond(stream, "200 OK", "audio/wav", "", &tone_wav()).await,
+        "worker" => Some(worker_page()),
+        "sw.js" => return respond(stream, "200 OK", "text/javascript", "", worker_script(&ctx.allowed_origin).as_bytes()).await,
         _ => None,
     };
     match html {
@@ -115,7 +118,8 @@ fn shell(title: &str, body: &str, script: &str) -> String {
 /// a popup window, a new tab (with and without an opener), close itself and
 /// focus its opener. Save records `N:<note>` so a misrouted input shows up as
 /// the wrong name in the ledger. With `close=1` the page closes itself from
-/// its first script (only a script-opened window may).
+/// its first script (only a script-opened window may). "Focus me soon" calls
+/// `window.focus()` from a timer, after the agent may have switched away.
 fn tabs_page(name: &str) -> String {
     let body = format!(
         r#"<h1>Tab {name}</h1>
@@ -127,6 +131,7 @@ fn tabs_page(name: &str) -> String {
 <a id="noopener" href="/s4/tabs?name={name}-n" target="_blank" rel="noopener">Open without opener</a>
 <button type="button" id="close">Close this tab</button>
 <button type="button" id="focusopener">Focus opener</button>
+<button type="button" id="focussoon">Focus me soon</button>
 <p role="status" id="status"></p>"#
     );
     let script = format!(
@@ -152,6 +157,8 @@ document.getElementById('closing').addEventListener('click', () => {{ window.ope
 if (new URLSearchParams(location.search).get('close') === '1') {{ log('closing'); window.close(); }}
 document.getElementById('close').addEventListener('click', () => window.close());
 document.getElementById('focusopener').addEventListener('click', () => {{ if (window.opener) window.opener.focus(); }});
+// A page that tries to take the focus back later, from a timer (no input).
+document.getElementById('focussoon').addEventListener('click', () => setTimeout(() => {{ log('asks focus'); window.focus(); }}, 400));
 "#
     );
     shell(&format!("Tab {name}"), &body, &script)
@@ -241,6 +248,7 @@ const SECOND = {second:?}, MAIN = {main:?};
 let away = true;
 document.getElementById('swap').addEventListener('click', () => {{
   away = !away;
+  post('frames', 'swap', away ? 'second' : 'main');
   document.getElementById('shipping').src = (away ? SECOND : MAIN) + '/s4/frame?name=shipping';
   document.getElementById('status').textContent = away ? 'Shipping on the second site' : 'Shipping on the main site';
 }});
@@ -284,6 +292,48 @@ document.getElementById('check').addEventListener('click', () => {{ alert('Check
 "#
     );
     shell(name, &body, &script)
+}
+
+/// `/s4/worker`: registers a service worker for `/s4/` and reports when it
+/// controls the page. "Ask worker" fetches `/s4/sw-elsewhere`, which the
+/// worker answers by fetching a site no session grants (127.0.0.3): the
+/// status and the ledger say `reached` or `blocked`. The worker also serves
+/// `/s4/sw-page` itself, a navigation that never reaches the network.
+fn worker_page() -> String {
+    let body = r#"<h1>Worker</h1>
+<button type="button" id="ask">Ask worker</button>
+<p role="status" id="status">Starting</p>"#;
+    let script = r#"
+const status = (t) => { document.getElementById('status').textContent = t; };
+navigator.serviceWorker.register('/s4/sw.js', { scope: '/s4/' }).then(() => navigator.serviceWorker.ready).then(() => {
+  if (navigator.serviceWorker.controller) { status('Worker ready'); return; }
+  navigator.serviceWorker.addEventListener('controllerchange', () => status('Worker ready'));
+}).catch((e) => status('Worker failed'));
+document.getElementById('ask').addEventListener('click', async () => {
+  const t = await fetch('/s4/sw-elsewhere').then((r) => r.text()).catch(() => 'failed');
+  status('Worker says ' + t);
+  post('worker', 'result', t);
+});
+"#;
+    shell("Worker", body, script)
+}
+
+/// The service worker for [`worker_page`].
+fn worker_script(main: &str) -> String {
+    let port = main.rsplit(':').next().unwrap_or("9");
+    format!(
+        r#"self.addEventListener('install', (e) => self.skipWaiting());
+self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', (e) => {{
+  const u = new URL(e.request.url);
+  if (u.pathname === '/s4/sw-elsewhere') {{
+    e.respondWith(fetch('http://127.0.0.3:{port}/s4/frame?name=elsewhere', {{ mode: 'no-cors' }}).then(() => new Response('reached'), () => new Response('blocked')));
+  }} else if (u.pathname === '/s4/sw-page') {{
+    e.respondWith(new Response('<!doctype html><title>From worker</title><h1>Served by the worker</h1>', {{ headers: {{ 'content-type': 'text/html' }} }}));
+  }}
+}});
+"#
+    )
 }
 
 /// Two seconds of a quiet 440 Hz tone: 8 kHz, 8-bit mono PCM (16 KiB), so

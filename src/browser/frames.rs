@@ -541,10 +541,9 @@ impl Session {
                     }
                     Err(e) => return Err(e.into()),
                 };
-                let handle = self.state.quietly(|s| s.frames.handle(&d.frame_id));
                 let docno = infos.len() + 1;
                 infos.push(FrameInfo {
-                    handle,
+                    frame_id: d.frame_id.clone(),
                     slot,
                     url: d.url.clone(),
                     // Chrome 159 reports an opaque (sandboxed) origin as "://".
@@ -567,7 +566,10 @@ impl Session {
 /// A frame of the page, as read into an index.
 #[derive(Debug, Clone)]
 pub struct FrameInfo {
-    pub handle: String,
+    /// The browser's frame ID; its handle is issued in document order by
+    /// `PageIndex::set_frames`, so numbering does not depend on the order
+    /// in which out-of-process frames happened to attach.
+    pub frame_id: String,
     pub slot: u32,
     pub url: String,
     /// Sandboxed into an opaque origin.

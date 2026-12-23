@@ -279,8 +279,10 @@ impl PageIndex {
     }
 
     /// Record the frames read into this index (`infos` in document-number
-    /// order) and whether any was left out.
-    pub fn set_frames(&mut self, infos: &[super::frames::FrameInfo], complete: bool) {
+    /// order) and whether any was left out. Frames are listed, and a frame
+    /// seen for the first time gets its handle from `handle`, in document
+    /// order.
+    pub fn set_frames(&mut self, infos: &[super::frames::FrameInfo], complete: bool, mut handle: impl FnMut(&str) -> String) {
         self.missing_frames = !complete;
         for i in 0..self.nodes.len() {
             let n = &self.nodes[i];
@@ -291,7 +293,7 @@ impl PageIndex {
             let Some(info) = infos.get(n.doc - 1) else { continue };
             let blocked = info.url.starts_with("chrome-error:");
             self.frames.push(IndexFrame {
-                handle: info.handle.clone(),
+                handle: handle(&info.frame_id),
                 origin: info.origin(),
                 opaque: info.opaque,
                 blocked,

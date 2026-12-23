@@ -110,7 +110,7 @@ pub async fn fresh_index(session: &Session, deadline: Instant) -> Res<(PageIndex
             continue;
         }
         let mut idx = PageIndex::from_ax(&nodes).ok_or_else(|| BrowserError::internal("empty accessibility tree"))?;
-        idx.set_frames(&frames, complete);
+        idx.set_frames(&frames, complete, |id| session.state.quietly(|s| s.frames.handle(id)));
         // An index cut at MAX_INDEX_NODES could resolve a target as unique when
         // a second match lies past the cut: treat it as too large to read whole.
         if idx.incomplete {

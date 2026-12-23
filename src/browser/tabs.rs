@@ -992,9 +992,24 @@ impl Tabs {
             next
         });
         if let Some(h) = next {
-            tokio::spawn(async move {
-                let _ = me.switch_to(&h, "restored", Instant::now() + SWITCH_BUDGET).await;
-            });
+            tokio::spawn(async move { me.restore(&h).await });
+        }
+    }
+
+    /// The restore switch itself, serialized with every other switch. While
+    /// it waited for the lock, another switch (an agent's `tab new` or `tab
+    /// focus`) may have placed a tab in front: then there is nothing left to
+    /// restore, and switching again would only refuse that tab's input for
+    /// the length of a switch. (Seen when both tabs crashed: the restore to
+    /// the second failed late and chose the tab the agent had just opened.)
+    async fn restore(&self, to: &str) {
+        let deadline = Instant::now() + SWITCH_BUDGET;
+        let Ok(_g) = tokio::time::timeout_at(deadline, self.switch_lock.lock()).await else { return };
+        if matches!(self.foreground(), Foreground::Stable(_)) {
+            return;
+        }
+        if let Err(e) = self.switch_locked(to, "restored", deadline).await {
+            self.switch_failed(to, &e);
         }
     }
 

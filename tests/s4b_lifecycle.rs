@@ -1087,3 +1087,255 @@ async fn target_mutation_trials_never_misroute() {
     }
     println!("{trials} trials, {swaps} process swaps, zero misroutes, {:.1} s", start.elapsed().as_secs_f64());
 }
+
+/// Only Schlub moves the foreground (D14, S4b). Measured on headless Chrome
+/// 159: a popup's `opener.focus()` and a background tab's own
+/// `window.focus()` (from a timer, after the agent switched away) change no
+/// focus or visibility anywhere, so no page ever sees two focused tabs and
+/// none loses its blur. Should an engine start honouring them, this test
+/// fails before input could go to a tab the registry thinks is behind.
+#[tokio::test]
+async fn pages_cannot_move_the_foreground() {
+    let h = H::start().await;
+    h.go(None, "tabs?name=a").await;
+    // A popup asks for its opener.
+    let o = h.click(None, "Open popup").await;
+    let p = o.data.unwrap()["newTabs"][0]["tab"].as_str().unwrap().to_string();
+    let from = h.ledger().len();
+    h.click(Some(&p), "Focus opener").await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let log = h.focus_log(from).await;
+    assert!(log.iter().all(|e| e.starts_with("a-p ")), "the opener saw nothing: {log:?}");
+    let list = h.tabs().await;
+    assert_eq!(list["foreground"], json!(p), "{list}");
+    let o = h.on(Some("t1"), "act", json!({"kind": "fill", "target": {"label": "Note"}, "text": "x"})).await;
+    assert_eq!(code(&o), "foreground_required", "{}", show(&o));
+    h.ok_on(Some(&p), "act", json!({"kind": "fill", "target": {"label": "Note"}, "text": "popup"})).await;
+
+    // A tab asks for the focus from a timer once it is in the background.
+    h.ok_on(Some("t1"), "tab", json!({"kind": "focus"})).await;
+    h.ok_on(Some("t1"), "act", json!({"kind": "click", "target": {"role": "button", "name": "Focus me soon"}})).await;
+    h.ok_on(Some(&p), "tab", json!({"kind": "focus"})).await;
+    let from = h.ledger().len();
+    // Background timers are throttled to about a second.
+    let end = Instant::now() + Duration::from_secs(4);
+    let log = loop {
+        let log = h.focus_log(from).await;
+        if log.iter().any(|e| e == "a asks focus") || Instant::now() > end {
+            break log;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    };
+    assert!(log.contains(&"a asks focus".to_string()), "{log:?}");
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let log = h.focus_log(from).await;
+    assert_eq!(log, vec!["a asks focus".to_string()], "no focus moved");
+    assert_eq!(h.tabs().await["foreground"], json!(p));
+    h.ok_on(Some(&p), "act", json!({"kind": "click", "target": {"role": "button", "name": "Save"}})).await;
+    assert_eq!(h.entries("tabs", "save", 1).await, vec!["a-p:popup".to_string()]);
+}
+
+/// Service workers (S4b): a worker is never a tab, its own requests are
+/// under the same browser-wide request policy as pages, and a navigation it
+/// answers itself is an ordinary document.
+#[tokio::test]
+async fn service_workers_stay_under_policy() {
+    let h = H::start().await;
+    h.go(None, "worker").await;
+    h.ok("wait", json!({"until": {"kind": "textEquals", "target": {"role": "status"}, "text": "Worker ready"}, "timeoutMs": 8000})).await;
+    let o = h
+        .call(
+            "act",
+            json!({"kind": "click", "target": {"role": "button", "name": "Ask worker"},
+                   "expect": {"kind": "textEquals", "target": {"role": "status"}, "text": "Worker says blocked"}}),
+        )
+        .await;
+    assert!(o.ok, "{}", show(&o));
+    // Refused by the request policy itself (not only by name resolution),
+    // and reported to the tab the worker serves.
+    assert!(o.warnings.iter().any(|w| w.code == "blocked_requests" && show(&o).contains("127.0.0.3")), "{}", show(&o));
+    assert_eq!(h.entries("worker", "result", 1).await, vec!["blocked".to_string()]);
+    let list = h.tabs().await;
+    assert_eq!(list["tabs"].as_array().unwrap().len(), 1, "a worker is not a tab: {list}");
+    // A page the worker serves without the network.
+    h.go(None, "sw-page").await;
+    let t = h.ok("observe", json!({"view": "text"})).await;
+    assert!(t.to_string().contains("Served by the worker"), "{t}");
+}
+
+// ---- adapters ------------------------------------------------------------------
+
+/// A persistent `stdio` or `mcp` peer (as in `s2_adapters`, reduced).
+struct Peer {
+    _child: tokio::process::Child,
+    stdin: tokio::process::ChildStdin,
+    lines: tokio::io::Lines<tokio::io::BufReader<tokio::process::ChildStdout>>,
+    next: i64,
+}
+
+impl Peer {
+    async fn spawn(mode: &str, fx: &Fixture) -> Peer {
+        use tokio::io::AsyncBufReadExt;
+        let mut cmd = tokio::process::Command::new(exe());
+        cmd.args([mode, "--allow-origin", &fx.allowed_origin(), "--allow-origin", &fx.second_origin()]);
+        if let Ok(e) = std::env::var("SCHLUB_TEST_ENGINE")
+            && !e.is_empty()
+        {
+            cmd.args(["--engine", &e]);
+        }
+        let mut child = cmd
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null())
+            .kill_on_drop(true)
+            .spawn()
+            .unwrap();
+        let stdin = child.stdin.take().unwrap();
+        let lines = tokio::io::BufReader::new(child.stdout.take().unwrap()).lines();
+        Peer { _child: child, stdin, lines, next: 0 }
+    }
+
+    async fn request(&mut self, method: &str, params: Value) -> Value {
+        use tokio::io::AsyncWriteExt;
+        self.next += 1;
+        let msg = json!({"jsonrpc": "2.0", "id": self.next, "method": method, "params": params});
+        self.stdin.write_all(&serde_json::to_vec(&msg).unwrap()).await.unwrap();
+        self.stdin.write_all(b"\n").await.unwrap();
+        self.stdin.flush().await.unwrap();
+        let line =
+            tokio::time::timeout(Duration::from_secs(60), self.lines.next_line()).await.expect("no reply").unwrap().expect("output ended");
+        let r: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(r["id"], self.next, "{r}");
+        r
+    }
+
+    /// One operation; the outcome, through the adapter's own envelope.
+    async fn call(&mut self, mode: &str, req: &Value) -> Value {
+        if mode == "stdio" {
+            return self.request("schlub.call", req.clone()).await["result"].clone();
+        }
+        let mut args = req["args"].as_object().cloned().unwrap_or_default();
+        args.insert("id".into(), req["id"].clone());
+        if let Some(t) = req.get("tab") {
+            args.insert("tab".into(), t.clone());
+        }
+        let p = json!({"_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28"},
+                       "name": format!("schlub_{}", req["op"].as_str().unwrap()), "arguments": args});
+        self.request("tools/call", p).await["result"]["structuredContent"].clone()
+    }
+}
+
+/// What must agree across adapters: success, error code, effect, warning
+/// codes and the S4b data fields.
+fn essence(o: &Value) -> Value {
+    let d = &o["data"];
+    let mut warnings: Vec<&str> =
+        o["warnings"].as_array().map(|w| w.iter().filter_map(|w| w["code"].as_str()).collect()).unwrap_or_default();
+    warnings.sort_unstable();
+    json!({
+        "ok": o["ok"], "code": o["error"]["code"], "effect": o["effect"], "warnings": warnings,
+        "frame": d["target"]["frame"], "dialog": d["dialog"]["dialogType"], "foreground": d["foreground"],
+        "candidates": o["error"]["candidates"].as_array().map(|c| c.iter().map(|c| c["frame"].clone()).collect::<Vec<_>>()),
+        "tabs": d["tabs"].as_array().map(|t| t.iter().map(|t| json!([t["tab"], t["state"], t["openedBy"]])).collect::<Vec<_>>()),
+    })
+}
+
+/// The same tab, frame and dialog sequence gives the same outcomes through
+/// the `stdio` and `mcp` adapters (the Rust client used by the other tests
+/// speaks `stdio`); a one-shot CLI job targets a frame too.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn adapters_agree_on_tabs_frames_and_dialogs() {
+    let fx = Fixture::start().await.expect("fixture starts");
+    let frames = fx.s4_url("frames");
+    let tabs = fx.s4_url("tabs?name=b");
+    let steps: Vec<Value> = vec![
+        json!({"op": "navigate", "args": {"kind": "go", "url": frames}}),
+        json!({"op": "observe", "args": {"view": "semantic"}}),
+        // Frames are numbered in document order: f1 is "Billing".
+        json!({"op": "act", "args": {"kind": "fill", "target": {"label": "Name", "frame": "f1"}, "text": "a"}}),
+        json!({"op": "act", "args": {"kind": "click", "target": {"role": "button", "name": "Save", "frame": "f1"},
+               "expect": {"kind": "textEquals", "target": {"role": "status", "frame": "f1"}, "text": "Saved billing"}}}),
+        json!({"op": "act", "args": {"kind": "fill", "target": {"label": "Name"}, "text": "a"}}),
+        json!({"op": "act", "args": {"kind": "click", "target": {"role": "button", "name": "Save", "frame": "x1"}}}),
+        json!({"op": "act", "args": {"kind": "click", "target": {"role": "button", "name": "Check", "frame": "f1"}}}),
+        json!({"op": "dialog", "args": {"kind": "accept"}}),
+        json!({"op": "tab", "args": {"kind": "new", "url": tabs, "focus": false}}),
+        json!({"op": "tab", "args": {"kind": "list"}}),
+        json!({"op": "act", "tab": "t2", "args": {"kind": "click", "target": {"role": "button", "name": "Save"}}}),
+        json!({"op": "tab", "tab": "t2", "args": {"kind": "close"}}),
+        json!({"op": "observe", "tab": "t2", "args": {"view": "text"}}),
+    ];
+    let mut got: Vec<Vec<Value>> = Vec::new();
+    for mode in ["stdio", "mcp"] {
+        let mut p = Peer::spawn(mode, &fx).await;
+        let mut out = Vec::new();
+        for (i, s) in steps.iter().enumerate() {
+            let mut req = s.clone();
+            req["v"] = json!(1);
+            req["id"] = json!(format!("{mode}-{i}"));
+            out.push(essence(&p.call(mode, &req).await));
+        }
+        got.push(out);
+    }
+    for (i, (a, b)) in got[0].iter().zip(&got[1]).enumerate() {
+        assert_eq!(a, b, "step {i} differs between stdio and mcp: {}", steps[i]);
+    }
+    let s = &got[0];
+    assert_eq!(s[3]["effect"], "verified", "{}", s[3]);
+    assert_eq!(s[4]["code"], "not_found");
+    assert_eq!(s[4]["candidates"].as_array().map(Vec::len), Some(5), "{}", s[4]);
+    assert_eq!(s[5]["code"], "invalid_request");
+    assert_eq!(s[6]["dialog"], "alert", "{}", s[6]);
+    assert_eq!(s[10]["code"], "foreground_required", "{}", s[10]);
+    assert_eq!(s[12]["code"], "tab_closed", "{}", s[12]);
+
+    // The CLI runs one job: a frame target works there too.
+    let job = json!({"v": 1, "id": "cli-frames", "op": "batch", "args": {"return": "last", "steps": [
+        {"op": "navigate", "args": {"kind": "go", "url": frames}},
+        {"op": "observe", "args": {"view": "semantic"}},
+        {"op": "act", "args": {"kind": "click", "target": {"role": "button", "name": "Save", "frame": "f1"},
+            "expect": {"kind": "textEquals", "target": {"role": "status", "frame": "f1"}, "text": "Saved billing"}}}
+    ]}});
+    let mut cmd = tokio::process::Command::new(exe());
+    cmd.args(["run", "--json", "--allow-origin", &fx.allowed_origin(), "--allow-origin", &fx.second_origin()]);
+    let mut child = cmd.stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).kill_on_drop(true).spawn().unwrap();
+    {
+        use tokio::io::AsyncWriteExt;
+        let mut stdin = child.stdin.take().unwrap();
+        stdin.write_all(&serde_json::to_vec(&job).unwrap()).await.unwrap();
+    }
+    let out = tokio::time::timeout(Duration::from_secs(60), child.wait_with_output()).await.unwrap().unwrap();
+    let o: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(o["ok"], true, "{o}");
+    assert_eq!(o["effect"], "verified", "{o}");
+}
+
+/// The first click on a freshly loaded page with out-of-process frames
+/// reaches it. Chrome routes pointer input for such pages from hit-test data
+/// that can lag behind a new document; without the pointer barrier
+/// (`Session::pointer_barrier`) about a fifth of these presses were lost
+/// when four browsers ran at once (35 of 144). A lost press is still
+/// answered `outcome_unknown`, never verified, so this checks reliability.
+#[tokio::test]
+async fn fresh_frame_pages_take_their_first_click() {
+    let h = H::with_second().await;
+    let mark = h.ledger().len();
+    for i in 0..12 {
+        h.go(None, "frames").await;
+        let o = h
+            .call(
+                "act",
+                json!({"kind": "click", "target": {"role": "button", "name": "Swap shipping"},
+                    "expect": {"kind": "textEquals", "target": {"role": "status"}, "text": "Shipping on the main site"}, "timeoutMs": 4000}),
+            )
+            .await;
+        assert!(o.ok && o.effect == Effect::Verified, "click {i} on a fresh frames page: {}", show(&o));
+    }
+    // Each click swapped exactly once (the page reports asynchronously).
+    let swaps = || h.ledger()[mark..].iter().filter(|e| e.action == "swap").count();
+    let end = Instant::now() + Duration::from_secs(3);
+    while swaps() < 12 && Instant::now() < end {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(swaps(), 12);
+}

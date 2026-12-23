@@ -1162,6 +1162,7 @@ impl Session {
             }
             Action::Hover => {
                 let r = self.ready(args.target(), Need::Hover, deadline).await?;
+                self.pointer_barrier(deadline).await;
                 mark.sample(self, deadline).await?;
                 self.revalidate(&r.t, deadline).await?;
                 mark.mark();
@@ -1268,7 +1269,11 @@ impl Session {
         let t = match self.resolve_in(&idx, &loader, sel, deadline).await {
             Ok(t) => t,
             // A semantic target may not have appeared yet; keep waiting for it.
-            Err(e) if e.code == ErrorCode::NotFound && !sel.is_ref() => return Ok(Err(Pending::Missing(e.phase("resolve")))),
+            // Unless it was found inside frames only: the answer already names
+            // them (`locate::not_found`), and waiting would only delay it.
+            Err(e) if e.code == ErrorCode::NotFound && !sel.is_ref() && e.candidates.is_empty() => {
+                return Ok(Err(Pending::Missing(e.phase("resolve"))));
+            }
             Err(e) => return Err(e.phase("resolve")),
         };
         // The bracket below compares the top document's activity counter. A
@@ -1418,6 +1423,29 @@ impl Session {
             v["clientHeight"].as_f64().unwrap_or(720.0),
             (l["pageX"].as_f64().unwrap_or(0.0), l["pageY"].as_f64().unwrap_or(0.0)),
         ))
+    }
+
+    /// Let the browser catch up with the page's layout before pointer input,
+    /// when the tab has out-of-process frames (S4b).
+    ///
+    /// With such frames, Chrome decides in the browser process which document
+    /// a pointer event goes to, from hit-test data each rendered frame brings.
+    /// Right after a document with out-of-process frames loads, that data can
+    /// lag behind the page: measured on the frames fixture under four
+    /// parallel browsers, 39 of 192 clicks lost their press (the move and the
+    /// release arrived, the press reached no document) or all their input,
+    /// although every frame session was ready. Waiting two rendering frames
+    /// (the second ends after a frame drawn with current layout) brought that
+    /// to 0 of 384, at about 13 ms (p50); one frame left 3 of 192. A loss is
+    /// still caught by the guard and answered as `outcome_unknown`, so this
+    /// improves reliability, not honesty. Pages without such frames send all
+    /// input to one document and lose none (0 of 192), so they skip the wait.
+    async fn pointer_barrier(&self, deadline: Instant) {
+        if self.state.with(|s| s.frames.children.is_empty() && s.frames.refused == 0) {
+            return;
+        }
+        self.animation_frame(deadline).await;
+        self.animation_frame(deadline).await;
     }
 
     /// Wait for one rendering frame; bounded, because throttled pages may not paint.
@@ -1578,6 +1606,7 @@ impl Session {
         F: FnOnce(&'a Session) -> Fut,
         Fut: std::future::Future<Output = Res<()>>,
     {
+        self.pointer_barrier(deadline).await;
         // The sample comes first and the target is revalidated after it, so the
         // identity checks still run immediately before the input.
         mark.sample(self, deadline).await?;
