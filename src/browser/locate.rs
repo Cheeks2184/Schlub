@@ -246,11 +246,11 @@ impl Session {
         match hit {
             Hit::Node(i) => {
                 let n = &idx.nodes[i];
-                let backend = n.backend.expect("matches only yield nodes with a DOM node");
+                let own = n.backend.expect("matches only yield nodes with a DOM node");
                 let ctx = idx.context(i);
-                let r = self.refs.lock().expect("refs poisoned").alias(loader, backend, &n.role, &n.name, ctx);
+                let r = self.refs.lock().expect("refs poisoned").alias(loader, own, &n.role, &n.name, ctx);
                 Target {
-                    backend,
+                    backend: dom_backend(idx, i).unwrap_or(own),
                     node: Some(i),
                     role: n.role.clone(),
                     name: n.name.clone(),
@@ -303,7 +303,7 @@ impl Session {
         }
         let live = |node: Option<usize>| {
             RefState::Live(Target {
-                backend: entry.backend,
+                backend: node.and_then(|i| dom_backend(idx, i)).unwrap_or(entry.backend),
                 node,
                 role: entry.role.clone(),
                 name: entry.name.clone(),
@@ -400,6 +400,13 @@ fn stale(r: &str) -> BrowserError {
         ErrorCode::StaleRef,
         format!("Ref {r} no longer points at the element it was issued for (the page changed). Observe again."),
     )
+}
+
+/// The DOM node to act on for index node `i`. A text record's identity is its
+/// text node, but input, geometry and page helpers need an element: its
+/// nearest element ancestor (the element the text renders in).
+fn dom_backend(idx: &PageIndex, i: usize) -> Option<i64> {
+    idx.nodes[idx.element_for(i)].backend
 }
 
 pub fn truncate(s: &str, max: usize) -> String {

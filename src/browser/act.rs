@@ -53,21 +53,42 @@ const MODAL_PATIENCE: Duration = Duration::from_millis(1000);
 /// How long a drag waits for the page to start an HTML drag-and-drop.
 const DRAG_START_WAIT: Duration = Duration::from_millis(250);
 
-/// DOM-side identity context of an element, the counterpart of the page index's
-/// context digest: the element's own text plus the text of its nearest ancestor
-/// (across shadow roots) whose text differs. Read at the actionability check,
-/// compared when arming the guard and again inside the guard for every input
-/// event. Text is whitespace-normalized and capped like the index's.
+/// DOM-side identity signature of an element, the counterpart of the page
+/// index's context digest (`PageIndex::context`): the element's own text plus
+/// the text around it — its ancestors' other children, up to two levels that
+/// add text, stopping at a collection (list, table, ...) or a boundary (body,
+/// main, dialog, form, shadow root). Read at the actionability check, compared
+/// when arming the guard and again inside the guard for every input event, so
+/// a node recycled for other data between check and input is refused. It only
+/// has to agree with itself, not with the index. Text is whitespace-normalized
+/// and capped like the index's.
 macro_rules! sig_js {
     () => {
         r#"((t) => {
-    const norm = (s) => (s || '').replace(/\s+/g, ' ').trim().slice(0, 512);
-    const own = norm(t.textContent);
-    for (let n = t.parentNode || t.host || null; n; n = n.parentNode || n.host || null) {
-      const tx = norm(n.textContent);
-      if (tx && tx !== own) return own + '\u0000' + tx;
+    const norm = (s) => (s || '').replace(/\s+/g, ' ').trim();
+    const COLL = /^(UL|OL|TABLE|TBODY|THEAD|TFOOT|SELECT|DATALIST|MENU)$/;
+    const COLL_ROLE = /^(list|listbox|grid|treegrid|table|rowgroup|tree|menu|menubar|tablist|feed|radiogroup)$/;
+    const BOUND = /^(HTML|BODY|MAIN|FORM|DIALOG|NAV|ASIDE)$/;
+    const BOUND_ROLE = /^(dialog|alertdialog|main|form|navigation|region|complementary|banner|contentinfo|application|document)$/;
+    const role = (n) => (n.getAttribute && n.getAttribute('role')) || '';
+    const coll = (n) => n.nodeType === 1 && (COLL.test(n.tagName) || COLL_ROLE.test(role(n)));
+    const bound = (n) => n.nodeType !== 1 || BOUND.test(n.tagName) || BOUND_ROLE.test(role(n));
+    const up = (n) => n.parentNode || n.host || null;
+    const others = (p, c) => {
+      let s = '';
+      for (const k of p.childNodes) if (k !== c) { const x = norm(k.textContent); if (x) s += x + ' '; }
+      return s;
+    };
+    let ctx = '', levels = 0;
+    for (let c = t, p = up(t); p; c = p, p = up(p)) {
+      const stop = coll(p) || bound(p);
+      if (stop && ctx) break;
+      const o = others(p, c);
+      ctx += o;
+      if (stop || ctx.length > 512) break;
+      if (o && ++levels >= 2) break;
     }
-    return own;
+    return norm(t.textContent).slice(0, 512) + '\u0000' + ctx.slice(0, 512);
   })"#
     };
 }

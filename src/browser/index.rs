@@ -40,6 +40,29 @@ const TABLE_ROLES: &[&str] = &["table", "grid", "treegrid"];
 const ROW_ROLES: &[&str] = &["row"];
 const CELL_ROLES: &[&str] = &["cell", "gridcell", "columnheader", "rowheader"];
 
+/// Roles whose children are interchangeable items (identity context, see
+/// [`PageIndex::context`]).
+const COLLECTION_ROLES: &[&str] =
+    &["list", "listbox", "grid", "treegrid", "table", "rowgroup", "tree", "menu", "menubar", "tablist", "feed", "radiogroup"];
+
+/// Roles that end the identity context walk: page-level structure whose other
+/// content is unrelated to a node deep inside it.
+const BOUNDARY_ROLES: &[&str] = &[
+    "RootWebArea",
+    "WebArea",
+    "document",
+    "dialog",
+    "alertdialog",
+    "main",
+    "form",
+    "navigation",
+    "region",
+    "complementary",
+    "banner",
+    "contentinfo",
+    "application",
+];
+
 /// One accessibility node.
 #[derive(Debug, Clone)]
 pub struct AxNode {
@@ -246,22 +269,76 @@ impl PageIndex {
         false
     }
 
-    /// Identity context of a node: a digest of the text of its nearest ancestor
-    /// whose text differs from the node's own. For a "Delete" button in a list row
-    /// this is the row ("Order 17 Delete"); when a virtual list recycles the row's
-    /// DOM node for other data, the digest changes and every ref inside retires.
-    /// Zero when no ancestor adds text.
+    /// Identity context of a node, part of every ref's fingerprint (D11).
+    ///
+    /// The context is the text *around* the node, never the node's own content
+    /// (that would retire a container's ref whenever anything inside it changes):
+    ///
+    /// - Walk up from the node. At each ancestor, take the text of its *other*
+    ///   children (siblings of the path). Stop after two levels that add text,
+    ///   or on reaching a collection (list, table, listbox, ...) or a boundary
+    ///   (document, main, dialog, form, region, ...). A collection or boundary
+    ///   contributes its other children only when nothing nearer did: the items
+    ///   of a list are not the context of a button in one of them.
+    /// - An unnamed item of a collection (a `listitem`, a table `row`) has no
+    ///   name to tell recycled data apart, so its own text is its context.
+    ///
+    /// For a "Delete" button in a list row the context is the row's other text
+    /// ("Order 17"); when a virtual list recycles the row's DOM node for other
+    /// data, the digest changes and the button's ref retires. The list itself is
+    /// identified by its surroundings (heading, toolbar), so adding a row keeps
+    /// its ref. Zero when there is no surrounding text. The dispatch guard's DOM
+    /// signature (`sig_js!` in act.rs) follows the same shape.
     pub fn context(&self, i: usize) -> u64 {
-        let own = &self.nodes[i].text;
-        let mut p = self.nodes[i].parent;
-        while let Some(a) = p {
-            let t = &self.nodes[a].text;
-            if t != own && !t.is_empty() {
-                return digest(t);
-            }
-            p = self.nodes[a].parent;
+        let n = &self.nodes[i];
+        if !n.is_text()
+            && n.name.is_empty()
+            && let Some(p) = n.parent
+            && COLLECTION_ROLES.contains(&self.nodes[p].role.as_str())
+        {
+            return if n.text.is_empty() { 0 } else { digest(&n.text) };
         }
-        0
+        let mut ctx = String::new();
+        let mut levels = 0;
+        let (mut c, mut p) = (i, n.parent);
+        while let Some(a) = p {
+            let role = self.nodes[a].role.as_str();
+            let stop = COLLECTION_ROLES.contains(&role) || BOUNDARY_ROLES.contains(&role);
+            if stop && !ctx.is_empty() {
+                break;
+            }
+            let before = ctx.len();
+            self.other_children_text(a, c, &mut ctx);
+            if stop || ctx.len() > MAX_TEXT {
+                break;
+            }
+            if ctx.len() > before {
+                levels += 1;
+                if levels >= 2 {
+                    break;
+                }
+            }
+            (c, p) = (a, self.nodes[a].parent);
+        }
+        if ctx.is_empty() { 0 } else { digest(&cap(&ctx, MAX_TEXT)) }
+    }
+
+    /// Append the texts of `parent`'s direct children other than `skip`.
+    fn other_children_text(&self, parent: usize, skip: usize, out: &mut String) {
+        let mut k = parent + 1;
+        while k < self.nodes[parent].end {
+            let t = &self.nodes[k].text;
+            if k != skip && !t.is_empty() {
+                if !out.is_empty() {
+                    out.push(' ');
+                }
+                out.push_str(t);
+                if out.len() > MAX_TEXT {
+                    return;
+                }
+            }
+            k = self.nodes[k].end;
+        }
     }
 
     /// A short, human-readable hint of the same context, for ambiguity reports.
@@ -449,6 +526,34 @@ pub mod tests {
         let a2 = recycled.by_backend(5).unwrap();
         assert_eq!(recycled.nodes[a2].name, "Delete");
         assert_ne!(recycled.context(a2), idx.context(a));
+    }
+
+    #[test]
+    fn containers_keep_their_context_when_their_content_changes() {
+        // root > [heading "Orders", list > rows]; adding a row or renaming one
+        // must not change the list's identity, but must change the row's.
+        let mut raw = rows();
+        raw[0]["childIds"] = json!(["h", "2"]);
+        raw.push(with_parent(ax("h", "heading", "Orders", &["ht"], Some(90)), "1"));
+        raw.push(with_parent(ax("ht", "StaticText", "Orders", &[], Some(91)), "h"));
+        let idx = PageIndex::from_ax(&raw).unwrap();
+        let list = idx.by_backend(2).unwrap();
+        let row = idx.by_backend(3).unwrap();
+        assert_ne!(idx.context(list), 0);
+        let mut changed = raw.clone();
+        changed[3]["name"]["value"] = json!("Order 99");
+        changed[1]["childIds"] = json!(["3"]);
+        let idx2 = PageIndex::from_ax(&changed).unwrap();
+        assert_eq!(idx2.context(idx2.by_backend(2).unwrap()), idx.context(list));
+        // The recycled row (no name of its own) is told apart by its content.
+        assert_ne!(idx2.context(idx2.by_backend(3).unwrap()), idx.context(row));
+        // The button's context is its row's other text, not the other rows.
+        let del = idx.by_backend(8).unwrap();
+        assert_eq!(idx2.by_backend(8), None);
+        let mut renamed_other = raw.clone();
+        renamed_other[3]["name"]["value"] = json!("Order 99");
+        let idx3 = PageIndex::from_ax(&renamed_other).unwrap();
+        assert_eq!(idx3.context(idx3.by_backend(8).unwrap()), idx.context(del));
     }
 
     #[test]

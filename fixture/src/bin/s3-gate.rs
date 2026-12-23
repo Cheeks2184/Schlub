@@ -48,12 +48,41 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let code = match args.first().map(String::as_str) {
         Some("run") => run_cmd(&args[1..]),
+        Some("record") => record_cmd(&args[1..]),
         _ => {
             eprintln!("usage: s3-gate run --exe PATH --out DIR [--seeds 100] [--reps 10] [--engine BROWSER] [--only NAME,...]");
+            eprintln!("       s3-gate record --report FILE --id ID --pass true|false --detail TEXT");
             2
         }
     };
     std::process::exit(code);
+}
+
+/// Add or replace one criterion in an existing report (used by
+/// scripts/s3-gate.sh for checks run outside this binary, such as the test
+/// suites), recomputing the overall status.
+fn record_cmd(args: &[String]) -> i32 {
+    let (Some(path), Some(id), Some(pass)) = (flag(args, "--report"), flag(args, "--id"), flag(args, "--pass")) else {
+        eprintln!("usage: s3-gate record --report FILE --id ID --pass true|false --detail TEXT");
+        return 2;
+    };
+    let detail = flag(args, "--detail").unwrap_or_default();
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        eprintln!("no report at {path}");
+        return 2;
+    };
+    let mut report: Value = serde_json::from_str(&text).expect("parse report");
+    let mut criteria: Vec<Value> = report["criteria"].as_array().cloned().unwrap_or_default();
+    let entry = json!({"id": id, "pass": pass == "true", "detail": detail});
+    match criteria.iter_mut().find(|c| c["id"] == id.as_str()) {
+        Some(c) => *c = entry,
+        None => criteria.push(entry),
+    }
+    let all = criteria.iter().all(|c| c["pass"] == true);
+    report["status"] = json!(if all { "pass" } else { "fail" });
+    report["criteria"] = json!(criteria);
+    std::fs::write(&path, serde_json::to_string_pretty(&report).unwrap() + "\n").expect("write report");
+    0
 }
 
 // ---------------------------------------------------------------------------
@@ -185,6 +214,15 @@ fn pairs(l: &[S3Entry]) -> Vec<(String, String)> {
     l.iter().map(|e| (e.action.clone(), e.item.clone())).collect()
 }
 
+/// One ledger entry whose item is a JSON object, compared as JSON (key order
+/// in the page's serialization is not part of the contract).
+fn expect_ledger_json(l: &[S3Entry], action: &str, want: &Value) -> Result<(), String> {
+    match l {
+        [e] if e.action == action && serde_json::from_str::<Value>(&e.item).ok().as_ref() == Some(want) => Ok(()),
+        _ => Err(format!("ledger {:?}, wanted [({action}, {want})]", pairs(l))),
+    }
+}
+
 fn expect_ledger(l: &[S3Entry], want: &[(&str, &str)]) -> Result<(), String> {
     let got = pairs(l);
     let want: Vec<(String, String)> = want.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect();
@@ -296,8 +334,7 @@ async fn wf_controlled(s: &mut Session, fx: &Fixture, seed: u32) -> Result<(), S
     s.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Save"}, "expect": {"kind": "textEquals", "target": {"role": "status"}, "text": "Saved"}}))
         .await?;
     let l = ledger_settled(fx, 1, Duration::from_secs(3)).await;
-    let want = json!({"phone": phone, "qty": qty, "name": "Zoë"}).to_string();
-    expect_ledger(&l, &[("save", &want)])
+    expect_ledger_json(&l, "save", &json!({"phone": phone, "qty": qty, "name": "Zoë"}))
 }
 
 const UNICODE: [&str; 5] = ["Grüße 👋🏽 東京", "עברית — مرحبا", "café\u{301} naïve", "𝔘𝔫𝔦𝔠𝔬𝔡𝔢 ½ ¾", "ﬁ ß İ 🎉🧪"];
@@ -311,8 +348,7 @@ async fn wf_unicode(s: &mut Session, fx: &Fixture, seed: u32) -> Result<(), Stri
     s.ok("act", json!({"kind": "fill", "target": {"label": "City"}, "text": c})).await?;
     s.ok("act", json!({"kind": "type", "target": {"role": "textbox", "name": "Note"}, "text": n})).await?;
     s.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Send"}})).await?;
-    let want = json!({"message": m, "city": c, "note": n}).to_string();
-    expect_ledger(&ledger_settled(fx, 1, Duration::from_secs(3)).await, &[("send", &want)])
+    expect_ledger_json(&ledger_settled(fx, 1, Duration::from_secs(3)).await, "send", &json!({"message": m, "city": c, "note": n}))
 }
 
 async fn wf_poll(s: &mut Session, fx: &Fixture, seed: u32) -> Result<(), String> {
@@ -764,17 +800,16 @@ async fn stale_phase(s: &mut Session, fx: &Fixture) -> Vec<(String, bool, String
     check("never_issued_cursor", &o, &["stale_view"]);
     let o = s.call("extract", json!({"cursor": "x99999999+0"}), None).await;
     check("never_issued_extraction", &o, &["stale_view"]);
-    let rows = s.ok("observe", json!({"view": "structure", "interactive": false})).await.unwrap_or_default();
-    let nodes = rows["nodes"].as_array().cloned().unwrap_or_default();
-    let find = |role: &str, has: &str| {
-        nodes.iter().find(|r| r["role"] == role && r.to_string().contains(has)).map(|r| r["ref"].clone()).unwrap_or(Value::Null)
-    };
-    let item_b = find("listitem", "Item B");
-    let likes: Vec<Value> = nodes.iter().filter(|r| r["name"] == "Like").map(|r| r["ref"].clone()).collect();
+    // Row B by content (list items have no name of their own), then a view
+    // scoped to that row's ref and the row's Like button.
+    let row_b = s.ok("observe", json!({"view": "semantic", "scope": {"role": "listitem", "hasText": "Item B"}})).await.unwrap_or_default();
+    let item_b = row_b["scope"].clone();
+    let like_b =
+        row_b["nodes"].as_array().and_then(|n| n.iter().find(|r| r["name"] == "Like")).map(|r| r["ref"].clone()).unwrap_or_default();
     let scoped = s.ok("observe", json!({"view": "semantic", "scope": {"ref": item_b}})).await.unwrap_or_default();
     let scoped_rev = scoped["revision"].clone();
     let _ = s.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Rename B"}})).await;
-    let o = s.call("act", json!({"kind": "click", "target": {"ref": likes.get(1).cloned().unwrap_or_default()}}), None).await;
+    let o = s.call("act", json!({"kind": "click", "target": {"ref": like_b}}), None).await;
     check("renamed_row_ref", &o, &["stale_ref"]);
     let o = s.call("observe", json!({"view": "delta", "since": scoped_rev}), None).await;
     check("changed_scope_delta", &o, &["stale_view"]);
@@ -790,7 +825,9 @@ async fn stale_phase(s: &mut Session, fx: &Fixture) -> Vec<(String, bool, String
     check("missing_scope_delta", &o, &["stale_view"]);
     let o = s.call("wait", json!({"until": {"kind": "visible", "target": {"ref": like_a}}}), Some(1000)).await;
     check("gone_ref_wait_is_not_true", &o, &["deadline"]);
-    let (old, _) = read_all(s, json!({"view": "semantic"})).await.unwrap_or_default();
+    // A ref that is live on this document right before it is replaced.
+    let (old, live) = read_all(s, json!({"view": "semantic"})).await.unwrap_or_default();
+    let live_like = live.iter().find(|r| r["name"] == "Like").map(|r| r["ref"].clone()).unwrap_or_default();
     let ext = s
         .ok("extract", json!({"rows": {"role": "listitem"}, "fields": [{"key": "t", "read": "text"}], "limit": 1}))
         .await
@@ -804,7 +841,7 @@ async fn stale_phase(s: &mut Session, fx: &Fixture) -> Vec<(String, bool, String
         let o = s.call("extract", json!({"cursor": c}), None).await;
         check("other_document_extraction", &o, &["stale_view"]);
     }
-    let o = s.call("act", json!({"kind": "click", "target": {"ref": likes.first().cloned().unwrap_or_default()}}), None).await;
+    let o = s.call("act", json!({"kind": "click", "target": {"ref": live_like}}), None).await;
     check("other_document_ref", &o, &["stale_ref"]);
     let wrote = ledger(fx).len();
     out.push(("no_page_effect".into(), wrote == 0, format!("{wrote} ledger entries")));

@@ -152,10 +152,50 @@ fn wanted(idx: &PageIndex, i: usize, spec: &ViewSpec) -> Option<&'static str> {
         }
         return Some(r);
     }
-    if spec.include_text && n.is_text() && !n.name.is_empty() && !idx.inside_value(i) {
+    if spec.include_text && n.is_text() && !n.name.is_empty() && !idx.inside_value(i) && !named_by_ancestor(idx, i) {
         return Some("text");
     }
     None
+}
+
+/// Roles whose accessible name is computed from their content (ARIA "name
+/// from content"). Text inside them is already part of their name.
+const NAME_FROM_CONTENT: &[&str] = &[
+    "button",
+    "link",
+    "heading",
+    "cell",
+    "gridcell",
+    "columnheader",
+    "rowheader",
+    "option",
+    "tab",
+    "menuitem",
+    "menuitemcheckbox",
+    "menuitemradio",
+    "treeitem",
+    "checkbox",
+    "radio",
+    "switch",
+    "tooltip",
+];
+
+/// Is this text already carried by the name of its nearest named ancestor?
+/// Text inside a button, link or heading repeats that record's name, so it is
+/// left out of text views. For other named ancestors (a region labelled by an
+/// attribute, say) only an exact repeat is dropped: a word that merely occurs
+/// in a container's label is still real, separate content.
+fn named_by_ancestor(idx: &PageIndex, i: usize) -> bool {
+    let text = &idx.nodes[i].name;
+    let mut p = idx.nodes[i].parent;
+    while let Some(a) = p {
+        let n = &idx.nodes[a];
+        if !n.ignored && !n.name.is_empty() && !n.is_text() {
+            return n.name == *text || (NAME_FROM_CONTENT.contains(&n.role.as_str()) && n.name.contains(text.as_str()));
+        }
+        p = n.parent;
+    }
+    false
 }
 
 /// Build the records of `spec` from an index. `scope` is the index of the scope

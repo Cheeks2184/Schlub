@@ -1,0 +1,62 @@
+# Actionability matrix (S3)
+
+What Schlub checks before each `act` kind sends input, how it sends it, and what the answer can prove. The implementation is `src/browser/act.rs`; the reasoning is in [D11](decisions/D11-observation-loop.md). The browser tests that exercise each row are in `tests/s3_loop.rs`, and the gate repeats them against the [fixture pack](fixtures-s3.md).
+
+## The loop
+
+Every action that needs a target repeats these checks until they pass or the deadline is reached. Each pass starts again from a fresh read of the page, so a check never relies on an earlier answer.
+
+1. **Resolve** the target strictly in a fresh page index. A semantic target that does not exist yet is waited for. A ref whose element was replaced, or whose surroundings changed, fails at once with `stale_ref`. Several matches fail at once with `ambiguous` and up to five candidates.
+2. **State**: attached, not disabled and not inside `inert` (hover skips this), and editable where text goes in.
+3. **Scroll** the element into view, then compare its box across an animation frame. A box that moves is waited for.
+4. **Hit test** the centre of the box's visible part: the topmost element there must be the target, inside it, or a label for it. When something else is on top, the target is centred once (sticky headers and footers) and checked again. A dialog that covers the target continuously for one second is reported at once as `occluded`, with the dialog's ref, instead of being waited out.
+5. **Bracket**: a page activity counter, kept in Schlub's isolated world, is read before and after these checks. If the page changed in between, the target is resolved again and must still have the same fingerprint and box.
+6. **Guard**: immediately before input, listeners are armed in the isolated world (see below). A target whose text or surroundings no longer match what step 2 read sends nothing and goes back to step 1.
+
+The answer to an action that ran out of time names the last reason it was waiting for: `not_found`, `not_actionable` (disabled, read-only, invisible, moving or changing) or `occluded`.
+
+## By action
+
+"Guard" means the [dispatch guard](#the-dispatch-guard) is armed for the listed events. "Proof" is what the action checks after input. `effect: verified` needs either this proof or a caller's `expect` that went from false to true.
+
+| `kind` | Checks before input | Input | Guard | Proof without `expect` |
+| --- | --- | --- | --- | --- |
+| `click`, `doubleClick` | Enabled, visible, stable, receives the pointer | Mouse move, press, release at the visible centre; `doubleClick` is one two-click sequence; optional `button`, `modifiers` | Pointer and mouse events | None: `dispatched` |
+| `tap` | As click | Touch start and end | Touch events | None |
+| `hover` | Visible, stable, receives the pointer (disabled allowed) | Mouse move | Target checked again just before | None |
+| `focus` | Enabled, visible | Focus through the protocol | Target checked again just before | The element has focus |
+| `fill`, `clear` | Enabled, visible, editable text field (`input` of type text, search, email, url, tel or number, `textarea`, contenteditable); not read-only | Focus, select all, insert text (`clear`: delete) | Keyboard events must reach the focused target | Reads the value back. A field that reformats or rejects input answers with the value it now holds (at most 256 bytes, marked as page content), a `value_changed` warning and `effect: dispatched` |
+| `type` | As fill | Focus, caret to the end, one key event per character (characters without a key are inserted as text) | Keyboard events | Reads the value back and compares the appended text |
+| `check` | A checkbox or radio input, or an element with `aria-checked`/`aria-pressed`; enabled, visible, receives the pointer | Nothing if already in the wanted state; otherwise a click | Pointer events | Reads the checked state. Unchecking a radio is refused (`not_actionable`) |
+| `select` | Native `<select>`: options exist, are unique and enabled. ARIA `listbox`: exactly one value | Native: sets the options and fires `input`/`change` as a person's choice would. Listbox: clicks the option named exactly | Native: target checked again just before. Listbox: pointer events | Reads the selection back (`value_changed` if the page changed it) |
+| `key` | With a target: enabled and visible, then focused. Without: the focused element | Key down/up, with modifiers; editing commands for chords such as `Control+A` | Keyboard events must reach the focused target | None |
+| `pointer` | As click | Up to 32 `down`/`move`/`up` steps at fractions of the target's box, holding the named button | Press and move events | None. A button left held is released if a step fails |
+| `scroll` | A target container, or the page | By `dx`/`dy`, or scroll-to-find `to` (a screen at a time, at most 100 steps, wrapping once from the top) | None (no page input) | Reports how far it moved and whether it reached the end; `to` reports the found target |
+| `drag` | Source as click; destination visible and stable | Press on the source, five moves to the destination, release. An HTML drag the page starts is completed as a drop | Press and move events on the source | Evidence `mode: "html"` or `"pointer"`; the outcome needs an `expect` |
+
+Passwords are never typed or filled: `human_required`. Text over 16 KiB (fill) or 2 KiB (type) is refused before anything starts.
+
+## The dispatch guard
+
+Between the last check and the input event there is still a window in which the page can move or re-render. Virtual lists use it all the time: the same DOM node now shows a different row. The guard closes that window inside the page:
+
+- it is armed in Schlub's isolated world, invisible to page scripts, as capture listeners on `window`;
+- for each trusted event of the guarded kinds, it lets the event through only if it is aimed at the target (or inside it, or a label for it), and the target's own and surrounding text still match what the state check read;
+- a mismatch at arming time means nothing was sent, so the action starts its checks again;
+- a mismatch at event time stops the event before page handlers see it. The action fails with `stale_ref`, phase `dispatch`, effect `unknown` (input was sent), and is never repeated.
+
+A host element of a closed shadow root is accepted as the target's stand-in, since events from inside a closed root reach `window` retargeted to it. Keyboard input is checked by focus identity only. Listeners the page itself registered on `window` in the capture phase before Schlub's can still run first; the action then still fails rather than report success.
+
+## Verification
+
+| Evidence | Meaning |
+| --- | --- |
+| `expect` false before, true after | `effect: verified`. Sampled on page activity until the deadline |
+| `expect` already true before | `effect: dispatched` with `expectation_already_met`: it proves nothing |
+| Already in the wanted state (check, select) | Nothing is sent: `effect: none`, evidence `already: true` |
+| `expect` unknown before | `effect: dispatched` with `expectation_unchecked` |
+| `expect` not met by the deadline | `ok: false`, `outcome_unknown`, `effect: unknown`, with the last complete check. Nothing is resent |
+| Self-check (fill, type, check, select, focus) | `verified` when it matches; otherwise `effect: dispatched` with the value or state read and, for values, `value_changed` |
+| Page still busy when answering | `page_busy` warning; the answer does not wait for a page that never settles |
+
+A dispatched action is never sent again automatically, whatever its result.
