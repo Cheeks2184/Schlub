@@ -1179,7 +1179,7 @@ impl Session {
                 mark.sample(self, deadline).await?;
                 self.revalidate(&r.t, deadline).await?;
                 mark.mark();
-                self.page("DOM.focus", json!({"backendNodeId": r.t.backend}), deadline).await.map_err(|e| dispatch_err(e.into()))?;
+                self.node_call("DOM.focus", json!({}), r.t.backend, deadline).await.map_err(|e| dispatch_err(e.into()))?;
                 let focused = self.call_on(r.t.backend, FOCUSED_FN, vec![], deadline).await? == Some(Value::Bool(true));
                 Ok(Done {
                     target: Some(r.t),
@@ -1261,7 +1261,7 @@ impl Session {
         centered: &mut bool,
         deadline: Instant,
     ) -> Res<Result<Ready, Pending>> {
-        let t0 = self.activity_total(deadline).await?;
+        let t0_top = self.activity_total(deadline).await?;
         // `index_for`: the whole page, or on a page too large to read whole the
         // part the target is confined to (S4a scale).
         let (idx, loader) = self.index_for(sel, deadline).await?;
@@ -1271,6 +1271,11 @@ impl Session {
             Err(e) if e.code == ErrorCode::NotFound && !sel.is_ref() => return Ok(Err(Pending::Missing(e.phase("resolve")))),
             Err(e) => return Err(e.phase("resolve")),
         };
+        // The bracket below compares the top document's activity counter. A
+        // frame's document has its own, which could not be read before the
+        // target was known: a target in a frame is always confirmed again
+        // (one more page read) instead of trusting an unread counter (S4b).
+        let t0 = if super::frames::slot_of(t.backend) == 0 { t0_top } else { None };
         // A press that would open a browser-drawn picker is refused before
         // any waiting: the calendar button lives in its field's own shadow
         // tree, where the hit test would report it covered until the deadline.
@@ -1374,7 +1379,7 @@ impl Session {
         deadline: Instant,
     ) -> Res<Result<((f64, f64), [f64; 8], (f64, f64)), Pending>> {
         if scroll {
-            let _ = self.page("DOM.scrollIntoViewIfNeeded", json!({"backendNodeId": backend}), deadline).await;
+            let _ = self.node_call("DOM.scrollIntoViewIfNeeded", json!({}), backend, deadline).await;
         }
         let Some(first) = self.quads(backend, deadline).await?.into_iter().find(|q| quad_area(q) > 0.0) else {
             return Ok(Err(Pending::Invisible));
@@ -1387,10 +1392,15 @@ impl Session {
             return Ok(Err(Pending::Moving));
         }
         let (vw, vh, scroll) = self.viewport(deadline).await?;
+        // The visible area: the viewport, and inside a frame also the frame's
+        // own box (a frame clips its document).
+        let [cl, ct, cr, cb] = self.frame_clip(backend, deadline).await?.unwrap_or([0.0, 0.0, vw, vh]);
         let xs = [second[0], second[2], second[4], second[6]];
         let ys = [second[1], second[3], second[5], second[7]];
-        let (x0, x1) = (xs.iter().copied().fold(f64::MAX, f64::min).max(0.0), xs.iter().copied().fold(f64::MIN, f64::max).min(vw));
-        let (y0, y1) = (ys.iter().copied().fold(f64::MAX, f64::min).max(0.0), ys.iter().copied().fold(f64::MIN, f64::max).min(vh));
+        let (x0, x1) =
+            (xs.iter().copied().fold(f64::MAX, f64::min).max(0.0).max(cl), xs.iter().copied().fold(f64::MIN, f64::max).min(vw).min(cr));
+        let (y0, y1) =
+            (ys.iter().copied().fold(f64::MAX, f64::min).max(0.0).max(ct), ys.iter().copied().fold(f64::MIN, f64::max).min(vh).min(cb));
         if x1 - x0 < 1.0 || y1 - y0 < 1.0 {
             return Ok(Err(Pending::Invisible));
         }
@@ -1426,6 +1436,13 @@ impl Session {
     /// Hit test at `pt`. `None` when the target (or its descendant or label)
     /// receives the pointer; `Some(Null)` when no element is there; otherwise
     /// a description of what covers it.
+    ///
+    /// A target in an out-of-process frame is tested level by level (S4b):
+    /// in each document above it the point must land on the `<iframe>` that
+    /// leads to it, so something in the embedding page covering the frame
+    /// (ancestor occlusion) is caught like a cover over the element; the
+    /// point is then mapped into the frame and tested there. Same-process
+    /// frames are searched through by the browser in one test.
     async fn hit_test(
         &self,
         backend: i64,
@@ -1435,34 +1452,42 @@ impl Session {
         loader: &str,
         deadline: Instant,
     ) -> Res<Option<Value>> {
-        // `DOM.getNodeForLocation` takes document coordinates (probed on Chrome
-        // 159: viewport coordinates on a scrolled page miss), while quads and
-        // input events use viewport coordinates.
-        let (x, y) = ((pt.0 + scroll.0).round() as i64, (pt.1 + scroll.1).round() as i64);
-        let hit = match self
-            .page(
-                "DOM.getNodeForLocation",
-                // Elements with `pointer-events: none` do not receive input, so they
-                // do not count as covering the target. The browser's own shadow
-                // parts are included, so a date field's month part or a media
-                // control's button can be the hit itself; any other target still
-                // contains a hit on its parts (`CONTAINS_FN` crosses to the host).
-                json!({"x": x, "y": y, "includeUserAgentShadowDOM": true, "ignorePointerEventsNone": true}),
-                deadline,
-            )
-            .await
-        {
-            Ok(v) => v,
-            Err(CdpError::Protocol { .. }) => return Ok(Some(Value::Null)),
-            Err(e) => return Err(e.into()),
-        };
-        let Some(hit_backend) = hit["backendNodeId"].as_i64() else { return Ok(Some(Value::Null)) };
-        if hit_backend == backend {
+        let Some(route) = self.route(backend) else { return Ok(Some(Value::Null)) };
+        let Some(chain) = self.session_chain(&route.sid) else { return Ok(Some(Value::Null)) };
+        let (mut sid, mut vp, mut scroll) = (self.sid.clone(), pt, scroll);
+        for c in &chain {
+            let Some((raw, frame)) = self.hit_at(&sid, vp, scroll, deadline).await? else { return Ok(Some(Value::Null)) };
+            let owner = self.page_in(&c.parent_sid, "DOM.getFrameOwner", json!({"frameId": c.frame_id}), deadline).await;
+            let owner = match owner {
+                Ok(o) => o["backendNodeId"].as_i64(),
+                Err(CdpError::Protocol { .. }) => None,
+                Err(e) => return Err(e.into()),
+            };
+            if owner != Some(raw) {
+                return Ok(Some(self.describe_occluder(idx, loader, self.key_at(&sid, &frame, raw))));
+            }
+            let ((ox, oy), k) = self.frame_step(c, deadline).await?;
+            vp = ((vp.0 - ox) / k, (vp.1 - oy) / k);
+            scroll = self.scroll_of(&c.sid, deadline).await?;
+            sid = c.sid.clone();
+        }
+        let Some((hit_raw, hit_frame)) = self.hit_at(&sid, vp, scroll, deadline).await? else { return Ok(Some(Value::Null)) };
+        if hit_raw == route.raw {
             return Ok(None);
         }
-        let ctx = self.world(deadline).await?;
+        // Something of another document at the point (the embedding page over
+        // a same-process frame, or a frame over the element): it covers it.
+        if self.frame_of_slot(route.slot).as_deref() != Some(hit_frame.as_str()) {
+            return Ok(Some(self.describe_occluder(idx, loader, self.key_at(&sid, &hit_frame, hit_raw))));
+        }
+        let ctx = self.world_in(route.slot, deadline).await?;
         let obj = match self
-            .page("DOM.resolveNode", json!({"backendNodeId": hit_backend, "executionContextId": ctx, "objectGroup": "schlub"}), deadline)
+            .page_in(
+                &sid,
+                "DOM.resolveNode",
+                json!({"backendNodeId": hit_raw, "executionContextId": ctx, "objectGroup": "schlub"}),
+                deadline,
+            )
             .await
         {
             Ok(v) => v,
@@ -1473,13 +1498,13 @@ impl Session {
         if self.call_on(backend, CONTAINS_FN, vec![json!({"objectId": hit_obj})], deadline).await? == Some(Value::Bool(true)) {
             return Ok(None);
         }
-        Ok(Some(self.describe_occluder(idx, loader, hit_backend)))
+        Ok(Some(self.describe_occluder(idx, loader, self.key_at(&sid, &hit_frame, hit_raw))))
     }
 
     /// The nearest meaningful element around a covering node, with a ref when it
     /// has one, so the agent can dismiss it.
-    fn describe_occluder(&self, idx: &PageIndex, loader: &str, hit: i64) -> Value {
-        let Some(mut i) = idx.by_backend(hit) else { return json!({"source": "untrusted_page"}) };
+    fn describe_occluder(&self, idx: &PageIndex, loader: &str, hit: Option<i64>) -> Value {
+        let Some(mut i) = hit.and_then(|h| idx.by_backend(h)) else { return json!({"source": "untrusted_page"}) };
         loop {
             let n = &idx.nodes[i];
             let meaningful = !n.ignored
@@ -1517,6 +1542,21 @@ impl Session {
         let url = self.state.with(|s| s.url.clone());
         if !self.policy.allows(&url) {
             return Err(BrowserError::new(ErrorCode::Denied, "The page is no longer on an allowed site.").phase("dispatch"));
+        }
+        // A target inside a frame: the frame's document must be on an allowed
+        // site too. A frame on another site can only have loaded through the
+        // browser-wide request policy; a document without a network address
+        // (`about:srcdoc`, `about:blank`) belongs to the page that wrote it;
+        // anything else (`data:`, `blob:`) is refused.
+        let slot = super::frames::slot_of(target.backend);
+        if slot != 0 {
+            let frame_url = self.state.with(|s| s.frames.doc(slot).map(|d| d.url.clone())).unwrap_or_default();
+            let local = frame_url == "about:srcdoc" || frame_url == "about:blank";
+            if !local && !self.policy.allows(&frame_url) {
+                return Err(
+                    BrowserError::new(ErrorCode::Denied, "The frame holding the target is not on an allowed site.").phase("dispatch")
+                );
+            }
         }
         Ok(())
     }
@@ -1813,7 +1853,7 @@ impl Session {
 
     /// Focus the target and confirm it (or something inside it) has focus.
     async fn focus_target(&self, t: &Target, deadline: Instant) -> Res<()> {
-        self.page("DOM.focus", json!({"backendNodeId": t.backend}), deadline).await.map_err(|e| dispatch_err(e.into()))?;
+        self.node_call("DOM.focus", json!({}), t.backend, deadline).await.map_err(|e| dispatch_err(e.into()))?;
         if self.call_on(t.backend, FOCUSED_FN, vec![], deadline).await? != Some(Value::Bool(true)) {
             return Err(BrowserError::new(
                 ErrorCode::OutcomeUnknown,
@@ -2118,7 +2158,7 @@ impl Session {
             mark.sample(self, deadline).await?;
             self.revalidate(&r.t, deadline).await?;
             mark.mark();
-            let _ = self.page("DOM.focus", json!({"backendNodeId": r.t.backend}), deadline).await;
+            let _ = self.node_call("DOM.focus", json!({}), r.t.backend, deadline).await;
             // The options may have changed since the plan (while waiting for
             // actionability, or in a focus handler): the values are resolved
             // again at the moment of applying, never by the planned positions.
@@ -2180,6 +2220,8 @@ impl Session {
         let option = Selector {
             kind: crate::protocol::request::SelectorKind::Role { role: "option".into(), name: Some(values[0].clone()), has_text: None },
             within: t.r#ref.clone().map(|r| Box::new(Selector::new(crate::protocol::request::SelectorKind::Ref(r)))),
+            // In the list's own document (its ref carries it).
+            frame: None,
         };
         let r = self.ready(&option, Need::Pointer, deadline).await?;
         let delivered = self

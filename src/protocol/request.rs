@@ -176,7 +176,9 @@ impl Step {
 pub enum StepKind {
     Navigate(NavigateArgs),
     Observe(ObserveArgs),
-    Act(ActArgs),
+    /// Boxed: an action holds several targets, each now with an optional
+    /// frame, which made it far larger than the other steps.
+    Act(Box<ActArgs>),
     Wait(WaitArgs),
     Extract(ExtractArgs),
     /// `events` (persistent lifetimes only; never a batch step).
@@ -410,17 +412,20 @@ pub enum PointerKind {
     Up,
 }
 
-/// A strict top-frame target: exactly one form, optionally limited to the inside
-/// of another element (`within`, one level).
+/// A strict target in one document: exactly one form, optionally limited to
+/// the inside of another element (`within`, one level). A semantic form
+/// searches the top document, or the frame `frame` names (`f<n>`, S4b); its
+/// `within` is in the same document. A ref carries its own document.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Selector {
     pub kind: SelectorKind,
     pub within: Option<Box<Selector>>,
+    pub frame: Option<String>,
 }
 
 impl Selector {
     pub fn new(kind: SelectorKind) -> Selector {
-        Selector { kind, within: None }
+        Selector { kind, within: None, frame: None }
     }
 
     pub fn is_ref(&self) -> bool {
@@ -541,7 +546,7 @@ pub struct EventsArgs {
 }
 
 /// Event types the session records.
-pub const EVENT_TYPES: &[&str] = &["navigation", "document", "changed", "focus", "dialog", "target", "lost", "gap"];
+pub const EVENT_TYPES: &[&str] = &["navigation", "document", "changed", "focus", "dialog", "target", "frame", "lost", "gap"];
 
 /// A request that could not be accepted. `id` is echoed when it was recoverable.
 #[derive(Debug, Clone)]
@@ -769,7 +774,7 @@ struct WireSelector {
     #[serde(default)]
     within: Option<Box<WireSelector>>,
     #[serde(default)]
-    frame: Option<IgnoredAny>,
+    frame: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -989,7 +994,7 @@ fn parse_op(op: &str, args: &RawValue, timeout: Option<Duration>) -> Result<Op, 
         "batch" => Op::Batch(parse_batch(parse_args(args)?, timeout.unwrap_or(limits::MAX_JOB_TIMEOUT))?),
         "navigate" => Op::Page(Box::new(StepKind::Navigate(parse_navigate(parse_args(args)?)?))),
         "observe" => Op::Page(Box::new(StepKind::Observe(parse_observe(parse_args(args)?)?))),
-        "act" => Op::Page(Box::new(StepKind::Act(parse_act(parse_args(args)?)?))),
+        "act" => Op::Page(Box::new(StepKind::Act(Box::new(parse_act(parse_args(args)?)?)))),
         "wait" => Op::Page(Box::new(StepKind::Wait(parse_wait(parse_args(args)?)?))),
         "extract" => Op::Page(Box::new(StepKind::Extract(parse_extract(parse_args(args)?)?))),
         "events" => Op::Page(Box::new(StepKind::Events(parse_events(parse_args(args)?)?))),
@@ -1161,7 +1166,7 @@ fn parse_step(ws: WireStep<'_>, job_timeout: Duration) -> Result<Step, RequestEr
     let kind = match ws.op.as_str() {
         "navigate" => StepKind::Navigate(parse_navigate(parse_args(ws.args)?)?),
         "observe" => StepKind::Observe(parse_observe(parse_args(ws.args)?)?),
-        "act" => StepKind::Act(parse_act(parse_args(ws.args)?)?),
+        "act" => StepKind::Act(Box::new(parse_act(parse_args(ws.args)?)?)),
         "wait" => StepKind::Wait(parse_wait(parse_args(ws.args)?)?),
         "extract" => StepKind::Extract(parse_extract(parse_args(ws.args)?)?),
         other => {
@@ -1441,9 +1446,20 @@ fn parse_act(w: WireAct) -> Result<ActArgs, RequestError> {
 
 /// Parse a selector. `allow_within` is false for the inside of a `within`.
 fn parse_selector(w: WireSelector, allow_within: bool) -> Result<Selector, RequestError> {
-    if w.frame.is_some() {
-        return Err(RequestError::unsupported("Frame-scoped targets are not available yet; targets resolve in the top frame."));
-    }
+    let frame = match w.frame {
+        None => None,
+        Some(_) if !allow_within => {
+            return Err(RequestError::invalid("`frame` belongs on the outer target; its `within` is in the same frame."));
+        }
+        Some(_) if w.reference.is_some() => return Err(RequestError::invalid("A `ref` already names its frame; `frame` does not apply.")),
+        Some(f) => {
+            let ok = f.len() >= 2 && f.len() <= 21 && f.starts_with('f') && f[1..].bytes().all(|b| b.is_ascii_digit());
+            if !ok {
+                return Err(RequestError::invalid("A `frame` looks like \"f2\", as observations show it."));
+            }
+            Some(f)
+        }
+    };
     let forms = usize::from(w.reference.is_some())
         + usize::from(w.role.is_some())
         + usize::from(w.label.is_some())
@@ -1488,7 +1504,7 @@ fn parse_selector(w: WireSelector, allow_within: bool) -> Result<Selector, Reque
         }
         SelectorKind::Css(css)
     };
-    Ok(Selector { kind, within })
+    Ok(Selector { kind, within, frame })
 }
 
 fn checked_text(s: &str, field: &str) -> Result<String, RequestError> {
@@ -1841,9 +1857,16 @@ mod tests {
         // Planned forms are unsupported (not invalid), so callers can tell
         // "not yet" from "wrong".
         assert_eq!(err(&job(r#"{"op":"wait","args":{"until":{"kind":"newTab"}}}"#)).code, ErrorCode::Unsupported);
+        // Frame-scoped targets (S4b): a frame handle on the outer target only.
+        assert!(parse_request(job(r#"{"op":"act","args":{"kind":"click","target":{"role":"button","frame":"f1"}}}"#).as_bytes()).is_ok());
+        assert_eq!(err(&job(r#"{"op":"act","args":{"kind":"click","target":{"ref":"e1","frame":"f1"}}}"#)).code, ErrorCode::InvalidRequest);
         assert_eq!(
-            err(&job(r#"{"op":"act","args":{"kind":"click","target":{"role":"button","frame":"f1"}}}"#)).code,
-            ErrorCode::Unsupported
+            err(&job(r#"{"op":"act","args":{"kind":"click","target":{"role":"button","frame":"x"}}}"#)).code,
+            ErrorCode::InvalidRequest
+        );
+        assert_eq!(
+            err(&job(r#"{"op":"act","args":{"kind":"click","target":{"role":"button","within":{"role":"form","frame":"f1"}}}}"#)).code,
+            ErrorCode::InvalidRequest
         );
         assert_eq!(err(r#"{"v":1,"id":"a","op":"file","args":{}}"#).code, ErrorCode::Unsupported);
         // S3 forms that used to be planned are now accepted.

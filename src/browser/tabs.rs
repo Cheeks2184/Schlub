@@ -48,6 +48,7 @@ use crate::cdp::{CdpError, Connection, Event};
 use crate::policy::{OriginPolicy, origin_of, redact_url};
 use crate::protocol::outcome::ErrorCode;
 
+use super::frames::{Child, MAX_CHILD_SESSIONS, handle_child_event, set_up_child};
 use super::session::{Session, StateHandle, handle_event, policy_decision};
 use super::{BrowserError, Res};
 
@@ -204,6 +205,9 @@ struct Registry {
     /// Frame → owning tab, for attributing refused requests (frame IDs are
     /// unique across the browser; a page's main frame has the target's ID).
     frames: HashMap<String, String>,
+    /// Out-of-process frame session → owning tab (`frames`). Bounded per tab
+    /// by [`super::frames::MAX_CHILD_SESSIONS`]; trimmed with closed tabs.
+    children: HashMap<String, String>,
     /// Session-level record of tabs a page tried to open past [`MAX_TABS`].
     refused: u64,
     /// The latest refusals as (creation counter, opener target), so the input
@@ -250,6 +254,7 @@ impl Registry {
         {
             let t = self.tabs.remove(i);
             self.frames.retain(|_, h| *h != t.handle);
+            self.children.retain(|_, h| *h != t.handle);
         }
     }
 }
@@ -1244,6 +1249,83 @@ impl Tabs {
         })
     }
 
+    /// The tab of an out-of-process frame session.
+    fn state_for_child(&self, sid: &str) -> Option<StateHandle> {
+        self.with(|r| {
+            let h = r.children.get(sid)?;
+            r.by_handle(h).filter(|t| !matches!(t.status, Status::Closed(_))).map(|t| t.state.clone())
+        })
+    }
+
+    /// A tab or frame session attached an out-of-process frame, paused before
+    /// its first script (`frames` module comment). Anything other than a
+    /// frame (a worker) is let run and released: workers belong to their page
+    /// and their requests are under the browser-wide policy.
+    fn on_child_attached(&self, ev: &Event) {
+        let parent = ev.session_id.clone().unwrap_or_default();
+        let info = &ev.params["targetInfo"];
+        let sid = ev.params["sessionId"].as_str().unwrap_or_default().to_string();
+        let waiting = ev.params["waitingForDebugger"] == true;
+        let release = || {
+            if waiting {
+                self.conn.send_detached("Runtime.runIfWaitingForDebugger", json!({}), Some(&sid));
+            }
+            self.conn.send_detached("Target.detachFromTarget", json!({"sessionId": sid}), Some(&parent));
+        };
+        // The tab: the parent is the tab's session or one of its frames'.
+        let owner = self.with(|r| {
+            r.tabs
+                .iter()
+                .find(|t| t.sid == parent && !matches!(t.status, Status::Closed(_)))
+                .map(|t| t.handle.clone())
+                .or_else(|| r.children.get(&parent).cloned())
+                .and_then(|h| r.by_handle(&h).map(|t| (h, t.state.clone())))
+        });
+        let Some((handle, state)) = owner else {
+            release();
+            return;
+        };
+        if info["type"] != "iframe" || sid.is_empty() {
+            release();
+            return;
+        }
+        let frame_id = info["targetId"].as_str().unwrap_or_default().to_string();
+        // Bound the sessions (and with them the documents an index reads). A
+        // frame past the bound runs unobserved, and every later index of the
+        // tab is marked as missing frames (`with_frames`).
+        let over = state.with(|s| s.frames.children.len() >= MAX_CHILD_SESSIONS);
+        if over {
+            state.update(|s| s.frames.refused += 1);
+            release();
+            return;
+        }
+        state.update(|s| {
+            s.frames.children.push(Child { sid: sid.clone(), frame_id: frame_id.clone(), parent_sid: parent.clone(), ready: false });
+            s.frames.changes += 1;
+        });
+        self.update(|r| {
+            r.children.insert(sid.clone(), handle.clone());
+            if r.frames.len() < 4096 {
+                r.frames.insert(frame_id, handle);
+            }
+        });
+        tokio::spawn(set_up_child(self.conn.clone(), state, sid, waiting, Instant::now() + SETUP_BUDGET));
+    }
+
+    /// An out-of-process frame session ended (its frame was removed, moved to
+    /// another process or navigated back into its parent's).
+    fn on_child_detached(&self, ev: &Event) {
+        let sid = ev.params["sessionId"].as_str().unwrap_or_default();
+        if let Some(state) = self.state_for_child(sid) {
+            state.update(|s| s.frames.child_gone(sid));
+            let live: Vec<String> = state.with(|s| s.frames.children.iter().map(|c| c.sid.clone()).collect());
+            self.update(|r| {
+                let h = r.children.get(sid).cloned();
+                r.children.retain(|k, v| h.as_deref() != Some(v.as_str()) || live.contains(k));
+            });
+        }
+    }
+
     /// The tab whose frame made a request, or the foreground tab when the
     /// frame is not known (a new frame's first request can precede its
     /// attach event).
@@ -1301,6 +1383,9 @@ async fn route(tabs: Weak<Tabs>, mut events: mpsc::Receiver<Event>) {
                 policy_decision(&ev, &t.conn, &t.policy, state.as_ref());
             }
             "Target.attachedToTarget" if ev.session_id.is_none() => t.on_attached(&ev),
+            // A tab or frame session attached one of its out-of-process frames.
+            "Target.attachedToTarget" => t.on_child_attached(&ev),
+            "Target.detachedFromTarget" if ev.session_id.is_some() => t.on_child_detached(&ev),
             "Target.detachedFromTarget" if ev.session_id.is_none() => {
                 let sid = ev.params["sessionId"].as_str().unwrap_or_default();
                 let target = t.with(|r| r.tabs.iter().find(|x| x.sid == sid).map(|x| x.target_id.clone()));
@@ -1321,6 +1406,10 @@ async fn route(tabs: Weak<Tabs>, mut events: mpsc::Receiver<Event>) {
             "Target.targetInfoChanged" => t.on_info_changed(&ev.params["targetInfo"]),
             _ => {
                 if let Some(sid) = ev.session_id.as_deref()
+                    && let Some(state) = t.state_for_child(sid)
+                {
+                    handle_child_event(&ev, &state, sid);
+                } else if let Some(sid) = ev.session_id.as_deref()
                     && let Some((handle, state)) = t.state_for(sid)
                 {
                     t.note_frame(&handle, &ev);

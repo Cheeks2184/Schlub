@@ -118,6 +118,9 @@ pub struct PageState {
     pub record_requests: bool,
     pub requests: std::collections::VecDeque<RequestNote>,
     pub events: EventRing,
+    /// The tab's frame documents and out-of-process frame sessions (S4b,
+    /// `frames`).
+    pub frames: super::frames::Frames,
     /// Loader ID → document number, for `d<n>` handles.
     docs: HashMap<String, u64>,
     last_doc: u64,
@@ -256,7 +259,7 @@ impl StateHandle {
         f(&self.state.lock().expect("page state poisoned"))
     }
 
-    fn update(&self, f: impl FnOnce(&mut PageState)) {
+    pub(super) fn update(&self, f: impl FnOnce(&mut PageState)) {
         f(&mut self.state.lock().expect("page state poisoned"));
         self.version.send_modify(|v| *v += 1);
     }
@@ -407,7 +410,7 @@ impl Session {
         deadline: Instant,
     ) -> Res<PendingSetup> {
         let s = Some(sid.as_str());
-        let mut queued = Vec::with_capacity(6);
+        let mut queued = Vec::with_capacity(7);
         queued.push(conn.enqueue("Page.enable", json!({}), s, deadline).await?);
         queued.push(conn.enqueue("Page.setLifecycleEventsEnabled", json!({"enabled": true}), s, deadline).await?);
         // Activity reports from our isolated world. Scoped to contexts named like
@@ -432,6 +435,16 @@ impl Session {
         // File choosers open no browser window: the page's request is
         // reported instead (`Page.fileChooserOpened`) and gets no file.
         queued.push(conn.enqueue("Page.setInterceptFileChooserDialog", json!({"enabled": true}), s, deadline).await?);
+        // Out-of-process frames, attached paused like tabs (`frames`).
+        queued.push(
+            conn.enqueue(
+                "Target.setAutoAttach",
+                json!({"autoAttach": true, "waitForDebuggerOnStart": true, "flatten": true, "filter": [{"type": "iframe"}]}),
+                s,
+                deadline,
+            )
+            .await?,
+        );
         queued.push(conn.enqueue("Page.getFrameTree", json!({}), s, deadline).await?);
         Ok(PendingSetup { queued, conn, sid, target_id, handle, state, policy, experiments, tabs })
     }
@@ -444,9 +457,16 @@ impl Session {
     /// opened the dialog) would only come once it is answered. Answering the
     /// dialog itself goes through the connection directly (`answer_dialog`).
     pub async fn page(&self, method: &str, params: Value, deadline: Instant) -> Result<Value, CdpError> {
+        self.page_in(&self.sid, method, params, deadline).await
+    }
+
+    /// [`Session::page`] on session `sid`: the tab's own, or one of its
+    /// out-of-process frames (`frames`). A dialog any frame opens is the
+    /// tab's (it arrives on the tab's session), so it ends the wait the same way.
+    pub async fn page_in(&self, sid: &str, method: &str, params: Value, deadline: Instant) -> Result<Value, CdpError> {
         let opened_before = self.state.with(|s| s.dialogs);
         let mut rx = self.state.subscribe();
-        let reply = self.conn.enqueue(method, params, Some(&self.sid), deadline).await?.reply(deadline);
+        let reply = self.conn.enqueue(method, params, Some(sid), deadline).await?.reply(deadline);
         tokio::pin!(reply);
         loop {
             rx.borrow_and_update();
@@ -614,7 +634,7 @@ impl Session {
 /// input and focus events. Reports are throttled to one per 25 ms through the
 /// binding; `total` can also be read directly. Nothing here is visible to page
 /// scripts, which run in a different world.
-const WATCH_SCRIPT: &str = r#"(() => {
+pub(super) const WATCH_SCRIPT: &str = r#"(() => {
   if (globalThis.__schlubWatch) return 'ok';
   const st = { total: 0, m: 0, f: false, timer: 0 };
   globalThis.__schlubWatch = st;
@@ -758,6 +778,7 @@ pub(crate) fn policy_decision(ev: &Event, conn: &Connection, policy: &OriginPoli
 
 /// One event of this tab's own CDP session (routed by `tabs::route`).
 pub(crate) fn handle_event(ev: &Event, state: &StateHandle) {
+    super::frames::note_top_frame_event(ev, state);
     match ev.method.as_str() {
         "Page.windowOpen" => state.update(|s| s.window_opens += 1),
         "Page.fileChooserOpened" => state.update(|s| {
@@ -844,6 +865,10 @@ pub(crate) fn handle_event(ev: &Event, state: &StateHandle) {
                 }
                 let doc = s.document_handle(&loader);
                 s.events.push("navigation", json!({"url": redact_url(&url), "document": doc, "sameDocument": false}));
+                // A new top document: every frame document went with the old one.
+                if s.loader.as_deref() != Some(loader.as_str()) {
+                    s.frames.top_replaced();
+                }
                 s.loader = Some(loader);
                 s.url = url;
                 s.commits += 1;

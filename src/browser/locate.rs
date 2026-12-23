@@ -38,6 +38,8 @@ pub struct Target {
     pub loader: String,
     /// Ref the agent can use for this element, when it has one.
     pub r#ref: Option<String>,
+    /// Frame handle when the element is inside a frame (S4b).
+    pub frame: Option<String>,
 }
 
 impl Target {
@@ -46,6 +48,9 @@ impl Target {
         let mut v = json!({"role": self.role, "name": truncate(&self.name, 80), "source": "untrusted_page"});
         if let Some(r) = &self.r#ref {
             v["ref"] = json!(r);
+        }
+        if let Some(f) = &self.frame {
+            v["frame"] = json!(f);
         }
         v
     }
@@ -80,7 +85,7 @@ pub async fn fresh_index(session: &Session, deadline: Instant) -> Res<(PageIndex
                 _ => return Err(session.page_too_large(deadline).await),
             }
         }
-        let r = match session.page("Accessibility.getFullAXTree", json!({}), deadline).await {
+        let mut r = match session.page("Accessibility.getFullAXTree", json!({}), deadline).await {
             Ok(r) => r,
             Err(CdpError::TooLarge) => {
                 if session.current_loader().as_deref() != Some(before.as_str()) {
@@ -94,8 +99,18 @@ pub async fn fresh_index(session: &Session, deadline: Instant) -> Res<(PageIndex
         if after.as_deref() != Some(before.as_str()) {
             continue;
         }
-        let nodes = r["nodes"].as_array().map(Vec::as_slice).unwrap_or(&[]);
-        let idx = PageIndex::from_ax(nodes).ok_or_else(|| BrowserError::internal("empty accessibility tree"))?;
+        let nodes = match r["nodes"].take() {
+            Value::Array(a) => a,
+            _ => Vec::new(),
+        };
+        // Frame documents, spliced in under their `<iframe>` nodes (S4b). A
+        // frame that changed while it was read means reading again.
+        let Some((nodes, frames, complete)) = session.with_frames(nodes, deadline).await? else { continue };
+        if session.current_loader().as_deref() != Some(before.as_str()) {
+            continue;
+        }
+        let mut idx = PageIndex::from_ax(&nodes).ok_or_else(|| BrowserError::internal("empty accessibility tree"))?;
+        idx.set_frames(&frames, complete);
         // An index cut at MAX_INDEX_NODES could resolve a target as unique when
         // a second match lies past the cut: treat it as too large to read whole.
         if idx.incomplete {
@@ -551,9 +566,20 @@ impl Session {
                 None => Err(not_in_part(sel)),
             };
         }
-        let scope = match &sel.within {
+        // The one document a semantic target searches: the frame it names,
+        // or the top document. Its `within` is in the same document.
+        let frame_root = match &sel.frame {
             None => None,
-            Some(w) => match self.resolve_in(idx, loader, w, deadline).await? {
+            Some(h) => Some(self.frame_root(idx, h)?),
+        };
+        let within = sel.within.as_deref().map(|w| {
+            let mut w = w.clone();
+            w.frame = sel.frame.clone();
+            w
+        });
+        let scope = match &within {
+            None => frame_root,
+            Some(w) => match Box::pin(self.resolve_in(idx, loader, w, deadline)).await? {
                 t if t.node.is_some() => t.node,
                 _ => {
                     return Err(BrowserError::new(
@@ -566,10 +592,32 @@ impl Session {
         self.matches_in(idx, sel, scope, deadline).await
     }
 
+    /// Index position of the root of the frame with handle `h`.
+    fn frame_root(&self, idx: &PageIndex, h: &str) -> Res<usize> {
+        // A handle this tab never issued is a different mistake from a frame
+        // that is not on the page now.
+        self.frame_id_of(h)?;
+        match idx.frames.iter().find(|f| f.handle == h) {
+            Some(f) => Ok(f.root),
+            None if idx.missing_frames => Err(BrowserError::new(
+                ErrorCode::NotActionable,
+                format!("Frame {h} could not be read (the page has more frames than can be read at once)."),
+            )
+            .phase("resolve")),
+            None => {
+                Err(BrowserError::new(ErrorCode::NotFound, format!("Frame {h} is not shown on the page now. Observe again."))
+                    .phase("resolve"))
+            }
+        }
+    }
+
     /// Matches of a selector's own form inside the subtree of index node `scope`
-    /// (the whole document when `None`), ignoring the selector's `within`.
+    /// (the whole top document when `None`), ignoring the selector's `within`.
+    /// Only the document `scope` is in is searched: never the inside of a
+    /// frame below it (S4b, `frames`).
     pub async fn matches_in(&self, idx: &PageIndex, sel: &Selector, scope: Option<usize>, deadline: Instant) -> Res<Vec<Hit>> {
-        let inside = |i: usize| scope.is_none_or(|s| idx.within(i, s) && i != s);
+        let doc = scope.map_or(0, |s| idx.nodes[s].doc);
+        let inside = |i: usize| idx.nodes[i].doc == doc && scope.is_none_or(|s| idx.within(i, s) && i != s);
         let nodes = &idx.nodes;
         let hits: Vec<Hit> = match &sel.kind {
             SelectorKind::Ref(_) => unreachable!("refs are resolved by resolve_in"),
@@ -615,6 +663,13 @@ impl Session {
     /// CSS matches via the browser's DOM (`DOM.querySelectorAll`), which page
     /// scripts cannot redefine. Does not pierce shadow roots.
     async fn css_matches(&self, idx: &PageIndex, css: &str, scope: Option<usize>, deadline: Instant) -> Res<Vec<Hit>> {
+        if scope.is_some_and(|s| idx.nodes[s].doc != 0) {
+            return Err(BrowserError::new(
+                ErrorCode::Unsupported,
+                "A `css` target searches the top document only. Inside a frame use a role, label, text or ref.",
+            )
+            .phase("resolve"));
+        }
         let doc = self.page("DOM.getDocument", json!({"depth": 0}), deadline).await?;
         let mut root = doc["root"]["nodeId"].as_i64().ok_or_else(|| BrowserError::internal("no document node"))?;
         if let Some(s) = scope {
@@ -659,7 +714,7 @@ impl Session {
         }
         let hits = Box::pin(self.matches(idx, loader, sel, deadline)).await?;
         match hits.len() {
-            0 => Err(BrowserError::new(ErrorCode::NotFound, format!("No {} was found on the page.", Self::describe(sel)))),
+            0 => Err(self.not_found(idx, loader, sel, deadline).await),
             1 => Ok(self.target_for(idx, loader, hits[0])),
             n => {
                 let candidates = hits.iter().take(MAX_CANDIDATES).map(|h| self.candidate(idx, loader, *h)).collect();
@@ -674,6 +729,41 @@ impl Session {
                 Err(e)
             }
         }
+    }
+
+    /// The answer for a target with no match. A top-document target that
+    /// matches only inside frames is not resolved there (nothing resolves
+    /// into a frame implicitly), but the matches are offered with their
+    /// frames, so the agent can choose one by ref or name its frame.
+    async fn not_found(&self, idx: &PageIndex, loader: &str, sel: &Selector, deadline: Instant) -> BrowserError {
+        let plain = BrowserError::new(ErrorCode::NotFound, format!("No {} was found on the page.", Self::describe(sel)));
+        if sel.frame.is_some() || sel.within.is_some() || idx.frames.is_empty() || idx.subtree.is_some() {
+            return plain;
+        }
+        let mut found = Vec::new();
+        let mut frames: Vec<String> = Vec::new();
+        for f in &idx.frames {
+            let Ok(hits) = self.matches_in(idx, sel, Some(f.root), deadline).await else { continue };
+            if !hits.is_empty() && !frames.contains(&f.handle) {
+                frames.push(f.handle.clone());
+            }
+            found.extend(hits);
+        }
+        if found.is_empty() {
+            return plain;
+        }
+        let mut e = BrowserError::new(
+            ErrorCode::NotFound,
+            format!(
+                "No {} is in the page itself; {} {} inside frames ({}). Choose one by ref, or name its frame with `frame`.",
+                Self::describe(sel),
+                found.len(),
+                if found.len() == 1 { "is" } else { "are" },
+                frames.join(", ")
+            ),
+        );
+        e.candidates = found.iter().take(MAX_CANDIDATES).map(|h| self.candidate(idx, loader, *h)).collect();
+        e
     }
 
     /// A target for a hit, issuing or reusing its ref.
@@ -693,12 +783,20 @@ impl Session {
                     ctx,
                     loader: loader.to_string(),
                     r#ref: Some(r),
+                    frame: idx.frame_of(i).map(|f| f.handle.clone()),
                 }
             }
             // Not in the accessibility tree (not rendered): no fingerprint, no ref.
-            Hit::Dom(b) => {
-                Target { backend: b, node: None, role: String::new(), name: String::new(), ctx: 0, loader: loader.to_string(), r#ref: None }
-            }
+            Hit::Dom(b) => Target {
+                backend: b,
+                node: None,
+                role: String::new(),
+                name: String::new(),
+                ctx: 0,
+                loader: loader.to_string(),
+                r#ref: None,
+                frame: None,
+            },
         }
     }
 
@@ -751,6 +849,7 @@ impl Session {
                 ctx: entry.ctx,
                 loader: loader.to_string(),
                 r#ref: Some(r.to_string()),
+                frame: node.and_then(|i| idx.frame_of(i)).map(|f| f.handle.clone()),
             })
         };
         match idx.by_backend(entry.backend) {
@@ -768,12 +867,24 @@ impl Session {
         }
     }
 
-    /// Evaluate `function` with `this` bound to the element, in our isolated world.
-    /// Returns `Ok(None)` when the node can no longer be resolved (removed or GC'd).
+    /// Evaluate `function` with `this` bound to the element, in our isolated
+    /// world of the element's document (the top document or its frame's).
+    /// Returns `Ok(None)` when the node can no longer be resolved (removed or
+    /// GC'd, or its frame document is gone).
     pub async fn call_on(&self, backend: i64, function: &str, args: Vec<Value>, deadline: Instant) -> Res<Option<Value>> {
-        let ctx = self.world(deadline).await?;
+        let Some(route) = self.route(backend) else { return Ok(None) };
+        let ctx = match self.world_in(route.slot, deadline).await {
+            Ok(c) => c,
+            Err(_) if self.route(backend).is_none() => return Ok(None),
+            Err(e) => return Err(e),
+        };
         let obj = match self
-            .page("DOM.resolveNode", json!({"backendNodeId": backend, "executionContextId": ctx, "objectGroup": "schlub"}), deadline)
+            .page_in(
+                &route.sid,
+                "DOM.resolveNode",
+                json!({"backendNodeId": route.raw, "executionContextId": ctx, "objectGroup": "schlub"}),
+                deadline,
+            )
             .await
         {
             Ok(v) => v,
@@ -782,7 +893,8 @@ impl Session {
         };
         let Some(object_id) = obj["object"]["objectId"].as_str() else { return Ok(None) };
         let r = self
-            .page(
+            .page_in(
+                &route.sid,
                 "Runtime.callFunctionOn",
                 json!({"functionDeclaration": function, "objectId": object_id, "arguments": args, "returnByValue": true, "awaitPromise": true}),
                 deadline,
@@ -796,8 +908,10 @@ impl Session {
         }
     }
 
-    /// Is this node attached to the current top-level document (including inside
-    /// open or closed shadow trees)?
+    /// Is this node attached to its document (including inside open or closed
+    /// shadow trees)? For a node in a frame, that is the frame's current
+    /// document, and the frame document must still be the one the node was
+    /// found in (its slot is live, `frames`).
     pub async fn in_top_document(&self, backend: i64, deadline: Instant) -> Res<bool> {
         let v = self
             .call_on(
@@ -810,24 +924,44 @@ impl Session {
         Ok(v == Some(Value::Bool(true)))
     }
 
-    /// Content quads of an element in viewport CSS pixels; empty if not rendered.
+    /// Content quads of an element in top viewport CSS pixels; empty if not
+    /// rendered (or its frame document is gone). The tab's session already
+    /// places same-process frame content; an out-of-process frame's quads are
+    /// mapped through its `<iframe>` boxes (`frames`).
     pub async fn quads(&self, backend: i64, deadline: Instant) -> Res<Vec<[f64; 8]>> {
-        match self.page("DOM.getContentQuads", json!({"backendNodeId": backend}), deadline).await {
-            Ok(v) => Ok(v["quads"]
-                .as_array()
-                .map(|qs| {
-                    qs.iter()
-                        .filter_map(|q| {
-                            let a: Vec<f64> = q.as_array()?.iter().filter_map(Value::as_f64).collect();
-                            <[f64; 8]>::try_from(a).ok()
-                        })
-                        .collect()
-                })
-                .unwrap_or_default()),
-            // "Could not compute content quads": not rendered (display:none etc.).
-            Err(CdpError::Protocol { .. }) => Ok(Vec::new()),
-            Err(e) => Err(e.into()),
+        let Some(route) = self.route(backend) else { return Ok(Vec::new()) };
+        let quads: Vec<[f64; 8]> =
+            match self.page_in(&route.sid, "DOM.getContentQuads", json!({"backendNodeId": route.raw}), deadline).await {
+                Ok(v) => v["quads"]
+                    .as_array()
+                    .map(|qs| {
+                        qs.iter()
+                            .filter_map(|q| {
+                                let a: Vec<f64> = q.as_array()?.iter().filter_map(Value::as_f64).collect();
+                                <[f64; 8]>::try_from(a).ok()
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+                // "Could not compute content quads": not rendered (display:none etc.).
+                Err(CdpError::Protocol { .. }) => return Ok(Vec::new()),
+                Err(e) => return Err(e.into()),
+            };
+        if !route.remote || quads.is_empty() {
+            return Ok(quads);
         }
+        let ((ox, oy), k) = self.frame_transform(&route.sid, deadline).await?;
+        Ok(quads
+            .into_iter()
+            .map(|q| {
+                let mut m = q;
+                for p in 0..4 {
+                    m[2 * p] = ox + q[2 * p] * k;
+                    m[2 * p + 1] = oy + q[2 * p + 1] * k;
+                }
+                m
+            })
+            .collect())
     }
 
     /// Does the element have a rendered box with area?

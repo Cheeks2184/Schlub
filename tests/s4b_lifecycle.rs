@@ -49,8 +49,7 @@ impl H {
         H { fx, c }
     }
 
-    // Used by the frame tests (cross-site frames need the second site).
-    #[allow(dead_code)]
+    /// A session that also grants the fixture's second site (cross-site frames).
     async fn with_second() -> H {
         let fx = Fixture::start().await.expect("fixture starts");
         let c = builder(&fx, true).spawn().await.expect("controller starts");
@@ -390,8 +389,11 @@ async fn closed_tabs_answer_with_tab_closed() {
     let p = o.data.unwrap()["newTabs"][0]["tab"].as_str().unwrap().to_string();
 
     // The page closes its own tab in answer to the click.
+    // The click is answered as stopped by the close, not as uncertain.
     let o = h.click(Some(&p), "Close this tab").await;
-    eprintln!("SELF-CLOSE {}", show(&o));
+    assert!(o.ok, "{}", show(&o));
+    assert_eq!(o.data.as_ref().unwrap()["tabClosed"], true, "{}", show(&o));
+    assert!(o.warnings.iter().any(|w| w.code == "tab_closed"), "{}", show(&o));
     let list = h.tabs_until(|l| l["foreground"] == "t1").await;
     assert_eq!(list["foreground"], "t1", "the opener comes back to the front: {list}");
     let closed = list["tabs"].as_array().unwrap().iter().find(|t| t["tab"] == json!(p)).cloned().unwrap();
@@ -412,7 +414,6 @@ async fn closed_tabs_answer_with_tab_closed() {
     // A popup that closes itself while it is being brought to the front.
     let o = h.click(Some("t1"), "Open closing popup").await;
     assert!(o.ok, "{}", show(&o));
-    eprintln!("CLOSING {}", show(&o));
     let list = h.tabs_until(|l| l["foreground"] == "t1" && handles(l, "open").len() == 1).await;
     assert_eq!(list["foreground"], "t1", "{list}");
     // Input goes where it should afterwards.
@@ -612,7 +613,6 @@ async fn leave_page_dialogs() {
     // Leaving by navigation: the guard asks; dismissing stays on the page.
     let o = h.call("navigate", json!({"kind": "go", "url": h.fx.s4_url("tabs?name=away")})).await;
     assert_eq!(code(&o), "dialog_pending", "{}", show(&o));
-    eprintln!("NAV {}", show(&o));
     let g = detail(&o)["dialog"].as_str().unwrap().to_string();
     assert_eq!(detail(&o)["dialogType"], "beforeunload");
     h.ok("dialog", json!({"kind": "dismiss", "dialog": g})).await;
@@ -762,4 +762,328 @@ async fn stop_ends_a_slow_load() {
     let s = h.ok("navigate", json!({"kind": "stop"})).await;
     assert_eq!(s["stopped"], false, "{s}");
     h.close().await;
+}
+
+// ---- frames ------------------------------------------------------------------
+
+/// Records of an observation that belong to frame `f` (or to the top
+/// document when `None`), as `role name`.
+fn in_frame(records: &[Value], f: Option<&str>) -> Vec<String> {
+    records
+        .iter()
+        .filter(|r| r["frame"].as_str() == f)
+        .map(|r| format!("{} {}", r["role"].as_str().unwrap_or(""), r["name"].as_str().unwrap_or("")))
+        .collect()
+}
+
+/// The frames an observation shows, by `<iframe>` title: (handle, record).
+fn frame_records(records: &[Value]) -> std::collections::HashMap<String, (String, Value)> {
+    records
+        .iter()
+        .filter(|r| r["role"] == "frame")
+        .filter_map(|r| Some((r["name"].as_str()?.to_string(), (r["holds"].as_str()?.to_string(), r.clone()))))
+        .collect()
+}
+
+/// The ref of a record in frame `f` with this role and name.
+fn ref_in(records: &[Value], f: &str, role: &str, name: &str) -> String {
+    records
+        .iter()
+        .find(|r| r["frame"] == f && r["role"] == role && r["name"] == name)
+        .and_then(|r| r["ref"].as_str())
+        .unwrap_or_else(|| panic!("no {role} {name} in {f}: {records:?}"))
+        .to_string()
+}
+
+/// Observe the first tab's structure; the records and the frames by title.
+async fn frames_view(h: &H) -> (Vec<Value>, std::collections::HashMap<String, (String, Value)>) {
+    let v = h.ok_on(Some("t1"), "observe", json!({"view": "structure"})).await;
+    let recs = v["nodes"].as_array().cloned().unwrap_or_default();
+    let frames = frame_records(&recs);
+    (recs, frames)
+}
+
+#[tokio::test]
+async fn frames_are_observed_and_never_entered_implicitly() {
+    let h = H::with_second().await;
+    h.go(None, "frames").await;
+    let (recs, frames) = frames_view(&h).await;
+    assert_eq!(frames.len(), 5, "{recs:?}");
+    // Each frame's content follows its `<iframe>`, marked with its handle.
+    for (title, name) in
+        [("Billing", "billing"), ("Shipping", "shipping"), ("Sandboxed", "sandboxed"), ("Outer", "outer"), ("Inner", "inner")]
+    {
+        let f = &frames[title].0;
+        assert_eq!(
+            in_frame(&recs, Some(f)).into_iter().filter(|r| !r.starts_with("frame ")).collect::<Vec<_>>(),
+            vec![format!("heading {name}"), "textbox Name".into(), "button Save".into(), "button Check".into(), "status ".into()],
+            "{title}: {recs:?}"
+        );
+    }
+    // Origins: the cross-site frame is on the second site; the sandboxed
+    // frame is marked; the inner frame sits inside the outer one.
+    assert_eq!(frames["Shipping"].1["origin"], json!(h.fx.second_origin()));
+    assert_eq!(frames["Billing"].1["origin"], json!(h.fx.allowed_origin()));
+    assert_eq!(frames["Sandboxed"].1["sandboxed"], true);
+    assert!(frames["Billing"].1.get("sandboxed").is_none());
+    assert_eq!(frames["Inner"].1["frame"], json!(frames["Outer"].0));
+    assert_eq!(
+        in_frame(&recs, None),
+        vec![
+            "heading Frames",
+            "frame Billing",
+            "frame Shipping",
+            "frame Sandboxed",
+            "frame Outer",
+            "button Swap shipping",
+            "button Cover frames",
+            "status "
+        ]
+    );
+
+    // Five frames hold a field labeled "Name". A target without `frame`
+    // searches the page itself: nothing is entered, and the five are offered
+    // with their frames.
+    let o = h.call("act", json!({"kind": "fill", "target": {"label": "Name"}, "text": "x"})).await;
+    assert_eq!(code(&o), "not_found", "{}", show(&o));
+    assert_eq!(o.effect, Effect::None);
+    let e = o.error.as_ref().unwrap();
+    assert_eq!(e.candidates.len(), 5, "{}", show(&o));
+    let mut offered: Vec<&str> = e.candidates.iter().filter_map(|c| c["frame"].as_str()).collect();
+    offered.sort_unstable();
+    let mut all: Vec<&str> = frames.values().map(|(f, _)| f.as_str()).collect();
+    all.sort_unstable();
+    assert_eq!(offered, all, "{}", show(&o));
+    assert!(e.message.contains("inside frames"), "{}", e.message);
+    // Named frames resolve; an unknown handle is its own error.
+    let o = h.call("act", json!({"kind": "fill", "target": {"label": "Name", "frame": "f99"}, "text": "x"})).await;
+    assert_eq!(code(&o), "not_found", "{}", show(&o));
+    assert!(o.error.as_ref().unwrap().message.contains("f99"), "{}", show(&o));
+    // A frame's own `within` stays in that frame; css is top-document only.
+    let o = h.call("act", json!({"kind": "click", "target": {"css": "button", "frame": frames["Billing"].0}})).await;
+    assert_eq!(code(&o), "unsupported", "{}", show(&o));
+    assert!(h.ledger().iter().all(|e| e.page != "frames"), "nothing was entered");
+}
+
+#[tokio::test]
+async fn actions_in_frames_reach_their_own_document() {
+    let h = H::with_second().await;
+    h.go(None, "frames").await;
+    let (recs, frames) = frames_view(&h).await;
+    // By frame handle: same-site, cross-site, sandboxed and nested frames.
+    for (title, name) in [("Billing", "billing"), ("Shipping", "shipping"), ("Sandboxed", "sandboxed"), ("Inner", "inner")] {
+        let f = &frames[title].0;
+        h.ok("act", json!({"kind": "fill", "target": {"label": "Name", "frame": f}, "text": format!("{name} note")})).await;
+        let o = h
+            .call(
+                "act",
+                json!({"kind": "click", "target": {"role": "button", "name": "Save", "frame": f},
+                       "expect": {"kind": "textEquals", "target": {"role": "status", "frame": f}, "text": format!("Saved {name}")}}),
+            )
+            .await;
+        assert!(o.ok, "{title}: {}", show(&o));
+        assert_eq!(o.data.as_ref().unwrap()["target"]["frame"], json!(f), "{}", show(&o));
+    }
+    // By ref, from the observation: the outer frame.
+    let save = ref_in(&recs, &frames["Outer"].0, "button", "Save");
+    let field = ref_in(&recs, &frames["Outer"].0, "textbox", "Name");
+    h.ok("act", json!({"kind": "fill", "target": {"ref": field}, "text": "outer note"})).await;
+    h.ok("act", json!({"kind": "click", "target": {"ref": save}})).await;
+    let mut saved = h.entries("frames", "save", 5).await;
+    saved.sort();
+    assert_eq!(
+        saved,
+        vec!["billing:billing note", "inner:inner note", "outer:outer note", "sandboxed:sandboxed note", "shipping:shipping note"],
+        "every input reached its own frame"
+    );
+    // Values typed into frames are not shown (fail closed: protected fields
+    // are only recognised in the top document).
+    let (recs, _) = frames_view(&h).await;
+    assert!(recs.iter().all(|r| r.get("value").is_none()), "{recs:?}");
+}
+
+#[tokio::test]
+async fn covered_frames_and_frame_dialogs() {
+    let h = H::with_second().await;
+    h.go(None, "frames").await;
+    let (_, frames) = frames_view(&h).await;
+    h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Cover frames"}})).await;
+    // A cover in the page over a frame blocks input to the frame's content,
+    // same-process or not (ancestor occlusion), and names the cover.
+    for title in ["Billing", "Shipping"] {
+        let o = h
+            .call(
+                "act",
+                json!({"kind": "click", "target": {"role": "button", "name": "Save", "frame": frames[title].0}, "timeoutMs": 2500}),
+            )
+            .await;
+        assert!(!o.ok, "{title}: {}", show(&o));
+        assert_eq!(o.effect, Effect::None, "{title}: {}", show(&o));
+        assert!(show(&o).contains("Cover"), "{title}: {}", show(&o));
+    }
+    h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Close cover"}})).await;
+    assert!(h.ledger().iter().all(|e| e.action != "save"), "nothing was saved under the cover");
+
+    // An alert from a cross-site frame is the tab's dialog.
+    let o = h.call("act", json!({"kind": "click", "target": {"role": "button", "name": "Check", "frame": frames["Shipping"].0}})).await;
+    assert!(o.ok, "{}", show(&o));
+    let d = o.data.as_ref().unwrap()["dialog"].clone();
+    assert_eq!(d["message"], "Checked shipping", "{}", show(&o));
+    h.ok("dialog", json!({"kind": "accept", "dialog": d["dialog"]})).await;
+    assert_eq!(h.entries("frames", "checked", 1).await, vec!["shipping".to_string()]);
+}
+
+#[tokio::test]
+async fn swapped_frames_retire_their_refs() {
+    let h = H::with_second().await;
+    h.go(None, "frames").await;
+    let (recs, frames) = frames_view(&h).await;
+    let f = frames["Shipping"].0.clone();
+    let old = ref_in(&recs, &f, "button", "Save");
+    // The frame moves to the main site: same frame, new document, new process.
+    h.ok(
+        "act",
+        json!({"kind": "click", "target": {"role": "button", "name": "Swap shipping"},
+               "expect": {"kind": "textEquals", "target": {"role": "status"}, "text": "Shipping on the main site"}}),
+    )
+    .await;
+    let o = h.call("act", json!({"kind": "click", "target": {"ref": old}})).await;
+    assert_eq!(code(&o), "stale_ref", "{}", show(&o));
+    assert_eq!(o.effect, Effect::None);
+    // Observed again: the same frame handle, its new origin and new refs.
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let (recs, frames) = loop {
+        let (recs, frames) = frames_view(&h).await;
+        if frames.get("Shipping").is_some_and(|(_, r)| r["origin"] == json!(h.fx.allowed_origin())) || Instant::now() > deadline {
+            break (recs, frames);
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    };
+    assert_eq!(frames["Shipping"].0, f, "the frame keeps its handle");
+    assert_eq!(frames["Shipping"].1["origin"], json!(h.fx.allowed_origin()));
+    let new = ref_in(&recs, &f, "button", "Save");
+    assert_ne!(new, old);
+    h.ok("act", json!({"kind": "click", "target": {"ref": new}})).await;
+    assert_eq!(h.entries("frames", "save", 1).await, vec!["shipping:".to_string()]);
+}
+
+#[tokio::test]
+async fn frames_from_ungranted_sites_stay_blocked() {
+    let h = H::with_second().await;
+    // The frame's request is refused by the browser-wide policy, and the
+    // navigation that caused it says so.
+    let o = h.call("navigate", json!({"kind": "go", "url": h.fx.s4_url("frames?blocked=1")})).await;
+    assert!(o.ok, "{}", show(&o));
+    assert!(o.warnings.iter().any(|w| w.code == "blocked_requests" && show(&o).contains("127.0.0.3")), "{}", show(&o));
+    let o = h.call("observe", json!({"view": "structure"})).await;
+    assert!(o.ok, "{}", show(&o));
+    let recs = o.data.as_ref().unwrap()["nodes"].as_array().cloned().unwrap_or_default();
+    let frames = frame_records(&recs);
+    assert_eq!(frames["Elsewhere"].1["blocked"], true, "{recs:?}");
+    assert!(frames["Elsewhere"].1.get("origin").is_none());
+    // Whatever the browser shows in its place is never acted on.
+    if let Some((f, _)) = frames.get("Elsewhere") {
+        for r in recs.iter().filter(|r| r["frame"] == json!(f) && r["ref"].is_string()) {
+            let o = h.call("act", json!({"kind": "click", "target": {"ref": r["ref"]}, "timeoutMs": 2000})).await;
+            assert!(!o.ok, "{}", show(&o));
+        }
+    }
+    assert!(h.ledger().iter().all(|e| !e.item.starts_with("elsewhere")));
+}
+
+/// S4b acceptance: target mutation and process-swap trials with zero
+/// misroutes. Each trial changes the target graph (a frame moves between
+/// processes, the foreground moves between tabs) and then sends input that
+/// names its document; the ledger must show every input in exactly the
+/// document it named, in order, and a ref from before a process swap must
+/// answer `stale_ref` without effect. `SCHLUB_TRIALS` overrides the count.
+#[tokio::test]
+async fn target_mutation_trials_never_misroute() {
+    let trials: usize = std::env::var("SCHLUB_TRIALS").ok().and_then(|v| v.parse().ok()).unwrap_or(100);
+    let h = H::with_second().await;
+    h.go(None, "frames").await;
+    let opened = h.ok("tab", json!({"kind": "new", "focus": false, "url": h.fx.s4_url("tabs?name=b")})).await;
+    let t2 = opened["tab"]["tab"].as_str().unwrap_or_else(|| panic!("{opened}")).to_string();
+    let (recs, frames) = frames_view(&h).await;
+    let f = |t: &str| frames[t].0.clone();
+    let mut stale = Some(ref_in(&recs, &f("Shipping"), "button", "Save"));
+    let mut expected: Vec<(String, String)> = Vec::new();
+    let mut swaps = 0;
+    let start = Instant::now();
+    let save_in = |frame: String, note: String| {
+        let h = &h;
+        async move {
+            h.ok_on(Some("t1"), "act", json!({"kind": "fill", "target": {"label": "Name", "frame": frame}, "text": note})).await;
+            h.ok_on(Some("t1"), "act", json!({"kind": "click", "target": {"role": "button", "name": "Save", "frame": frame}})).await;
+        }
+    };
+    for i in 0..trials {
+        let note = format!("t{i}");
+        match i % 5 {
+            0 => {
+                // Process swap, then input into the moved frame.
+                swaps += 1;
+                let site = if swaps % 2 == 1 { h.fx.allowed_origin() } else { h.fx.second_origin() };
+                let status = if swaps % 2 == 1 { "Shipping on the main site" } else { "Shipping on the second site" };
+                h.ok_on(
+                    Some("t1"),
+                    "act",
+                    json!({"kind": "click", "target": {"role": "button", "name": "Swap shipping"},
+                           "expect": {"kind": "textEquals", "target": {"role": "status"}, "text": status}}),
+                )
+                .await;
+                // The frame has its new document (and process) before input.
+                let end = Instant::now() + Duration::from_secs(5);
+                loop {
+                    let (_, now) = frames_view(&h).await;
+                    if now["Shipping"].1["origin"] == json!(site) {
+                        break;
+                    }
+                    assert!(Instant::now() < end, "trial {i}: the frame did not move to {site}: {:?}", now["Shipping"]);
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+                save_in(f("Shipping"), note.clone()).await;
+                expected.push(("frames".into(), format!("shipping:{note}")));
+            }
+            1 => {
+                save_in(f("Billing"), note.clone()).await;
+                expected.push(("frames".into(), format!("billing:{note}")));
+            }
+            2 => {
+                save_in(f("Inner"), note.clone()).await;
+                expected.push(("frames".into(), format!("inner:{note}")));
+            }
+            3 => {
+                // The foreground moves to the other tab and back.
+                h.ok_on(Some(&t2), "tab", json!({"kind": "focus"})).await;
+                h.ok_on(Some(&t2), "act", json!({"kind": "fill", "target": {"label": "Note"}, "text": note})).await;
+                h.ok_on(Some(&t2), "act", json!({"kind": "click", "target": {"role": "button", "name": "Save"}})).await;
+                expected.push(("tabs".into(), format!("b:{note}")));
+                h.ok_on(Some("t1"), "tab", json!({"kind": "focus"})).await;
+            }
+            _ => {
+                // A ref from before the last swap never reaches the new document.
+                if let Some(r) = stale.take() {
+                    let o = h.on(Some("t1"), "act", json!({"kind": "click", "target": {"ref": r}})).await;
+                    assert_eq!(code(&o), "stale_ref", "trial {i}: {}", show(&o));
+                    assert_eq!(o.effect, Effect::None, "trial {i}");
+                }
+                save_in(f("Sandboxed"), note.clone()).await;
+                expected.push(("frames".into(), format!("sandboxed:{note}")));
+                let (recs, _) = frames_view(&h).await;
+                stale = Some(ref_in(&recs, &f("Shipping"), "button", "Save"));
+            }
+        }
+        // After every trial: exactly the inputs so far, each where it was sent.
+        let end = Instant::now() + Duration::from_secs(4);
+        let got = loop {
+            let got: Vec<(String, String)> = h.ledger().into_iter().filter(|e| e.action == "save").map(|e| (e.page, e.item)).collect();
+            if got.len() >= expected.len() || Instant::now() > end {
+                break got;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        };
+        assert_eq!(got, expected, "trial {i}: misrouted or missing input");
+    }
+    println!("{trials} trials, {swaps} process swaps, zero misroutes, {:.1} s", start.elapsed().as_secs_f64());
 }

@@ -207,13 +207,14 @@ fn selector_at(nested: bool, d: Detail) -> Value {
     });
     if !nested {
         props["within"] = selector_at(true, d);
+        props["frame"] = json!({"type": "string", "pattern": "^f[0-9]{1,20}$", "description": "Search inside this frame (a handle observations show, e.g. f2) instead of the top document. Not with ref."});
     }
     json!({
         "type": "object",
         "description": if nested {
             "The container: exactly one of ref, role (+name/hasText), label, text or css."
         } else {
-            "Exactly one of: ref; role (optionally with name and/or hasText); label; text; css. Optionally `within` another element (not with ref). Names and text match exactly after collapsing whitespace, in the top document, including open shadow roots. A target matching nothing or several elements fails instead of guessing."
+            "Exactly one of: ref; role (optionally with name and/or hasText); label; text; css. Optionally `within` another element (not with ref). Names and text match exactly after collapsing whitespace, in the top document (or the `frame` named), including open shadow roots. A target matching nothing or several elements fails instead of guessing."
         },
         "properties": props,
         "additionalProperties": false
@@ -234,7 +235,7 @@ pub enum Detail {
     Compact,
 }
 
-const SELECTOR_WORDS: &str = "Exactly one of ref (e.g. e7); role (+ name, hasText); label; text; css. Optional within: {container target}. Exact match after collapsing whitespace; zero or several matches fail.";
+const SELECTOR_WORDS: &str = "Exactly one of ref (e.g. e7); role (+ name, hasText); label; text; css. Optional within: {container target}; frame (e.g. f2) to search a frame. Exact match after collapsing whitespace; zero or several matches fail.";
 const PREDICATE_WORDS: &str = "Condition {kind, ...}: visible|hidden {target}; enabled|checked {target, value?}; textEquals {target, text}; count {target, equals|min|max}; urlMatches {origin?, pathPrefix?}; documentReady {state?}; dialog; changedSince {revision}; all|any {of:[conditions]}. Ambiguous targets make it unknown.";
 
 fn compact_selector(nested: bool) -> Value {
@@ -245,6 +246,7 @@ fn compact_selector(nested: bool) -> Value {
     });
     if !nested {
         props["within"] = json!({"type": "object"});
+        props["frame"] = s.clone();
     }
     json!({"type": "object", "description": SELECTOR_WORDS, "properties": props, "additionalProperties": false})
 }

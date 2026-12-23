@@ -428,7 +428,9 @@ mod tests {
         // fourteen action kinds in compact form, measured at 14.5 KB (D10, S3 update), still
         // a third smaller than Playwright MCP's default list. S4b adds `tab`,
         // `dialog` and a `tab` field on every page tool; shorter `id` and
-        // `timeoutMs` schemas keep it at 16.1 KB. Budget: 16 KiB.
+        // `timeoutMs` schemas keep it at 16.1 KB; frame targets (`frame` on
+        // a target, the `frame` event type) bring it to 16,299 bytes.
+        // Budget: 16 KiB.
         let bytes = serde_json::to_vec(&t).unwrap().len();
         assert!(bytes < 16 * 1024, "tools/list is {bytes} bytes");
     }

@@ -55,7 +55,7 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx, shut
         "tabs" => name_param(query, "t").map(|n| tabs_page(&n)),
         "dialogs" => Some(dialogs_page()),
         "history" => query_param(query, "n").and_then(|n| n.parse::<u32>().ok()).filter(|n| (1..=3).contains(n)).map(history_page),
-        "frames" => Some(frames_page(&ctx.second_origin, &ctx.allowed_origin)),
+        "frames" => Some(frames_page(&ctx.second_origin, &ctx.allowed_origin, query_param(query, "blocked") == Some("1"))),
         "frame" => name_param(query, "f").map(|n| frame_page(&n, query_param(query, "nest") == Some("1"))),
         "pickers" => Some(pickers_page()),
         "slow" => return slow_page(stream, shutdown).await,
@@ -214,15 +214,25 @@ window.addEventListener('popstate', (e) => {{ step = (e.state && e.state.step) |
 /// button: a same-site frame, a cross-site frame (another process), a
 /// sandboxed frame (opaque origin, also another process in Chrome 159) and a
 /// frame nested in a frame. "Swap shipping" moves the cross-site frame to
-/// the main site and back, which moves it between processes.
-fn frames_page(second: &str, main: &str) -> String {
+/// the main site and back, which moves it between processes. "Cover frames"
+/// lays a dialog over the whole page (frames included) until "Close cover".
+/// With `blocked=1` a further frame comes from a site no session grants.
+fn frames_page(second: &str, main: &str, blocked: bool) -> String {
+    let elsewhere = if blocked {
+        // Same port, an address no test grants (127.0.0.3).
+        let port = main.rsplit(':').next().unwrap_or("9");
+        format!("\n<iframe title=\"Elsewhere\" src=\"http://127.0.0.3:{port}/s4/frame?name=elsewhere\"></iframe>")
+    } else {
+        String::new()
+    };
     let body = format!(
         r#"<h1>Frames</h1>
 <iframe title="Billing" src="/s4/frame?name=billing"></iframe>
 <iframe id="shipping" title="Shipping" src="{second}/s4/frame?name=shipping"></iframe>
 <iframe title="Sandboxed" sandbox="allow-scripts" src="/s4/frame?name=sandboxed"></iframe>
-<iframe title="Outer" src="/s4/frame?name=outer&nest=1"></iframe>
+<iframe title="Outer" src="/s4/frame?name=outer&nest=1"></iframe>{elsewhere}
 <button type="button" id="swap">Swap shipping</button>
+<button type="button" id="cover">Cover frames</button>
 <p role="status" id="status">Shipping on the second site</p>"#
     );
     let script = format!(
@@ -234,18 +244,32 @@ document.getElementById('swap').addEventListener('click', () => {{
   document.getElementById('shipping').src = (away ? SECOND : MAIN) + '/s4/frame?name=shipping';
   document.getElementById('status').textContent = away ? 'Shipping on the second site' : 'Shipping on the main site';
 }});
+document.getElementById('cover').addEventListener('click', () => {{
+  const d = document.createElement('div');
+  d.setAttribute('role', 'dialog');
+  d.setAttribute('aria-label', 'Cover');
+  d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.2)';
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = 'Close cover';
+  b.addEventListener('click', () => d.remove());
+  d.append(b);
+  document.body.append(d);
+}});
 "#
     );
     shell("Frames", &body, &script)
 }
 
-/// `/s4/frame?name=F[&nest=1]`: the frame content. Save records `F:<name>`.
+/// `/s4/frame?name=F[&nest=1]`: the frame content. Save records `F:<name>`;
+/// Check opens an alert from the frame.
 fn frame_page(name: &str, nest: bool) -> String {
     let inner = if nest { "<iframe title=\"Inner\" src=\"/s4/frame?name=inner\"></iframe>" } else { "" };
     let body = format!(
         r#"<h2>{name}</h2>
 <label>Name <input id="n"></label>
 <button type="button" id="save">Save</button>
+<button type="button" id="check">Check</button>
 <p role="status" id="status"></p>
 {inner}"#
     );
@@ -256,6 +280,7 @@ document.getElementById('save').addEventListener('click', () => {{
   post('frames', 'save', NAME + ':' + document.getElementById('n').value);
   document.getElementById('status').textContent = 'Saved ' + NAME;
 }});
+document.getElementById('check').addEventListener('click', () => {{ alert('Checked ' + NAME); post('frames', 'checked', NAME); }});
 "#
     );
     shell(name, &body, &script)
@@ -333,7 +358,7 @@ mod tests {
         for id in ["id=\"save\"", "id=\"popup\"", "target=\"_blank\"", "rel=\"noopener\"", "window.close()"] {
             assert!(t.contains(id), "tabs page lacks {id}");
         }
-        let f = frames_page("http://127.0.0.2:9", "http://127.0.0.1:8");
+        let f = frames_page("http://127.0.0.2:9", "http://127.0.0.1:8", false);
         assert!(f.contains("http://127.0.0.2:9/s4/frame?name=shipping"));
         assert!(f.contains("sandbox=\"allow-scripts\""));
         assert!(frame_page("outer", true).contains("name=inner"));
