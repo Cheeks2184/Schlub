@@ -57,6 +57,10 @@ pub struct PageState {
     pub dialog: Option<super::dialog::OpenDialog>,
     /// Dialogs opened so far in this tab, for `g<n>` handles.
     pub dialogs: u64,
+    /// `tab close` asked this tab to close and its leave-page dialog holds
+    /// the close: accepting that dialog closes the tab (`answer_dialog` waits
+    /// for it), dismissing it cancels the close.
+    pub closing: bool,
     /// Renderer crash or target detach: the page is gone.
     pub lost: bool,
     /// Why the tab is gone (`closed`, `crashed`, `detached`), once `lost`.
@@ -306,53 +310,31 @@ pub struct Session {
     world_lock: tokio::sync::Mutex<()>,
 }
 
-// The foreground (D14: `Page.bringToFront` plus focus emulation, and their
-// reverse for background tabs) is decided across tabs by the registry:
-// `super::tabs::Tabs::switch_to`.
+/// A page whose setup commands were sent ([`Session::begin_setup`]) and
+/// whose replies are still to come.
+#[allow(missing_debug_implementations)]
+pub struct PendingSetup {
+    queued: Vec<crate::cdp::Queued>,
+    conn: Connection,
+    sid: String,
+    target_id: String,
+    handle: String,
+    state: StateHandle,
+    policy: Arc<OriginPolicy>,
+    experiments: crate::runtime::Experiments,
+    tabs: std::sync::Weak<super::tabs::Tabs>,
+}
 
-impl Session {
-    /// Requests refused by origin policy so far in this tab (page loads, redirects
-    /// and subresources). Read at the end of the job for the `blocked_requests`
-    /// warning: a subresource can be refused at any time, not only during navigation.
-    pub fn denials(&self) -> Denials {
-        self.state.with(|s| s.denials.clone())
-    }
-
-    /// Set up a newly attached page target, possibly paused before its first
-    /// script (`Tabs::set_up`): page and lifecycle events, our world's binding
-    /// and the dispatch guard for every new document. Request policy is
-    /// browser-wide and already in force; the foreground is decided by the
-    /// registry afterwards. `state` already receives this target's events.
-    #[allow(clippy::too_many_arguments)]
-    pub async fn setup(
-        conn: Connection,
-        sid: String,
-        target_id: String,
-        handle: String,
-        state: StateHandle,
-        policy: Arc<OriginPolicy>,
-        experiments: crate::runtime::Experiments,
-        tabs: std::sync::Weak<super::tabs::Tabs>,
-        deadline: Instant,
-    ) -> Res<Session> {
-        conn.call("Page.enable", json!({}), Some(&sid), deadline).await?;
-        conn.call("Page.setLifecycleEventsEnabled", json!({"enabled": true}), Some(&sid), deadline).await?;
-        // Activity reports from our isolated world. Scoped to contexts named like
-        // ours, so the page's own world never has the function. Runtime.enable is
-        // not needed for `Runtime.bindingCalled` (checked against Chrome 159).
-        conn.call("Runtime.addBinding", json!({"name": NOTIFY_BINDING, "executionContextName": WORLD_NAME}), Some(&sid), deadline).await?;
-        // The dispatch guard's listeners, installed in our world in every new
-        // document before page scripts run (see `act::GUARD_PRE`). Documents
-        // that existed before this call (the first blank page) fall back to
-        // listeners added when a guard is armed.
-        conn.call(
-            "Page.addScriptToEvaluateOnNewDocument",
-            json!({"source": super::act::GUARD_PRE, "worldName": WORLD_NAME}),
-            Some(&sid),
-            deadline,
-        )
-        .await?;
-        let tree = conn.call("Page.getFrameTree", json!({}), Some(&sid), deadline).await?;
+impl PendingSetup {
+    /// Wait for every setup reply (a failure in any one fails the setup),
+    /// then record the main frame and build the session.
+    pub async fn finish(self, deadline: Instant) -> Res<Session> {
+        let PendingSetup { queued, conn, sid, target_id, handle, state, policy, experiments, tabs } = self;
+        let mut tree = Value::Null;
+        for q in queued {
+            tree = q.reply(deadline).await?;
+        }
+        // The last reply is `Page.getFrameTree`'s.
         let frame = &tree["frameTree"]["frame"];
         let main = frame["id"].as_str().ok_or_else(|| BrowserError::internal("no main frame"))?.to_string();
         let loader = frame["loaderId"].as_str().map(str::to_string);
@@ -383,10 +365,96 @@ impl Session {
             world_lock: tokio::sync::Mutex::new(()),
         })
     }
+}
+
+// The foreground (D14: `Page.bringToFront` plus focus emulation, and their
+// reverse for background tabs) is decided across tabs by the registry:
+// `super::tabs::Tabs::switch_to`.
+
+impl Session {
+    /// Requests refused by origin policy so far in this tab (page loads, redirects
+    /// and subresources). Read at the end of the job for the `blocked_requests`
+    /// warning: a subresource can be refused at any time, not only during navigation.
+    pub fn denials(&self) -> Denials {
+        self.state.with(|s| s.denials.clone())
+    }
+
+    /// Start setting up a newly attached page target, possibly paused before
+    /// its first script (`Tabs::set_up`): page and lifecycle events, our
+    /// world's binding and the dispatch guard for every new document. Request
+    /// policy is browser-wide and already in force; the foreground is decided
+    /// by the registry. `state` already receives this target's events.
+    ///
+    /// The commands are only *sent* here, in order; [`PendingSetup::finish`]
+    /// waits for their replies. A paused tab must be resumed in between: a tab
+    /// opened without an opener answers `Page.enable` only once it runs
+    /// (Chrome 159), and the session's order still applies every command
+    /// before the page's first script.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn begin_setup(
+        conn: Connection,
+        sid: String,
+        target_id: String,
+        handle: String,
+        state: StateHandle,
+        policy: Arc<OriginPolicy>,
+        experiments: crate::runtime::Experiments,
+        tabs: std::sync::Weak<super::tabs::Tabs>,
+        deadline: Instant,
+    ) -> Res<PendingSetup> {
+        let s = Some(sid.as_str());
+        let mut queued = Vec::with_capacity(5);
+        queued.push(conn.enqueue("Page.enable", json!({}), s, deadline).await?);
+        queued.push(conn.enqueue("Page.setLifecycleEventsEnabled", json!({"enabled": true}), s, deadline).await?);
+        // Activity reports from our isolated world. Scoped to contexts named like
+        // ours, so the page's own world never has the function. Runtime.enable is
+        // not needed for `Runtime.bindingCalled` (checked against Chrome 159).
+        queued.push(
+            conn.enqueue("Runtime.addBinding", json!({"name": NOTIFY_BINDING, "executionContextName": WORLD_NAME}), s, deadline).await?,
+        );
+        // The dispatch guard's listeners, installed in our world in every new
+        // document before page scripts run (see `act::GUARD_PRE`). Documents
+        // that existed before this call (the first blank page) fall back to
+        // listeners added when a guard is armed.
+        queued.push(
+            conn.enqueue(
+                "Page.addScriptToEvaluateOnNewDocument",
+                json!({"source": super::act::GUARD_PRE, "worldName": WORLD_NAME}),
+                s,
+                deadline,
+            )
+            .await?,
+        );
+        queued.push(conn.enqueue("Page.getFrameTree", json!({}), s, deadline).await?);
+        Ok(PendingSetup { queued, conn, sid, target_id, handle, state, policy, experiments, tabs })
+    }
 
     /// Call a method on the page session.
+    ///
+    /// A dialog the page opens while this waits ends the wait with
+    /// [`CdpError::DialogOpened`]: the dialog pauses the page's scripts, so
+    /// the reply (an evaluation, or the release of a click whose handler
+    /// opened the dialog) would only come once it is answered. Answering the
+    /// dialog itself goes through the connection directly (`answer_dialog`).
     pub async fn page(&self, method: &str, params: Value, deadline: Instant) -> Result<Value, CdpError> {
-        self.conn.call(method, params, Some(&self.sid), deadline).await
+        let opened_before = self.state.with(|s| s.dialogs);
+        let mut rx = self.state.subscribe();
+        let reply = self.conn.enqueue(method, params, Some(&self.sid), deadline).await?.reply(deadline);
+        tokio::pin!(reply);
+        loop {
+            rx.borrow_and_update();
+            if self.state.with(|s| s.dialog.is_some() && s.dialogs > opened_before) {
+                return Err(CdpError::DialogOpened);
+            }
+            tokio::select! {
+                r = &mut reply => return r,
+                changed = rx.changed() => {
+                    if changed.is_err() {
+                        return reply.await;
+                    }
+                }
+            }
+        }
     }
 
     /// Fail fast if the page or connection is gone, or a dialog is blocking it.
@@ -703,9 +771,15 @@ pub(crate) fn handle_event(ev: &Event, state: &StateHandle) {
                         if name == "DOMContentLoaded" {
                             s.nav_pending = false;
                         }
-                        let doc = s.document_handle(&loader);
-                        let state = if name == "load" { "load" } else { "domContentLoaded" };
-                        s.events.push("document", json!({"document": doc, "state": state}));
+                        // The tab's initial empty document (nothing has
+                        // committed yet) is not a page anyone loaded: Chrome
+                        // reports its readiness early or late depending on
+                        // startup timing, so it gets no handle and no event.
+                        if s.commits > 0 {
+                            let doc = s.document_handle(&loader);
+                            let state = if name == "load" { "load" } else { "domContentLoaded" };
+                            s.events.push("document", json!({"document": doc, "state": state}));
+                        }
                     }
                 }
             });
@@ -815,7 +889,13 @@ pub(crate) fn handle_event(ev: &Event, state: &StateHandle) {
             s.events.push("dialog", json!({"open": false, "dialog": handle, "accepted": ev.params["result"] == true}));
         }),
         "Inspector.targetCrashed" => state.mark_lost("crashed"),
-        "Inspector.detached" => state.mark_lost("detached"),
+        // Chrome names why: the tab closed, its renderer died, or another
+        // client took it over.
+        "Inspector.detached" => state.mark_lost(match ev.params["reason"].as_str() {
+            Some("target_closed") => "closed",
+            Some("render_process_gone") => "crashed",
+            _ => "detached",
+        }),
         _ => {}
     }
 }

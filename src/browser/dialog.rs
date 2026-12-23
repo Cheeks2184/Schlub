@@ -14,6 +14,7 @@
 //! reach the page's handlers as input), so it does not need the foreground.
 
 use serde_json::{Value, json};
+use std::time::Duration;
 use tokio::time::Instant;
 
 use super::session::Session;
@@ -140,6 +141,15 @@ impl Session {
         // The browser reports the close; a tab that closes as a result (an
         // accepted `beforeunload` on close) counts as closed too.
         let closed = super::session::wait_state(&self.state, deadline, |s| s.dialog.as_ref().is_none_or(|x| x.handle != handle)).await;
+        // A leave-page dialog held a `tab close`: accepting it closes the tab,
+        // which is reported once the tab is actually gone; dismissing it
+        // cancels the close.
+        let closing = d.kind == "beforeunload" && self.state.with(|s| s.closing);
+        if closing && accept && closed.is_ok() {
+            let _ = super::session::wait_state(&self.state, deadline, |s| s.lost).await;
+        }
+        // Cleared only now: the registry reads it when the tab detaches.
+        self.state.quietly(|s| s.closing = false);
         let tab_closed = self.state.with(|s| s.lost);
         match closed {
             Ok(()) => {}
@@ -155,6 +165,19 @@ impl Session {
         let mut v = json!({"dialog": d.handle, "dialogType": d.kind, "accepted": accept, "closed": true});
         if tab_closed {
             v["tabClosed"] = json!(true);
+            // The tab in front may have changed (the closed tab was in front).
+            if let Some(tabs) = self.tabs.upgrade() {
+                tabs.settle_foreground(deadline).await;
+                tabs.foreground_json(&mut v);
+            }
+        } else if self.state.with(|s| s.dialog.is_none()) {
+            // A barrier, so a dialog the same script opens straight after this
+            // one is reported now rather than by a later call: the page runs
+            // that script before it can answer a round trip, and a dialog it
+            // opens meanwhile ends the round trip (`Session::page`). Bounded;
+            // a page that is merely busy is not waited for.
+            let barrier = deadline.min(Instant::now() + Duration::from_millis(500));
+            let _ = self.page("Runtime.evaluate", json!({"expression": "0", "returnByValue": true}), barrier).await;
         }
         if let Some(next) = self.state.with(|s| s.dialog.as_ref().map(OpenDialog::to_json)) {
             // Pages can open another dialog straight away.

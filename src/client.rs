@@ -96,11 +96,14 @@ pub struct Call {
     pub op: String,
     pub args: Value,
     pub timeout_ms: Option<u64>,
+    /// Tab handle (`t<n>`, S4b) for the envelope's `tab` field. `None` means
+    /// "the only tab"; with several tabs the controller asks for one.
+    pub tab: Option<String>,
 }
 
 impl Call {
     pub fn new(op: &str, args: Value) -> Call {
-        Call { id: None, op: op.to_string(), args, timeout_ms: None }
+        Call { id: None, op: op.to_string(), args, timeout_ms: None, tab: None }
     }
     pub fn navigate(url: &str) -> Call {
         Call::new("navigate", json!({"kind": "go", "url": url}))
@@ -148,6 +151,11 @@ impl Call {
     }
     pub fn with_timeout(mut self, d: Duration) -> Call {
         self.timeout_ms = Some(d.as_millis() as u64);
+        self
+    }
+    /// Address one tab (S4b).
+    pub fn with_tab(mut self, tab: &str) -> Call {
+        self.tab = Some(tab.to_string());
         self
     }
 }
@@ -334,6 +342,9 @@ impl Client {
         if let Some(t) = call.timeout_ms {
             req["timeoutMs"] = json!(t);
         }
+        if let Some(tab) = &call.tab {
+            req["tab"] = json!(tab);
+        }
         let rpc = self.inner.next_rpc.fetch_add(1, Ordering::Relaxed);
         let msg = json!({"jsonrpc": "2.0", "id": rpc, "method": "schlub.call", "params": req});
         let (tx, rx) = oneshot::channel();
@@ -362,6 +373,12 @@ impl Client {
     /// still running from other clones may finish), then SIGTERM (cancel at the
     /// next safe point, still clean up), then SIGKILL (the browser dies with the
     /// controller, but its data directory may remain).
+    /// The controller's process ID while it runs (tests use it to find the
+    /// browser processes it supervises).
+    pub async fn pid(&self) -> Option<u32> {
+        self.inner.child.lock().await.as_ref().and_then(Child::id)
+    }
+
     pub async fn close(self) -> Result<(), ClientError> {
         let Some(mut child) = self.inner.child.lock().await.take() else { return Ok(()) };
         // Dropping our sender ends the writer task, which closes stdin. Other

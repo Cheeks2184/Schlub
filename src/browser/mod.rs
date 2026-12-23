@@ -134,6 +134,7 @@ impl From<CdpError> for BrowserError {
             CdpError::Timeout => BrowserError::deadline("The browser did not answer in time."),
             CdpError::Closed(_) => BrowserError::session_lost(),
             CdpError::Detached => BrowserError::tab_closed("The tab closed before the browser answered."),
+            CdpError::DialogOpened => BrowserError::dialog(),
             CdpError::Busy => BrowserError::new(ErrorCode::Internal, "Too many browser requests are outstanding."),
             // Callers that read something potentially large (the accessibility
             // tree) turn this into specific advice; see `locate::fresh_index`.

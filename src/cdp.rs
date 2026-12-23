@@ -77,6 +77,12 @@ pub enum CdpError {
     /// crashed or was replaced) before a reply arrived. Like `Closed`, the
     /// command may or may not have run; the rest of the connection is fine.
     Detached,
+    /// The page opened a JavaScript dialog while the call waited, which
+    /// pauses its scripts, so the reply may only come once the dialog is
+    /// answered. Raised by `Session::page`, never by the connection itself.
+    /// The command was sent and may have run (input often has: its handler
+    /// opened the dialog).
+    DialogOpened,
 }
 
 /// JSON-RPC "method not found", which Chromium uses for unknown protocol methods.
@@ -92,11 +98,15 @@ pub struct Event {
 
 type Reply = Result<Value, CdpError>;
 
+/// A call awaiting its reply: the session it was sent on (failed when that
+/// session detaches) and where the reply goes.
+type PendingCall = (Option<String>, oneshot::Sender<Reply>);
+
 #[derive(Debug)]
 struct Shared {
     next_id: AtomicU64,
     /// Outstanding calls by ID, with the target session each was sent on.
-    pending: Mutex<HashMap<u64, (Option<String>, oneshot::Sender<Reply>)>>,
+    pending: Mutex<HashMap<u64, PendingCall>>,
     closed: watch::Sender<Option<CloseReason>>,
 }
 
@@ -215,6 +225,18 @@ impl Connection {
     /// was not executed; callers that dispatch side effects must record the dispatch
     /// boundary before calling.
     pub async fn call(&self, method: &str, params: Value, session: Option<&str>, deadline: Instant) -> Result<Value, CdpError> {
+        self.enqueue(method, params, session, deadline).await?.reply(deadline).await
+    }
+
+    /// Send a command now and wait for its reply later ([`Queued::reply`]).
+    ///
+    /// Commands on one session are handled by the browser in the order they
+    /// are sent, and awaiting `enqueue` calls one after another sends them in
+    /// that order. That is what lets a paused new tab be set up: some of its
+    /// commands (`Page.enable` on a tab opened without an opener) are only
+    /// answered once it runs, yet everything queued before
+    /// `Runtime.runIfWaitingForDebugger` is applied before its first script.
+    pub async fn enqueue(&self, method: &str, params: Value, session: Option<&str>, deadline: Instant) -> Result<Queued, CdpError> {
         if let Some(r) = self.close_reason() {
             return Err(CdpError::Closed(r));
         }
@@ -227,32 +249,18 @@ impl Connection {
             }
             pending.insert(id, (session.map(str::to_string), tx));
         }
+        // From here on the entry is removed when `Queued` is dropped unanswered.
+        let q = Queued { conn: self.clone(), id, rx: Some(rx), method: method.to_string() };
         // Re-check after registering: a close between the first check and insert
         // would otherwise leave this entry unfailed until the deadline.
         if let Some(r) = self.close_reason() {
-            self.forget(id);
             return Err(CdpError::Closed(r));
         }
         let frame = Self::frame(id, method, params, session);
         match tokio::time::timeout_at(deadline, self.out.send(frame)).await {
-            Ok(Ok(())) => {}
-            Ok(Err(_)) => {
-                self.forget(id);
-                return Err(CdpError::Closed(self.close_reason().unwrap_or(CloseReason::WriteFailed)));
-            }
-            Err(_) => {
-                self.forget(id);
-                return Err(CdpError::Timeout);
-            }
-        }
-        match tokio::time::timeout_at(deadline, rx).await {
-            Ok(Ok(Err(CdpError::Protocol { code: METHOD_NOT_FOUND, .. }))) => Err(CdpError::Unsupported(method.to_string())),
-            Ok(Ok(reply)) => reply,
-            Ok(Err(_)) => Err(CdpError::Closed(self.close_reason().unwrap_or(CloseReason::Shutdown))),
-            Err(_) => {
-                self.forget(id);
-                Err(CdpError::Timeout)
-            }
+            Ok(Ok(())) => Ok(q),
+            Ok(Err(_)) => Err(CdpError::Closed(self.close_reason().unwrap_or(CloseReason::WriteFailed))),
+            Err(_) => Err(CdpError::Timeout),
         }
     }
 
@@ -271,6 +279,37 @@ impl Connection {
 
     fn forget(&self, id: u64) {
         self.shared.pending.lock().expect("pending poisoned").remove(&id);
+    }
+}
+
+/// A command that has been sent and whose reply is awaited separately
+/// (see [`Connection::enqueue`]). Dropping it unanswered forgets the reply.
+#[derive(Debug)]
+pub struct Queued {
+    conn: Connection,
+    id: u64,
+    rx: Option<oneshot::Receiver<Reply>>,
+    method: String,
+}
+
+impl Queued {
+    /// Wait for the reply until `deadline`.
+    pub async fn reply(mut self, deadline: Instant) -> Result<Value, CdpError> {
+        let rx = self.rx.take().expect("a reply is awaited once");
+        match tokio::time::timeout_at(deadline, rx).await {
+            Ok(Ok(Err(CdpError::Protocol { code: METHOD_NOT_FOUND, .. }))) => Err(CdpError::Unsupported(self.method.clone())),
+            Ok(Ok(reply)) => reply,
+            Ok(Err(_)) => Err(CdpError::Closed(self.conn.close_reason().unwrap_or(CloseReason::Shutdown))),
+            Err(_) => Err(CdpError::Timeout),
+        }
+    }
+}
+
+impl Drop for Queued {
+    fn drop(&mut self) {
+        // Answered entries were already removed by the reader; this only
+        // matters for a reply never awaited or timed out.
+        self.conn.forget(self.id);
     }
 }
 

@@ -276,6 +276,10 @@ pub const GUARD_PRE: &str = r#"(() => {
     'pointerout', 'pointerleave', 'mouseout', 'mouseleave', 'pointerenter', 'mouseenter'];
   const h = (e) => { const g = globalThis.__schlubGuard; if (g && g.handle) g.handle(e); };
   for (const t of types) window.addEventListener(t, h, {capture: true});
+  // Visibility changes seen (tab switches, S4b): registered before any page
+  // script, so it runs in the same dispatch as the page's own listeners.
+  globalThis.__schlubVis = 0;
+  document.addEventListener('visibilitychange', () => { globalThis.__schlubVis += 1; }, {capture: true});
   globalThis.__schlubPre = true;
 })()"#;
 
@@ -346,6 +350,8 @@ enum GuardRead {
     Gone,
     /// The read failed while the document stayed: the verdict is unknown.
     Failed,
+    /// The tab's session detached (the tab closed) before the guard answered.
+    Closed,
 }
 
 /// What a guard that stopped every event it judged can prove (`guarded`).
@@ -728,6 +734,11 @@ impl Session {
     /// Perform one action, verify it and shape its answer.
     pub async fn act(&self, args: &ActArgs, mark: &DispatchMark, deadline: Instant) -> Res<ActResult> {
         self.check_alive()?;
+        // Input goes only to the tab in front (checked again before dispatch).
+        self.check_input().map_err(|e| e.phase("validate"))?;
+        // Tabs this input opens are found by creation order and the page's
+        // own count of window requests (`Tabs::opened_since`).
+        let tab_mark = self.tabs.upgrade().map(|t| (t.mark(), self.state.with(|s| s.window_opens)));
         // S4a experiment #9 (`--experiment write-delta`, off by default): an
         // action that can write and names no `return` answers with a delta.
         let with_delta;
@@ -763,6 +774,29 @@ impl Session {
                     let mut rx = self.state.subscribe();
                     rx.borrow_and_update();
                     let _ = tokio::time::timeout(SAMPLE, rx.changed()).await;
+                }
+                // The input was sent and the page opened a dialog before the
+                // browser answered it (a click whose handler calls `alert`):
+                // the page is paused until the dialog is answered, so nothing
+                // more can be sent, read or verified. That is an ordinary
+                // answer, not a failure: the dialog is in `data.dialog`, ready
+                // to be answered in one call.
+                //
+                // With an expectation the action cannot be judged, so the
+                // answer is the dialog itself, as an error (effect
+                // `dispatched`: the input was sent).
+                Err(e) if e.code == ErrorCode::DialogPending && gate.dispatched() => {
+                    if args.expect.is_some() {
+                        let d = self.state.with(|s| s.dialog.clone());
+                        return Err(d.map_or(e, |d| d.pending_error()).phase("verify"));
+                    }
+                    return Ok(self.stopped_by_dialog(tab_mark, deadline).await);
+                }
+                // The tab closed after the input was sent (its page closed
+                // itself in answer, or it crashed): sent, nothing to verify.
+                // An expectation cannot be checked any more, so it fails.
+                Err(e) if e.code == ErrorCode::TabClosed && gate.dispatched() && args.expect.is_none() => {
+                    return Ok(self.stopped_by_close(tab_mark, deadline).await);
                 }
                 Err(mut e) => {
                     e.retry = false;
@@ -881,13 +915,115 @@ impl Session {
         }
         let pre = PageBefore { loader: pre_loader, changes: pre_changes, unsettled_total: fast_total };
         self.after_payload(args, &pre, &mut data, &mut warnings, deadline).await;
-        if self.state.with(|s| s.dialog.is_some()) {
-            data["dialog"] = json!(true);
+        if let Some(d) = self.state.with(|s| s.dialog.as_ref().map(super::dialog::OpenDialog::to_json)) {
+            // The handle and text, so the caller can answer it in one call.
+            data["dialog"] = d;
+        }
+        if let (Some((mark_seq, opens)), Some(tabs)) = (tab_mark, self.tabs.upgrade())
+            && done.dispatched
+        {
+            self.report_new_tabs(&tabs, mark_seq, opens, &mut data, &mut warnings, deadline).await;
         }
         if let Some(n) = self.network_note(gate.marked_at()) {
             evidence["network"] = n;
         }
         Ok(ActResult { dispatched: done.dispatched, verified, evidence, target, data, warnings })
+    }
+
+    /// The answer for input that a page dialog interrupted (see `act`):
+    /// sent, not verified, with the dialog and any tabs the input opened.
+    async fn stopped_by_dialog(&self, tab_mark: Option<(u64, u64)>, deadline: Instant) -> ActResult {
+        let mut data = json!({});
+        let url = self.state.with(|s| s.url.clone());
+        data["url"] = json!(redact_url(&url));
+        if let Some(d) = self.state.with(|s| s.dialog.as_ref().map(super::dialog::OpenDialog::to_json)) {
+            data["dialog"] = d;
+        }
+        let mut warnings = vec![Warning::new(
+            "dialog_opened",
+            "The page opened a dialog while handling this input, so its result could not be checked. Answer the dialog with `dialog`, then observe.",
+        )];
+        if let (Some((mark_seq, opens)), Some(tabs)) = (tab_mark, self.tabs.upgrade()) {
+            self.report_new_tabs(&tabs, mark_seq, opens, &mut data, &mut warnings, deadline).await;
+        }
+        ActResult {
+            dispatched: true,
+            verified: false,
+            evidence: json!({"kind": "dispatch", "interrupted": "dialog"}),
+            target: None,
+            data,
+            warnings,
+        }
+    }
+
+    /// The answer for input after which the tab closed (see `act`).
+    async fn stopped_by_close(&self, tab_mark: Option<(u64, u64)>, deadline: Instant) -> ActResult {
+        let why = self.state.with(|s| s.lost_reason.unwrap_or("closed"));
+        let mut data = json!({"tabClosed": true, "reason": why});
+        let mut warnings = vec![Warning::new(
+            "tab_closed",
+            format!("Tab {} {why} after the input was sent, so its result could not be checked.", self.handle),
+        )];
+        if let Some(tabs) = self.tabs.upgrade() {
+            if let Some((mark_seq, opens)) = tab_mark {
+                self.report_new_tabs(&tabs, mark_seq, opens, &mut data, &mut warnings, deadline).await;
+            }
+            // The tab in front may have changed (this one was in front).
+            tabs.settle_foreground(deadline).await;
+            tabs.foreground_json(&mut data);
+        }
+        ActResult {
+            dispatched: true,
+            verified: false,
+            evidence: json!({"kind": "dispatch", "interrupted": "tab_closed"}),
+            target: None,
+            data,
+            warnings,
+        }
+    }
+
+    /// Correlate the tabs and windows this input opened before answering
+    /// (S4b): each is attached, placed and listed under `data.newTabs`, with
+    /// the tab now in front under `data.foreground` when it moved. Work never
+    /// moves to a new tab by itself; the caller names it in later requests.
+    async fn report_new_tabs(
+        &self,
+        tabs: &super::tabs::Tabs,
+        mark_seq: u64,
+        opens_before: u64,
+        data: &mut Value,
+        warnings: &mut Vec<Warning>,
+        deadline: Instant,
+    ) {
+        let requested = self.state.with(|s| s.window_opens).saturating_sub(opens_before);
+        let opened = tabs.opened_since(&self.handle, mark_seq, requested, deadline).await;
+        if opened.tabs.is_empty() && opened.refused == 0 && requested == 0 {
+            return;
+        }
+        if !opened.tabs.is_empty() {
+            data["newTabs"] = json!(opened.tabs);
+        }
+        match tabs.foreground() {
+            super::tabs::Foreground::Stable(h) if h != self.handle => data["foreground"] = json!(h),
+            super::tabs::Foreground::Stable(_) => {}
+            _ => data["foreground"] = Value::Null,
+        }
+        if opened.refused > 0 {
+            data["refusedTabs"] = json!(opened.refused);
+            warnings.push(Warning::new(
+                "tab_limit",
+                format!(
+                    "The page tried to open a tab, but this session already has {} open tabs, so it was closed at once. Close a tab with `tab close` first if it is needed.",
+                    super::tabs::MAX_TABS
+                ),
+            ));
+        }
+        if !opened.complete || (opened.tabs.len() as u64) + opened.refused < requested {
+            warnings.push(Warning::new(
+                "new_tab_unconfirmed",
+                "The page asked to open a tab or window that was not ready before this answer. Check `tab list` before relying on it.",
+            ));
+        }
     }
 
     /// The requested follow-up: a short summary (default), a delta against the
@@ -916,7 +1052,7 @@ impl Session {
                 if self.state.with(|s| s.dialog.is_some()) {
                     warnings.push(Warning::new(
                         "view_unavailable",
-                        "A page dialog is open, so the page cannot be read until it is answered. Dialog handling is not available yet.",
+                        "A page dialog is open, so the page cannot be read until it is answered. Answer it with `dialog`, then observe again.",
                     ));
                     return;
                 }
@@ -1318,6 +1454,8 @@ impl Session {
     /// still on a permitted origin, nothing blocking.
     async fn revalidate(&self, target: &Target, deadline: Instant) -> Res<()> {
         self.check_alive().map_err(|e| e.phase("dispatch"))?;
+        // Still the tab in front, with no switch under way (D14, S4b).
+        self.check_input().map_err(|e| e.phase("dispatch"))?;
         if self.current_loader().as_deref() != Some(target.loader.as_str()) || !self.in_top_document(target.backend, deadline).await? {
             return Err(BrowserError::new(ErrorCode::StaleRef, "The page changed just before the action. Observe again.").phase("dispatch"));
         }
@@ -1378,6 +1516,15 @@ impl Session {
         }
         mark.mark();
         let sent = send(self).await;
+        // The tab closed in answer to the input (a "Close" button): there is
+        // no guard left to read. `act` answers that as sent, not verified.
+        let closed = |me: &Self| {
+            let why = me.state.with(|s| s.lost_reason.unwrap_or("closed"));
+            BrowserError::tab_closed(format!("Tab {} {why} after the input was sent.", me.handle)).phase("dispatch")
+        };
+        if self.state.with(|s| s.lost) || matches!(&sent, Err(e) if e.code == ErrorCode::TabClosed) {
+            return Err(closed(self));
+        }
         let guard = self.read_guard(&r.t, deadline).await;
         sent?;
         let g = match guard {
@@ -1385,6 +1532,7 @@ impl Session {
             // The document was replaced (a link or form navigated): the guard
             // went with it, and nothing after the navigation was judged.
             GuardRead::Gone => return Ok(false),
+            GuardRead::Closed => return Err(closed(self)),
             GuardRead::Failed => {
                 return Err(BrowserError::new(
                     ErrorCode::OutcomeUnknown,
@@ -1444,6 +1592,9 @@ impl Session {
             // A context that went away with its document is expected after a
             // navigating click; anything else leaves the guard's verdict, and
             // so the input's destination, unknown.
+            // The browser fails calls on a session that detaches (the tab
+            // closed) before the registry has recorded the loss.
+            Err(CdpError::Detached) => GuardRead::Closed,
             Err(_)
                 if self.current_loader().as_deref() != Some(t.loader.as_str())
                     || self.state.with(|s| s.world.as_ref().map(|(_, c)| *c)) != Some(ctx) =>
@@ -1654,6 +1805,7 @@ impl Session {
             .phase("dispatch")),
             GuardRead::Read(_) => Ok(true),
             GuardRead::Gone => Ok(false),
+            GuardRead::Closed => Err(BrowserError::tab_closed(format!("Tab {} closed after the input was sent.", self.handle)).phase("dispatch")),
         }
     }
 
@@ -1802,6 +1954,7 @@ impl Session {
             }
             None => {
                 self.check_alive().map_err(|e| e.phase("dispatch"))?;
+                self.check_input().map_err(|e| e.phase("dispatch"))?;
                 mark.cross(self, deadline).await?;
                 None
             }

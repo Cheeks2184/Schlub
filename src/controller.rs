@@ -814,8 +814,10 @@ async fn tab_op(
             let mut data = match created {
                 Ok(d) => d,
                 Err(e) => {
+                    // Refused before anything was created, or uncertain.
+                    let refused = e.phase == Some("validate");
                     let mut o = fail(&req.id, e.phase("tab").into_body(), started);
-                    o.effect = Effect::Unknown;
+                    o.effect = if refused { Effect::None } else { Effect::Unknown };
                     return (o, None);
                 }
             };
@@ -853,11 +855,14 @@ async fn tab_op(
                     (Outcome::success(Some(req.id.clone()), effect, Some(d), ms(started.elapsed())), Some(handle))
                 }
                 Err(e) => {
-                    // Anything past validation reached the browser.
+                    // Anything past validation reached the browser. A deadline
+                    // leaves its result open (the tab may still close or come
+                    // to the front); a pending leave-page dialog holds it.
                     let sent = e.phase != Some("validate");
+                    let uncertain = e.code == ErrorCode::Deadline;
                     let mut o = fail(&req.id, e.phase("tab").into_body(), started);
                     if sent {
-                        o.effect = Effect::Dispatched;
+                        o.effect = if uncertain { Effect::Unknown } else { Effect::Dispatched };
                     }
                     (o, Some(handle))
                 }

@@ -123,6 +123,24 @@ struct Tab {
     url: String,
 }
 
+/// What `begin_switch` decided: the new tab's session and the tab that was
+/// in front before (with its page, to confirm it lost focus).
+struct SwitchPlan {
+    new_sid: String,
+    old: Option<(String, Option<Arc<Session>>)>,
+}
+
+/// What an input opened (`Tabs::opened_since`).
+#[derive(Debug)]
+pub struct Opened {
+    /// Summaries of the tabs, as in `tab list`.
+    pub tabs: Vec<Value>,
+    /// Tabs refused because the session was at its tab limit.
+    pub refused: u64,
+    /// Every requested tab arrived (or was refused) and was placed in time.
+    pub complete: bool,
+}
+
 /// Which tab is in front.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Foreground {
@@ -157,6 +175,9 @@ struct Registry {
     frames: HashMap<String, String>,
     /// Session-level record of tabs a page tried to open past [`MAX_TABS`].
     refused: u64,
+    /// The latest refusals as (creation counter, opener target), so the input
+    /// that asked for a refused tab can say so (`opened_since`). Bounded.
+    refused_log: std::collections::VecDeque<(u64, Option<String>)>,
 }
 
 impl Registry {
@@ -166,11 +187,13 @@ impl Registry {
     fn by_handle_mut(&mut self, h: &str) -> Option<&mut Tab> {
         self.tabs.iter_mut().find(|t| t.handle == h)
     }
+    /// The newest record for a target: a target that detached and attached
+    /// again has an older, closed record too.
     fn by_target(&self, id: &str) -> Option<&Tab> {
-        self.tabs.iter().find(|t| t.target_id == id && t.status != Status::Closed("detached"))
+        self.tabs.iter().rev().find(|t| t.target_id == id)
     }
     fn by_target_mut(&mut self, id: &str) -> Option<&mut Tab> {
-        self.tabs.iter_mut().find(|t| t.target_id == id)
+        self.tabs.iter_mut().rev().find(|t| t.target_id == id)
     }
     fn open_count(&self) -> usize {
         self.tabs.iter().filter(|t| matches!(t.status, Status::Starting | Status::Open)).count()
@@ -191,11 +214,11 @@ impl Registry {
     /// Drop the oldest closed records beyond the bound.
     fn trim_closed(&mut self) {
         let closed = self.tabs.iter().filter(|t| matches!(t.status, Status::Closed(_))).count();
-        if closed > MAX_CLOSED_RECORDS {
-            if let Some(i) = self.tabs.iter().position(|t| matches!(t.status, Status::Closed(_))) {
-                let t = self.tabs.remove(i);
-                self.frames.retain(|_, h| *h != t.handle);
-            }
+        if closed > MAX_CLOSED_RECORDS
+            && let Some(i) = self.tabs.iter().position(|t| matches!(t.status, Status::Closed(_)))
+        {
+            let t = self.tabs.remove(i);
+            self.frames.retain(|_, h| *h != t.handle);
         }
     }
 }
@@ -215,7 +238,24 @@ pub struct Tabs {
 }
 
 /// Page `document.hasFocus()` and visibility, read in our isolated world.
-const FOCUS_PROBE: &str = "JSON.stringify([document.hasFocus(), document.visibilityState])";
+/// `[hasFocus, visibilityState, visibility events seen]`, read in our world.
+/// The count is `-1` in a document without our early script (the first blank
+/// page): see `act::GUARD_PRE`.
+const FOCUS_PROBE: &str = "JSON.stringify([document.hasFocus(), document.visibilityState, typeof globalThis.__schlubVis === 'number' ? globalThis.__schlubVis : -1])";
+
+/// A parsed [`FOCUS_PROBE`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Probe {
+    focused: bool,
+    visible: bool,
+    /// Visibility events seen; `None` where that is not counted.
+    vis_events: Option<u64>,
+}
+
+fn parse_probe(v: &str) -> Option<Probe> {
+    let a: Value = serde_json::from_str(v).ok()?;
+    Some(Probe { focused: a[0] == true, visible: a[1] == "visible", vis_events: a[2].as_i64().and_then(|n| u64::try_from(n).ok()) })
+}
 
 impl Tabs {
     /// Install browser-wide request policy, start the router and attach the
@@ -328,7 +368,8 @@ impl Tabs {
                         Err(BrowserError::new(ErrorCode::Busy, format!("Tab {h} is still opening; try again in a moment.")))
                     }
                     (Status::Crashed, _) => {
-                        Err(BrowserError::tab_closed(format!("Tab {h} crashed. Close it with `tab close` and open another.")))
+                        Err(BrowserError::tab_closed(format!("Tab {h} crashed. Close it with `tab close` and open another."))
+                            .detail(json!({"tab": h, "reason": "crashed"})))
                     }
                     (Status::Closed(why), _) => {
                         Err(BrowserError::tab_closed(format!("Tab {h} was {why}.")).detail(json!({"tab": h, "reason": why})))
@@ -451,31 +492,32 @@ impl Tabs {
 
     /// Tabs created after `mark` that `opener` opened (or that a page opened
     /// without recording an opener), once each is attached and placed. Waits
-    /// up to `wait` for `expected` such tabs (the page's `Page.windowOpen`
-    /// count) and for any switch they caused. Returns the summaries and
-    /// whether every expected tab arrived.
-    pub async fn opened_since(&self, opener: &str, mark: u64, expected: u64, deadline: Instant) -> (Vec<Value>, bool) {
+    /// up to `POPUP_WAIT` for `expected` such tabs (the page's
+    /// `Page.windowOpen` count), counting tabs refused at the tab limit, and
+    /// for any switch they caused.
+    pub async fn opened_since(&self, opener: &str, mark: u64, expected: u64, deadline: Instant) -> Opened {
         let until = deadline.min(Instant::now() + POPUP_WAIT);
         let opener_target = self.with(|r| r.by_handle(opener).map(|t| t.target_id.clone())).unwrap_or_default();
+        let ours = |o: Option<&str>| o.is_none_or(|o| o == opener_target);
         let mine = |r: &Registry| -> Vec<usize> {
             r.tabs
                 .iter()
                 .enumerate()
-                .filter(|(_, t)| t.seq > mark && t.by == OpenedBy::Page && t.opener_target.as_deref().is_none_or(|o| o == opener_target))
+                .filter(|(_, t)| t.seq > mark && t.by == OpenedBy::Page && ours(t.opener_target.as_deref()))
                 .map(|(i, _)| i)
                 .collect()
         };
+        let refused = |r: &Registry| r.refused_log.iter().filter(|(seq, o)| *seq > mark && ours(o.as_deref())).count() as u64;
         let settled = |r: &Registry| {
             let m = mine(r);
-            (m.len() as u64) >= expected
+            (m.len() as u64) + refused(r) >= expected
                 && m.iter().all(|&i| r.tabs[i].status != Status::Starting)
                 && !matches!(r.fg, Some(Foreground::Switching { .. }))
         };
         let complete = if expected > 0 || self.with(|r| !mine(r).is_empty()) { self.wait(until, settled).await } else { true };
         // A switch still running (the lock is held) also counts as unplaced.
         let complete = complete && self.switch_lock.try_lock().is_ok();
-        let list = self.with(|r| mine(r).into_iter().map(|i| summary(r, &r.tabs[i])).collect());
-        (list, complete)
+        self.with(|r| Opened { tabs: mine(r).into_iter().map(|i| summary(r, &r.tabs[i])).collect(), refused: refused(r), complete })
     }
 
     /// `tab list`: every open, crashed and recently closed tab, the windows
@@ -511,8 +553,11 @@ impl Tabs {
             return Err(BrowserError::new(
                 ErrorCode::BudgetExceeded,
                 format!("This session already has {MAX_TABS} open tabs; close one with `tab close` first."),
-            ));
+            )
+            .phase("validate"));
         }
+        // With no window left (the last tab closed) a tab needs a new window.
+        let new_window = new_window || self.with(|r| r.open_count() == 0);
         self.update(|r| r.agent_creating += 1);
         let created = self
             .conn
@@ -585,49 +630,68 @@ impl Tabs {
                 let _ = self.conn.call("Target.closeTarget", json!({"targetId": target}), None, deadline).await;
             }
             Status::Open => {
-                if state.with(|s| s.dialog.is_some()) {
-                    return Err(BrowserError::dialog().phase("dispatch"));
+                if let Some(d) = state.with(|s| s.dialog.clone()) {
+                    return Err(d.pending_error().phase("validate"));
                 }
+                state.quietly(|s| s.closing = true);
                 // `Page.close` runs `beforeunload`; a detach before the reply
                 // just means it closed at once.
                 match self.conn.call("Page.close", json!({}), Some(&sid), deadline).await {
                     Ok(_) | Err(CdpError::Detached) | Err(CdpError::Protocol { .. }) => {}
-                    Err(e) => return Err(BrowserError::from(e).phase("dispatch")),
+                    Err(e) => {
+                        state.quietly(|s| s.closing = false);
+                        return Err(BrowserError::from(e).phase("dispatch"));
+                    }
                 }
             }
         }
-        // Closed, or held open by a `beforeunload` dialog.
+        // Closed, or held open by a `beforeunload` dialog. Both receivers are
+        // subscribed before the first check, so no change is missed.
         let gone = |r: &Registry| r.by_handle(handle).is_none_or(|t| matches!(t.status, Status::Closed(_)));
         let mut rx = state.subscribe();
+        let mut reg = self.version.subscribe();
         loop {
             rx.borrow_and_update();
+            reg.borrow_and_update();
             if self.with(gone) {
                 break;
             }
-            if state.with(|s| s.dialog.is_some()) {
-                let mut e = BrowserError::dialog().phase("dispatch");
+            if let Some(d) = state.with(|s| s.dialog.clone()) {
+                // Named, so it can be answered in one call.
+                let mut e = d.pending_error().phase("dispatch");
                 e.message = format!(
                     "Tab {handle} asked to confirm leaving the page. Accept the dialog to close it, or dismiss it to keep it open."
                 );
                 return Err(e);
             }
-            let mut reg = self.version.subscribe();
             tokio::select! {
                 _ = rx.changed() => {}
                 _ = reg.changed() => {}
                 _ = tokio::time::sleep_until(deadline) => {
+                    state.quietly(|s| s.closing = false);
                     return Err(BrowserError::deadline(format!("Tab {handle} did not close in time; it may still close.")));
                 }
             }
         }
-        // Wait for the replacement foreground (if any) to settle.
-        self.wait(deadline, |r| !matches!(r.fg, Some(Foreground::Switching { .. }))).await;
-        let _ = tokio::time::timeout_at(deadline, self.switch_lock.lock()).await;
+        self.settle_foreground(deadline).await;
         Ok(self.with(|r| {
             let mut v = json!({"tab": r.by_handle(handle).map(|t| summary(r, t))});
             fg_json(&r.fg(), &mut v);
             v
         }))
+    }
+
+    /// Wait (bounded) until no switch is running, e.g. the restore after the
+    /// tab in front closed, so an answer can name the tab now in front.
+    pub async fn settle_foreground(&self, deadline: Instant) {
+        self.wait(deadline, |r| !matches!(r.fg, Some(Foreground::Switching { .. }))).await;
+        let _ = tokio::time::timeout_at(deadline, self.switch_lock.lock()).await;
+    }
+
+    /// The foreground as an answer's fields (`foreground`, and `switching`
+    /// or `foregroundUncertain` when it is not stable).
+    pub fn foreground_json(&self, into: &mut Value) {
+        self.with(|r| fg_json(&r.fg(), into));
     }
 
     // ---------------------------------------------------------------------
@@ -643,24 +707,45 @@ impl Tabs {
             .map_err(|_| BrowserError::deadline("Another tab switch did not finish in time."))?;
         let r = self.switch_locked(to, reason, deadline).await;
         if let Err(e) = &r {
-            // The target closed mid-switch: no tab is in front (a restore may
-            // follow). Anything else leaves the foreground uncertain.
-            let closed = self.with(|r| r.by_handle(to).is_none_or(|t| t.status != Status::Open));
-            self.update(|r| {
-                r.fg = Some(if closed { Foreground::None } else { Foreground::Uncertain(e.message.clone()) });
-            });
-            if closed {
-                self.spawn_restore(to.to_string());
-            }
+            self.switch_failed(to, e);
         }
         r
     }
 
+    /// After a failed switch: if the target closed mid-switch no tab is in
+    /// front (a restore may follow). Anything else leaves the foreground
+    /// uncertain, and input is refused until a later switch succeeds.
+    fn switch_failed(&self, to: &str, e: &BrowserError) {
+        let closed = self.with(|r| r.by_handle(to).is_none_or(|t| matches!(t.status, Status::Closed(_) | Status::Crashed)));
+        self.update(|r| {
+            r.fg = Some(if closed { Foreground::None } else { Foreground::Uncertain(e.message.clone()) });
+        });
+        if closed {
+            self.spawn_restore(to.to_string());
+        }
+    }
+
     async fn switch_locked(&self, to: &str, reason: &'static str, deadline: Instant) -> Res<()> {
+        let page = self.with(|r| r.by_handle(to).and_then(|t| t.page.clone()));
+        // Read before anything changes, so `present` can tell when the page
+        // has seen its own visibility change.
+        let before = match &page {
+            Some(p) => self.probe(p, deadline).await.ok(),
+            None => None,
+        };
+        let plan = self.begin_switch(to, deadline).await?;
+        let presented = self.present(&plan.new_sid, page.as_deref().map(|p| (p, before)), deadline).await?;
+        self.finish_switch(to, reason, plan, presented, page, deadline).await
+    }
+
+    /// Switch, part 1: mark the switch (input is refused from here), send the
+    /// old tab to the background first, so its blur comes before the new
+    /// tab's focus (headed reference order), and show the new tab's window.
+    /// The new tab may still be starting (paused, see `set_up`).
+    async fn begin_switch(&self, to: &str, deadline: Instant) -> Res<SwitchPlan> {
         let plan = self.update(|r| {
-            let new = r.by_handle(to).filter(|t| t.status == Status::Open).map(|t| (t.sid.clone(), t.window, t.page.clone()))?;
-            // The tab presented in front before this switch, if still open
-            // (also after an uncertain switch: its emulation may be on).
+            let new = r.by_handle(to).filter(|t| matches!(t.status, Status::Open | Status::Starting)).map(|t| (t.sid.clone(), t.window))?;
+            // The tab presented in front before this switch, if still open.
             let old = match r.fg() {
                 Foreground::Stable(h) | Foreground::Switching { to: h } if h != to => r
                     .by_handle(&h)
@@ -668,20 +753,34 @@ impl Tabs {
                     .map(|t| (t.handle.clone(), t.sid.clone(), t.window, t.page.clone())),
                 _ => None,
             };
+            // After an uncertain switch (or none) it is not known which tab
+            // the browser presents focused: every other tab is backgrounded.
+            let unknown = matches!(r.fg(), Foreground::Uncertain(_) | Foreground::None);
+            let others: Vec<(String, Option<i64>)> = if unknown {
+                r.tabs.iter().filter(|t| t.status == Status::Open && t.handle != to).map(|t| (t.sid.clone(), t.window)).collect()
+            } else {
+                Vec::new()
+            };
             r.fg = Some(Foreground::Switching { to: to.to_string() });
-            Some((new, old))
+            Some((new, old, others))
         });
-        let Some(((new_sid, new_win, new_page), old)) = plan else {
+        let Some(((new_sid, new_win), old, others)) = plan else {
             return Err(BrowserError::tab_closed(format!("Tab {to} closed before it could be brought to the front.")));
         };
-        let emulate = |sid: String, on: bool| {
-            let conn = self.conn.clone();
-            async move { conn.call("Emulation.setFocusEmulationEnabled", json!({"enabled": on}), Some(&sid), deadline).await }
-        };
-        // 1. The old tab goes to the background first, so its blur comes
-        //    before the new tab's focus (headed reference order).
+        for (sid, win) in &others {
+            match self.conn.call("Emulation.setFocusEmulationEnabled", json!({"enabled": false}), Some(sid), deadline).await {
+                Ok(_) | Err(CdpError::Detached) => {}
+                Err(e) => return Err(BrowserError::from(e)),
+            }
+            if let Some(w) = win
+                && *win != new_win
+                && !self.with(|r| r.minimized.contains(w))
+            {
+                self.set_window(*w, true, deadline).await?;
+            }
+        }
         if let Some((_, old_sid, old_win, _)) = &old {
-            match emulate(old_sid.clone(), false).await {
+            match self.conn.call("Emulation.setFocusEmulationEnabled", json!({"enabled": false}), Some(old_sid), deadline).await {
                 Ok(_) | Err(CdpError::Detached) => {}
                 Err(e) => return Err(BrowserError::from(e)),
             }
@@ -691,26 +790,80 @@ impl Tabs {
                 self.set_window(*ow, true, deadline).await?;
             }
         }
-        // 2. The new tab's window is shown, the tab brought to the front and
-        //    presented focused.
         if let Some(w) = new_win
             && self.with(|r| r.minimized.contains(&w))
         {
             self.set_window(w, false, deadline).await?;
         }
-        self.conn.call("Page.bringToFront", json!({}), Some(&new_sid), deadline).await?;
-        emulate(new_sid.clone(), true).await?;
-        // 3. Confirm: the new tab reports focus, the old one does not. A page
-        //    between documents (the target was navigating) is asked again.
+        Ok(SwitchPlan { new_sid, old: old.map(|(h, _, _, p)| (h, p)) })
+    }
+
+    /// Switch, part 2: bring the new tab to the front and present it focused.
+    ///
+    /// A running tab (`page`, with what it reported before the switch) is
+    /// shown first and presented focused only once its page has *seen* that
+    /// it became visible: Chrome updates `visibilityState` before it
+    /// dispatches `visibilitychange`, and the focus emulation reaches the
+    /// renderer by another route, so without the wait a page could see
+    /// `focus` before `visibilitychange` (headed order: visible first). Our
+    /// world counts the events (`act::GUARD_PRE`); where it cannot (the first
+    /// blank page), the state is waited for. A paused tab (`None`, see
+    /// `set_up`) has both commands only sent, in order; its replies come once
+    /// it runs, and its first script sees only the final state.
+    async fn present(&self, sid: &str, page: Option<(&Session, Option<Probe>)>, deadline: Instant) -> Res<Vec<crate::cdp::Queued>> {
+        let front = self.conn.enqueue("Page.bringToFront", json!({}), Some(sid), deadline).await?;
+        let Some((page, before)) = page else {
+            let focus = self.conn.enqueue("Emulation.setFocusEmulationEnabled", json!({"enabled": true}), Some(sid), deadline).await?;
+            return Ok(vec![front, focus]);
+        };
+        front.reply(deadline).await?;
+        let was_visible = before.is_some_and(|b| b.visible);
+        let seen_before = before.and_then(|b| b.vis_events);
+        // Bounded: a tab that never reports visible is judged by `confirm`.
+        let shown = deadline.min(Instant::now() + Duration::from_millis(500));
+        while !was_visible && Instant::now() < shown {
+            match self.probe(page, shown).await {
+                Ok(p) if p.visible && (seen_before.is_none() || p.vis_events.is_none() || p.vis_events > seen_before) => break,
+                Err(e) if e.code == ErrorCode::TabClosed => return Err(e),
+                _ => tokio::time::sleep(Duration::from_millis(5)).await,
+            }
+        }
+        let focus = self.conn.enqueue("Emulation.setFocusEmulationEnabled", json!({"enabled": true}), Some(sid), deadline).await?;
+        Ok(vec![focus])
+    }
+
+    /// Read [`FOCUS_PROBE`] in our world.
+    async fn probe(&self, page: &Session, deadline: Instant) -> Res<Probe> {
+        let ctx = page.world(deadline).await?;
+        let r =
+            page.page("Runtime.evaluate", json!({"expression": FOCUS_PROBE, "contextId": ctx, "returnByValue": true}), deadline).await?;
+        parse_probe(r["result"]["value"].as_str().unwrap_or_default()).ok_or_else(|| BrowserError::internal("unreadable focus probe"))
+    }
+
+    /// Switch, part 3: wait for the new tab's replies, confirm that it reports
+    /// focus and the old one does not (a page between documents is asked
+    /// again), then record the stable foreground and tell both tabs.
+    async fn finish_switch(
+        &self,
+        to: &str,
+        reason: &'static str,
+        plan: SwitchPlan,
+        presented: Vec<crate::cdp::Queued>,
+        new_page: Option<Arc<Session>>,
+        deadline: Instant,
+    ) -> Res<()> {
+        for q in presented {
+            q.reply(deadline).await?;
+        }
         if let Some(p) = &new_page {
             self.confirm(p, true, deadline).await.map_err(|e| e.phase("focus"))?;
         }
-        if let Some((_, _, _, Some(op))) = &old
+        if let Some((_, Some(op))) = &plan.old
             && op.state.with(|s| !s.lost)
         {
             self.confirm(op, false, deadline).await.map_err(|e| e.phase("focus"))?;
         }
-        let old_handle = old.map(|o| o.0);
+        let old_handle = plan.old.map(|o| o.0);
         self.update(|r| {
             r.switches += 1;
             let n = r.switches;
@@ -755,16 +908,9 @@ impl Tabs {
                     Ok(())
                 };
             }
-            let read = async {
-                let ctx = page.world(deadline).await?;
-                let r = page
-                    .page("Runtime.evaluate", json!({"expression": FOCUS_PROBE, "contextId": ctx, "returnByValue": true}), deadline)
-                    .await?;
-                Ok::<_, BrowserError>(r["result"]["value"].as_str().unwrap_or_default().to_string())
-            };
-            match read.await {
-                Ok(v) => {
-                    let focused = v.starts_with("[true");
+            match self.probe(page, deadline).await {
+                Ok(p) => {
+                    let focused = p.focused;
                     if focused == want {
                         return Ok(());
                     }
@@ -794,21 +940,25 @@ impl Tabs {
     /// `target` event (`reason: "restored"`) and in `tab list`.
     fn spawn_restore(&self, closed: String) {
         let Some(me) = self.me.upgrade() else { return };
-        tokio::spawn(async move {
-            let next = me.with(|r| {
-                let opener = r.by_handle(&closed).and_then(|t| t.opener_target.clone());
-                let by_opener = opener.and_then(|o| r.tabs.iter().find(|t| t.target_id == o && t.status == Status::Open));
-                by_opener
-                    .or_else(|| r.tabs.iter().filter(|t| t.status == Status::Open).max_by_key(|t| (t.fg_at, t.seq)))
-                    .map(|t| t.handle.clone())
+        // Chosen and marked now, not in the task: anyone waiting for the
+        // foreground to settle (`settle_foreground`) sees the switch coming.
+        let next = self.update(|r| {
+            let opener = r.by_handle(&closed).and_then(|t| t.opener_target.clone());
+            let by_opener = opener.and_then(|o| r.tabs.iter().find(|t| t.target_id == o && t.status == Status::Open));
+            let next = by_opener
+                .or_else(|| r.tabs.iter().filter(|t| t.status == Status::Open).max_by_key(|t| (t.fg_at, t.seq)))
+                .map(|t| t.handle.clone());
+            r.fg = Some(match &next {
+                Some(h) => Foreground::Switching { to: h.clone() },
+                None => Foreground::None,
             });
-            match next {
-                Some(h) => {
-                    let _ = me.switch_to(&h, "restored", Instant::now() + SWITCH_BUDGET).await;
-                }
-                None => me.update(|r| r.fg = Some(Foreground::None)),
-            }
+            next
         });
+        if let Some(h) = next {
+            tokio::spawn(async move {
+                let _ = me.switch_to(&h, "restored", Instant::now() + SWITCH_BUDGET).await;
+            });
+        }
     }
 
     fn push_event(&self, handle: &str, detail: Value) {
@@ -838,10 +988,21 @@ impl Tabs {
         let opener_access = info["canAccessOpener"] == true;
         let over = self.with(|r| r.open_count() >= MAX_TABS);
         if over {
-            // Bound the process tree: a page cannot open unbounded tabs.
+            // Bound the process tree: a page cannot open unbounded tabs. The
+            // close is sent first; resuming afterwards lets the paused tab
+            // finish closing (a close held by the pause would also hold the
+            // opener's `window.open`, and with it the input that called it).
             self.conn.send_detached("Target.closeTarget", json!({"targetId": target}), None);
+            if waiting {
+                self.conn.send_detached("Runtime.runIfWaitingForDebugger", json!({}), Some(&sid));
+            }
             let opener_handle = self.update(|r| {
                 r.refused += 1;
+                r.seq += 1;
+                if r.refused_log.len() >= MAX_CLOSED_RECORDS {
+                    r.refused_log.pop_front();
+                }
+                r.refused_log.push_back((r.seq, opener.clone()));
                 opener.as_deref().and_then(|o| r.by_target(o)).map(|t| t.handle.clone())
             });
             if let Some(h) = opener_handle {
@@ -885,9 +1046,26 @@ impl Tabs {
     }
 
     /// Set a new tab up while it is paused, decide its place, then let it run.
+    ///
+    /// Everything is *sent* before the tab is resumed and awaited after:
+    /// setup (`Session::begin_setup`) and, for a tab a page opened, the new
+    /// tab's half of the foreground switch. A tab a page opened takes the
+    /// foreground, as in the headed reference, so its first script already
+    /// sees the focus a person's browser gives it. The old tab is sent to the
+    /// background before anything is presented on the new one.
     async fn set_up(self: Arc<Self>, handle: String, target: String, sid: String, state: StateHandle, waiting: bool) {
         let deadline = Instant::now() + SETUP_BUDGET;
-        let setup = Session::setup(
+        let fail = |me: &Self| {
+            // Never leave a page running that Schlub could not instrument.
+            me.conn.send_detached("Target.closeTarget", json!({"targetId": target}), None);
+            me.update(|r| {
+                if let Some(t) = r.by_handle_mut(&handle) {
+                    t.status = Status::Closed("not_set_up");
+                }
+            });
+            me.version.send_modify(|v| *v += 1);
+        };
+        let pending = Session::begin_setup(
             self.conn.clone(),
             sid.clone(),
             target.clone(),
@@ -899,19 +1077,8 @@ impl Tabs {
             deadline,
         )
         .await;
-        let page = match setup {
-            Ok(p) => Arc::new(p),
-            Err(_) => {
-                // Never leave a page running that Schlub could not instrument.
-                self.conn.send_detached("Target.closeTarget", json!({"targetId": target}), None);
-                self.update(|r| {
-                    if let Some(t) = r.by_handle_mut(&handle) {
-                        t.status = Status::Closed("not_set_up");
-                    }
-                });
-                return;
-            }
-        };
+        let Ok(pending) = pending else { return fail(&self) };
+        // Browser-side: answered while the tab is paused.
         let window = self
             .conn
             .call("Browser.getWindowForTarget", json!({"targetId": target}), None, deadline)
@@ -938,28 +1105,56 @@ impl Tabs {
                 t.by = OpenedBy::Agent;
             }
             t.window = window;
+            (t.by, opener_handle)
+        });
+        // The switch, when there is one, holds the switch lock from before
+        // the old tab is backgrounded until the new tab is confirmed.
+        let mut switch = None;
+        if by == OpenedBy::Page {
+            let sdl = deadline.min(Instant::now() + SWITCH_BUDGET);
+            match tokio::time::timeout_at(sdl, self.switch_lock.lock()).await {
+                Ok(guard) => {
+                    let begun = async {
+                        let plan = self.begin_switch(&handle, sdl).await?;
+                        let presented = self.present(&sid, None, sdl).await?;
+                        Ok::<_, BrowserError>((plan, presented))
+                    }
+                    .await;
+                    match begun {
+                        Ok(b) => switch = Some((guard, b, sdl)),
+                        Err(e) => self.switch_failed(&handle, &e),
+                    }
+                }
+                Err(_) => self.switch_failed(&handle, &BrowserError::deadline("Another tab switch did not finish in time.")),
+            }
+        }
+        if waiting {
+            self.conn.send_detached("Runtime.runIfWaitingForDebugger", json!({}), Some(&sid));
+        }
+        let page = match pending.finish(deadline).await {
+            Ok(p) => Arc::new(p),
+            Err(e) => {
+                fail(&self);
+                if switch.is_some() {
+                    self.switch_failed(&handle, &e);
+                }
+                return;
+            }
+        };
+        self.update(|r| {
+            let t = r.by_handle_mut(&handle).expect("tab registered at attach");
             t.page = Some(page.clone());
             if t.status == Status::Starting {
                 t.status = Status::Open;
             }
-            (t.by, opener_handle)
         });
         if let Some(h) = &opener_handle {
             self.push_event(h, json!({"change": "opened", "tab": handle}));
         }
-        // A tab a page opened takes the foreground, as in the headed
-        // reference; it is switched while still paused, so its first script
-        // already sees the focus a person's browser gives it.
-        if by == OpenedBy::Page {
-            let r = self.switch_to(&handle, "opened", deadline).await;
-            if waiting {
-                self.conn.send_detached("Runtime.runIfWaitingForDebugger", json!({}), Some(&sid));
-            }
-            if r.is_err() {
-                return;
-            }
-        } else if waiting {
-            self.conn.send_detached("Runtime.runIfWaitingForDebugger", json!({}), Some(&sid));
+        if let Some((_guard, (plan, presented), sdl)) = switch
+            && let Err(e) = self.finish_switch(&handle, "opened", plan, presented, Some(page), sdl).await
+        {
+            self.switch_failed(&handle, &e);
         }
         self.version.send_modify(|v| *v += 1);
     }
@@ -1077,8 +1272,10 @@ async fn route(tabs: Weak<Tabs>, mut events: mpsc::Receiver<Event>) {
             "Target.detachedFromTarget" if ev.session_id.is_none() => {
                 let sid = ev.params["sessionId"].as_str().unwrap_or_default();
                 let target = t.with(|r| r.tabs.iter().find(|x| x.sid == sid).map(|x| x.target_id.clone()));
+                // The session detaches when its tab closes, just before the
+                // target is destroyed; either event records the close.
                 if let Some(target) = target {
-                    t.on_gone(&target, Status::Closed("detached"));
+                    t.on_gone(&target, Status::Closed("closed"));
                 }
             }
             "Target.targetDestroyed" => {
