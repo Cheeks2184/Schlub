@@ -161,7 +161,7 @@ Key behaviour:
 
 ## Connect an agent host (MCP)
 
-`schlub mcp` serves ten tools: `schlub_navigate`, `schlub_observe`, `schlub_act`, `schlub_wait`, `schlub_batch`, `schlub_extract`, `schlub_events`, `schlub_session`, `schlub_request` and `schlub_describe`. It supports MCP protocol 2026-07-28, plus 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05 through `initialize`.
+`schlub mcp` serves twelve tools: `schlub_navigate`, `schlub_observe`, `schlub_act`, `schlub_wait`, `schlub_batch`, `schlub_extract`, `schlub_events`, `schlub_session`, `schlub_request`, `schlub_describe`, `schlub_tab` and `schlub_dialog`. With [file grants](file-grants.md) it also lists `schlub_file`. It supports MCP protocol 2026-07-28, plus 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05 through `initialize`.
 
 Each Schlub subprocess owns its own disposable session. Use an absolute path to the binary. The operator chooses the origins; an agent cannot widen them.
 

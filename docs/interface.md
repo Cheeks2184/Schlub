@@ -330,7 +330,7 @@ The colour and calendar pickers are `unsupported` before anything is sent. Permi
 | Waiting for tabs an input opened | 2 s |
 | One foreground switch | 3 s |
 
-**MCP.** Twelve tools (adding `schlub_tab` and `schlub_dialog`) and a `tab` field on every page tool. The list is 16,299 bytes, under the 16 KiB budget the adapter tests enforce.
+**MCP.** Twelve tools (adding `schlub_tab` and `schlub_dialog`) and a `tab` field on every page tool. The list was 16,299 bytes at S4b, under the 16 KiB budget the adapter tests enforce; S4c consolidated it to 14,829 (below).
 
 ## S4c implemented subset
 

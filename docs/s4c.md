@@ -59,7 +59,7 @@ Collected files can be opened by the operator or a separate, sandboxed tool. Sch
 
 ### Printing never exports a protected value
 
-Views never show the value of a protected field (a password, card number, security or one-time code, by the shared rule in `src/browser/mod.rs`). A printed page would. So before printing, Schlub reads every document of the tab, the top one and each same-process and out-of-process frame, in a fresh isolated world, and refuses (`denied`, `reason: "protected_values"`, effect `none`) when any protected field holds a value. A page it cannot check completely (a frame still attaching, frames over the limit, a read that fails) is refused too (`protected_unchecked`). Card fields usually sit in another site's frame, which is why frames are included. Shadow roots are not searched, as for views.
+Views never show the value of a protected field (a password, card number, security or one-time code, by the shared rule in `src/browser/mod.rs`). A printed page would. So before printing, Schlub reads every document of the tab, the top one and each same-process and out-of-process frame, in a fresh isolated world, and refuses (`denied`, `reason: "protected_values"`, effect `none`) when any protected field holds a value. A page it cannot check completely (frames over the limit, a frame still attaching or a read that fails after a bounded wait) is refused too (`protected_unchecked`). Just after a load, an out-of-process frame may still be attaching. The check therefore waits up to 3 s for every frame to be ready and retries an incomplete check every 200 ms within that time. The second regression attempt showed why: under load, the S3 gate refused a print that was attempted while the card frame was attaching. A page that can never be checked (more than 32 out-of-process frames) is refused after that wait. Card fields usually sit in another site's frame, which is why frames are included. Shadow roots are not searched, as for views.
 
 ### The `file` tool is an opt-in MCP group
 
@@ -119,7 +119,7 @@ The S4b frame limits stay tracked in [issue #10](https://github.com/Cheeks2184/S
 | Symlinks, folders, bad names, duplicates, oversize files, foreign and symlinked folders, zero TTL and one-shot runs refused at launch | `unsafe_grants_are_refused_at_launch` |
 | `downloadComplete` in `wait`, PDF navigation as a download, `download` events | `download_complete_and_pdf_navigation` |
 | PDF text refused honestly; `tab` refused on session kinds | `pdf_text_is_refused` |
-| No print while a protected field holds a value, in the page or a cross-site frame | `printing_refuses_protected_values` |
+| No print while a protected field holds a value, in the page or a cross-site frame; a page with more frames than a tab observes is refused as unchecked | `printing_refuses_protected_values` |
 
 Unit tests cover digests, safe names, content sniffing, staging a changed file, collection that never replaces or leaves partial files (including a planted symlink and a renamed folder), base64, the PDF page count, request parsing for every kind and the surrogate repair.
 
@@ -144,6 +144,13 @@ An independent read-only review of `3b5143d` found no high-severity issue and fi
 | `tab` silently ignored on session kinds | Refused |
 | Chooser refusal message hid the click | Message names it; effect stays `unknown` |
 | Tests did not look at quarantine on disk | The failure test lists the session's quarantine directory (MCP, private `TMPDIR`) |
+
+## Found by the regression gates
+
+The S3, S1 and S2 gates passed on `3b5143d`. On `2c0cc97` (review fixes and documentation) S1 passed and two tests failed under the gates' load. Both were fixed in `3e28282`, and both suites were then run under deliberate load ([evidence](../evidence/s4c/README.md)):
+
+- **S3, `printing_refuses_protected_values`:** `protected_unchecked` at 0 ms, because the card frame was still attaching. The print check now waits for frames ([above](#printing-never-exports-a-protected-value)). In twenty runs, four at once beside six busy cores, all twenty passed.
+- **S2, `switching_tabs_matches_the_headed_order`:** a new tab gained focus before the old tab's window blur. That is an S4b guarantee, which the user asked to preserve. A switch now takes the old tab's focus first and waits for it ([S4b transition order](s4b.md#transition-order)). The hand-over held in 200 of 200 switches under load. The cost is that the new tab now usually sees focus before `visibilitychange`.
 
 ## Remaining limits
 
