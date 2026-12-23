@@ -884,10 +884,7 @@ pub(crate) fn handle_child_event(ev: &Event, state: &StateHandle, sid: &str) {
             let id = ev.params["frameId"].as_str().unwrap_or_default().to_string();
             state.update(|s| s.frames.detached(&id));
         }
-        "Page.fileChooserOpened" => state.update(|s| {
-            s.file_choosers += 1;
-            s.events.push("dialog", json!({"dialogType": "fileChooser", "open": false, "refused": true}));
-        }),
+        "Page.fileChooserOpened" => super::session::note_chooser(state, sid, &ev.params),
         "Inspector.detached" | "Inspector.targetCrashed" => state.update(|s| s.frames.child_gone(sid)),
         _ => {}
     }

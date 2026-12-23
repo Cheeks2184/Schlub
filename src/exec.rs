@@ -57,12 +57,13 @@ async fn run_kind(session: &Session, kind: &StepKind, mark: &DispatchMark, deadl
             let n = session.navigate(a, mark, deadline).await?;
             // A load is verified by its document becoming ready; `stop` only
             // asks the browser to stop, and there is nothing to verify.
-            let stop = a.kind == crate::protocol::request::NavKind::Stop;
+            // A response that became a download (S4c) loaded no document.
+            let stop = a.kind == crate::protocol::request::NavKind::Stop || n.download;
             Ok(StepOk {
                 effect: if stop { Effect::Dispatched } else { Effect::Verified },
                 data: Some(n.data),
                 target: None,
-                evidence: (!stop).then(|| json!({"kind": "documentReady"})),
+                evidence: if n.download { Some(json!({"kind": "download"})) } else { (!stop).then(|| json!({"kind": "documentReady"})) },
                 warnings: Vec::new(),
             })
         }

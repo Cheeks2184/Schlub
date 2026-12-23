@@ -29,6 +29,8 @@ path = "src/main.rs"
 libc = "=0.2.191"
 serde = { version = "=1.0.228", features = ["derive"] }
 serde_json = { version = "=1.0.157", features = ["raw_value"] }
+# S4c: transfer digests (SHA-256). RustCrypto, pure Rust, no default features.
+sha2 = { version = "=0.11.3", default-features = false }
 tokio = { version = "=1.54.1", default-features = false, features = ["rt", "macros", "time", "sync", "io-util", "io-std", "net", "signal", "process"] }
 url = "=2.5.9"
 

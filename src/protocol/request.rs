@@ -54,6 +54,65 @@ pub enum Op {
     Tab(TabArgs),
     /// A tab's open JavaScript dialog (S4b): read, accept or dismiss.
     Dialog(DialogArgs),
+    /// Transfers (S4c) under the operator's launch grants.
+    File(FileArgs),
+}
+
+/// One `file` request (S4c). What it may touch is fixed by the operator at
+/// launch (`--upload`, `--download-dir`); a request only names granted files
+/// by their grant name and transfers by opaque handles, never host paths.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FileArgs {
+    /// Put granted files into a file input: the target itself when it is
+    /// one, otherwise the input whose chooser the target opens when clicked.
+    Upload { target: Selector, files: Vec<String> },
+    /// This session's downloads and printed PDFs.
+    Downloads,
+    /// Stop a download in progress.
+    Cancel { handle: String },
+    /// Copy a finished download or printed PDF into the operator's folder.
+    Collect { handle: String, name: Option<String> },
+    /// Print the tab's page to a PDF kept in quarantine.
+    PrintPdf { pages: Option<String>, paper: Paper, landscape: bool, background: bool },
+    /// Read a PDF's pages. Refused: the engine supplies no page text
+    /// (docs/s4c.md#pdf-coverage).
+    ReadPdf { handle: String, pages: Option<String> },
+}
+
+impl FileArgs {
+    pub fn kind_name(&self) -> &'static str {
+        match self {
+            FileArgs::Upload { .. } => "upload",
+            FileArgs::Downloads => "downloads",
+            FileArgs::Cancel { .. } => "cancel",
+            FileArgs::Collect { .. } => "collect",
+            FileArgs::PrintPdf { .. } => "printPdf",
+            FileArgs::ReadPdf { .. } => "readPdf",
+        }
+    }
+
+    /// Whether the request acts on one tab's page (and so names a tab when
+    /// several are open).
+    pub fn uses_tab(&self) -> bool {
+        matches!(self, FileArgs::Upload { .. } | FileArgs::PrintPdf { .. })
+    }
+}
+
+/// Paper for `printPdf`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Paper {
+    Letter,
+    A4,
+}
+
+impl Paper {
+    /// Width and height in inches.
+    pub fn inches(self) -> (f64, f64) {
+        match self {
+            Paper::Letter => (8.5, 11.0),
+            Paper::A4 => (8.27, 11.69),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -95,12 +154,13 @@ impl Request {
             Op::Page(k) => k.op_name(),
             Op::Tab(_) => "tab",
             Op::Dialog(_) => "dialog",
+            Op::File(_) => "file",
         }
     }
 
     /// Whether the operation needs the browser session.
     pub fn needs_session(&self) -> bool {
-        matches!(self.op, Op::Batch(_) | Op::Page(_) | Op::Tab(_) | Op::Dialog(_) | Op::Session(SessionKind::Open))
+        matches!(self.op, Op::Batch(_) | Op::Page(_) | Op::Tab(_) | Op::Dialog(_) | Op::File(_) | Op::Session(SessionKind::Open))
     }
 
     /// Whole-request budget: the explicit `timeoutMs`, or the operation default.
@@ -110,7 +170,9 @@ impl Request {
             Op::Page(k) => k.default_timeout(),
             Op::Session(_) => limits::LAUNCH_BUDGET + limits::CLEANUP_GRACE,
             Op::Tab(TabArgs::New { url: Some(_), .. }) => limits::DEFAULT_NAVIGATE_TIMEOUT,
-            Op::Describe(_) | Op::Request(_) | Op::Tab(_) | Op::Dialog(_) => limits::DEFAULT_STEP_TIMEOUT,
+            // Printing renders the whole page; collecting copies up to the transfer limit.
+            Op::File(FileArgs::PrintPdf { .. } | FileArgs::Collect { .. }) => limits::DEFAULT_NAVIGATE_TIMEOUT,
+            Op::Describe(_) | Op::Request(_) | Op::Tab(_) | Op::Dialog(_) | Op::File(_) => limits::DEFAULT_STEP_TIMEOUT,
         })
     }
 }
@@ -458,11 +520,21 @@ pub enum Predicate {
     Enabled(Selector, bool),
     Checked(Selector, bool),
     TextEquals(Selector, String),
-    Count { target: Selector, min: Option<u64>, max: Option<u64> },
-    UrlMatches { origin: Option<String>, path_prefix: Option<String> },
+    Count {
+        target: Selector,
+        min: Option<u64>,
+        max: Option<u64>,
+    },
+    UrlMatches {
+        origin: Option<String>,
+        path_prefix: Option<String>,
+    },
     DocumentReady(Readiness),
     Dialog,
     ChangedSince(u64),
+    /// S4c: the named download (or, without one, any download that began
+    /// after the request started) has finished and passed its checks.
+    DownloadComplete(Option<String>),
     All(Vec<Predicate>),
     Any(Vec<Predicate>),
 }
@@ -480,6 +552,7 @@ impl Predicate {
             Predicate::DocumentReady(_) => "documentReady",
             Predicate::Dialog => "dialog",
             Predicate::ChangedSince(_) => "changedSince",
+            Predicate::DownloadComplete(_) => "downloadComplete",
             Predicate::All(_) => "all",
             Predicate::Any(_) => "any",
         }
@@ -546,7 +619,7 @@ pub struct EventsArgs {
 }
 
 /// Event types the session records.
-pub const EVENT_TYPES: &[&str] = &["navigation", "document", "changed", "focus", "dialog", "target", "frame", "lost", "gap"];
+pub const EVENT_TYPES: &[&str] = &["navigation", "document", "changed", "focus", "dialog", "target", "frame", "download", "lost", "gap"];
 
 /// A request that could not be accepted. `id` is echoed when it was recoverable.
 #[derive(Debug, Clone)]
@@ -614,6 +687,28 @@ struct WireSession {
     viewport: Option<IgnoredAny>,
     #[serde(default)]
     ttl_ms: Option<IgnoredAny>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct WireFile {
+    kind: String,
+    #[serde(default)]
+    target: Option<WireSelector>,
+    #[serde(default)]
+    files: Option<Vec<String>>,
+    #[serde(default)]
+    handle: Option<String>,
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
+    pages: Option<String>,
+    #[serde(default)]
+    paper: Option<String>,
+    #[serde(default)]
+    landscape: Option<bool>,
+    #[serde(default)]
+    background: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -802,6 +897,8 @@ struct WirePredicate {
     #[serde(default)]
     revision: Option<String>,
     #[serde(default)]
+    download: Option<String>,
+    #[serde(default)]
     of: Option<Vec<WirePredicate>>,
 }
 
@@ -859,11 +956,11 @@ struct WireEvents {
 }
 
 /// Operations from the planned registry that are not available yet.
-pub const PLANNED_OPS: &[&str] = &["file", "capture", "inspect", "record", "artifact", "human"];
-const PLANNED_PREDICATES: &[&str] = &["newTab", "downloadComplete"];
+pub const PLANNED_OPS: &[&str] = &["capture", "inspect", "record", "artifact", "human"];
+const PLANNED_PREDICATES: &[&str] = &["newTab"];
 /// Keys whose value is a list. Anything else given as a list is refused (serde
 /// would otherwise read a list as a struct, field by position).
-const LIST_KEYS: &[&str] = &["steps", "of", "fields", "values", "modifiers", "types"];
+const LIST_KEYS: &[&str] = &["steps", "of", "fields", "values", "modifiers", "types", "files"];
 
 /// Collapse runs of Unicode whitespace to one space and trim the ends.
 pub fn normalize_ws(s: &str) -> String {
@@ -1049,11 +1146,146 @@ fn parse_op(op: &str, args: &RawValue, timeout: Option<Duration>) -> Result<Op, 
         }
         "tab" => Op::Tab(parse_tab(parse_args(args)?)?),
         "dialog" => Op::Dialog(parse_dialog(parse_args(args)?)?),
+        "file" => Op::File(parse_file(parse_args(args)?)?),
         other if PLANNED_OPS.contains(&other) => {
             return Err(RequestError::unsupported(format!("`{other}` is not available yet.")));
         }
         other => return Err(RequestError::invalid(format!("Unknown operation `{other}`."))),
     })
+}
+
+/// Grant names: what the operator called a file with `--upload NAME=PATH`.
+pub fn valid_grant_name(n: &str) -> bool {
+    let b = n.as_bytes();
+    !b.is_empty()
+        && b.len() <= 64
+        && (b[0].is_ascii_lowercase() || b[0].is_ascii_digit())
+        && b.iter().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, b'_' | b'.' | b'-'))
+}
+
+/// Transfer handles: downloads `d1`, printed PDFs `p1`.
+fn valid_transfer_handle(h: &str) -> bool {
+    valid_handle(h, 'd') || valid_handle(h, 'p')
+}
+
+/// A page range in Chrome's print syntax, kept small: `1-3,5`. Pages count
+/// from 1, each range ascends, at most eight parts.
+pub fn valid_page_ranges(s: &str) -> bool {
+    if s.is_empty() || s.len() > 64 {
+        return false;
+    }
+    let num = |p: &str| p.len() <= 5 && !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()) && p.parse::<u32>().is_ok_and(|n| n >= 1);
+    let parts: Vec<&str> = s.split(',').collect();
+    parts.len() <= 8
+        && parts.iter().all(|p| match p.split_once('-') {
+            None => num(p),
+            Some((a, b)) => num(a) && num(b) && a.parse::<u32>().unwrap_or(0) <= b.parse::<u32>().unwrap_or(0),
+        })
+}
+
+fn parse_file(w: WireFile) -> Result<FileArgs, RequestError> {
+    // Fields each kind may use; others are errors, so a request never
+    // silently drops part of what the caller meant.
+    let allowed: &[&str] = match w.kind.as_str() {
+        "upload" => &["target", "files"],
+        "downloads" => &[],
+        "cancel" => &["handle"],
+        "collect" => &["handle", "name"],
+        "printPdf" => &["pages", "paper", "landscape", "background"],
+        "readPdf" => &["handle", "pages"],
+        k => return Err(RequestError::invalid(format!("Unknown file kind `{k}`."))),
+    };
+    let given = [
+        ("target", w.target.is_some()),
+        ("files", w.files.is_some()),
+        ("handle", w.handle.is_some()),
+        ("name", w.name.is_some()),
+        ("pages", w.pages.is_some()),
+        ("paper", w.paper.is_some()),
+        ("landscape", w.landscape.is_some()),
+        ("background", w.background.is_some()),
+    ];
+    if let Some((f, _)) = given.iter().find(|(f, g)| *g && !allowed.contains(f)) {
+        return Err(RequestError::invalid(format!("`{f}` does not apply to `{}`.", w.kind)));
+    }
+    let handle = |h: Option<String>, what: &str| -> Result<String, RequestError> {
+        match h {
+            Some(h) if valid_transfer_handle(&h) => Ok(h),
+            Some(_) => Err(RequestError::invalid("`handle` must be a download (d1) or printed PDF (p1) handle.")),
+            None => Err(RequestError::invalid(format!("`{}` needs `handle`: {what}.", w.kind))),
+        }
+    };
+    let pages = |p: Option<String>| -> Result<Option<String>, RequestError> {
+        match p {
+            Some(p) if valid_page_ranges(&p) => Ok(Some(p)),
+            Some(_) => Err(RequestError::invalid("`pages` must look like \"1-3,5\": page numbers from 1, at most eight parts.")),
+            None => Ok(None),
+        }
+    };
+    Ok(match w.kind.as_str() {
+        "upload" => {
+            let target = parse_selector(
+                w.target.ok_or_else(|| {
+                    RequestError::invalid("`upload` needs `target`: the file input, or the control that opens a file chooser.")
+                })?,
+                true,
+            )?;
+            let files = w
+                .files
+                .ok_or_else(|| RequestError::invalid("`upload` needs `files`: the names the operator granted (`describe` lists them)."))?;
+            if files.is_empty() || files.len() > limits::MAX_UPLOAD_FILES {
+                return Err(RequestError::invalid(format!("`files` must name 1 to {} granted files.", limits::MAX_UPLOAD_FILES)));
+            }
+            if let Some(bad) = files.iter().find(|f| !valid_grant_name(f)) {
+                return Err(RequestError::invalid(format!(
+                    "`{}` is not a grant name; `describe` lists the granted files.",
+                    truncate_for_message(bad)
+                )));
+            }
+            let mut seen = files.clone();
+            seen.sort();
+            seen.dedup();
+            if seen.len() != files.len() {
+                return Err(RequestError::invalid("`files` names the same file twice."));
+            }
+            FileArgs::Upload { target, files }
+        }
+        "downloads" => FileArgs::Downloads,
+        "cancel" => {
+            let h = handle(w.handle, "the download to stop")?;
+            if !h.starts_with('d') {
+                return Err(RequestError::invalid("Only a download (d1) can be cancelled."));
+            }
+            FileArgs::Cancel { handle: h }
+        }
+        "collect" => {
+            let name = match w.name {
+                Some(n) if n.is_empty() || n.len() > 200 => return Err(RequestError::invalid("`name` must be 1 to 200 bytes.")),
+                n => n,
+            };
+            FileArgs::Collect { handle: handle(w.handle, "the download or printed PDF to keep")?, name }
+        }
+        "printPdf" => FileArgs::PrintPdf {
+            pages: pages(w.pages)?,
+            paper: match w.paper.as_deref() {
+                None | Some("letter") => Paper::Letter,
+                Some("a4") => Paper::A4,
+                Some(_) => return Err(RequestError::invalid("`paper` is `letter` or `a4`.")),
+            },
+            landscape: w.landscape.unwrap_or(false),
+            background: w.background.unwrap_or(true),
+        },
+        "readPdf" => FileArgs::ReadPdf { handle: handle(w.handle, "the PDF to read")?, pages: pages(w.pages)? },
+        _ => unreachable!("kinds checked above"),
+    })
+}
+
+fn truncate_for_message(s: &str) -> String {
+    let mut end = s.len().min(40);
+    while !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    s[..end].to_string()
 }
 
 fn parse_tab(w: WireTab) -> Result<TabArgs, RequestError> {
@@ -1543,6 +1775,7 @@ fn parse_predicate_at(w: WirePredicate, depth: usize) -> Result<Predicate, Reque
         "documentReady" => &["state"],
         "dialog" => &[],
         "changedSince" => &["revision"],
+        "downloadComplete" => &["download"],
         "all" | "any" => &["of"],
         k if PLANNED_PREDICATES.contains(&k) => {
             return Err(RequestError::unsupported(format!("The `{k}` condition is not available yet.")));
@@ -1560,6 +1793,7 @@ fn parse_predicate_at(w: WirePredicate, depth: usize) -> Result<Predicate, Reque
         ("pathPrefix", w.path_prefix.is_some()),
         ("state", w.state.is_some()),
         ("revision", w.revision.is_some()),
+        ("download", w.download.is_some()),
         ("of", w.of.is_some()),
     ];
     for (field, present) in given {
@@ -1596,6 +1830,11 @@ fn parse_predicate_at(w: WirePredicate, depth: usize) -> Result<Predicate, Reque
             }
             Predicate::Count { target: target(w.target)?, min, max }
         }
+        "downloadComplete" => match w.download {
+            None => Predicate::DownloadComplete(None),
+            Some(d) if valid_handle(&d, 'd') => Predicate::DownloadComplete(Some(d)),
+            Some(_) => return Err(RequestError::invalid("`download` must be a download handle such as \"d1\".")),
+        },
         "urlMatches" => {
             if w.origin.is_none() && w.path_prefix.is_none() {
                 return Err(RequestError::invalid("`urlMatches` needs `origin` and/or `pathPrefix`."));
@@ -1868,7 +2107,30 @@ mod tests {
             err(&job(r#"{"op":"act","args":{"kind":"click","target":{"role":"button","within":{"role":"form","frame":"f1"}}}}"#)).code,
             ErrorCode::InvalidRequest
         );
-        assert_eq!(err(r#"{"v":1,"id":"a","op":"file","args":{}}"#).code, ErrorCode::Unsupported);
+        // S4c: `file` is available; a malformed one is invalid, `readPdf` parses
+        // (and is refused by the controller as unsupported, see docs/s4c.md).
+        assert_eq!(err(r#"{"v":1,"id":"a","op":"file","args":{}}"#).code, ErrorCode::InvalidRequest);
+        assert_eq!(err(r#"{"v":1,"id":"a","op":"file","args":{"kind":"upload","files":["a"]}}"#).code, ErrorCode::InvalidRequest);
+        assert_eq!(
+            err(r#"{"v":1,"id":"a","op":"file","args":{"kind":"upload","target":{"label":"F"},"files":["../x"]}}"#).code,
+            ErrorCode::InvalidRequest
+        );
+        assert_eq!(
+            err(r#"{"v":1,"id":"a","op":"file","args":{"kind":"upload","target":{"label":"F"},"files":["a","a"]}}"#).code,
+            ErrorCode::InvalidRequest
+        );
+        assert_eq!(err(r#"{"v":1,"id":"a","op":"file","args":{"kind":"collect","handle":"x1"}}"#).code, ErrorCode::InvalidRequest);
+        assert_eq!(err(r#"{"v":1,"id":"a","op":"file","args":{"kind":"cancel","handle":"p1"}}"#).code, ErrorCode::InvalidRequest);
+        assert_eq!(err(r#"{"v":1,"id":"a","op":"file","args":{"kind":"printPdf","pages":"3-1"}}"#).code, ErrorCode::InvalidRequest);
+        assert_eq!(err(r#"{"v":1,"id":"a","op":"file","args":{"kind":"printPdf","pages":"0"}}"#).code, ErrorCode::InvalidRequest);
+        assert_eq!(err(r#"{"v":1,"id":"a","op":"file","args":{"kind":"downloads","handle":"d1"}}"#).code, ErrorCode::InvalidRequest);
+        assert!(parse_request(br#"{"v":1,"id":"a","op":"file","args":{"kind":"printPdf","pages":"1-2,4","paper":"a4"}}"#).is_ok());
+        assert!(parse_request(br#"{"v":1,"id":"a","op":"file","args":{"kind":"readPdf","handle":"d2"}}"#).is_ok());
+        assert!(parse_request(job(r#"{"op":"wait","args":{"until":{"kind":"downloadComplete","download":"d1"}}}"#).as_bytes()).is_ok());
+        assert_eq!(
+            err(&job(r#"{"op":"wait","args":{"until":{"kind":"downloadComplete","download":"p1"}}}"#)).code,
+            ErrorCode::InvalidRequest
+        );
         // S3 forms that used to be planned are now accepted.
         assert!(parse_request(job(r#"{"op":"observe","args":{"view":"delta","since":"r1"}}"#).as_bytes()).is_ok());
         assert!(parse_request(job(r#"{"op":"act","args":{"kind":"drag","target":{"ref":"e1"},"to":{"ref":"e2"}}}"#).as_bytes()).is_ok());

@@ -97,3 +97,20 @@ pub const MAX_SCROLL_DELTA: i64 = 100_000;
 /// settled, and the most time settling may take.
 pub const SETTLE_QUIET: Duration = Duration::from_millis(100);
 pub const SETTLE_MAX: Duration = Duration::from_millis(1500);
+
+// ---- Transfers (S4c) ----------------------------------------------------------------
+/// Files the operator may grant for upload (`--upload NAME=PATH`).
+pub const MAX_UPLOAD_GRANTS: usize = 16;
+/// Files one `upload` may put into an input.
+pub const MAX_UPLOAD_FILES: usize = 8;
+/// Default and largest per-file transfer size (`--transfer-max-bytes`). A
+/// download that grows past it is cancelled and its partial file deleted.
+pub const DEFAULT_TRANSFER_BYTES: u64 = 64 * 1024 * 1024;
+pub const MAX_TRANSFER_BYTES: u64 = 1024 * 1024 * 1024;
+/// Everything one session may hold in quarantine at once (downloads in
+/// progress and finished, and printed PDFs). New transfers past it are cancelled.
+pub const MAX_QUARANTINE_BYTES: u64 = 256 * 1024 * 1024;
+/// Downloads and printed PDFs one session records; later ones are refused.
+pub const MAX_TRANSFERS: usize = 32;
+/// Copies `collect` may make under one name before refusing (`name (2).pdf` ...).
+pub const MAX_NAME_SUFFIX: u32 = 99;

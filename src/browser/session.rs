@@ -70,10 +70,16 @@ pub struct PageState {
     /// action compares the count before and after its input to know how many
     /// new tabs to wait for (`Tabs::opened_since`).
     pub window_opens: u64,
-    /// File choosers the page opened. Choosing files is not available, so
-    /// each is intercepted and closed without a file (`Page.fileChooserOpened`);
-    /// an action reports one its input opened.
+    /// File choosers the page opened. Each is intercepted, so no system
+    /// dialog appears (`Page.fileChooserOpened`); an action reports one its
+    /// input opened as refused. `file upload` (S4c) clicks with
+    /// `upload_pending` set and answers the chooser it opened from `chooser`.
     pub file_choosers: u64,
+    /// The most recent chooser: the session it was reported on, the file
+    /// input's node in that session, and whether it takes several files.
+    pub chooser: Option<Chooser>,
+    /// A `file upload` is clicking to open a chooser it will answer.
+    pub upload_pending: bool,
     pub denials: Denials,
     /// Isolated world for the current document: (loader, execution context id).
     pub world: Option<(String, i64)>,
@@ -811,15 +817,41 @@ pub(crate) fn policy_decision(ev: &Event, conn: &Connection, policy: &OriginPoli
     }
 }
 
+/// A file chooser the page opened (S4c), from either the tab's own session or
+/// one of its frame sessions.
+#[derive(Debug, Clone)]
+pub struct Chooser {
+    pub sid: String,
+    pub backend: i64,
+    pub multiple: bool,
+}
+
+/// Record a chooser. Without a pending upload it is refused (no file is
+/// chosen); with one, the upload answers it and the event says so.
+pub(crate) fn note_chooser(state: &StateHandle, sid: &str, params: &Value) {
+    let chooser = params["backendNodeId"].as_i64().map(|backend| Chooser {
+        sid: sid.to_string(),
+        backend,
+        multiple: params["mode"].as_str() == Some("selectMultiple"),
+    });
+    state.update(|s| {
+        s.file_choosers += 1;
+        let answered = s.upload_pending && chooser.is_some();
+        s.chooser = chooser;
+        if answered {
+            s.events.push("dialog", json!({"dialogType": "fileChooser", "open": false, "answeredBy": "upload"}));
+        } else {
+            s.events.push("dialog", json!({"dialogType": "fileChooser", "open": false, "refused": true}));
+        }
+    });
+}
+
 /// One event of this tab's own CDP session (routed by `tabs::route`).
 pub(crate) fn handle_event(ev: &Event, state: &StateHandle) {
     super::frames::note_top_frame_event(ev, state);
     match ev.method.as_str() {
         "Page.windowOpen" => state.update(|s| s.window_opens += 1),
-        "Page.fileChooserOpened" => state.update(|s| {
-            s.file_choosers += 1;
-            s.events.push("dialog", json!({"dialogType": "fileChooser", "open": false, "refused": true}));
-        }),
+        "Page.fileChooserOpened" => note_chooser(state, ev.session_id.as_deref().unwrap_or_default(), &ev.params),
         "Page.lifecycleEvent" => {
             let frame = ev.params["frameId"].as_str().unwrap_or_default();
             let loader = ev.params["loaderId"].as_str().unwrap_or_default().to_string();

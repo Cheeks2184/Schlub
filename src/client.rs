@@ -167,6 +167,8 @@ pub struct ClientBuilder {
     allow: Vec<String>,
     engine: Option<String>,
     experiments: Vec<String>,
+    /// S4c file grants, passed as the operator's launch flags.
+    grant_args: Vec<(&'static str, std::ffi::OsString)>,
 }
 
 impl ClientBuilder {
@@ -184,6 +186,28 @@ impl ClientBuilder {
     /// benchmarks and their tests. Off by default.
     pub fn experiment(mut self, name: &str) -> Self {
         self.experiments.push(name.to_string());
+        self
+    }
+    /// Grant one file for upload under `name` (operator decision, `--upload`).
+    pub fn upload(mut self, name: &str, path: impl AsRef<std::path::Path>) -> Self {
+        let mut v = std::ffi::OsString::from(format!("{name}="));
+        v.push(path.as_ref().as_os_str());
+        self.grant_args.push(("--upload", v));
+        self
+    }
+    /// Keep downloads in quarantine and allow `collect` into `dir` (`--download-dir`).
+    pub fn download_dir(mut self, dir: impl AsRef<std::path::Path>) -> Self {
+        self.grant_args.push(("--download-dir", dir.as_ref().as_os_str().to_owned()));
+        self
+    }
+    /// Largest file in either direction (`--transfer-max-bytes`).
+    pub fn transfer_max_bytes(mut self, n: u64) -> Self {
+        self.grant_args.push(("--transfer-max-bytes", n.to_string().into()));
+        self
+    }
+    /// End every file grant this many seconds after start (`--grant-ttl`).
+    pub fn grant_ttl(mut self, secs: u64) -> Self {
+        self.grant_args.push(("--grant-ttl", secs.to_string().into()));
         self
     }
     pub async fn spawn(self) -> Result<Client, ClientError> {
@@ -256,7 +280,7 @@ impl Drop for CancelOnDrop {
 
 impl Client {
     pub fn builder(exe: impl Into<PathBuf>) -> ClientBuilder {
-        ClientBuilder { exe: exe.into(), allow: Vec::new(), engine: None, experiments: Vec::new() }
+        ClientBuilder { exe: exe.into(), allow: Vec::new(), engine: None, experiments: Vec::new(), grant_args: Vec::new() }
     }
 
     async fn spawn(b: ClientBuilder) -> Result<Client, ClientError> {
@@ -270,6 +294,9 @@ impl Client {
         }
         for x in &b.experiments {
             cmd.arg("--experiment").arg(x);
+        }
+        for (flag, v) in &b.grant_args {
+            cmd.arg(flag).arg(v);
         }
         cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit()).kill_on_drop(true);
         let mut child = cmd.spawn().map_err(ClientError::Spawn)?;

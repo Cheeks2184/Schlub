@@ -275,7 +275,7 @@ impl Server {
             "ping" => Some(rpc_result(&id, json!({}))),
             "tools/list" => {
                 // A single page holds every tool; any cursor is past the end.
-                let tools = if params.get("cursor").is_some() { Vec::new() } else { tools() };
+                let tools = if params.get("cursor").is_some() { Vec::new() } else { tools_for(self.controller.files_granted()) };
                 Some(rpc_result(&id, complete(json!({"tools": tools, "ttlMs": LIST_TTL_MS, "cacheScope": "public"}))))
             }
             "tools/call" => self.call_tool(id, &params, modern, cancel).await,
@@ -352,14 +352,26 @@ fn server_info() -> Value {
 
 /// Operations whose request names a tab (every page operation, `tab` and
 /// `dialog`); the others refuse a `tab`.
+/// Operations in the opt-in file group (S4c).
+const FILE_GROUP: &[&str] = &["file"];
+
 fn takes_tab(op: &str) -> bool {
     !matches!(op, "describe" | "request" | "session")
 }
 
-/// MCP tool definitions, projected from the registry.
+/// MCP tool definitions, projected from the registry: the core preset. The
+/// file group is added only for an operator who granted files
+/// ([`tools_for`]), so hosts without grants never pay for its schema.
 pub fn tools() -> Vec<Value> {
+    tools_for(false)
+}
+
+/// The tool list for a server whose operator did (`files`) or did not grant
+/// files. Deterministic for a given launch (docs/interface.md#adapters).
+pub fn tools_for(files: bool) -> Vec<Value> {
     OPS.iter()
         .filter(|o| o.available)
+        .filter(|o| files || !FILE_GROUP.contains(&o.name))
         .filter_map(|o| {
             let hints = o.mcp?;
             let mut schema = registry::args_schema_with(o.name, registry::Detail::Compact)?;
@@ -425,6 +437,7 @@ fn title(op: &str) -> &'static str {
         "events" => "Page events",
         "tab" => "Tabs",
         "dialog" => "Page dialog",
+        "file" => "Files and downloads",
         _ => "Schlub",
     }
 }
@@ -435,7 +448,7 @@ mod tests {
 
     #[test]
     fn tools_cover_every_available_operation() {
-        let t = tools();
+        let t = tools_for(true);
         let names: Vec<&str> = t.iter().map(|t| t["name"].as_str().unwrap()).collect();
         for o in OPS.iter().filter(|o| o.available && o.mcp.is_some()) {
             assert!(names.contains(&format!("schlub_{}", o.name).as_str()));
@@ -453,10 +466,15 @@ mod tests {
         // a target, the `frame` event type) bring it to 16,299 bytes. S4c
         // consolidates without losing meaning: a batch step's `when` points to
         // wait's condition form, annotations leave out MCP defaults and empty
-        // `required` lists go: 14,818 bytes (D10, S4c budget).
-        // Budget: 16 KiB.
-        let bytes = serde_json::to_vec(&t).unwrap().len();
-        assert!(bytes < 16 * 1024, "tools/list is {bytes} bytes");
+        // `required` lists go: 14,818 bytes (D10, S4c budget). The file tool is
+        // an opt-in group, listed only when the operator granted files; the
+        // list with it must fit the same budget.
+        // Budget: 16 KiB for either list.
+        let core = serde_json::to_vec(&tools()).unwrap().len();
+        let with_files = serde_json::to_vec(&t).unwrap().len();
+        assert!(core < 16 * 1024, "the core tools/list is {core} bytes");
+        assert!(with_files < 16 * 1024, "tools/list with the file group is {with_files} bytes");
+        assert!(!tools().iter().any(|t| t["name"] == "schlub_file"), "the file tool is opt-in");
     }
 
     /// Annotations leave out MCP defaults, so a host applying the defaults
@@ -465,7 +483,7 @@ mod tests {
     fn annotations_mean_the_registry_hints() {
         for o in OPS.iter().filter(|o| o.available) {
             let Some(h) = o.mcp else { continue };
-            let t = tools().into_iter().find(|t| t["name"] == format!("schlub_{}", o.name)).unwrap();
+            let t = tools_for(true).into_iter().find(|t| t["name"] == format!("schlub_{}", o.name)).unwrap();
             let a = &t["annotations"];
             let read_only = a["readOnlyHint"].as_bool().unwrap_or(false);
             assert_eq!(read_only, h.read_only, "{}", o.name);

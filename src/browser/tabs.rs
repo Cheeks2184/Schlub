@@ -277,6 +277,8 @@ pub struct Tabs {
     version: watch::Sender<u64>,
     /// Serializes foreground switches (one at a time, across all tabs).
     switch_lock: tokio::sync::Mutex<()>,
+    /// Downloads, uploads and printed PDFs of this browser session (S4c).
+    transfers: Arc<super::files::Transfers>,
     me: Weak<Tabs>,
 }
 
@@ -308,12 +310,15 @@ impl Tabs {
         events: mpsc::Receiver<Event>,
         policy: Arc<OriginPolicy>,
         experiments: crate::runtime::Experiments,
+        transfers: Arc<super::files::Transfers>,
         deadline: Instant,
     ) -> Res<Arc<Tabs>> {
         // Policy first: browser-level Fetch interception pauses every request from
         // every target (pages, frames, popups, redirect hops, subresources).
         conn.call("Fetch.enable", json!({"patterns": [{"urlPattern": "*", "requestStage": "Request"}]}), None, deadline).await?;
-        conn.call("Browser.setDownloadBehavior", json!({"behavior": "deny"}), None, deadline).await?;
+        // Downloads go to quarantine under a grant, and are denied otherwise;
+        // both are reported to the router (S4c, `files`).
+        transfers.install(deadline).await?;
         deny_permissions(&conn, deadline).await?;
         let (version, _) = watch::channel(0);
         let tabs = Arc::new_cyclic(|me| Tabs {
@@ -323,6 +328,7 @@ impl Tabs {
             reg: Mutex::new(Registry::default()),
             version,
             switch_lock: tokio::sync::Mutex::new(()),
+            transfers,
             me: me.clone(),
         });
         // The router holds the registry only weakly, so dropping the session
@@ -366,6 +372,23 @@ impl Tabs {
             }
         })?;
         Ok(tabs)
+    }
+
+    /// This session's transfer store (S4c).
+    pub fn transfers(&self) -> Arc<super::files::Transfers> {
+        self.transfers.clone()
+    }
+
+    /// The tab a frame belongs to, for a download it started.
+    fn tab_of_frame(&self, frame: &str) -> Option<(String, StateHandle)> {
+        self.with(|r| {
+            // A tab's main frame has its target's ID, even before it navigated.
+            let t = match r.frames.get(frame) {
+                Some(h) => r.by_handle(h),
+                None => r.tabs.iter().find(|t| t.target_id == frame),
+            }?;
+            Some((t.handle.clone(), t.state.clone()))
+        })
     }
 
     fn with<R>(&self, f: impl FnOnce(&Registry) -> R) -> R {
@@ -1540,6 +1563,9 @@ async fn route(tabs: Weak<Tabs>, mut events: mpsc::Receiver<Event>) {
                 t.on_gone(&target, Status::Crashed);
             }
             "Target.targetInfoChanged" => t.on_info_changed(&ev.params["targetInfo"]),
+            "Browser.downloadWillBegin" | "Browser.downloadProgress" if ev.session_id.is_none() => {
+                t.transfers.on_event(&ev, |f| t.tab_of_frame(f));
+            }
             _ => {
                 if let Some(sid) = ev.session_id.as_deref()
                     && let Some(state) = t.state_for_child(sid)
