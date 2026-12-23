@@ -14,7 +14,7 @@ In [`regression/`](regression/). Each gate ran in a fresh output directory insid
 
 The same gates also passed on `9db69b6`, before the fixes from the [independent review](../../docs/s4a.md#independent-review).
 
-After the [PR #8 review](../../docs/s4a.md#pr-8-review) fixes (`6d23f4a`, which change the protected-field scan in observations and the controller bench's grading), the S3 gate ran again: [`regression/pr8/s3/gate.json`](regression/pr8/s3/gate.json), **pass**, all 8 criteria (mutation run 0 wrong-node actions, 90 `ok`, 10 `stale_ref`; 160/160 deltas exact; workspace tests included). S1 and S2 cover no code those fixes touch and were not rerun.
+After the [PR #8 review](../../docs/s4a.md#pr-8-review) fixes (`6d23f4a`, which change the protected-field scan in observations and the controller bench's grading), the S3 gate ran again: [`regression/pr8/s3/gate.json`](regression/pr8/s3/gate.json), **pass**, all 8 criteria (mutation run 0 wrong-node actions, 90 `ok`, 10 `stale_ref`; 160/160 deltas exact; workspace tests included). The S1 and S2 gates were not rerun: the scan change alters results only on pages with more than 16 scroll containers, which no S1 or S2 fixture has, and their test suites (`s1_cli`, `s2_adapters`, `s2_compat`) passed inside the gate's workspace run.
 
 ## Scripted benchmarks
 
