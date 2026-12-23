@@ -461,7 +461,14 @@ fn args_schema_inner(op: &str, d: Detail) -> Option<Value> {
                     "items": closed(json!({
                         "op": {"type": "string", "enum": ["navigate", "observe", "act", "wait", "extract"]},
                         "args": {"type": "object", "description": "Arguments of that operation, exactly as for the single operation."},
-                        "when": predicate(d),
+                        // Compact (MCP) lists spell the condition out once, in `wait`
+                        // and `act.expect`; a batch step points to that form instead of
+                        // repeating it (S4c budget work, D10). The parser checks it fully.
+                        "when": if d == Detail::Compact {
+                            json!({"type": "object", "description": "Run the step only if this condition holds, in the form of wait's `until`; otherwise skip it."})
+                        } else {
+                            predicate(d)
+                        },
                         "timeoutMs": {"type": "integer", "minimum": 1, "maximum": limits::MAX_JOB_TIMEOUT.as_millis() as u64}
                     }), &["op", "args"])
                 },

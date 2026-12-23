@@ -374,20 +374,41 @@ pub fn tools() -> Vec<Value> {
             if takes_tab(o.name) {
                 props.insert("tab".into(), json!({"type": "string", "description": "Tab handle (t1...)."}));
             }
+            // An empty `required` says nothing; leave it out.
+            if schema["required"].as_array().is_some_and(Vec::is_empty) {
+                schema.as_object_mut().expect("args schemas are objects").remove("required");
+            }
             Some(json!({
                 "name": format!("schlub_{}", o.name),
                 "title": title(o.name),
                 "description": o.summary,
                 "inputSchema": schema,
-                "annotations": {
-                    "readOnlyHint": hints.read_only,
-                    "destructiveHint": hints.destructive,
-                    "idempotentHint": hints.idempotent,
-                    "openWorldHint": hints.open_world,
-                },
+                "annotations": annotations(hints),
             }))
         })
         .collect()
+}
+
+/// Tool annotations with only the values that differ from the MCP defaults
+/// (`readOnlyHint` false, `destructiveHint` true, `idempotentHint` false,
+/// `openWorldHint` true; MCP tools specification). The meaning is identical and
+/// the list sent on every turn is shorter (S4c budget work, D10).
+fn annotations(h: registry::Hints) -> Value {
+    let mut a = Map::new();
+    if h.read_only {
+        a.insert("readOnlyHint".into(), json!(true));
+    }
+    // destructiveHint and idempotentHint are meaningful only when the tool is not read-only.
+    if !h.read_only && !h.destructive {
+        a.insert("destructiveHint".into(), json!(false));
+    }
+    if !h.read_only && h.idempotent {
+        a.insert("idempotentHint".into(), json!(true));
+    }
+    if !h.open_world {
+        a.insert("openWorldHint".into(), json!(false));
+    }
+    Value::Object(a)
 }
 
 fn title(op: &str) -> &'static str {
@@ -429,10 +450,32 @@ mod tests {
         // a third smaller than Playwright MCP's default list. S4b adds `tab`,
         // `dialog` and a `tab` field on every page tool; shorter `id` and
         // `timeoutMs` schemas keep it at 16.1 KB; frame targets (`frame` on
-        // a target, the `frame` event type) bring it to 16,299 bytes.
+        // a target, the `frame` event type) bring it to 16,299 bytes. S4c
+        // consolidates without losing meaning: a batch step's `when` points to
+        // wait's condition form, annotations leave out MCP defaults and empty
+        // `required` lists go: 14,818 bytes (D10, S4c budget).
         // Budget: 16 KiB.
         let bytes = serde_json::to_vec(&t).unwrap().len();
         assert!(bytes < 16 * 1024, "tools/list is {bytes} bytes");
+    }
+
+    /// Annotations leave out MCP defaults, so a host applying the defaults
+    /// must read back exactly the registry's hints.
+    #[test]
+    fn annotations_mean_the_registry_hints() {
+        for o in OPS.iter().filter(|o| o.available) {
+            let Some(h) = o.mcp else { continue };
+            let t = tools().into_iter().find(|t| t["name"] == format!("schlub_{}", o.name)).unwrap();
+            let a = &t["annotations"];
+            let read_only = a["readOnlyHint"].as_bool().unwrap_or(false);
+            assert_eq!(read_only, h.read_only, "{}", o.name);
+            assert_eq!(a["openWorldHint"].as_bool().unwrap_or(true), h.open_world, "{}", o.name);
+            if !read_only {
+                assert_eq!(a["destructiveHint"].as_bool().unwrap_or(true), h.destructive, "{}", o.name);
+                assert_eq!(a["idempotentHint"].as_bool().unwrap_or(false), h.idempotent, "{}", o.name);
+            }
+            assert!(t["inputSchema"]["required"].as_array().is_none_or(|r| !r.is_empty()), "{}", o.name);
+        }
     }
 
     /// The instructions are sent once per connection, but a host may repeat
