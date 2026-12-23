@@ -1,6 +1,6 @@
 # Technology and distribution decisions
 
-The table gives the long-term direction. What is actually used is pinned in `Cargo.toml`: through S3 that is tokio, serde, serde_json, url and libc, each reviewed in [D1](decisions/D1-backend.md) and [D10](decisions/D10-contract-and-adapters.md). Keep the binary and Rust client in one package. Split processes wherever privilege or failure containment requires it, even if one signed executable supplies multiple entry points.
+The table gives the long-term direction. What is actually used is pinned in `Cargo.toml`: through S3 that is tokio, serde, serde_json, url and libc, each reviewed in [D1](decisions/D1-backend.md) and [D10](decisions/D10-contract-and-adapters.md). S4c adds sha2 for transfer digests ([D1](decisions/D1-backend.md#s4c-dependency-sha2-2026-12-23)). Keep the binary and Rust client in one package. Split processes wherever privilege or failure containment requires it, even if one signed executable supplies multiple entry points.
 
 ## Decision table
 

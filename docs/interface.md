@@ -53,7 +53,7 @@ Notation below uses `?` for optional fields, `|` for alternatives and brackets f
 | `batch` | `steps:[step], return:last\|summary\|all` | Per-step status, first failure, applied prefix, bounded evidence and next safe action |
 | `events` | `after:seq, types?, limit?, waitMs?` | Ordered page of changes or gap, next sequence and current revision |
 | `dialog` | `kind:info\|accept\|dismiss, dialog, text?` · text only for ordinary prompts | Resolved or pending dialog, affected tab, interrupted request status |
-| `file` | `kind:upload\|downloads\|cancel\|collect\|printPdf\|readPdf`, typed handles per mode | Transfer state, sanitized metadata, artifact or page-indexed text with gaps |
+| `file` | `kind:upload\|downloads\|cancel\|collect\|printPdf\|readPdf`, typed handles per mode | Transfer state, sanitized metadata, artifact or page-indexed text with gaps. S4c: [implemented](#s4c-implemented-subset) except `readPdf` (engine coverage) |
 | `capture` | `kind:viewport\|page\|region\|element`, geometry or target, `format?, scale?, annotate?, since?` | Immutable image or changed tiles and geometry map |
 | `inspect` | `kind:layout\|styles\|compare\|viewport\|diagnostics`, target, artifact pair or one viewport by mode | Bounded properties, applied settings, differences, crops or counts |
 | `artifact` | `kind:read\|release, handle, offset?, length?` | Authorized bounded chunk, type and EOF, or deletion receipt |
@@ -62,7 +62,7 @@ Notation below uses `?` for optional fields, `|` for alternatives and brackets f
 
 For [S9 delegation](intervention.md#delegation-after-sign-in), a persistent client must negotiate support for a new authorization generation. Status separates the private step from current access. Only active access admits fresh scoped calls. Discard old handles and queued steps. The host or operator can terminate access independently. A caller can cancel its own work. No agent method signs in, grants, renews or imports a session.
 
-Separate operator launch policy, file grants and [private decisions](intervention.md) from the agent channel. No raw CDP, JS evaluation, cookie access, shell, arbitrary paths, network bodies, recording or secret return types. File transfer handles in S4 support approved collection. General chunked artifact reads arrive with S6. PDF reading depends on demonstrated engine coverage.
+Separate operator launch policy, file grants and [private decisions](intervention.md) from the agent channel. No raw CDP, JS evaluation, cookie access, shell, arbitrary paths, network bodies, recording or secret return types. File transfer handles in S4 support approved collection ([S4c](#s4c-implemented-subset)). General chunked artifact reads arrive with S6. PDF reading depends on demonstrated engine coverage, which Chrome does not provide ([coverage](s4c.md#pdf-coverage)).
 
 ## Selectors, inputs and conditions
 
@@ -331,6 +331,49 @@ The colour and calendar pickers are `unsupported` before anything is sent. Permi
 | One foreground switch | 3 s |
 
 **MCP.** Twelve tools (adding `schlub_tab` and `schlub_dialog`) and a `tab` field on every page tool. The list is 16,299 bytes, under the 16 KiB budget the adapter tests enforce.
+
+## S4c implemented subset
+
+S4c adds transfers under operator file grants fixed at launch ([file grants](file-grants.md)). The design, PDF coverage matrix and tests are in [S4c](s4c.md). `file` is persistent-only, and every kind is refused (`denied`, `detail.reason: "not_granted"`, effect `none`) when the operator granted nothing.
+
+| `file` kind | Arguments | Result |
+| --- | --- | --- |
+| `upload` | `target` (act's target form, `frame` allowed), `files`: 1–8 grant names, no repeats | `uploaded` (`file`, `fileName`, `bytes` each), `via` (`input` or `chooser`), `inputHolds`. Effect `verified` when the input holds exactly those names and sizes, otherwise `dispatched`. A target that is not a file input is clicked and the chooser it opens is answered; no chooser within 2 s is `not_actionable`. Several files into a single-file input is `invalid_request`; a disabled input is `not_actionable`. Both before anything is chosen. Needs the tab in front. |
+| `downloads` | — | `transfers` (each: `handle`, `type` `download \| printedPdf`, `state`, `name`, redacted `url` and `origin`, `tab`; while running `receivedBytes`, `totalBytes`; when finished `bytes`, `sha256`, `content`, `pages` for PDFs; `reason` when it ended badly; `collected` names), `quarantineBytes`, `grants`, `refusedOverLimit` when the record limit cut some off. Effect `none`. |
+| `cancel` | `handle` (`dN`) | The transfer. Effect `verified` when the browser confirmed the stop, `none` when it had already ended. |
+| `collect` | `handle` (`dN` or `pN`), `name?` (1–200 bytes, made safe) | `collected` (the name in the folder), `bytes`, `sha256`, `renamedFrom` when the name was taken. Effect `verified`. Not finished, or ended badly: `transfer_failed` with the transfer in `detail`. A name whose extension contradicts the content: `denied` when the page named it, `invalid_request` when the caller did. |
+| `printPdf` | `pages?` (`1-3,5`), `paper?` (`letter` default, `a4`), `landscape?`, `background?` (default true) | A `printedPdf` transfer (`handle` `pN`, `bytes`, `sha256`, `pages`). Effect `none`. Needs the download folder. Refused (`denied`) while a protected field anywhere on the tab, frames included, holds a value (`reason: "protected_values"`) or a frame cannot be checked (`protected_unchecked`). A range outside the document is `invalid_request`. Over the byte limit or the room left in quarantine: `transfer_failed`, nothing kept. |
+| `readPdf` | `handle`, `pages?` | Always `unsupported`, `detail.coverage: "docs/s4c.md#pdf-coverage"`. Not listed in the MCP schema. |
+
+`downloads`, `cancel` and `collect` refuse a `tab` (`invalid_request`). Download names, addresses and `download` events carry `source: "untrusted_page"`.
+
+**States.** `inProgress`, `checking` (finished in the browser; Schlub is reading and hashing it), `completed`, `cancelled` (by `cancel`), `interrupted` (by the page, server or network), `refused` (no folder granted, or grants expired), `tooLarge` (over the per-file limit or the quarantine total; partial file deleted), `failed` (could not be checked). Only `completed` can be collected.
+
+**Predicate.** `{"kind": "downloadComplete", "download?": "dN"}`. With a handle: that download. Without, in `expect`: a download the action started; in `wait`: the tab's newest download. Not yet decidable (no download yet) counts as not met. A download that ends any other way stops the wait at once: `transfer_failed` from `wait`, and from `expect` the S4a answer for an unmet expectation after input (`outcome_unknown`, effect `unknown`) with `detail.last: "false"`, `permanent: true` and the reason.
+
+**Results added.** `data.downloads` on an input that started downloads (`handle`, `name`, `state`). `navigate go` to a URL that downloads (PDFs always do) answers `navigated: false`, `download` (the transfer) and effect `dispatched`; the tab stays on its page. Event type `download` (`download`, `state`, `name`) on each change of state, on the tab that started it. `describe` adds `grants.files`: grant names with `fileName`, `bytes`, `sha256`, and `downloads` (false once expired), `maxBytes`, `expiresInS`, `expired`. Never a host path.
+
+**Error code added.**
+
+| Code | Meaning | `next` |
+| --- | --- | --- |
+| `transfer_failed` | A transfer ended without completing, could not be kept (name taken up to `(99)`, changed in quarantine, folder error) or was over the limit while printing. | `list_downloads` |
+
+The warning `file_chooser_refused` is no longer given for the chooser an `upload` answers.
+
+**Bounds.**
+
+| Limit | Value |
+| --- | --- |
+| Upload grants / files per upload | 16 / 8 |
+| Bytes per file (`--transfer-max-bytes`) | 64 MiB default, 1 GiB maximum |
+| Quarantine per session | 256 MiB, 32 transfers |
+| Numbered copies of one name | 99 |
+| Copies into the folder per session | 128 files, 2 GiB (`budget_exceeded`) |
+| Printed PDF pages counted | up to 32 MiB per PDF |
+| Waiting for a chooser after a click / for a download a navigation started | 2 s / 2 s |
+
+**MCP.** `schlub_file` is an opt-in group: listed only when the operator granted files or a folder. The core list stays at twelve tools and 14,829 bytes; with the file group, thirteen tools and 16,250 bytes, both under the 16 KiB budget the adapter tests enforce ([budget](s4c.md#tool-description-budget)).
 
 ## Adapter conformance
 

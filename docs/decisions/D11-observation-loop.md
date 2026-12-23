@@ -95,3 +95,9 @@ The constraints that shaped the answer:
 - **Frames.** Each frame's accessibility tree is read on demand and spliced under its `<iframe>` record. Out-of-process frames are read through their own sessions. Node keys carry a document slot, and slots are never reused, so a ref cannot resolve in another document or in a later document of the same frame. Text, identity context and protected-field detection stay within one document, and field values inside frames are withheld. Locators search one document, and frames are never entered implicitly ([S4b frames](../s4b.md#frames)).
 - **Guarded input across documents.** The hit test runs level by level through the ancestor documents, which catches ancestor occlusion. On pages with out-of-process frames, pointer input first waits for two rendering frames, because the browser's routing could drop a press right after load ([measurements](../s4b.md#lost-presses-on-pages-with-out-of-process-frames)).
 - Evidence: `tests/s4b_lifecycle.rs`.
+
+## S4c amendments (2026-12-23)
+
+- **`downloadComplete`** is a state-only predicate read from the session's transfer store, not from the page. Its value is decided, not undecidable, when a download ends any other way: it stops the wait at once as false for good. In `expect`, the downloads an action started are those that began after a mark taken just before its input.
+- **Events.** A `download` event on the tab that started it for each change of state. Nothing else in the observation loop changed: transfers add no records to page views.
+- Evidence: `tests/s4c_transfers.rs`.

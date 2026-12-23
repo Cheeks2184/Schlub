@@ -45,6 +45,8 @@ Every headless attach requires `Page.bringToFront` and `Emulation.setFocusEmulat
 
 A missing protocol command found at any later time is also reported as `engine_incompatible`, never as an internal error.
 
+S4c depends on Chrome behaviour the probe does not check: `Browser.setDownloadBehavior` with `allowAndName` and its download events, `Page.printToPDF` with `ReturnAsStream`, `DOM.setFileInputFiles`, file chooser interception, and the profile preference that downloads PDFs instead of opening the viewer. `tests/s4c_transfers.rs` exercises each of them and runs in the compatibility workflow on every channel, so a change shows up there first ([S4c](s4c.md)).
+
 ## Statuses and what happens
 
 The checks below run in order; the first that applies decides.
