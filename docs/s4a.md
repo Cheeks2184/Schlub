@@ -58,24 +58,34 @@ Operator-only switches for measurement, never defaults. Each is enabled with `--
 
 | Experiment | What it changes | Scripted result | Decision |
 | --- | --- | --- | --- |
-| `write-delta` (#9) | A writing action without `return` answers with a delta of the newest view (hover, focus and scroll are not writes; an explicit `return` wins) | T6-visible act + observe: 2 calls, 1,153 response and 160 request bytes. With a delta: 1 call, 647 and 119 bytes. Latency equal (p50 131 ms either way). Exact reconstruction is the existing delta guarantee (S3 gate, 160 deltas). | **Keep off; recommend adoption if the agent arm confirms.** Saving a call only saves a model turn if the model would have observed; the S3 pilot shows it often does. Changing the default is a contract change for every adapter, so it waits for the matched agent run. |
-| `network-hints` (#6) | Actions list up to 4 same-origin XHR/fetch/document requests started after the input: method, resource type and a route class (`/:x/ledger`: ordinary words of up to 16 letters kept, anything else, including digits and token-like letters, `:x`; no query, no host, no status). `more` and `otherOrigins` count from the last 64 requests, so they are lower bounds. In verified evidence and in `outcome_unknown` detail, marked `untrusted_page` | +0.4 ms p50, +129 bytes on an answer with one request. On the silent T6 page it shows the POST that the page never displays; the no-op control shows an empty list. | **Keep off.** It never verifies, and a request cannot prove the write (the server may reject it). Its value is telling a model that something was sent, which `delivered` already says. Needs a privacy review of route classes on real sites before any default. |
-| `scoped-reads` | A scope or `within` that names one element is read on its own even when the page fits whole | No difference below about 1,000 rows (a part read and a full read cost the same, 91 against 92 ms at 500 rows); the benefit appears only where the full read is large. The records match the default exactly. Trade-off: refs from a part read and from a whole read of the same element have different identity contexts, so mixing them gives a safe `stale_ref` (effect none). | **Keep off.** The default already reads in parts where it matters (pages too large to read whole). Revisit with real large pages. |
+| `write-delta` (#9) | A writing action without `return` answers with a delta of the newest view (hover, focus and scroll are not writes; an explicit `return` wins) | T6-visible act then observe: 2 calls, 1,153 response and 160 request bytes. With a delta: 1 call, 647 and 119 bytes, latency equal (p50 132 ms either way). In the fixed benchmark scripts, which never observe after acting, the arm adds bytes and saves nothing: 2.9 calls either way, 2,514 against 1,715 response bytes per task ([arm](../evidence/s4a/bench/controller-visible+write-delta/3c07b68/summary.md)). Exact reconstruction is the existing delta guarantee (S3 gate, 160 deltas). | **Keep off; candidate for adoption if the agent arm confirms.** It saves a model turn only when the model would have observed after acting (the S3 pilot suggests it often does) and costs about 800 bytes when it would not. A default change touches every adapter, so it waits for the matched agent run. |
+| `network-hints` (#6) | Actions list up to 4 same-origin XHR/fetch/document requests started after the input: method, resource type and a route class (`/:x/ledger`: ordinary words of up to 16 letters kept, anything else, including digits and token-like letters, `:x`; no query, no host, no status). `more` and `otherOrigins` count from the last 64 requests, so they are lower bounds. In verified evidence and in `outcome_unknown` detail, marked `untrusted_page` | +0.3 ms p50, +129 bytes on an answer with one request. On the silent T6 page it shows the POST that the page never displays; the no-op control shows an empty list. | **Keep off.** It never verifies, and a request cannot prove the write (the server may reject it). Its value is telling a model that something was sent, which `delivered` already says. Needs a privacy review of route classes on real sites before any default. |
+| `scoped-reads` | A scope or `within` that names one element (by role and name, css or a ref from a part) is read on its own even when the page fits whole | Billing scope p50 8, 11, 19 and 32 ms at 500, 1,000, 2,000 and 4,000 rows, against 78, 148, 292 and 577 ms by default (10–18× faster); with no whole reads in the session the controller peaks at 5.5 MB at every size, against 32–220 MB. Answers match the default record for record. Trade-off: refs from a part read and from a whole read of the same element have different identity contexts, so mixing them gives a safe `stale_ref` (effect none) and costs an observe. | **Keep off; strongest scripted candidate for adoption.** The speed and memory gains are large and safety-neutral, but the cost of `stale_ref` after mixed reads is a model-turn question: measure it in an agent arm (`EXPERIMENTS=scoped-reads`) before changing the default. |
 | Compact multi-field fill | Not built: `batch` already fills several fields in one call | 3 fields: 3 calls, 1,463 response bytes; 1 batch, 925; a constructed compact request would save 137 request bytes over the batch (174 against 311). | **Rejected.** No call is saved, and a new action would need its own verification and partial-failure semantics. |
 
-**Large pages (`scale_measurements`).** Release build, 10 repetitions per size, `huge?rows=N`:
+**Large pages (`scale_measurements`, code `220249a`).** Release build, 10 repetitions per size, `huge?rows=N`, default settings:
 
 | Rows | Whole read p50 / p95 | Whole answer | Billing scope p50 / p95 | Peak controller RSS |
 | ---: | --- | ---: | --- | ---: |
-| 500 | 91 / 119 ms | 6.6 KB | 92 / 99 ms | 34 MB |
-| 1,000 | 171 / 222 ms | 6.6 KB | 163 / 176 ms | 63 MB |
-| 2,000 | 304 / 345 ms | 6.6 KB | 299 / 318 ms | 119 MB |
-| 4,000 | 604 / 661 ms | 6.6 KB | 596 / 629 ms | 229 MB |
-| 8,000 | refused (`page_too_large`): first 819 ms, then 2.8 ms | — | 66 / 250 ms | 22 MB |
-| 16,000 | refused: first 1,553 ms, then 4.6 ms | — | 126 / 489 ms | 22 MB |
-| 32,000 | refused: first 3,363 ms, then 9.2 ms | — | 237 / 1,009 ms | 22 MB |
+| 500 | 80 / 88 ms | 6.6 KB | 78 / 94 ms | 34 MB |
+| 1,000 | 150 / 176 ms | 6.6 KB | 148 / 150 ms | 61 MB |
+| 2,000 | 290 / 338 ms | 6.6 KB | 292 / 305 ms | 116 MB |
+| 4,000 | 577 / 657 ms | 6.6 KB | 577 / 606 ms | 223 MB |
+| 8,000 | refused (`page_too_large`, 578 bytes): first 767 ms, then 2.6 ms | — | 66 / 261 ms | 22 MB |
+| 16,000 | refused: first 1,525 ms, then 4.9 ms | — | 129 / 498 ms | 22 MB |
+| 32,000 | refused: first 3,187 ms, then 9.2 ms | — | 235 / 970 ms | 22 MB |
 
-The scoped answer is about 500 bytes at every size. Below the limit a scope filters the full read, so it costs the same as the whole read and the controller's memory grows with the page (about 57 KB per row); above it only the part is read and memory stays flat. Before S4a, a page above about 5,000 rows ended the session (`session_lost` at 10,000 rows on `bae7415`).
+The scoped answer is about 500 bytes at every size. Below the limit a default scope filters the full read, so it costs the same as the whole read and the controller's memory grows with the page (about 55 KB per row); above it only the part is read and memory stays flat. The p95 of the scoped read above the limit is the first call of the document, which also tries and refuses the whole read. Before S4a, a page above about 5,000 rows ended the session (`session_lost` at 10,000 rows on `bae7415`). Raw lines: `scale-default.jsonl`, `scale-scoped-reads.jsonl` (the arm, whole and scoped reads interleaved), `scale-default-scoped-only.jsonl` and `scale-scoped-reads-only.jsonl` (no whole reads, for memory).
+
+**Scripted benchmark** (`bench/jobs.sh`, 3 tools × 8 tasks × 5 seeds; [control](../evidence/s4a/bench/controller/bae7415/summary.md), [candidate](../evidence/s4a/bench/controller/3c07b68/summary.md), [visible variants](../evidence/s4a/bench/controller-visible/3c07b68/summary.md)):
+
+| Schlub build | Pass | Calls | Response bytes | Wall p50 / p95 (ms) | CPU (ms) | Peak (MiB) | Instructions (bytes) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `a151d8b`, official pre-focus baseline | 40/40 | 2.9 | 1,713 | 674 / 1,236 | 730 | 193.5 | 481 |
+| `bae7415`, matched post-focus control | 40/40 | 2.9 | 1,713 | 663 / 1,269 | 769 | 193.5 | 481 |
+| S4a (code `220249a`, run at `3c07b68`) | 40/40 | 2.9 | 1,715 | 656 / 1,222 | 723 | 193.3 | 689 |
+
+Fixed scripts already used the cheapest correct calls, so S4a leaves their cost unchanged (T3 +19 bytes from field values in its answers, T1 and T4 -1 byte; tools/list 14,827 bytes either way). The visible-result variants pass 15/15, and the recovery measures read zero passed-but-reported-failed, zero repeated writes and zero verification timeouts for every Schlub row. What S4a changes (the content of failed and unconfirmed answers, which scripts never read) is what the deferred agent run would measure.
 
 ## Independent review
 

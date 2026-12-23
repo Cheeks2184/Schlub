@@ -80,6 +80,8 @@ Freeze revised thresholds with rationale before collecting new evidence. Track a
 
 For each attempt record expectation timeouts and elapsed wait, invalid verification, passes reported as failures, false completion, repeated writes, safe stops and extra calls to reconcile a result. Separate tool calls from model requests. Count discovery, instructions, failed work, cache reads and follow-up observations. Compare both per-task distributions and total cost per independently graded success. Never reward unsupported confidence.
 
+S4a automated these counts in `bench/lib/measures.mjs` (passed-but-reported-failed, repeated-write runs, verification timeouts and their duration, "unmeasured" when a tool's results cannot show them) and added the visible-result variants and experiment arms ([bench](../bench/README.md#recovery-measures)). Its scripted control and candidate are in the [comparison](comparison.md#s4a-scripted-control-and-candidate).
+
 Keep deterministic recovery regressions mandatory. For a separately authorized model rerun, pair baseline and candidate on identical tasks, host, model, instructions except the tested change, budgets and seeds. Isolate each change before combining. Report turns, tokens, latency, success and safety together. Preserve held-out tasks and a second model for generalization. A cheaper script or a small pilot cannot establish an agent saving. No paid run is a commit prerequisite.
 
 ## S3 implementation

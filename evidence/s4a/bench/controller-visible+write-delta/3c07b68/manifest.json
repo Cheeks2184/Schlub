@@ -1,0 +1,236 @@
+{
+  "startedAt": "2026-12-23T09:31:22.318Z",
+  "masterSeed": 20261222,
+  "repo": {
+    "commit": "3c07b68bb2d4eed257b8c2506f410dcc49328656",
+    "branch": "t3/schlub-s4a-recovery",
+    "dirty": true,
+    "dirtyPathCount": 2,
+    "dirtyPaths": [
+      "?? evidence/s4a/bench/controller-visible/",
+      "?? evidence/s4a/bench/controller/3c07b68/"
+    ],
+    "note": "Dirty paths include the untracked bench/ directory of this benchmark; see README."
+  },
+  "host": {
+    "node": "v24.19.0",
+    "nodeExec": "/usr/local/bin/node",
+    "kernel": "Linux 7.0.0-44-generic",
+    "cpuModel": "AMD Ryzen AI 7 445 w/ Radeon 840M",
+    "logicalCpus": "12",
+    "memTotalMiB": 15126,
+    "cgroupVersion": "v2 (unified)",
+    "systemd": "systemd 255 (255.4-1ubuntu8.19)",
+    "desktopSession": "wayland / ubuntu:GNOME",
+    "timezone": "system default"
+  },
+  "chrome": {
+    "launcher": "/usr/bin/google-chrome",
+    "resolved": "/opt/google/chrome/google-chrome",
+    "version": "Google Chrome 159.0.8154.112",
+    "binarySha256": "aea09d69ce7f24d5901f6bfb15dd44d0c856e793e0a498f8d8393ec7d2c308ec"
+  },
+  "tools": {
+    "schlub": {
+      "argvTemplate": [
+        "<out>/controller-visible+write-delta/bin/schlub",
+        "mcp",
+        "--allow-origin",
+        "http://127.0.0.1:33305",
+        "--engine",
+        "/usr/bin/google-chrome",
+        "--experiment",
+        "write-delta"
+      ],
+      "browserArgv": [
+        "/usr/bin/google-chrome",
+        "--headless",
+        "--remote-debugging-pipe",
+        "--user-data-dir=/tmp/schlub-3Mi6II/profile",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-background-networking",
+        "--disable-component-update",
+        "--disable-domain-reliability",
+        "--disable-client-side-phishing-detection",
+        "--disable-sync",
+        "--disable-extensions",
+        "--disable-default-apps",
+        "--disable-breakpad",
+        "--no-pings",
+        "--password-store=basic",
+        "--use-mock-keychain",
+        "--deny-permission-prompts",
+        "--mute-audio",
+        "--window-size=1280,720",
+        "--disable-features=Translate,OptimizationHints,MediaRouter,DialMediaRouteProvider,AutofillServerCommunication,InterestFeedContentSuggestions,CertificateTransparencyComponentUpdater",
+        "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
+        "about:blank"
+      ],
+      "noSandboxFlagAbsent": true,
+      "headless": true,
+      "version": "schlub 0.2.0",
+      "once": {
+        "serverInfo": {
+          "name": "schlub",
+          "title": "Schlub browser",
+          "version": "0.2.0"
+        },
+        "toolCount": 10,
+        "toolListBytes": 14827,
+        "instructionBytes": 689,
+        "version": "schlub 0.2.0"
+      }
+    },
+    "playwright": {
+      "argvTemplate": [
+        "/usr/local/bin/node",
+        "<playwright-mcp>/cli.js",
+        "--headless",
+        "--isolated",
+        "--executable-path",
+        "/usr/bin/google-chrome",
+        "--sandbox"
+      ],
+      "browserArgv": [
+        "/usr/bin/google-chrome",
+        "--disable-field-trial-config",
+        "--disable-background-networking",
+        "--disable-background-timer-throttling",
+        "--disable-backgrounding-occluded-windows",
+        "--disable-back-forward-cache",
+        "--disable-breakpad",
+        "--disable-component-extensions-with-background-pages",
+        "--disable-component-update",
+        "--no-default-browser-check",
+        "--disable-default-apps",
+        "--disable-dev-shm-usage",
+        "--disable-edgeupdater",
+        "--disable-extensions",
+        "--disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,DestroyProfileOnBrowserClose,HttpsUpgrades,HttpsFirstBalancedModeAutoEnable,LensOverlay,MediaRouter,PaintHolding,SuppressFullscreenFromUnfocusedView,ThirdPartyStoragePartitioning,AvoidCorsURLLoaderRestartOnRedirect,TcpPortRandomizationWin,OptimizationHints,NetworkTimeServiceQuerying,AimEnabled,PreconnectToSearch,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion",
+        "--enable-features=CDPScreenshotNewSurface,SkipListAccountsWithoutGaiaCookies",
+        "--allow-pre-commit-input",
+        "--disable-hang-monitor",
+        "--disable-ipc-flooding-protection",
+        "--disable-popup-blocking",
+        "--disable-prompt-on-repost",
+        "--disable-renderer-backgrounding",
+        "--disable-updater-scheduler",
+        "--force-color-profile=srgb",
+        "--metrics-recording-only",
+        "--optimization-guide-performance-class=8",
+        "--no-first-run",
+        "--password-store=basic",
+        "--use-mock-keychain",
+        "--no-service-autorun",
+        "--disable-search-engine-choice-screen",
+        "--unsafely-disable-devtools-self-xss-warnings",
+        "--enable-unsafe-swiftshader",
+        "--edge-skip-compat-layer-relaunch",
+        "--disable-stack-profiler",
+        "--disable-infobars",
+        "--disable-sync",
+        "--do-not-de-elevate",
+        "--headless",
+        "--hide-scrollbars",
+        "--mute-audio",
+        "--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4",
+        "--disable-blink-features=AutomationControlled",
+        "--user-data-dir=/tmp/playwright_chromiumdev_profile-JkmdHx",
+        "--remote-debugging-pipe",
+        "--no-startup-window"
+      ],
+      "noSandboxFlagAbsent": true,
+      "headless": true,
+      "version": "@playwright/mcp 0.0.88 (server Playwright 1.67.0-alpha-2026-12-17)",
+      "once": {
+        "serverInfo": {
+          "name": "Playwright",
+          "version": "1.67.0-alpha-2026-12-17"
+        },
+        "toolCount": 25,
+        "toolListBytes": 21867,
+        "instructionBytes": 0,
+        "version": "@playwright/mcp 0.0.88 (server Playwright 1.67.0-alpha-2026-12-17)"
+      }
+    },
+    "agent-browser": {
+      "argvTemplate": null,
+      "browserArgv": [
+        "/usr/bin/google-chrome",
+        "--remote-debugging-port=0",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-background-networking",
+        "--disable-backgrounding-occluded-windows",
+        "--disable-renderer-backgrounding",
+        "--disable-component-update",
+        "--disable-default-apps",
+        "--disable-hang-monitor",
+        "--disable-popup-blocking",
+        "--disable-prompt-on-repost",
+        "--disable-sync",
+        "--disable-features=Translate",
+        "--enable-features=NetworkService,NetworkServiceInProcess,WebMCP,WebMCPTesting,DevToolsWebMCPSupport",
+        "--metrics-recording-only",
+        "--disable-smooth-scrolling",
+        "--password-store=basic",
+        "--use-mock-keychain",
+        "--headless=new",
+        "--hide-scrollbars",
+        "--enable-unsafe-swiftshader",
+        "--user-data-dir=/tmp/agent-browser-chrome-b4dcaa95-143c-49d4-96f9-24370cd24dc2",
+        "--window-size=1280,720"
+      ],
+      "noSandboxFlagAbsent": true,
+      "headless": true,
+      "version": "agent-browser 0.45.1",
+      "once": {
+        "version": "agent-browser 0.45.1",
+        "skillBytes": 20439,
+        "skillName": "agent-browser skills get core",
+        "skillExit": 0
+      }
+    }
+  },
+  "protocol": {
+    "warmups": "one per tool, task T7 seed 99, discarded",
+    "order": "per seed block: task order and tool order from seeded mulberry32 (see schedule.json)",
+    "settleMs": 250,
+    "runTimeoutMs": 150000
+  },
+  "commandLine": [
+    "--out",
+    "<out>/controller-visible+write-delta",
+    "--tasks",
+    "T1,T2,T3,T4,T5,T6,T7,T8,T2-now,T2-fast,T6-visible,T7-visible,T8-visible"
+  ],
+  "profileDirsBefore": {
+    "schlub": 109,
+    "playwright": 0,
+    "agent-browser": 0
+  },
+  "binaries": {
+    "buildRevision": "3c07b68bb2d4eed257b8c2506f410dcc49328656",
+    "schlub": {
+      "source": "<repo>/target/bench-build/release/schlub",
+      "sha256": "7e052482900cc58549fa8bbf3b5ee314300939d4170bfcacf783eee3b994c481"
+    },
+    "fixture": {
+      "source": "<repo>/target/bench-build/release/schlub-fixture",
+      "sha256": "a30276e7ec27f8419cca01a62d054e90705bd507e94807fb085a115d6ed0f912"
+    }
+  },
+  "schlubBinarySha256": "7e052482900cc58549fa8bbf3b5ee314300939d4170bfcacf783eee3b994c481",
+  "schlubExperiments": [
+    "write-delta"
+  ],
+  "fixtureBinarySha256": "a30276e7ec27f8419cca01a62d054e90705bd507e94807fb085a115d6ed0f912",
+  "profileDirsAfter": {
+    "schlub": 109,
+    "playwright": 0,
+    "agent-browser": 0
+  },
+  "finishedAt": "2026-12-23T09:35:33.161Z",
+  "totalWallMs": 250843
+}
