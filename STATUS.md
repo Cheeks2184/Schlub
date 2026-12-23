@@ -19,7 +19,7 @@ S1 was approved by the maintainer on 2026-12-22 and merged in PR #2. The D1 dire
 | S11 Paired phone | Pending | — |
 | S12 Stable release | Pending | — |
 
-No release exists or is authorized.
+No release exists or is authorized. **Release prerequisite:** independent security review of the S2 sandbox-evidence check (`src/engine/sandbox.rs`, see [security](docs/security.md#s2-implementation)).
 
 ## S2 record
 
@@ -47,7 +47,7 @@ scripts/compat-lab.sh                             # installs builds under /opt/s
 **Results.**
 
 - **S2 gate.** All four adapters completed the S1 task 10/10. Golden replay matches across adapters. Two independent MCP SDKs passed discovery, tool call and cancellation 3/3. All 118 workspace tests pass with no network route. Zero non-fixture packets.
-- **Agent hosts.** Claude Code 2.1.353 and Codex 0.179.0 completed the task through MCP. T3 Code is **unverified**.
+- **Agent hosts.** Claude Code 2.1.353, Codex 0.179.0 and T3 Code 0.1.17-nightly completed the task through MCP.
 - **S1 baseline preserved.** The S1 gate passes on the S2 build. Wall p50 / p95 is 811 / 909 ms, against 841 / 904 ms. Peak tree memory is unchanged at 409 MiB.
 - **Compatibility lab.** 11 builds met every expectation: Chrome for Testing 125 (refused, too old), 132, 140, 150, 155, 158 and 159 (tested), beta 161, dev 162 and canary 162 (unverified, run with a warning), and packaged stable 159.
 - **Context cost.** The MCP tool list is 8 tools, 8,714 bytes, about 2,200 tokens. That is about 40% of Playwright MCP's default and 23% of chrome-devtools-mcp's.
@@ -72,8 +72,7 @@ scripts/compat-lab.sh                             # installs builds under /opt/s
 
 **Remaining risks and limitations.**
 
-- **Sandbox proof needs review.** The inherited-namespace proof for the setuid helper is new security-relevant logic. It needs independent review before any release.
-- **T3 Code unverified.** It needs an authorized change to the operator's T3 Code MCP settings.
+- **Sandbox proof needs review.** The inherited-namespace proof for the setuid helper is new security-relevant logic. Independent review of it is a **prerequisite for any public release** (tracked in [security](docs/security.md#s2-implementation) and the [release lane](docs/validation.md)).
 - **Thin independent coverage of legacy MCP revisions.** Revisions 2025-06-18, 2025-03-26 and 2024-11-05 are checked only by Schlub's own tests. Two SDKs cover 2026-07-28 and 2025-11-25.
 - **Scheduled compatibility job not yet run.** The scheduled `compat` workflow has not run on GitHub yet. Its beta, dev and canary install paths match the packages the lab unpacked. The lab covered those channels only as unpacked builds with the setuid helper, not as packaged installs with their own AppArmor profiles.
 - **Untested majors.** Majors between the tested builds (for example 133–139) run only after their capability checks pass, with a warning.

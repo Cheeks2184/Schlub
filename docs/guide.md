@@ -182,7 +182,7 @@ args = ["mcp", "--allow-origin", "http://127.0.0.1:8400"]
 tool_timeout_sec = 90   # a batch may use up to 60 s plus browser start-up
 ```
 
-**T3 Code** (not yet verified): use **Settings → Tools**, or add the server to `~/.t3/userdata/settings.json`:
+**T3 Code**: use **Settings → Tools**, or add the server to `~/.t3/userdata/settings.json`:
 
 ```json
 {"mcpServers": {"schlub": {"command": "/home/you/.local/bin/schlub",

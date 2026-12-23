@@ -29,7 +29,7 @@ Another project's browser tests shared the host during this work. A first gate r
 | Golden outcomes match after normalization | All seven cases match through all four adapters (`tests/s2_adapters.rs`, 8 tests) |
 | Each adapter completes the S1 task in 10 consecutive independent runs | CLI, stdio, MCP and Rust client: 10/10 each, every run a fresh process and browser, graded by the fixture's server-side ledger |
 | Two independent MCP clients pass discovery, tool call and cancellation | Python SDK over 2026-07-28 and Node SDK over 2025-11-25: 3/3 each. Cancellation: status `pending` with `cancelRequested`, then `done` about 53 ms later, no late response, nothing on stderr |
-| Codex, Claude Code and T3 Code smoke evidence, or labelled unverified | Claude Code and Codex passed ([below](#host-smoke)). T3 Code is **unverified** |
+| Codex, Claude Code and T3 Code smoke evidence, or labelled unverified | Claude Code, Codex and T3 Code passed ([below](#host-smoke)) |
 | No hidden service or network dependency | The graded runs, golden replay, all 118 workspace tests and both MCP clients ran with no network route. 1,584 packets captured, all fixture TCP on loopback; the only 40 connections to the denied port were the grader's own probes |
 
 ## Per-adapter results (10 runs each, p50 / p95)
@@ -67,7 +67,7 @@ Each host got Schlub as an MCP server (`--allow-origin` for the fixture) and the
 
 - **Claude Code 2.1.353, Claude Haiku 5.5** (`claude -p --mcp-config … --strict-mcp-config`): passed. It called navigate, observe (semantic), fill, click with an expectation, then observe (text). Every action was `verified`; the fixture ledger recorded exactly `["Lisbon"]`. Cost $0.0125.
 - **Codex 0.179.0, gpt-6-luna** (`codex exec`, server configured with `-c mcp_servers.schlub.*`, read-only sandbox): passed. Codex also loaded the operator's other configured MCP servers, but every tool call went to Schlub; each `exec` item in its transcript wraps one of those calls. Its first call was a batch with an `id` inside one step's args; validation refused it with effect `none` and named the step. The agent switched to single tools and finished; the ledger recorded exactly `["Lisbon"]`.
-- **T3 Code: unverified.** Testing it would need a change to the operator's T3 Code MCP settings, which was not authorized.
+- **T3 Code 0.1.17-nightly.20261219, Claude Haiku 5.5** (delegated task; Schlub added at project scope through T3 Code's own MCP settings tool, then removed): passed, with the city "Porto". T3 Code deferred the tools, so the agent first searched for them. It called navigate, observe (semantic), fill (`verified`), click with no expectation (`dispatched`), observe (text) before the confirmation had rendered, then observe (semantic), which showed "City saved: Porto". The fixture ledger recorded exactly `["Porto"]`, with no denied arrivals. The two extra observations show the cost of an unverified click; S3's automatic outcome checks target this. The operator's settings were restored afterwards; T3 Code left an empty per-project entry behind.
 
 ## Clean-host install
 

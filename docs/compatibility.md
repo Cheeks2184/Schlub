@@ -101,7 +101,7 @@ Each host was given Schlub as an MCP server and asked to complete the S1 task (l
 | --- | --- | --- | --- | --- |
 | Claude Code | 2.1.353 | Claude Haiku 5.5 | negotiated by the host | Passed: navigate, observe, fill, click with expectation, observe; all verified |
 | Codex CLI | 0.179.0 | gpt-6-luna | negotiated by the host | Passed after recovering from one invalid batch (a step carried an `id`) |
-| T3 Code | — | — | — | **Unverified.** Testing needs a change to the operator's T3 Code MCP settings, which was not authorized. The [guide](guide.md#connect-an-agent-host-mcp) has the configuration. |
+| T3 Code | 0.1.17-nightly.20261219 | Claude Haiku 5.5 | negotiated by the host | Passed: navigate, observe, fill, click without expectation, observe (text, too early), observe (semantic); the host deferred the tools until the agent searched for them |
 | Python MCP SDK | `mcp` 2.4.0 | — | 2026-07-28 | Passed discovery, tool call and cancellation, 3 of 3 runs (`reference/mcp-clients/python`) |
 | TypeScript MCP SDK | `@modelcontextprotocol/sdk` 1.32.3 | — | 2025-11-25 | Passed discovery, tool call and cancellation, 3 of 3 runs (`reference/mcp-clients/node`) |
 
