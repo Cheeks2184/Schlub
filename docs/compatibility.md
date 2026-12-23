@@ -85,7 +85,7 @@ Every assessment has the same machine-readable shape. It appears in `schlub doct
 | Component | Supported |
 | --- | --- |
 | Platform | Linux x86-64. Tested on Ubuntu 24.04. |
-| Browser | Google Chrome or Chromium from a distribution package, with a working sandbox, major `minimumMajor` (132) or newer. Builds marked `tested` or `supported` in the manifest are promised; newer builds are accepted after their checks pass and are best effort until tested. |
+| Browser | Chrome or Chromium with a working sandbox, major `minimumMajor` (132) or newer. Support applies to builds marked `tested` or `supported` in the manifest. Unverified builds, including untested distribution packages, are best effort after successful probes. See [coverage](#coverage). |
 | Sandbox | Required. Downloaded builds (Chrome for Testing, Playwright's browsers) need a setuid `chrome-sandbox` helper or an AppArmor profile on hosts that restrict user namespaces. Containers must allow user namespaces ([guide](guide.md#containers)). Schlub never adds `--no-sandbox`. |
 | Protocol | DevTools protocol 1.3 over `--remote-debugging-pipe`. No debugging port is opened. |
 | MCP | Revisions 2026-07-28, 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05 over stdio. |
@@ -95,7 +95,7 @@ Every assessment has the same machine-readable shape. It appears in `schlub doct
 
 ## Agent hosts
 
-Each host was given Schlub as an MCP server and asked to complete the S1 task (look up a city and record it) with no other help. Raw transcripts are kept out of the repository because they contain local paths; the summaries are in the [S2 evidence](../evidence/s2/README.md#host-smoke).
+At S2 each host below was given Schlub as an MCP server and asked to complete the S1 task (look up a city and record it) with no other help. Raw transcripts are kept out of the repository because they contain local paths; the summaries are in the [S2 evidence](../evidence/s2/README.md#host-smoke).
 
 | Host | Version | Model | MCP revision | Result |
 | --- | --- | --- | --- | --- |
@@ -106,6 +106,8 @@ Each host was given Schlub as an MCP server and asked to complete the S1 task (l
 | TypeScript MCP SDK | `@modelcontextprotocol/sdk` 1.32.3 | — | 2025-11-25 | Passed discovery, tool call and cancellation, 3 of 3 runs (`reference/mcp-clients/node`) |
 
 Revisions 2025-06-18, 2025-03-26 and 2024-11-05 are covered only by Schlub's own tests (`tests/s2_adapters.rs`), not by an independent client.
+
+The S2 results establish the listed checks only. S3 adds extraction and events. S5 should repeat discovery, use and cancellation with the current tool groups, include [OpenClaw](guide.md#connect-an-agent-host-mcp) as an unverified candidate, and record what happens on host reset. S12 requires a fresh pass for every advertised integration. A working MCP connection gives no authority to approve a protected request.
 
 ## Coverage
 

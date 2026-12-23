@@ -2,15 +2,13 @@
 
 [Current state](../STATUS.md) · [Coding instructions](../AGENTS.md) · [Decision log](decisions.md)
 
-Each stage delivers a usable increment or a verified capability decision. The numbers below are proposed acceptance criteria. Nothing has passed yet. Start with S1. Do not build the entire platform to demonstrate the first task.
-
-The first useful local build is S1. S2 opens it to agent clients. S3 and S4 fill out interaction coverage. S5 is the first resident deployment candidate. S6 and S7 add the frontend workflow. S8 through S11 introduce progressively more sensitive operating modes. S12 tests the supported combinations as a public release.
+**S1–S3 are approved and merged. S4 has not started.** The original first three gates below remain as historical specifications. See the [S1](../evidence/s1/README.md), [S2](../evidence/s2/README.md) and [S3](../evidence/s3/README.md) reports for actual coverage and deviations. The remaining gates are proposed in [D14](decisions/D14-product-scope.md). No implementation or release is authorized here.
 
 ## How to advance
 
-Use the listed order as the default integration sequence. Dependencies identify minimum prerequisites for independent work. S6 can follow S3 on disposable pages. S8 can follow S5 with all capture paths disabled. S10 can ship an agent-only deployment before S9 if protected features are absent. Revalidate all combinations before enabling them. The integration order does not authorize parallel feature branches by itself.
+Integrate in order through S9, then S12. S10 and S11 are retired identifiers. Substeps within a stage run in order. Dependencies describe technical readiness. Each assignment still needs authorization. Each gate needs a versioned fixture pack, independent grader, declared limits, exact commands, resource measurements, before/after client examples and [redacted evidence](validation.md#gate-evidence-record). Rerun earlier gates for affected paths. Preserve failed seeds. A skipped mandatory check blocks advancement. Changes of scope require a recorded maintainer decision.
 
-For every gate, rerun previous mandatory checks for affected paths, review dependency and permission changes, update documentation and [status](../STATUS.md), and preserve reproducible redacted evidence. A skipped mandatory test cannot pass a gate. If a capability is unsafe or infeasible, record the decision and keep it disabled. An experimental feature may be explicitly deferred with maintainer approval and a revised scope. Never waive a safety requirement to enable it. A stage gate does not itself publish a release.
+For every new operation test success, denial, malformed input, cancellation, deadline, stale state, overload and teardown across applicable adapters. Require matching normalized outcomes, no wrong-target input, duplicate dispatch, false verification, prohibited output or unbounded work. Publish unavailable combinations and show a safe next step. Keep the default MCP list below the S3 ceiling of 16 KiB, measure full host context separately and test any opt-in groups with real clients. No model or real account is needed for correctness. Follow the [benchmark protocol](benchmarks.md) before making comparative claims.
 
 ## S1 — One complete browser task
 
@@ -55,108 +53,75 @@ For every gate, rerun previous mandatory checks for affected paths, review depen
 
 ## S4 — Complete browser surfaces
 
-**Objective and prerequisites.** S3. Handle workflows that leave one document or require browser-managed UI.
+**Requires S3.** Extend the existing loop without making retries or targeting less predictable. Keep sites synthetic and isolated through this stage.
 
-**Build.** Track tabs, windows, focus, openers, nested and out-of-process frames, worker-driven navigation, history and native dialogs. Add scoped file import, file chooser handling, download quarantine, progress, cancellation, PDF printing and bounded PDF reading. Define behavior for permission prompts, media controls and unsupported native UI.
+### S4a · Recovery and scale
 
-**Deliverables.** Target lifecycle diagram or transition table, transfer state machine, PDF and permission capability matrix, multi-origin fixtures and operator import/export guide.
+First reproduce [T6](comparison.md#merged-build-follow-up) with a deterministic client, server-only write, delayed confirmation variant and lost response. Contrast a replay with a new ID. Include T3's formatted field, rejected input and a no-op. Require concise evidence of what changed, what remains unproved and the next safe read. Test a bounded multi-field fill against the existing batch before adding syntax. Reconcile obsolete discovery hints, especially `record`. Exercise large and incomplete AX reads, cursor expiry, duplicate names beyond cutoffs and a known small scope in a huge document. Compare scoped collection with the current full read.
 
-**Automated tests.** Trigger popup-before-response, frame process changes, sandboxed frames, history restoration, before-unload, prompt cancellation, duplicate filenames, interrupted and oversized transfers, invalid PDFs and denied media access.
+**Acceptance.** The ledger sees one intended write after replay and none on refusal. A lost reply never triggers automatic resubmission. Two intentional clicks with distinct IDs on a repeatable control must yield exactly two ledger entries. The client stops unconfirmed without feedback. Rejected input and no-op controls produce zero saves and no false verification. Report reformatted input accurately. The successful form saves the right values once. Require a usable bounded scoped read on the large fixture, explicit gaps and no inferred uniqueness from partial data. Measure peak bytes and p95 at each size.
 
-**Gate.** Every supported surface has positive and denial tests. Ten repetitions per mandatory flow yield correct tab/frame and transfer digests, no cross-frame retargeting, no stuck dialogs, no file outside the assigned roots and no incomplete artifact exposed as complete. Unsupported paths return typed reasons.
+### S4b · Target lifecycle
 
-## S5 — Resident operation and independent identities
+Publish a transition table for creation, attachment, focus, replacement, crash and close. Correlate an opener and popup before the click response, never silently switch. Add explicit tabs/windows, back/forward/reload/stop, nested and out-of-process frames, worker navigation, history restoration and dialog resolution including before-unload. Test focus with and without emulation, ancestor occlusion, swapped frames, sandboxed origins, late events and duplicate labels in sibling frames. Cover native media controls where exposed. Refuse unsupported pickers and permission prompts explicitly.
 
-**Objective and prerequisites.** S4. Support concurrent agents and profile continuity on one Linux host.
+**Acceptance.** Match the independently recorded target graph. Run 100 target mutation and process-swap trials with zero misroutes. No stuck dialogs or stale input after focus changes.
 
-**Build.** Add explicit serve/call mode, private peer-authenticated socket, profile locks, session leases, isolated workers, egress policy, quota admission, event backpressure and idle reclamation. Add safe receipt journal, restart fencing, metadata migrations, crash cleanup and redacted diagnostics. Provide disposable and named profiles with deliberate deletion. Keep separate principals in separate OS boundaries.
+### S4c · Transfers
 
-**Deliverables.** Service runbook, resource defaults, deployment profiles, profile recovery guide, measured scalability report and evidence for D2, D3, D4 and D12.
+Use fixed operator grants approved at launch, one destination and opaque handles. Refuse missing grants. Interactive decisions begin only at S8. Test chooser, upload, download quarantine, progress, cancellation and bounded print-to-PDF. Publish a PDF coverage matrix with a decision on engine-provided page text or crops. Refuse unsupported, malformed or scanned content honestly. Include duplicate names, symlinks, interrupted transfers, expired grants and byte overruns.
 
-**Automated tests.** Cover owner separation across storage, refs, events, files and permissions. Contest locks, crash at dispatch boundaries, restart with stale handles, test revoked leases, fill queues and disk, and verify expired data cleanup.
+**Acceptance.** Match independent transfer digests and printed fixture page count. Zero root escapes or partial files released. Publish a file grant guide.
 
-**Gate.** Four active identities for 30 minutes plus a two-hour mixed soak on the declared host. No cross-owner observations, duplicate dispatch, starvation, orphan processes or unbounded growth. Named profile survives clean reopen, disposable state does not. Demonstrate overload rejection and recovery. If OS isolation is unavailable, restrict to the documented single-trust deployment and keep managed mode blocked.
+**Gate.** Pass all three increments with ten seeded runs per mandatory flow across applicable adapters, plus the mutation trials above. Publish D10/D11/D13 results.
+
+## S5 — Local operation and integration
+
+**Requires S4.** Make ordinary multi-origin browsing practical on one host. Keep one disposable browser per controller. Document the exact [host boundary](security.md#policy-enforcement), including a reproducible Linux setup and diagnostics when absent. Separate top-level and frame access from dependencies that may only load resources. Give operators a concise list of blocked origins and a way to relaunch with an explicitly reviewed set. No automatic expansion from site requests.
+
+- Produce a clean-host install candidate, doctor remedies and copyable CLI, stdio, Rust and MCP examples. Compare one-shot batches with a held-open subprocess. Exercise an agent and browser together on a VM using the same command. Verify teardown on EOF, signal, lost reader, idle host shutdown and abrupt controller death. Provide safe operator cleanup for proven leftovers.
+- Test a local replica with two sites, a CDN, a denied listener, redirected resources and a worker. Check allowed navigation, a load-only origin denied as a page, network denial outside Chromium and an unavailable boundary. Test output policy on extracted links, titles, diagnostics, redirects and cached results with synthetic sensitive markers. Keep link targets usable through refs when text must be withheld. Measure browser-tree CPU, disk, PIDs, queue pressure, memory and cold/warm times. Test refusal and recovery under overload and at the 4,096-ID lifetime limit. Verify that a new process has no old receipts.
+
+**Gate.** Record D2–D4 and D12 with the following evidence.
+
+- **Setup and policy.** On a clean supported host with browser installed, use only the documented binary, operator policy and client configuration. Run an offline first task and the multi-origin flow 10/10 each. Verify zero forbidden arrivals with independent counters and traffic evidence. Missing isolation must block the broader mode.
+- **Clients.** Require discovery, action, cancellation, loss and cleanup with two independent MCP clients. Publish versioned smoke results or explicit unverified status for Codex, Claude Code, T3 Code and OpenClaw.
+- **Resources.** Four independent processes for 30 minutes and a two-hour mixed soak must show no cross-session data, starvation, duplicate effects, orphan processes, unreclaimed owned roots after documented cleanup or unbounded growth.
 
 ## S6 — Fast visual evidence
 
-**Objective and prerequisites.** S3 for disposable capture, S4 for cross-frame targeting, S5 before multi-owner use. Provide accurate visual observations at controlled cost.
+**Requires S5** for artifact isolation and S4 targeting. Deliver [bounded capture](visual.md) of a viewport, region, element and finite page, readiness and rendering metadata, clean pixels, optional ref map and a fresh point-to-target check. Provide a text-only geometry route, chunked artifact access and expiry. Compare native clipping with cropping. Keep full Chromium.
 
-**Build.** Add viewport, page, region and element capture, capability probes, byte and pixel limits, visual readiness modes, annotation maps, coordinate transforms, owner-bound artifacts and incremental tile delivery. Measure native clip versus crop and shell versus full browser on matched builds.
+**Gate.** At three resolutions measure latency, CPU, peak decoded memory and delivered bytes. Map at least 100 known points within one CSS pixel and hit every intended target, including fractional DPR, zoom, scroll, transformed frames, sticky elements and canvas. Require refusal on stale, ambiguous, occluded or changed targets. Test infinite growth, oversized output, expiry, policy change mid-capture and unsupported clients. Zero prohibited pixels or cap overruns. Publish samples, compatibility probes and D5/D6 results.
 
-**Deliverables.** Capture API, clean and annotated samples on synthetic pages, reproducible rendering manifest, image delivery profiles and D5/D6 decisions.
+## S7 — Layout and change evidence
 
-**Automated tests.** Use fractional DPR, zoom, nested frames, scrolling, transforms, sticky headers, infinite pages, policy changes, oversized documents, changing canvas and expired bases.
+**Requires S6.** Deliver bounded viewport and media settings, measured box, clipping, hit, focus and typography facts, paired captures correlated with actions and changed regions. Include a bounded summary of failed resource classes, status codes and script error counts for debugging. Exclude URLs beyond policy, bodies, headers, raw console text and stacks. The harness chooses variants and interprets findings.
 
-**Gate.** Lossless tile reconstruction is pixel-exact on fixed fixtures. At least 100 known visible points map within one CSS pixel and hit the intended targets. All stale or ambiguous point tests refuse dispatch. No budget overrun or prohibited image release. Publish latency, CPU and bytes at three resolutions.
+**Gate.** On three widths and breakpoint neighbors compare against known boxes, computed values, focus order and synthetic errors. Require exact expected facts within a declared one-CSS-pixel geometry tolerance. Unknown backgrounds and intentional scrolling yield no unsupported judgment. Reconstruct deterministic lossless changes pixel for pixel, including a canvas-only change. Refuse incompatible bases. Account for every omitted region. Compare full versus incremental CPU, memory, bytes and legibility. Use crops by default only where cheaper at equal fidelity. Publish the crossover, examples and D6/D11 disposition. No recording, audit or compliance claim.
 
-## S7 — Frontend evaluation and recording
+## S8 — Human intervention contract
 
-**Objective and prerequisites.** S6 and S5 for concurrent runs. Explain changes across time and viewports.
+**Requires S7** so every evidence path can be fenced. Deliver the [versioned contract](intervention.md), capability negotiation, deadlines, request/status/cancel and a private operator channel. Use an independent test adapter and a second host implementation. Demonstrate one narrowly scoped non-secret authorization such as releasing a synthetic download to an operator-selected destination. Test the no-integration path without any privileged channel. No credential entry yet.
 
-**Build.** Add computed layout and typography inspection, before/after comparison, matrix scheduling, bounded recordings, frame index, interaction markers, safe developer diagnostics and evidence-backed findings. Start with overflow, occlusion, accessible names and known-background contrast. Expand only with labeled tests.
+**Gate.** Replay equivalent transcripts through persistent adapters. One-shot clients stop safely. In 100 competing-response trials allow at most one winner and exactly one effect for a valid winning approval. Require zero effect on mismatch, denial, expiry, cancellation before dispatch, lost authority or replay. Test policy changes, stale documents, fake chat decisions, queued writes, output already queued, parallel event reads, receipt replay and controller death. No protected data escapes. Require independent protocol review and a human demonstration of trusted details, denial and recovery for every advertised decision route. Keep unauthenticated routes notification-only.
 
-**Deliverables.** Responsive report with crops and measured evidence, replayable synthetic flow, finding taxonomy, accuracy report and comparison against existing tools.
+## S9 — Protected use decision
 
-**Automated tests.** Cover three widths and breakpoint neighbors, serial versus parallel runs, intended clipping, sticky controls, unknown contrast, keyboard focus, dropped frames, animation and stop on revocation.
+**Requires S8.** Publish a threat model, denial matrix and D7/D8 decision for human-led login, challenges, native authentication and consequential actions. Every build must demonstrate refusal when independent isolation is missing. The optional positive path uses a fresh isolated human-controlled browser, a synthetic account and outcome-only return. No return of a signed-in session. A supported host supplies the trusted surface.
 
-**Gate.** Serial and parallel controlled runs agree on all expected findings and final state. Each enabled rule has at least ten positive and ten negative fixtures and published precision/recall. Require ≥90% precision and recall on that initial controlled set or mark the rule experimental. Recordings account for all captured and dropped frames and respect duration limits. No compliance claim.
+**Gate.** Require zero canaries in any agent-accessible sink across [handoff regressions](validation.md#required-regression-families), zero input on refusal, no automatic resumption and destruction or continued fencing on interruption. For each enabled path require independent isolation review, human demonstration on the claimed setup, recipient and outcome checks and real test hardware for any advertised authenticator. Otherwise record a maintainer-approved disabled disposition with passing negative tests and no advertised capability. A disabled path gives no evidence of positive support.
 
-## S8 — Protected desktop handoff
+## S10 — Retired remote deployment
 
-**Objective and prerequisites.** S5 and an independently reviewed isolation design. Verify one-time human interaction before storing anything. Recheck S6/S7 sinks if present.
+No implementation or release dependency. S5 covers running beside a remote agent. Machine access, routing, remote transport and supervision stay with the host.
 
-**Build.** Implement distinct broker identity, trusted local surface, explicit permission displays, exclusive lease fencing, all-output suppression, cancellation, one-time entry, human control and outcome-only return. Start with a fresh protected browser and synthetic login. Resume only a newly authorized clean agent task. No vault, payment or phone.
+## S11 — Retired paired phone
 
-**Deliverables.** Threat-model update, broker state machine, desktop runbook, supported Linux environment matrix and independent review record.
-
-**Automated tests.** Inject synthetic canaries through labels, fields, redirects, popup, logs, events, captures, post-login reflection and crash paths. Race timeout, revocation and broker failure against input and queued actions.
-
-**Gate.** Zero canary releases to agent-accessible sinks. Every interrupted ceremony leaves control fenced or destroyed. Denied requests cause zero input. A human reviewer demonstrates trusted origin display, takeover, cancel and safe continuation on a supported desktop. Without a verified boundary the feature stays off.
-
-## S9 — Scoped authorization and authenticated work
-
-**Objective and prerequisites.** S8. Support repeat sign-in and narrowly delegated authenticated tasks only where a real authorization boundary exists.
-
-**Build.** Add optional encrypted keyring support, exact-origin workflow grants and revocation. Integrate native passkey and MFA handoff where supported. Implement separate post-login release policy. Add transaction-specific confirmation with authoritative test merchant terms and human-only checkout elsewhere. Separate these features behind independent capability flags.
-
-**Deliverables.** Per-workflow risk assessment, supported keyring/authenticator matrix, grant management and recovery guide, transaction test report and D7/D8 decisions.
-
-**Automated tests.** Verify locked keyring, changed frame, changed totals, replay, expired grants, user denial, device absence, post-login reflection and interrupted confirmation. Use synthetic identities and a test merchant only.
-
-**Gate.** Every changed or reused approval is refused, no unauthorized continuation and no second charge in the test ledger. Confirm at least one complete supported login workflow with a real test authenticator before claiming passkey support. Independent review for each enabled protected capability. Unsupported transactions remain human-only.
-
-## S10 — Self-hosted remote deployment
-
-**Objective and prerequisites.** S5 for ordinary tasks. S8/S9 plus separate review before any corresponding protected use.
-
-**Build.** Expose the typed API through an authenticated gateway. Add Streamable HTTP interoperability, encrypted transport, tenant routing, delegated scopes, origin checks, request limits, cancellation, reconnect and revocation. Provide an operator deployment example with egress controls and no public CDP.
-
-**Deliverables.** Single-host reference deployment, upgrade and rollback guide, identity configuration, incident and capacity runbook, separate local/remote performance results.
-
-**Automated tests.** Exercise two tenants, invalid audience, untrusted origin, expired access, partial stream, slow consumer, lost response, duplicate request, worker death, session affinity and broker separation.
-
-**Gate.** Two independently configured clients complete the reference task. All denied operations fail closed. No duplicate effect on reconnect, no data crossing tenants and bounded queues under overload. Prove operation without a Schlub-hosted service. Publish supported transport revisions.
-
-## S11 — Paired phone approvals
-
-**Objective and prerequisites.** S8 and S10, plus S9 for reusable grants or transaction decisions. Enable remote human decisions without exposing secrets to the agent.
-
-**Build.** Choose a reviewed pairing and user-verification approach. Add authenticated enrollment, device revocation, private routing, trusted details, one-use decisions, offline handling and desktop recovery. Keep notification text generic. Distinguish approval from actual authenticator support.
-
-**Deliverables.** Pairing and loss-recovery guide, platform matrix, phone/desktop decision parity report and D9 review.
-
-**Automated tests.** Simulate enrollment expiry, lost device, two simultaneous responders, stale terms, duplicated delivery, offline denial and cancellation. Check output suppression end to end.
-
-**Gate.** One winning decision at most per ticket across 100 race trials. No action from an expired, revoked or disconnected approval. Complete a real-device review of one supported route with no mandatory external account. Keep unsupported routes disabled.
+No implementation or release dependency. S8 owns the decision contract and races. Notification, device identity and recovery stay outside Schlub.
 
 ## S12 — Stable public release
 
-**Objective and prerequisites.** S1–S7 and explicit disposition for each S8–S11 capability. Ship only combinations with passing gates. Carry deferred capabilities forward visibly.
+**Requires S1–S8 and the S9 disposition.** Freeze the v1 contract, default discovery budget, capability matrix, supported protocols and deprecation policy. Produce a signed candidate, checksums, provenance, SBOM, notices, locked source build, changelog, contributor and private reporting routes, maintenance owners, upgrade, rollback and uninstall instructions. Publish D10/D12/D13 decisions and a comparison including failures and maintenance cost.
 
-**Build.** Freeze supported v1 schemas and compatibility policy. Publish signed artifacts, checksums, SBOM, notices, source build, upgrade, rollback, migration and uninstall docs. Complete the [validation matrix](validation.md), benchmark report, contributor guide, maintainer ownership and private reporting route. Exercise the real integration recipes.
-
-**Deliverables.** Release candidate, support matrix, public changelog, reproducibility record, known limitations, task comparison and next roadmap.
-
-**Automated tests.** Run clean-install smoke tests, older-client fixtures, browser-version matrix, release provenance and dependency checks, full isolation regressions, benchmark replay and 24-hour soak.
-
-**Gate.** All mandatory suites pass on the declared support matrix. No unresolved safety or data-loss blocker. Verify rollback or documented forward recovery, clean removal and all advertised integrations. Publish limitations, skipped optional experiments and uncertainty. A maintainer explicitly approves the release. No publication is authorized by this plan.
+**Gate.** Pass the [release matrix](validation.md#compatibility-and-ci) on oldest and newest supported systems, previous supported clients, all advertised host recipes and browser builds. Independently rebuild and explain differences. Verify clean install, offline first task, upgrade, rollback or forward recovery, uninstall, full isolation regressions and a 24-hour mixed soak. Replay deterministic benchmarks and publish limits on agent claims. Require independent security sign-off including [issue #3](https://github.com/Cheeks2184/Schlub/issues/3), no open safety or data-loss blocker and explicit maintainer approval. Publication is a separate action.

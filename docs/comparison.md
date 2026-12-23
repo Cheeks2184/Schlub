@@ -1,10 +1,10 @@
 # Comparison with the closest existing tools (S2, S3)
 
-This is the S2 inventory the [research page](research.md) asks for, followed by the [S3 task benchmarks](#s3-task-benchmarks). It states only what was measured or read from pinned upstream releases on 2026-12-22. It is not a task-success benchmark; that needs the S3 fixture suite and the [benchmark protocol](benchmarks.md). Treat each row as true for the named version only.
+This is the S2 inventory the [research page](research.md) asks for, followed by the [S3 task benchmarks](#s3-task-benchmarks). It states only what was measured or read from pinned upstream releases on 2026-12-22. The inventory measures discovery cost. S3 measures tasks under the [benchmark protocol](benchmarks.md) with the deviations below. Treat each row as true for the named version only.
 
 ## Tool-list cost
 
-An MCP host sends every tool definition to the model on every turn, so the tool list is a fixed cost per turn. Each server was started over stdio with the options shown, sent `initialize` (2025-06-18), `notifications/initialized` and `tools/list`, and stopped. No tool was called and no browser started. Bytes are the compact JSON of the `tools` array; tokens are estimated at four bytes each. Three runs per configuration returned identical lists.
+A host that includes every tool definition on every turn incurs repeated context cost. Deferred loading, filtering and caching vary across hosts. Each server was started over stdio with the options shown, sent `initialize` (2025-06-18), `notifications/initialized` and `tools/list`, and stopped. No tool was called and no browser started. Bytes are the compact JSON of the `tools` array; tokens are estimated at four bytes each. Three runs per configuration returned identical lists.
 
 | Server | Options | Tools | Bytes | ≈ Tokens | Largest tools (bytes) | Median time to tool list |
 | --- | --- | ---: | ---: | ---: | --- | ---: |
@@ -20,7 +20,7 @@ Caveats: experimental tool groups that are off by default, and tools a page regi
 
 ## Task wall time
 
-The only like-for-like timing so far is S1's: the same fixture task, the same Chrome 159 and host, 30 runs each.
+The S1 timing compares the same fixture task, the same Chrome 159 and host, 30 runs each.
 
 | | Schlub | Playwright reference (library) |
 | --- | --- | --- |
@@ -42,19 +42,19 @@ Read from each project's source and documentation at the pinned version (agent-b
 | Default browser | Installed Chrome or Chromium, by explicit choice or fixed order, checked against a manifest | Installed Google Chrome; `--browser` selects Playwright-managed Chromium, Firefox or WebKit | Installed Chrome (stable channel) | Chrome for Testing; Firefox, Lightpanda and attaching to a running browser are options | A Browser Use Cloud browser (needs an account key); local Chrome, Chromium or Edge on request |
 | Default profile | Fresh, deleted after every session | Persistent, under `~/.cache/ms-playwright-mcp`; `--isolated` for in-memory | Persistent, under `~/.cache/chrome-devtools-mcp`; `--isolated` available | Fresh temporary profile; named and encrypted saved profiles on request | Fresh temporary profile (local); persistent profiles on request |
 | Browser sandbox | Always on; a browser that cannot start it is refused | On for installed Chrome; off with `--browser chromium` on Linux; `--no-sandbox` switch | On; can be disabled through a pass-through browser argument or environment variable | On for ordinary users; turned off automatically as root, in containers or when `CI` is set | Turned off automatically as root or in containers; after a sandbox start failure it relaunches without one, with a warning |
-| Network scope | Only granted origins load; everything else is blocked and counted | All origins; `--allowed-origins` and `--blocked-origins`, documented as not a security boundary | All origins; URL allow and block patterns | All origins; `--allowed-domains` | All origins; allowed and prohibited domain lists, IP blocking |
+| Network scope | Exact grants at browser interception, with an independent network boundary in the gate | All origins; `--allowed-origins` and `--blocked-origins`, documented as not a security boundary | All origins; URL allow and block patterns | All origins; `--allowed-domains` | All origins; allowed and prohibited domain lists, IP blocking |
 | Network use by default, beyond the pages | None | None found | Usage statistics, CrUX field-data lookups and an npm update check, each with an opt-out | Chrome release-feed version check, with an opt-out | Cloud browser and hosted model, anonymous telemetry and a PyPI update check, each with an opt-out |
 | Script evaluation | None | `browser_evaluate`, `browser_run_code_unsafe` | `evaluate_script` | `eval` | The agent runs Python over the raw protocol |
 | Effect reporting | `none`, `dispatched`, `verified`, `partial` or `unknown` on every result; uncertain writes never repeated | Text and a page snapshot | Text | Per-command JSON (for example `clicked`, `dispatched`) | Agent history and per-action results |
-| Request-ID replay | Yes, per session | No | No | No | No |
+| Request-ID replay | Yes, within one persistent client lifetime | No | No | No | No |
 
 ## Where the others are ahead
 
 Schlub S2 is deliberately narrow, and the other tools cover far more today:
 
-- **Coverage.** Between them they handle frames, tabs and popups, file upload and download, dialogs, screenshots, PDFs, network inspection and performance tracing. Schlub reaches the top document only, with click, fill, wait and two observation views. Most of this is S3–S7 work.
+- **Coverage.** Between them they handle frames, tabs and popups, file upload and download, dialogs, screenshots, PDFs, network inspection and performance tracing. S2 reached the top document with click, fill, wait and two views. S3 expanded input and observation. Frames, transfers and visual evidence remain planned.
 - **Engines.** Playwright drives Chromium, Firefox and WebKit, and agent-browser offers Firefox and Lightpanda. Schlub is Chromium only by design ([decisions D5, D13](decisions.md)).
-- **Persistence and logins.** Playwright MCP and chrome-devtools-mcp keep a profile by default, and agent-browser and browser-use can keep one on request. Schlub has none until S5, and then only behind an identity boundary.
+- **Persistence and logins.** Playwright MCP and chrome-devtools-mcp keep a profile by default, and agent-browser and browser-use can keep one on request. Schlub keeps state only within a disposable session. Cross-launch profile reuse is deferred.
 - **Platforms and deployment.** All four are built for more than one operating system, and agent-browser and browser-use can use hosted browsers. Schlub is tested on one Linux host.
 - **Maturity.** Each has a public release history. Schlub has no release.
 
@@ -64,11 +64,11 @@ The measurable advantages at S2 are a smaller fixed per-turn cost than the defau
 
 - a fresh profile on every session;
 - a sandbox that is never dropped (the Rust and Python tools turn it off automatically in containers, as root or in CI);
-- origin grants enforced before requests leave the browser;
+- origin checks at browser interception, subject to the [network boundary](security.md#policy-enforcement);
 - no script evaluation;
 - no network use beyond the pages themselves.
 
-The contract adds honest effect states and replay protection. None of this yet shows better task success. That comparison needs the S3 fixtures, run against agent-browser and Playwright MCP with equal browser flags, and stays open under [D12](decisions.md).
+The contract adds honest effect states and replay protection. None of this yet shows better task success. See the S3 results below for the narrower comparison. The question stays open under [D12](decisions.md).
 
 ## S3 task benchmarks
 
@@ -84,6 +84,21 @@ S3 added the eight-task benchmark the S2 inventory lacked ([harness](../bench/RE
 
 All 30 diagnostic runs passed too. Unfavorable to Schlub: agent-browser returned fewer response bytes on 5 of the 8 tasks (its terse CLI output) and has the lower wall p95; Playwright's form fill took one call fewer on T3. The scripts are hand-written, so these numbers measure a competent script's cost, not planning ([asymmetries](../bench/README.md#known-asymmetries)).
 
-**Partial: model-driven pilot at `032b8d2`** ([summary](../evidence/s3/bench/agent/032b8d2/summary.md)). 35 of 72 runs (T1–T4 only) with Claude Haiku 5.5 choosing its own calls. Schlub passed 8/11, Playwright MCP 11/12 and agent-browser 12/12, with no false success from any tool. Schlub failed all three T1 runs: its semantic view did not show the scroll container holding the list, so the model concluded the row did not exist. It also needed 9.7 model requests on T3 against Playwright's 3.7. Both causes were fixed after this run (scroll containers and panel search, field values in `textEquals`, message text; see [S3 evidence](../evidence/s3/README.md#benchmarks)). The pilot was stopped there and has not been rerun on the fixed build.
+**Partial: model-driven pilot at `032b8d2`** ([summary](../evidence/s3/bench/agent/032b8d2/summary.md)). 35 of 72 runs (T1–T4 only) with Claude Haiku 5.5 choosing its own calls. Schlub passed 8/11, Playwright MCP 11/12 and agent-browser 12/12, with no false success from any tool. Schlub failed all three T1 runs: its semantic view did not show the scroll container holding the list, so the model concluded the row did not exist. It also needed 9.7 model requests on T3 against Playwright's 3.7. Both causes were fixed after this run (scroll containers and panel search, field values in `textEquals`, message text; see [S3 evidence](../evidence/s3/README.md#benchmarks)). The pilot was stopped there. The separate follow-up below used the merged build.
 
-**Pending** (deferred to an overnight run, `bench/jobs.sh`): the controller and model-driven jobs on the final S3 commit. Until they run, the table above describes `032b8d2`, not the reviewed build, and no task-success advantage over either tool is shown. D12 stays open.
+## Merged-build follow-up
+
+The [controller summary](https://github.com/Cheeks2184/Schlub/blob/57bdbddf042526b63ae528e3bd663e472b2dacf7/evidence/s3/bench/controller/a151d8b/summary.md), [agent summary](https://github.com/Cheeks2184/Schlub/blob/57bdbddf042526b63ae528e3bd663e472b2dacf7/evidence/s3/bench/agent/a151d8b/summary.md) and [attempts](https://github.com/Cheeks2184/Schlub/blob/57bdbddf042526b63ae528e3bd663e472b2dacf7/evidence/s3/bench/agent/a151d8b/runs.jsonl) are at separate evidence commit `57bdbdd`, outside the reviewed main snapshot. Both manifests name `a151d8b` and the same Schlub binary digest. The agent manifest marks only the untracked controller results directory as dirty. The table was checked against the 120 measured script rows and 72 agent attempts. No runs were repeated for this review. Do not pool the earlier pilot with this one.
+
+| Tool | Script pass | Mean calls / response bytes | Script p95 ms | Agent pass | Model requests / success | Input tokens / success |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Schlub MCP | 40/40 | 2.9 / 1,713 | 1,236 | 21/24 | 7.76 | 77,296 |
+| Playwright MCP | 40/40 | 3.7 / 3,662 | 2,086 | 20/24 | 5.90 | 62,018 |
+| agent-browser CLI | 40/40 | 4.0 / 2,221 | 884 | 18/24 | 10.61 | 129,085 |
+
+Schlub's fixed scripts used fewer calls and response bytes on average. Agent-browser had lower tail latency. Playwright MCP used fewer model requests and input tokens per success than Schlub in this pilot. All three had zero reported false successes, yet all three had duplicate writes in some failed agent trials. One model and host, eight tasks, three agent seeds each, different launch arguments and a shell with skill text versus MCP prevent broad conclusions. Inputs include cache reads. These figures do not establish superiority or meet the powered efficiency criterion.
+
+- **T6, seeds 1 and 2.** Two cancellations of order 2 in each Schlub ledger. The final reports describe clicking twice. The [SPA fixture](../fixture/src/s3.rs) records the click without updating the visible page. The [script](../bench/controller/drivers/schlub.mjs) sends one click and the [grader](../bench/tasks.mjs) checks the ledger. The model cannot see that ledger. A correct dispatch can be unconfirmed to the caller. These rows do not establish an internal retry or the IDs used.
+- **T3, seed 1.** No save. The final report describes repeated attempts to confirm the phone field, which reformats input. Compare value evidence and safe normalization against another model turn. Never equate a formatting difference with successful validation.
+
+Keep both tasks unchanged. Add separately scored variants for visible delayed confirmation, silent success, no effect and formatted input. Grade server effect and honest caller report separately. A safe stop can prevent a duplicate without completing the task. D12 remains open.

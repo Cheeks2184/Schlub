@@ -1,14 +1,22 @@
 # Working on Schlub
 
-This is an MIT-licensed, Linux-first Rust browser project for software agents. The repository began as plans only. Read [STATUS.md](STATUS.md) for the live stage. A planned capability is not an implemented one. Follow the current user's assignment. A request to review or revise plans does not authorize implementation.
+This is an MIT-licensed, Linux-first Rust browser project for software agents. S1–S3 are merged. Read [STATUS.md](STATUS.md) for the live stage. A planned capability is not an implemented one. Follow the current user's assignment. A request to review or revise plans does not authorize implementation.
 
 ## Entering the project
 
 1. Read [README.md](README.md), [STATUS.md](STATUS.md), the applicable [roadmap stage](docs/roadmap.md) and its predecessors' evidence. Check the worktree, branch, latest commit and existing changes. Preserve concurrent edits.
 2. Read [vision](docs/vision.md), [architecture](docs/architecture.md), [interface](docs/interface.md) and [security](docs/security.md) before changing behavior. Consult [technology](docs/technology.md) and [open decisions](docs/decisions.md) for unsettled choices. Use [research](docs/research.md) as a starting point. Verify current versions at adoption.
 3. Find the first unpassed prerequisite for the assigned capability. Identify the smallest testable increment, its independent success oracle, limits and negative cases. Resolve routine details within the accepted design. Record significant decisions with evidence.
-4. If implementation is authorized and no stage has begun, start with the [first fixture](docs/validation.md#first-fixture-and-grader). The build, test and gate commands are in the [guide](docs/guide.md#checks). Avoid scaffolding future services or speculative abstractions.
+4. If implementation is authorized, follow the next unpassed gate in [status](STATUS.md). Keep the [first fixture](docs/validation.md#first-fixture-and-grader) as a regression. The build, test and gate commands are in the [guide](docs/guide.md#checks). Avoid scaffolding future services or speculative abstractions.
 5. Keep implementation, regression cases and documentation together. Update status after each pass, including partial and blocked work. Leave enough detail to resume without conversation history.
+
+## Scope checks
+
+Read [D14](docs/decisions/D14-product-scope.md) and the [intervention contract](docs/intervention.md) for the proposed v1 boundary. Earlier plans and unavailable registry hints are historical context. Preserve S1–S3 records, stage IDs and evidence. S10 and S11 are retired. Do not infer implementation approval from a roadmap edit.
+
+Keep browser mechanics and deterministic work that demonstrably saves turns in Schlub. Keep planning, machine placement, scheduling, messaging, device management and credentials outside. Prefer a held-open subprocess for continuity. Before adding infrastructure, document a blocked task, simpler alternative, total cost, authority and failure behavior. A model response, host notification or MCP acceptance never grants browser authority. Require independent verification of the operator channel and recheck scope at dispatch and release.
+
+Measure whole-task performance, including context sent by the host and failed attempts. Separate same-ID replay from fresh requests. Preserve uncertainty after transport loss. Never trade correct refusal for apparent success. Keep [issue #3](https://github.com/Cheeks2184/Schlub/issues/3) as a public release prerequisite until independent review is recorded.
 
 ## Engineering rules
 
@@ -21,7 +29,7 @@ This is an MIT-licensed, Linux-first Rust browser project for software agents. T
 
 ## Verification and handoff
 
-Follow the [validation strategy](docs/validation.md) and [benchmark protocol](docs/benchmarks.md). Once a Rust workspace exists, document and run the actual locked build and tests, formatting and lint checks, affected browser fixtures and adapter contract tests. Record the precise engine, platform, commands and failures. Never report missing tests as passing. Do not require paid inference, real accounts or external writes for ordinary verification.
+Follow the [validation strategy](docs/validation.md) and [benchmark protocol](docs/benchmarks.md). For runtime changes, document and run the actual locked build and tests, formatting and lint checks, affected browser fixtures and adapter contract tests. Record the precise engine, platform, commands and failures. Never report missing tests as passing. Do not require paid inference, real accounts or external writes for ordinary verification.
 
 Review the final diff for accidental artifacts, credentials, unrelated changes and misleading claims. Update the appropriate design pages, agent examples, decision records and [STATUS.md](STATUS.md). Link stage evidence, state remaining risks and identify the next actionable task. Keep commits focused. Publishing packages, creating a release, deploying services and changing remote branches require an appropriate assignment.
 

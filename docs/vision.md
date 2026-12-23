@@ -1,25 +1,32 @@
 # Product and scope
 
-Schlub gives software agents a real browser with a small, predictable control surface. A human may grant access, complete a challenge or take over briefly. Ordinary browsing belongs to the agent. The project will not build a daily-driver browser UI.
+Schlub is a Linux-first browser for existing agents. Install a native controller beside a supported Chromium, give it a bounded task or keep its standard streams open, and get evidence the caller can use to decide the next step. The same contract should work in a terminal, a coding agent, a test harness and a VM with no desktop. No Schlub account, hosted service, model, telemetry or background setup.
+
+This is the proposed v1 scope. [Current capabilities](interface.md#s3-implemented-subset) cover controlled sites in a disposable, single-page session. [D14](decisions/D14-product-scope.md) accounts for the changes since the original plan.
 
 ## What success looks like
 
-- **Research.** An inexpensive text-only agent follows a result into a new tab, finds a table, extracts rows with source references and reports missing values. It never needs a full HTML dump.
-- **A difficult form.** An agent selects a shipping method inside a frame. Schlub scrolls the right container, waits out a transition, checks the selection and returns the updated total. If a confirmation times out after dispatch, the agent can reconcile it without submitting twice.
-- **Frontend work.** A coding agent checks three widths against a local fixture. It receives two small crops and the affected elements' computed styles. A designer can reproduce the captures with the same environment and interaction sequence.
-- **Private tasks.** An agent requests sign-in and loses browser access during the ceremony. A user approves on a trusted surface. Resumption may allow a narrowly scoped task, require a new session or end with only an outcome. Some pages cannot safely return to an agent.
-- **Operations.** A developer runs one short-lived command. A team runs isolated, quota-limited workers on its own hosts. Both can integrate without an LLM inside Schlub or a Schlub account.
+- A text-only agent follows a result into a new tab, extracts rows with source refs and missing-value reasons, and closes the tab. A long or virtualized list makes its coverage clear.
+- An agent chooses a size inside a frame. One call scrolls the right panel, checks that the item still matches, selects it and returns the changed total. If submission has no observable confirmation, the agent can stop with a receipt.
+- A coding agent checks a failing width. It gets a clipped box, computed styles and one legible crop. Its harness chooses other widths and writes the report.
+- A challenge interrupts a task. Schlub stops access and says what kind of help is needed. A trusted operator can decline. A host without an independent approval path can still use ordinary browsing and report the stop.
+- An operator launches the same executable on a laptop or beside an agent on a server. A missing browser, incompatible build, blocked destination or unavailable protection comes with a specific remedy.
 
-## Priorities
+## Who owns what
 
-First protect the user and the integrity of actions. Next maximize verified completion across modern sites. Among equally safe and reliable approaches, minimize total task time, inference calls, tokens and machine resources. Include retries, images, setup, approval time and failed attempts in that accounting. A smaller observation that causes another model turn may cost more.
+| Owner | Responsibility |
+| --- | --- |
+| Agent and harness | Goals, model and prompts, semantic judgment, planning, retries after reconciliation, schedules, parallel jobs, machine placement, notifications and conversation |
+| Schlub | Browser process and cleanup, policy at every browser operation, targeting, input, synchronization, scoped reads, bounded deterministic batches, evidence, uncertainty and handoff fencing |
+| Operator and host infrastructure | Trusted launch configuration, user identity, isolation between principals, network and resource limits outside the process, retention and the independently authenticated path for protected decisions |
+| User, site and native authenticator | Consent, secrets, challenges, transaction terms and authoritative application outcomes |
 
-Put deterministic work close to the browser. The agent owns intent, semantic judgments and planning. Schlub owns grounded observations, action mechanics, bounded control flow and evidence. The operator owns permissions, trust and retention. Never infer consent from page content or a model's assertion.
+An agent host can play several roles only when their permissions are actually separate. A model with shell access as the operator can change how a process starts. The browser tool alone cannot confine that model. See [security](security.md).
 
-## Boundaries
+## What earns a place
 
-Linux first. Support stock Chromium and test a lighter shell for well-defined workloads. Keep the core usable offline against local sites. Ordinary access to the web and the controlling agent's own model traffic are separate concerns. Distribute a native controller where practical. Chromium, fonts, platform services and optional trusted UI have their own lifecycles.
+Protect users and prevent wrong or repeated effects first. Then maximize independently verified completions. Compare successful tasks by total model requests, tokens including retries and images, elapsed time and whole-browser resources. Fewer bytes on one turn can cost another round trip. Measure setup and maintenance as well.
 
-Aim for human browser coverage across accessible sites, rich applications, canvas, media controls, files, printing and responsive inspection. Track gaps such as DRM, native pickers, extensions, device prompts, inaccessible widgets, federated sign-in and hardware authentication explicitly. No promise of universal access, perfect visual equivalence, semantic understanding, automatic accessibility certification or safe delegation of arbitrary authenticated activity.
+Keep operations that require live browser state or reliably remove a round trip without deciding user intent. A bounded wait for a named change belongs here. Choosing the next product, crawling a site and deciding whether to buy belong outside. Prefer semantic evidence, then measured geometry, then the smallest useful image. Keep discoverable alternatives for inaccessible widgets. Report uncertainty and unsupported surfaces explicitly.
 
-Exclude anti-bot circumvention, CAPTCHA solving, account farming, raw session export, covert operation, a hosted fleet, an embedded planner and an engine fork. Follow site rules and user authorization. Do not turn the batch language into a scripting runtime. Reconsider features through measured user tasks and the [decision log](decisions.md).
+Support a stock browser and public protocols. Exclude engine forks, stealth, CAPTCHA solving, account farming, raw session export, arbitrary code execution, a general workflow language, a daily-driver UI, fleet services and credential custody. Do not promise every site, accessibility certification or safe autonomous use of arbitrary signed-in accounts. Reconsider scope with a reproducible task, an external alternative and a measurable benefit under the same safety constraints.
