@@ -2,7 +2,7 @@
   "effect": "none",
   "error": {
     "code": "unsupported",
-    "message": "Navigation `back` is not available yet.",
+    "message": "Navigation `stop` is not available yet.",
     "next": "read_schema",
     "phase": "validate",
     "retryable": false

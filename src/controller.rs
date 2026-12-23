@@ -16,14 +16,17 @@
 //! arrival order behind a fair async mutex, with at most `MAX_QUEUED_OPS` waiting;
 //! queue time counts against each request's deadline. `describe` and `request`
 //! never queue, so a running operation can always be inspected or cancelled.
+//! `events` never queues either: it only reads the session's event ring (no page
+//! access), so a long poll runs beside the operation whose effects it reports.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use serde_json::{Value, json};
 use tokio::sync::watch;
 use tokio::time::Instant;
 
+use crate::browser::session::Session;
 use crate::compat::{self, Manifest};
 use crate::exec::{self, cancelled, ms};
 use crate::ledger::{Admit, Digester, Ledger, canonical};
@@ -31,7 +34,7 @@ use crate::limits;
 use crate::policy::redact_url;
 use crate::protocol::outcome::{Cleanup, Effect, ErrorBody, ErrorCode, Outcome, Timings, Warning};
 use crate::protocol::registry;
-use crate::protocol::request::{Op, Request, RequestError, RequestQuery, SessionKind, parse_request};
+use crate::protocol::request::{EventsArgs, Op, Request, RequestError, RequestQuery, SessionKind, StepKind, parse_request};
 use crate::runtime::{self, Live, RunConfig};
 
 /// Which lifetime this controller serves.
@@ -77,6 +80,9 @@ pub struct Controller {
     queued: AtomicUsize,
     /// Pre-launch browser assessment for `describe`, computed once.
     browser_hint: OnceLock<Value>,
+    /// The open session's page and generation, for `events` (read without the
+    /// slot lock). Set when a session opens; cleared when it closes.
+    events_page: Mutex<Option<(u64, Arc<Session>)>>,
 }
 
 const TAB: &str = "t1";
@@ -107,6 +113,7 @@ impl Controller {
             slot: tokio::sync::Mutex::new(Slot { generation: 0, state: SlotState::Empty, seq: 0 }),
             queued: AtomicUsize::new(0),
             browser_hint: OnceLock::new(),
+            events_page: Mutex::new(None),
         }
     }
 
@@ -215,6 +222,7 @@ impl Controller {
     /// End of lifetime: cancel everything and close the session. Idempotent.
     pub async fn shutdown(&self) -> Option<Cleanup> {
         self.ledger.lock().expect("ledger poisoned").cancel_all();
+        self.events_page.lock().expect("events page poisoned").take();
         let mut slot = self.slot.lock().await;
         match std::mem::replace(&mut slot.state, SlotState::Ended { reason: "closed" }) {
             SlotState::Open(live) => Some(live.close().await),
@@ -229,6 +237,22 @@ impl Controller {
         match &req.op {
             Op::Describe(d) => self.describe(&req.id, d.op.as_deref(), started).await,
             Op::Request(q) => self.request_query(&req.id, q, started),
+            Op::Page(kind) if matches!(**kind, StepKind::Events(_)) => {
+                let StepKind::Events(a) = &**kind else { unreachable!("matched above") };
+                if self.mode == Mode::OneShot {
+                    return fail(
+                        &req.id,
+                        ErrorBody::new(
+                            ErrorCode::Unsupported,
+                            "`events` reports changes over a session's life; use `schlub stdio`, `schlub mcp` or the Rust client.",
+                        )
+                        .phase("validate"),
+                        started,
+                    );
+                }
+                let a = a.clone();
+                self.events_op(&req, &a, cancel, started).await
+            }
             Op::Session(_) | Op::Batch(_) | Op::Page(_) if self.mode == Mode::OneShot => {
                 if let Op::Session(_) = req.op {
                     return fail(
@@ -366,8 +390,57 @@ impl Controller {
         let live = runtime::open(&self.cfg, deadline, cancel).await?;
         slot.generation += 1;
         slot.seq = 0;
+        *self.events_page.lock().expect("events page poisoned") = Some((slot.generation, live.page.clone()));
         slot.state = SlotState::Open(Box::new(live));
         Ok(())
+    }
+
+    /// `events`: read the open session's event ring without taking the slot.
+    /// A page lost meanwhile still answers (its last event is `lost`).
+    async fn events_op(&self, req: &Request, a: &EventsArgs, mut cancel: watch::Receiver<bool>, started: Instant) -> Outcome {
+        let current = self.events_page.lock().expect("events page poisoned").clone();
+        let Some((generation, page)) = current else {
+            return fail(
+                &req.id,
+                ErrorBody::new(ErrorCode::NotFound, "No session is open, so there are no events. Navigate or observe first.")
+                    .phase("validate"),
+                started,
+            );
+        };
+        if let Some(h) = &req.session
+            && *h != session_handle(generation)
+        {
+            return fail(
+                &req.id,
+                ErrorBody::new(ErrorCode::SessionLost, format!("Session {h} is not the open session.")).phase("validate"),
+                started,
+            );
+        }
+        if let Some(t) = &req.tab
+            && t != TAB
+        {
+            return fail(
+                &req.id,
+                ErrorBody::new(ErrorCode::InvalidRequest, format!("There is no tab {t}; each session has one tab, {TAB}."))
+                    .phase("validate"),
+                started,
+            );
+        }
+        let deadline = started + req.budget();
+        let r = tokio::select! {
+            r = page.events(a, deadline) => r,
+            _ = cancelled(&mut cancel) => {
+                return fail(&req.id, ErrorBody::new(ErrorCode::Cancelled, "The request was cancelled.").phase("events"), started);
+            }
+        };
+        let mut o = match r {
+            Ok(data) => Outcome::success(Some(req.id.clone()), Effect::None, Some(data), 0),
+            Err(e) => fail(&req.id, e.phase("events").into_body(), started),
+        };
+        o.session = Some(session_handle(generation));
+        o.tab = Some(TAB.into());
+        o.elapsed_ms = ms(started.elapsed());
+        o
     }
 
     /// If the open session's browser is gone, close it and mark the slot ended.
@@ -497,6 +570,7 @@ impl Controller {
             SessionKind::Info => Outcome::success(Some(req.id.clone()), Effect::None, Some(session_info(slot)), 0),
             SessionKind::Close => match std::mem::replace(&mut slot.state, SlotState::Ended { reason: "closed" }) {
                 SlotState::Open(live) => {
+                    self.events_page.lock().expect("events page poisoned").take();
                     let t = Instant::now();
                     let cleanup = live.close().await;
                     let mut o = Outcome::success(Some(req.id.clone()), Effect::None, Some(session_info(slot)), 0);

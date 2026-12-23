@@ -48,8 +48,8 @@ pub enum Op {
     Request(RequestQuery),
     /// A straight-line batch of page steps.
     Batch(BatchArgs),
-    /// One page operation (navigate, observe, act or wait) on the session.
-    Page(StepKind),
+    /// One page operation on the session (boxed: it is much larger than the rest).
+    Page(Box<StepKind>),
 }
 
 impl Request {
@@ -112,6 +112,8 @@ pub enum ReturnMode {
     Last,
     /// Per-step status only.
     Summary,
+    /// Every step's data in its record (bounded by the result cap).
+    All,
 }
 
 #[derive(Debug, Clone)]
@@ -119,6 +121,9 @@ pub struct Step {
     pub kind: StepKind,
     /// Explicit per-step budget; defaults depend on the operation.
     pub timeout: Option<Duration>,
+    /// Run the step only if this condition holds at the step boundary. False skips
+    /// the step; unknown stops the batch.
+    pub when: Option<Predicate>,
 }
 
 impl Step {
@@ -137,6 +142,9 @@ pub enum StepKind {
     Observe(ObserveArgs),
     Act(ActArgs),
     Wait(WaitArgs),
+    Extract(ExtractArgs),
+    /// `events` (persistent lifetimes only; never a batch step).
+    Events(EventsArgs),
 }
 
 impl StepKind {
@@ -146,12 +154,16 @@ impl StepKind {
             StepKind::Observe(_) => "observe",
             StepKind::Act(_) => "act",
             StepKind::Wait(_) => "wait",
+            StepKind::Extract(_) => "extract",
+            StepKind::Events(_) => "events",
         }
     }
 
     pub fn default_timeout(&self) -> Duration {
         match self {
             StepKind::Navigate(_) => limits::DEFAULT_NAVIGATE_TIMEOUT,
+            // A long poll may use its whole wait plus a margin.
+            StepKind::Events(e) => e.wait + Duration::from_secs(2),
             _ => limits::DEFAULT_STEP_TIMEOUT,
         }
     }
@@ -159,8 +171,16 @@ impl StepKind {
 
 #[derive(Debug, Clone)]
 pub struct NavigateArgs {
-    pub url: String,
+    pub kind: NavKind,
     pub until: Readiness,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NavKind {
+    Go(String),
+    Back,
+    Forward,
+    Reload,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -182,58 +202,299 @@ impl Readiness {
 #[derive(Debug, Clone)]
 pub struct ObserveArgs {
     pub view: View,
-    /// For the semantic view: include non-interactive text records too.
+    /// For record views: include non-interactive text records too.
     pub include_text: bool,
     pub max_bytes: usize,
     pub max_nodes: usize,
+    /// Limit the view to one element's subtree.
+    pub scope: Option<Selector>,
+    /// Structure view: deepest nesting level included (0 = top level).
+    pub depth: Option<u32>,
+    /// Delta view: the base revision.
+    pub since: Option<u64>,
+    /// Continue a stored revision: `(revision, offset)`.
+    pub cursor: Option<(u64, usize)>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum View {
     Semantic,
+    Structure,
     Text,
+    Delta,
 }
 
 #[derive(Debug, Clone)]
 pub struct ActArgs {
     pub action: Action,
-    pub target: Selector,
+    /// Required except for `key` (focused element) and `scroll` (the page).
+    pub target: Option<Selector>,
     pub expect: Option<Predicate>,
+    pub return_mode: ActReturn,
+    /// Base revision for `return: delta`; default the newest revision of the page.
+    pub since: Option<u64>,
 }
 
-#[derive(Debug, Clone)]
-pub enum Action {
-    Click,
-    Fill { text: String },
-}
-
-/// A strict top-frame target. Exactly one form is allowed per selector.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Selector {
-    /// A ref issued by an earlier observation in this session (`e<digits>`).
-    Ref(String),
-    /// Accessibility role, with an optional exact (whitespace-normalized) name.
-    Role { role: String, name: Option<String> },
-    /// Exact (whitespace-normalized) label text from `<label>`, `aria-labelledby` or `aria-label`.
-    Label(String),
-}
-
-#[derive(Debug, Clone)]
-pub struct Predicate {
-    pub kind: PredicateKind,
-    pub target: Selector,
+impl ActArgs {
+    /// The selector, for actions that require one (validated at parse time).
+    pub fn target(&self) -> &Selector {
+        self.target.as_ref().expect("validated: this action has a target")
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PredicateKind {
-    Visible,
-    Hidden,
+pub enum ActReturn {
+    None,
+    Summary,
+    Delta,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MouseButton {
+    Left,
+    Right,
+    Middle,
+}
+
+impl MouseButton {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            MouseButton::Left => "left",
+            MouseButton::Right => "right",
+            MouseButton::Middle => "middle",
+        }
+    }
+}
+
+/// Modifier keys held during pointer or key input (CDP bit mask order).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Modifiers {
+    pub alt: bool,
+    pub control: bool,
+    pub meta: bool,
+    pub shift: bool,
+}
+
+impl Modifiers {
+    /// CDP `modifiers` bit field: Alt=1, Ctrl=2, Meta=4, Shift=8.
+    pub fn bits(self) -> u8 {
+        u8::from(self.alt) | (u8::from(self.control) << 1) | (u8::from(self.meta) << 2) | (u8::from(self.shift) << 3)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Action {
+    Click {
+        button: MouseButton,
+        modifiers: Modifiers,
+    },
+    DoubleClick {
+        modifiers: Modifiers,
+    },
+    Hover,
+    Focus,
+    Tap,
+    Fill {
+        text: String,
+    },
+    Type {
+        text: String,
+    },
+    Clear,
+    Check {
+        checked: bool,
+    },
+    Select {
+        values: Vec<String>,
+    },
+    /// A key or chord such as `Enter` or `Control+A`, already parsed.
+    Key {
+        chord: String,
+    },
+    Pointer {
+        steps: Vec<PointerStep>,
+    },
+    /// Scroll the target container (or the page) by a delta, or until `to` is found.
+    Scroll {
+        dx: i64,
+        dy: i64,
+        to: Option<Selector>,
+    },
+    Drag {
+        to: Selector,
+    },
+}
+
+impl Action {
+    pub fn kind_name(&self) -> &'static str {
+        match self {
+            Action::Click { .. } => "click",
+            Action::DoubleClick { .. } => "doubleClick",
+            Action::Hover => "hover",
+            Action::Focus => "focus",
+            Action::Tap => "tap",
+            Action::Fill { .. } => "fill",
+            Action::Type { .. } => "type",
+            Action::Clear => "clear",
+            Action::Check { .. } => "check",
+            Action::Select { .. } => "select",
+            Action::Key { .. } => "key",
+            Action::Pointer { .. } => "pointer",
+            Action::Scroll { .. } => "scroll",
+            Action::Drag { .. } => "drag",
+        }
+    }
+}
+
+/// One step of a pointer sequence, at a point given as fractions (0..=1) of the
+/// target's box, so no screen coordinates are ever needed.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PointerStep {
+    pub kind: PointerKind,
+    pub x: f64,
+    pub y: f64,
+    pub button: MouseButton,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PointerKind {
+    Down,
+    Move,
+    Up,
+}
+
+/// A strict top-frame target: exactly one form, optionally limited to the inside
+/// of another element (`within`, one level).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Selector {
+    pub kind: SelectorKind,
+    pub within: Option<Box<Selector>>,
+}
+
+impl Selector {
+    pub fn new(kind: SelectorKind) -> Selector {
+        Selector { kind, within: None }
+    }
+
+    pub fn is_ref(&self) -> bool {
+        matches!(self.kind, SelectorKind::Ref(_))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SelectorKind {
+    /// A ref issued by an earlier observation in this session (`e<digits>`).
+    Ref(String),
+    /// Accessibility role, with an optional exact name and an optional text the
+    /// element's visible text must contain (`hasText`).
+    Role { role: String, name: Option<String>, has_text: Option<String> },
+    /// Exact label text from `<label>`, `aria-labelledby` or `aria-label`.
+    Label(String),
+    /// The smallest element whose visible text equals this exactly.
+    Text(String),
+    /// A CSS selector, evaluated by the browser's DOM (not page scripts).
+    Css(String),
+}
+
+/// A condition. Leaves read the page; `all`/`any` combine up to two levels and
+/// eight leaves. Evaluation is three-valued: true, false or unknown (a target
+/// that is ambiguous or stale proves nothing either way).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Predicate {
+    Visible(Selector),
+    Hidden(Selector),
+    Enabled(Selector, bool),
+    Checked(Selector, bool),
+    TextEquals(Selector, String),
+    Count { target: Selector, min: Option<u64>, max: Option<u64> },
+    UrlMatches { origin: Option<String>, path_prefix: Option<String> },
+    DocumentReady(Readiness),
+    Dialog,
+    ChangedSince(u64),
+    All(Vec<Predicate>),
+    Any(Vec<Predicate>),
+}
+
+impl Predicate {
+    pub fn kind_name(&self) -> &'static str {
+        match self {
+            Predicate::Visible(_) => "visible",
+            Predicate::Hidden(_) => "hidden",
+            Predicate::Enabled(..) => "enabled",
+            Predicate::Checked(..) => "checked",
+            Predicate::TextEquals(..) => "textEquals",
+            Predicate::Count { .. } => "count",
+            Predicate::UrlMatches { .. } => "urlMatches",
+            Predicate::DocumentReady(_) => "documentReady",
+            Predicate::Dialog => "dialog",
+            Predicate::ChangedSince(_) => "changedSince",
+            Predicate::All(_) => "all",
+            Predicate::Any(_) => "any",
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
 pub struct WaitArgs {
     pub until: Predicate,
+    /// The condition must hold continuously this long.
+    pub stable: Option<Duration>,
 }
+
+#[derive(Debug, Clone)]
+pub struct ExtractArgs {
+    /// Rows: every element this selector matches (more than one is expected).
+    /// Absent only with `cursor`, which continues a stored extraction.
+    pub rows: Option<Selector>,
+    pub fields: Vec<Field>,
+    pub limit: usize,
+    /// Continue a stored extraction: `(extraction number, offset)`.
+    pub cursor: Option<(u64, usize)>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Field {
+    pub key: String,
+    /// Narrow the row to its cell under the table column with this exact header
+    /// name, before `selector` applies.
+    pub column: Option<String>,
+    /// Relative to the row (or column cell); the row itself when absent.
+    pub selector: Option<Selector>,
+    /// Take the n-th (0-based, document order) of several selector matches
+    /// instead of reporting the field as ambiguous.
+    pub nth: Option<usize>,
+    pub read: FieldRead,
+    pub ty: FieldType,
+    pub required: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FieldRead {
+    Text,
+    Href,
+    Checked,
+    Selected,
+    AccessibleName,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FieldType {
+    String,
+    Url,
+    Integer,
+    Boolean,
+}
+
+#[derive(Debug, Clone)]
+pub struct EventsArgs {
+    pub after: u64,
+    pub types: Vec<String>,
+    pub limit: usize,
+    pub wait: Duration,
+}
+
+/// Event types the session records.
+pub const EVENT_TYPES: &[&str] = &["navigation", "document", "changed", "focus", "dialog", "lost", "gap"];
 
 /// A request that could not be accepted. `id` is echoed when it was recoverable.
 #[derive(Debug, Clone)]
@@ -331,7 +592,7 @@ struct WireStep<'a> {
     #[serde(default)]
     timeout_ms: Option<u64>,
     #[serde(default)]
-    when: Option<IgnoredAny>,
+    when: Option<WirePredicate>,
 }
 
 #[derive(Deserialize)]
@@ -347,7 +608,9 @@ struct WireNavigate {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct WireObserve {
-    view: String,
+    /// Optional only with `cursor` (which continues a stored view).
+    #[serde(default)]
+    view: Option<String>,
     #[serde(default)]
     interactive: Option<bool>,
     #[serde(default)]
@@ -355,13 +618,13 @@ struct WireObserve {
     #[serde(default)]
     max_nodes: Option<u64>,
     #[serde(default)]
-    scope: Option<IgnoredAny>,
+    scope: Option<WireSelector>,
     #[serde(default)]
-    depth: Option<IgnoredAny>,
+    depth: Option<u64>,
     #[serde(default)]
-    since: Option<IgnoredAny>,
+    since: Option<String>,
     #[serde(default)]
-    cursor: Option<IgnoredAny>,
+    cursor: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -377,15 +640,41 @@ struct WireAct {
     #[serde(default, rename = "return")]
     return_mode: Option<String>,
     #[serde(default)]
-    since: Option<IgnoredAny>,
+    since: Option<String>,
     #[serde(default)]
-    button: Option<IgnoredAny>,
+    button: Option<String>,
     #[serde(default)]
-    modifiers: Option<IgnoredAny>,
+    modifiers: Option<Vec<String>>,
+    #[serde(default)]
+    checked: Option<bool>,
+    #[serde(default)]
+    values: Option<Vec<String>>,
+    #[serde(default)]
+    key: Option<String>,
+    #[serde(default)]
+    steps: Option<Vec<WirePointerStep>>,
+    #[serde(default)]
+    dx: Option<i64>,
+    #[serde(default)]
+    dy: Option<i64>,
+    #[serde(default)]
+    to: Option<WireSelector>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct WirePointerStep {
+    kind: String,
+    #[serde(default)]
+    x: Option<f64>,
+    #[serde(default)]
+    y: Option<f64>,
+    #[serde(default)]
+    button: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct WireSelector {
     #[serde(default, rename = "ref")]
     reference: Option<String>,
@@ -394,21 +683,45 @@ struct WireSelector {
     #[serde(default)]
     name: Option<String>,
     #[serde(default)]
+    has_text: Option<String>,
+    #[serde(default)]
     label: Option<String>,
     #[serde(default)]
-    text: Option<IgnoredAny>,
+    text: Option<String>,
     #[serde(default)]
-    css: Option<IgnoredAny>,
+    css: Option<String>,
+    #[serde(default)]
+    within: Option<Box<WireSelector>>,
     #[serde(default)]
     frame: Option<IgnoredAny>,
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct WirePredicate {
     kind: String,
     #[serde(default)]
     target: Option<WireSelector>,
+    #[serde(default)]
+    value: Option<bool>,
+    #[serde(default)]
+    text: Option<String>,
+    #[serde(default)]
+    equals: Option<u64>,
+    #[serde(default)]
+    min: Option<u64>,
+    #[serde(default)]
+    max: Option<u64>,
+    #[serde(default)]
+    origin: Option<String>,
+    #[serde(default)]
+    path_prefix: Option<String>,
+    #[serde(default)]
+    state: Option<String>,
+    #[serde(default)]
+    revision: Option<String>,
+    #[serde(default)]
+    of: Option<Vec<WirePredicate>>,
 }
 
 #[derive(Deserialize)]
@@ -416,30 +729,61 @@ struct WirePredicate {
 struct WireWait {
     until: WirePredicate,
     #[serde(default)]
-    stable_ms: Option<IgnoredAny>,
+    stable_ms: Option<u64>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WireExtract {
+    #[serde(default)]
+    rows: Option<WireSelector>,
+    #[serde(default)]
+    fields: Option<Vec<WireField>>,
+    #[serde(default)]
+    limit: Option<u64>,
+    #[serde(default)]
+    cursor: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WireField {
+    key: String,
+    #[serde(default)]
+    column: Option<String>,
+    #[serde(default)]
+    selector: Option<WireSelector>,
+    #[serde(default)]
+    nth: Option<u64>,
+    /// Defaults to `text`, the common case, so a field can be just a key and
+    /// where to find it.
+    #[serde(default)]
+    read: Option<String>,
+    #[serde(default, rename = "type")]
+    ty: Option<String>,
+    #[serde(default)]
+    required: Option<bool>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct WireEvents {
+    after: u64,
+    #[serde(default)]
+    types: Option<Vec<String>>,
+    #[serde(default)]
+    limit: Option<u64>,
+    #[serde(default)]
+    wait_ms: Option<u64>,
 }
 
 /// Operations from the planned registry that are not available yet.
-pub const PLANNED_OPS: &[&str] = &["tab", "extract", "events", "dialog", "file", "capture", "inspect", "record", "artifact", "human"];
-const PLANNED_STEP_OPS: &[&str] = &["extract"];
-const PLANNED_NAV_KINDS: &[&str] = &["back", "forward", "reload", "stop"];
-const PLANNED_VIEWS: &[&str] = &["structure", "delta"];
-const PLANNED_ACT_KINDS: &[&str] =
-    &["doubleClick", "hover", "focus", "tap", "type", "clear", "check", "select", "key", "pointer", "scroll", "drag"];
-const PLANNED_PREDICATES: &[&str] = &[
-    "enabled",
-    "checked",
-    "textEquals",
-    "count",
-    "urlMatches",
-    "documentReady",
-    "newTab",
-    "dialog",
-    "downloadComplete",
-    "changedSince",
-    "all",
-    "any",
-];
+pub const PLANNED_OPS: &[&str] = &["tab", "dialog", "file", "capture", "inspect", "record", "artifact", "human"];
+const PLANNED_NAV_KINDS: &[&str] = &["stop"];
+const PLANNED_PREDICATES: &[&str] = &["newTab", "downloadComplete"];
+/// Keys whose value is a list. Anything else given as a list is refused (serde
+/// would otherwise read a list as a struct, field by position).
+const LIST_KEYS: &[&str] = &["steps", "of", "fields", "values", "modifiers", "types"];
 
 /// Collapse runs of Unicode whitespace to one space and trim the ends.
 pub fn normalize_ws(s: &str) -> String {
@@ -450,18 +794,19 @@ pub fn valid_id(id: &str) -> bool {
     (1..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
 }
 
-/// Path of the first array anywhere except directly as the value of `steps`
-/// (whose items must themselves be objects).
-fn list_outside_steps(v: &Value, path: &str) -> Option<String> {
+/// Path of the first list anywhere except as the value of a list-taking key
+/// ([`LIST_KEYS`]). Items of those lists are checked the same way, so a list can
+/// never stand in for an object at any depth.
+fn misplaced_list(v: &Value, path: &str) -> Option<String> {
     match v {
         Value::Array(_) => Some(path.to_string()),
         Value::Object(m) => m.iter().find_map(|(k, child)| {
             let here = if path == "request" { k.clone() } else { format!("{path}.{k}") };
-            match (k.as_str(), child) {
-                ("steps", Value::Array(items)) => {
-                    items.iter().enumerate().find_map(|(i, item)| list_outside_steps(item, &format!("{here}[{i}]")))
+            match child {
+                Value::Array(items) if LIST_KEYS.contains(&k.as_str()) => {
+                    items.iter().enumerate().find_map(|(i, item)| misplaced_list(item, &format!("{here}[{i}]")))
                 }
-                _ => list_outside_steps(child, &here),
+                _ => misplaced_list(child, &here),
             }
         }),
         _ => None,
@@ -514,10 +859,13 @@ pub fn parse_request(input: &[u8]) -> Result<Request, RequestError> {
     };
     // serde lets a JSON array stand in for a struct (fields by position), which
     // would quietly open the closed contract: `[1, "a", "describe", {}]` would
-    // parse. Lists are legal only as `steps`, so check the shape first.
+    // parse. Lists are legal only under list-taking keys, so check the shape first.
     let shape: Value = serde_json::from_slice(input).map_err(|e| with_id(RequestError::invalid(serde_message(&e))))?;
-    if let Some(path) = list_outside_steps(&shape, "request") {
-        return Err(with_id(RequestError::invalid(format!("Expected an object, not a list, at `{path}`. Only `steps` takes a list."))));
+    if let Some(path) = misplaced_list(&shape, "request") {
+        return Err(with_id(RequestError::invalid(format!(
+            "Expected an object, not a list, at `{path}`. Only {} take lists.",
+            LIST_KEYS.iter().map(|k| format!("`{k}`")).collect::<Vec<_>>().join(", ")
+        ))));
     }
     drop(shape);
     let env: WireEnvelope<'_> = serde_json::from_slice(input).map_err(|e| with_id(RequestError::invalid(serde_message(&e))))?;
@@ -564,10 +912,12 @@ pub fn parse_request(input: &[u8]) -> Result<Request, RequestError> {
 fn parse_op(op: &str, args: &RawValue, timeout: Option<Duration>) -> Result<Op, RequestError> {
     Ok(match op {
         "batch" => Op::Batch(parse_batch(parse_args(args)?, timeout.unwrap_or(limits::MAX_JOB_TIMEOUT))?),
-        "navigate" => Op::Page(StepKind::Navigate(parse_navigate(parse_args(args)?)?)),
-        "observe" => Op::Page(StepKind::Observe(parse_observe(parse_args(args)?)?)),
-        "act" => Op::Page(StepKind::Act(parse_act(parse_args(args)?)?)),
-        "wait" => Op::Page(StepKind::Wait(parse_wait(parse_args(args)?)?)),
+        "navigate" => Op::Page(Box::new(StepKind::Navigate(parse_navigate(parse_args(args)?)?))),
+        "observe" => Op::Page(Box::new(StepKind::Observe(parse_observe(parse_args(args)?)?))),
+        "act" => Op::Page(Box::new(StepKind::Act(parse_act(parse_args(args)?)?))),
+        "wait" => Op::Page(Box::new(StepKind::Wait(parse_wait(parse_args(args)?)?))),
+        "extract" => Op::Page(Box::new(StepKind::Extract(parse_extract(parse_args(args)?)?))),
+        "events" => Op::Page(Box::new(StepKind::Events(parse_events(parse_args(args)?)?))),
         "describe" => {
             let w: WireDescribe = parse_args(args)?;
             if w.group.is_some() {
@@ -628,15 +978,16 @@ fn parse_batch(batch: WireBatch<'_>, budget: Duration) -> Result<BatchArgs, Requ
     let return_mode = match batch.return_mode.as_deref() {
         None | Some("last") => ReturnMode::Last,
         Some("summary") => ReturnMode::Summary,
+        Some("all") => ReturnMode::All,
         Some(other) => {
-            return Err(RequestError::invalid(format!("`return` must be \"last\" or \"summary\", not {other:?}.")));
+            return Err(RequestError::invalid(format!("`return` must be \"last\", \"summary\" or \"all\", not {other:?}.")));
         }
     };
     if batch.steps.is_empty() || batch.steps.len() > limits::MAX_BATCH_STEPS {
         return Err(RequestError::invalid(format!("A batch needs between 1 and {} steps.", limits::MAX_BATCH_STEPS)));
     }
     let mut steps = Vec::with_capacity(batch.steps.len());
-    for (i, ws) in batch.steps.iter().enumerate() {
+    for (i, ws) in batch.steps.into_iter().enumerate() {
         steps.push(parse_step(ws, budget).map_err(|e| e.at_step(i))?);
     }
     Ok(BatchArgs { return_mode, steps })
@@ -646,10 +997,7 @@ fn parse_args<'a, T: Deserialize<'a>>(raw: &'a RawValue) -> Result<T, RequestErr
     serde_json::from_str(raw.get()).map_err(|e| RequestError::invalid(serde_message(&e)))
 }
 
-fn parse_step(ws: &WireStep<'_>, job_timeout: Duration) -> Result<Step, RequestError> {
-    if ws.when.is_some() {
-        return Err(RequestError::unsupported("Conditional steps (`when`) are not available yet."));
-    }
+fn parse_step(ws: WireStep<'_>, job_timeout: Duration) -> Result<Step, RequestError> {
     let timeout = match ws.timeout_ms {
         None => None,
         Some(ms) if ms >= 1 && u128::from(ms) <= job_timeout.as_millis() => Some(Duration::from_millis(ms)),
@@ -662,56 +1010,115 @@ fn parse_step(ws: &WireStep<'_>, job_timeout: Duration) -> Result<Step, RequestE
         "observe" => StepKind::Observe(parse_observe(parse_args(ws.args)?)?),
         "act" => StepKind::Act(parse_act(parse_args(ws.args)?)?),
         "wait" => StepKind::Wait(parse_wait(parse_args(ws.args)?)?),
-        other if PLANNED_STEP_OPS.contains(&other) => {
-            return Err(RequestError::unsupported(format!("`{other}` steps are not available yet.")));
-        }
+        "extract" => StepKind::Extract(parse_extract(parse_args(ws.args)?)?),
         other => {
-            return Err(RequestError::invalid(format!("Steps may use navigate, observe, act or wait, not `{other}`.")));
+            return Err(RequestError::invalid(format!("Steps may use navigate, observe, act, wait or extract, not `{other}`.")));
         }
     };
-    Ok(Step { kind, timeout })
+    let when = ws.when.map(parse_predicate).transpose()?;
+    Ok(Step { kind, timeout, when })
 }
 
 fn parse_navigate(w: WireNavigate) -> Result<NavigateArgs, RequestError> {
-    match w.kind.as_str() {
-        "go" => {}
+    let kind = match w.kind.as_str() {
+        "go" => {
+            let url = w.url.ok_or_else(|| RequestError::invalid("Navigation `go` needs a `url`."))?;
+            if url.len() > limits::MAX_URL_BYTES {
+                return Err(RequestError::invalid("The URL is too long."));
+            }
+            NavKind::Go(url)
+        }
+        k @ ("back" | "forward" | "reload") => {
+            if w.url.is_some() {
+                return Err(RequestError::invalid(format!("Navigation `{k}` does not take a `url`.")));
+            }
+            match k {
+                "back" => NavKind::Back,
+                "forward" => NavKind::Forward,
+                _ => NavKind::Reload,
+            }
+        }
         k if PLANNED_NAV_KINDS.contains(&k) => {
             return Err(RequestError::unsupported(format!("Navigation `{k}` is not available yet.")));
         }
         k => return Err(RequestError::invalid(format!("Unknown navigation kind `{k}`."))),
-    }
-    let url = w.url.ok_or_else(|| RequestError::invalid("Navigation `go` needs a `url`."))?;
-    if url.len() > limits::MAX_URL_BYTES {
-        return Err(RequestError::invalid("The URL is too long."));
-    }
-    let until = match w.until.as_deref() {
-        None | Some("domContentLoaded") => Readiness::DomContentLoaded,
-        Some("load") => Readiness::Load,
-        Some(other) => {
-            return Err(RequestError::invalid(format!("`until` must be \"domContentLoaded\" or \"load\", not {other:?}.")));
-        }
     };
-    Ok(NavigateArgs { url, until })
+    let until = parse_readiness(w.until.as_deref(), "until")?;
+    Ok(NavigateArgs { kind, until })
+}
+
+fn parse_readiness(v: Option<&str>, field: &str) -> Result<Readiness, RequestError> {
+    match v {
+        None | Some("domContentLoaded") => Ok(Readiness::DomContentLoaded),
+        Some("load") => Ok(Readiness::Load),
+        Some(other) => Err(RequestError::invalid(format!("`{field}` must be \"domContentLoaded\" or \"load\", not {other:?}."))),
+    }
+}
+
+/// `r<digits>`.
+fn parse_revision(s: &str, field: &str) -> Result<u64, RequestError> {
+    s.strip_prefix('r')
+        .filter(|d| (1..=20).contains(&d.len()) && d.bytes().all(|b| b.is_ascii_digit()))
+        .and_then(|d| d.parse().ok())
+        .ok_or_else(|| RequestError::invalid(format!("`{field}` must be a revision such as \"r12\".")))
+}
+
+/// `<letter><digits>+<digits>`, e.g. `r12+100` (views) or `x3+50` (extractions).
+fn parse_cursor(s: &str, prefix: char) -> Result<(u64, usize), RequestError> {
+    let bad = || RequestError::invalid("`cursor` must be the cursor returned by an earlier page.");
+    let (head, off) = s.split_once('+').ok_or_else(bad)?;
+    let n = head.strip_prefix(prefix).filter(|d| (1..=20).contains(&d.len())).and_then(|d| d.parse().ok()).ok_or_else(bad)?;
+    let off = (1..=9).contains(&off.len()).then(|| off.parse().ok()).flatten().ok_or_else(bad)?;
+    Ok((n, off))
 }
 
 fn parse_observe(w: WireObserve) -> Result<ObserveArgs, RequestError> {
-    if w.scope.is_some() || w.depth.is_some() || w.since.is_some() || w.cursor.is_some() {
-        return Err(RequestError::unsupported("Scoped, incremental and paged observations are not available yet."));
-    }
-    let view = match w.view.as_str() {
-        "semantic" => View::Semantic,
-        "text" => View::Text,
-        v if PLANNED_VIEWS.contains(&v) => {
-            return Err(RequestError::unsupported(format!("The `{v}` view is not available yet.")));
-        }
-        v => return Err(RequestError::invalid(format!("Unknown view `{v}`."))),
+    let view = match (w.view.as_deref(), &w.cursor) {
+        (Some("semantic"), _) => View::Semantic,
+        (Some("structure"), _) => View::Structure,
+        (Some("text"), _) => View::Text,
+        (Some("delta"), _) => View::Delta,
+        (Some(v), _) => return Err(RequestError::invalid(format!("Unknown view `{v}`."))),
+        // The stored revision decides what kind of records come back.
+        (None, Some(_)) => View::Semantic,
+        (None, None) => return Err(RequestError::invalid("`observe` needs a `view`, or a `cursor` from an earlier observation.")),
     };
     let max_bytes = bounded(w.max_bytes, limits::DEFAULT_OBSERVE_BYTES, limits::MIN_OBSERVE_BYTES, limits::MAX_OBSERVE_BYTES, "maxBytes")?;
     let max_nodes = bounded(w.max_nodes, limits::DEFAULT_OBSERVE_NODES, 1, limits::MAX_OBSERVE_NODES, "maxNodes")?;
-    if view == View::Text && (w.max_nodes.is_some() || w.interactive.is_some()) {
-        return Err(RequestError::invalid("`maxNodes` and `interactive` apply only to the semantic view."));
+    let since = w.since.as_deref().map(|s| parse_revision(s, "since")).transpose()?;
+    let cursor = w.cursor.as_deref().map(|c| parse_cursor(c, 'r')).transpose()?;
+    let depth = match w.depth {
+        None => None,
+        Some(d) if d <= 64 => Some(d as u32),
+        Some(_) => return Err(RequestError::invalid("`depth` must be between 0 and 64.")),
+    };
+    match view {
+        View::Text if w.max_nodes.is_some() || w.interactive.is_some() || w.depth.is_some() => {
+            return Err(RequestError::invalid("`maxNodes`, `interactive` and `depth` apply only to record views."));
+        }
+        View::Text | View::Semantic | View::Structure if since.is_some() => {
+            return Err(RequestError::invalid("`since` applies only to the delta view."));
+        }
+        View::Text if cursor.is_some() => {
+            return Err(RequestError::invalid("`cursor` applies only to record views."));
+        }
+        View::Semantic if w.depth.is_some() => {
+            return Err(RequestError::invalid("`depth` applies only to the structure view."));
+        }
+        View::Delta if since.is_none() => {
+            return Err(RequestError::invalid("The delta view needs `since`: the revision to compare with."));
+        }
+        View::Delta if w.scope.is_some() || w.interactive.is_some() || w.depth.is_some() || cursor.is_some() => {
+            return Err(RequestError::invalid("A delta uses its base revision's scope and filters; give only `since` and budgets."));
+        }
+        _ => {}
     }
-    Ok(ObserveArgs { view, include_text: w.interactive == Some(false), max_bytes, max_nodes })
+    // A cursor continues a stored view; the view's own filters come from it.
+    if cursor.is_some() && (w.scope.is_some() || w.interactive.is_some() || w.depth.is_some()) {
+        return Err(RequestError::invalid("A `cursor` continues its stored view; do not repeat `scope`, `interactive` or `depth`."));
+    }
+    let scope = w.scope.map(|s| parse_selector(s, true)).transpose()?;
+    Ok(ObserveArgs { view, include_text: w.interactive == Some(false), max_bytes, max_nodes, scope, depth, since, cursor })
 }
 
 fn bounded(v: Option<u64>, default: usize, min: usize, max: usize, field: &str) -> Result<usize, RequestError> {
@@ -722,22 +1129,85 @@ fn bounded(v: Option<u64>, default: usize, min: usize, max: usize, field: &str) 
     }
 }
 
-fn parse_act(w: WireAct) -> Result<ActArgs, RequestError> {
-    if w.since.is_some() || w.button.is_some() || w.modifiers.is_some() {
-        return Err(RequestError::unsupported("Pointer options and deltas are not available yet."));
+fn parse_button(b: Option<&str>) -> Result<MouseButton, RequestError> {
+    match b {
+        None | Some("left") => Ok(MouseButton::Left),
+        Some("right") => Ok(MouseButton::Right),
+        Some("middle") => Ok(MouseButton::Middle),
+        Some(o) => Err(RequestError::invalid(format!("`button` must be left, right or middle, not {o:?}."))),
     }
-    match w.return_mode.as_deref() {
-        None | Some("summary") | Some("none") => {}
-        Some("delta") => return Err(RequestError::unsupported("Delta results are not available yet.")),
-        Some(other) => return Err(RequestError::invalid(format!("Unknown `return` mode {other:?}."))),
-    }
-    let action = match w.kind.as_str() {
-        "click" => {
-            if w.text.is_some() {
-                return Err(RequestError::invalid("`text` is only allowed for fill."));
-            }
-            Action::Click
+}
+
+fn parse_modifiers(m: Option<Vec<String>>) -> Result<Modifiers, RequestError> {
+    let mut out = Modifiers::default();
+    for k in m.unwrap_or_default() {
+        let slot = match k.as_str() {
+            "Alt" => &mut out.alt,
+            "Control" => &mut out.control,
+            "Meta" => &mut out.meta,
+            "Shift" => &mut out.shift,
+            o => return Err(RequestError::invalid(format!("Unknown modifier {o:?}; use Alt, Control, Meta or Shift."))),
+        };
+        if *slot {
+            return Err(RequestError::invalid(format!("Modifier {k} is listed twice.")));
         }
+        *slot = true;
+    }
+    Ok(out)
+}
+
+fn parse_act(w: WireAct) -> Result<ActArgs, RequestError> {
+    let return_mode = match w.return_mode.as_deref() {
+        None | Some("summary") => ActReturn::Summary,
+        Some("none") => ActReturn::None,
+        Some("delta") => ActReturn::Delta,
+        Some(other) => return Err(RequestError::invalid(format!("Unknown `return` mode {other:?}."))),
+    };
+    let since = w.since.as_deref().map(|s| parse_revision(s, "since")).transpose()?;
+    if since.is_some() && return_mode != ActReturn::Delta {
+        return Err(RequestError::invalid("`since` applies only with `return: \"delta\"`."));
+    }
+    let kind = w.kind.as_str();
+    // Which optional fields each action accepts. Anything else is an error, so a
+    // misplaced field never silently does nothing.
+    let allowed: &[&str] = match kind {
+        "click" => &["button", "modifiers"],
+        "doubleClick" => &["modifiers"],
+        "fill" | "type" => &["text"],
+        "check" => &["checked"],
+        "select" => &["values"],
+        "key" => &["key"],
+        "pointer" => &["steps"],
+        "scroll" => &["dx", "dy", "to"],
+        "drag" => &["to"],
+        "hover" | "focus" | "tap" | "clear" => &[],
+        k => return Err(RequestError::invalid(format!("Unknown action `{k}`."))),
+    };
+    let given: [(&str, bool); 9] = [
+        ("text", w.text.is_some()),
+        ("button", w.button.is_some()),
+        ("modifiers", w.modifiers.is_some()),
+        ("checked", w.checked.is_some()),
+        ("values", w.values.is_some()),
+        ("key", w.key.is_some()),
+        ("steps", w.steps.is_some()),
+        ("dx", w.dx.is_some() || w.dy.is_some()),
+        ("to", w.to.is_some()),
+    ];
+    for (field, present) in given {
+        let field_ok = allowed.contains(&field) || (field == "dx" && allowed.contains(&"dy"));
+        if present && !field_ok {
+            let shown = if field == "dx" { "dx/dy" } else { field };
+            return Err(RequestError::invalid(format!("`{shown}` is not used by `{kind}`.")));
+        }
+    }
+    let action = match kind {
+        "click" => Action::Click { button: parse_button(w.button.as_deref())?, modifiers: parse_modifiers(w.modifiers)? },
+        "doubleClick" => Action::DoubleClick { modifiers: parse_modifiers(w.modifiers)? },
+        "hover" => Action::Hover,
+        "focus" => Action::Focus,
+        "tap" => Action::Tap,
+        "clear" => Action::Clear,
         "fill" => {
             let text = w.text.ok_or_else(|| RequestError::invalid("`fill` needs `text`."))?;
             if text.len() > limits::MAX_FILL_BYTES {
@@ -745,47 +1215,125 @@ fn parse_act(w: WireAct) -> Result<ActArgs, RequestError> {
             }
             Action::Fill { text }
         }
-        k if PLANNED_ACT_KINDS.contains(&k) => {
-            return Err(RequestError::unsupported(format!("`{k}` is not available yet.")));
+        "type" => {
+            let text = w.text.ok_or_else(|| RequestError::invalid("`type` needs `text`."))?;
+            if text.is_empty() || text.len() > limits::MAX_TYPE_BYTES {
+                return Err(RequestError::invalid(format!("`text` must be 1 to {} bytes.", limits::MAX_TYPE_BYTES)));
+            }
+            Action::Type { text }
         }
-        k => return Err(RequestError::invalid(format!("Unknown action `{k}`."))),
+        "check" => Action::Check { checked: w.checked.unwrap_or(true) },
+        "select" => {
+            let values = w.values.ok_or_else(|| RequestError::invalid("`select` needs `values`: the exact option values or labels."))?;
+            if values.is_empty() || values.len() > limits::MAX_SELECT_VALUES {
+                return Err(RequestError::invalid(format!("`values` needs 1 to {} entries.", limits::MAX_SELECT_VALUES)));
+            }
+            if values.iter().any(|v| v.len() > limits::MAX_NAME_BYTES) {
+                return Err(RequestError::invalid("An option value is too long."));
+            }
+            Action::Select { values }
+        }
+        "key" => {
+            let key = w.key.ok_or_else(|| RequestError::invalid("`key` needs `key`, such as \"Enter\" or \"Control+A\"."))?;
+            crate::browser::keys::parse_chord(&key).map_err(RequestError::invalid)?;
+            Action::Key { chord: key }
+        }
+        "pointer" => {
+            let steps = w.steps.ok_or_else(|| RequestError::invalid("`pointer` needs `steps`."))?;
+            if steps.is_empty() || steps.len() > limits::MAX_POINTER_STEPS {
+                return Err(RequestError::invalid(format!("`steps` needs 1 to {} entries.", limits::MAX_POINTER_STEPS)));
+            }
+            let mut out = Vec::with_capacity(steps.len());
+            for s in steps {
+                let kind = match s.kind.as_str() {
+                    "down" => PointerKind::Down,
+                    "move" => PointerKind::Move,
+                    "up" => PointerKind::Up,
+                    o => return Err(RequestError::invalid(format!("Pointer step kind must be down, move or up, not {o:?}."))),
+                };
+                let frac = |v: Option<f64>, f: &str| -> Result<f64, RequestError> {
+                    match v {
+                        None => Ok(0.5),
+                        Some(x) if x.is_finite() && (0.0..=1.0).contains(&x) => Ok(x),
+                        Some(_) => Err(RequestError::invalid(format!("Pointer `{f}` is a fraction of the target's box, from 0 to 1."))),
+                    }
+                };
+                out.push(PointerStep { kind, x: frac(s.x, "x")?, y: frac(s.y, "y")?, button: parse_button(s.button.as_deref())? });
+            }
+            Action::Pointer { steps: out }
+        }
+        "scroll" => {
+            let (dx, dy) = (w.dx.unwrap_or(0), w.dy.unwrap_or(0));
+            if dx.abs() > limits::MAX_SCROLL_DELTA || dy.abs() > limits::MAX_SCROLL_DELTA {
+                return Err(RequestError::invalid(format!("`dx` and `dy` must be within ±{}.", limits::MAX_SCROLL_DELTA)));
+            }
+            let to = w.to.map(|t| parse_selector(t, true)).transpose()?;
+            if to.is_some() == (dx != 0 || dy != 0) {
+                return Err(RequestError::invalid("`scroll` needs either `to` (scroll until found) or a non-zero `dx`/`dy`, not both."));
+            }
+            Action::Scroll { dx, dy, to }
+        }
+        "drag" => Action::Drag { to: parse_selector(w.to.ok_or_else(|| RequestError::invalid("`drag` needs `to`."))?, true)? },
+        _ => unreachable!("kind checked above"),
     };
-    let target = parse_selector(w.target.ok_or_else(|| RequestError::invalid("An action needs a `target`."))?)?;
+    let target = w.target.map(|t| parse_selector(t, true)).transpose()?;
+    if target.is_none() && !matches!(action, Action::Key { .. } | Action::Scroll { .. }) {
+        return Err(RequestError::invalid("An action needs a `target`."));
+    }
     let expect = w.expect.map(parse_predicate).transpose()?;
-    Ok(ActArgs { action, target, expect })
+    Ok(ActArgs { action, target, expect, return_mode, since })
 }
 
-fn parse_selector(w: WireSelector) -> Result<Selector, RequestError> {
+/// Parse a selector. `allow_within` is false for the inside of a `within`.
+fn parse_selector(w: WireSelector, allow_within: bool) -> Result<Selector, RequestError> {
     if w.frame.is_some() {
         return Err(RequestError::unsupported("Frame-scoped targets are not available yet; targets resolve in the top frame."));
     }
-    if w.text.is_some() || w.css.is_some() {
-        return Err(RequestError::unsupported("Text and CSS targets are not available yet."));
-    }
-    let forms = usize::from(w.reference.is_some()) + usize::from(w.role.is_some()) + usize::from(w.label.is_some());
+    let forms = usize::from(w.reference.is_some())
+        + usize::from(w.role.is_some())
+        + usize::from(w.label.is_some())
+        + usize::from(w.text.is_some())
+        + usize::from(w.css.is_some());
     if forms != 1 {
-        return Err(RequestError::invalid("A target needs exactly one of `ref`, `role` or `label`."));
+        return Err(RequestError::invalid("A target needs exactly one of `ref`, `role`, `label`, `text` or `css`."));
     }
-    if w.name.is_some() && w.role.is_none() {
-        return Err(RequestError::invalid("`name` is only allowed together with `role`."));
+    if (w.name.is_some() || w.has_text.is_some()) && w.role.is_none() {
+        return Err(RequestError::invalid("`name` and `hasText` are only allowed together with `role`."));
     }
-    if let Some(r) = w.reference {
+    let within = match w.within {
+        None => None,
+        Some(_) if !allow_within => return Err(RequestError::invalid("`within` cannot be nested.")),
+        Some(inner) => Some(Box::new(parse_selector(*inner, false)?)),
+    };
+    let kind = if let Some(r) = w.reference {
         let ok = r.len() >= 2 && r.len() <= 21 && r.starts_with('e') && r[1..].bytes().all(|b| b.is_ascii_digit());
         if !ok {
             return Err(RequestError::invalid("A `ref` looks like \"e12\"."));
         }
-        return Ok(Selector::Ref(r));
-    }
-    if let Some(role) = w.role {
+        if within.is_some() {
+            return Err(RequestError::invalid("A `ref` already names one element; `within` does not apply."));
+        }
+        SelectorKind::Ref(r)
+    } else if let Some(role) = w.role {
         let ok = (1..=40).contains(&role.len()) && role.bytes().all(|b| b.is_ascii_alphabetic());
         if !ok {
             return Err(RequestError::invalid("`role` must be an accessibility role name such as \"button\"."));
         }
         let name = w.name.map(|n| checked_text(&n, "name")).transpose()?;
-        return Ok(Selector::Role { role, name });
-    }
-    let label = checked_text(&w.label.unwrap_or_default(), "label")?;
-    Ok(Selector::Label(label))
+        let has_text = w.has_text.map(|n| checked_text(&n, "hasText")).transpose()?;
+        SelectorKind::Role { role, name, has_text }
+    } else if let Some(l) = w.label {
+        SelectorKind::Label(checked_text(&l, "label")?)
+    } else if let Some(t) = w.text {
+        SelectorKind::Text(checked_text(&t, "text")?)
+    } else {
+        let css = w.css.unwrap_or_default();
+        if css.trim().is_empty() || css.len() > limits::MAX_CSS_BYTES {
+            return Err(RequestError::invalid(format!("`css` must be non-empty and at most {} bytes.", limits::MAX_CSS_BYTES)));
+        }
+        SelectorKind::Css(css)
+    };
+    Ok(Selector { kind, within })
 }
 
 fn checked_text(s: &str, field: &str) -> Result<String, RequestError> {
@@ -797,23 +1345,239 @@ fn checked_text(s: &str, field: &str) -> Result<String, RequestError> {
 }
 
 fn parse_predicate(w: WirePredicate) -> Result<Predicate, RequestError> {
-    let kind = match w.kind.as_str() {
-        "visible" => PredicateKind::Visible,
-        "hidden" => PredicateKind::Hidden,
+    let p = parse_predicate_at(w, 0)?;
+    let leaves = count_leaves(&p);
+    if leaves > limits::MAX_PREDICATE_LEAVES {
+        return Err(RequestError::invalid(format!("A condition may have at most {} leaves.", limits::MAX_PREDICATE_LEAVES)));
+    }
+    Ok(p)
+}
+
+fn count_leaves(p: &Predicate) -> usize {
+    match p {
+        Predicate::All(v) | Predicate::Any(v) => v.iter().map(count_leaves).sum(),
+        _ => 1,
+    }
+}
+
+fn parse_predicate_at(w: WirePredicate, depth: usize) -> Result<Predicate, RequestError> {
+    let kind = w.kind.clone();
+    // Fields each kind may use; others are errors.
+    let allowed: &[&str] = match kind.as_str() {
+        "visible" | "hidden" => &["target"],
+        "enabled" | "checked" => &["target", "value"],
+        "textEquals" => &["target", "text"],
+        "count" => &["target", "equals", "min", "max"],
+        "urlMatches" => &["origin", "pathPrefix"],
+        "documentReady" => &["state"],
+        "dialog" => &[],
+        "changedSince" => &["revision"],
+        "all" | "any" => &["of"],
         k if PLANNED_PREDICATES.contains(&k) => {
             return Err(RequestError::unsupported(format!("The `{k}` condition is not available yet.")));
         }
         k => return Err(RequestError::invalid(format!("Unknown condition `{k}`."))),
     };
-    let target = parse_selector(w.target.ok_or_else(|| RequestError::invalid("This condition needs a `target`."))?)?;
-    Ok(Predicate { kind, target })
+    let given = [
+        ("target", w.target.is_some()),
+        ("value", w.value.is_some()),
+        ("text", w.text.is_some()),
+        ("equals", w.equals.is_some()),
+        ("min", w.min.is_some()),
+        ("max", w.max.is_some()),
+        ("origin", w.origin.is_some()),
+        ("pathPrefix", w.path_prefix.is_some()),
+        ("state", w.state.is_some()),
+        ("revision", w.revision.is_some()),
+        ("of", w.of.is_some()),
+    ];
+    for (field, present) in given {
+        if present && !allowed.contains(&field) {
+            return Err(RequestError::invalid(format!("`{field}` is not used by the `{kind}` condition.")));
+        }
+    }
+    let target = |t: Option<WireSelector>| -> Result<Selector, RequestError> {
+        parse_selector(t.ok_or_else(|| RequestError::invalid(format!("The `{kind}` condition needs a `target`.")))?, true)
+    };
+    Ok(match kind.as_str() {
+        "visible" => Predicate::Visible(target(w.target)?),
+        "hidden" => Predicate::Hidden(target(w.target)?),
+        "enabled" => Predicate::Enabled(target(w.target)?, w.value.unwrap_or(true)),
+        "checked" => Predicate::Checked(target(w.target)?, w.value.unwrap_or(true)),
+        "textEquals" => {
+            let text = w.text.ok_or_else(|| RequestError::invalid("`textEquals` needs `text`."))?;
+            if text.len() > limits::MAX_NAME_BYTES {
+                return Err(RequestError::invalid("`text` is too long."));
+            }
+            Predicate::TextEquals(target(w.target)?, normalize_ws(&text))
+        }
+        "count" => {
+            let (min, max) = match (w.equals, w.min, w.max) {
+                (Some(e), None, None) => (Some(e), Some(e)),
+                (None, None, None) => return Err(RequestError::invalid("`count` needs `equals`, `min` or `max`.")),
+                (None, min, max) => (min, max),
+                _ => return Err(RequestError::invalid("`count` takes `equals`, or `min` and/or `max`, not both.")),
+            };
+            if let (Some(a), Some(b)) = (min, max)
+                && a > b
+            {
+                return Err(RequestError::invalid("`min` is larger than `max`."));
+            }
+            Predicate::Count { target: target(w.target)?, min, max }
+        }
+        "urlMatches" => {
+            if w.origin.is_none() && w.path_prefix.is_none() {
+                return Err(RequestError::invalid("`urlMatches` needs `origin` and/or `pathPrefix`."));
+            }
+            let origin = match w.origin {
+                None => None,
+                Some(o) => Some(
+                    crate::policy::exact_origin(&o)
+                        .ok_or_else(|| RequestError::invalid("`origin` must be an exact origin such as \"https://example.test\"."))?,
+                ),
+            };
+            let path_prefix = match w.path_prefix {
+                None => None,
+                Some(p) if p.starts_with('/') && p.len() <= limits::MAX_URL_BYTES => Some(p),
+                Some(_) => return Err(RequestError::invalid("`pathPrefix` must start with \"/\".")),
+            };
+            Predicate::UrlMatches { origin, path_prefix }
+        }
+        "documentReady" => Predicate::DocumentReady(parse_readiness(w.state.as_deref(), "state")?),
+        "dialog" => Predicate::Dialog,
+        "changedSince" => Predicate::ChangedSince(parse_revision(
+            &w.revision.ok_or_else(|| RequestError::invalid("`changedSince` needs `revision`."))?,
+            "revision",
+        )?),
+        _ => {
+            // all / any
+            if depth + 1 > limits::MAX_PREDICATE_DEPTH {
+                return Err(RequestError::invalid(format!("`all` and `any` may nest at most {} levels.", limits::MAX_PREDICATE_DEPTH)));
+            }
+            let of = w.of.ok_or_else(|| RequestError::invalid(format!("`{kind}` needs `of`: a list of conditions.")))?;
+            if of.is_empty() {
+                return Err(RequestError::invalid(format!("`{kind}` needs at least one condition.")));
+            }
+            let parts = of.into_iter().map(|c| parse_predicate_at(c, depth + 1)).collect::<Result<Vec<_>, _>>()?;
+            if kind == "all" { Predicate::All(parts) } else { Predicate::Any(parts) }
+        }
+    })
 }
 
 fn parse_wait(w: WireWait) -> Result<WaitArgs, RequestError> {
-    if w.stable_ms.is_some() {
-        return Err(RequestError::unsupported("`stableMs` is not available yet."));
+    let stable = match w.stable_ms {
+        None => None,
+        Some(ms) if ms >= 1 && u128::from(ms) <= limits::MAX_STABLE.as_millis() => Some(Duration::from_millis(ms)),
+        Some(_) => return Err(RequestError::invalid(format!("`stableMs` must be between 1 and {}.", limits::MAX_STABLE.as_millis()))),
+    };
+    Ok(WaitArgs { until: parse_predicate(w.until)?, stable })
+}
+
+fn parse_extract(w: WireExtract) -> Result<ExtractArgs, RequestError> {
+    let cursor = w.cursor.as_deref().map(|c| parse_cursor(c, 'x')).transpose()?;
+    let limit = bounded(w.limit, limits::DEFAULT_EXTRACT_ROWS, 1, limits::MAX_EXTRACT_ROWS, "limit")?;
+    // A cursor continues a frozen extraction: its rows and fields come from it.
+    let (rows, wire_fields) = match (cursor, w.rows, w.fields) {
+        (Some(c), None, None) => return Ok(ExtractArgs { rows: None, fields: Vec::new(), limit, cursor: Some(c) }),
+        (Some(_), _, _) => {
+            return Err(RequestError::invalid("A `cursor` continues its stored extraction; do not repeat `rows` or `fields`."));
+        }
+        (None, Some(r), Some(f)) => (r, f),
+        (None, _, _) => {
+            return Err(RequestError::invalid("`extract` needs `rows` and `fields`, or a `cursor` from an earlier extraction."));
+        }
+    };
+    if wire_fields.is_empty() || wire_fields.len() > limits::MAX_EXTRACT_FIELDS {
+        return Err(RequestError::invalid(format!("`fields` needs 1 to {} entries.", limits::MAX_EXTRACT_FIELDS)));
     }
-    Ok(WaitArgs { until: parse_predicate(w.until)? })
+    let rows = parse_selector(rows, true)?;
+    if rows.is_ref() {
+        return Err(RequestError::invalid("`rows` must match a set of elements (role, text or css), not one ref."));
+    }
+    let mut fields = Vec::with_capacity(wire_fields.len());
+    let mut keys = std::collections::HashSet::new();
+    for f in wire_fields {
+        let key_ok = (1..=64).contains(&f.key.len()) && f.key.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
+        if !key_ok {
+            return Err(RequestError::invalid("A field `key` must be 1-64 letters, digits or underscores."));
+        }
+        if !keys.insert(f.key.clone()) {
+            return Err(RequestError::invalid(format!("Field key `{}` is used twice.", f.key)));
+        }
+        let read = match f.read.as_deref().unwrap_or("text") {
+            "text" => FieldRead::Text,
+            "href" => FieldRead::Href,
+            "checked" => FieldRead::Checked,
+            "selected" => FieldRead::Selected,
+            "accessibleName" => FieldRead::AccessibleName,
+            o => return Err(RequestError::invalid(format!("`read` must be text, href, checked, selected or accessibleName, not {o:?}."))),
+        };
+        let ty = match f.ty.as_deref() {
+            None => match read {
+                FieldRead::Href => FieldType::Url,
+                FieldRead::Checked | FieldRead::Selected => FieldType::Boolean,
+                _ => FieldType::String,
+            },
+            Some("string") => FieldType::String,
+            Some("url") => FieldType::Url,
+            Some("integer") => FieldType::Integer,
+            Some("boolean") => FieldType::Boolean,
+            Some(o) => return Err(RequestError::invalid(format!("`type` must be string, url, integer or boolean, not {o:?}."))),
+        };
+        let compatible = match read {
+            FieldRead::Checked | FieldRead::Selected => ty == FieldType::Boolean,
+            FieldRead::Href => matches!(ty, FieldType::Url | FieldType::String),
+            FieldRead::Text | FieldRead::AccessibleName => ty != FieldType::Url || read == FieldRead::Text,
+        };
+        if !compatible {
+            return Err(RequestError::invalid(format!("Field `{}`: this `read` cannot produce that `type`.", f.key)));
+        }
+        let selector = f.selector.map(|s| parse_selector(s, false)).transpose()?;
+        if selector.as_ref().is_some_and(Selector::is_ref) {
+            return Err(RequestError::invalid("A field selector is relative to its row; a `ref` cannot be."));
+        }
+        if let Some(c) = &f.column
+            && (c.trim().is_empty() || c.len() > limits::MAX_NAME_BYTES)
+        {
+            return Err(RequestError::invalid(format!(
+                "Field `{}`: `column` must be a header name of 1 to {} bytes.",
+                f.key,
+                limits::MAX_NAME_BYTES
+            )));
+        }
+        let nth = match f.nth {
+            None => None,
+            Some(_) if selector.is_none() => {
+                return Err(RequestError::invalid(format!(
+                    "Field `{}`: `nth` picks among `selector` matches, so it needs a `selector`.",
+                    f.key
+                )));
+            }
+            Some(n) if n > limits::MAX_FIELD_NTH as u64 => {
+                return Err(RequestError::invalid(format!("Field `{}`: `nth` must be at most {}.", f.key, limits::MAX_FIELD_NTH)));
+            }
+            Some(n) => Some(n as usize),
+        };
+        let column = f.column.map(|c| normalize_ws(&c));
+        fields.push(Field { key: f.key, column, selector, nth, read, ty, required: f.required.unwrap_or(false) });
+    }
+    Ok(ExtractArgs { rows: Some(rows), fields, limit, cursor })
+}
+
+fn parse_events(w: WireEvents) -> Result<EventsArgs, RequestError> {
+    let types = w.types.unwrap_or_default();
+    for t in &types {
+        if !EVENT_TYPES.contains(&t.as_str()) {
+            return Err(RequestError::invalid(format!("Unknown event type {t:?}. Types: {}.", EVENT_TYPES.join(", "))));
+        }
+    }
+    let limit = bounded(w.limit, limits::DEFAULT_EVENTS_LIMIT, 1, limits::MAX_EVENTS_LIMIT, "limit")?;
+    let wait = match w.wait_ms {
+        None => Duration::ZERO,
+        Some(ms) if u128::from(ms) <= limits::MAX_EVENTS_WAIT.as_millis() => Duration::from_millis(ms),
+        Some(_) => return Err(RequestError::invalid(format!("`waitMs` must be at most {}.", limits::MAX_EVENTS_WAIT.as_millis()))),
+    };
+    Ok(EventsArgs { after: w.after, types, limit, wait })
 }
 
 #[cfg(test)]
@@ -851,7 +1615,7 @@ mod tests {
         assert_eq!(j.steps.len(), 4);
         assert_eq!(j.return_mode, ReturnMode::Last);
         let StepKind::Act(a) = &j.steps[2].kind else { panic!() };
-        assert_eq!(a.target, Selector::Role { role: "button".into(), name: Some("Save".into()) });
+        assert_eq!(a.target, Some(Selector::new(SelectorKind::Role { role: "button".into(), name: Some("Save".into()), has_text: None })));
     }
 
     #[test]
@@ -879,12 +1643,23 @@ mod tests {
         assert_eq!(err(r#"{"v":1,"id":"a","op":"describe","args":{"group":"files"}}"#).code, ErrorCode::Unsupported);
         assert_eq!(err(r#"{"v":1,"id":"a","op":"batch","ifRevision":"r1","args":{"steps":[]}}"#).code, ErrorCode::Unsupported);
         assert_eq!(err(r#"{"v":1,"id":"a","op":"explode","args":{}}"#).code, ErrorCode::InvalidRequest);
-        assert_eq!(err(&job(r#"{"op":"observe","args":{"view":"delta"}}"#)).code, ErrorCode::Unsupported);
-        assert_eq!(err(&job(r#"{"op":"act","args":{"kind":"drag","target":{"ref":"e1"}}}"#)).code, ErrorCode::Unsupported);
-        assert_eq!(err(&job(r##"{"op":"act","args":{"kind":"click","target":{"css":"#a"}}}"##)).code, ErrorCode::Unsupported);
-        assert_eq!(err(&job(&format!(r#"{NAV},{{"op":"extract","args":{{}}}}"#))).code, ErrorCode::Unsupported);
-        let e = err(&job(r#"{"op":"navigate","args":{"kind":"go","url":"http://a/"},"when":{"kind":"visible"}}"#));
-        assert_eq!(e.code, ErrorCode::Unsupported);
+        // Planned forms are unsupported (not invalid), so callers can tell
+        // "not yet" from "wrong".
+        assert_eq!(err(&job(r#"{"op":"navigate","args":{"kind":"stop"}}"#)).code, ErrorCode::Unsupported);
+        assert_eq!(err(&job(r#"{"op":"wait","args":{"until":{"kind":"newTab"}}}"#)).code, ErrorCode::Unsupported);
+        assert_eq!(
+            err(&job(r#"{"op":"act","args":{"kind":"click","target":{"role":"button","frame":"f1"}}}"#)).code,
+            ErrorCode::Unsupported
+        );
+        assert_eq!(err(r#"{"v":1,"id":"a","op":"dialog","args":{}}"#).code, ErrorCode::Unsupported);
+        // S3 forms that used to be planned are now accepted.
+        assert!(parse_request(job(r#"{"op":"observe","args":{"view":"delta","since":"r1"}}"#).as_bytes()).is_ok());
+        assert!(parse_request(job(r#"{"op":"act","args":{"kind":"drag","target":{"ref":"e1"},"to":{"ref":"e2"}}}"#).as_bytes()).is_ok());
+        assert!(parse_request(job(r##"{"op":"act","args":{"kind":"click","target":{"css":"#a"}}}"##).as_bytes()).is_ok());
+        let nav_when = r#"{"op":"navigate","args":{"kind":"go","url":"http://a/"},"when":{"kind":"visible","target":{"text":"Go"}}}"#;
+        assert!(parse_request(job(nav_when).as_bytes()).is_ok());
+        // Events are a single operation, never a batch step.
+        assert_eq!(err(&job(r#"{"op":"events","args":{"after":0}}"#)).code, ErrorCode::InvalidRequest);
     }
 
     #[test]
@@ -932,7 +1707,7 @@ mod tests {
         let r = parse_request(job(r#"{"op":"act","args":{"kind":"fill","target":{"label":"  City "},"text":"x"}}"#).as_bytes()).unwrap();
         let Op::Batch(j) = &r.op else { panic!() };
         let StepKind::Act(a) = &j.steps[0].kind else { panic!() };
-        assert_eq!(a.target, Selector::Label("City".into()));
+        assert_eq!(a.target, Some(Selector::new(SelectorKind::Label("City".into()))));
     }
 
     #[test]
@@ -946,7 +1721,7 @@ mod tests {
     fn parses_single_operations_and_controls() {
         let r = parse_request(br#"{"v":1,"id":"n1","op":"navigate","session":"s1","tab":"t1","args":{"kind":"go","url":"http://a/"}}"#)
             .unwrap();
-        assert!(matches!(r.op, Op::Page(StepKind::Navigate(_))));
+        assert!(matches!(&r.op, Op::Page(k) if matches!(**k, StepKind::Navigate(_))));
         assert_eq!(r.budget(), limits::DEFAULT_NAVIGATE_TIMEOUT);
         assert!(r.needs_session());
         let r = parse_request(br#"{"v":1,"id":"o1","op":"observe","timeoutMs":500,"args":{"view":"semantic"}}"#).unwrap();

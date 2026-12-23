@@ -81,6 +81,8 @@ Resolve refs within their original frame. Confirm attachment, semantics, origin,
 5. Observe expected evidence using event wakeups and bounded predicate sampling. Verify input value or selected state where safe. For clicks report dispatch separately from observed navigation, requested condition or application outcome. Network quiet is optional evidence. Long polling or animations cannot hold a wait open indefinitely.
 6. Return bounded evidence and a continuation or a typed failure. Re-resolve safe preconditions at most twice within budget. Never automatically repeat a dispatched mutation. A stale result, missed deadline or disconnect after dispatch can mean an unknown outcome.
 
+As built in S3 ([actionability](actionability.md), [D11](decisions/D11-observation-loop.md)): step 3 runs as a bounded loop that re-resolves and resamples until the deadline. Step 4 is enforced in the page by a dispatch guard. Its capture listeners are installed in Schlub's isolated world when each document is created, before page scripts. Armed just before input, the guard stops any trusted input that would land on a different node, or on the same node in a different context. A block that provably reached no page code is retried within the deadline. Any other block is reported as an unknown effect and never repeated.
+
 Use the same state machine for batches. Reserve a lane for cancellation, broker fencing, dialog resolution and shutdown so blocked work cannot deadlock its own remedy. Pause or terminate the original request at a dialog and return its handle. Never allow an unrelated write to race the blocked step.
 
 ## Persistence, events and limits

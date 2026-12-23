@@ -1,0 +1,11 @@
+{
+  "name": "schlub-bench",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Test-only benchmark harness for Schlub. Not shipped. No dependencies: all tools are provided locally.",
+  "type": "module",
+  "scripts": {
+    "selfcheck": "node lib/selfcheck.mjs",
+    "controller": "node controller/run.mjs"
+  }
+}

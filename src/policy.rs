@@ -97,16 +97,43 @@ impl OriginPolicy {
     }
 }
 
-/// A URL reduced to what an agent needs: origin and path, without query or fragment
-/// (which may carry tokens or personal data).
+/// A URL reduced to what an agent needs: origin and path. A query or fragment
+/// (which may carry tokens or personal data) is replaced by `?…` or `#…`, so the
+/// reader can tell it was withheld and not mistake the address for a redirect.
 pub fn redact_url(url: &str) -> String {
     match Url::parse(url) {
         Ok(u) if matches!(u.scheme(), "http" | "https") => {
-            format!("{}{}", u.origin().ascii_serialization(), u.path())
+            let q = if u.query().is_some() { "?…" } else { "" };
+            let f = if u.fragment().is_some() { "#…" } else { "" };
+            format!("{}{}{q}{f}", u.origin().ascii_serialization(), u.path())
         }
         Ok(u) => format!("{}:", u.scheme()),
         Err(_) => "(unparseable)".to_string(),
     }
+}
+
+/// Normalize an exact origin written by a caller (for `urlMatches`): the same rules
+/// as an operator grant. Returns its ASCII serialization.
+pub fn exact_origin(s: &str) -> Option<String> {
+    OriginPolicy::parse_grant(s).ok().map(|o| o.ascii_serialization())
+}
+
+/// Does `url` have this exact origin and/or a path starting with `path_prefix`?
+/// Parsed comparison: origins by scheme, host and effective port; paths as the
+/// browser normalized them. No regular expressions, no substring tricks.
+pub fn url_matches(url: &str, origin: Option<&str>, path_prefix: Option<&str>) -> bool {
+    let Ok(u) = Url::parse(url) else { return false };
+    if let Some(o) = origin
+        && u.origin().ascii_serialization() != o
+    {
+        return false;
+    }
+    if let Some(p) = path_prefix
+        && !u.path().starts_with(p)
+    {
+        return false;
+    }
+    true
 }
 
 /// Just the origin of a URL, for denial summaries.
@@ -175,7 +202,9 @@ mod tests {
 
     #[test]
     fn redaction_drops_query_and_fragment() {
-        assert_eq!(redact_url("http://127.0.0.1:8400/form?token=abc#f"), "http://127.0.0.1:8400/form");
+        assert_eq!(redact_url("http://127.0.0.1:8400/form?token=abc#f"), "http://127.0.0.1:8400/form?…#…");
+        assert_eq!(redact_url("http://127.0.0.1:8400/form#f"), "http://127.0.0.1:8400/form#…");
+        assert_eq!(redact_url("http://127.0.0.1:8400/form"), "http://127.0.0.1:8400/form");
         assert_eq!(redact_url("data:text/html,secret"), "data:");
     }
 

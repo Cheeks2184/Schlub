@@ -1,10 +1,11 @@
 {
   "data": {
     "last": {
+      "document": "d1",
       "source": "untrusted_page",
       "text": "Delivery details\nCity  Save\nSaved\n\nCity saved: Lisbon",
       "truncated": false,
-      "url": "http://allowed.test/form",
+      "url": "http://allowed.test/form?…",
       "view": "text"
     },
     "steps": [

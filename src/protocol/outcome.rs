@@ -93,6 +93,7 @@ error_codes! {
     BudgetExceeded => "budget_exceeded",
     IdConflict => "id_conflict",
     StaleRef => "stale_ref",
+    StaleView => "stale_view",
     Ambiguous => "ambiguous",
     NotFound => "not_found",
     Occluded => "occluded",
@@ -133,7 +134,12 @@ impl ErrorCode {
             ErrorCode::BudgetExceeded => "narrow_request",
             ErrorCode::IdConflict => "inspect_receipt",
             ErrorCode::Busy => "check_state",
-            ErrorCode::StaleRef | ErrorCode::Ambiguous | ErrorCode::NotFound | ErrorCode::Occluded | ErrorCode::NotActionable => "observe",
+            ErrorCode::StaleRef
+            | ErrorCode::StaleView
+            | ErrorCode::Ambiguous
+            | ErrorCode::NotFound
+            | ErrorCode::Occluded
+            | ErrorCode::NotActionable => "observe",
             ErrorCode::Deadline | ErrorCode::Cancelled => "check_state",
             ErrorCode::DialogPending | ErrorCode::HumanRequired | ErrorCode::Denied => "stop",
             ErrorCode::NavigationFailed => "check_site",
@@ -231,6 +237,12 @@ pub struct StepRecord {
     pub evidence: Option<Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<ErrorBody>,
+    /// The step's `when` condition was false, so it did not run.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub skipped: bool,
+    /// The step's data, with `return: "all"`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data: Option<Value>,
 }
 
 /// Phase timings for one disposable job, in milliseconds (monotonic clock).
@@ -332,10 +344,32 @@ impl Outcome {
         if size(&self) <= max {
             return self;
         }
+        // Shed bulk in order of usefulness: per-step data (oldest first), then the
+        // final step's data, then everything. Step records themselves (ok, effect,
+        // error) are kept as long as possible: they are what recovery needs.
+        self.warnings.push(Warning::new("result_truncated", "The result was too large to include in full."));
+        let mut k = 0;
+        loop {
+            let removed = match self.data.as_mut().and_then(|d| d.get_mut("steps")).and_then(Value::as_array_mut) {
+                Some(steps) if k < steps.len() => {
+                    if let Some(r) = steps[k].as_object_mut() {
+                        r.remove("data");
+                    }
+                    true
+                }
+                _ => false,
+            };
+            if !removed {
+                break;
+            }
+            k += 1;
+            if size(&self) <= max {
+                return self;
+            }
+        }
         if let Some(m) = self.data.as_mut().and_then(Value::as_object_mut) {
             m.remove("last");
         }
-        self.warnings.push(Warning::new("result_truncated", "The result was too large to include in full."));
         if size(&self) > max {
             self.data = None;
         }

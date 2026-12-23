@@ -1,64 +1,365 @@
-//! Actions (`click`, `fill`) and conditions (`visible`, `hidden`).
+//! Actions: pointer, touch, keyboard, form and scrolling input with automatic
+//! actionability, a dispatch guard and outcome verification.
 //!
-//! The action algorithm follows docs/architecture.md ("Action algorithm"):
+//! The action algorithm (docs/architecture.md, "Action algorithm"):
 //!
-//! 1. resolve the target strictly;
-//! 2. evaluate the expectation *before* dispatch, so an already-true condition is
-//!    not mistaken for evidence;
-//! 3. wait (within the deadline) until the target is attached, enabled, visible,
-//!    stable across an animation frame and actually receives the pointer at its
-//!    centre (hit test, never forcing through an overlay);
-//! 4. revalidate document, attachment and policy immediately before input, then mark
-//!    the dispatch boundary and send real browser input events;
-//! 5. observe the requested evidence by re-evaluating on page changes and short
-//!    sampling. A dispatched action is never repeated automatically.
+//! 1. evaluate the expectation *before* dispatch, so an already-true condition
+//!    is not mistaken for evidence;
+//! 2. **actionability loop** (until the deadline): read a fresh page index and
+//!    resolve the target strictly (a ref must still match its fingerprint; a
+//!    semantic selector may re-resolve to a re-rendered node, but never to two),
+//!    check the state the action needs (enabled, editable, ...), scroll it into
+//!    view, wait until its box is stable across an animation frame, and hit-test
+//!    the point (never forcing through an overlay; one retry with the target
+//!    centred, for sticky headers). The page's activity counter is read before
+//!    and after these checks: if anything changed meanwhile, the target is
+//!    re-resolved and re-measured before going on;
+//! 3. arm the **dispatch guard**: capture listeners in Schlub's isolated world
+//!    that let the input through only if it reaches the target (or its label).
+//!    If the page changes in the last instant and the input would reach another
+//!    element, the guard stops it before page handlers run and the action fails
+//!    with an uncertain effect, so a late re-render cannot turn into a silent
+//!    wrong-element action;
+//! 4. revalidate document and policy, mark the dispatch boundary, send real
+//!    browser input events;
+//! 5. let the page settle, verify the expectation, and return a summary or a
+//!    delta. A dispatched action is never repeated automatically.
 
 use std::time::Duration;
 
 use serde_json::{Value, json};
 use tokio::time::Instant;
 
-use super::locate::{Target, quad_area};
+use super::index::PageIndex;
+use super::keys::{Chord, KeyDef, char_key, parse_chord};
+use super::locate::{Target, fresh_index, quad_area, truncate};
+use super::predicate::Tri;
 use super::session::Session;
+use super::view::{INTERACTIVE, STRUCTURE};
 use super::{BrowserError, DispatchMark, Res};
+use crate::cdp::CdpError;
+use crate::limits;
+use crate::policy::redact_url;
 use crate::protocol::outcome::{ErrorCode, Warning};
-use crate::protocol::request::{ActArgs, Action, Predicate, PredicateKind, Selector};
+use crate::protocol::request::{ActArgs, ActReturn, Action, Modifiers, MouseButton, PointerKind, PointerStep, Selector};
 
-/// How often conditions and actionability are re-sampled when no page event arrives.
+/// Re-sampling interval while waiting for actionability.
 const SAMPLE: Duration = Duration::from_millis(40);
-/// Times a semantic selector may be re-resolved when its node disappears before
-/// dispatch (e.g. a framework re-render). Refs are never re-resolved.
-const MAX_RERESOLVE: usize = 2;
+/// Boxes closer than this (CSS px) count as unmoved.
+const STILL: f64 = 0.5;
+/// How long a dialog may keep covering a target before the action reports it
+/// (see `ready`).
+const MODAL_PATIENCE: Duration = Duration::from_millis(1000);
+/// How long a drag waits for the page to start an HTML drag-and-drop.
+const DRAG_START_WAIT: Duration = Duration::from_millis(250);
+/// Samples of an in-place actionability check (`ready_in_place`).
+const IN_PLACE_SAMPLES: usize = 5;
 
-const ACTIONABILITY_FN: &str = r#"function() {
-  if (!this.isConnected || this.ownerDocument !== document) return {attached: false};
-  const disabled = (typeof this.matches === 'function' && this.matches(':disabled'))
-    || !!(this.closest && this.closest('[aria-disabled="true"]'));
-  return {attached: true, disabled};
+/// DOM-side identity signature of an element, the counterpart of the page
+/// index's context digest (`PageIndex::context`), following the same rules:
+/// the element's own text, plus either the text of the item it is in (a list
+/// item, table row or option, or any child of a list or table) or the label
+/// of its section (the nearest heading before it, or an `aria-label`/
+/// `aria-labelledby` container around it), up to a page boundary (body, main,
+/// dialog, form, shadow root). Read at the actionability check, compared when
+/// arming the guard and again inside the guard for every input event, so a
+/// node recycled for other data between check and input is refused, while a
+/// ticking clock beside the target is not part of it. It only has to agree
+/// with itself, not with the index. Text is whitespace-normalized and capped
+/// like the index's.
+macro_rules! sig_js {
+    () => {
+        r#"((t) => {
+    const norm = (s) => (s || '').replace(/\s+/g, ' ').trim().slice(0, 512);
+    const role = (n) => (n.getAttribute && n.getAttribute('role')) || '';
+    const COLL = /^(UL|OL|TABLE|TBODY|THEAD|TFOOT|SELECT|DATALIST|MENU)$/;
+    const COLL_ROLE = /^(list|listbox|grid|treegrid|table|rowgroup|tree|menu|menubar|tablist|feed|radiogroup)$/;
+    const ITEM = /^(LI|TR|OPTION)$/;
+    const ITEM_ROLE = /^(listitem|row|treeitem|option)$/;
+    const BOUND = /^(HTML|BODY|MAIN|FORM|DIALOG|NAV|ASIDE)$/;
+    const BOUND_ROLE = /^(dialog|alertdialog|main|form|navigation|region|complementary|banner|contentinfo|application|document)$/;
+    const HEADINGS = 'h1,h2,h3,h4,h5,h6,[role=heading]';
+    const CONTROLS = 'a[href],button,input,select,textarea,[role=button],[role=link],[role=checkbox],[role=radio],'
+      + '[role=tab],[role=menuitem],[role=option],[role=switch],[role=slider],[role=textbox],[role=combobox]';
+    const COLLS = 'ul,ol,table,select,[role=list],[role=listbox],[role=grid],[role=table],[role=tree],[role=menu],[role=feed]';
+    const el = (n) => !!n && n.nodeType === 1;
+    const coll = (n) => el(n) && (COLL.test(n.tagName) || COLL_ROLE.test(role(n)));
+    const item = (n) => el(n) && (ITEM.test(n.tagName) || ITEM_ROLE.test(role(n)) || coll(n.parentNode));
+    const bound = (n) => !el(n) || BOUND.test(n.tagName) || BOUND_ROLE.test(role(n));
+    const up = (n) => n.parentNode || n.host || null;
+    const bulky = (k) => k.matches(COLLS) || k.querySelector(COLLS) !== null
+      || (k.matches(CONTROLS) ? 1 : 0) + k.querySelectorAll(CONTROLS).length > 1;
+    const label = (n) => {
+      if (n.getAttribute('aria-label')) return n.getAttribute('aria-label');
+      const ids = (n.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean);
+      const root = n.getRootNode();
+      return ids.map((id) => { const e = root.getElementById ? root.getElementById(id) : null; return e ? e.textContent : ''; }).join(' ');
+    };
+    const own = norm(t.textContent);
+    for (let a = t; el(a); a = up(a)) {
+      if (item(a)) return own + '\u0000i' + norm(a.textContent);
+      if (bound(up(a))) break;
+    }
+    for (let c = t, p = up(t); p; c = p, p = up(p)) {
+      for (let k = c.previousSibling; k; k = k.previousSibling) {
+        if (!el(k)) continue;
+        if (k.matches(HEADINGS)) return own + '\u0000h' + norm(k.textContent);
+        if (!bulky(k)) { const hs = k.querySelectorAll(HEADINGS); if (hs.length) return own + '\u0000h' + norm(hs[hs.length - 1].textContent); }
+      }
+      if (el(p) && p.parentNode && norm(label(p))) return own + '\u0000l' + norm(label(p));
+      if (bound(p)) break;
+    }
+    return own;
+  })"#
+    };
+}
+
+/// Everything about the target the actionability checks need, read in one call.
+const STATE_FN: &str = concat!(
+    r#"function() {
+  if (!this.isConnected) return {attached: false};
+  const t = this;
+  const disabled = (typeof t.matches === 'function' && t.matches(':disabled'))
+    || !!(t.closest && t.closest('[aria-disabled="true"]'));
+  const inert = !!(t.closest && t.closest('[inert]'));
+  let edit = null, why = null;
+  if (t instanceof HTMLInputElement) {
+    if (t.type === 'password') why = 'password';
+    else if (!['text', 'search', 'email', 'url', 'tel', 'number'].includes(t.type)) why = 'type';
+    else if (t.readOnly) why = 'readonly';
+    else edit = 'value';
+  } else if (t instanceof HTMLTextAreaElement) {
+    if (t.readOnly) why = 'readonly'; else edit = 'value';
+  } else if (t.isContentEditable) edit = 'content';
+  else why = 'not_editable';
+  return {attached: true, disabled, inert, edit, why, tag: (t.tagName || '').toLowerCase(), type: t.type || null, sig: ("#,
+    sig_js!(),
+    r#")(t)};
+}"#
+);
+
+/// Is `hit` the target, inside it (across shadow roots), or a label for it?
+const CONTAINS_FN: &str = r#"function(hit) {
+  for (let n = hit; n; n = n.parentNode || n.host || null) {
+    if (n === this) return true;
+    if (n.tagName === 'LABEL' && n.control === this) return true;
+  }
+  return false;
 }"#;
 
-const EDITABLE_FN: &str = r#"function() {
-  if (!this.isConnected || this.ownerDocument !== document) return {attached: false};
-  const t = this;
-  const blocked = (e) => e.disabled || !!e.closest('[aria-disabled="true"]');
-  if (t instanceof HTMLInputElement) {
-    if (t.type === 'password') return {attached: true, why: 'password'};
-    if (!['text', 'search', 'email', 'url', 'tel', 'number'].includes(t.type)) return {attached: true, why: 'type'};
-    if (blocked(t)) return {attached: true, why: 'disabled'};
-    if (t.readOnly) return {attached: true, why: 'readonly'};
-    return {attached: true, kind: 'value'};
+/// The dispatch guard (step 3 above). Installed on the target just before
+/// input; removed right after. Lives in the isolated world, invisible to page
+/// scripts. Only trusted (real input) events are judged.
+const GUARD_FN: &str = concat!(
+    r#"function(types, expect, pt, ms) {
+  const target = this;
+  const old = globalThis.__schlubGuard;
+  if (old && old.off) old.off();
+  const sig = "#,
+    sig_js!(),
+    r#";
+  // Arm only if the target still reads as it did at the actionability check;
+  // otherwise report the change so the check runs again (nothing was sent).
+  if (expect !== null && sig(target) !== expect) return 'changed';
+  const MOVES = ['pointermove', 'mousemove', 'pointerover', 'mouseover'];
+  // Boundary events go to the elements the pointer leaves and enters (one
+  // enter/leave per ancestor), not to the node under the pointer, so their
+  // own path says nothing about where the input lands.
+  const ENTRY = ['pointerout', 'pointerleave', 'mouseout', 'mouseleave', 'pointerenter', 'mouseenter'];
+  // `first`: the listeners were installed when the document was created
+  // (GUARD_PRE), before any page script, so a blocked event reached no page
+  // listener at all. Otherwise listeners are added now, after the page's own.
+  // `passed`: boundary events let through because the point was on the target.
+  // `late`: events after the guard expired (`ms`, the action's remaining
+  // time), let through unjudged; a guard that could not be read back must not
+  // judge later, unguarded input.
+  const st = {seen: 0, hits: 0, pressHits: 0, blocked: 0, changed: 0, passed: 0, late: 0, first: globalThis.__schlubPre === true};
+  const until = performance.now() + (ms > 0 ? ms : 0);
+  const inside = (n) => {
+    for (; n; n = n.parentNode || n.host || null) {
+      if (n === target) return true;
+      if (n.tagName === 'LABEL' && n.control === target) return true;
+    }
+    return false;
+  };
+  // An event from inside a closed shadow root reaches `window` retargeted to
+  // the host of the outermost closed root around the target: that host is
+  // the only first path entry it can have.
+  let closedHost = null;
+  for (let r = target.getRootNode(); r instanceof ShadowRoot; r = r.host.getRootNode()) {
+    if (r.mode === 'closed') closedHost = r.host;
   }
-  if (t instanceof HTMLTextAreaElement) {
-    if (blocked(t)) return {attached: true, why: 'disabled'};
-    if (t.readOnly) return {attached: true, why: 'readonly'};
-    return {attached: true, kind: 'value'};
+  // Moves are judged only when they are ours: at the point Schlub aims for
+  // (`pt`, viewport CSS pixels) and before the press landed. Chrome also sends
+  // hover-update moves of its own when the layout under a resting pointer
+  // changes (a dialog closing after the click); those are left alone.
+  // The deepest element under the point, through open shadow roots (a closed
+  // root stops at its host, matched against `closedHost` like event paths).
+  const under = (x, y) => {
+    let h = document.elementFromPoint(x, y);
+    while (h && h.shadowRoot) {
+      const d = h.shadowRoot.elementFromPoint(x, y);
+      if (!d || d === h) break;
+      h = d;
+    }
+    return h;
+  };
+  const onTarget = (n) => !!n && (inside(n) || (closedHost !== null && n === closedHost)) && (expect === null || sig(target) === expect);
+  let pressed = false;
+  const judge = (e) => {
+    if (!e.isTrusted || !types.includes(e.type)) return;
+    if (performance.now() > until) { st.late++; return; }
+    if (ENTRY.includes(e.type)) {
+      // Once the press landed, later boundary events are the page's own
+      // hover updates (a menu closing under the resting pointer): left alone.
+      if (!pt || (pressed && st.pressHits > 0)) return;
+      // Judged by what is under Schlub's point: entering or leaving because
+      // the pointer arrives on the target is part of the intended input;
+      // anything else is stopped like a misdirected move, before the page
+      // sees it, so a fully stopped sequence still proves nothing arrived.
+      if (onTarget(under(pt[0], pt[1]))) { st.passed++; return; }
+      st.seen++;
+      st.blocked++;
+      e.stopImmediatePropagation();
+      return;
+    }
+    if (MOVES.includes(e.type)
+      && (pressed || !pt || Math.abs(e.clientX - pt[0]) > 1.5 || Math.abs(e.clientY - pt[1]) > 1.5)) return;
+    if (!MOVES.includes(e.type)) pressed = true;
+    st.seen++;
+    const p = e.composedPath();
+    // Same node *and* same context: a recycled row keeps its button node but
+    // changes the text around it, which must not receive an input meant for
+    // the item that was there before.
+    if (p.length && (inside(p[0]) || (closedHost !== null && p[0] === closedHost))) {
+      if (expect === null || sig(target) === expect) {
+        st.hits++;
+        if (!MOVES.includes(e.type)) st.pressHits++;
+        return;
+      }
+      st.changed++;
+    }
+    st.blocked++;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+  };
+  if (st.first) {
+    st.handle = judge;
+    st.off = () => {};
+  } else {
+    for (const t of types) window.addEventListener(t, judge, {capture: true});
+    st.off = () => { for (const t of types) window.removeEventListener(t, judge, {capture: true}); };
   }
-  if (t.isContentEditable) return {attached: true, kind: 'content'};
-  return {attached: true, why: 'not_editable'};
+  globalThis.__schlubGuard = st;
+  return true;
+}"#
+);
+
+/// Installed in Schlub's isolated world when each document is created, before
+/// any page script runs (`Page.addScriptToEvaluateOnNewDocument`): one capture
+/// listener on `window` per guarded event type, idle until `GUARD_FN` arms a
+/// guard. Listeners on the same target run in registration order, so these run
+/// before every page listener, and an event they stop is seen by no page code.
+/// That is what lets a fully blocked dispatch count as "nothing sent".
+pub const GUARD_PRE: &str = r#"(() => {
+  if (globalThis.__schlubPre) return;
+  const types = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick', 'auxclick', 'contextmenu',
+    'touchstart', 'touchend', 'pointermove', 'mousemove', 'pointerover', 'mouseover', 'keydown', 'keypress', 'beforeinput',
+    'pointerout', 'pointerleave', 'mouseout', 'mouseleave', 'pointerenter', 'mouseenter'];
+  const h = (e) => { const g = globalThis.__schlubGuard; if (g && g.handle) g.handle(e); };
+  for (const t of types) window.addEventListener(t, h, {capture: true});
+  globalThis.__schlubPre = true;
+})()"#;
+
+const GUARD_READ: &str = "(() => { const g = globalThis.__schlubGuard; if (!g) return null; g.off(); globalThis.__schlubGuard = null; return {seen: g.seen, hits: g.hits, pressHits: g.pressHits, blocked: g.blocked, changed: g.changed, passed: g.passed, late: g.late, first: g.first}; })()";
+
+/// Pointer input that should land on the target, including the move that
+/// brings the pointer there and the boundary events it causes (a hover on the
+/// wrong element is stopped too). Every event a click sends is judged, so a
+/// fully stopped click proves nothing reached the page.
+const POINTER_EVENTS: &[&str] = &[
+    "pointerout",
+    "pointerleave",
+    "mouseout",
+    "mouseleave",
+    "pointerenter",
+    "mouseenter",
+    "pointermove",
+    "mousemove",
+    "pointerover",
+    "mouseover",
+    "pointerdown",
+    "mousedown",
+    "pointerup",
+    "mouseup",
+    "click",
+    "dblclick",
+    "auxclick",
+    "contextmenu",
+];
+/// Drag: only the press must land on the source; the moves go elsewhere.
+/// The moves and the release are not judged, so a stopped press is never
+/// proof that nothing reached the page (see `Proof`).
+const PRESS_EVENTS: &[&str] = &["pointerdown", "mousedown"];
+/// A tap: Chromium sends `pointerover`/`pointerenter` at the touch point
+/// before the press, and the trailing `pointerout`/`pointerleave` after it;
+/// compatibility mouse events follow only if the touch was not cancelled.
+const TOUCH_EVENTS: &[&str] = &[
+    "pointerover",
+    "pointerenter",
+    "pointerout",
+    "pointerleave",
+    "touchstart",
+    "touchend",
+    "pointerdown",
+    "pointerup",
+    "mousedown",
+    "mouseup",
+    "click",
+];
+const KEY_EVENTS: &[&str] = &["keydown", "keypress", "beforeinput"];
+
+/// Extra lifetime of a dispatch guard beyond the action's deadline, for the
+/// read that follows the input.
+const GUARD_EXPIRY_MARGIN_MS: u64 = 600;
+
+/// Lifetime of a dispatch guard in milliseconds: the action's remaining time
+/// plus [`GUARD_EXPIRY_MARGIN_MS`]. A guard that could not be read back thus
+/// never judges input sent by a later action (see `GUARD_FN`, `late`).
+fn guard_ms(deadline: Instant) -> u64 {
+    u64::try_from(deadline.saturating_duration_since(Instant::now()).as_millis()).unwrap_or(u64::MAX / 2) + GUARD_EXPIRY_MARGIN_MS
+}
+
+/// Result of reading the dispatch guard back after input.
+enum GuardRead {
+    /// The guard's counters.
+    Read(Value),
+    /// The document (and the guard with it) was replaced.
+    Gone,
+    /// The read failed while the document stayed: the verdict is unknown.
+    Failed,
+}
+
+/// What a guard that stopped every event it judged can prove (`guarded`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Proof {
+    /// Every event the input sends is judged (`POINTER_EVENTS`,
+    /// `TOUCH_EVENTS`): if all were stopped, nothing reached the page and the
+    /// action may check again and retry.
+    Complete,
+    /// Only the press is judged (`PRESS_EVENTS`): moves and the release go to
+    /// the page regardless, so a stopped press leaves the effect uncertain.
+    PressOnly,
+}
+
+const FOCUSED_FN: &str = r#"function() {
+  let a = document.activeElement;
+  while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement;
+  for (let n = a; n; n = n.parentNode || n.host || null) if (n === this) return true;
+  return false;
 }"#;
 
 const SELECT_ALL_FN: &str = r#"function() {
-  this.focus();
   if (this instanceof HTMLInputElement || this instanceof HTMLTextAreaElement) {
     try { this.select(); return 'ok'; } catch (e) {}
     try { this.setSelectionRange(0, this.value.length); return 'ok'; } catch (e) { return 'keys'; }
@@ -71,206 +372,697 @@ const SELECT_ALL_FN: &str = r#"function() {
   return 'ok';
 }"#;
 
+const CARET_END_FN: &str = r#"function() {
+  if (this instanceof HTMLInputElement || this instanceof HTMLTextAreaElement) {
+    try { const n = this.value.length; this.setSelectionRange(n, n); } catch (e) {}
+    return true;
+  }
+  const r = document.createRange();
+  r.selectNodeContents(this);
+  r.collapse(false);
+  const s = getSelection();
+  s.removeAllRanges();
+  s.addRange(r);
+  return true;
+}"#;
+
 const VALUE_FN: &str = r#"function() {
   return (this instanceof HTMLInputElement || this instanceof HTMLTextAreaElement) ? this.value : this.innerText;
 }"#;
 
-const CONTAINS_FN: &str = r#"function(hit) {
-  let n = hit;
-  while (n) { if (n === this) return true; n = n.parentNode || n.host || null; }
-  return false;
+/// Checked state for `check`: true/false, 'mixed', or the kind of control.
+const CHECK_STATE_FN: &str = r#"function() {
+  if (this instanceof HTMLInputElement && (this.type === 'checkbox' || this.type === 'radio')) {
+    return {state: this.indeterminate ? 'mixed' : this.checked, radio: this.type === 'radio'};
+  }
+  const role = this.getAttribute && this.getAttribute('role');
+  const a = this.getAttribute && (this.getAttribute('aria-checked') ?? this.getAttribute('aria-pressed'));
+  if (a === 'true' || a === 'false' || a === 'mixed') {
+    return {state: a === 'mixed' ? 'mixed' : a === 'true', radio: role === 'radio' || role === 'menuitemradio'};
+  }
+  return {state: null};
 }"#;
+
+/// Native `<select>`: match each wanted entry to exactly one option by value, or
+/// else by its visible label, and report the plan without changing anything.
+/// Resolve requested values to a native select's options *as they are now*:
+/// each by exact value, else by its whitespace-normalized label; exactly one
+/// match, and enabled. Shared by planning, applying and verifying, so a list
+/// re-ordered or replaced in between can never turn a requested value into
+/// whichever option now sits at an old position.
+macro_rules! select_match_js {
+    () => {
+        r#"const resolve = (sel, wanted) => {
+    const opts = Array.from(sel.options);
+    const norm = (s) => (s || '').replace(/\s+/g, ' ').trim();
+    const picks = [];
+    for (const w of wanted) {
+      let m = opts.filter(o => o.value === w);
+      if (m.length === 0) m = opts.filter(o => norm(o.label || o.text) === w);
+      if (m.length !== 1) return {error: m.length === 0 ? 'missing' : 'ambiguous', value: w};
+      if (m[0].disabled) return {error: 'disabled', value: w};
+      picks.push(m[0].index);
+    }
+    return {picks};
+  };
+  const current = (sel) => Array.from(sel.options).filter(o => o.selected).map(o => o.index);
+  const same = (a, b) => a.length === b.length && a.every(i => b.includes(i));"#
+    };
+}
+
+/// Plan a native selection: whether the target is a native select, whether
+/// every value resolves, and whether it is already selected.
+const SELECT_PLAN_FN: &str = concat!(
+    "function(wanted) {\n  if (!(this instanceof HTMLSelectElement)) return {native: false};\n  ",
+    select_match_js!(),
+    r#"
+  const r = resolve(this, wanted);
+  if (r.error) return {native: true, error: r.error, value: r.value};
+  return {native: true, multiple: this.multiple, same: same(current(this), r.picks)};
+}"#
+);
+
+/// Apply a native selection, resolving the values again against the options
+/// as they are at this moment (see `select_match_js`), and fire `input` and
+/// `change` like a user choice would. Returns `{error, value}` without
+/// selecting anything if a value no longer resolves.
+const SELECT_APPLY_FN: &str = concat!(
+    "function(wanted) {\n  ",
+    select_match_js!(),
+    r#"
+  const r = resolve(this, wanted);
+  if (r.error) return {error: r.error, value: r.value};
+  for (const o of this.options) o.selected = r.picks.includes(o.index);
+  this.dispatchEvent(new Event('input', {bubbles: true, composed: true}));
+  this.dispatchEvent(new Event('change', {bubbles: true}));
+  return {applied: true};
+}"#
+);
+
+/// Whether exactly the requested values are selected now, resolved against
+/// the current options (so a list re-ordered after the choice still checks
+/// the right options).
+const SELECTED_MATCH_FN: &str = concat!(
+    "function(wanted) {\n  ",
+    select_match_js!(),
+    r#"
+  const r = resolve(this, wanted);
+  return {ok: !r.error && same(current(this), r.picks)};
+}"#
+);
+
+const ARIA_SELECTED_FN: &str =
+    "function() { return this.getAttribute('aria-selected') === 'true' || this.getAttribute('aria-checked') === 'true'; }";
+
+/// Scroll the element into view with the least movement (`drag_ends`).
+const NEAREST_FN: &str = "function() { this.scrollIntoView({block: 'nearest', inline: 'nearest', behavior: 'instant'}); return true; }";
+const CENTER_FN: &str = "function() { this.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'}); return true; }";
+
+/// The element that actually scrolls for a scroll aimed at `this`: `this` if it
+/// can scroll, else its nearest scrollable ancestor (through shadow hosts), else
+/// the page. This is what a mouse wheel over the element would move, so a
+/// scroll aimed at a row, a heading or a list's wrapper still moves the list.
+macro_rules! scroll_box_js {
+    () => {
+        r#"const box = (t) => {
+    const root = document.scrollingElement || document.documentElement;
+    const ok = (v) => v === 'auto' || v === 'scroll' || v === 'overlay';
+    for (let e = t; e && e.nodeType === 1; e = e.parentElement || (e.getRootNode().host || null)) {
+      if (e === document.documentElement || e === document.body) return root;
+      const cs = getComputedStyle(e);
+      if ((ok(cs.overflowY) && e.scrollHeight > e.clientHeight + 1) || (ok(cs.overflowX) && e.scrollWidth > e.clientWidth + 1)) return e;
+    }
+    return root;
+  };"#
+    };
+}
+
+/// Scroll position and extent of the element that scrolls (see `scroll_box_js`).
+const SCROLL_STATE_FN: &str = concat!(
+    "function() {\n  ",
+    scroll_box_js!(),
+    r#"
+  const e = box(this);
+  return {top: e.scrollTop, left: e.scrollLeft, height: e.scrollHeight, width: e.scrollWidth, ch: e.clientHeight, cw: e.clientWidth};
+}"#
+);
+
+const SCROLL_BY_FN: &str = concat!(
+    "function(dx, dy) {\n  ",
+    scroll_box_js!(),
+    r#"
+  const e = box(this);
+  const t0 = e.scrollTop, l0 = e.scrollLeft;
+  e.scrollBy({left: dx, top: dy, behavior: 'instant'});
+  return {dx: e.scrollLeft - l0, dy: e.scrollTop - t0,
+          atEnd: e.scrollTop + e.clientHeight >= e.scrollHeight - 1, atStart: e.scrollTop <= 0};
+}"#
+);
+
+const SCROLL_TOP_FN: &str = concat!(
+    "function() {\n  ",
+    scroll_box_js!(),
+    r#"
+  const e = box(this);
+  e.scrollTo({top: 0, left: e.scrollLeft, behavior: 'instant'});
+  return true;
+}"#
+);
+
+/// Time a scroll-to-find search keeps in hand before its deadline, so it can
+/// answer `not_found` instead of being cut off mid-scroll.
+const SCROLL_SEARCH_MARGIN: std::time::Duration = std::time::Duration::from_millis(750);
+
+/// What an action needs from its target.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Need {
+    /// Enabled, visible, stable and receiving the pointer at the chosen point.
+    Pointer,
+    /// Visible, stable and receiving the pointer (disabled elements can be hovered).
+    Hover,
+    /// Enabled, visible, and an editable text field (not a password).
+    Edit,
+    /// Enabled and visible; no hit test (keyboard focus, native select).
+    Visible,
+}
+
+/// Why actionability is still pending, for the error if the deadline passes.
+#[derive(Debug, Clone)]
+enum Pending {
+    Missing(BrowserError),
+    Disabled,
+    Readonly,
+    Invisible,
+    Moving,
+    Occluded(Value),
+    Changing,
+}
+
+/// A target that passed every check, with the point to press.
+#[derive(Debug, Clone)]
+struct Ready {
+    t: Target,
+    pt: (f64, f64),
+    quad: [f64; 8],
+    /// `STATE_FN` result.
+    info: Value,
+}
 
 /// Result of one action.
 #[derive(Debug, Clone)]
 pub struct ActResult {
+    /// Whether anything crossed the dispatch boundary (false when the page was
+    /// already in the requested state, e.g. a box that was already checked).
+    pub dispatched: bool,
     pub verified: bool,
     pub evidence: Value,
-    pub target: Value,
+    pub target: Option<Value>,
+    pub data: Value,
     pub warnings: Vec<Warning>,
 }
 
-/// Why actionability is still pending, for the error if the deadline passes.
-#[derive(Debug, Clone, Copy)]
-enum Pending {
-    Disabled,
-    Invisible,
-    Moving,
-    Occluded,
+/// The page as it was before an action, for its summary.
+struct PageBefore {
+    loader: Option<String>,
+    /// Activity reports received so far (`PageState::changes`).
+    changes: u64,
+    /// The page's own activity count before the input, when the answer did not
+    /// settle: `changed` then compares the count itself, which unlike the
+    /// reports is never late.
+    unsettled_total: Option<u64>,
+}
+
+/// What a dispatch did, before verification.
+struct Done {
+    target: Option<Target>,
+    dispatched: bool,
+    /// The action verifies itself (fill reads the value back, check reads the
+    /// state): Some(ok). None for input whose effect only an expectation shows.
+    self_check: Option<bool>,
+    evidence: Value,
+    warnings: Vec<Warning>,
+}
+
+impl Done {
+    fn sent(target: Option<Target>, evidence: Value) -> Done {
+        Done { target, dispatched: true, self_check: None, evidence, warnings: Vec::new() }
+    }
 }
 
 impl Session {
-    /// Evaluate a condition once.
-    pub async fn eval_predicate(&self, p: &Predicate, deadline: Instant) -> Res<bool> {
-        self.check_alive()?;
-        let visible = match self.resolve_optional(&p.target, deadline).await? {
-            None => false,
-            Some(t) => self.quads(t.backend, deadline).await?.iter().any(|q| quad_area(q) > 0.0),
-        };
-        Ok(match p.kind {
-            PredicateKind::Visible => visible,
-            PredicateKind::Hidden => !visible,
-        })
-    }
-
-    /// Wait until a condition holds or the deadline passes.
-    pub async fn wait_predicate(&self, p: &Predicate, deadline: Instant) -> Res<()> {
-        let mut rx = self.state.subscribe();
-        let not_met = || BrowserError::deadline("The condition did not become true before the deadline.");
-        loop {
-            rx.borrow_and_update();
-            match self.eval_predicate(p, deadline).await {
-                Ok(true) => return Ok(()),
-                Ok(false) => {}
-                // A probe cut off by this wait's own deadline means the condition
-                // was still unmet, not that the browser stalled.
-                Err(e) if e.code == ErrorCode::Deadline && Instant::now() >= deadline => return Err(not_met()),
-                Err(e) => return Err(e),
-            }
-            if Instant::now() >= deadline {
-                return Err(not_met());
-            }
-            let nap = (Instant::now() + SAMPLE).min(deadline);
-            let _ = tokio::time::timeout_at(nap, rx.changed()).await;
-        }
-    }
-
-    /// Perform one action with optional expectation.
+    /// Perform one action, verify it and shape its answer.
     pub async fn act(&self, args: &ActArgs, mark: &DispatchMark, deadline: Instant) -> Res<ActResult> {
-        let mut target = self.resolve(&args.target, deadline).await.map_err(|e| e.phase("resolve"))?;
+        self.check_alive()?;
+        self.disarm_unread_guard(deadline).await?;
+        let pre_loader = self.current_loader();
+        let pre_changes = self.state.with(|s| s.changes);
+        // The page's own activity count, read directly, for a summary answered
+        // without settling (see below): reports of activity reach Schlub up to
+        // 25 ms late, the count itself does not.
+        let pre_total = match args.return_mode {
+            ActReturn::Summary => self.activity_total(deadline).await.ok().flatten(),
+            _ => None,
+        };
+        self.state.quietly(|s| s.input_settled_from = None);
         // Pre-state: an expectation that is already true cannot serve as evidence.
         let before = match &args.expect {
-            Some(p) => Some(self.eval_predicate(p, deadline).await.map_err(|e| e.phase("resolve"))?),
+            Some(p) => Some(self.eval(p, deadline).await.map_err(|e| e.phase("resolve"))?),
             None => None,
         };
-        let mut warnings = Vec::new();
-        let mut evidence = json!({});
-        let mut action_verified = true;
-        match &args.action {
-            Action::Click => {
-                let point = self.ready_for_click(&args.target, &mut target, deadline).await?;
-                self.dispatch_click(point, mark, deadline).await?;
-                evidence = json!({"kind": "dispatch", "input": "click"});
+        // A target that changed between the actionability check and arming the
+        // guard is checked again; this is safe only because nothing was sent.
+        // Attempts that ended before any input reached the page (see
+        // `guarded`); reported as evidence when there was more than one.
+        let mut attempts = 0u32;
+        let done = loop {
+            attempts += 1;
+            match self.dispatch_action(args, mark, deadline).await {
+                Err(e) if e.retry && !mark.dispatched() && Instant::now() + SAMPLE < deadline => {
+                    let mut rx = self.state.subscribe();
+                    rx.borrow_and_update();
+                    let _ = tokio::time::timeout(SAMPLE, rx.changed()).await;
+                }
+                Err(mut e) => {
+                    e.retry = false;
+                    return Err(e);
+                }
+                Ok(d) => break d,
             }
-            Action::Fill { text } => {
-                let kind = self.ready_for_fill(&args.target, &mut target, deadline).await?;
-                let matches = self.dispatch_fill(&target, kind, text, mark, deadline).await?;
-                evidence = json!({"kind": "value", "matches": matches});
-                if !matches {
-                    action_verified = false;
-                    warnings.push(Warning::new(
-                        "value_changed",
-                        "The field holds a different value than the text sent (the site may have reformatted or rejected it).",
-                    ));
+        };
+        // When the last input was sent. An action that already let the page
+        // settle after its input (check, select, scroll-to) leaves the instant
+        // its settle was measured from, so a later settle is free.
+        let input_at = self.state.with(|s| s.input_settled_from).unwrap_or_else(Instant::now);
+        let mut warnings = done.warnings;
+        let mut evidence = done.evidence;
+        let mut verified = done.self_check.unwrap_or(false);
+        if let Some(expect) = &args.expect {
+            let met = match self.wait_for(expect, None, deadline).await {
+                Ok(_) => true,
+                Err(e) if e.code == ErrorCode::Deadline && !done.dispatched => {
+                    return Err(BrowserError::new(ErrorCode::Deadline, "Nothing needed to be sent, but the expected result is not true.")
+                        .phase("verify"));
+                }
+                Err(e) if e.code == ErrorCode::Deadline => {
+                    let mut err = BrowserError::new(
+                        ErrorCode::OutcomeUnknown,
+                        "The action was sent, but the expected result did not appear in time. Check the page before trying again.",
+                    )
+                    .phase("verify");
+                    err.detail = e.detail;
+                    return Err(err);
+                }
+                Err(e) => return Err(e.phase("verify")),
+            };
+            let was = before.expect("evaluated with expect");
+            // Only a condition known to be false before the action makes its
+            // becoming true evidence of the action's effect.
+            let was_false = matches!(was, Tri::False);
+            if done.dispatched {
+                match &was {
+                    Tri::True => warnings.push(Warning::new(
+                        "expectation_already_met",
+                        "The expected condition was already true before the action, so it does not show that the action worked.",
+                    )),
+                    Tri::Unknown(why) => warnings.push(Warning::new(
+                        "expectation_unchecked",
+                        format!(
+                            "The expected condition could not be checked before the action ({why}), so it does not prove the action worked."
+                        ),
+                    )),
+                    Tri::False => {}
                 }
             }
+            let before_json = match was {
+                Tri::True => json!(true),
+                Tri::False => json!(false),
+                Tri::Unknown(_) => Value::Null,
+            };
+            let action_evidence = evidence;
+            evidence = json!({"kind": expect.kind_name(), "before": before_json, "after": met});
+            // Plain dispatch evidence adds nothing; reads (value, checked, ...) do.
+            if action_evidence["kind"] != "dispatch" {
+                evidence["action"] = action_evidence;
+            }
+            verified = met && (was_false || !done.dispatched) && done.self_check != Some(false);
         }
-        let target_json = json!({"ref": target.r#ref, "role": target.role, "name": super::locate::truncate(&target.name, 80), "source": "untrusted_page"});
-        let Some(expect) = &args.expect else {
-            // Without an expectation, a dispatched click is all we can claim. A fill
-            // is verified by reading the value back.
-            let verified = matches!(args.action, Action::Fill { .. }) && action_verified;
-            return Ok(ActResult { verified, evidence, target: target_json, warnings });
+        if attempts > 1 && evidence.is_object() {
+            evidence["attempts"] = json!(attempts);
+        }
+        // Settling (docs/actionability.md#settling). The expectation above is
+        // sampled on page activity from the moment of input, so it never waits
+        // for the page to go quiet first. The answer itself waits only when
+        // something in it depends on the page having settled:
+        // - the outcome is not verified: the summary's `changed` and the
+        //   `page_busy` warning are then the caller's only evidence;
+        // - a delta was asked for: a view must show the page after its reactions;
+        // - a navigation is still pending: the summary would name the old page;
+        // - the page's activity count could not be read for the summary.
+        // Otherwise the settle is owed, and the next operation on this page
+        // settles first (`Session::settle_owed`): nothing ever reads the page
+        // halfway through reacting to this input.
+        let must_settle = done.dispatched
+            && (!verified
+                || args.return_mode == ActReturn::Delta
+                || self.state.with(|s| s.nav_pending)
+                || (args.return_mode == ActReturn::Summary && pre_total.is_none()));
+        let settled = if must_settle {
+            self.settle_since(input_at, deadline).await
+        } else {
+            if done.dispatched {
+                self.owe_settle(input_at);
+            }
+            true
         };
-        let before = before.unwrap_or(false);
-        self.verify_after_dispatch(expect, deadline).await?;
-        let mut ev = json!({"kind": kind_name(expect.kind), "before": before, "after": true});
-        if let Action::Fill { .. } = args.action {
-            ev["valueMatches"] = json!(action_verified);
-        }
-        if before {
+        let fast_total = (done.dispatched && !must_settle).then_some(pre_total).flatten();
+        if !settled && done.dispatched {
             warnings.push(Warning::new(
-                "expectation_already_met",
-                "The expected condition was already true before the action, so it does not show that the action worked.",
+                "page_busy",
+                "The page was still changing when the answer was prepared (animation, polling or a slow load).",
             ));
         }
-        Ok(ActResult { verified: !before && action_verified, evidence: ev, target: target_json, warnings })
-    }
-
-    /// After dispatch every failure is an uncertain outcome, reported as such.
-    async fn verify_after_dispatch(&self, expect: &Predicate, deadline: Instant) -> Res<()> {
-        match self.wait_predicate(expect, deadline).await {
-            Ok(()) => Ok(()),
-            Err(e) if e.code == ErrorCode::Deadline => Err(BrowserError::new(
-                ErrorCode::OutcomeUnknown,
-                "The action was sent, but the expected result did not appear in time. Check the site before trying again.",
-            )
-            .phase("verify")),
-            Err(e) => Err(e.phase("verify")),
+        let target = done.target.as_ref().map(Target::to_json);
+        let mut data = json!({});
+        if let Some(t) = &target {
+            data["target"] = t.clone();
         }
+        let pre = PageBefore { loader: pre_loader, changes: pre_changes, unsettled_total: fast_total };
+        self.after_payload(args, &pre, &mut data, &mut warnings, deadline).await;
+        if self.state.with(|s| s.dialog.is_some()) {
+            data["dialog"] = json!(true);
+        }
+        Ok(ActResult { dispatched: done.dispatched, verified, evidence, target, data, warnings })
     }
 
-    /// Re-resolve a semantic selector whose node vanished; refs go stale instead.
-    async fn reresolve(&self, sel: &Selector, target: &mut Target, attempts: &mut usize, deadline: Instant) -> Res<()> {
-        if matches!(sel, Selector::Ref(_)) || *attempts >= MAX_RERESOLVE {
-            if let Selector::Ref(r) = sel {
-                self.refs.lock().expect("refs poisoned").retire(r);
+    /// The requested follow-up: a short summary (default), a delta against the
+    /// newest (or given) revision of the same document, or nothing.
+    async fn after_payload(&self, args: &ActArgs, pre: &PageBefore, data: &mut Value, warnings: &mut Vec<Warning>, deadline: Instant) {
+        let (url, loader, changes) = self.state.with(|s| (s.url.clone(), s.loader.clone(), s.changes));
+        let navigated = loader != pre.loader;
+        match args.return_mode {
+            ActReturn::None => {}
+            ActReturn::Summary => {
+                data["url"] = json!(redact_url(&url));
+                if let Some(l) = &loader {
+                    data["document"] = json!(self.document_handle(l));
+                }
+                data["navigated"] = json!(navigated);
+                let counted = match pre.unsettled_total {
+                    Some(before) if !navigated => self.activity_total(deadline).await.ok().flatten().is_none_or(|now| now != before),
+                    _ => false,
+                };
+                data["changed"] = json!(navigated || changes != pre.changes || counted);
             }
-            return Err(BrowserError::new(
-                ErrorCode::StaleRef,
-                "The target was replaced or removed before it could be used. Observe again.",
-            )
-            .phase("actionability"));
-        }
-        *attempts += 1;
-        *target = self.resolve(sel, deadline).await.map_err(|e| e.phase("resolve"))?;
-        Ok(())
-    }
-
-    /// Wait for click actionability; returns the viewport point to press.
-    async fn ready_for_click(&self, sel: &Selector, target: &mut Target, deadline: Instant) -> Res<(f64, f64)> {
-        let mut attempts = 0;
-        let mut pending;
-        loop {
-            self.check_alive().map_err(|e| e.phase("actionability"))?;
-            let st = self.call_on(target.backend, ACTIONABILITY_FN, vec![], deadline).await?;
-            match st {
-                Some(v) if v["attached"] == true => {
-                    if v["disabled"] == true {
-                        pending = Pending::Disabled;
-                    } else {
-                        match self.stable_point(target.backend, deadline).await? {
-                            Err(p) => pending = p,
-                            Ok(pt) => {
-                                if self.hit_target(target.backend, pt, deadline).await? {
-                                    self.revalidate(target, deadline).await?;
-                                    return Ok(pt);
-                                }
-                                pending = Pending::Occluded;
-                            }
+            ActReturn::Delta => {
+                let Some(loader) = loader else { return };
+                // A dialog pauses the page's scripts, so no view can be read
+                // until it is answered (`data.dialog` says so too).
+                if self.state.with(|s| s.dialog.is_some()) {
+                    warnings.push(Warning::new(
+                        "view_unavailable",
+                        "A page dialog is open, so the page cannot be read until it is answered. Dialog handling is not available yet.",
+                    ));
+                    return;
+                }
+                let base = match args.since {
+                    Some(r) => Some(r),
+                    None => self.views.lock().expect("views poisoned").latest(&loader).map(|s| s.rev),
+                };
+                let r = match base {
+                    Some(rev) if !navigated || args.since.is_some() => {
+                        self.observe_delta(rev, limits::DEFAULT_OBSERVE_BYTES, limits::DEFAULT_OBSERVE_NODES, deadline).await
+                    }
+                    // A new document (or no earlier view of this one): a delta has
+                    // no base, so return a bounded fresh view instead.
+                    _ => {
+                        let a = crate::protocol::request::ObserveArgs {
+                            view: crate::protocol::request::View::Semantic,
+                            include_text: false,
+                            max_bytes: limits::DEFAULT_OBSERVE_BYTES,
+                            max_nodes: limits::DEFAULT_OBSERVE_NODES,
+                            scope: None,
+                            depth: None,
+                            since: None,
+                            cursor: None,
+                        };
+                        self.observe(&a, deadline).await
+                    }
+                };
+                match r {
+                    Ok(v) => data["view"] = v,
+                    // The action already happened: a view that cannot be produced
+                    // is a warning with its recovery detail, never a failed action.
+                    Err(e) => {
+                        let mut w = Warning::new("view_unavailable", e.message);
+                        if let Some(d) = e.detail {
+                            w = w.detail(d);
                         }
+                        warnings.push(w);
                     }
                 }
-                _ => {
-                    self.reresolve(sel, target, &mut attempts, deadline).await?;
-                    continue;
+            }
+        }
+    }
+
+    async fn dispatch_action(&self, args: &ActArgs, mark: &DispatchMark, deadline: Instant) -> Res<Done> {
+        match &args.action {
+            Action::Click { button, modifiers } => {
+                let r = self.ready(args.target(), Need::Pointer, deadline).await?;
+                self.guarded(&r, POINTER_EVENTS, Proof::Complete, mark, deadline, |s| {
+                    s.mouse_click(r.pt, *button, *modifiers, 1, deadline)
+                })
+                .await?;
+                Ok(Done::sent(Some(r.t), json!({"kind": "dispatch", "input": "click"})))
+            }
+            Action::DoubleClick { modifiers } => {
+                let r = self.ready(args.target(), Need::Pointer, deadline).await?;
+                self.guarded(&r, POINTER_EVENTS, Proof::Complete, mark, deadline, |s| {
+                    s.mouse_click(r.pt, MouseButton::Left, *modifiers, 2, deadline)
+                })
+                .await?;
+                Ok(Done::sent(Some(r.t), json!({"kind": "dispatch", "input": "doubleClick"})))
+            }
+            Action::Hover => {
+                let r = self.ready(args.target(), Need::Hover, deadline).await?;
+                self.revalidate(&r.t, deadline).await?;
+                mark.mark();
+                self.mouse(json!({"type": "mouseMoved", "x": r.pt.0, "y": r.pt.1}), deadline).await?;
+                Ok(Done::sent(Some(r.t), json!({"kind": "dispatch", "input": "hover"})))
+            }
+            Action::Tap => {
+                let r = self.ready(args.target(), Need::Pointer, deadline).await?;
+                self.guarded(&r, TOUCH_EVENTS, Proof::Complete, mark, deadline, |s| s.tap(r.pt, deadline)).await?;
+                Ok(Done::sent(Some(r.t), json!({"kind": "dispatch", "input": "tap"})))
+            }
+            Action::Focus => {
+                let r = self.ready(args.target(), Need::Visible, deadline).await?;
+                self.revalidate(&r.t, deadline).await?;
+                mark.mark();
+                self.page("DOM.focus", json!({"backendNodeId": r.t.backend}), deadline).await.map_err(|e| dispatch_err(e.into()))?;
+                let focused = self.call_on(r.t.backend, FOCUSED_FN, vec![], deadline).await? == Some(Value::Bool(true));
+                Ok(Done {
+                    target: Some(r.t),
+                    dispatched: true,
+                    self_check: Some(focused),
+                    evidence: json!({"kind": "focus", "focused": focused}),
+                    warnings: Vec::new(),
+                })
+            }
+            Action::Fill { text } => self.fill(args.target(), text, mark, deadline).await,
+            Action::Clear => self.fill(args.target(), "", mark, deadline).await,
+            Action::Type { text } => self.type_text(args.target(), text, mark, deadline).await,
+            Action::Check { checked } => self.check(args.target(), *checked, mark, deadline).await,
+            Action::Select { values } => self.select(args.target(), values, mark, deadline).await,
+            Action::Key { chord } => self.key(args.target.as_ref(), chord, mark, deadline).await,
+            Action::Pointer { steps } => {
+                let r = self.ready(args.target(), Need::Pointer, deadline).await?;
+                self.guarded(&r, PRESS_EVENTS, Proof::PressOnly, mark, deadline, |s| s.pointer_steps(&r.quad, steps, deadline)).await?;
+                Ok(Done::sent(Some(r.t), json!({"kind": "dispatch", "input": "pointer", "steps": steps.len()})))
+            }
+            Action::Scroll { dx, dy, to } => self.scroll(args.target.as_ref(), *dx, *dy, to.as_ref(), mark, deadline).await,
+            Action::Drag { to } => self.drag(args.target(), to, mark, deadline).await,
+        }
+    }
+
+    // ---- actionability ------------------------------------------------------------
+
+    /// Wait until the target satisfies `need` (see the module comment, step 2).
+    async fn ready(&self, sel: &Selector, need: Need, deadline: Instant) -> Res<Ready> {
+        let mut pending = Pending::Changing;
+        let mut centered = false;
+        // A dialog that keeps covering the target needs a decision (accept,
+        // reject, close), not more waiting: after MODAL_PATIENCE of continuous
+        // cover by the same dialog, report it instead of using up the deadline.
+        // Transient covers (spinners, toasts, animations) are still waited out.
+        let mut modal_since: Option<(Value, Instant)> = None;
+        loop {
+            self.check_alive().map_err(|e| e.phase("actionability"))?;
+            match self.ready_once(sel, need, false, &mut centered, deadline).await {
+                Ok(Ok(r)) => return Ok(r),
+                Ok(Err(p)) => {
+                    match &p {
+                        Pending::Occluded(by) if matches!(by["role"].as_str(), Some("dialog" | "alertdialog")) => match &modal_since {
+                            Some((r, t)) if *r == by["ref"] => {
+                                if t.elapsed() >= MODAL_PATIENCE {
+                                    return Err(not_ready(p));
+                                }
+                            }
+                            _ => modal_since = Some((by["ref"].clone(), Instant::now())),
+                        },
+                        _ => modal_since = None,
+                    }
+                    pending = p;
                 }
+                // A probe cut off by the deadline: report what was pending.
+                Err(e) if e.code == ErrorCode::Deadline && Instant::now() >= deadline => return Err(not_ready(pending)),
+                Err(e) => return Err(e),
             }
             if Instant::now() + SAMPLE >= deadline {
                 return Err(not_ready(pending));
             }
-            tokio::time::sleep(SAMPLE).await;
+            // Wake early on page activity: whatever blocked may have changed.
+            let mut rx = self.state.subscribe();
+            rx.borrow_and_update();
+            let _ = tokio::time::timeout(SAMPLE, rx.changed()).await;
         }
     }
 
-    /// Scroll into view and sample the content box twice across an animation frame.
-    async fn stable_point(&self, backend: i64, deadline: Instant) -> Res<Result<(f64, f64), Pending>> {
-        let _ = self.page("DOM.scrollIntoViewIfNeeded", json!({"backendNodeId": backend}), deadline).await;
-        let q1 = self.quads(backend, deadline).await?;
-        let Some(first) = q1.iter().find(|q| quad_area(q) > 0.0).copied() else {
+    /// One actionability attempt. `Ok(Err(pending))` means "not yet".
+    /// `in_place`: measure without scrolling anything (`drag_ends`), so a
+    /// target outside the viewport stays pending.
+    async fn ready_once(
+        &self,
+        sel: &Selector,
+        need: Need,
+        in_place: bool,
+        centered: &mut bool,
+        deadline: Instant,
+    ) -> Res<Result<Ready, Pending>> {
+        let t0 = self.activity_total(deadline).await?;
+        let (idx, loader) = fresh_index(self, deadline).await?;
+        let t = match self.resolve_in(&idx, &loader, sel, deadline).await {
+            Ok(t) => t,
+            // A semantic target may not have appeared yet; keep waiting for it.
+            Err(e) if e.code == ErrorCode::NotFound && !sel.is_ref() => return Ok(Err(Pending::Missing(e.phase("resolve")))),
+            Err(e) => return Err(e.phase("resolve")),
+        };
+        let Some(info) = self.call_on(t.backend, STATE_FN, vec![], deadline).await? else {
+            return Ok(Err(Pending::Changing));
+        };
+        if info["attached"] != true {
+            return Ok(Err(Pending::Changing));
+        }
+        if need != Need::Hover && (info["disabled"] == true || info["inert"] == true) {
+            return Ok(Err(Pending::Disabled));
+        }
+        if need == Need::Edit {
+            match info["why"].as_str() {
+                None => {}
+                Some("password") => {
+                    return Err(BrowserError::new(
+                        ErrorCode::HumanRequired,
+                        "This is a password field. Passwords must be entered by a person, not sent by an agent.",
+                    )
+                    .phase("actionability"));
+                }
+                Some("readonly") => return Ok(Err(Pending::Readonly)),
+                Some(_) => {
+                    return Err(BrowserError::new(
+                        ErrorCode::NotActionable,
+                        "The target is not an editable text field. Use `select`, `check` or `key` for other controls.",
+                    )
+                    .phase("actionability"));
+                }
+            }
+        }
+        let (pt, quad, scroll) = match self.stable_point(t.backend, !in_place, deadline).await? {
+            Ok(v) => v,
+            Err(p) => return Ok(Err(p)),
+        };
+        if matches!(need, Need::Pointer | Need::Hover) {
+            match self.hit_test(t.backend, pt, scroll, &idx, &loader, deadline).await? {
+                None => {}
+                // Nothing at the point (outside every box, e.g. clipped by a
+                // scroll container): not reachable yet, rather than covered.
+                Some(Value::Null) => return Ok(Err(Pending::Invisible)),
+                Some(occluder) => {
+                    // Sticky headers and footers often cover an element that was
+                    // scrolled just into view: centre it once and look again.
+                    if !*centered && !in_place {
+                        *centered = true;
+                        let _ = self.call_on(t.backend, CENTER_FN, vec![], deadline).await?;
+                        return Ok(Err(Pending::Occluded(occluder)));
+                    }
+                    return Ok(Err(Pending::Occluded(occluder)));
+                }
+            }
+        }
+        // Bracket: if the page changed while we checked, confirm the same element
+        // (same fingerprint) is still the target and has not moved.
+        let t1 = self.activity_total(deadline).await?;
+        if t0.is_none() || t0 != t1 {
+            let (idx2, loader2) = fresh_index(self, deadline).await?;
+            let again = match self.resolve_in(&idx2, &loader2, sel, deadline).await {
+                Ok(a) => a,
+                Err(e) if e.code == ErrorCode::NotFound && !sel.is_ref() => return Ok(Err(Pending::Missing(e.phase("resolve")))),
+                Err(e) => return Err(e.phase("resolve")),
+            };
+            if again.backend != t.backend || again.ctx != t.ctx || again.name != t.name || again.role != t.role {
+                return Ok(Err(Pending::Changing));
+            }
+            let q = self.quads(t.backend, deadline).await?;
+            if !q.iter().any(|q2| same_quad(q2, &quad)) {
+                return Ok(Err(Pending::Moving));
+            }
+        }
+        Ok(Ok(Ready { t, pt, quad, info }))
+    }
+
+    /// Scroll into view and sample the box twice across an animation frame.
+    /// Returns the point to press: the centre of the box's visible part.
+    /// Returns the point to press (viewport coordinates), the box, and the
+    /// page's scroll offset at the time of measuring (for the hit test).
+    async fn stable_point(
+        &self,
+        backend: i64,
+        scroll: bool,
+        deadline: Instant,
+    ) -> Res<Result<((f64, f64), [f64; 8], (f64, f64)), Pending>> {
+        if scroll {
+            let _ = self.page("DOM.scrollIntoViewIfNeeded", json!({"backendNodeId": backend}), deadline).await;
+        }
+        let Some(first) = self.quads(backend, deadline).await?.into_iter().find(|q| quad_area(q) > 0.0) else {
             return Ok(Err(Pending::Invisible));
         };
         self.animation_frame(deadline).await;
-        let q2 = self.quads(backend, deadline).await?;
-        let Some(second) = q2.iter().find(|q| quad_area(q) > 0.0).copied() else {
+        let Some(second) = self.quads(backend, deadline).await?.into_iter().find(|q| quad_area(q) > 0.0) else {
             return Ok(Err(Pending::Invisible));
         };
-        if first.iter().zip(second.iter()).any(|(a, b)| (a - b).abs() > 0.5) {
+        if !same_quad(&first, &second) {
             return Ok(Err(Pending::Moving));
         }
-        let cx = (second[0] + second[2] + second[4] + second[6]) / 4.0;
-        let cy = (second[1] + second[3] + second[5] + second[7]) / 4.0;
-        Ok(Ok((cx, cy)))
+        let (vw, vh, scroll) = self.viewport(deadline).await?;
+        let xs = [second[0], second[2], second[4], second[6]];
+        let ys = [second[1], second[3], second[5], second[7]];
+        let (x0, x1) = (xs.iter().copied().fold(f64::MAX, f64::min).max(0.0), xs.iter().copied().fold(f64::MIN, f64::max).min(vw));
+        let (y0, y1) = (ys.iter().copied().fold(f64::MAX, f64::min).max(0.0), ys.iter().copied().fold(f64::MIN, f64::max).min(vh));
+        if x1 - x0 < 1.0 || y1 - y0 < 1.0 {
+            return Ok(Err(Pending::Invisible));
+        }
+        Ok(Ok((((x0 + x1) / 2.0, (y0 + y1) / 2.0), second, scroll)))
+    }
+
+    /// Visible viewport size and the layout viewport's scroll offset, in CSS
+    /// pixels.
+    async fn viewport(&self, deadline: Instant) -> Res<(f64, f64, (f64, f64))> {
+        let m = self.page("Page.getLayoutMetrics", json!({}), deadline).await?;
+        let v = &m["cssVisualViewport"];
+        let l = &m["cssLayoutViewport"];
+        Ok((
+            v["clientWidth"].as_f64().unwrap_or(1280.0),
+            v["clientHeight"].as_f64().unwrap_or(720.0),
+            (l["pageX"].as_f64().unwrap_or(0.0), l["pageY"].as_f64().unwrap_or(0.0)),
+        ))
     }
 
     /// Wait for one rendering frame; bounded, because throttled pages may not paint.
@@ -286,23 +1078,39 @@ impl Session {
             .await;
     }
 
-    /// Does the element (or its descendant) receive a pointer event at `pt`?
-    async fn hit_target(&self, backend: i64, pt: (f64, f64), deadline: Instant) -> Res<bool> {
+    /// Hit test at `pt`. `None` when the target (or its descendant or label)
+    /// receives the pointer; `Some(Null)` when no element is there; otherwise
+    /// a description of what covers it.
+    async fn hit_test(
+        &self,
+        backend: i64,
+        pt: (f64, f64),
+        scroll: (f64, f64),
+        idx: &PageIndex,
+        loader: &str,
+        deadline: Instant,
+    ) -> Res<Option<Value>> {
+        // `DOM.getNodeForLocation` takes document coordinates (probed on Chrome
+        // 159: viewport coordinates on a scrolled page miss), while quads and
+        // input events use viewport coordinates.
+        let (x, y) = ((pt.0 + scroll.0).round() as i64, (pt.1 + scroll.1).round() as i64);
         let hit = match self
             .page(
                 "DOM.getNodeForLocation",
-                json!({"x": pt.0.round() as i64, "y": pt.1.round() as i64, "includeUserAgentShadowDOM": false, "ignorePointerEventsNone": false}),
+                // Elements with `pointer-events: none` do not receive input, so they
+                // do not count as covering the target.
+                json!({"x": x, "y": y, "includeUserAgentShadowDOM": false, "ignorePointerEventsNone": true}),
                 deadline,
             )
             .await
         {
             Ok(v) => v,
-            Err(crate::cdp::CdpError::Protocol { .. }) => return Ok(false),
+            Err(CdpError::Protocol { .. }) => return Ok(Some(Value::Null)),
             Err(e) => return Err(e.into()),
         };
-        let Some(hit_backend) = hit["backendNodeId"].as_i64() else { return Ok(false) };
+        let Some(hit_backend) = hit["backendNodeId"].as_i64() else { return Ok(Some(Value::Null)) };
         if hit_backend == backend {
-            return Ok(true);
+            return Ok(None);
         }
         let ctx = self.world(deadline).await?;
         let obj = match self
@@ -310,12 +1118,37 @@ impl Session {
             .await
         {
             Ok(v) => v,
-            Err(crate::cdp::CdpError::Protocol { .. }) => return Ok(false),
+            Err(CdpError::Protocol { .. }) => return Ok(Some(Value::Null)),
             Err(e) => return Err(e.into()),
         };
-        let Some(hit_obj) = obj["object"]["objectId"].as_str() else { return Ok(false) };
-        let r = self.call_on(backend, CONTAINS_FN, vec![json!({"objectId": hit_obj})], deadline).await?;
-        Ok(r == Some(Value::Bool(true)))
+        let Some(hit_obj) = obj["object"]["objectId"].as_str() else { return Ok(Some(Value::Null)) };
+        if self.call_on(backend, CONTAINS_FN, vec![json!({"objectId": hit_obj})], deadline).await? == Some(Value::Bool(true)) {
+            return Ok(None);
+        }
+        Ok(Some(self.describe_occluder(idx, loader, hit_backend)))
+    }
+
+    /// The nearest meaningful element around a covering node, with a ref when it
+    /// has one, so the agent can dismiss it.
+    fn describe_occluder(&self, idx: &PageIndex, loader: &str, hit: i64) -> Value {
+        let Some(mut i) = idx.by_backend(hit) else { return json!({"source": "untrusted_page"}) };
+        loop {
+            let n = &idx.nodes[i];
+            let meaningful = !n.ignored
+                && n.backend.is_some()
+                && (INTERACTIVE.contains(&n.role.as_str())
+                    || matches!(n.role.as_str(), "dialog" | "alertdialog" | "banner" | "contentinfo" | "navigation" | "alert" | "status")
+                    || (STRUCTURE.contains(&n.role.as_str()) && !n.name.is_empty()));
+            if meaningful {
+                let r =
+                    self.refs.lock().expect("refs poisoned").alias(loader, n.backend.expect("checked"), &n.role, &n.name, idx.context(i));
+                return json!({"ref": r, "role": n.role, "name": truncate(&n.name, 80), "source": "untrusted_page"});
+            }
+            match n.parent {
+                Some(p) => i = p,
+                None => return json!({"source": "untrusted_page"}),
+            }
+        }
     }
 
     /// Final checks immediately before input: same document, still attached, page
@@ -332,148 +1165,925 @@ impl Session {
         Ok(())
     }
 
-    async fn dispatch_click(&self, (x, y): (f64, f64), mark: &DispatchMark, deadline: Instant) -> Res<()> {
-        let base = json!({"x": x, "y": y});
-        self.page("Input.dispatchMouseEvent", merge(&base, json!({"type": "mouseMoved"})), deadline).await?;
-        // Dispatch boundary: from here on the click may have had an effect.
-        mark.mark();
-        self.page(
-            "Input.dispatchMouseEvent",
-            merge(&base, json!({"type": "mousePressed", "button": "left", "buttons": 1, "clickCount": 1})),
-            deadline,
-        )
-        .await
-        .map_err(|e| BrowserError::from(e).phase("dispatch"))?;
-        if let Err(e) = self
-            .page(
-                "Input.dispatchMouseEvent",
-                merge(&base, json!({"type": "mouseReleased", "button": "left", "buttons": 0, "clickCount": 1})),
+    /// Run `send` with the dispatch guard armed on the target (module comment,
+    /// step 3). Marks the dispatch boundary.
+    async fn guarded<'a, F, Fut>(
+        &'a self,
+        r: &Ready,
+        types: &[&str],
+        proof: Proof,
+        mark: &DispatchMark,
+        deadline: Instant,
+        send: F,
+    ) -> Res<()>
+    where
+        F: FnOnce(&'a Session) -> Fut,
+        Fut: std::future::Future<Output = Res<()>>,
+    {
+        self.revalidate(&r.t, deadline).await?;
+        let expect = r.info.get("sig").cloned().unwrap_or(Value::Null);
+        let armed = self
+            .call_on(
+                r.t.backend,
+                GUARD_FN,
+                vec![
+                    json!({"value": types}),
+                    json!({"value": expect}),
+                    json!({"value": [r.pt.0, r.pt.1]}),
+                    json!({"value": guard_ms(deadline)}),
+                ],
                 deadline,
             )
-            .await
-        {
-            // Never leave the button held down if the page is still there.
-            if !self.conn.is_closed() {
-                let release = Instant::now() + Duration::from_millis(500);
-                let _ = self
-                    .page(
-                        "Input.dispatchMouseEvent",
-                        merge(&base, json!({"type": "mouseReleased", "button": "left", "buttons": 0, "clickCount": 1})),
-                        release,
-                    )
-                    .await;
+            .await?;
+        if armed == Some(json!("changed")) {
+            // The element now reads differently (e.g. a recycled row now shows
+            // another item). Nothing was sent: check again from the start.
+            let mut e =
+                BrowserError::new(ErrorCode::NotActionable, "The target kept changing before it could be used.").phase("actionability");
+            e.retry = true;
+            return Err(e);
+        }
+        if armed != Some(Value::Bool(true)) {
+            return Err(
+                BrowserError::new(ErrorCode::StaleRef, "The target was removed just before the action. Observe again.").phase("dispatch")
+            );
+        }
+        mark.mark();
+        let sent = send(self).await;
+        let guard = self.read_guard(&r.t, deadline).await;
+        sent?;
+        let g = match guard {
+            GuardRead::Read(g) => g,
+            // The document was replaced (a link or form navigated): the guard
+            // went with it, and nothing after the navigation was judged.
+            GuardRead::Gone => return Ok(()),
+            GuardRead::Failed => {
+                return Err(BrowserError::new(
+                    ErrorCode::OutcomeUnknown,
+                    "Schlub could not confirm where the input landed. Check the page before retrying.",
+                )
+                .phase("dispatch"));
             }
-            return Err(BrowserError::from(e).phase("dispatch"));
+        };
+        let n = |k: &str| g[k].as_u64().unwrap_or(0);
+        if n("blocked") > 0 {
+            // Proof that nothing reached the page: the guard's listeners ran
+            // before every page listener (installed at document creation) and
+            // stopped every event Schlub sent, including the move that brings
+            // the pointer over the target and the boundary events it causes (a
+            // hover the page reacted to is an effect), and judged every one of
+            // them (`Proof::Complete`, none expired). Then the input was
+            // effectively never sent, and checking again is as safe as before
+            // the first attempt.
+            if proof == Proof::Complete
+                && g["first"] == true
+                && n("seen") > 0
+                && n("hits") == 0
+                && n("passed") == 0
+                && n("late") == 0
+                && n("blocked") == n("seen")
+            {
+                mark.clear();
+                let mut e = BrowserError::new(ErrorCode::NotActionable, "The target kept moving or changing at the moment of input.")
+                    .phase("actionability")
+                    .detail(json!({"guard": g}));
+                e.retry = true;
+                return Err(e);
+            }
+            return Err(BrowserError::new(
+                ErrorCode::StaleRef,
+                "The page changed at the last moment and the input would have reached a different element, so Schlub stopped it. Observe again before retrying.",
+            )
+            .phase("dispatch")
+            .detail(json!({"guard": g})));
         }
         Ok(())
     }
 
-    /// Wait for fill actionability; returns "value" or "content".
-    async fn ready_for_fill(&self, sel: &Selector, target: &mut Target, deadline: Instant) -> Res<String> {
-        let mut attempts = 0;
-        loop {
-            self.check_alive().map_err(|e| e.phase("actionability"))?;
-            let pending = match self.call_on(target.backend, EDITABLE_FN, vec![], deadline).await? {
-                Some(v) if v["attached"] == true => match v["why"].as_str() {
-                    Some("password") => {
-                        return Err(BrowserError::new(
-                            ErrorCode::HumanRequired,
-                            "This is a password field. Passwords must be entered by a person, not sent by an agent.",
-                        )
-                        .phase("actionability"));
-                    }
-                    Some("disabled") => Pending::Disabled,
-                    Some(_) => {
-                        return Err(
-                            BrowserError::new(ErrorCode::NotActionable, "The target is not an editable text field.").phase("actionability")
-                        );
-                    }
-                    None => {
-                        let _ = self.page("DOM.scrollIntoViewIfNeeded", json!({"backendNodeId": target.backend}), deadline).await;
-                        if self.quads(target.backend, deadline).await?.iter().any(|q| quad_area(q) > 0.0) {
-                            self.revalidate(target, deadline).await?;
-                            return Ok(v["kind"].as_str().unwrap_or("value").to_string());
-                        }
-                        Pending::Invisible
-                    }
-                },
-                _ => {
-                    self.reresolve(sel, target, &mut attempts, deadline).await?;
-                    continue;
-                }
-            };
-            if Instant::now() + SAMPLE >= deadline {
-                return Err(not_ready(pending));
+    /// Read and remove the dispatch guard armed for `t`.
+    async fn read_guard(&self, t: &Target, deadline: Instant) -> GuardRead {
+        let Some(ctx) = self.state.with(|s| s.world.as_ref().map(|(_, c)| *c)) else {
+            return GuardRead::Gone;
+        };
+        let d = (Instant::now() + Duration::from_millis(500)).min(deadline.max(Instant::now() + Duration::from_millis(100)));
+        match self.page("Runtime.evaluate", json!({"expression": GUARD_READ, "contextId": ctx, "returnByValue": true}), d).await {
+            Ok(r) => {
+                let v = r["result"]["value"].clone();
+                if v.is_null() { GuardRead::Gone } else { GuardRead::Read(v) }
             }
-            tokio::time::sleep(SAMPLE).await;
+            // A context that went away with its document is expected after a
+            // navigating click; anything else leaves the guard's verdict, and
+            // so the input's destination, unknown.
+            Err(_)
+                if self.current_loader().as_deref() != Some(t.loader.as_str())
+                    || self.state.with(|s| s.world.as_ref().map(|(_, c)| *c)) != Some(ctx) =>
+            {
+                GuardRead::Gone
+            }
+            Err(_) => {
+                self.state.quietly(|s| s.guard_unread = Some(t.loader.clone()));
+                GuardRead::Failed
+            }
         }
     }
 
-    /// Replace the field's content with `text`; returns whether the value reads back equal.
-    async fn dispatch_fill(&self, target: &Target, kind: String, text: &str, mark: &DispatchMark, deadline: Instant) -> Res<bool> {
-        // Focus and selection already change page state (focus handlers can run).
-        mark.mark();
-        self.page("DOM.focus", json!({"backendNodeId": target.backend}), deadline)
+    /// A guard whose read failed may still be armed in its document; remove it
+    /// before any further input, which it would otherwise judge (or stop).
+    /// Nothing has been sent yet, so a page that does not answer is reported
+    /// without an effect.
+    async fn disarm_unread_guard(&self, deadline: Instant) -> Res<()> {
+        let Some(loader) = self.state.with(|s| s.guard_unread.clone()) else { return Ok(()) };
+        let ctx = self.state.with(|s| s.world.as_ref().filter(|(l, _)| *l == loader).map(|(_, c)| *c));
+        if self.current_loader().as_deref() == Some(loader.as_str())
+            && let Some(ctx) = ctx
+        {
+            let d = (Instant::now() + Duration::from_millis(500)).min(deadline);
+            if self.page("Runtime.evaluate", json!({"expression": GUARD_READ, "contextId": ctx, "returnByValue": true}), d).await.is_err() {
+                return Err(BrowserError::new(
+                    ErrorCode::NotActionable,
+                    "The page is not responding, so no input was sent. Wait or reload the page.",
+                )
+                .phase("actionability"));
+            }
+        }
+        self.state.quietly(|s| s.guard_unread = None);
+        Ok(())
+    }
+
+    /// Let the page settle after input sent inside an action, and record the
+    /// instant the settle was measured from when it succeeded, so `act` knows
+    /// the page was already quiet after this input (`input_settled_from`).
+    async fn settle_input(&self, deadline: Instant) -> bool {
+        let start = Instant::now();
+        let ok = self.settle_since(start, deadline).await;
+        self.state.quietly(|s| s.input_settled_from = ok.then_some(start));
+        ok
+    }
+
+    // ---- input primitives ---------------------------------------------------------
+
+    async fn mouse(&self, params: Value, deadline: Instant) -> Res<()> {
+        self.page("Input.dispatchMouseEvent", params, deadline).await.map(|_| ()).map_err(|e| dispatch_err(e.into()))
+    }
+
+    /// Press and release `count` times (2 = double click), never leaving a
+    /// button held down if a release fails.
+    async fn mouse_click(&self, (x, y): (f64, f64), button: MouseButton, mods: Modifiers, count: u32, deadline: Instant) -> Res<()> {
+        let m = mods.bits();
+        let bit = button_bit(button);
+        self.mouse(json!({"type": "mouseMoved", "x": x, "y": y, "modifiers": m}), deadline).await?;
+        for n in 1..=count {
+            self.mouse(
+                json!({"type": "mousePressed", "x": x, "y": y, "button": button.as_str(), "buttons": bit, "clickCount": n, "modifiers": m}),
+                deadline,
+            )
+            .await?;
+            let release =
+                json!({"type": "mouseReleased", "x": x, "y": y, "button": button.as_str(), "buttons": 0, "clickCount": n, "modifiers": m});
+            if let Err(e) = self.mouse(release.clone(), deadline).await {
+                self.release_safely(release).await;
+                return Err(e);
+            }
+        }
+        Ok(())
+    }
+
+    async fn release_safely(&self, release: Value) {
+        if !self.conn.is_closed() {
+            let _ = self.page("Input.dispatchMouseEvent", release, Instant::now() + Duration::from_millis(500)).await;
+        }
+    }
+
+    async fn tap(&self, (x, y): (f64, f64), deadline: Instant) -> Res<()> {
+        self.page("Input.dispatchTouchEvent", json!({"type": "touchStart", "touchPoints": [{"x": x, "y": y}]}), deadline)
             .await
-            .map_err(|e| BrowserError::from(e).phase("dispatch"))?;
-        let sel = self.call_on(target.backend, SELECT_ALL_FN, vec![], deadline).await?;
-        if sel != Some(Value::String("ok".into())) {
-            self.page(
-                "Input.dispatchKeyEvent",
-                json!({"type": "rawKeyDown", "key": "a", "code": "KeyA", "windowsVirtualKeyCode": 65, "modifiers": 2, "commands": ["selectAll"]}),
-                deadline,
-            )
-            .await?;
-            self.page(
-                "Input.dispatchKeyEvent",
-                json!({"type": "keyUp", "key": "a", "code": "KeyA", "windowsVirtualKeyCode": 65, "modifiers": 2}),
+            .map_err(|e| dispatch_err(e.into()))?;
+        self.page("Input.dispatchTouchEvent", json!({"type": "touchEnd", "touchPoints": []}), deadline)
+            .await
+            .map(|_| ())
+            .map_err(|e| dispatch_err(e.into()))
+    }
+
+    /// A pointer sequence at fractions of the target's box (its bounding box at
+    /// the actionability check).
+    async fn pointer_steps(&self, quad: &[f64; 8], steps: &[PointerStep], deadline: Instant) -> Res<()> {
+        let (x0, y0, x1, y1) = bbox(quad);
+        let mut buttons = 0u32;
+        let mut last = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
+        for s in steps {
+            let (x, y) = (x0 + (x1 - x0) * s.x, y0 + (y1 - y0) * s.y);
+            last = (x, y);
+            let p = match s.kind {
+                // A move while a button is held names it, as real input does
+                // (Chromium's drag detection relies on it).
+                PointerKind::Move => {
+                    let held =
+                        [MouseButton::Left, MouseButton::Right, MouseButton::Middle].into_iter().find(|b| buttons & button_bit(*b) != 0);
+                    json!({"type": "mouseMoved", "x": x, "y": y, "button": held.map_or("none", MouseButton::as_str), "buttons": buttons})
+                }
+                PointerKind::Down => {
+                    buttons |= button_bit(s.button);
+                    json!({"type": "mousePressed", "x": x, "y": y, "button": s.button.as_str(), "buttons": buttons, "clickCount": 1})
+                }
+                PointerKind::Up => {
+                    buttons &= !button_bit(s.button);
+                    json!({"type": "mouseReleased", "x": x, "y": y, "button": s.button.as_str(), "buttons": buttons, "clickCount": 1})
+                }
+            };
+            if let Err(e) = self.mouse(p, deadline).await {
+                if buttons != 0 {
+                    self.release_safely(
+                        json!({"type": "mouseReleased", "x": last.0, "y": last.1, "button": "left", "buttons": 0, "clickCount": 1}),
+                    )
+                    .await;
+                }
+                return Err(e);
+            }
+        }
+        // Never leave a button held at the end of a sequence.
+        if buttons != 0 {
+            self.mouse(
+                json!({"type": "mouseReleased", "x": last.0, "y": last.1, "button": "left", "buttons": 0, "clickCount": 1}),
                 deadline,
             )
             .await?;
         }
-        if text.is_empty() {
-            self.page(
-                "Input.dispatchKeyEvent",
-                json!({"type": "rawKeyDown", "key": "Delete", "code": "Delete", "windowsVirtualKeyCode": 46}),
-                deadline,
-            )
-            .await?;
-            self.page(
-                "Input.dispatchKeyEvent",
-                json!({"type": "keyUp", "key": "Delete", "code": "Delete", "windowsVirtualKeyCode": 46}),
-                deadline,
-            )
-            .await?;
-        } else {
-            self.page("Input.insertText", json!({"text": text}), deadline).await.map_err(|e| BrowserError::from(e).phase("dispatch"))?;
+        Ok(())
+    }
+
+    async fn key_event(&self, kind: &str, k: &KeyDef, mods: u8, text: bool, commands: &[&str], deadline: Instant) -> Res<()> {
+        let mut p = json!({"type": kind, "key": k.key, "code": k.code, "windowsVirtualKeyCode": k.key_code, "modifiers": mods});
+        if text && let Some(t) = &k.text {
+            p["text"] = json!(t);
+            p["unmodifiedText"] = json!(t);
         }
-        let value = self.call_on(target.backend, VALUE_FN, vec![], deadline).await?;
+        if !commands.is_empty() {
+            p["commands"] = json!(commands);
+        }
+        self.page("Input.dispatchKeyEvent", p, deadline).await.map(|_| ()).map_err(|e| dispatch_err(e.into()))
+    }
+
+    /// Press one chord: key down (with text when it types), key up.
+    async fn press(&self, c: &Chord, deadline: Instant) -> Res<()> {
+        let mods = c.bits();
+        // Text is produced only without command modifiers (Control/Alt/Meta).
+        let types = c.key.text.is_some() && !(c.control || c.alt || c.meta);
+        let commands: Vec<&str> = c.command().into_iter().collect();
+        self.key_event(if types { "keyDown" } else { "rawKeyDown" }, &c.key, mods, types, &commands, deadline).await?;
+        self.key_event("keyUp", &c.key, mods, false, &[], deadline).await
+    }
+
+    // ---- text ---------------------------------------------------------------------
+
+    /// Focus the target and confirm it (or something inside it) has focus.
+    async fn focus_target(&self, t: &Target, deadline: Instant) -> Res<()> {
+        self.page("DOM.focus", json!({"backendNodeId": t.backend}), deadline).await.map_err(|e| dispatch_err(e.into()))?;
+        if self.call_on(t.backend, FOCUSED_FN, vec![], deadline).await? != Some(Value::Bool(true)) {
+            return Err(BrowserError::new(
+                ErrorCode::OutcomeUnknown,
+                "The field did not keep focus, so no text was typed. Check the page.",
+            )
+            .phase("dispatch"));
+        }
+        Ok(())
+    }
+
+    /// Arm the guard for keyboard input on an editable target.
+    async fn arm_keys(&self, t: &Target, deadline: Instant) -> Res<()> {
+        if self
+            .call_on(
+                t.backend,
+                GUARD_FN,
+                vec![json!({"value": KEY_EVENTS}), json!({"value": null}), json!({"value": null}), json!({"value": guard_ms(deadline)})],
+                deadline,
+            )
+            .await?
+            != Some(Value::Bool(true))
+        {
+            return Err(
+                BrowserError::new(ErrorCode::StaleRef, "The target was removed just before the action. Observe again.").phase("dispatch")
+            );
+        }
+        Ok(())
+    }
+
+    async fn check_guard(&self, t: &Target, deadline: Instant) -> Res<()> {
+        match self.read_guard(t, deadline).await {
+            GuardRead::Read(g) if g["blocked"].as_u64().unwrap_or(0) > 0 => Err(BrowserError::new(
+                ErrorCode::OutcomeUnknown,
+                "Focus moved to another element while typing, so Schlub stopped the input there. Part of the text may have been entered. Check the field.",
+            )
+            .phase("dispatch")
+            .detail(json!({"guard": g}))),
+            GuardRead::Failed => Err(BrowserError::new(
+                ErrorCode::OutcomeUnknown,
+                "Schlub could not confirm where the keys landed. Check the field before retrying.",
+            )
+            .phase("dispatch")),
+            _ => Ok(()),
+        }
+    }
+
+    /// Replace the field's content with `text` (empty clears it).
+    async fn fill(&self, sel: &Selector, text: &str, mark: &DispatchMark, deadline: Instant) -> Res<Done> {
+        let r = self.ready(sel, Need::Edit, deadline).await?;
+        let content = r.info["edit"] == "content";
+        self.revalidate(&r.t, deadline).await?;
+        // Focus already changes page state (focus handlers can run).
+        mark.mark();
+        self.focus_target(&r.t, deadline).await?;
+        self.arm_keys(&r.t, deadline).await?;
+        let sent = async {
+            if self.call_on(r.t.backend, SELECT_ALL_FN, vec![], deadline).await? != Some(Value::String("ok".into())) {
+                let a = char_key('a').expect("letter").0;
+                self.press(&Chord { alt: false, control: true, meta: false, shift: false, key: a }, deadline).await?;
+            }
+            if text.is_empty() {
+                let del = parse_chord("Delete").expect("named key");
+                self.press(&del, deadline).await
+            } else {
+                self.page("Input.insertText", json!({"text": text}), deadline).await.map(|_| ()).map_err(|e| dispatch_err(e.into()))
+            }
+        }
+        .await;
+        self.check_guard(&r.t, deadline).await?;
+        sent?;
+        let value = self.call_on(r.t.backend, VALUE_FN, vec![], deadline).await?;
         let actual = value.as_ref().and_then(Value::as_str).unwrap_or_default();
-        Ok(if kind == "content" { actual.trim_end_matches('\n') == text } else { actual == text })
+        let matches = if content { actual.trim_end_matches('\n') == text } else { actual == text };
+        let mut warnings = Vec::new();
+        if !matches {
+            warnings.push(Warning::new(
+                "value_changed",
+                "The field holds a different value than the text sent (the site may have reformatted or rejected it).",
+            ));
+        }
+        Ok(Done { target: Some(r.t), dispatched: true, self_check: Some(matches), evidence: value_evidence(matches, actual), warnings })
+    }
+
+    /// Type text at the end of the field, key by key (characters no key produces,
+    /// such as most non-Latin text and emoji, are inserted as composed text).
+    async fn type_text(&self, sel: &Selector, text: &str, mark: &DispatchMark, deadline: Instant) -> Res<Done> {
+        let r = self.ready(sel, Need::Edit, deadline).await?;
+        self.revalidate(&r.t, deadline).await?;
+        mark.mark();
+        self.focus_target(&r.t, deadline).await?;
+        let before =
+            self.call_on(r.t.backend, VALUE_FN, vec![], deadline).await?.and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
+        let _ = self.call_on(r.t.backend, CARET_END_FN, vec![], deadline).await?;
+        self.arm_keys(&r.t, deadline).await?;
+        let sent = async {
+            for c in text.chars() {
+                match char_key(c) {
+                    Some((k, shift)) => {
+                        let chord = Chord { alt: false, control: false, meta: false, shift, key: k };
+                        self.press(&chord, deadline).await?;
+                    }
+                    None => {
+                        self.page("Input.insertText", json!({"text": c.to_string()}), deadline)
+                            .await
+                            .map_err(|e| dispatch_err(e.into()))?;
+                    }
+                }
+            }
+            Ok::<(), BrowserError>(())
+        }
+        .await;
+        self.check_guard(&r.t, deadline).await?;
+        sent?;
+        let after =
+            self.call_on(r.t.backend, VALUE_FN, vec![], deadline).await?.and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
+        let content = r.info["edit"] == "content";
+        let expected = format!("{before}{text}");
+        let matches = if content { after.trim_end_matches('\n') == expected.trim_end_matches('\n') } else { after == expected };
+        let mut warnings = Vec::new();
+        if !matches {
+            warnings.push(Warning::new(
+                "value_changed",
+                "The field does not end with exactly the typed text (the site may have reformatted, filtered or completed it).",
+            ));
+        }
+        Ok(Done { target: Some(r.t), dispatched: true, self_check: Some(matches), evidence: value_evidence(matches, &after), warnings })
+    }
+
+    /// Press a key or chord, on the target (focused first) or on whatever has focus.
+    async fn key(&self, sel: Option<&Selector>, chord: &str, mark: &DispatchMark, deadline: Instant) -> Res<Done> {
+        let c = parse_chord(chord).map_err(|m| BrowserError::new(ErrorCode::InvalidRequest, m).phase("validate"))?;
+        let target = match sel {
+            Some(sel) => {
+                let r = self.ready(sel, Need::Visible, deadline).await?;
+                self.revalidate(&r.t, deadline).await?;
+                mark.mark();
+                self.focus_target(&r.t, deadline).await?;
+                self.arm_keys(&r.t, deadline).await?;
+                Some(r.t)
+            }
+            None => {
+                self.check_alive().map_err(|e| e.phase("dispatch"))?;
+                mark.mark();
+                None
+            }
+        };
+        let sent = self.press(&c, deadline).await;
+        if let Some(t) = &target {
+            self.check_guard(t, deadline).await?;
+        }
+        sent?;
+        Ok(Done::sent(target, json!({"kind": "dispatch", "input": "key", "key": chord})))
+    }
+
+    // ---- form controls ------------------------------------------------------------
+
+    /// Set a checkbox, radio button or switch to `want`. Does nothing (and sends
+    /// nothing) when it is already in that state.
+    async fn check(&self, sel: &Selector, want: bool, mark: &DispatchMark, deadline: Instant) -> Res<Done> {
+        let (t, _) = self.resolve(sel, deadline).await.map_err(|e| e.phase("resolve"))?;
+        let st = self.call_on(t.backend, CHECK_STATE_FN, vec![], deadline).await?.unwrap_or(Value::Null);
+        let state = &st["state"];
+        if state.is_null() {
+            return Err(
+                BrowserError::new(ErrorCode::NotActionable, "The target is not a checkbox, radio button or switch.").phase("actionability")
+            );
+        }
+        if *state == Value::Bool(want) {
+            return Ok(Done {
+                target: Some(t),
+                dispatched: false,
+                self_check: Some(true),
+                evidence: json!({"kind": "checked", "checked": want, "already": true}),
+                warnings: Vec::new(),
+            });
+        }
+        if !want && st["radio"] == true {
+            return Err(BrowserError::new(
+                ErrorCode::NotActionable,
+                "A radio button cannot be unchecked directly. Check another option in its group instead.",
+            )
+            .phase("actionability"));
+        }
+        let r = self.ready(sel, Need::Pointer, deadline).await?;
+        self.guarded(&r, POINTER_EVENTS, Proof::Complete, mark, deadline, |s| {
+            s.mouse_click(r.pt, MouseButton::Left, Modifiers::default(), 1, deadline)
+        })
+        .await?;
+        self.settle_input(deadline).await;
+        let now = self.call_on(r.t.backend, CHECK_STATE_FN, vec![], deadline).await?.unwrap_or(Value::Null);
+        if now["state"] != Value::Bool(want) {
+            return Err(BrowserError::new(
+                ErrorCode::OutcomeUnknown,
+                format!(
+                    "The click was sent, but the control is still {}. Check the page before trying again.",
+                    if want { "unchecked" } else { "checked" }
+                ),
+            )
+            .phase("verify"));
+        }
+        Ok(Done {
+            target: Some(r.t),
+            dispatched: true,
+            self_check: Some(true),
+            evidence: json!({"kind": "checked", "checked": want}),
+            warnings: Vec::new(),
+        })
+    }
+
+    /// Choose options: a native `<select>` by option value or label, or one
+    /// option of an ARIA listbox by its exact name (clicked like a user would).
+    async fn select(&self, sel: &Selector, values: &[String], mark: &DispatchMark, deadline: Instant) -> Res<Done> {
+        let (t, _) = self.resolve(sel, deadline).await.map_err(|e| e.phase("resolve"))?;
+        let plan = self.call_on(t.backend, SELECT_PLAN_FN, vec![json!({"value": values})], deadline).await?.unwrap_or(Value::Null);
+        if plan["native"] == true {
+            if let Some(err) = plan["error"].as_str() {
+                let v = plan["value"].as_str().unwrap_or_default();
+                let msg = match err {
+                    "missing" => format!("The list has no option with value or label {v:?}."),
+                    "ambiguous" => format!("Several options match {v:?}. Use the option's value instead."),
+                    _ => format!("The option {v:?} is disabled."),
+                };
+                return Err(BrowserError::new(ErrorCode::NotFound, msg).phase("resolve"));
+            }
+            if values.len() > 1 && plan["multiple"] != true {
+                return Err(BrowserError::new(ErrorCode::NotActionable, "This list allows only one choice.").phase("actionability"));
+            }
+            if plan["same"] == true {
+                return Ok(Done {
+                    target: Some(t),
+                    dispatched: false,
+                    self_check: Some(true),
+                    evidence: json!({"kind": "selected", "values": values, "already": true}),
+                    warnings: Vec::new(),
+                });
+            }
+            let r = self.ready(sel, Need::Visible, deadline).await?;
+            self.revalidate(&r.t, deadline).await?;
+            mark.mark();
+            let _ = self.page("DOM.focus", json!({"backendNodeId": r.t.backend}), deadline).await;
+            // The options may have changed since the plan (while waiting for
+            // actionability, or in a focus handler): the values are resolved
+            // again at the moment of applying, never by the planned positions.
+            let applied = self.call_on(r.t.backend, SELECT_APPLY_FN, vec![json!({"value": values})], deadline).await?;
+            let applied = applied.unwrap_or(Value::Null);
+            if let Some(err) = applied["error"].as_str() {
+                let v = applied["value"].as_str().unwrap_or_default();
+                return Err(BrowserError::new(
+                    ErrorCode::StaleRef,
+                    format!(
+                        "The list's options changed just before the choice ({v:?} is now {err}), so nothing was selected. Observe the list again."
+                    ),
+                )
+                .phase("dispatch"));
+            }
+            if applied["applied"] != true {
+                return Err(
+                    BrowserError::new(ErrorCode::StaleRef, "The list went away just before the choice. Observe again.").phase("dispatch")
+                );
+            }
+            self.settle_input(deadline).await;
+            let ok = self
+                .call_on(r.t.backend, SELECTED_MATCH_FN, vec![json!({"value": values})], deadline)
+                .await?
+                .is_some_and(|v| v["ok"] == true);
+            let mut warnings = Vec::new();
+            if !ok {
+                warnings.push(Warning::new(
+                    "value_changed",
+                    "The list shows a different choice than the one made (the site may have changed it).",
+                ));
+            }
+            return Ok(Done {
+                target: Some(r.t),
+                dispatched: true,
+                self_check: Some(ok),
+                evidence: json!({"kind": "selected", "values": values, "matches": ok}),
+                warnings,
+            });
+        }
+        // ARIA listbox: click the one option with this exact name.
+        if t.role != "listbox" {
+            return Err(BrowserError::new(
+                ErrorCode::NotActionable,
+                "The target is not a list of options. For a custom dropdown, click it open, then click the option.",
+            )
+            .phase("actionability"));
+        }
+        if values.len() != 1 {
+            return Err(
+                BrowserError::new(ErrorCode::NotActionable, "Choose one option at a time in this kind of list.").phase("actionability")
+            );
+        }
+        if t.node.is_none() {
+            return Err(BrowserError::new(ErrorCode::NotActionable, "The list is not visible.").phase("actionability"));
+        }
+        let option = Selector {
+            kind: crate::protocol::request::SelectorKind::Role { role: "option".into(), name: Some(values[0].clone()), has_text: None },
+            within: t.r#ref.clone().map(|r| Box::new(Selector::new(crate::protocol::request::SelectorKind::Ref(r)))),
+        };
+        let r = self.ready(&option, Need::Pointer, deadline).await?;
+        self.guarded(&r, POINTER_EVENTS, Proof::Complete, mark, deadline, |s| {
+            s.mouse_click(r.pt, MouseButton::Left, Modifiers::default(), 1, deadline)
+        })
+        .await?;
+        self.settle_input(deadline).await;
+        let ok = self.call_on(r.t.backend, ARIA_SELECTED_FN, vec![], deadline).await? == Some(Value::Bool(true));
+        Ok(Done {
+            target: Some(r.t),
+            dispatched: true,
+            self_check: Some(ok),
+            evidence: json!({"kind": "selected", "values": values, "matches": ok}),
+            warnings: Vec::new(),
+        })
+    }
+
+    // ---- scrolling ----------------------------------------------------------------
+
+    /// Scroll a container (or the page) by a distance, or until `to` is found.
+    async fn scroll(
+        &self,
+        sel: Option<&Selector>,
+        dx: i64,
+        dy: i64,
+        to: Option<&Selector>,
+        mark: &DispatchMark,
+        deadline: Instant,
+    ) -> Res<Done> {
+        // The scroll container: the target, or the document.
+        let container = match sel {
+            Some(s) => Some(self.resolve(s, deadline).await.map_err(|e| e.phase("resolve"))?.0),
+            None => None,
+        };
+        let on = |c: &Option<Target>| c.as_ref().map(|t| t.backend);
+        let Some(to) = to else {
+            mark.mark();
+            let moved = self.scroll_by(on(&container), dx as f64, dy as f64, deadline).await?;
+            return Ok(Done::sent(
+                container,
+                json!({"kind": "scroll", "moved": {"dx": moved["dx"], "dy": moved["dy"]}, "atEnd": moved["atEnd"]}),
+            ));
+        };
+        // Scroll-to-find: look, then scroll by most of a screen, until the element
+        // exists, the end is reached twice (once from the top), or the deadline.
+        // Without a container the page goes first; once it is exhausted, each of
+        // the page's scroll containers that hides content is searched the same way
+        // (a virtual list inside a fixed-height panel is the common case), so a
+        // caller need not know which panel holds the element.
+        let mut boxes: Vec<Option<i64>> = vec![on(&container)];
+        let mut looked_for_panels = container.is_some();
+        let mut current = 0usize;
+        let mut steps = 0usize;
+        let mut wrapped = false;
+        loop {
+            let (idx, loader) = fresh_index(self, deadline).await?;
+            match self.resolve_in(&idx, &loader, to, deadline).await {
+                Ok(t) => {
+                    if steps > 0 || !self.is_visible(t.backend, deadline).await? {
+                        mark.mark();
+                        let _ = self.call_on(t.backend, CENTER_FN, vec![], deadline).await?;
+                        self.settle_input(deadline).await;
+                    }
+                    // Already in view without scrolling: nothing was sent.
+                    let dispatched = mark.dispatched();
+                    return Ok(Done {
+                        target: Some(t),
+                        dispatched,
+                        self_check: None,
+                        evidence: json!({"kind": "scrolledTo", "steps": steps}),
+                        warnings: Vec::new(),
+                    });
+                }
+                Err(e) if e.code == ErrorCode::NotFound && !to.is_ref() => {}
+                Err(e) => return Err(e.phase("resolve")),
+            }
+            // Stop with time to spare: running into the deadline mid-scroll would
+            // turn a plain "not there" into an unknown outcome.
+            if steps >= limits::MAX_SCROLL_STEPS || Instant::now() + SCROLL_SEARCH_MARGIN >= deadline {
+                return Err(BrowserError::new(
+                    ErrorCode::NotFound,
+                    "The element did not appear while scrolling, before the step or time limit. Give the action more time (timeoutMs) or a narrower container.",
+                )
+                .phase("resolve")
+                .detail(json!({"steps": steps, "containers": boxes.len(), "searched": current + 1})));
+            }
+            let at = boxes[current];
+            let st = self.scroll_state(at, deadline).await?;
+            let page = st["ch"].as_f64().unwrap_or(600.0).max(50.0);
+            mark.mark();
+            let moved = self.scroll_by(at, 0.0, (page * 0.85).round(), deadline).await?;
+            steps += 1;
+            if moved["dy"].as_f64().unwrap_or(0.0).abs() < 1.0 {
+                if wrapped {
+                    // This container is exhausted: move to the next one.
+                    if !looked_for_panels {
+                        looked_for_panels = true;
+                        let mut panels: Vec<i64> = self.scrollers(deadline).await?.into_keys().collect();
+                        panels.sort_unstable();
+                        boxes.extend(panels.into_iter().map(Some));
+                    }
+                    current += 1;
+                    wrapped = false;
+                    if current >= boxes.len() {
+                        let msg = if boxes.len() > 1 {
+                            "Scrolled through the page and each of its scrolling panels without finding the element."
+                        } else {
+                            "Scrolled through the whole list without finding the element."
+                        };
+                        return Err(BrowserError::new(ErrorCode::NotFound, msg)
+                            .phase("resolve")
+                            .detail(json!({"steps": steps, "containers": boxes.len()})));
+                    }
+                    continue;
+                }
+                wrapped = true;
+                self.scroll_top(at, deadline).await?;
+            }
+            self.settle_input(deadline).await;
+        }
+    }
+
+    async fn scroll_target(&self, backend: Option<i64>, f: &str, args: Vec<Value>, deadline: Instant) -> Res<Value> {
+        match backend {
+            Some(b) => self.call_on(b, f, args, deadline).await?.ok_or_else(|| {
+                BrowserError::new(ErrorCode::StaleRef, "The scroll container was removed. Observe again.").phase("dispatch")
+            }),
+            None => {
+                let ctx = self.world(deadline).await?;
+                let call_args: Vec<String> = args.iter().map(|a| a["value"].to_string()).collect();
+                let expr = format!("({f}).call(document, {})", call_args.join(", "));
+                let r =
+                    self.page("Runtime.evaluate", json!({"expression": expr, "contextId": ctx, "returnByValue": true}), deadline).await?;
+                Ok(r["result"]["value"].clone())
+            }
+        }
+    }
+
+    async fn scroll_by(&self, backend: Option<i64>, dx: f64, dy: f64, deadline: Instant) -> Res<Value> {
+        self.scroll_target(backend, SCROLL_BY_FN, vec![json!({"value": dx}), json!({"value": dy})], deadline).await
+    }
+
+    async fn scroll_state(&self, backend: Option<i64>, deadline: Instant) -> Res<Value> {
+        self.scroll_target(backend, SCROLL_STATE_FN, vec![], deadline).await
+    }
+
+    async fn scroll_top(&self, backend: Option<i64>, deadline: Instant) -> Res<Value> {
+        self.scroll_target(backend, SCROLL_TOP_FN, vec![], deadline).await
+    }
+
+    // ---- drag ---------------------------------------------------------------------
+
+    /// Drag the target onto `to`. HTML drag and drop is completed through the
+    /// browser's drag interception; pointer-driven drags get real mouse moves.
+    async fn drag(&self, sel: &Selector, to: &Selector, mark: &DispatchMark, deadline: Instant) -> Res<Done> {
+        let (src, dest) = self.drag_ends(sel, to, deadline).await?;
+        let (ax, ay) = src.pt;
+        let (bx, by) = dest.pt;
+        self.state.quietly(|s| s.drag = None);
+        self.page("Input.setInterceptDrags", json!({"enabled": true}), deadline).await.map_err(|e| dispatch_err(e.into()))?;
+        // Set once the press may have been sent: only then can a button be
+        // held, and only then is a release sent (a stray release when nothing
+        // was pressed would itself be unrecorded input).
+        let pressed = std::sync::atomic::AtomicBool::new(false);
+        let result = self
+            .guarded(&src, PRESS_EVENTS, Proof::PressOnly, mark, deadline, |s| {
+                let pressed = &pressed;
+                async move {
+                    s.mouse(json!({"type": "mouseMoved", "x": ax, "y": ay}), deadline).await?;
+                    pressed.store(true, std::sync::atomic::Ordering::SeqCst);
+                    s.mouse(json!({"type": "mousePressed", "x": ax, "y": ay, "button": "left", "buttons": 1, "clickCount": 1}), deadline)
+                        .await?;
+                    // Move in a few steps so drag thresholds and hover effects trigger.
+                    for k in 1..=5 {
+                        let f = f64::from(k) / 5.0;
+                        // `button` must name the held button: Chromium starts an HTML
+                        // drag only from moves that carry it (probed on Chrome 159).
+                        s.mouse(
+                            json!({"type": "mouseMoved", "x": ax + (bx - ax) * f, "y": ay + (by - ay) * f, "button": "left", "buttons": 1}),
+                            deadline,
+                        )
+                        .await?;
+                    }
+                    Ok(())
+                }
+            })
+            .await;
+        // `Input.dragIntercepted` arrives as an event, possibly after the last
+        // move returned. A page that starts no HTML drag never sends it, so the
+        // wait is short and bounded; then it is a plain pointer drag.
+        if result.is_ok() {
+            let d = (Instant::now() + DRAG_START_WAIT).min(deadline);
+            let _ = super::session::wait_state(&self.state, d, |s| s.drag.is_some()).await;
+        }
+        let intercepted = self.state.with(|s| s.drag.clone());
+        let mut mode = "pointer";
+        let mut dropped: Res<()> = Ok(());
+        if let (Ok(()), Some(data)) = (&result, &intercepted) {
+            mode = "html";
+            for kind in ["dragEnter", "dragOver", "drop"] {
+                if let Err(e) = self.page("Input.dispatchDragEvent", json!({"type": kind, "x": bx, "y": by, "data": data}), deadline).await
+                {
+                    dropped = Err(dispatch_err(e.into()));
+                    break;
+                }
+            }
+        }
+        // Cleanup runs on every path: never leave a button held or drags
+        // intercepted, whatever failed above.
+        let release = json!({"type": "mouseReleased", "x": bx, "y": by, "button": "left", "buttons": 0, "clickCount": 1});
+        let released = if !pressed.load(std::sync::atomic::Ordering::SeqCst) {
+            Ok(())
+        } else if result.is_err() || dropped.is_err() {
+            self.release_safely(release).await;
+            Ok(())
+        } else {
+            self.mouse(release, deadline).await
+        };
+        if !self.conn.is_closed() {
+            let _ = self.page("Input.setInterceptDrags", json!({"enabled": false}), Instant::now() + Duration::from_millis(500)).await;
+        }
+        self.state.quietly(|s| s.drag = None);
+        result?;
+        dropped?;
+        released?;
+        Ok(Done::sent(Some(src.t), json!({"kind": "dispatch", "input": "drag", "mode": mode, "to": dest.t.to_json()})))
+    }
+
+    /// Ready both ends of a drag so that both are on screen at once. Making one
+    /// end actionable may scroll the other away, so the other is then measured
+    /// *in place* (no scrolling): both points hold for the same scroll
+    /// position. If the source went out of view, it is brought back with the
+    /// least scrolling (`block: 'nearest'`), which keeps the destination on
+    /// screen whenever both fit, and both are measured in place again. Ends
+    /// that cannot both be visible are refused rather than dragged blind.
+    async fn drag_ends(&self, sel: &Selector, to: &Selector, deadline: Instant) -> Res<(Ready, Ready)> {
+        let first = self.ready(sel, Need::Pointer, deadline).await?;
+        let dest = self.ready(to, Need::Hover, deadline).await?;
+        if let Some(src) = self.ready_in_place(sel, Need::Pointer, deadline).await? {
+            return Ok((src, dest));
+        }
+        let _ = self.call_on(first.t.backend, NEAREST_FN, vec![], deadline).await?;
+        if let Some(src) = self.ready_in_place(sel, Need::Pointer, deadline).await?
+            && let Some(dest) = self.ready_in_place(to, Need::Hover, deadline).await?
+        {
+            return Ok((src, dest));
+        }
+        Err(BrowserError::new(
+            ErrorCode::NotActionable,
+            "The item and the place to drop it could not be brought on screen together, so nothing was dragged. Make the window larger or move them closer first.",
+        )
+        .phase("actionability"))
+    }
+
+    /// Actionability without scrolling: `None` if the target is not usable
+    /// where it is now. Transient states (moving, changing) are sampled a few
+    /// times; a target outside the viewport or covered is not waited for.
+    async fn ready_in_place(&self, sel: &Selector, need: Need, deadline: Instant) -> Res<Option<Ready>> {
+        let mut centered = true;
+        for _ in 0..IN_PLACE_SAMPLES {
+            match self.ready_once(sel, need, true, &mut centered, deadline).await? {
+                Ok(r) => return Ok(Some(r)),
+                Err(Pending::Moving | Pending::Changing) if Instant::now() + SAMPLE < deadline => tokio::time::sleep(SAMPLE).await,
+                Err(_) => return Ok(None),
+            }
+        }
+        Ok(None)
     }
 }
 
-fn kind_name(k: PredicateKind) -> &'static str {
-    match k {
-        PredicateKind::Visible => "visible",
-        PredicateKind::Hidden => "hidden",
+fn button_bit(b: MouseButton) -> u32 {
+    match b {
+        MouseButton::Left => 1,
+        MouseButton::Right => 2,
+        MouseButton::Middle => 4,
     }
+}
+
+fn bbox(q: &[f64; 8]) -> (f64, f64, f64, f64) {
+    let xs = [q[0], q[2], q[4], q[6]];
+    let ys = [q[1], q[3], q[5], q[7]];
+    (
+        xs.iter().copied().fold(f64::MAX, f64::min),
+        ys.iter().copied().fold(f64::MAX, f64::min),
+        xs.iter().copied().fold(f64::MIN, f64::max),
+        ys.iter().copied().fold(f64::MIN, f64::max),
+    )
+}
+
+fn same_quad(a: &[f64; 8], b: &[f64; 8]) -> bool {
+    a.iter().zip(b.iter()).all(|(x, y)| (x - y).abs() <= STILL)
+}
+
+fn dispatch_err(e: BrowserError) -> BrowserError {
+    e.phase("dispatch")
+}
+
+/// Longest field value reported back when it differs from what was sent.
+const MAX_REPORTED_VALUE: usize = 256;
+
+/// Evidence of a text entry. When the field ended up different from what was
+/// sent (a formatting or filtering field), the value it now holds is included,
+/// cut to [`MAX_REPORTED_VALUE`] bytes: the agent needs it to decide whether
+/// the result is acceptable. Only fields the agent itself just typed into are
+/// read this way, and password fields are refused before input.
+fn value_evidence(matches: bool, actual: &str) -> Value {
+    if matches {
+        return json!({"kind": "value", "matches": true});
+    }
+    let shown = truncate(actual, MAX_REPORTED_VALUE);
+    let mut ev = json!({"kind": "value", "matches": false, "value": shown, "source": "untrusted_page"});
+    if actual.len() > MAX_REPORTED_VALUE {
+        ev["truncated"] = json!(true);
+    }
+    ev
 }
 
 fn not_ready(p: Pending) -> BrowserError {
-    let (code, msg) = match p {
-        Pending::Disabled => (ErrorCode::NotActionable, "The target stayed disabled until the deadline."),
-        Pending::Invisible => (ErrorCode::NotActionable, "The target never became visible before the deadline."),
-        Pending::Moving => (ErrorCode::NotActionable, "The target kept moving until the deadline."),
-        Pending::Occluded => (ErrorCode::Occluded, "Something else covers the target, so it cannot be clicked safely."),
-    };
-    BrowserError::new(code, msg).phase("actionability")
-}
-
-fn merge(base: &Value, extra: Value) -> Value {
-    let mut out = base.clone();
-    if let (Some(o), Value::Object(e)) = (out.as_object_mut(), extra) {
-        o.extend(e);
+    match p {
+        Pending::Missing(e) => e,
+        Pending::Disabled => {
+            BrowserError::new(ErrorCode::NotActionable, "The target stayed disabled until the deadline.").phase("actionability")
+        }
+        Pending::Readonly => {
+            BrowserError::new(ErrorCode::NotActionable, "The field stayed read-only until the deadline.").phase("actionability")
+        }
+        Pending::Invisible => BrowserError::new(
+            ErrorCode::NotActionable,
+            "The target never became visible before the deadline (it may be hidden, collapsed or scrolled out of reach).",
+        )
+        .phase("actionability"),
+        Pending::Moving => BrowserError::new(ErrorCode::NotActionable, "The target kept moving until the deadline.").phase("actionability"),
+        Pending::Changing => {
+            BrowserError::new(ErrorCode::NotActionable, "The target kept changing until the deadline.").phase("actionability")
+        }
+        Pending::Occluded(by) => {
+            let what = match (by["role"].as_str(), by["name"].as_str()) {
+                (Some(r), Some(n)) if !n.is_empty() => format!(" (a {r} named {n:?})"),
+                (Some(r), _) => format!(" (a {r})"),
+                _ => String::new(),
+            };
+            BrowserError::new(
+                ErrorCode::Occluded,
+                format!("Something else covers the target{what}, so it cannot be clicked safely. Close or move it first."),
+            )
+            .phase("actionability")
+            .detail(json!({"occludedBy": by}))
+        }
     }
-    out
 }

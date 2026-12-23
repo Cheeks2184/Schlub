@@ -13,10 +13,11 @@ use serde_json::{Value, json};
 use tokio::sync::watch;
 use tokio::time::Instant;
 
+use crate::browser::predicate::Tri;
 use crate::browser::session::Session;
 use crate::browser::{BrowserError, DispatchMark};
 use crate::protocol::outcome::{Effect, ErrorBody, ErrorCode, StepRecord, Warning, combine};
-use crate::protocol::request::{ReturnMode, Step, StepKind, View};
+use crate::protocol::request::{Predicate, ReturnMode, Step, StepKind};
 
 /// Extra time past a step deadline before the executor abandons the step future.
 /// Internal waits honour the deadline themselves; this only catches a stuck call.
@@ -47,6 +48,10 @@ pub struct StepFail {
 }
 
 async fn run_kind(session: &Session, kind: &StepKind, mark: &DispatchMark, deadline: Instant) -> Result<StepOk, BrowserError> {
+    let plain = |data: Value| StepOk { effect: Effect::None, data: Some(data), target: None, evidence: None, warnings: Vec::new() };
+    // Every step reads or acts on the page, so input an earlier answer did not
+    // wait for is settled first (free when the page has been quiet since).
+    session.settle_owed(deadline).await;
     match kind {
         StepKind::Navigate(a) => {
             let n = session.navigate(a, mark, deadline).await?;
@@ -58,34 +63,29 @@ async fn run_kind(session: &Session, kind: &StepKind, mark: &DispatchMark, deadl
                 warnings: Vec::new(),
             })
         }
-        StepKind::Observe(a) => {
-            let data = match a.view {
-                View::Text => session.observe_text(a.max_bytes, deadline).await,
-                View::Semantic => session.observe_semantic(a.max_bytes, a.max_nodes, a.include_text, deadline).await,
-            }
-            .map_err(|e| e.phase("observe"))?;
-            Ok(StepOk { effect: Effect::None, data: Some(data), target: None, evidence: None, warnings: Vec::new() })
-        }
+        StepKind::Observe(a) => Ok(plain(session.observe(a, deadline).await.map_err(|e| e.phase("observe"))?)),
         StepKind::Act(a) => {
             let r = session.act(a, mark, deadline).await?;
-            Ok(StepOk {
-                effect: if r.verified { Effect::Verified } else { Effect::Dispatched },
-                data: Some(json!({"target": r.target})),
-                target: Some(r.target),
-                evidence: Some(r.evidence),
-                warnings: r.warnings,
-            })
+            let effect = match (r.dispatched, r.verified) {
+                // Already in the requested state: nothing was sent.
+                (false, _) => Effect::None,
+                (true, true) => Effect::Verified,
+                (true, false) => Effect::Dispatched,
+            };
+            Ok(StepOk { effect, data: Some(r.data), target: r.target, evidence: Some(r.evidence), warnings: r.warnings })
         }
         StepKind::Wait(a) => {
-            session.wait_predicate(&a.until, deadline).await.map_err(|e| e.phase("wait"))?;
-            Ok(StepOk {
-                effect: Effect::None,
-                data: None,
-                target: None,
-                evidence: Some(json!({"kind": "condition", "met": true})),
-                warnings: Vec::new(),
-            })
+            let met = session.wait_for(&a.until, a.stable, deadline).await.map_err(|e| e.phase("wait"))?;
+            let mut evidence = json!({"kind": "condition", "met": true});
+            if let Some(obj) = met.as_object() {
+                for (k, v) in obj {
+                    evidence[k] = v.clone();
+                }
+            }
+            Ok(StepOk { effect: Effect::None, data: None, target: None, evidence: Some(evidence), warnings: Vec::new() })
         }
+        StepKind::Extract(a) => Ok(plain(session.extract(a, deadline).await.map_err(|e| e.phase("extract"))?)),
+        StepKind::Events(a) => Ok(plain(session.events(a, deadline).await.map_err(|e| e.phase("events"))?)),
     }
 }
 
@@ -169,6 +169,44 @@ pub async fn run_batch(
     let mut last_data: Option<Value> = None;
     for (index, step) in steps.iter().enumerate() {
         let step_started = Instant::now();
+        let record = |ok: bool, effect: Effect| StepRecord {
+            index,
+            op: step.op_name().into(),
+            ok,
+            effect,
+            elapsed_ms: 0,
+            target: None,
+            evidence: None,
+            error: None,
+            skipped: false,
+            data: None,
+        };
+        // `when`: evaluated at the step boundary, against the page as it is now.
+        // False skips the step; unknown stops the batch (it would be a guess).
+        if let Some(cond) = &step.when {
+            match decide(session, cond, deadline, cancel).await {
+                Ok(true) => {}
+                Ok(false) => {
+                    let mut rec = record(true, Effect::None);
+                    rec.skipped = true;
+                    rec.evidence = Some(json!({"kind": "when", "condition": cond.kind_name(), "result": false}));
+                    rec.elapsed_ms = ms(step_started.elapsed());
+                    effects.push(Effect::None);
+                    records.push(rec);
+                    continue;
+                }
+                Err(mut body) => {
+                    body.step = Some(index);
+                    let mut rec = record(false, Effect::None);
+                    rec.error = Some(body.clone());
+                    rec.elapsed_ms = ms(step_started.elapsed());
+                    effects.push(Effect::None);
+                    records.push(rec);
+                    failure = Some(body);
+                    break;
+                }
+            }
+        }
         let budget = step.timeout.unwrap_or_else(|| step.default_timeout());
         let r = run_step(session, &step.kind, budget, deadline, cancel).await;
         let elapsed_ms = ms(step_started.elapsed());
@@ -176,32 +214,24 @@ pub async fn run_batch(
             Ok(ok) => {
                 effects.push(ok.effect);
                 warnings.extend(ok.warnings);
+                let mut rec = record(true, ok.effect);
+                rec.elapsed_ms = elapsed_ms;
+                rec.target = ok.target;
+                rec.evidence = ok.evidence;
+                if return_mode == ReturnMode::All {
+                    rec.data = ok.data.clone();
+                }
                 last_data = ok.data;
-                records.push(StepRecord {
-                    index,
-                    op: step.op_name().into(),
-                    ok: true,
-                    effect: ok.effect,
-                    elapsed_ms,
-                    target: ok.target,
-                    evidence: ok.evidence,
-                    error: None,
-                });
+                records.push(rec);
             }
             Err(f) => {
                 let mut body = f.error;
                 body.step = Some(index);
                 effects.push(f.effect);
-                records.push(StepRecord {
-                    index,
-                    op: step.op_name().into(),
-                    ok: false,
-                    effect: f.effect,
-                    elapsed_ms,
-                    target: None,
-                    evidence: None,
-                    error: Some(body.clone()),
-                });
+                let mut rec = record(false, f.effect);
+                rec.elapsed_ms = elapsed_ms;
+                rec.error = Some(body.clone());
+                records.push(rec);
                 failure = Some(body);
                 break;
             }
@@ -216,6 +246,29 @@ pub async fn run_batch(
         data["last"] = d;
     }
     BatchRun { ok, effect: combine(&effects, !ok), data, error: failure, warnings, steps_ms: ms(started.elapsed()) }
+}
+
+/// Decide a step's `when` condition: true, false, or a failure body (unknown,
+/// cancelled, or the page could not be read).
+async fn decide(session: &Session, cond: &Predicate, deadline: Instant, cancel: &mut watch::Receiver<bool>) -> Result<bool, ErrorBody> {
+    let check_deadline = (Instant::now() + crate::limits::DEFAULT_STEP_TIMEOUT).min(deadline);
+    let r = tokio::select! {
+        // An earlier step's unsettled input is settled first: `when` decides
+        // against the page after its reactions, not halfway through them.
+        r = async { session.settle_owed(check_deadline).await; session.eval(cond, check_deadline).await } => r,
+        _ = cancelled(cancel) => return Err(BrowserError::new(ErrorCode::Cancelled, "The request was cancelled.").phase("when").into_body()),
+    };
+    match r {
+        Ok(Tri::True) => Ok(true),
+        Ok(Tri::False) => Ok(false),
+        Ok(Tri::Unknown(why)) => Err(BrowserError::new(
+            ErrorCode::NotActionable,
+            format!("The step's `when` condition could not be decided, so the batch stopped here: {why}"),
+        )
+        .phase("when")
+        .into_body()),
+        Err(e) => Err(e.phase("when").into_body()),
+    }
 }
 
 /// Warning for requests the page made to origins outside the grant. Origins only;

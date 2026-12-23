@@ -5,7 +5,7 @@
 //! requests from the policy. Waiters watch a version counter, so an event that
 //! arrives *before* the reply to the command that caused it is never missed.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
@@ -13,10 +13,21 @@ use tokio::sync::{mpsc, watch};
 use tokio::time::Instant;
 
 use crate::cdp::{CdpError, Connection, Event};
-use crate::policy::{OriginPolicy, origin_of};
+use crate::limits;
+use crate::policy::{OriginPolicy, origin_of, redact_url};
 
 use super::refs::RefTable;
+use super::view::ViewCache;
 use super::{BrowserError, Res};
+
+/// Name of the binding our isolated world uses to report DOM activity. It exists
+/// only in contexts named `schlub` (ours); page scripts cannot see or call it.
+pub const NOTIFY_BINDING: &str = "__schlubNotify";
+/// Name of our isolated world.
+pub const WORLD_NAME: &str = "schlub";
+/// Minimum spacing of recorded `changed` events; activity in between is merged
+/// into the next one, so a busy page cannot flood the event ring.
+const CHANGED_EVENT_SPACING_MS: u64 = 250;
 
 /// Maximum number of distinct denied origins remembered for reporting.
 const MAX_DENIAL_ORIGINS: usize = 8;
@@ -47,6 +58,148 @@ pub struct PageState {
     pub denials: Denials,
     /// Isolated world for the current document: (loader, execution context id).
     pub world: Option<(String, i64)>,
+    /// DOM changes, input and focus activity reported by the current document's
+    /// instrumentation (monotonic over the session).
+    pub changes: u64,
+    /// When the last activity report arrived.
+    pub last_change: Option<Instant>,
+    /// A main-frame navigation was requested and has not reached its document's
+    /// DOMContentLoaded (or been abandoned) yet.
+    pub nav_pending: bool,
+    /// Same-document URL changes (pushState, hash, history between them).
+    pub same_doc_navs: u64,
+    /// Data of an HTML drag the browser intercepted (`Input.dragIntercepted`),
+    /// waiting to be dropped by a `drag` action.
+    pub drag: Option<Value>,
+    /// Input was sent at this instant and its answer did not wait for the page
+    /// to settle (the outcome was verified and nothing returned needed it). The
+    /// next operation settles first (`Session::settle_owed`).
+    pub owed_settle: Option<Instant>,
+    /// Set by an action that settled the page itself after its last input
+    /// (`act::settle_input`): the instant that settle was measured from.
+    pub input_settled_from: Option<Instant>,
+    /// Document (loader) whose dispatch guard could not be read back after
+    /// input: it is removed before the next action (`act::disarm_unread_guard`).
+    pub guard_unread: Option<String>,
+    pub events: EventRing,
+    /// Loader ID → document number, for `d<n>` handles.
+    docs: HashMap<String, u64>,
+    last_doc: u64,
+}
+
+impl PageState {
+    /// Short, session-stable handle of a document (`d1`, `d2`, ...).
+    pub fn document_handle(&mut self, loader: &str) -> String {
+        if let Some(n) = self.docs.get(loader) {
+            return format!("d{n}");
+        }
+        if self.docs.len() >= 256 {
+            // Old documents are never revisited by handle; keep the map bounded.
+            let cutoff = self.last_doc.saturating_sub(128);
+            self.docs.retain(|_, n| *n > cutoff);
+        }
+        self.last_doc += 1;
+        self.docs.insert(loader.to_string(), self.last_doc);
+        format!("d{}", self.last_doc)
+    }
+
+    /// Handle of the current document, if any.
+    pub fn current_document(&mut self) -> Option<String> {
+        let l = self.loader.clone()?;
+        Some(self.document_handle(&l))
+    }
+}
+
+/// One recorded page event.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct PageEvent {
+    pub seq: u64,
+    #[serde(rename = "type")]
+    pub kind: &'static str,
+    /// Milliseconds since the session attached.
+    #[serde(rename = "atMs")]
+    pub at_ms: u64,
+    #[serde(flatten)]
+    pub detail: serde_json::Map<String, Value>,
+}
+
+/// Bounded, ordered ring of page events with session-wide sequence numbers.
+/// When it is full the oldest event is dropped; a reader asking for events older
+/// than the ring holds gets an explicit gap and must refresh its view.
+#[derive(Debug)]
+pub struct EventRing {
+    buf: VecDeque<PageEvent>,
+    next: u64,
+    started: Instant,
+    /// Activity not yet recorded as a `changed` event (see the spacing rule).
+    pending_changes: u64,
+    last_changed_at: Option<u64>,
+}
+
+impl Default for EventRing {
+    fn default() -> Self {
+        EventRing { buf: VecDeque::new(), next: 1, started: Instant::now(), pending_changes: 0, last_changed_at: None }
+    }
+}
+
+impl EventRing {
+    fn now_ms(&self) -> u64 {
+        self.started.elapsed().as_millis() as u64
+    }
+
+    pub fn push(&mut self, kind: &'static str, detail: Value) {
+        // Anything else first flushes merged activity, so order is preserved.
+        if kind != "changed" {
+            self.flush();
+        }
+        if self.buf.len() >= limits::EVENT_RING {
+            self.buf.pop_front();
+        }
+        let detail = match detail {
+            Value::Object(m) => m,
+            _ => serde_json::Map::new(),
+        };
+        self.buf.push_back(PageEvent { seq: self.next, kind, at_ms: self.now_ms(), detail });
+        self.next += 1;
+    }
+
+    /// Record DOM activity, merging reports closer than the spacing rule.
+    pub fn activity(&mut self, count: u64) {
+        self.pending_changes += count;
+        let now = self.now_ms();
+        if self.last_changed_at.is_none_or(|t| now.saturating_sub(t) >= CHANGED_EVENT_SPACING_MS) {
+            self.flush();
+        }
+    }
+
+    /// Record merged activity now (before a read or another event).
+    pub fn flush(&mut self) {
+        if self.pending_changes > 0 {
+            let n = std::mem::take(&mut self.pending_changes);
+            self.last_changed_at = Some(self.now_ms());
+            self.push("changed", json!({"count": n}));
+        }
+    }
+
+    /// Sequence number of the newest event (0 when none yet).
+    pub fn last_seq(&self) -> u64 {
+        self.next - 1
+    }
+
+    /// Events after `after`, filtered, at most `limit`. `gap` is true when events
+    /// after `after` were already dropped from the ring.
+    pub fn read(&self, after: u64, types: &[String], limit: usize) -> (Vec<PageEvent>, bool) {
+        let oldest = self.buf.front().map_or(self.next, |e| e.seq);
+        let gap = after + 1 < oldest;
+        let out = self
+            .buf
+            .iter()
+            .filter(|e| e.seq > after && (types.is_empty() || types.iter().any(|t| t == e.kind)))
+            .take(limit)
+            .cloned()
+            .collect();
+        (out, gap)
+    }
 }
 
 /// Shared page state plus a change counter.
@@ -72,6 +225,11 @@ impl StateHandle {
         self.version.send_modify(|v| *v += 1);
     }
 
+    /// Mutate bookkeeping that no waiter depends on (no version bump).
+    pub fn quietly<R>(&self, f: impl FnOnce(&mut PageState) -> R) -> R {
+        f(&mut self.state.lock().expect("page state poisoned"))
+    }
+
     pub fn subscribe(&self) -> watch::Receiver<u64> {
         self.version.subscribe()
     }
@@ -86,6 +244,13 @@ pub struct Session {
     pub state: StateHandle,
     pub policy: Arc<OriginPolicy>,
     pub refs: Mutex<RefTable>,
+    /// Stored revisions of observed views (`r<n>`).
+    pub views: Mutex<ViewCache>,
+    /// Stored extractions (`x<n>`), for cursors.
+    pub extracts: Mutex<super::extract::ExtractCache>,
+    /// Serializes creation of the isolated world, so two concurrent callers
+    /// (an operation and an `events` long poll) never instrument a document twice.
+    world_lock: tokio::sync::Mutex<()>,
 }
 
 impl Session {
@@ -139,11 +304,31 @@ impl Session {
                 handle_event(&ev, &pump_conn, &pump_policy, &pump_sid, &state);
             }
             // The event stream only ends when the connection does: the page is gone.
-            state.update(|s| s.lost = true);
+            state.update(|s| {
+                if !s.lost {
+                    s.events.push("lost", json!({}));
+                }
+                s.lost = true;
+            });
         });
 
         conn.call("Page.enable", json!({}), Some(&sid), deadline).await?;
         conn.call("Page.setLifecycleEventsEnabled", json!({"enabled": true}), Some(&sid), deadline).await?;
+        // Activity reports from our isolated world. Scoped to contexts named like
+        // ours, so the page's own world never has the function. Runtime.enable is
+        // not needed for `Runtime.bindingCalled` (checked against Chrome 159).
+        conn.call("Runtime.addBinding", json!({"name": NOTIFY_BINDING, "executionContextName": WORLD_NAME}), Some(&sid), deadline).await?;
+        // The dispatch guard's listeners, installed in our world in every new
+        // document before page scripts run (see `act::GUARD_PRE`). Documents
+        // that existed before this call (the first blank page) fall back to
+        // listeners added when a guard is armed.
+        conn.call(
+            "Page.addScriptToEvaluateOnNewDocument",
+            json!({"source": super::act::GUARD_PRE, "worldName": WORLD_NAME}),
+            Some(&sid),
+            deadline,
+        )
+        .await?;
         let tree = conn.call("Page.getFrameTree", json!({}), Some(&sid), deadline).await?;
         let frame = &tree["frameTree"]["frame"];
         let main = frame["id"].as_str().ok_or_else(|| BrowserError::internal("no main frame"))?.to_string();
@@ -158,7 +343,16 @@ impl Session {
                 s.url = url;
             }
         });
-        Ok(Session { conn, sid, state: tree_placeholder, policy, refs: Mutex::new(RefTable::default()) })
+        Ok(Session {
+            conn,
+            sid,
+            state: tree_placeholder,
+            policy,
+            refs: Mutex::new(RefTable::default()),
+            views: Mutex::default(),
+            extracts: Mutex::default(),
+            world_lock: tokio::sync::Mutex::new(()),
+        })
     }
 
     /// Call a method on the page session.
@@ -181,24 +375,112 @@ impl Session {
         self.state.with(|s| s.loader.clone())
     }
 
+    /// Session-stable short handle (`d<n>`) of a document generation.
+    pub fn document_handle(&self, loader: &str) -> String {
+        self.state.quietly(|s| s.document_handle(loader))
+    }
+
     /// Execution context of our isolated world in the current main-frame document.
     /// Page scripts cannot see or tamper with objects in this world.
+    /// The first call for a document also installs the activity instrumentation
+    /// (`WATCH_SCRIPT`).
     pub async fn world(&self, deadline: Instant) -> Res<i64> {
-        let (loader, cached) = self.state.with(|s| (s.loader.clone(), s.world.clone()));
-        if let (Some(l), Some((wl, ctx))) = (&loader, cached)
-            && *l == wl
-        {
+        let cached = || {
+            self.state.with(|s| match (&s.loader, &s.world) {
+                (Some(l), Some((wl, ctx))) if l == wl => Some(*ctx),
+                _ => None,
+            })
+        };
+        if let Some(ctx) = cached() {
             return Ok(ctx);
         }
-        let frame = self.state.with(|s| s.main_frame.clone());
+        let _guard = self.world_lock.lock().await;
+        if let Some(ctx) = cached() {
+            return Ok(ctx);
+        }
+        let (loader, frame) = self.state.with(|s| (s.loader.clone(), s.main_frame.clone()));
         let r = self
-            .page("Page.createIsolatedWorld", json!({"frameId": frame, "worldName": "schlub", "grantUniveralAccess": false}), deadline)
+            .page("Page.createIsolatedWorld", json!({"frameId": frame, "worldName": WORLD_NAME, "grantUniveralAccess": false}), deadline)
             .await?;
         let ctx = r["executionContextId"].as_i64().ok_or_else(|| BrowserError::internal("no isolated world"))?;
+        // Best effort: a page whose world cannot be instrumented still works; it
+        // only loses activity reports (settling then relies on its time bound).
+        let _ = self.page("Runtime.evaluate", json!({"expression": WATCH_SCRIPT, "contextId": ctx, "returnByValue": true}), deadline).await;
         if let Some(l) = loader {
             self.state.update(|s| s.world = Some((l, ctx)));
         }
         Ok(ctx)
+    }
+
+    /// Total DOM activity seen by the page-side counter, read directly (not from
+    /// the throttled reports). Two equal readings bracket a window in which the
+    /// observed DOM did not change. `None` if the counter is unavailable.
+    pub async fn activity_total(&self, deadline: Instant) -> Res<Option<u64>> {
+        let ctx = self.world(deadline).await?;
+        let r = self
+            .page("Runtime.evaluate", json!({"expression": "globalThis.__schlubWatch ? globalThis.__schlubWatch.total : -1", "contextId": ctx, "returnByValue": true}), deadline)
+            .await?;
+        Ok(r["result"]["value"].as_i64().filter(|v| *v >= 0).map(|v| v as u64))
+    }
+
+    /// Wait until the page has settled after input: any navigation it started has
+    /// reached DOMContentLoaded, and no DOM activity was reported for
+    /// [`limits::SETTLE_QUIET`]. Bounded by [`limits::SETTLE_MAX`] and `deadline`.
+    /// Returns whether it settled (false means the bound was reached first: the
+    /// page is still busy, e.g. animating or long polling).
+    pub async fn settle(&self, deadline: Instant) -> bool {
+        self.settle_since(Instant::now(), deadline).await
+    }
+
+    /// [`Session::settle`] measured from `start`, the moment the last input was
+    /// sent: quiet counts from the later of `start` and the last activity
+    /// report, and the [`limits::SETTLE_MAX`] bound runs from `start` too. A
+    /// page that has stayed quiet since then is settled at once, so a settle
+    /// that an action already waited for, or one owed by an earlier answer
+    /// (`settle_owed`), costs nothing once the page is quiet.
+    pub async fn settle_since(&self, start: Instant, deadline: Instant) -> bool {
+        let limit = (start + limits::SETTLE_MAX).min(deadline);
+        let mut rx = self.state.subscribe();
+        loop {
+            rx.borrow_and_update();
+            let now = Instant::now();
+            let (pending, last, lost, dialog) = self.state.with(|s| (s.nav_pending, s.last_change, s.lost, s.dialog.is_some()));
+            // A dialog blocks the page: nothing more will happen until it closes.
+            if lost || dialog {
+                return false;
+            }
+            // Quiet is measured from the later of the start and the last report:
+            // reports caused by the input can arrive a few milliseconds after it,
+            // so a page is never declared settled sooner than the quiet period.
+            let since = last.map_or(start, |t| t.max(start));
+            if !pending && now.saturating_duration_since(since) >= limits::SETTLE_QUIET {
+                return true;
+            }
+            if now >= limit {
+                return false;
+            }
+            let wake = if pending { now + std::time::Duration::from_millis(50) } else { since + limits::SETTLE_QUIET }
+                .max(now + std::time::Duration::from_millis(5))
+                .min(limit);
+            let _ = tokio::time::timeout_at(wake, rx.changed()).await;
+        }
+    }
+
+    /// Record that the input sent at `at` was answered without settling.
+    pub fn owe_settle(&self, at: Instant) {
+        self.state.quietly(|s| s.owed_settle = Some(at));
+    }
+
+    /// Settle the page for input an earlier answer did not wait for, before an
+    /// operation reads or acts on it: so a condition, a view or the next
+    /// action's before-check never sees the page halfway through reacting.
+    /// Returns at once when nothing is owed or the page has been quiet since
+    /// that input. Settling is a precondition here, not a promise: a page that
+    /// stays busy past the bound is read as it is.
+    pub async fn settle_owed(&self, deadline: Instant) {
+        if let Some(at) = self.state.quietly(|s| s.owed_settle.take()) {
+            self.settle_since(at, deadline).await;
+        }
     }
 
     /// Release remote objects created during a step.
@@ -206,6 +488,50 @@ impl Session {
         let _ = self.page("Runtime.releaseObjectGroup", json!({"objectGroup": "schlub"}), deadline).await;
     }
 }
+
+/// Page-side activity counter, installed once per document in our isolated world.
+/// It observes the document and every open shadow root it can find (closed roots
+/// are invisible to it; the accessibility tree still covers them), and counts
+/// input and focus events. Reports are throttled to one per 25 ms through the
+/// binding; `total` can also be read directly. Nothing here is visible to page
+/// scripts, which run in a different world.
+const WATCH_SCRIPT: &str = r#"(() => {
+  if (globalThis.__schlubWatch) return 'ok';
+  const st = { total: 0, m: 0, f: false, timer: 0 };
+  globalThis.__schlubWatch = st;
+  const flush = () => {
+    st.timer = 0;
+    const m = st.m, f = st.f;
+    st.m = 0; st.f = false;
+    try { __schlubNotify(JSON.stringify({ m, f })); } catch (e) {}
+  };
+  const bump = (n, focus) => {
+    st.total += n; st.m += n;
+    if (focus) st.f = true;
+    if (!st.timer) st.timer = setTimeout(flush, 25);
+  };
+  const opts = { subtree: true, childList: true, attributes: true, characterData: true };
+  const seen = new WeakSet();
+  const mo = new MutationObserver((recs) => {
+    bump(recs.length, false);
+    for (const r of recs) for (const a of r.addedNodes) scan(a);
+  });
+  const observe = (root) => { if (!seen.has(root)) { seen.add(root); mo.observe(root, opts); scan(root); } };
+  const scan = (node) => {
+    if (!node || (node.nodeType !== 1 && node.nodeType !== 11)) return;
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_ELEMENT);
+    let n = walker.currentNode, k = 0;
+    while (n && k++ < 20000) {
+      if (n.shadowRoot) observe(n.shadowRoot);
+      n = walker.nextNode();
+    }
+  };
+  observe(document);
+  for (const t of ['input', 'change', 'focusin', 'focusout']) {
+    document.addEventListener(t, () => bump(1, t === 'focusin' || t === 'focusout'), { capture: true, passive: true });
+  }
+  return 'ok';
+})()"#;
 
 fn handle_event(ev: &Event, conn: &Connection, policy: &OriginPolicy, sid: &str, state: &StateHandle) {
     match ev.method.as_str() {
@@ -254,7 +580,39 @@ fn handle_event(ev: &Event, conn: &Connection, policy: &OriginPolicy, sid: &str,
                     s.loader = Some(loader);
                     s.lifecycle.clear();
                 } else if s.loader.as_deref() == Some(loader.as_str()) {
-                    s.lifecycle.insert(name);
+                    let first = s.lifecycle.insert(name.clone());
+                    if first && (name == "DOMContentLoaded" || name == "load") {
+                        if name == "DOMContentLoaded" {
+                            s.nav_pending = false;
+                        }
+                        let doc = s.document_handle(&loader);
+                        let state = if name == "load" { "load" } else { "domContentLoaded" };
+                        s.events.push("document", json!({"document": doc, "state": state}));
+                    }
+                }
+            });
+        }
+        "Page.frameRequestedNavigation" | "Page.frameStartedNavigating" => {
+            let frame = ev.params["frameId"].as_str().unwrap_or_default();
+            // Same-document navigations do not load a new document.
+            // `sameDocument` and `historySameDocument` (a back/forward between
+            // pushState entries) load nothing.
+            let same_doc = ev.params["navigationType"].as_str().is_some_and(|t| t == "sameDocument" || t == "historySameDocument");
+            // A request that opens a new tab or window or becomes a download
+            // (`disposition`, requested navigations only) never replaces this
+            // document, and no lifecycle event would end the wait for it.
+            let elsewhere = ev.params["disposition"].as_str().is_some_and(|d| d != "currentTab");
+            state.update(|s| {
+                if (s.main_frame.is_empty() || frame == s.main_frame) && !same_doc && !elsewhere {
+                    s.nav_pending = true;
+                }
+            });
+        }
+        "Page.frameStoppedLoading" | "Page.frameClearedScheduledNavigation" => {
+            let frame = ev.params["frameId"].as_str().unwrap_or_default();
+            state.update(|s| {
+                if s.main_frame.is_empty() || frame == s.main_frame {
+                    s.nav_pending = false;
                 }
             });
         }
@@ -266,6 +624,9 @@ fn handle_event(ev: &Event, conn: &Connection, policy: &OriginPolicy, sid: &str,
             let loader = frame["loaderId"].as_str().unwrap_or_default().to_string();
             let url = frame["url"].as_str().unwrap_or_default().to_string();
             let id = frame["id"].as_str().unwrap_or_default().to_string();
+            // A page restored from the back/forward cache is already loaded: no
+            // lifecycle events follow, so record its readiness here.
+            let restored = ev.params["type"] == "BackForwardCacheRestore";
             state.update(|s| {
                 if s.main_frame.is_empty() {
                     s.main_frame = id;
@@ -273,6 +634,13 @@ fn handle_event(ev: &Event, conn: &Connection, policy: &OriginPolicy, sid: &str,
                 if s.loader.as_deref() != Some(loader.as_str()) {
                     s.lifecycle.clear();
                 }
+                if restored {
+                    s.lifecycle.insert("DOMContentLoaded".into());
+                    s.lifecycle.insert("load".into());
+                    s.nav_pending = false;
+                }
+                let doc = s.document_handle(&loader);
+                s.events.push("navigation", json!({"url": redact_url(&url), "document": doc, "sameDocument": false}));
                 s.loader = Some(loader);
                 s.url = url;
                 s.commits += 1;
@@ -280,15 +648,59 @@ fn handle_event(ev: &Event, conn: &Connection, policy: &OriginPolicy, sid: &str,
             });
         }
         "Page.navigatedWithinDocument" => {
+            let frame = ev.params["frameId"].as_str().unwrap_or_default();
             let url = ev.params["url"].as_str().unwrap_or_default().to_string();
-            state.update(|s| s.url = url);
+            state.update(|s| {
+                // Child frames route on their own; only the top document's URL is ours.
+                if !s.main_frame.is_empty() && frame != s.main_frame {
+                    return;
+                }
+                let doc = s.current_document();
+                s.events.push("navigation", json!({"url": redact_url(&url), "document": doc, "sameDocument": true}));
+                s.url = url;
+                s.nav_pending = false;
+                s.same_doc_navs += 1;
+            });
+        }
+        "Runtime.bindingCalled" => {
+            if ev.params["name"] != NOTIFY_BINDING {
+                return;
+            }
+            // Bounded parse of a tiny report; anything malformed counts as one change.
+            let payload = ev.params["payload"].as_str().unwrap_or_default();
+            let (m, focus) = if payload.len() <= 256 {
+                serde_json::from_str::<Value>(payload).map(|v| (v["m"].as_u64().unwrap_or(1), v["f"] == true)).unwrap_or((1, false))
+            } else {
+                (1, false)
+            };
+            state.update(|s| {
+                s.changes += m.max(1);
+                s.last_change = Some(Instant::now());
+                s.events.activity(m.max(1));
+                if focus {
+                    s.events.push("focus", json!({}));
+                }
+            });
+        }
+        "Input.dragIntercepted" => {
+            let data = ev.params["data"].clone();
+            state.update(|s| s.drag = Some(data));
         }
         "Page.javascriptDialogOpening" => {
             let kind = ev.params["type"].as_str().unwrap_or("dialog").to_string();
-            state.update(|s| s.dialog = Some(kind));
+            state.update(|s| {
+                s.events.push("dialog", json!({"open": true, "dialogType": kind}));
+                s.dialog = Some(kind);
+            });
         }
-        "Page.javascriptDialogClosed" => state.update(|s| s.dialog = None),
-        "Inspector.targetCrashed" | "Inspector.detached" => state.update(|s| s.lost = true),
+        "Page.javascriptDialogClosed" => state.update(|s| {
+            s.events.push("dialog", json!({"open": false}));
+            s.dialog = None;
+        }),
+        "Inspector.targetCrashed" | "Inspector.detached" => state.update(|s| {
+            s.events.push("lost", json!({}));
+            s.lost = true;
+        }),
         _ => {}
     }
 }
@@ -311,5 +723,49 @@ pub async fn wait_state(state: &StateHandle, deadline: Instant, cond: impl Fn(&P
             Ok(Err(_)) => return Err(BrowserError::session_lost()),
             Err(_) => return Err(BrowserError::deadline("The page did not reach the requested state in time.")),
         }
+    }
+}
+
+#[cfg(test)]
+mod ring_tests {
+    use super::*;
+
+    #[test]
+    fn reads_in_order_and_reports_a_gap_after_wrapping() {
+        let mut r = EventRing::default();
+        r.push("navigation", json!({"url": "a"}));
+        r.push("focus", json!({}));
+        let (ev, gap) = r.read(0, &[], 10);
+        assert_eq!(ev.iter().map(|e| e.seq).collect::<Vec<_>>(), [1, 2]);
+        assert!(!gap);
+        // Filtering keeps order and sequence numbers.
+        let (ev, _) = r.read(0, &["focus".to_string()], 10);
+        assert_eq!(ev.iter().map(|e| (e.seq, e.kind)).collect::<Vec<_>>(), [(2, "focus")]);
+        // Wrap the ring: the first events are dropped, and a reader that had not
+        // seen them is told so instead of silently missing them.
+        for _ in 0..limits::EVENT_RING {
+            r.push("focus", json!({}));
+        }
+        let (ev, gap) = r.read(0, &[], 5);
+        assert!(gap, "reader behind the ring must see a gap");
+        assert_eq!(ev.first().map(|e| e.seq), Some(3), "oldest retained event comes first");
+        let (_, gap) = r.read(2, &[], 5);
+        assert!(!gap, "a reader exactly at the oldest retained event lost nothing");
+        let (_, gap) = r.read(r.last_seq(), &[], 5);
+        assert!(!gap);
+    }
+
+    #[test]
+    fn activity_is_merged_and_flushed_before_other_events() {
+        let mut r = EventRing::default();
+        r.activity(3);
+        r.activity(4);
+        // Another event first records the merged activity, so order holds.
+        r.push("focus", json!({}));
+        let (ev, _) = r.read(0, &[], 10);
+        let kinds: Vec<&str> = ev.iter().map(|e| e.kind).collect();
+        assert_eq!(kinds.last(), Some(&"focus"));
+        let total: u64 = ev.iter().filter(|e| e.kind == "changed").map(|e| e.detail["count"].as_u64().unwrap()).sum();
+        assert_eq!(total, 7, "every reported change is counted once");
     }
 }

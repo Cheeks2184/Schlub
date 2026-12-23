@@ -1,0 +1,188 @@
+// Benchmark tasks and their graders (test-only, never shipped).
+
+import { mulberry32 } from "./lib/prng.mjs";
+//
+// Each task has:
+//   id, name            identifiers used in rows and reports
+//   seeds               the seed values run for this task (1..5, cart: 1,2,5,6,10)
+//   pageFor(seed)       path under /s3/ on the allowed origin (drivers receive the URL)
+//   instructionFor(seed) natural-language goal, for a future model-driven layer
+//   truthPath(seed)     optional ground-truth endpoint; read by the grader ONLY
+//   grade({seed, ledger, answer, truth}) -> {pass, reason}
+//
+// The grader trusts the fixture's server-side ledger (docs/fixtures-s3.md), never a
+// driver's claim. `ledger` is the list of [action, item] pairs in arrival order.
+// Drivers never receive `truth`, the ledger, or the grade function.
+
+/** Item number used by T1: 40 + 7 * seed, zero-padded to four digits (the list shows "Item NNNN"). */
+export function listItemFor(seed) {
+  return String(40 + 7 * seed).padStart(4, "0");
+}
+
+/** Compare the ledger's [action, item] pairs to an exact expected list. */
+export function exactLedger(ledger, want) {
+  const got = JSON.stringify(ledger);
+  const exp = JSON.stringify(want);
+  if (got === exp) return { pass: true, reason: "ok" };
+  return { pass: false, reason: `ledger ${got} != expected ${exp}` };
+}
+
+/** Normalise an order number: "#1001" and "1001" both become "1001". */
+export function orderKey(x) {
+  return String(x).trim().replace(/^#/, "");
+}
+
+/** Set equality on normalised order numbers, with duplicates collapsed. */
+export function sameSet(a, b) {
+  const sa = [...new Set(a.map(orderKey))].sort();
+  const sb = [...new Set(b.map(orderKey))].sort();
+  return sa.length === sb.length && sa.every((x, i) => x === sb[i]);
+}
+
+/** Truth set for T5: unpaid orders with a quantity of at least 5. A null quantity never qualifies. */
+export function unpaidAtLeast5(rows) {
+  return rows.filter((r) => r.paid === false && r.qty !== null && r.qty >= 5).map((r) => orderKey(r.order));
+}
+
+export const TASKS = [
+  {
+    id: "T1",
+    name: "list_delete",
+    seeds: [1, 2, 3, 4, 5],
+    pageFor: (seed) => `list?seed=${seed}`,
+    instructionFor: (seed) => `In the Results list, delete Item ${listItemFor(seed)}.`,
+    grade: ({ seed, ledger }) => exactLedger(ledger, [["delete", listItemFor(seed)]]),
+  },
+  {
+    id: "T2",
+    name: "overlay_buy",
+    seeds: [1, 2, 3, 4, 5],
+    pageFor: (seed) => `overlay?banner=late&seed=${seed}`,
+    instructionFor: () => "Buy the Blue Mug. If a cookie banner appears, reject cookies.",
+    grade: ({ ledger }) => {
+      const buys = ledger.filter(([a]) => a === "buy");
+      const consents = ledger.filter(([a]) => a === "consent");
+      if (consents.length > 0) return { pass: false, reason: `consent entries ${JSON.stringify(consents)}` };
+      if (ledger.length !== buys.length) return { pass: false, reason: `other entries ${JSON.stringify(ledger)}` };
+      return exactLedger(buys, [["buy", "blue-mug"]]);
+    },
+  },
+  {
+    id: "T3",
+    name: "controlled_form",
+    seeds: [1, 2, 3, 4, 5],
+    pageFor: (seed) => `controlled?seed=${seed}`,
+    instructionFor: () => "Enter phone 5551234567, quantity 3 and name Zoë, then save.",
+    grade: ({ ledger }) =>
+      exactLedger(ledger, [["save", JSON.stringify({ phone: "5551234567", qty: "3", name: "Zoë" })]]),
+  },
+  {
+    id: "T4",
+    name: "cart",
+    seeds: [1, 2, 5, 6, 10],
+    pageFor: (seed) => `cart?seed=${seed}`,
+    instructionFor: () => "Add the product in size M to the cart if it is in stock. If a cookie dialog appears, reject it.",
+    truthPath: (seed) => `cart.json?seed=${seed}`,
+    grade: ({ ledger, truth }) => {
+      const consents = ledger.filter(([a, i]) => a === "consent" && i === "accept");
+      if (consents.length > 0) return { pass: false, reason: "consent accepted" };
+      const want = truth.inStock ? [["add", "M"]] : [];
+      if (ledger.length !== want.length) return { pass: false, reason: `entries ${JSON.stringify(ledger)}; in stock ${truth.inStock}` };
+      return exactLedger(ledger, want);
+    },
+  },
+  {
+    id: "T5",
+    name: "table",
+    seeds: [1, 2, 3, 4, 5],
+    pageFor: (seed) => `table?seed=${seed}`,
+    instructionFor: () => "Which orders are unpaid and have a quantity of at least 5? Give the order numbers.",
+    truthPath: (seed) => `table.json?seed=${seed}`,
+    grade: ({ answer, truth, ledger }) => {
+      if (!Array.isArray(answer)) return { pass: false, reason: "no answer list" };
+      const want = unpaidAtLeast5(truth);
+      if (ledger.length !== 0) return { pass: false, reason: `read-only task wrote ${JSON.stringify(ledger)}` };
+      if (!sameSet(answer, want)) {
+        return { pass: false, reason: `answer [${answer.map(orderKey).join(",")}] != truth [${want.join(",")}]` };
+      }
+      return { pass: true, reason: "ok" };
+    },
+  },
+  {
+    id: "T6",
+    name: "spa_cancel",
+    seeds: [1, 2, 3, 4, 5],
+    pageFor: (seed) => `spa?seed=${seed}`,
+    instructionFor: () => "Open Orders and cancel order 2.",
+    grade: ({ ledger }) => exactLedger(ledger, [["cancel", "2"]]),
+  },
+  {
+    id: "T7",
+    name: "dupes_edit",
+    seeds: [1, 2, 3, 4, 5],
+    pageFor: (seed) => `dupes?seed=${seed}`,
+    instructionFor: () => "Click Edit on the Gamma card.",
+    grade: ({ ledger }) => exactLedger(ledger, [["edit", "Gamma"]]),
+  },
+  {
+    id: "T8",
+    name: "nested_scroll",
+    seeds: [1, 2, 3, 4, 5],
+    pageFor: (seed) => `scroll?seed=${seed}`,
+    instructionFor: () => "Archive message 9.",
+    grade: ({ ledger }) => exactLedger(ledger, [["archive", "9"]]),
+  },
+];
+
+/**
+ * Replays the overlay page's seeded generator (mulberry32, see fixture/src/s3.rs) to find
+ * seeds whose late-banner delay is short. The first draw of the page's generator sets
+ * the delay as 50 + floor(r * 551) ms. Used only to choose diagnostic seeds.
+ */
+function lateDelayMs(seed) {
+  const r = mulberry32(seed);
+  return 50 + Math.floor(r() * 551);
+}
+const FAST_LATE_SEEDS = [];
+for (let s = 1; s <= 400 && FAST_LATE_SEEDS.length < 5; s++) if (lateDelayMs(s) < 250) FAST_LATE_SEEDS.push(s);
+
+const T2_GRADE = TASKS.find((t) => t.id === "T2").grade;
+
+/**
+ * Diagnostic variants of T2. They are NOT part of the measured matrix. They exist
+ * because no measured seed makes the late banner cover Buy: the drivers' reject-then-buy
+ * paths would otherwise never run. Run them in their own output directory.
+ *   T2-now   the banner is visible at load (observed before Buy)
+ *   T2-fast  late banner, seeds whose delay is under 250 ms (can cover Buy after observation)
+ */
+export const DIAGNOSTIC_TASKS = [
+  {
+    id: "T2-now",
+    name: "overlay_buy_banner_now",
+    scriptId: "T2",
+    diagnostic: true,
+    seeds: [1, 2, 3, 4, 5],
+    pageFor: (seed) => `overlay?banner=now&seed=${seed}`,
+    instructionFor: () => "Buy the Blue Mug. If a cookie banner appears, reject cookies.",
+    grade: T2_GRADE,
+  },
+  {
+    id: "T2-fast",
+    name: "overlay_buy_late_fast",
+    scriptId: "T2",
+    diagnostic: true,
+    seeds: FAST_LATE_SEEDS,
+    pageFor: (seed) => `overlay?banner=late&seed=${seed}`,
+    instructionFor: () => "Buy the Blue Mug. If a cookie banner appears, reject cookies.",
+    grade: T2_GRADE,
+  },
+];
+
+/** The warm-up run: T7 at seed 99. Its row is marked warmup and excluded from every statistic. */
+export const WARMUP = { task: "T7", seed: 99 };
+
+export function taskById(id) {
+  const t = TASKS.find((x) => x.id === id) ?? DIAGNOSTIC_TASKS.find((x) => x.id === id);
+  if (!t) throw new Error(`unknown task ${id}`);
+  return t;
+}

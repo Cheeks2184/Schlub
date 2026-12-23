@@ -206,6 +206,59 @@ S2 serves the same request and result types through four adapters, all built on 
 - When the caller omits `id`, Schlub generates `mcp-<n>` and reports it in the result, so receipts stay addressable.
 - The tool list is 8 tools and 8,714 bytes compact, about 2,200 tokens ([comparison](comparison.md#tool-list-cost)).
 
+## S3 implemented subset
+
+S3 adds the observation and action loop on top of the [S2 contract](#s2-implemented-subset). Everything below works on every adapter. The [agent guide](agent-guide.md) shows how to use it, the [actionability matrix](actionability.md) lists what each action checks, and [D11](decisions/D11-observation-loop.md) records the design.
+
+**Targets.** A target (also `scope`, `rows`, `to` and `within`) is exactly one of:
+
+- `{ref}` from an earlier answer;
+- `{role, name?, hasText?}`: a role, optionally with an exact accessible name and/or text that its visible text contains (`hasText` is the one substring match, for picking a row by its content);
+- `{label}`, `{text}` (exact visible text) or `{css}` (at most 512 bytes; does not pierce shadow roots).
+
+Any of them except `ref` may add `within` (another target, one level). Matching is exact after collapsing whitespace, in the top document, including open and closed shadow roots for the semantic kinds. Several matches are `ambiguous` with up to five candidates, each with its surrounding text. Refs are fingerprinted with role, name and surrounding text: a ref whose element was replaced, recycled for other data or whose document changed is `stale_ref`, never another element.
+
+| `op` | S3 behavior |
+| --- | --- |
+| `observe` | `view: semantic \| structure \| text \| delta`. Record views take `scope`, `interactive` (false adds static text), `maxNodes` and `maxBytes`; `structure` adds landmarks, lists, tables and rows with `depth`. A panel whose content continues beyond its box is a record in every record view, with `scroll` listing the directions that hold more (`up`, `down`, `left`, `right`), because the accessibility tree alone cannot show that a virtual list has more rows. Each record view answer is a revision `rN`. `delta` takes `since: rN` and returns `removed`, `changed`, `added` (with final position `at`) and `moved` (with `at`), filtered like the base. `cursor: "rN+K"` alone continues a truncated view. |
+| `act` | 14 kinds: `click`, `doubleClick`, `hover`, `focus`, `tap`, `fill`, `type`, `clear`, `check`, `select`, `key`, `pointer`, `scroll`, `drag` ([matrix](actionability.md)). Optional `expect` (a predicate) and `return: summary \| delta \| none` with optional `since`. `scroll` moves the target's nearest scrollable container (the page if none), as a wheel would; with `to` it scrolls until that target exists, and without a target it searches the page and then each scrolling panel, answering `not_found` before its deadline if the target never appears. |
+| `wait` | `until` with a predicate, optional `stableMs` (the condition must hold that long, up to 10 s). |
+| `extract` | `rows` (a target matching every row), `fields` (1–16) and `limit` (1–200, default 50). A field has `key`, optional `selector` (relative to the row), `column` (a table cell under the header with that exact name), `nth` (0–99, with `selector`), `read: text \| href \| checked \| selected \| accessibleName` (default `text`), `type: string \| url \| integer \| boolean` and `required`. `cursor: "xN+K"` alone continues. |
+| `batch` | Up to 16 steps of `navigate`, `observe`, `act`, `wait`, `extract`, each with an optional `when` predicate checked at the step boundary: true runs the step, false skips it, unknown stops the batch. `return: last \| summary \| all`. |
+| `events` | `after` (a sequence number), optional `types` (`navigation`, `document`, `changed`, `focus`, `dialog`, `lost`, `gap`), `limit` (1–200) and `waitMs` (long poll, up to 30 s). Returns events, `next` and `gap: true` when older events were dropped. Runs beside other operations instead of queueing. |
+
+**Predicates.** `visible`, `hidden`, `enabled`, `checked`, `textEquals`, `count` (with `equals`), `urlMatches` (origin and path prefix), `documentReady`, `dialog` and `changedSince` (a revision; true when that view changed, not counting focus moves), combined with `all`/`any` to depth two and eight leaves. `textEquals` on an editable field compares its current value; a password field is never compared (unknown). Each is true, false or unknown. An absent target is definitely not visible, and is neither enabled nor disabled, checked nor unchecked (`enabled` and `checked` are false for either value); an ambiguous one is unknown. A ref whose element left the page (removed, or its document replaced) stays absent on every later check, so `hidden` on it can hold for `stableMs`; a ref whose element changed meaning is unknown. A CSS `count` above 2,000 matches is a lower bound: it decides `min` and a smaller `max`, and is unknown otherwise. Unknown is never treated as false: an `expect` that is unknown is not evidence, a `when` that is unknown stops the batch.
+
+**Results added in S3.**
+
+- `data.revision`, `data.source: "untrusted_page"` and, when cut, `truncated` with a `cursor` on views and extractions.
+- Action evidence: `{kind, before, after}` for expectations, `value` for fill and type when the field holds something else, `checked`, `selected`, `focus`, `scroll` and drag `mode`. `attempts` (more than 1) when an attempt was stopped before any input reached the page and the action was checked again ([guard](actionability.md#the-dispatch-guard)).
+- Records in a view that share a role and name carry `in`: their row's text without its controls' names, or their section's heading.
+- `status`, `alert` and `tooltip` records without a name carry their visible text as `text`, so a message such as "Saved" is part of the semantic view and of its deltas.
+- Page addresses in results are origin and path only. A withheld query or fragment shows as `?…` or `#…`.
+- `data.dialog: true` when a dialog is open after the action.
+
+**Error codes now in use.** `stale_view` (an evicted, never issued, other-document or differently scoped base or cursor, a scope that is gone, or a delta whose new view would be incomplete), `occluded` (with `detail.occludedBy`), `ambiguous` (with `error.candidates`: ref, role, name and surrounding text of up to five matches) and `outcome_unknown` (an action was sent and its expectation did not become true). S3 errors name their `phase`: `resolve`, `actionability`, `dispatch`, `verify`, `when`, `observe`, `wait`, `extract` or `events` (S1 and S2 phases such as `launch`, `navigate` and `queue` are unchanged).
+
+**Warnings added in S3.**
+
+- `expectation_unchecked`: the expectation was unknown before the action, so it proves nothing.
+- `page_busy`: the answer waited for the page to settle and it was still changing (see [settling](actionability.md#settling): a verified action answers without waiting, and the next operation settles first).
+- `view_unavailable`: the action ran but the requested delta could not be produced; the detail says why.
+
+**Bounds.**
+
+| Limit | Value |
+| --- | --- |
+| Stored revisions per session | 16 (older bases are `stale_view`) |
+| Event ring | 1,024 events |
+| Extraction matches per request | 2,000 rows |
+| Pointer steps / select values / key chord | 32 / 32 / 64 bytes |
+| Text for `type` | 2 KiB |
+| Scroll-to-find | 100 steps |
+
+**MCP.** The tool list is 10 tools and about 14.5 KB in a compact projection of the schema; numeric bounds and long descriptions stay in `describe` and `schlub schema` and are enforced by the parser ([D10](decisions/D10-contract-and-adapters.md)).
+
 ## Adapter conformance
 
 - **CLI** emits one result on stdout for `run --json` and `call --json`. Human help and redacted diagnostics use stderr during machine operation. Exit 0 success, 2 invalid input, 3 policy or handoff required, 4 browser/session failure, 5 timeout, cancellation or uncertain effect, 1 other failure (including refused targets such as `not_found` or `stale_ref`). Trust the structured effect field for recovery.

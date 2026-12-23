@@ -59,3 +59,41 @@ pub const GRACEFUL_CLOSE: Duration = Duration::from_millis(1500);
 pub const CLEANUP_GRACE: Duration = Duration::from_secs(4);
 /// Browser stderr is kept only in a small internal ring for failure classification.
 pub const STDERR_RING_BYTES: usize = 16 * 1024;
+
+// ---- S3: observation, targeting, conditions and workflows -------------------
+
+/// Longest restricted CSS selector accepted.
+pub const MAX_CSS_BYTES: usize = 512;
+/// Leaves in one condition tree, and its deepest nesting (`all`/`any`).
+pub const MAX_PREDICATE_LEAVES: usize = 8;
+pub const MAX_PREDICATE_DEPTH: usize = 2;
+/// Rows returned by one `extract` page, by default and at most.
+pub const DEFAULT_EXTRACT_ROWS: usize = 50;
+pub const MAX_EXTRACT_ROWS: usize = 200;
+/// Rows matched and stored per extraction (later pages continue from the store).
+pub const MAX_EXTRACT_MATCHES: usize = 2000;
+/// Fields per extraction.
+pub const MAX_EXTRACT_FIELDS: usize = 16;
+/// Largest `nth` an extraction field may ask for (picks among a row's matches).
+pub const MAX_FIELD_NTH: usize = 99;
+/// Options named by one `select`.
+pub const MAX_SELECT_VALUES: usize = 32;
+/// Steps of one `pointer` sequence.
+pub const MAX_POINTER_STEPS: usize = 32;
+/// Longest key chord (`Control+Shift+K`) and typed text.
+pub const MAX_KEY_BYTES: usize = 64;
+pub const MAX_TYPE_BYTES: usize = 2048;
+/// `events`: default and largest page, longest wait, ring capacity.
+pub const DEFAULT_EVENTS_LIMIT: usize = 50;
+pub const MAX_EVENTS_LIMIT: usize = 200;
+pub const MAX_EVENTS_WAIT: Duration = Duration::from_secs(30);
+pub const EVENT_RING: usize = 1024;
+/// `wait stableMs` ceiling.
+pub const MAX_STABLE: Duration = Duration::from_secs(10);
+/// Scroll steps one `scroll to` may take while searching, and largest delta.
+pub const MAX_SCROLL_STEPS: usize = 100;
+pub const MAX_SCROLL_DELTA: i64 = 100_000;
+/// After input, how long the page must be free of DOM changes to count as
+/// settled, and the most time settling may take.
+pub const SETTLE_QUIET: Duration = Duration::from_millis(100);
+pub const SETTLE_MAX: Duration = Duration::from_millis(1500);

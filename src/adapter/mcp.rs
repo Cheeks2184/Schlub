@@ -345,7 +345,7 @@ pub fn tools() -> Vec<Value> {
         .filter(|o| o.available)
         .filter_map(|o| {
             let hints = o.mcp?;
-            let mut schema = registry::args_schema(o.name)?;
+            let mut schema = registry::args_schema_with(o.name, registry::Detail::Compact)?;
             let props = schema["properties"].as_object_mut().expect("args schemas are objects");
             props.insert(
                 "id".into(),
@@ -375,12 +375,14 @@ fn title(op: &str) -> &'static str {
     match op {
         "navigate" => "Open page",
         "observe" => "Read page",
-        "act" => "Click or fill",
-        "wait" => "Wait for element",
+        "act" => "Interact with the page",
+        "wait" => "Wait for a condition",
         "batch" => "Run steps",
         "session" => "Browser session",
         "request" => "Request status",
         "describe" => "Describe Schlub",
+        "extract" => "Extract data",
+        "events" => "Page events",
         _ => "Schlub",
     }
 }
@@ -400,8 +402,11 @@ mod tests {
             assert_eq!(tool["inputSchema"]["type"], "object");
             assert!(tool["inputSchema"]["properties"]["id"].is_object());
         }
-        // Keep discovery cheap: the whole list stays well under 12 KiB.
+        // Keep discovery cheap: the list is sent to the model on every turn. S2's
+        // eight tools were 8.7 KB (budget 12 KiB); S3 adds extract and events and
+        // fourteen action kinds in compact form, measured at 14.5 KB (D10, S3 update), still
+        // a third smaller than Playwright MCP's default list. Budget: 16 KiB.
         let bytes = serde_json::to_vec(&t).unwrap().len();
-        assert!(bytes < 12 * 1024, "tools/list is {bytes} bytes");
+        assert!(bytes < 16 * 1024, "tools/list is {bytes} bytes");
     }
 }

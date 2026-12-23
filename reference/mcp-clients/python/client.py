@@ -11,7 +11,7 @@ given to the browser) and one ``schlub mcp`` server over stdio, then checks in o
 
 1. Discovery. The SDK negotiates a protocol version. Its default ``mode="auto"`` probes
    ``server/discover`` first, so Schlub's 2026-07-28 path is expected. The tool list must be
-   exactly the eight ``schlub_*`` tools, each with an object ``inputSchema``, and
+   exactly the ten ``schlub_*`` tools, each with an object ``inputSchema``, and
    ``schlub_describe`` must succeed.
 2. Task. ``schlub_batch`` opens the allowed form, fills City with "Lisbon", clicks Save, waits
    for the "Saved" heading and reads the page. The outcome must be ``ok`` with effect
@@ -51,6 +51,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_SCHLUB = REPO_ROOT / "target" / "release" / "schlub"
 DEFAULT_FIXTURE = REPO_ROOT / "target" / "release" / "schlub-fixture"
 
+# The exact tool contract (src/protocol/registry.rs). S3 added extract and events.
 EXPECTED_TOOLS = {
     "schlub_navigate",
     "schlub_observe",
@@ -60,6 +61,8 @@ EXPECTED_TOOLS = {
     "schlub_session",
     "schlub_request",
     "schlub_describe",
+    "schlub_extract",
+    "schlub_events",
 }
 REQUEST_ID = "cancel-me"
 CANCEL_AFTER_S = 0.5  # the client abandons schlub_wait after this long
@@ -162,7 +165,7 @@ async def run_session(schlub_bin: str, allowed: str, admin: str, errfile: IO[str
         names = [tool["name"] for tool in tool_dumps]
         checks.expect(
             len(names) == len(EXPECTED_TOOLS) and set(names) == EXPECTED_TOOLS,
-            f"tool names {sorted(names)} are not exactly the expected eight",
+            f"tool names {sorted(names)} are not exactly the expected {len(EXPECTED_TOOLS)}",
         )
         non_object = [tool["name"] for tool in tool_dumps if (tool.get("inputSchema") or {}).get("type") != "object"]
         checks.expect(not non_object, f"tools without an object inputSchema: {non_object}")
