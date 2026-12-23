@@ -1,6 +1,6 @@
 # Technology and distribution decisions
 
-All dependencies below are candidates. No versions are selected or installed. Keep the first prototype in one Rust package with internal modules. Split out a library when there are real external consumers. Split processes wherever privilege or failure containment requires it, even if one signed executable supplies multiple entry points.
+The table gives the long-term direction. What is actually used is pinned in `Cargo.toml`: through S2 that is tokio, serde, serde_json, url and libc, each reviewed in [D1](decisions/D1-backend.md) and [D10](decisions/D10-contract-and-adapters.md). Keep the first prototype in one Rust package with internal modules. Split out a library when there are real external consumers. Split processes wherever privilege or failure containment requires it, even if one signed executable supplies multiple entry points.
 
 ## Decision table
 
@@ -10,8 +10,8 @@ All dependencies below are candidates. No versions are selected or installed. Ke
 | Async and IPC | Tokio with required features only, bounded channels, Unix sockets, Rust standard process APIs plus narrowly reviewed rustix/nix where needed | One active event reader per process connection. Keep CPU-heavy image encoding off the executor. No runtime dependency on Node, Python or Docker for local control. |
 | Browser | Full headless Chromium, dedicated data directory, sandbox enabled, CDP via inherited pipe | Compare a pipe-capable library with direct messages in S1. Keep engine IDs and generated types private. See [alternatives](research.md). S1 chose the direct adapter ([D1](decisions/D1-backend.md)). |
 | Wire types | Serde and serde_json, small typed enums, schemars or hand-reviewed generated JSON Schema, url for parsed origins | Define an explicit schema dialect and test representable subsets against clients. Avoid schema drift, general expression evaluation and unsafe URL string matching. |
-| CLI and observability | clap, structured error codes, tracing with an allowlist of safe fields, monotonic clocks | Logs disabled or minimal by default. Suppress raw errors, request bodies and browser stderr. No analytics dependency. S1 uses a hand-written parser for its three flags. clap arrives with the S2 operation registry. |
-| MCP | Evaluate official [Rust SDK rmcp](https://github.com/modelcontextprotocol/rust-sdk) for stdio, later Streamable HTTP | Test exact spec revisions and host compatibility. A thin adapter must preserve cancellation, result bounds and the shared policy path. |
+| CLI and observability | clap, structured error codes, tracing with an allowlist of safe fields, monotonic clocks | Logs disabled or minimal by default. Suppress raw errors, request bodies and browser stderr. No analytics dependency. The CLI parser is hand-written: S2 measured clap at 14 extra crates and 0.34 MB for five commands and three options, and deferred it ([D10](decisions/D10-contract-and-adapters.md)). |
+| MCP | Hand-written stdio server for tools (S2). Re-measure the official [Rust SDK rmcp](https://github.com/modelcontextprotocol/rust-sdk) for Streamable HTTP, resources or prompts | S2 measured rmcp at 51 extra crates, 29 s of cold build and 1.8 MB for the same protocol revisions, and chose a 400-line adapter ([D10](decisions/D10-contract-and-adapters.md)). Test exact spec revisions and host compatibility. A thin adapter must preserve cancellation, result bounds and the shared policy path. |
 | Persistence | Filesystem ownership and leases first. Consider SQLite for transactional metadata, migrations and crash recovery at S5 | Chromium owns browser data. Never edit its cookie database. Keep artifacts and privileged keys separate. No database service in the local path. |
 | Images | Pass through Chromium PNG/JPEG when possible. Evaluate png, image with restricted codecs, and a bounded CPU worker pool | Measure encoder cost. Optional recording export via separately installed encoder only after format, license and resource review. Avoid GPU or computer vision dependencies by default. |
 | Secrets and remote | Linux Secret Service adapter, established OS authentication, audited platform crypto and rustls-compatible TLS stack | Optional components. No homemade key derivation, remote pairing protocol or plaintext fallback. Use established identity gateways or mTLS for managed access. |
@@ -25,7 +25,7 @@ Record dependency graph, unsafe boundaries, cold compile time, peak builder memo
 
 ## Intended developer experience
 
-Apart from `schlub run --json`, which S1 implements (see the [guide](guide.md)), these are future commands.
+`schlub run --json`, `schlub stdio`, `schlub mcp`, `schlub doctor`, `schlub schema` and the Rust client exist as of S2 (see the [guide](guide.md)). `schlub serve`, `schlub call`, signed releases and any browser fetch are future work.
 
 - Target a signed, versioned release archive with checksums and a one-command package-manager install where a maintained package exists. Provide a source build with a locked dependency graph. No shell pipeline that runs remote code.
 - With a supported browser installed, `schlub doctor` checks architecture, engine build, library/font availability, writable private runtime space, sandbox and pipe readiness without visiting a site. Report redacted diagnostics and an exact remedy. Detect explicit operator path first, then supported system binaries. Missing engine returns instructions. A future opt-in fetch verifies provenance and permissions. No silent download, root requirement or automated system mutation.
@@ -44,5 +44,7 @@ Operator policy sets the ceiling. Client requests can only narrow it. Resolve no
 | [Claude Code](https://code.claude.com/docs/en/mcp) | Use a user-scoped stdio server with the same argv. Verify host approval behavior and result size. Never place credentials in a shared project file. |
 | [T3 Code](https://github.com/pingdotgg/t3code/blob/main/docs/user/tools.md) | Register the command in the target environment's MCP settings. Test a new agent session on each claimed provider. Avoid duplicate registration from inherited configs. |
 | Other clients | Provide an explicit stdio command, argument array, protocol versions, CLI JSON example and schema discovery. Offer text alternatives when images or structured outputs are unavailable. |
+
+S2 recorded which hosts and SDK versions have actually been checked in the [host compatibility table](compatibility.md#agent-hosts). The [guide](guide.md#connect-an-agent-host-mcp) has the configuration for each.
 
 At release, test exact installation instructions on clean hosts and document host versions, caveats, upgrades, rollback, data export policy and complete uninstall. Distinguish deleting a controller from removing a profile. The latter requires deliberate operator action. A one-file controller is a packaging goal. Browser assets, a trusted desktop surface, system sandbox configuration and phone components may require separate installation.

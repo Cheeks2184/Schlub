@@ -1,0 +1,13 @@
+{
+  "effect": "none",
+  "error": {
+    "code": "id_conflict",
+    "message": "This ID was already used for a different request in this session. Use a new ID; check the earlier one with `request status`.",
+    "next": "inspect_receipt",
+    "phase": "admit",
+    "retryable": false
+  },
+  "id": "g-success",
+  "ok": false,
+  "v": 1
+}

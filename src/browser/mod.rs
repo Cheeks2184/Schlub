@@ -58,7 +58,7 @@ impl BrowserError {
 
     pub fn into_body(self) -> ErrorBody {
         let mut b = ErrorBody::new(self.code, self.message);
-        b.phase = self.phase;
+        b.phase = self.phase.map(std::borrow::Cow::Borrowed);
         b.candidates = self.candidates;
         b
     }
@@ -70,6 +70,12 @@ impl From<CdpError> for BrowserError {
             CdpError::Timeout => BrowserError::deadline("The browser did not answer in time."),
             CdpError::Closed(_) => BrowserError::session_lost(),
             CdpError::Busy => BrowserError::new(ErrorCode::Internal, "Too many browser requests are outstanding."),
+            // A missing protocol method is a compatibility problem, not a bug: report
+            // it as such so the caller gets the compatibility remedy.
+            CdpError::Unsupported(method) => BrowserError::new(
+                ErrorCode::EngineIncompatible,
+                format!("This browser does not support `{method}`, which Schlub needs. Run `schlub doctor` for the recommended fix."),
+            ),
             // Protocol errors carry engine text; keep it out of agent output.
             CdpError::Protocol { .. } => BrowserError::internal("the browser rejected a command"),
         }

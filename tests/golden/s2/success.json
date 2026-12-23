@@ -1,0 +1,67 @@
+{
+  "data": {
+    "last": {
+      "source": "untrusted_page",
+      "text": "Delivery details\nCity  Save\nSaved\n\nCity saved: Lisbon",
+      "truncated": false,
+      "url": "http://allowed.test/form",
+      "view": "text"
+    },
+    "steps": [
+      {
+        "effect": "verified",
+        "evidence": {
+          "kind": "documentReady"
+        },
+        "index": 0,
+        "ok": true,
+        "op": "navigate"
+      },
+      {
+        "effect": "verified",
+        "evidence": {
+          "kind": "value",
+          "matches": true
+        },
+        "index": 1,
+        "ok": true,
+        "op": "act",
+        "target": {
+          "name": "City",
+          "ref": "e1",
+          "role": "textbox",
+          "source": "untrusted_page"
+        }
+      },
+      {
+        "effect": "verified",
+        "evidence": {
+          "after": true,
+          "before": false,
+          "kind": "visible"
+        },
+        "index": 2,
+        "ok": true,
+        "op": "act",
+        "target": {
+          "name": "Save",
+          "ref": "e2",
+          "role": "button",
+          "source": "untrusted_page"
+        }
+      },
+      {
+        "effect": "none",
+        "index": 3,
+        "ok": true,
+        "op": "observe"
+      }
+    ]
+  },
+  "effect": "verified",
+  "id": "g-success",
+  "ok": true,
+  "session": "s1",
+  "tab": "t1",
+  "v": 1
+}

@@ -1,28 +1,96 @@
-# Build and run guide (S1)
+# Build, install and run guide (S2)
 
-S1 ships a single command: `schlub run --json`. It reads one bounded job on stdin, runs it in a fresh, sandboxed, disposable Chromium, prints one JSON result on stdout and cleans up. There is no daemon, MCP server or persistent profile yet. Use it only with sites and data you control.
+Schlub drives a fresh, sandboxed, disposable Chromium on behalf of a software agent. Every interface speaks the same versioned contract ([interface](interface.md#s2-implemented-subset)):
 
-## Requirements
+| Command | What it is for |
+| --- | --- |
+| `schlub run --json` | One request on stdin, one JSON result on stdout, a fresh browser each time. For shell scripts and agents with a shell. |
+| `schlub stdio` | A persistent subprocess: JSON-RPC 2.0, one message per line, method `schlub.call`. One browser session for the life of the process. For programs in any language. |
+| `schlub mcp` | The same operations as MCP tools over stdio, for agent hosts such as Claude Code, Codex and T3 Code. |
+| Rust `schlub::client` | An async client over `schlub stdio` ([example](../examples/s1_task.rs)). |
+| `schlub doctor` | Checks this computer and the browser, and says exactly how to fix problems. |
+| `schlub schema` | Prints the request or result schema, the MCP tool list, or one operation's details. |
 
-| Need | Tested | Notes |
-| --- | --- | --- |
-| Linux x86-64 | Ubuntu 24.04.5, kernel 7.0 | Other distributions are untested. |
-| Chrome or Chromium 132 or newer | Google Chrome 159.0.8154.112 at `/opt/google/chrome/chrome` | Found automatically at `/opt/google/chrome/chrome`, `/opt/google/chrome-beta/chrome`, `/usr/lib/chromium/chromium` or `/usr/lib*/chromium-browser/chromium-browser`. Otherwise pass `--engine PATH`. Snap and distribution wrapper scripts are not used. |
-| A working Chromium sandbox | setuid `chrome-sandbox` from the Google Chrome package | Schlub refuses to run without one (`sandbox_unavailable`). Ubuntu 24.04 restricts unprivileged user namespaces through AppArmor. The Google Chrome package ships a profile that allows them, but downloaded builds such as Chrome for Testing do not, so they fail here. Never work around this with `--no-sandbox`. Schlub has no such option. |
-| Rust 1.95.0 | via rustup | Pinned in `rust-toolchain.toml`. rustup installs it on first use. |
-| A short `TMPDIR` | `/tmp` | At most 48 bytes, because Chrome's local socket paths are limited. A longer path is refused before launch, with a message saying so. |
+There is no daemon, network listener, account or telemetry. Nothing is downloaded or updated at run time. Use Schlub only with sites and data you control.
 
-## Build
+## Install on a clean host
+
+The steps below were tested on Ubuntu 24.04 x86-64, on a desktop install and in a fresh `ubuntu:24.04` container. On a minimal system, first install the basic tools as root:
 
 ```sh
-cargo build --release --locked -p schlub      # target/release/schlub (about 1.4 MB)
+apt-get update && apt-get install -y curl gnupg ca-certificates sudo
 ```
 
-Build the controller with `-p schlub`. A workspace build also compiles the test fixture, and Cargo then merges the fixture's extra `tokio` features into the controller binary.
+1. **A browser.** Install Google Chrome from Google's signed repository (stable, or beta, dev or canary for testing upcoming releases):
 
-## Run the fixture task
+   ```sh
+   curl -fsSL https://dl.google.com/linux/linux_signing_key.pub | sudo gpg --dearmor -o /usr/share/keyrings/google-chrome.gpg
+   echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" \
+     | sudo tee /etc/apt/sources.list.d/google-chrome.list
+   sudo apt-get update && sudo apt-get install -y google-chrome-stable
+   ```
 
-The test fixture is a tiny local site with two origins. The allowed one has a "City" form. The denied one exists so tests can prove nothing reaches it. Start it in one terminal. It prints its origins and runs until its stdin closes.
+   Distribution Chromium packages in the known locations also work (see [browser selection](#choosing-a-browser)). Snap packages and wrapper scripts are not used.
+2. **Rust**, through [rustup](https://rustup.rs), and a C linker. The repository pins 1.95.0 in `rust-toolchain.toml`, and rustup installs it on first use.
+
+   ```sh
+   sudo apt-get install -y build-essential
+   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+   . ~/.cargo/env
+   ```
+3. **Build and install** the controller. It is a single binary of about 2 MB.
+
+   ```sh
+   cargo build --release --locked -p schlub
+   mkdir -p ~/.local/bin
+   install -m 0755 target/release/schlub ~/.local/bin/schlub     # or /usr/local/bin with sudo
+   ```
+
+   Ubuntu adds `~/.local/bin` to `PATH` at login only if it already exists, so after creating it, log in again or run `. ~/.profile`.
+
+   Build with `-p schlub`. A workspace build also compiles the test fixture, and Cargo would then merge the fixture's extra `tokio` features into the controller.
+4. **Check** the result:
+
+   ```sh
+   schlub doctor
+   ```
+
+   Doctor starts the browser once on a blank page, with every site blocked, then removes it. It reports the platform, the sandbox, the temporary directory, the installed browsers and their compatibility, and the result of every capability check. Exit status is 0 if Schlub can run (possibly with warnings) and 4 if it cannot. Add `--json` for machine-readable output and `--no-launch` to skip starting the browser. `--no-launch` checks the installation only; it says "the browser was not started" and does not prove the sandbox works. In a container, see [containers](#containers).
+
+**Uninstall.** Delete the binary and, if you like, the font cache in `~/.cache/schlub`. Schlub keeps no other state: every browser profile is created in a private temporary directory and removed after use.
+
+## Choosing a browser
+
+Schlub detects installed browsers and their versions automatically. It checks them against its built-in [compatibility manifest](compatibility.md). Selection order:
+
+1. `--engine BROWSER` on the command line;
+2. the `SCHLUB_ENGINE` environment variable;
+3. the first installed of `chrome`, `chrome-beta`, `chromium`, `chromium-browser`.
+
+`BROWSER` is an installation ID or a path to the browser binary. A value containing `/` is a path; anything else must be a known ID.
+
+| ID | Location | Channel |
+| --- | --- | --- |
+| `chrome` | `/opt/google/chrome/chrome` | stable |
+| `chrome-beta` | `/opt/google/chrome-beta/chrome` | beta |
+| `chrome-dev` | `/opt/google/chrome-unstable/chrome` | dev |
+| `chrome-canary` | `/opt/google/chrome-canary/chrome` | canary |
+| `chromium` | `/usr/lib/chromium/chromium` | distribution |
+| `chromium-browser` | `/usr/lib*/chromium-browser/chromium-browser` | distribution |
+
+Dev and canary builds are never picked by default. Schlub never searches `$PATH`, never switches browsers on its own, and never downloads, updates or downgrades one. When it refuses a browser it names compatible installed alternatives, and you choose.
+
+What happens with each build:
+
+- **Tested** or **supported** build: it runs.
+- **Newer, unverified** build: it runs only after lightweight capability checks pass, and every session's first result carries an `engine_unverified` warning.
+- **Too old**, **known incompatible**, or **failing a required check**: it is refused with `engine_incompatible`. The result's `error.detail.compatibility` says why and what to do: update the browser, update Schlub, or select another browser.
+
+The [compatibility page](compatibility.md) has the policy and the tested versions.
+
+## Run one request (CLI)
+
+The test fixture is a tiny local site with an allowed and a denied origin. Start it in one terminal, from the repository. It picks free ports, prints its origins and runs until its stdin closes.
 
 ```sh
 cargo build --release --locked -p schlub-fixture
@@ -30,10 +98,10 @@ target/release/schlub-fixture
 # {"admin":"http://127.0.0.1:36579","allowed":"http://127.0.0.1:46109","denied":"http://127.0.0.1:42945"}
 ```
 
-In another terminal, use the printed `allowed` origin:
+In another terminal, set `ORIGIN` to the `allowed` address it printed (the port differs on every start):
 
 ```sh
-ORIGIN=http://127.0.0.1:46109
+ORIGIN=http://127.0.0.1:46109     # use the port your fixture printed
 cat > job.json <<EOF
 {"v": 1, "id": "fixture1", "op": "batch",
  "args": {"return": "last", "steps": [
@@ -43,13 +111,13 @@ cat > job.json <<EOF
                          "expect": {"kind": "visible", "target": {"role": "heading", "name": "Saved"}}}},
   {"op": "observe", "args": {"view": "text", "maxBytes": 1024}}]}}
 EOF
-target/release/schlub run --json --allow-origin "$ORIGIN" < job.json
+schlub run --json --allow-origin "$ORIGIN" < job.json
 ```
 
-Result (one line, reformatted here, step records abbreviated):
+The result is one line, shown reformatted here with the step records abbreviated:
 
 ```json
-{"v": 1, "id": "fixture1", "ok": true, "effect": "verified", "elapsedMs": 758,
+{"v": 1, "id": "fixture1", "ok": true, "session": "s1", "tab": "t1", "seq": 1, "effect": "verified", "elapsedMs": 758,
  "data": {
    "steps": [
      {"index": 0, "op": "navigate", "ok": true, "effect": "verified", "elapsedMs": 47, "evidence": {"kind": "documentReady"}},
@@ -66,56 +134,166 @@ Result (one line, reformatted here, step records abbreviated):
  "cleanup": {"graceful": true, "killed": 0, "remaining": 0, "dataRemoved": true}}
 ```
 
-`GET <admin>/state` shows the fixture's server-side ledger (`"writes": ["Leeds"]`). `POST <admin>/reset` clears it. The [S1 subset](interface.md#s1-implemented-subset) lists every supported field.
+`cleanup.killed` counts browser helper processes that were still exiting when cleanup ran; on a slower machine it is often above zero even when `graceful` is true. `remaining` and `dataRemoved` are what show a clean finish.
 
-## Exit status
+`GET <admin>/state` shows the fixture's server-side ledger (`"writes": ["Leeds"]`). `POST <admin>/reset` clears it.
+
+## Keep a session open (stdio)
+
+`schlub stdio` keeps one browser session for as long as its stdin stays open, so an agent can observe, act and check across several calls. Write one JSON-RPC request per line, and read one response per line. Responses can arrive in any order; match them by `id`.
+
+```sh
+cat > requests.jsonl <<EOF
+{"jsonrpc":"2.0","id":1,"method":"schlub.call","params":{"v":1,"id":"open","op":"navigate","args":{"kind":"go","url":"$ORIGIN/form"}}}
+{"jsonrpc":"2.0","id":2,"method":"schlub.call","params":{"v":1,"id":"look","op":"observe","args":{"view":"semantic"}}}
+EOF
+schlub stdio --allow-origin "$ORIGIN" < requests.jsonl
+```
+
+With a file, the session ends when the file ends, after both requests finish. An agent or program instead keeps stdin open and writes requests as it goes; typing them into `schlub stdio --allow-origin "$ORIGIN"` works too.
+
+Key behaviour:
+
+- **Sessions.** The first page operation opens the session. Closing stdin ends it: requests already sent finish first, each within its own deadline, and then the browser is removed. A termination signal cancels work in progress instead.
+- **Repeated IDs.** A repeated `id` with the identical request returns the recorded result, with a `replayed` warning, without touching the page again. Reusing an `id` for a different request is `id_conflict`.
+- **Cancellation.** `{"op":"request","args":{"kind":"cancel","requestId":"…"}}` cancels a running request.
+- **Status.** `{"op":"request","args":{"kind":"status","requestId":"…"}}` reports what happened to a request.
+
+## Connect an agent host (MCP)
+
+`schlub mcp` serves eight tools: `schlub_navigate`, `schlub_observe`, `schlub_act`, `schlub_wait`, `schlub_batch`, `schlub_session`, `schlub_request` and `schlub_describe`. It supports MCP protocol 2026-07-28, plus 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05 through `initialize`.
+
+Each host process gets its own disposable browser. Use an absolute path to the binary. The operator chooses the origins; an agent cannot widen them.
+
+**Claude Code** (tested: 2.1.353):
+
+```sh
+claude mcp add --scope user schlub -- /home/you/.local/bin/schlub mcp --allow-origin http://127.0.0.1:8400
+```
+
+Keep the server in user scope, not in a shared project file. Results are at most 64 KiB, which is within Claude Code's default `MAX_MCP_OUTPUT_TOKENS` (25,000).
+
+**Codex** (tested: 0.179.0), in `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.schlub]
+command = "/home/you/.local/bin/schlub"
+args = ["mcp", "--allow-origin", "http://127.0.0.1:8400"]
+tool_timeout_sec = 90   # a batch may use up to 60 s plus browser start-up
+```
+
+**T3 Code**: use **Settings → Tools**, or add the server to `~/.t3/userdata/settings.json`:
+
+```json
+{"mcpServers": {"schlub": {"command": "/home/you/.local/bin/schlub",
+                           "args": ["mcp", "--allow-origin", "http://127.0.0.1:8400"]}}}
+```
+
+**Other MCP clients.** Give the client the command and argument array above. `schlub schema mcp-tools` prints the exact tool definitions.
+
+The [compatibility page](compatibility.md#agent-hosts) records which hosts and SDKs were tested, and how.
+
+## Use it from Rust
+
+```rust
+use schlub::client::{Call, Client, Target};
+let client = Client::builder("/home/you/.local/bin/schlub").allow_origin("http://127.0.0.1:8400").spawn().await?;
+client.call(Call::navigate("http://127.0.0.1:8400/form")).await?;
+client.call(Call::fill(Target::label("City"), "Leeds")).await?;
+let saved = client.call(Call::click(Target::role("button", "Save"))
+    .expect_visible(Target::role("heading", "Saved")).with_id("save")).await?;
+client.close().await?;
+```
+
+`call` returns the typed `Outcome` for every request the controller answered, including failed ones. `Err` means the transport failed; after the request was sent, that is indeterminate, so check `Call::status` before retrying. Dropping a call future cancels the request. The runnable versions are [`examples/s1_task.rs`](../examples/s1_task.rs), and [`examples/client_run.rs`](../examples/client_run.rs), which pipes one request through the client.
+
+## Reading results
+
+Always read `effect` before deciding what to do next:
+
+- `none`: nothing was sent to the page.
+- `verified`: there is evidence of the intended change.
+- `dispatched`: the input was sent, but the outcome is unproven.
+- `partial`: part of a batch was applied.
+- `unknown`: the action may have taken effect. Check the site before trying again, and never resend blindly.
+
+`error.next` suggests the next step. `schlub schema result` prints the full result schema.
+
+CLI exit status:
 
 | Code | Meaning |
 | --- | --- |
 | 0 | `ok: true` |
 | 1 | Other failure, including refused targets (`not_found`, `ambiguous`, `stale_ref`, `not_actionable`) and `internal` |
-| 2 | Invalid or unsupported request (no browser was started) |
+| 2 | Invalid or unsupported request (no browser was started), or a usage error |
 | 3 | Policy refusal (`denied`) or a person is required (`human_required`) |
-| 4 | Engine or session problem (`engine_missing`, `sandbox_unavailable`, `engine_incompatible`, `navigation_failed`, `session_lost` before anything was sent) |
-| 5 | Deadline, cancellation or an uncertain effect. **Do not retry blindly**: check the site first. |
-
-Always read `effect` before deciding what to do next. `unknown` means an action may have taken effect.
+| 4 | Browser or session problem (`engine_missing`, `engine_incompatible`, `sandbox_unavailable`, `navigation_failed`, `session_lost`) |
+| 5 | Deadline, cancellation or an uncertain effect. **Do not retry blindly.** |
 
 ## What it touches on the host
 
-- **A private data root.** It is a fresh `schlub-XXXXXX` directory in `$TMPDIR`, mode 0700, holding the profile, `HOME`, XDG directories and temporary files. It is removed at the end of every job. `cleanup.dataRemoved` reports whether that worked.
-- **A shared font cache.** It lives in `$XDG_CACHE_HOME/schlub/fontconfig`, or `~/.cache/schlub/fontconfig`, and holds metadata about installed fonts only. It saves about 230 ms per launch. Deleting it is safe; the next launch rebuilds it.
-- **Nothing else.** The browser gets no display, session bus, proxy or credentials. It writes nothing to your real Chrome profile and never opens a debugging port.
+- **A private data root.** Each session gets a fresh `schlub-XXXXXX` directory in `$TMPDIR` (mode 0700). It holds the profile, `HOME`, the XDG directories and temporary files, and is removed when the session ends. `cleanup.dataRemoved` reports whether that worked.
+- **A shared font cache** in `$XDG_CACHE_HOME/schlub/fontconfig` (or `~/.cache/schlub/fontconfig`). It holds metadata about installed fonts only, and saves about 230 ms per launch. It is safe to delete.
+- **`<browser> --version`** runs for detection (about 20 ms, no files) in `doctor`, after a failed launch, and once per lifetime for `describe` before a session exists.
+- **Nothing else.** The browser gets no display, session bus, proxy or credentials. It never touches your real Chrome profile and never opens a debugging port.
 
-SIGINT, SIGTERM and SIGHUP cancel the job. The result is still printed, and the browser is still cleaned up. If the controller is killed with SIGKILL, the browser dies with it through a parent-death signal. The data root may then remain in `$TMPDIR`.
+SIGINT, SIGTERM and SIGHUP cancel work in progress, still report it, and clean up. If the controller is killed with SIGKILL, the browser dies with it, but the data root may remain in `$TMPDIR`.
 
 ## Checks
 
 ```sh
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo test --workspace --locked          # needs a supported Chrome; about 10 s
+cargo test --workspace --locked          # needs a supported browser; about 20 s
 ```
 
-Browser tests fail with `engine_missing` when no supported browser is installed. They are never skipped. Set `SCHLUB_TEST_ENGINE=/path/to/chrome` to test a specific binary.
+Browser tests fail with `engine_missing` when no supported browser is installed. They are never skipped. Set `SCHLUB_TEST_ENGINE` (an ID or a path) to test a specific browser.
 
-## The S1 gate
+After an intended contract change, regenerate the golden transcripts with `SCHLUB_BLESS=1 cargo test --test s2_adapters` and review the diff.
+
+## Gates and compatibility lab
 
 ```sh
-scripts/s1-gate.sh       # about 2.5 minutes; writes evidence/s1/gate.json and runs.jsonl
+scripts/s1-gate.sh       # S1: 30 graded CLI runs and 14 negative cases, offline, with packet capture
+scripts/s2-gate.sh       # S2: 10 graded runs per interface, golden replay, MCP clients, offline
+scripts/compat-lab.sh    # several Chrome builds side by side; see docs/compatibility.md
 ```
 
-The script builds the controller alone, then creates a loopback-only network namespace with a header-only packet capture on `lo`. It runs 5 warmups, 30 graded fresh runs, 14 negative and off-origin cases, the Playwright reference and the workspace tests there. Finally it checks that every captured packet was fixture traffic. It needs passwordless `sudo` for `unshare`, `ip` and `tcpdump` only. Without that it stops and reports the gate as blocked. The controller, Chrome and the grader all run as you.
+The gate scripts create a loopback-only network namespace and capture its packets. They need passwordless `sudo` for `unshare`, `ip` and `tcpdump` only, and report the gate as blocked without it. Everything else, including the browser, runs as you. Options are set through the environment (`RUNS`, `OUT`, `TESTS=0`, `CLIENTS=0`, `ENGINE`). The MCP client checks need a one-time install with network access ([reference/mcp-clients](../reference/mcp-clients/)).
 
-Options are set through the environment: `RUNS`, `WARMUPS`, `OUT`, `REFERENCE=0` and `TESTS=0`. The Playwright reference is optional. Install it once with network access, as described in [reference/playwright](../reference/playwright/README.md).
+### The S1 gate
+
+`scripts/s1-gate.sh` writes `evidence/s1/gate.json` by default. To rerun it on a newer build without touching the approved S1 record, set `OUT`, as S2 did: `OUT=evidence/s2/s1-regression scripts/s1-gate.sh`. It also runs the Playwright reference unless `REFERENCE=0`.
+
+### The S2 gate
+
+`scripts/s2-gate.sh` writes `evidence/s2/gate.json` and `runs.jsonl`. It runs the golden replay, the workspace tests and the two MCP clients inside the offline namespace and records each result as a gate criterion ([S2 evidence](../evidence/s2/README.md)).
+
+### The compatibility lab
+
+`scripts/compat-lab.sh` installs pinned builds under `/opt/schlub-lab` (as root, with each build's setuid `chrome-sandbox` helper) and runs doctor and the S1 task on each. `--phase run` reruns it against the installed builds. Remove the lab with `sudo rm -rf /opt/schlub-lab`. See [compatibility](compatibility.md#automated-testing).
+
+## Containers
+
+Chrome's sandbox creates unprivileged user namespaces. Docker's default seccomp profile refuses that, so in a default container `schlub doctor` fails its launch check with `sandbox_unavailable` and names the container's filter as the cause. Schlub will not fall back to running the browser unsandboxed.
+
+Allow user namespaces at the container level instead. Either:
+
+- start the container with a seccomp profile that adds `unshare` and namespace-creating `clone` calls to Docker's default (this keeps the rest of the default filter, but the project has not tested it yet), or
+- start it with `--security-opt seccomp=unconfined`, which was tested with `ubuntu:24.04` and Chrome 159. This removes the container's system-call filter entirely, while the browser's own sandbox stays on. Keep the container otherwise locked down: no `--privileged`, no added capabilities.
+
+Never use `--privileged`, `--cap-add SYS_ADMIN` or a browser flag that disables the sandbox to work around this.
 
 ## Troubleshooting
 
 | Result | Cause and fix |
 | --- | --- |
-| `engine_missing` | No supported browser was found. Install Google Chrome or Chromium, or pass `--engine`. |
-| `sandbox_unavailable` | The browser could not start its sandbox. Use a distribution or Google Chrome package. Downloaded test builds fail on AppArmor-restricted Ubuntu. |
-| `engine_incompatible` | The browser is older than 132. |
+| `engine_missing` | No supported browser was found, or the selected one is not installed. Run `schlub doctor` to see what was found. |
+| `engine_incompatible` | `error.detail.compatibility` gives the reason and `remedy.action`: `update_browser`, `update_schlub` or `select_browser`. See [compatibility](compatibility.md). |
+| `engine_unverified` warning | The browser is newer than this Schlub has been tested with. It passed the capability checks, so it runs, but update Schlub when you can. |
+| `sandbox_unavailable` | The browser could not start its sandbox. `schlub doctor` names the likely cause. Use Google's package or a distribution package. A downloaded build needs its `chrome-sandbox` helper installed root-owned with mode 4755. In a container, see [containers](#containers). Never use `--no-sandbox`; Schlub has no such option. |
 | `internal` with "temporary directory path is too long" | Set `TMPDIR` to a shorter directory, such as `/tmp`. |
 | `denied` | The URL, a redirect or the final page was outside the `--allow-origin` grants. |
 | `navigation_failed` | The site could not be reached. The message includes the Chromium network error name. |
+| `id_conflict` / `busy` | The ID was already used for a different request, or the same request is still running. Use a new ID, or ask `request status`. |
+| `session_lost` | The session was closed or the browser died. Run `session open` (stdio, MCP) to start a new one. |

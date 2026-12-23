@@ -2,3 +2,5 @@
 /experiments/*/target
 /reference/playwright/node_modules
 /evidence/**/raw/
+/reference/mcp-clients/node/node_modules
+/reference/mcp-clients/python/.venv

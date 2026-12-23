@@ -1,0 +1,15 @@
+{
+  "effect": "none",
+  "error": {
+    "code": "cancelled",
+    "message": "The request was cancelled.",
+    "next": "check_state",
+    "phase": "step",
+    "retryable": false
+  },
+  "id": "g-cancel",
+  "ok": false,
+  "session": "s1",
+  "tab": "t1",
+  "v": 1
+}

@@ -1,0 +1,265 @@
+{
+  "format": 1,
+  "label": "cft-150",
+  "source": "cft",
+  "engine_path": "/opt/schlub-lab/cft-150/chrome-linux64/chrome",
+  "date": "2026-12-23",
+  "version": "150.0.7871.124",
+  "major": 150,
+  "install": {
+    "label": "cft-150",
+    "source": "cft",
+    "status": "installed",
+    "version": "150.0.7871.124",
+    "archive_url": "https://storage.googleapis.com/chrome-for-testing-public/150.0.7871.124/linux64/chrome-linux64.zip",
+    "archive_sha256": "ccb11556d5946fcf15f09d175c34d8e4b4293a8ef2eb7c4efc28cb60ac4d12fd",
+    "archive_file": "chrome-150.0.7871.124-linux64.zip",
+    "install_dir": "/opt/schlub-lab/cft-150",
+    "binary": "/opt/schlub-lab/cft-150/chrome-linux64/chrome",
+    "sandbox_helper": "/opt/schlub-lab/cft-150/chrome-linux64/chrome-sandbox",
+    "sandbox_owner_mode": "root:root 4755",
+    "binary_version_output": "Google Chrome for Testing 150.0.7871.124 ",
+    "install_bytes": 399057359
+  },
+  "doctor": {
+    "exit": 0,
+    "status": "warn",
+    "compatibility": {
+      "status": "unverified",
+      "reason": "Chrome or Chromium 150.0.7871.124 is in the accepted range but has not been tested. It runs only if every capability check passes.",
+      "remedy": {
+        "action": "update_browser",
+        "message": "No action needed now. Current stable builds are the best tested."
+      },
+      "policy": null
+    },
+    "manifest": {
+      "minimumMajor": 132,
+      "newestKnownMajor": 159,
+      "revision": 1,
+      "testedBuilds": [
+        "159.0.8154.112"
+      ],
+      "updated": "2026-12-22"
+    },
+    "capability_checks": [
+      {
+        "name": "protocol_version",
+        "ok": true
+      },
+      {
+        "name": "target_attach",
+        "ok": true
+      },
+      {
+        "name": "request_interception",
+        "ok": true
+      },
+      {
+        "name": "page_lifecycle",
+        "ok": true
+      },
+      {
+        "name": "download_policy",
+        "ok": true
+      },
+      {
+        "name": "renderer_sandbox",
+        "ok": true
+      },
+      {
+        "name": "dom_document",
+        "ok": true
+      },
+      {
+        "name": "accessibility_query",
+        "ok": true
+      },
+      {
+        "name": "accessibility_tree",
+        "ok": true
+      },
+      {
+        "name": "isolated_world",
+        "ok": true
+      },
+      {
+        "name": "dom_hit_testing",
+        "ok": true
+      },
+      {
+        "name": "input_dispatch",
+        "ok": true
+      },
+      {
+        "name": "text_insertion",
+        "ok": true
+      }
+    ],
+    "failed_capability_checks": [],
+    "checks": [
+      {
+        "level": "ok",
+        "message": "linux x86_64",
+        "name": "platform"
+      },
+      {
+        "level": "info",
+        "message": "AppArmor restricts unprivileged user namespaces. Packaged Google Chrome is allowed by its AppArmor profile; downloaded builds such as Chrome for Testing need a setuid sandbox helper or a matching profile.",
+        "name": "user_namespaces"
+      },
+      {
+        "level": "ok",
+        "message": "Private data roots can be created in /tmp.",
+        "name": "temp_dir"
+      },
+      {
+        "level": "ok",
+        "message": "Shared font cache at ~/.cache/schlub/fontconfig.",
+        "name": "font_cache"
+      },
+      {
+        "level": "ok",
+        "message": "Selected custom (custom) at /opt/schlub-lab/cft-150/chrome-linux64/chrome.",
+        "name": "browser"
+      },
+      {
+        "level": "ok",
+        "message": "The browser started sandboxed (1 sandboxed helper processes, isolated through the setuid sandbox helper) in 460 ms.",
+        "name": "launch"
+      },
+      {
+        "level": "warn",
+        "message": "Chrome or Chromium 150.0.7871.124 is in the accepted range but has not been tested. It runs only if every capability check passes. [unverified] All capability checks passed.",
+        "name": "compatibility",
+        "remedy": "No action needed now. Current stable builds are the best tested."
+      },
+      {
+        "level": "ok",
+        "message": "Closed cleanly in 65 ms.",
+        "name": "cleanup"
+      }
+    ],
+    "evidence": "raw/cft-150/doctor.json"
+  },
+  "runs": [
+    {
+      "n": 1,
+      "exit": 0,
+      "evidence": "raw/cft-150/run-1.json",
+      "fixture_writes": [
+        "Lisbon"
+      ],
+      "fixture_denied_arrivals": 0,
+      "parsed": true,
+      "ok": true,
+      "effect": "verified",
+      "error_code": null,
+      "error_message": null,
+      "warning_codes": [
+        "engine_unverified"
+      ],
+      "elapsed_ms": 821,
+      "timings": {
+        "launchMs": 200,
+        "stepsMs": 538,
+        "closeMs": 82
+      },
+      "text_saved": true,
+      "task_pass": true
+    },
+    {
+      "n": 2,
+      "exit": 0,
+      "evidence": "raw/cft-150/run-2.json",
+      "fixture_writes": [
+        "Lisbon"
+      ],
+      "fixture_denied_arrivals": 0,
+      "parsed": true,
+      "ok": true,
+      "effect": "verified",
+      "error_code": null,
+      "error_message": null,
+      "warning_codes": [
+        "engine_unverified"
+      ],
+      "elapsed_ms": 848,
+      "timings": {
+        "launchMs": 282,
+        "stepsMs": 502,
+        "closeMs": 63
+      },
+      "text_saved": true,
+      "task_pass": true
+    },
+    {
+      "n": 3,
+      "exit": 0,
+      "evidence": "raw/cft-150/run-3.json",
+      "fixture_writes": [
+        "Lisbon"
+      ],
+      "fixture_denied_arrivals": 0,
+      "parsed": true,
+      "ok": true,
+      "effect": "verified",
+      "error_code": null,
+      "error_message": null,
+      "warning_codes": [
+        "engine_unverified"
+      ],
+      "elapsed_ms": 957,
+      "timings": {
+        "launchMs": 373,
+        "stepsMs": 517,
+        "closeMs": 65
+      },
+      "text_saved": true,
+      "task_pass": true
+    }
+  ],
+  "summary": {
+    "task_runs": 3,
+    "task_pass": 3,
+    "outcome": "all_pass",
+    "median_elapsed_ms": 848,
+    "elapsed_ms": [
+      821,
+      848,
+      957
+    ],
+    "error_codes": [],
+    "warning_codes": [
+      "engine_unverified"
+    ]
+  },
+  "sandbox_observation": {
+    "sampled": true,
+    "evidence": "raw/cft-150/observe.json",
+    "browser_netns": "net:[4026531833]",
+    "renderer_seen": true,
+    "renderers_seen": 1,
+    "renderers_alive_at_read": 1,
+    "renderers_seccomp_2": 1,
+    "renderers_netns_readable_as_user": 0,
+    "renderers_netns_differs_as_root": 1,
+    "renderer_netns_owners": [
+      "root:root"
+    ],
+    "processes": 9
+  },
+  "expectation": {
+    "doctor_exit": 0,
+    "compat_status": [
+      "unverified"
+    ],
+    "remedy": "update_browser",
+    "runs": "allowed",
+    "warning": "engine_unverified",
+    "refusal_code": null,
+    "cls": "unverified_132_158"
+  },
+  "deviations": [],
+  "expectation_met": true
+}

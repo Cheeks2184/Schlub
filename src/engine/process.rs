@@ -205,6 +205,11 @@ pub fn own_children() -> Vec<i32> {
 
 /// Descendants of `root` (not including it), from `/proc`.
 pub fn descendants(root: i32) -> Vec<i32> {
+    descendant_tree(root).into_iter().map(|(pid, _)| pid).collect()
+}
+
+/// Descendants of `root` (not including it) with each one's parent, from `/proc`.
+pub fn descendant_tree(root: i32) -> Vec<(i32, i32)> {
     let mut parent_of = Vec::new();
     if let Ok(dir) = std::fs::read_dir("/proc") {
         for e in dir.flatten() {
@@ -221,7 +226,7 @@ pub fn descendants(root: i32) -> Vec<i32> {
     while let Some(p) = frontier.pop() {
         for &(pid, ppid) in &parent_of {
             if ppid == p {
-                out.push(pid);
+                out.push((pid, ppid));
                 frontier.push(pid);
             }
         }

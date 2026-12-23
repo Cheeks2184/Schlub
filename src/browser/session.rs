@@ -89,7 +89,7 @@ pub struct Session {
 }
 
 impl Session {
-    /// Requests refused by origin policy so far in this job (page loads, redirects
+    /// Requests refused by origin policy so far in this session (page loads, redirects
     /// and subresources). Read at the end of the job for the `blocked_requests`
     /// warning: a subresource can be refused at any time, not only during navigation.
     pub fn denials(&self) -> Denials {
@@ -104,13 +104,26 @@ impl Session {
         conn.call("Fetch.enable", json!({"patterns": [{"urlPattern": "*", "requestStage": "Request"}]}), None, deadline).await?;
         conn.call("Browser.setDownloadBehavior", json!({"behavior": "deny"}), None, deadline).await?;
 
-        let targets = conn.call("Target.getTargets", json!({}), None, deadline).await?;
-        let target_id = targets["targetInfos"]
-            .as_array()
-            .and_then(|a| a.iter().find(|t| t["type"] == "page"))
-            .and_then(|t| t["targetId"].as_str())
-            .ok_or_else(|| BrowserError::internal("the browser has no initial page"))?
-            .to_string();
+        // The initial blank page is created asynchronously at startup; on a busy
+        // host it can appear after the browser already answers protocol calls
+        // (seen once in 33 lab runs with Chrome for Testing 150). Look again until
+        // the attach deadline rather than failing on the first look. Target
+        // discovery is not enabled, so nothing queues on the event channel meanwhile.
+        let target_id = loop {
+            let targets = conn.call("Target.getTargets", json!({}), None, deadline).await?;
+            let page = targets["targetInfos"]
+                .as_array()
+                .and_then(|a| a.iter().find(|t| t["type"] == "page"))
+                .and_then(|t| t["targetId"].as_str())
+                .map(str::to_string);
+            if let Some(id) = page {
+                break id;
+            }
+            if Instant::now() + std::time::Duration::from_millis(20) >= deadline {
+                return Err(BrowserError::internal("the browser did not open its initial page before the startup deadline"));
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        };
         let attached = conn.call("Target.attachToTarget", json!({"targetId": target_id, "flatten": true}), None, deadline).await?;
         let sid = attached["sessionId"].as_str().ok_or_else(|| BrowserError::internal("attach returned no session"))?.to_string();
 

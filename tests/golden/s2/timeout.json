@@ -1,0 +1,15 @@
+{
+  "effect": "none",
+  "error": {
+    "code": "deadline",
+    "message": "The condition did not become true before the deadline.",
+    "next": "check_state",
+    "phase": "wait",
+    "retryable": false
+  },
+  "id": "g-timeout",
+  "ok": false,
+  "session": "s1",
+  "tab": "t1",
+  "v": 1
+}

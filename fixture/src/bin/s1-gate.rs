@@ -23,7 +23,7 @@ use std::time::Duration;
 
 use schlub_fixture::grader::{self, Grade, Observed};
 use schlub_fixture::procs;
-use schlub_fixture::runner::{self, Disturbance, JobInput, RunOutcome, RunSpec, fixture_job};
+use schlub_fixture::runner::{self, Disturbance, JobInput, RunOutcome, RunSpec, Transport, fixture_job};
 use schlub_fixture::{Fixture, FixtureState, Variant};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -179,6 +179,7 @@ struct Ctx {
 impl Ctx {
     fn spec(&self, job: Value) -> RunSpec {
         RunSpec {
+            transport: Transport::Cli,
             exe: self.exe.clone(),
             allow: vec![self.fx.allowed_origin()],
             engine: self.engine.clone(),

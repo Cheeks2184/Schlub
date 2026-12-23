@@ -1,0 +1,78 @@
+# Compatibility drift: run doctor and the browser test suites against every
+# Google Chrome channel, including the upcoming beta, dev and canary builds, so
+# a breaking Chromium change shows up weeks before it reaches stable.
+# See docs/compatibility.md for what to do with a failure or a new version.
+#
+# Each channel installs Google's signed package (with its AppArmor profile, so
+# the browser sandbox works unchanged). Nothing here disables a sandbox.
+name: compat
+
+on:
+  schedule:
+    - cron: "17 5 * * 1,4" # Mondays and Thursdays
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  channel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { channel: stable, package: google-chrome-stable, engine: chrome }
+          - { channel: beta, package: google-chrome-beta, engine: chrome-beta }
+          - { channel: dev, package: google-chrome-unstable, engine: chrome-dev }
+          - { channel: canary, package: google-chrome-canary, engine: chrome-canary }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - name: Install ${{ matrix.package }}
+        run: |
+          curl -fsSL https://dl.google.com/linux/linux_signing_key.pub | sudo gpg --dearmor --yes -o /usr/share/keyrings/schlub-google-chrome.gpg
+          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/schlub-google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" \
+            | sudo tee /etc/apt/sources.list.d/schlub-google-chrome.list
+          sudo apt-get update -q
+          sudo apt-get install -y -q ${{ matrix.package }}
+      - run: cargo build --locked -p schlub
+      - name: Doctor
+        id: doctor
+        run: |
+          set +e
+          ./target/debug/schlub doctor --json --engine ${{ matrix.engine }} > doctor-${{ matrix.channel }}.json
+          echo "exit=$?" >> "$GITHUB_OUTPUT"
+          ./target/debug/schlub doctor --engine ${{ matrix.engine }}
+          python3 - "doctor-${{ matrix.channel }}.json" >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json, sys
+          d = json.load(open(sys.argv[1]))
+          c = d.get("compatibility") or {}
+          print(f"### {c.get('engine', '?')}: {c.get('status', '?')}")
+          print(f"- doctor: {d.get('status')}; remedy: {(c.get('remedy') or {}).get('action')}")
+          failed = [k['name'] for k in c.get('checks', []) if not k.get('ok')]
+          print(f"- failed capability checks: {failed or 'none'}")
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: doctor-${{ matrix.channel }}
+          path: doctor-${{ matrix.channel }}.json
+      - name: Refused by doctor
+        if: steps.doctor.outputs.exit != '0'
+        run: |
+          echo "::error::schlub doctor refused ${{ matrix.package }}; see the job summary and docs/compatibility.md"
+          exit 1
+      - name: Browser suites
+        env:
+          SCHLUB_TEST_ENGINE: ${{ matrix.engine }}
+        run: cargo test --locked --test s1_cli --test s2_adapters --test engine_lifecycle
