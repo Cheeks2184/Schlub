@@ -56,10 +56,10 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx, shut
         "tabs" => name_param(query, "t").map(|n| tabs_page(&n)),
         "dialogs" => Some(dialogs_page()),
         "history" => query_param(query, "n").and_then(|n| n.parse::<u32>().ok()).filter(|n| (1..=3).contains(n)).map(history_page),
-        "frames" => Some(frames_page(&ctx.second_origin, &ctx.allowed_origin, query_param(query, "blocked") == Some("1"))),
-        "frame" => name_param(query, "f").map(|n| frame_page(&n, query_param(query, "nest") == Some("1"))),
+        "frames" => Some(frames_page(&ctx.second_origin, &ctx.allowed_origin, FramesVariant::of(query))),
+        "frame" => name_param(query, "f").map(|n| frame_page(&n, FrameVariant::of(query))),
         "pickers" => Some(pickers_page()),
-        "slow" => return slow_page(stream, shutdown).await,
+        "slow" => return slow_page(stream, shutdown, query_param(query, "close") == Some("1")).await,
         "tone.wav" => return respond(stream, "200 OK", "audio/wav", "", &tone_wav()).await,
         "worker" => Some(worker_page()),
         "sw.js" => return respond(stream, "200 OK", "text/javascript", "", worker_script(&ctx.allowed_origin).as_bytes()).await,
@@ -85,11 +85,16 @@ async fn respond_cacheable(stream: &mut TcpStream, body: &[u8]) -> io::Result<()
 
 /// A page that starts rendering and then holds the rest back, so its `load`
 /// never comes until `navigate stop` (or the fixture's shutdown) ends it.
-async fn slow_page(stream: &mut TcpStream, shutdown: &mut watch::Receiver<bool>) -> io::Result<()> {
+async fn slow_page(stream: &mut TcpStream, shutdown: &mut watch::Receiver<bool>, close: bool) -> io::Result<()> {
     stream
         .write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n")
         .await?;
     stream.write_all(b"<!doctype html><html lang=\"en\"><head><title>Slow</title></head><body><h1>Slow page</h1><p>Loading the rest\xe2\x80\xa6</p>\n").await?;
+    if close {
+        // `close=1`: the tab closes itself while the page is still loading
+        // (only a window a script opened may).
+        stream.write_all(b"<script>setTimeout(() => window.close(), 300);</script>\n").await?;
+    }
     stream.flush().await?;
     tokio::select! {
         _ = tokio::time::sleep(SLOW_FOR) => {}
@@ -132,6 +137,7 @@ fn tabs_page(name: &str) -> String {
 <button type="button" id="close">Close this tab</button>
 <button type="button" id="focusopener">Focus opener</button>
 <button type="button" id="focussoon">Focus me soon</button>
+<button type="button" id="popalert">Open popup and alert</button>
 <p role="status" id="status"></p>"#
     );
     let script = format!(
@@ -156,6 +162,13 @@ document.getElementById('popup').addEventListener('click', () => {{ window.open(
 document.getElementById('closing').addEventListener('click', () => {{ window.open('/s4/tabs?name=' + NAME + '-c&close=1', 'c_' + NAME, 'popup,width=500,height=400'); }});
 if (new URLSearchParams(location.search).get('close') === '1') {{ log('closing'); window.close(); }}
 document.getElementById('close').addEventListener('click', () => window.close());
+// Opens a popup, then an alert in this (now background) tab: the switch to
+// the popup cannot read this tab while its dialog is open.
+document.getElementById('popalert').addEventListener('click', () => {{
+  window.open('/s4/tabs?name=' + NAME + '-a', 'a_' + NAME, 'popup,width=500,height=400');
+  alert('Popup opened');
+  post('tabs', 'popalert', NAME);
+}});
 document.getElementById('focusopener').addEventListener('click', () => {{ if (window.opener) window.opener.focus(); }});
 // A page that tries to take the focus back later, from a timer (no input),
 // once it is in the background: asking while still in front would prove
@@ -223,15 +236,64 @@ window.addEventListener('popstate', (e) => {{ step = (e.state && e.state.step) |
     shell(&format!("History {n}"), &body, &script)
 }
 
+/// Variants of `/s4/frames`, from its query.
+#[derive(Debug, Clone, Copy, Default)]
+struct FramesVariant {
+    /// `blocked=1`: a further frame from a site no session grants.
+    blocked: bool,
+    /// `trap=1`: the Billing and Shipping frames get a "Trap" button.
+    trap: bool,
+    /// `churn=1`: a further frame ("Ticker") that reloads itself continually.
+    churn: bool,
+    /// `wide=1`: the Shipping frame scrolls and has a small "Far" button at
+    /// its right edge, next to its scrollbar.
+    wide: bool,
+    /// `late=1`: the page's own "Save" button appears 300 ms after load
+    /// (every frame already has one).
+    late: bool,
+}
+
+impl FramesVariant {
+    fn of(query: &str) -> Self {
+        let on = |k| query_param(query, k) == Some("1");
+        FramesVariant { blocked: on("blocked"), trap: on("trap"), churn: on("churn"), wide: on("wide"), late: on("late") }
+    }
+}
+
+/// Variants of `/s4/frame`, from its query.
+#[derive(Debug, Clone, Copy, Default)]
+struct FrameVariant {
+    nest: bool,
+    trap: bool,
+    churn: bool,
+    wide: bool,
+}
+
+impl FrameVariant {
+    fn of(query: &str) -> Self {
+        let on = |k| query_param(query, k) == Some("1");
+        FrameVariant { nest: on("nest"), trap: on("trap"), churn: on("churn"), wide: on("wide") }
+    }
+}
+
 /// `/s4/frames`: frames that each hold the same "Name" field and "Save"
 /// button: a same-site frame, a cross-site frame (another process), a
 /// sandboxed frame (opaque origin, also another process in Chrome 159) and a
 /// frame nested in a frame. "Swap shipping" moves the cross-site frame to
 /// the main site and back, which moves it between processes. "Cover frames"
 /// lays a dialog over the whole page (frames included) until "Close cover".
-/// With `blocked=1` a further frame comes from a site no session grants.
-fn frames_page(second: &str, main: &str, blocked: bool) -> String {
-    let elsewhere = if blocked {
+/// See [`FramesVariant`] for the query switches.
+fn frames_page(second: &str, main: &str, v: FramesVariant) -> String {
+    let extra = match (v.trap, v.wide) {
+        (true, true) => "&trap=1&wide=1",
+        (true, false) => "&trap=1",
+        (false, true) => "&wide=1",
+        (false, false) => "",
+    };
+    let billing_extra = if v.trap { "&trap=1" } else { "" };
+    let late = v.late;
+    let ticker = if v.churn { "\n<iframe title=\"Ticker\" src=\"/s4/frame?name=ticker&churn=1\"></iframe>" } else { "" };
+    let elsewhere = if v.blocked {
         // Same port, an address no test grants (127.0.0.3).
         let port = main.rsplit(':').next().unwrap_or("9");
         format!("\n<iframe title=\"Elsewhere\" src=\"http://127.0.0.3:{port}/s4/frame?name=elsewhere\"></iframe>")
@@ -240,22 +302,29 @@ fn frames_page(second: &str, main: &str, blocked: bool) -> String {
     };
     let body = format!(
         r#"<h1>Frames</h1>
-<iframe title="Billing" src="/s4/frame?name=billing"></iframe>
-<iframe id="shipping" title="Shipping" src="{second}/s4/frame?name=shipping"></iframe>
+<iframe title="Billing" src="/s4/frame?name=billing{billing_extra}"></iframe>
+<iframe id="shipping" title="Shipping" src="{second}/s4/frame?name=shipping{extra}"></iframe>
 <iframe title="Sandboxed" sandbox="allow-scripts" src="/s4/frame?name=sandboxed"></iframe>
-<iframe title="Outer" src="/s4/frame?name=outer&nest=1"></iframe>{elsewhere}
+<iframe title="Outer" src="/s4/frame?name=outer&nest=1"></iframe>{elsewhere}{ticker}
 <button type="button" id="swap">Swap shipping</button>
 <button type="button" id="cover">Cover frames</button>
 <p role="status" id="status">Shipping on the second site</p>"#
     );
     let script = format!(
         r#"
-const SECOND = {second:?}, MAIN = {main:?};
+const SECOND = {second:?}, MAIN = {main:?}, EXTRA = {extra:?};
 let away = true;
+if ({late}) setTimeout(() => {{
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = 'Save';
+  b.addEventListener('click', () => post('frames', 'topsave', 'page'));
+  document.body.prepend(b);
+}}, 300);
 document.getElementById('swap').addEventListener('click', () => {{
   away = !away;
   post('frames', 'swap', away ? 'second' : 'main');
-  document.getElementById('shipping').src = (away ? SECOND : MAIN) + '/s4/frame?name=shipping';
+  document.getElementById('shipping').src = (away ? SECOND : MAIN) + '/s4/frame?name=shipping' + EXTRA;
   document.getElementById('status').textContent = away ? 'Shipping on the second site' : 'Shipping on the main site';
 }});
 document.getElementById('cover').addEventListener('click', () => {{
@@ -275,21 +344,50 @@ document.getElementById('cover').addEventListener('click', () => {{
     shell("Frames", &body, &script)
 }
 
-/// `/s4/frame?name=F[&nest=1]`: the frame content. Save records `F:<name>`;
-/// Check opens an alert from the frame.
-fn frame_page(name: &str, nest: bool) -> String {
-    let inner = if nest { "<iframe title=\"Inner\" src=\"/s4/frame?name=inner\"></iframe>" } else { "" };
+/// `/s4/frame?name=F[&nest=1][&trap=1][&churn=1][&wide=1]`: the frame
+/// content. Save records `F:<name>`; Check opens an alert from the frame.
+/// - `trap=1`: "Trap" lays a cover over itself when the pointer first moves
+///   onto it, so a press aimed at it lands on the cover ("Covered"); either
+///   one records what it received.
+/// - `churn=1`: the page reloads itself every 60 ms (a new document each time).
+/// - `wide=1`: the page is taller than the frame (a scrollbar) and has a
+///   small "Far" button at its right edge.
+fn frame_page(name: &str, v: FrameVariant) -> String {
+    let inner = if v.nest { "<iframe title=\"Inner\" src=\"/s4/frame?name=inner\"></iframe>" } else { "" };
+    let trap = if v.trap { "\n<button type=\"button\" id=\"trap\">Trap</button>" } else { "" };
+    let wide = if v.wide {
+        "\n<button type=\"button\" id=\"far\" aria-label=\"Far\" style=\"position:absolute;right:0;top:8px;width:14px;height:14px;padding:0;border:0;background:#36c\"></button>\n<div style=\"height:900px\"></div>"
+    } else {
+        ""
+    };
     let body = format!(
         r#"<h2>{name}</h2>
 <label>Name <input id="n"></label>
 <button type="button" id="save">Save</button>
-<button type="button" id="check">Check</button>
+<button type="button" id="check">Check</button>{trap}
 <p role="status" id="status"></p>
-{inner}"#
+{inner}{wide}"#
     );
+    let (trap_js, churn_js, wide_js) = (v.trap, v.churn, v.wide);
     let script = format!(
         r#"
 const NAME = {name:?};
+if ({trap_js}) {{
+  const t = document.getElementById('trap');
+  t.addEventListener('click', () => post('frames', 'trap', NAME));
+  t.addEventListener('mousemove', () => {{
+    if (document.getElementById('cover')) return;
+    const c = document.createElement('button');
+    c.type = 'button';
+    c.id = 'cover';
+    c.textContent = 'Covered';
+    c.style.cssText = 'position:fixed;inset:0;opacity:.5';
+    c.addEventListener('click', () => post('frames', 'covered', NAME));
+    document.body.append(c);
+  }}, {{ once: true }});
+}}
+if ({churn_js}) setTimeout(() => location.reload(), 60);
+if ({wide_js}) document.getElementById('far').addEventListener('click', () => post('frames', 'far', NAME));
 document.getElementById('save').addEventListener('click', () => {{
   post('frames', 'save', NAME + ':' + document.getElementById('n').value);
   document.getElementById('status').textContent = 'Saved ' + NAME;
@@ -414,11 +512,11 @@ mod tests {
         for id in ["id=\"save\"", "id=\"popup\"", "target=\"_blank\"", "rel=\"noopener\"", "window.close()"] {
             assert!(t.contains(id), "tabs page lacks {id}");
         }
-        let f = frames_page("http://127.0.0.2:9", "http://127.0.0.1:8", false);
+        let f = frames_page("http://127.0.0.2:9", "http://127.0.0.1:8", FramesVariant::default());
         assert!(f.contains("http://127.0.0.2:9/s4/frame?name=shipping"));
         assert!(f.contains("sandbox=\"allow-scripts\""));
-        assert!(frame_page("outer", true).contains("name=inner"));
-        assert!(!frame_page("billing", false).contains("<iframe"));
+        assert!(frame_page("outer", FrameVariant { nest: true, ..Default::default() }).contains("name=inner"));
+        assert!(!frame_page("billing", FrameVariant::default()).contains("<iframe"));
         assert!(dialogs_page().contains("beforeunload"));
         assert!(history_page(3).find("id=\"next\"").is_none());
     }

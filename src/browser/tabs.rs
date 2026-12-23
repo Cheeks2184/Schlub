@@ -61,6 +61,9 @@ const MAX_CLOSED_RECORDS: usize = 32;
 const SETUP_BUDGET: Duration = Duration::from_secs(5);
 /// One foreground switch, including its confirmation.
 const SWITCH_BUDGET: Duration = Duration::from_secs(3);
+/// One focus read while confirming a switch. A page that does not answer in
+/// this time is checked for a dialog elsewhere that pauses it (`confirm`).
+const PROBE_STEP: Duration = Duration::from_millis(400);
 /// How long an action waits for the tabs it opened to be attached and placed.
 pub const POPUP_WAIT: Duration = Duration::from_secs(2);
 /// How long a page-created tab waits to learn whether the agent created it
@@ -629,12 +632,36 @@ impl Tabs {
         };
         if focus {
             self.switch_to(&handle, "agent", deadline).await?;
+        } else if new_window {
+            self.background_window(&handle, deadline).await?;
         }
         Ok(self.with(|r| {
             let mut v = json!({"tab": r.by_handle(&handle).map(|t| summary(r, t))});
             fg_json(&r.fg(), &mut v);
             v
         }))
+    }
+
+    /// A new window opened in the background (`tab new` with `newWindow` and
+    /// without `focus`). Headless Chrome keeps each window's own focus, so the
+    /// active tab of a new window sees itself focused and visible next to the
+    /// real foreground tab. It is minimized, like every background window,
+    /// and confirmed blurred before it is reported (D14: one focused tab).
+    /// Serialized with switches, which also minimize and restore windows.
+    async fn background_window(&self, handle: &str, deadline: Instant) -> Res<()> {
+        let _g = tokio::time::timeout_at(deadline, self.switch_lock.lock())
+            .await
+            .map_err(|_| BrowserError::deadline("Another tab switch did not finish in time."))?;
+        let (window, page) = self.with(|r| r.by_handle(handle).map(|t| (t.window, t.page.clone()))).unwrap_or((None, None));
+        if let Some(w) = window
+            && !self.with(|r| r.minimized.contains(&w))
+        {
+            self.set_window(w, true, deadline).await?;
+        }
+        if let Some(p) = page {
+            self.confirm(&p, false, deadline).await.map_err(|e| e.phase("focus"))?;
+        }
+        Ok(())
     }
 
     /// `tab focus`: bring a tab to the front (serialized, confirmed). Also the
@@ -746,11 +773,65 @@ impl Tabs {
         let _g = tokio::time::timeout_at(deadline, self.switch_lock.lock())
             .await
             .map_err(|_| BrowserError::deadline("Another tab switch did not finish in time."))?;
+        // Refused before anything changes: the foreground stays as it was.
+        if let Some(e) = self.dialog_blocks(to) {
+            return Err(e);
+        }
         let r = self.switch_locked(to, reason, deadline).await;
         if let Err(e) = &r {
             self.switch_failed(to, e);
         }
         r
+    }
+
+    /// A tab with a page dialog open cannot be brought to the front: the
+    /// dialog pauses its scripts, so the focus it would see cannot be
+    /// confirmed (every read waits for the dialog), and input to it is
+    /// refused anyway until the dialog is answered (`dialog` works on a
+    /// background tab). The refusal names the dialog.
+    fn dialog_blocks(&self, to: &str) -> Option<BrowserError> {
+        let d = self.with(|r| r.by_handle(to).and_then(|t| t.page.clone()))?.state.with(|s| s.dialog.clone())?;
+        let mut e = d.pending_error().phase("validate");
+        e.message = format!(
+            "Tab {to} has a page dialog ({}) open, so it was not brought to the front; nothing changed. Answer it with `dialog` on tab {to} (dialog {}), then bring the tab to the front.",
+            d.kind, d.handle
+        );
+        Some(e)
+    }
+
+    /// A page dialog open in a tab related to `handle` by an opener (either
+    /// way), as the reason `handle` cannot be confirmed in front (`want`) or
+    /// in the background. Only such tabs can share its process and event
+    /// loop; a dialog anywhere else does not explain a slow answer.
+    fn dialog_elsewhere(&self, handle: &str, want: bool) -> Option<BrowserError> {
+        let pages: Vec<(String, Arc<Session>)> = self.with(|r| {
+            let me = r.by_handle(handle)?;
+            let related = |t: &Tab| {
+                me.opener_target.as_deref() == Some(t.target_id.as_str()) || t.opener_target.as_deref() == Some(me.target_id.as_str())
+            };
+            Some(
+                r.tabs
+                    .iter()
+                    .filter(|t| t.handle != handle && related(t))
+                    .filter_map(|t| Some((t.handle.clone(), t.page.clone()?)))
+                    .collect(),
+            )
+        })?;
+        let (h, d) = pages.into_iter().find_map(|(h, p)| Some((h, p.state.with(|s| s.dialog.clone())?)))?;
+        let mut detail = d.to_json();
+        detail["tab"] = json!(h);
+        Some(
+            BrowserError::new(
+                ErrorCode::DialogPending,
+                format!(
+                    "Tab {handle} could not be confirmed {} because a page dialog ({}) is open in tab {h} and pauses the pages that share its process. Answer it with `dialog` on tab {h} (dialog {}), then use `tab focus`.",
+                    if want { "in front" } else { "in the background" },
+                    d.kind,
+                    d.handle
+                ),
+            )
+            .detail(detail),
+        )
     }
 
     /// After a failed switch: if the target closed mid-switch no tab is in
@@ -953,7 +1034,18 @@ impl Tabs {
                     Ok(())
                 };
             }
-            match self.probe(page, deadline).await {
+            // A page dialog pauses the page's scripts, and every read waits for
+            // it. A tab sent to the background with one open (a page that
+            // opened a popup and then an alert) cannot see the change until the
+            // dialog is answered, and its focus emulation is already off, so it
+            // then finds itself in the background: nothing to wait for. A tab
+            // being brought to the front with one open cannot be confirmed.
+            if let Some(d) = page.state.with(|s| s.dialog.clone()) {
+                return if want { Err(d.pending_error()) } else { Ok(()) };
+            }
+            // Each read is bounded, so a page that cannot answer is noticed.
+            let step = deadline.min(Instant::now() + PROBE_STEP);
+            match self.probe(page, step).await {
                 Ok(p) => {
                     let focused = p.focused;
                     if focused == want {
@@ -964,7 +1056,16 @@ impl Tabs {
                 Err(e) if e.code == ErrorCode::TabClosed => {
                     return if want { Err(e) } else { Ok(()) };
                 }
-                Err(e) => last = e.message,
+                Err(e) => {
+                    // A dialog open in another tab pauses every page that shares
+                    // its process (a popup and the page that opened it): this
+                    // page cannot answer until it is closed. Say so now rather
+                    // than at the end of the switch budget.
+                    if let Some(blocked) = self.dialog_elsewhere(&page.handle, want) {
+                        return Err(blocked);
+                    }
+                    last = e.message;
+                }
             }
             if Instant::now() + Duration::from_millis(30) >= deadline {
                 return Err(BrowserError::new(
@@ -1014,6 +1115,13 @@ impl Tabs {
         let deadline = Instant::now() + SWITCH_BUDGET;
         let Ok(_g) = tokio::time::timeout_at(deadline, self.switch_lock.lock()).await else { return };
         if matches!(self.foreground(), Foreground::Stable(_)) {
+            return;
+        }
+        // The tab to restore has a dialog open: no tab is put in front. Input
+        // stays refused (`foreground_required`) until the agent answers the
+        // dialog and brings a tab to the front.
+        if self.dialog_blocks(to).is_some() {
+            self.update(|r| r.fg = Some(Foreground::None));
             return;
         }
         if let Err(e) = self.switch_locked(to, "restored", deadline).await {

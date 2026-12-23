@@ -302,7 +302,10 @@ impl Session {
         if let Some(known) = self.state.with(|s| s.frames.doc(slot).and_then(|d| d.opaque)) {
             return known;
         }
-        let by_report = matches!(reported, "://" | "null" | "");
+        // An empty origin (a frame read before its document committed) says
+        // nothing either way: the document is asked, and an answer that
+        // could not be read is not cached.
+        let by_report = matches!(reported, "://" | "null");
         let opaque = if by_report {
             true
         } else {
@@ -347,11 +350,51 @@ impl Session {
     /// refused: its position cannot be mapped.
     pub async fn frame_step(&self, child: &Child, deadline: Instant) -> Res<((f64, f64), f64)> {
         let c = self.owner_box(&child.parent_sid, &child.frame_id, deadline).await?;
-        // A scaled frame: its viewport width against its box width.
-        let m = self.page_in(&child.sid, "Page.getLayoutMetrics", json!({}), deadline).await?;
-        let inner = m["cssLayoutViewport"]["clientWidth"].as_f64().unwrap_or(0.0);
-        let k = if inner > 0.0 { (c[2] - c[0]) / inner } else { 1.0 };
+        let (bw, bh) = (c[2] - c[0], c[3] - c[1]);
+        // A scaled frame (a CSS transform or zoom on its `<iframe>`): its box
+        // against its own viewport. The viewport must include the frame's
+        // scrollbars, which its box does: `innerWidth`, read in Schlub's world
+        // in the frame's document so the page cannot change it.
+        // `cssLayoutViewport` leaves scrollbars out, so a frame with a classic
+        // scrollbar would seem scaled up by the scrollbar's width. When the
+        // document cannot be read, the smaller of the two axis ratios is used
+        // (a vertical scrollbar narrows only the width, a horizontal one only
+        // the height).
+        let k = match self.inner_size(child, deadline).await {
+            Some((w, _)) if w > 0.0 => bw / w,
+            _ => {
+                let m = self.page_in(&child.sid, "Page.getLayoutMetrics", json!({}), deadline).await?;
+                let l = &m["cssLayoutViewport"];
+                let (w, h) = (l["clientWidth"].as_f64().unwrap_or(0.0), l["clientHeight"].as_f64().unwrap_or(0.0));
+                match (w > 0.0, h > 0.0) {
+                    (true, true) => (bw / w).min(bh / h),
+                    (true, false) => bw / w,
+                    (false, true) => bh / h,
+                    _ => 1.0,
+                }
+            }
+        };
         Ok(((c[0], c[1]), k))
+    }
+
+    /// `innerWidth` and `innerHeight` of a frame session's own document, read
+    /// in Schlub's isolated world there, when that document has a slot.
+    async fn inner_size(&self, child: &Child, deadline: Instant) -> Option<(f64, f64)> {
+        let slot = self.state.with(|s| {
+            s.frames.docs.iter().find(|d| d.sid.as_deref() == Some(child.sid.as_str()) && d.frame_id == child.frame_id).map(|d| d.slot)
+        })?;
+        let ctx = self.world_in(slot, deadline).await.ok()?;
+        let r = self
+            .page_in(
+                &child.sid,
+                "Runtime.evaluate",
+                json!({"expression": "[innerWidth, innerHeight]", "contextId": ctx, "returnByValue": true}),
+                deadline,
+            )
+            .await
+            .ok()?;
+        let v = r["result"]["value"].as_array()?;
+        Some((v.first()?.as_f64()?, v.get(1)?.as_f64()?))
     }
 
     /// Content box of the `<iframe>` holding frame `frame_id`, in the
@@ -494,22 +537,15 @@ impl Session {
         })
     }
 
-    /// Add every frame document of the page to the top document's raw
-    /// accessibility nodes (`top`, as `Accessibility.getFullAXTree` returned
-    /// them), spliced under their `<iframe>` nodes. Returns the combined nodes
-    /// and the frames read, in document order of discovery. `Ok(None)` when a
-    /// frame changed while reading (the caller reads again).
-    pub async fn with_frames(&self, top: Vec<Value>, deadline: Instant) -> Res<Option<(Vec<Value>, Vec<FrameInfo>, bool)>> {
-        if !top.iter().any(|n| n["role"]["value"] == "Iframe") {
-            return Ok(Some((top, Vec::new(), true)));
-        }
-        let changes_before = self.state.with(|s| s.frames.changes);
+    /// Every frame document of the tab, as the browser's frame trees list
+    /// them now: same-process frames from the tab's own tree, then each ready
+    /// out-of-process frame with its own same-process children. The flag is
+    /// false when some were left out (limits, refused frame sessions).
+    async fn frame_docs(&self, deadline: Instant) -> Res<(Vec<Pending>, bool)> {
         let mut docs: Vec<Pending> = Vec::new();
         let mut complete = true;
-        // Same-process frames, from the tab's own frame tree.
         let tree = self.page_in(&self.sid, "Page.getFrameTree", json!({}), deadline).await?;
         collect(&tree["frameTree"], None, 0, &self.sid, &mut docs, &mut complete);
-        // Out-of-process frames, each with its own same-process children.
         let children: Vec<Child> = self.state.with(|s| s.frames.children.iter().filter(|c| c.ready).cloned().collect());
         for c in &children {
             if docs.len() >= MAX_FRAMES {
@@ -527,6 +563,33 @@ impl Session {
         if self.state.with(|s| s.frames.refused) > 0 {
             complete = false;
         }
+        Ok((docs, complete))
+    }
+
+    /// Add every frame document of the page to the top document's raw
+    /// accessibility nodes (`top`, as `Accessibility.getFullAXTree` returned
+    /// them), spliced under their `<iframe>` nodes. Returns the combined nodes
+    /// and the frames read, in document order of discovery, and whether every
+    /// frame was read.
+    ///
+    /// Frames can change while they are read (a frame navigating, attaching or
+    /// detaching, a frame session finishing its setup). A document read across
+    /// such a change could be filed under the wrong document slot, so a ref
+    /// issued for it could act in a later document. `Ok(None)` asks the caller
+    /// to read again. On the caller's last attempt (`last`) the read is kept
+    /// instead, with only the documents that are still the same document
+    /// (same frame, session and loader) in a fresh look at the frame trees;
+    /// the index is then marked as missing frames. So a page with a frame that
+    /// never stops changing (a rotating ad, a widget reloading itself) can
+    /// still be read and used outside that frame.
+    pub async fn with_frames(&self, top: Vec<Value>, last: bool, deadline: Instant) -> Res<Option<(Vec<Value>, Vec<FrameInfo>, bool)>> {
+        if !top.iter().any(|n| n["role"]["value"] == "Iframe") {
+            return Ok(Some((top, Vec::new(), true)));
+        }
+        let changes_before = self.state.with(|s| s.frames.changes);
+        // Kept only on the last attempt, to fall back to.
+        let top_only = last.then(|| top.clone());
+        let (docs, mut complete) = self.frame_docs(deadline).await?;
         // Each document's owner element and tree.
         let mut out = top;
         let mut pos: HashMap<i64, usize> = HashMap::new();
@@ -536,6 +599,10 @@ impl Session {
             }
         }
         let mut infos = Vec::new();
+        // On the last attempt, each document spliced in, kept so the read can
+        // be rebuilt without documents that changed: (frame, session, loader),
+        // the key of its `<iframe>` node, its slot, nodes and frame record.
+        let mut kept: Vec<Kept> = Vec::new();
         // Parents are read before children in `docs` for same-process frames;
         // out-of-process documents may come before the frame holding their
         // `<iframe>`, so documents are placed in rounds until none is left.
@@ -567,7 +634,8 @@ impl Session {
                 let slot = self.state.quietly(|s| s.frames.slot_for(&d.frame_id, sid.as_deref(), &d.loader, &d.url));
                 slots.insert((d.frame_id.clone(), sid.clone()), slot);
                 // An unrendered `<iframe>` is not in the tree: nothing to show.
-                let Some(&at) = owner.and_then(|o| pos.get(&key(parent_slot, o))) else { continue };
+                let Some(at_key) = owner.map(|o| key(parent_slot, o)) else { continue };
+                let Some(&at) = pos.get(&at_key) else { continue };
                 let on = sid.clone().unwrap_or_else(|| self.sid.clone());
                 // A frame session's own document is its root; same-process
                 // frames are named.
@@ -582,12 +650,21 @@ impl Session {
                     Err(e) => return Err(e.into()),
                 };
                 let docno = infos.len() + 1;
-                infos.push(FrameInfo {
+                let info = FrameInfo {
                     frame_id: d.frame_id.clone(),
                     slot,
                     url: d.url.clone(),
                     opaque: self.opaque_in(slot, &d.origin, deadline).await,
-                });
+                };
+                if last {
+                    kept.push(Kept {
+                        ident: (d.frame_id.clone(), sid.clone(), d.loader.clone()),
+                        at_key,
+                        nodes: nodes.clone(),
+                        info: info.clone(),
+                    });
+                }
+                infos.push(info);
                 splice(&mut out, &mut pos, at, nodes, slot, docno);
             }
             left = rest;
@@ -595,11 +672,47 @@ impl Session {
         if !left.is_empty() {
             complete = false;
         }
-        if self.state.with(|s| s.frames.changes) != changes_before {
-            return Ok(None);
+        if self.state.with(|s| s.frames.changes) == changes_before {
+            return Ok(Some((out, infos, complete)));
         }
-        Ok(Some((out, infos, complete)))
+        let Some(top) = top_only else { return Ok(None) };
+        // Last attempt: keep the documents that are still the same document
+        // in a fresh look at the frame trees; rebuild without the others (and
+        // without frames inside them, whose `<iframe>` went with them).
+        let (now, _) = self.frame_docs(deadline).await?;
+        let unchanged =
+            |(f, sid, l): &(String, Option<String>, String)| now.iter().any(|d| d.frame_id == *f && d.sid == *sid && d.loader == *l);
+        if kept.iter().all(|k| unchanged(&k.ident)) {
+            return Ok(Some((out, infos, false)));
+        }
+        let mut out = top;
+        let mut pos: HashMap<i64, usize> = HashMap::new();
+        for (i, n) in out.iter().enumerate() {
+            if let Some(b) = n["backendDOMNodeId"].as_i64() {
+                pos.insert(b, i);
+            }
+        }
+        let mut infos = Vec::new();
+        for k in kept {
+            if !unchanged(&k.ident) {
+                continue;
+            }
+            let Some(&at) = pos.get(&k.at_key) else { continue };
+            let docno = infos.len() + 1;
+            let slot = k.info.slot;
+            infos.push(k.info);
+            splice(&mut out, &mut pos, at, k.nodes, slot, docno);
+        }
+        Ok(Some((out, infos, false)))
     }
+}
+
+/// One frame document read on a last attempt (see `with_frames`).
+struct Kept {
+    ident: (String, Option<String>, String),
+    at_key: i64,
+    nodes: Vec<Value>,
+    info: FrameInfo,
 }
 
 /// A frame of the page, as read into an index.

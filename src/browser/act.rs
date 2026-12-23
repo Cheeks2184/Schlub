@@ -58,6 +58,11 @@ const STILL: f64 = 0.5;
 /// How long a dialog may keep covering a target before the action reports it
 /// (see `ready`).
 const MODAL_PATIENCE: Duration = Duration::from_millis(1000);
+/// How long a page must stay quiet (no DOM activity) while a semantic target
+/// is found only inside frames before that answer is given (S4b): a page's
+/// own element that is still rendering is waited for, a target that lives in
+/// a frame is reported without using up the deadline.
+const FRAME_ONLY_QUIET: Duration = Duration::from_millis(500);
 /// How long a drag waits for the page to start an HTML drag-and-drop.
 const DRAG_START_WAIT: Duration = Duration::from_millis(250);
 /// Samples of an in-place actionability check (`ready_in_place`).
@@ -181,7 +186,16 @@ const GUARD_FN: &str = concat!(
   // `late`: events after the guard expired (`ms`, the action's remaining
   // time), let through unjudged; a guard that could not be read back must not
   // judge later, unguarded input.
-  const st = {seen: 0, hits: 0, pressHits: 0, blocked: 0, changed: 0, passed: 0, late: 0, first: globalThis.__schlubPre === true};
+  // Inside a frame (S4b) the point arrives as a position within the
+  // target's first box (`frac`), because events there carry the frame's own
+  // viewport coordinates: it is placed on the same box as this document
+  // lays it out. `aimed`: a point was known, so moves and boundary events
+  // were judged; without one they pass unjudged and the read says so.
+  if (pt && pt.frac) {
+    const box = Array.from(target.getClientRects()).find((r) => r.width > 0 && r.height > 0);
+    pt = box ? [box.left + pt.frac[0] * box.width, box.top + pt.frac[1] * box.height] : null;
+  }
+  const st = {seen: 0, hits: 0, pressHits: 0, blocked: 0, changed: 0, passed: 0, late: 0, first: globalThis.__schlubPre === true, aimed: !!pt};
   const until = performance.now() + (ms > 0 ? ms : 0);
   const inside = (n) => {
     for (; n; n = n.parentNode || n.host || null) {
@@ -289,7 +303,7 @@ pub const GUARD_PRE: &str = r#"(() => {
   globalThis.__schlubPre = true;
 })()"#;
 
-const GUARD_READ: &str = "(() => { const g = globalThis.__schlubGuard; if (!g) return null; g.off(); globalThis.__schlubGuard = null; return {seen: g.seen, hits: g.hits, pressHits: g.pressHits, blocked: g.blocked, changed: g.changed, passed: g.passed, late: g.late, first: g.first}; })()";
+const GUARD_READ: &str = "(() => { const g = globalThis.__schlubGuard; if (!g) return null; g.off(); globalThis.__schlubGuard = null; return {seen: g.seen, hits: g.hits, pressHits: g.pressHits, blocked: g.blocked, changed: g.changed, passed: g.passed, late: g.late, first: g.first, aimed: g.aimed}; })()";
 
 /// Pointer input that should land on the target, including the move that
 /// brings the pointer there and the boundary events it causes (a hover on the
@@ -344,6 +358,26 @@ const GUARD_EXPIRY_MARGIN_MS: u64 = 600;
 /// Lifetime of a dispatch guard in milliseconds: the action's remaining time
 /// plus [`GUARD_EXPIRY_MARGIN_MS`]. A guard that could not be read back thus
 /// never judges input sent by a later action (see `GUARD_FN`, `late`).
+/// The point the dispatch guard judges pointer input against. In the top
+/// document, the viewport point the input is sent to. Inside a frame, events
+/// carry the frame's own viewport coordinates, so the point is given as its
+/// position within the target's box (`frac`) and placed by the guard on the
+/// box as the frame lays it out; the mapping into the top viewport is a
+/// translation and a scale (rotated frames are refused), so the fraction is
+/// the same on both sides.
+fn guard_point(r: &Ready) -> Value {
+    if super::frames::slot_of(r.t.backend) == 0 {
+        return json!([r.pt.0, r.pt.1]);
+    }
+    let q = &r.quad;
+    let (x0, x1) = (q[0].min(q[2]).min(q[4]).min(q[6]), q[0].max(q[2]).max(q[4]).max(q[6]));
+    let (y0, y1) = (q[1].min(q[3]).min(q[5]).min(q[7]), q[1].max(q[3]).max(q[5]).max(q[7]));
+    if x1 - x0 <= 0.0 || y1 - y0 <= 0.0 {
+        return Value::Null;
+    }
+    json!({"frac": [(r.pt.0 - x0) / (x1 - x0), (r.pt.1 - y0) / (y1 - y0)]})
+}
+
 fn guard_ms(deadline: Instant) -> u64 {
     u64::try_from(deadline.saturating_duration_since(Instant::now()).as_millis()).unwrap_or(u64::MAX / 2) + GUARD_EXPIRY_MARGIN_MS
 }
@@ -1219,6 +1253,11 @@ impl Session {
         // cover by the same dialog, report it instead of using up the deadline.
         // Transient covers (spinners, toasts, animations) are still waited out.
         let mut modal_since: Option<(Value, Instant)> = None;
+        // A target found only inside frames, and the page's activity count
+        // when that was first seen: once the page has stayed quiet for
+        // FRAME_ONLY_QUIET the answer (with the frames' matches) is given
+        // instead of waiting out the deadline.
+        let mut frames_only: Option<(Instant, Option<u64>)> = None;
         loop {
             self.check_alive().map_err(|e| e.phase("actionability"))?;
             match self.ready_once(sel, need, false, &mut centered, deadline).await {
@@ -1234,6 +1273,19 @@ impl Session {
                             _ => modal_since = Some((by["ref"].clone(), Instant::now())),
                         },
                         _ => modal_since = None,
+                    }
+                    if matches!(&p, Pending::Missing(e) if !e.candidates.is_empty()) {
+                        let now = self.activity_total(deadline).await.ok().flatten();
+                        match frames_only {
+                            Some((since, seen)) if seen == now => {
+                                if since.elapsed() >= FRAME_ONLY_QUIET {
+                                    return Err(not_ready(p));
+                                }
+                            }
+                            _ => frames_only = Some((Instant::now(), now)),
+                        }
+                    } else {
+                        frames_only = None;
                     }
                     pending = p;
                 }
@@ -1268,10 +1320,11 @@ impl Session {
         let (idx, loader) = self.index_for(sel, deadline).await?;
         let t = match self.resolve_in(&idx, &loader, sel, deadline).await {
             Ok(t) => t,
-            // A semantic target may not have appeared yet; keep waiting for it.
-            // Unless it was found inside frames only: the answer already names
-            // them (`locate::not_found`), and waiting would only delay it.
-            Err(e) if e.code == ErrorCode::NotFound && !sel.is_ref() && e.candidates.is_empty() => {
+            // A semantic target may not have appeared yet; keep waiting for it,
+            // also when matches exist inside frames (`locate::not_found` names
+            // them): the page's own may still be rendering. `ready` stops
+            // waiting once the page has been quiet for FRAME_ONLY_QUIET.
+            Err(e) if e.code == ErrorCode::NotFound && !sel.is_ref() => {
                 return Ok(Err(Pending::Missing(e.phase("resolve"))));
             }
             Err(e) => return Err(e.phase("resolve")),
@@ -1619,7 +1672,7 @@ impl Session {
                 vec![
                     json!({"value": types}),
                     json!({"value": expect}),
-                    json!({"value": [r.pt.0, r.pt.1]}),
+                    json!({"value": guard_point(r)}),
                     json!({"value": guard_ms(deadline)}),
                 ],
                 deadline,
@@ -1677,6 +1730,7 @@ impl Session {
             // the first attempt.
             if proof == Proof::Complete
                 && g["first"] == true
+                && g["aimed"] == true
                 && n("seen") > 0
                 && n("hits") == 0
                 && n("passed") == 0
@@ -1702,31 +1756,52 @@ impl Session {
         Ok(n("pressHits") > 0 && n("late") == 0)
     }
 
-    /// Read and remove the dispatch guard armed for `t`.
+    /// The document holding node key `backend`: the session it is reached on
+    /// and Schlub's isolated world there, if one was made. A target in a
+    /// frame has its guard in the frame's own document (S4b), not the top one.
+    fn guard_world(&self, backend: i64) -> Option<(String, i64)> {
+        let route = self.route(backend)?;
+        let ctx = if route.slot == 0 {
+            self.state.with(|s| s.world.as_ref().map(|(_, c)| *c))
+        } else {
+            self.state.with(|s| s.frames.doc(route.slot).and_then(|d| d.world))
+        }?;
+        Some((route.sid, ctx))
+    }
+
+    /// Read and remove the dispatch guard armed for `t`, in the document
+    /// that holds it.
     async fn read_guard(&self, t: &Target, deadline: Instant) -> GuardRead {
-        let Some(ctx) = self.state.with(|s| s.world.as_ref().map(|(_, c)| *c)) else {
+        let Some((sid, ctx)) = self.guard_world(t.backend) else {
             return GuardRead::Gone;
         };
         let d = (Instant::now() + Duration::from_millis(500)).min(deadline.max(Instant::now() + Duration::from_millis(100)));
-        match self.page("Runtime.evaluate", json!({"expression": GUARD_READ, "contextId": ctx, "returnByValue": true}), d).await {
+        match self
+            .page_in_raw(&sid, "Runtime.evaluate", json!({"expression": GUARD_READ, "contextId": ctx, "returnByValue": true}), d)
+            .await
+        {
             Ok(r) => {
                 let v = r["result"]["value"].clone();
                 if v.is_null() { GuardRead::Gone } else { GuardRead::Read(v) }
             }
+            // The browser fails calls on a session that detaches before the
+            // registry has recorded the loss: for the tab's own session that
+            // is the tab closing. A frame's session detaching is its document
+            // going away (the frame navigated or was removed): like any
+            // replaced document, the guard went with it.
+            Err(CdpError::Detached) if sid == self.sid => GuardRead::Closed,
+            Err(CdpError::Detached) => GuardRead::Gone,
             // A context that went away with its document is expected after a
             // navigating click; anything else leaves the guard's verdict, and
             // so the input's destination, unknown.
-            // The browser fails calls on a session that detaches (the tab
-            // closed) before the registry has recorded the loss.
-            Err(CdpError::Detached) => GuardRead::Closed,
             Err(_)
                 if self.current_loader().as_deref() != Some(t.loader.as_str())
-                    || self.state.with(|s| s.world.as_ref().map(|(_, c)| *c)) != Some(ctx) =>
+                    || self.guard_world(t.backend) != Some((sid.clone(), ctx)) =>
             {
                 GuardRead::Gone
             }
             Err(_) => {
-                self.state.quietly(|s| s.guard_unread = Some(t.loader.clone()));
+                self.state.quietly(|s| s.guard_unread = Some((t.loader.clone(), t.backend)));
                 GuardRead::Failed
             }
         }
@@ -1737,13 +1812,17 @@ impl Session {
     /// Nothing has been sent yet, so a page that does not answer is reported
     /// without an effect.
     async fn disarm_unread_guard(&self, deadline: Instant) -> Res<()> {
-        let Some(loader) = self.state.with(|s| s.guard_unread.clone()) else { return Ok(()) };
-        let ctx = self.state.with(|s| s.world.as_ref().filter(|(l, _)| *l == loader).map(|(_, c)| *c));
+        let Some((loader, backend)) = self.state.with(|s| s.guard_unread.clone()) else { return Ok(()) };
+        // Gone with its document (top or frame): nothing left to remove.
         if self.current_loader().as_deref() == Some(loader.as_str())
-            && let Some(ctx) = ctx
+            && let Some((sid, ctx)) = self.guard_world(backend)
         {
             let d = (Instant::now() + Duration::from_millis(500)).min(deadline);
-            if self.page("Runtime.evaluate", json!({"expression": GUARD_READ, "contextId": ctx, "returnByValue": true}), d).await.is_err() {
+            if self
+                .page_in(&sid, "Runtime.evaluate", json!({"expression": GUARD_READ, "contextId": ctx, "returnByValue": true}), d)
+                .await
+                .is_err()
+            {
                 return Err(BrowserError::new(
                     ErrorCode::NotActionable,
                     "The page is not responding, so no input was sent. Wait or reload the page.",
@@ -2450,7 +2529,7 @@ impl Session {
         // wait is short and bounded; then it is a plain pointer drag.
         if result.is_ok() {
             let d = (Instant::now() + DRAG_START_WAIT).min(deadline);
-            let _ = super::session::wait_state(&self.state, d, |s| s.drag.is_some()).await;
+            let _ = self.wait_page(d, |s| s.drag.is_some()).await;
         }
         let intercepted = self.state.with(|s| s.drag.clone());
         let mut mode = "pointer";

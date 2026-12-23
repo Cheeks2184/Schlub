@@ -15,6 +15,7 @@ use tokio::time::Instant;
 use crate::cdp::{CdpError, Connection, Event};
 use crate::limits;
 use crate::policy::{OriginPolicy, origin_of, redact_url};
+use crate::protocol::outcome::ErrorCode;
 
 use super::refs::RefTable;
 use super::view::ViewCache;
@@ -96,9 +97,10 @@ pub struct PageState {
     /// Set by an action that settled the page itself after its last input
     /// (`act::settle_input`): the instant that settle was measured from.
     pub input_settled_from: Option<Instant>,
-    /// Document (loader) whose dispatch guard could not be read back after
-    /// input: it is removed before the next action (`act::disarm_unread_guard`).
-    pub guard_unread: Option<String>,
+    /// Document (top loader, and the target's node key, which names its frame
+    /// document) whose dispatch guard could not be read back after input: it
+    /// is removed before the next action (`act::disarm_unread_guard`).
+    pub guard_unread: Option<(String, i64)>,
     /// Document (loader) whose accessibility tree was too large to read whole
     /// (S4a scale), with its element count at the time. Later whole-page reads
     /// of it are refused at once instead of making the browser serialize it
@@ -464,6 +466,24 @@ impl Session {
     /// out-of-process frames (`frames`). A dialog any frame opens is the
     /// tab's (it arrives on the tab's session), so it ends the wait the same way.
     pub async fn page_in(&self, sid: &str, method: &str, params: Value, deadline: Instant) -> Result<Value, CdpError> {
+        let r = self.page_in_raw(sid, method, params, deadline).await;
+        // A frame's own session detaching (the frame navigated to another
+        // process, or was removed) fails its pending calls with `Detached`.
+        // Only the tab's own session detaching means the tab closed: for a
+        // frame session it is the frame's document going away, answered like
+        // any node the browser no longer knows (the caller sees a stale ref),
+        // unless the tab itself is going.
+        match r {
+            Err(CdpError::Detached) if sid != self.sid && !self.conn.is_closed() && !self.state.with(|s| s.lost) => {
+                Err(CdpError::Protocol { code: -32000, message: "The frame document is gone.".into() })
+            }
+            r => r,
+        }
+    }
+
+    /// [`Session::page_in`] with a frame session's detach reported as such
+    /// (`CdpError::Detached`), for callers that tell the two apart.
+    pub(crate) async fn page_in_raw(&self, sid: &str, method: &str, params: Value, deadline: Instant) -> Result<Value, CdpError> {
         let opened_before = self.state.with(|s| s.dialogs);
         let mut rx = self.state.subscribe();
         let reply = self.conn.enqueue(method, params, Some(sid), deadline).await?.reply(deadline);
@@ -482,6 +502,21 @@ impl Session {
                 }
             }
         }
+    }
+
+    /// [`wait_state`] on this tab: a tab that closes answers `tab_closed`
+    /// with its handle, a browser that went away `session_lost`.
+    pub async fn wait_page(&self, deadline: Instant, cond: impl Fn(&PageState) -> bool) -> Res<()> {
+        wait_state(&self.state, deadline, cond).await.map_err(|e| {
+            if self.conn.is_closed() {
+                BrowserError::session_lost()
+            } else if e.code == ErrorCode::TabClosed {
+                let why = self.state.with(|s| s.lost_reason.unwrap_or("closed"));
+                BrowserError::tab_closed(format!("Tab {} was {why}.", self.handle)).detail(json!({"tab": self.handle, "reason": why}))
+            } else {
+                e
+            }
+        })
     }
 
     /// Fail fast if the page or connection is gone, or a dialog is blocking it.
@@ -938,16 +973,21 @@ pub(crate) fn handle_event(ev: &Event, state: &StateHandle) {
 
 /// Wait until `cond` holds, the page is lost, or `deadline` passes. Re-evaluates on
 /// every state change, so it cannot miss an update that raced with the caller.
+///
+/// A lost page is this tab closing or crashing (`tab_closed`, S4b): the
+/// session and its other tabs go on. Callers with a connection use
+/// [`Session::wait_page`], which reports a browser that went away as the
+/// session being lost instead.
 pub async fn wait_state(state: &StateHandle, deadline: Instant, cond: impl Fn(&PageState) -> bool) -> Res<()> {
     let mut rx = state.subscribe();
     loop {
         rx.borrow_and_update();
-        let (ok, lost) = state.with(|s| (cond(s), s.lost));
+        let (ok, lost) = state.with(|s| (cond(s), s.lost.then(|| s.lost_reason.unwrap_or("closed"))));
         if ok {
             return Ok(());
         }
-        if lost {
-            return Err(BrowserError::session_lost());
+        if let Some(why) = lost {
+            return Err(BrowserError::tab_closed(format!("The tab was {why}.")).detail(json!({"reason": why})));
         }
         match tokio::time::timeout_at(deadline, rx.changed()).await {
             Ok(Ok(())) => {}

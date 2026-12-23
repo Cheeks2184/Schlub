@@ -11,6 +11,8 @@
 //! moved to another document or was recycled for other data is retired and
 //! reported as `stale_ref`.
 
+use std::time::Duration;
+
 use serde_json::{Value, json};
 use tokio::time::Instant;
 
@@ -56,8 +58,14 @@ impl Target {
     }
 }
 
+/// Reads [`fresh_index`] makes before reporting a page that keeps replacing
+/// its document. Frames that keep changing never fail the read: the last
+/// attempt keeps what it can (`frames::Session::with_frames`).
+const FRESH_ATTEMPTS: u32 = 3;
+
 /// A fresh index of the current document, with its loader. If the document was
-/// replaced while the tree was read, read once more; a second race is reported.
+/// replaced while the tree was read, read again (up to [`FRESH_ATTEMPTS`]
+/// reads); a page that keeps replacing it is reported.
 ///
 /// A document whose tree is too large for one protocol message (about 5,000
 /// table rows on the S4a `huge` fixture; see `evidence/s4a`), or larger than
@@ -70,7 +78,14 @@ impl Target {
 /// Operations that can be confined to one part of the page use
 /// [`Session::index_for`] or [`Session::scope_index`] instead.
 pub async fn fresh_index(session: &Session, deadline: Instant) -> Res<(PageIndex, String)> {
-    for _ in 0..2 {
+    for attempt in 0..FRESH_ATTEMPTS {
+        // Frames that changed during a read are usually still loading: give
+        // them a moment before reading again (bounded by the deadline).
+        if attempt > 0 {
+            let pause = Duration::from_millis(40 * u64::from(attempt));
+            tokio::time::sleep_until((Instant::now() + pause).min(deadline)).await;
+        }
+        let last = attempt + 1 == FRESH_ATTEMPTS;
         session.check_alive()?;
         let before = session.current_loader().ok_or_else(|| BrowserError::new(ErrorCode::NotFound, "No page is loaded yet."))?;
         let refused_at = session.state.with(|s| match &s.too_large {
@@ -105,7 +120,7 @@ pub async fn fresh_index(session: &Session, deadline: Instant) -> Res<(PageIndex
         };
         // Frame documents, spliced in under their `<iframe>` nodes (S4b). A
         // frame that changed while it was read means reading again.
-        let Some((nodes, frames, complete)) = session.with_frames(nodes, deadline).await? else { continue };
+        let Some((nodes, frames, complete)) = session.with_frames(nodes, last, deadline).await? else { continue };
         if session.current_loader().as_deref() != Some(before.as_str()) {
             continue;
         }
@@ -601,7 +616,9 @@ impl Session {
             Some(f) => Ok(f.root),
             None if idx.missing_frames => Err(BrowserError::new(
                 ErrorCode::NotActionable,
-                format!("Frame {h} could not be read (the page has more frames than can be read at once)."),
+                format!(
+                    "Frame {h} could not be read (the page has more frames than can be read at once, or the frame kept loading new documents). Observe again."
+                ),
             )
             .phase("resolve")),
             None => {

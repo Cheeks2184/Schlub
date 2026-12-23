@@ -265,7 +265,7 @@ A popup comes to the front, as it would for a person. Only the tab in front take
 {"v":1,"id":"p1","op":"act","args":{"kind":"click","target":{"role":"button","name":"Save","frame":"f2"}}}
 ```
 
-Without `frame`, a control that exists only inside frames answers `not_found` at once, with candidates naming their frames. A frame from a site that is not granted shows `blocked: true` and has nothing to act on. Field values inside frames are not shown.
+Without `frame`, a control that exists only inside frames answers `not_found` once the page is quiet, with candidates naming their frames. A frame from a site that is not granted shows `blocked: true` and has nothing to act on. A frame marked `unread: true` could not be read this time (it kept loading, or the page has too many frames): observe again. Field values inside frames are not shown.
 
 **Dialogs.** When a page opens an alert, confirm or prompt, the answer carries it with its handle, and the page is blocked until it is answered:
 
@@ -273,7 +273,7 @@ Without `frame`, a control that exists only inside frames answers `not_found` at
 {"v":1,"id":"d1","op":"dialog","args":{"kind":"accept","dialog":"g1"}}
 ```
 
-Use `dismiss` to cancel, and `text` to answer a prompt. A leave-page question (`dialogType: "beforeunload"`) comes from `navigate` or `tab close`: accept to leave, dismiss to stay. A dialog that appears later is reported by the next operation as `dialog_pending`.
+Use `dismiss` to cancel, and `text` to answer a prompt. A leave-page question (`dialogType: "beforeunload"`) comes from `navigate` or `tab close`: accept to leave, dismiss to stay. A dialog that appears later is reported by the next operation as `dialog_pending`. A tab with a dialog open cannot be brought to the front: answer the dialog first (it can be answered while the tab is in the background).
 
 **History.** `navigate` with `kind: "back"`, `"forward"`, `"reload"` or `"stop"`. A page restored by back or forward keeps its document handle and what was typed into it.
 

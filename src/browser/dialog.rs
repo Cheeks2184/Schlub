@@ -140,13 +140,13 @@ impl Session {
             .map_err(|e| BrowserError::from(e).phase("dispatch"))?;
         // The browser reports the close; a tab that closes as a result (an
         // accepted `beforeunload` on close) counts as closed too.
-        let closed = super::session::wait_state(&self.state, deadline, |s| s.dialog.as_ref().is_none_or(|x| x.handle != handle)).await;
+        let closed = self.wait_page(deadline, |s| s.dialog.as_ref().is_none_or(|x| x.handle != handle)).await;
         // A leave-page dialog held a `tab close`: accepting it closes the tab,
         // which is reported once the tab is actually gone; dismissing it
         // cancels the close.
         let closing = d.kind == "beforeunload" && self.state.with(|s| s.closing);
         if closing && accept && closed.is_ok() {
-            let _ = super::session::wait_state(&self.state, deadline, |s| s.lost).await;
+            let _ = self.wait_page(deadline, |s| s.lost).await;
         }
         // Cleared only now: the registry reads it when the tab detaches.
         self.state.quietly(|s| s.closing = false);

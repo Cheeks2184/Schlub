@@ -403,6 +403,11 @@ fn annotate_frame(idx: &PageIndex, i: usize, rec: &mut Value) {
     if let Some(f) = idx.frame_of(i) {
         m.insert("frame".into(), json!(f.handle));
     }
+    if idx.nodes[i].role == "Iframe" && idx.missing_frames && idx.frame_held_by(i).is_none() {
+        // Left out of this read (frame limits, or a frame that kept loading
+        // new documents while it was read): its content is not in the view.
+        m.insert("unread".into(), json!(true));
+    }
     if idx.nodes[i].role == "Iframe"
         && let Some(f) = idx.frame_held_by(i)
     {

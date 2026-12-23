@@ -286,14 +286,14 @@ S4b adds several tabs, windows, frames, dialogs and history on top of S4a. Every
 
 | `op` | S4b behavior |
 | --- | --- |
-| `tab` | `kind: "list"`: `tabs` (each with `tab`, `state` `open \| crashed \| closed`, redacted `url`, `origin`, `openedBy` `start \| agent \| page`, `foreground`, `window`, and when known `opener` and `openerAccess`, `reason` for a closed tab, `dialog: true` when one is open), `windows` (`window`, `minimized`), `foreground` and `refusedTabs`. `kind: "new"` with optional `focus` (default true), `newWindow`, `url` and `until`: opens a blank tab, brings it to the front unless `focus` is false, then loads `url` as `navigate` would. A URL the policy refuses opens no tab. `kind: "focus"` (with `tab`): a confirmed switch, `changed: false` when the tab was already in front. `kind: "close"` (with `tab`): runs the page's leave-page handler. A `beforeunload` dialog makes the answer `dialog_pending`, and accepting it finishes the close. Answers name the tab now in front. |
+| `tab` | `kind: "list"`: `tabs` (each with `tab`, `state` `open \| crashed \| closed`, redacted `url`, `origin`, `openedBy` `start \| agent \| page`, `foreground`, `window`, and when known `opener` and `openerAccess`, `reason` for a closed tab, `dialog: true` when one is open), `windows` (`window`, `minimized`), `foreground` and `refusedTabs`. `kind: "new"` with optional `focus` (default true), `newWindow`, `url` and `until`: opens a blank tab, brings it to the front unless `focus` is false, then loads `url` as `navigate` would. A URL the policy refuses opens no tab. `kind: "focus"` (with `tab`): a confirmed switch, `changed: false` when the tab was already in front. A tab with a page dialog open is not brought to the front: `dialog_pending` naming the dialog, and nothing changes. A new window opened with `focus: false` starts minimized, like every background window. `kind: "close"` (with `tab`): runs the page's leave-page handler. A `beforeunload` dialog makes the answer `dialog_pending`, and accepting it finishes the close. Answers name the tab now in front. |
 | `dialog` | `kind: "info"`, or `accept` / `dismiss` with the `dialog` handle (`g1`, `g2`, …) the caller saw. `text` is only for an ordinary prompt. A handle that no longer names the open dialog is `stale_ref`, and with no dialog open it is `not_found`. Answering reports the next dialog under `next` when the page opens another one at once, and `tabClosed: true` when accepting a leave-page dialog closed the tab. |
 | `navigate` | Adds `kind: "back" \| "forward" \| "reload" \| "stop"`. Moving where history has no entry is refused with effect `none`. A page restored from the back/forward cache keeps its document handle. `stop` answers `stopped: true` when something was loading. |
 | `events` | Adds types `target` (`change`: `opened`, `closed` with `reason`, `refused`, `foreground`, `background`) and `frame` (`change: "navigated"`). |
 
-**Frames in targets.** A target (except `ref`) may add `frame: "fN"` to search that frame's document instead of the top one. `within` inherits it and may not set its own. CSS targets are top-document only (`unsupported` with `frame`). A match that exists only inside frames is `not_found` at once, with candidates that name their `frame`. Refs from inside a frame work without `frame`.
+**Frames in targets.** A target (except `ref`) may add `frame: "fN"` to search that frame's document instead of the top one. `within` inherits it and may not set its own. CSS targets are top-document only (`unsupported` with `frame`). A match that exists only inside frames is `not_found`, with candidates that name their `frame`, once the page has stayed quiet for 500 ms (a page target that is still rendering is waited for). Refs from inside a frame work without `frame`.
 
-**Frames in views.** An `<iframe>` is a `frame` record with `holds: "fN"` and `origin`, plus `sandboxed: true` for an opaque origin or `blocked: true` when its site is not granted. Records inside it carry `frame: "fN"`. Field values inside frames are withheld.
+**Frames in views.** An `<iframe>` is a `frame` record with `holds: "fN"` and `origin`, plus `sandboxed: true` for an opaque origin or `blocked: true` when its site is not granted. Records inside it carry `frame: "fN"`. An `<iframe>` whose document could not be read (frame limits, or a frame that kept loading new documents while it was read) has `unread: true` and no content. Field values inside frames are withheld.
 
 **Results added in S4b.**
 
@@ -306,7 +306,7 @@ S4b adds several tabs, windows, frames, dialogs and history on top of S4a. Every
 
 | Code | Meaning | `next` |
 | --- | --- | --- |
-| `tab_closed` | The tab closed, crashed or detached (`detail.reason`). Its handle never names another tab. | `list_tabs` |
+| `tab_closed` | The tab closed, crashed or detached (`detail.reason`), also during a navigation or other wait. Its handle never names another tab. `session_lost` is only for the browser going away. | `list_tabs` |
 | `foreground_required` | Input to a background tab, or while a switch is unresolved. Nothing was sent. `detail.foreground` names the tab in front. | `focus_tab` |
 | `dialog_pending` | A dialog blocks the tab. `detail` carries the dialog. | `resolve_dialog` |
 

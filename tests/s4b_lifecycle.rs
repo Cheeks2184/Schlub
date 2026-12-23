@@ -18,6 +18,7 @@
 //! | stop, back/forward, the back/forward cache and same-document history | `stop_ends_a_slow_load`, `history_moves_and_restores` |
 //! | pickers, permissions and media | `pickers_and_permissions_are_refused_honestly` |
 //! | renderer crash in one tab | `a_crashed_tab_does_not_end_the_session` |
+//! | PR #9 review: the guard in a frame's own document, frame scale with scrollbars, frames that keep reloading, late page targets, dialogs in background tabs, background windows, a tab closing mid-navigation | `frame_input_is_judged_in_its_own_document`, `frames_with_scrollbars_are_mapped_at_their_scale`, `a_frame_that_keeps_reloading_leaves_the_page_readable`, `a_late_page_target_is_waited_for_despite_frame_matches`, `dialogs_in_background_tabs_do_not_unsettle_the_foreground`, `background_windows_start_in_the_background`, `a_tab_closing_mid_navigation_is_tab_closed` |
 //!
 //! Requires a supported Chromium (`SCHLUB_TEST_ENGINE` selects one). Never
 //! silently skipped.
@@ -1342,4 +1343,183 @@ async fn fresh_frame_pages_take_their_first_click() {
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
     assert_eq!(swaps(), 12);
+}
+
+// ---- review regressions (PR #9) ------------------------------------------------
+
+/// The dispatch guard of a target inside a frame lives in the frame's own
+/// document and is read back from there, at the point as the frame lays it
+/// out: input that arrived is proven (`delivered`), and a press that would
+/// land on something laid over the target at the last moment is stopped and
+/// answered `stale_ref`, in same-process and out-of-process frames alike.
+#[tokio::test]
+async fn frame_input_is_judged_in_its_own_document() {
+    let h = H::with_second().await;
+    h.go(None, "frames?trap=1").await;
+    let (_, frames) = frames_view(&h).await;
+    for (title, name) in [("Billing", "billing"), ("Shipping", "shipping")] {
+        let f = &frames[title].0;
+        // Arrival is proven: an expectation that is never met says the click
+        // itself reached the button.
+        let o = h
+            .call(
+                "act",
+                json!({"kind": "click", "target": {"role": "button", "name": "Save", "frame": f},
+                       "expect": {"kind": "textEquals", "target": {"role": "status", "frame": f}, "text": "never"}, "timeoutMs": 1500}),
+            )
+            .await;
+        assert!(!o.ok, "{title}: {}", show(&o));
+        assert_eq!(detail(&o)["delivered"], true, "{title}: the guard in the frame proved arrival: {}", show(&o));
+        assert_eq!(h.entries("frames", "save", 1).await.iter().filter(|e| e.starts_with(name)).count(), 1, "{title}");
+        // A cover laid over the target as the pointer arrives: stopped.
+        let o = h.call("act", json!({"kind": "click", "target": {"role": "button", "name": "Trap", "frame": f}})).await;
+        assert_eq!(code(&o), "stale_ref", "{title}: {}", show(&o));
+    }
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let ledger = h.ledger();
+    assert!(ledger.iter().all(|e| e.action != "trap" && e.action != "covered"), "nothing reached either button: {ledger:?}");
+    h.close().await;
+}
+
+/// A cross-site frame whose document scrolls (a scrollbar inside its box)
+/// is mapped at its true scale: a small button at its right edge, next to
+/// the scrollbar, is pressed where it is.
+#[tokio::test]
+async fn frames_with_scrollbars_are_mapped_at_their_scale() {
+    let h = H::with_second().await;
+    h.go(None, "frames?wide=1").await;
+    let (_, frames) = frames_view(&h).await;
+    let f = &frames["Shipping"].0;
+    let o = h.call("act", json!({"kind": "click", "target": {"role": "button", "name": "Far", "frame": f}})).await;
+    assert!(o.ok, "{}", show(&o));
+    assert_eq!(h.entries("frames", "far", 1).await, vec!["shipping".to_string()]);
+    h.close().await;
+}
+
+/// A frame that never stops loading new documents does not make the page
+/// unreadable: the other frames are read, that one is marked `unread` when
+/// it was left out, and work in the other frames goes on.
+#[tokio::test]
+async fn a_frame_that_keeps_reloading_leaves_the_page_readable() {
+    let h = H::with_second().await;
+    h.go(None, "frames?churn=1").await;
+    for _ in 0..5 {
+        let (recs, frames) = frames_view(&h).await;
+        assert!(frames.contains_key("Billing"), "{recs:?}");
+        let ticker = recs.iter().find(|r| r["role"] == "frame" && r["name"] == "Ticker");
+        if let Some(t) = ticker {
+            assert!(t.get("holds").is_some() || t["unread"] == true, "{t}");
+        }
+    }
+    let (_, frames) = frames_view(&h).await;
+    let f = &frames["Billing"].0;
+    h.ok("act", json!({"kind": "fill", "target": {"label": "Name", "frame": f}, "text": "steady"})).await;
+    h.ok(
+        "act",
+        json!({"kind": "click", "target": {"role": "button", "name": "Save", "frame": f},
+               "expect": {"kind": "textEquals", "target": {"role": "status", "frame": f}, "text": "Saved billing"}}),
+    )
+    .await;
+    assert_eq!(h.entries("frames", "save", 1).await, vec!["billing:steady".to_string()]);
+    h.close().await;
+}
+
+/// A page's own target that renders late is still waited for when frames
+/// already hold a match: frames' matches are reported only once the page
+/// has stayed quiet.
+#[tokio::test]
+async fn a_late_page_target_is_waited_for_despite_frame_matches() {
+    let h = H::with_second().await;
+    h.go(None, "frames?late=1").await;
+    h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Save"}})).await;
+    assert_eq!(h.entries("frames", "topsave", 1).await, vec!["page".to_string()]);
+    assert!(h.ledger().iter().all(|e| e.action != "save"), "no frame was entered");
+    // Without a page target, the frames' matches come back once the page is
+    // quiet, well before the deadline.
+    let t = Instant::now();
+    let o = h.call("act", json!({"kind": "click", "target": {"role": "button", "name": "Check"}, "timeoutMs": 8000})).await;
+    assert_eq!(code(&o), "not_found", "{}", show(&o));
+    assert!(!o.error.as_ref().unwrap().candidates.is_empty(), "{}", show(&o));
+    assert!(t.elapsed() < Duration::from_secs(4), "answered after {:?}", t.elapsed());
+    h.close().await;
+}
+
+/// A tab with a page dialog open is not brought to the front: the request
+/// names the dialog at once and the foreground stays as it was. A page that
+/// opens a popup and then an alert leaves the popup confirmed in front.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn dialogs_in_background_tabs_do_not_unsettle_the_foreground() {
+    let h = H::start().await;
+    h.go(None, "dialogs").await;
+    h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Remind me"}})).await;
+    let d = h.ok("tab", json!({"kind": "new", "url": h.fx.s4_url("tabs?name=b")})).await;
+    let b = d["tab"]["tab"].as_str().unwrap().to_string();
+    // The timer runs in the background tab (throttled there): wait for it.
+    h.tabs_until(|l| l["tabs"][0]["dialog"] == true).await;
+    let t = Instant::now();
+    let o = h.on(Some("t1"), "tab", json!({"kind": "focus"})).await;
+    assert_eq!(code(&o), "dialog_pending", "{}", show(&o));
+    assert!(t.elapsed() < Duration::from_secs(1), "refused at once, not after the switch budget: {:?}", t.elapsed());
+    let g = detail(&o)["dialog"].as_str().unwrap().to_string();
+    let list = h.tabs().await;
+    assert_eq!(list["foreground"], json!(b), "{list}");
+    h.ok_on(Some(&b), "act", json!({"kind": "fill", "target": {"role": "textbox", "name": "Note"}, "text": "front"})).await;
+    // Answered in the background, then brought to the front.
+    h.ok_on(Some("t1"), "dialog", json!({"kind": "dismiss", "dialog": g})).await;
+    let f = h.ok_on(Some("t1"), "tab", json!({"kind": "focus"})).await;
+    assert_eq!(f["foreground"], "t1", "{f}");
+
+    // A popup, then an alert in the opener (now in the background). The
+    // popup shares the opener's process, which the alert pauses: it cannot
+    // be confirmed in front until the alert is answered, and the answer says
+    // which dialog to answer (without using up the switch budget).
+    h.go(Some("t1"), "tabs?name=p").await;
+    let o = h.click(Some("t1"), "Open popup and alert").await;
+    assert!(o.ok, "{}", show(&o));
+    let p = h.tabs_until(|l| l["tabs"].as_array().unwrap().len() == 3).await["tabs"][2]["tab"].as_str().unwrap().to_string();
+    let o = h.on(Some(&p), "act", json!({"kind": "fill", "target": {"role": "textbox", "name": "Note"}, "text": "popup"})).await;
+    assert_eq!(code(&o), "foreground_required", "{}", show(&o));
+    assert!(o.error.as_ref().unwrap().message.contains("dialog (alert) is open in tab t1"), "names the dialog: {}", show(&o));
+    let info = h.ok_on(Some("t1"), "dialog", json!({"kind": "info"})).await;
+    let g = info["dialog"].as_str().unwrap_or_else(|| panic!("the opener's alert: {info}")).to_string();
+    h.ok_on(Some("t1"), "dialog", json!({"kind": "accept", "dialog": g})).await;
+    assert_eq!(h.entries("tabs", "popalert", 1).await, vec!["p".to_string()]);
+    let f = h.ok_on(Some(&p), "tab", json!({"kind": "focus"})).await;
+    assert_eq!(f["foreground"], json!(p), "{f}");
+    h.ok_on(Some(&p), "act", json!({"kind": "fill", "target": {"role": "textbox", "name": "Note"}, "text": "popup"})).await;
+    h.close().await;
+}
+
+/// `tab new` in a new window without `focus` leaves that window in the
+/// background: its page sees itself hidden and unfocused, and the tab in
+/// front keeps its focus (D14: one focused tab).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn background_windows_start_in_the_background() {
+    let h = H::start().await;
+    h.go(None, "tabs?name=a").await;
+    let from = h.ledger().len();
+    let d = h.ok("tab", json!({"kind": "new", "newWindow": true, "focus": false, "url": h.fx.s4_url("tabs?name=w")})).await;
+    assert_eq!(d["foreground"], "t1", "{d}");
+    let log = h.focus_log(from).await;
+    assert!(log.iter().any(|l| l.starts_with("w script hasFocus=false vis=hidden")), "{log:?}");
+    assert!(!log.iter().any(|l| l.starts_with("a ")), "the front tab saw nothing: {log:?}");
+    h.ok_on(Some("t1"), "act", json!({"kind": "fill", "target": {"role": "textbox", "name": "Note"}, "text": "front"})).await;
+    h.close().await;
+}
+
+/// A navigation in a tab that closes meanwhile answers `tab_closed` for that
+/// tab, not a lost session: the other tabs go on.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_tab_closing_mid_navigation_is_tab_closed() {
+    let h = H::start().await;
+    h.go(None, "tabs?name=a").await;
+    let o = h.click(None, "Open popup").await;
+    let p = o.data.unwrap()["newTabs"][0]["tab"].as_str().unwrap().to_string();
+    let t = Instant::now();
+    let n = h.on(Some(&p), "navigate", json!({"kind": "go", "url": h.fx.s4_url("slow?close=1"), "timeoutMs": 10000})).await;
+    assert_eq!(code(&n), "tab_closed", "{}", show(&n));
+    assert!(t.elapsed() < Duration::from_secs(5), "{:?}", t.elapsed());
+    h.tabs_until(|l| l["foreground"] == "t1").await;
+    h.ok_on(Some("t1"), "act", json!({"kind": "fill", "target": {"role": "textbox", "name": "Note"}, "text": "on"})).await;
+    h.close().await;
 }

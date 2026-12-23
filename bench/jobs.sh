@@ -33,6 +33,8 @@
 # Stopping: Ctrl-C, SIGTERM or `bench/jobs.sh stop` lets the run in flight finish,
 # keeps every completed row and exits 3. Runners are started in their own session,
 # so a terminal Ctrl-C reaches only this script, never a half-finished run.
+# A job run with only some of its tools (TOOLS) keeps its rows, is not marked done
+# and makes the script exit 4.
 #
 # Builds: target/bench-build (separate from target/release, see build()).
 # Outputs: raw results in $OUT/<job>/ (default target/bench/<commit>, git-ignored),
@@ -185,6 +187,7 @@ need_tools() {
 finish() {
   if [ $complete = 1 ]; then touch "$dir/DONE"; return 0; fi
   echo "$job: ran TOOLS=$tools only (the job's set is $expected_tools); rows kept, not marked done" >&2
+  partial=1
   return 1
 }
 
@@ -227,6 +230,7 @@ build() {
 overall=0
 for job in "${jobs_to_run[@]}"; do
   [ $stopping = 1 ] && break
+  partial=0
   # VARIANTS=visible: the controller job becomes controller-visible (own directory and DONE marker).
   base=$job
   if [ "$job" = controller ] && [ "${VARIANTS:-}" = visible ]; then job=controller-visible; base=controller-visible; fi
@@ -303,7 +307,14 @@ for job in "${jobs_to_run[@]}"; do
     *) echo "unknown job $job (jobs: ${all_jobs[*]} ${extra_jobs[*]})" >&2; exit 2 ;;
   esac
   case $rc in
-    0) echo "$job: done" ;;
+    # A run with only some of the job's tools finished without error but is
+    # not marked done (`finish`): say so, and exit 4 so a plan does not count it.
+    0) if [ "${partial:-0}" = 1 ]; then
+         echo "$job: finished for TOOLS=$tools only; not marked done"
+         [ $overall = 0 ] && overall=4
+       else
+         echo "$job: done"
+       fi ;;
     3) if [ "${base#controller}" != "$base" ]; then
          echo "$job: stopped; completed runs kept in $dir; a rerun moves them aside and starts the matrix again"
        else

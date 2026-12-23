@@ -9,7 +9,7 @@
 use serde_json::{Value, json};
 use tokio::time::Instant;
 
-use super::session::{Session, wait_state};
+use super::session::Session;
 use super::{BrowserError, DispatchMark, Res};
 use crate::policy::{OriginPolicy, Refusal, redact_url};
 use crate::protocol::outcome::ErrorCode;
@@ -87,7 +87,7 @@ impl Session {
             // same-document URL change happened and no document load is pending.
             // A move that shows neither sign keeps waiting until the deadline
             // rather than being reported as finished.
-            wait_state(&self.state, deadline, |s| {
+            self.wait_page(deadline, |s| {
                 let new_doc = s.commits > commits_before && s.loader != loader_before && s.lifecycle.contains(event);
                 let same_doc = !reload && s.same_doc_navs > same_before && s.commits == commits_before && !s.nav_pending;
                 new_doc || same_doc
@@ -99,7 +99,7 @@ impl Session {
             let loader = loader.to_string();
             // Ready when our document (or a later one that replaced it, e.g. a
             // client-side redirect) has reached the requested lifecycle point.
-            wait_state(&self.state, deadline, |s| {
+            self.wait_page(deadline, |s| {
                 let ours = s.loader.as_deref() == Some(loader.as_str());
                 let later = s.commits > commits_before && s.loader.as_deref() != Some(loader.as_str());
                 (ours || later) && s.lifecycle.contains(event)
