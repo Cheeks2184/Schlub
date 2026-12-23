@@ -266,11 +266,17 @@ const PAGE_MARKS_FN: &str = concat!(
   const els = [], dirs = [], secret = [];
   const root = document.scrollingElement || document.documentElement;
   const scrolls = (v) => v === 'auto' || v === 'scroll' || v === 'overlay';
+  // The walk covers the whole document whatever the scroll-container cap: a
+  // protected field after the 16th scroll container must still be found, or
+  // its value would be shown (PR #8 review). It stops early only when both
+  // lists are full, because a full protected list already withholds every
+  // value (protected_fields).
   const visit = (start) => {
     const w = document.createTreeWalker(start, NodeFilter.SHOW_ELEMENT);
-    for (let e = w.currentNode; e && els.length < max; e = w.nextNode()) {
+    for (let e = w.currentNode; e; e = w.nextNode()) {
+      if (els.length >= max && secret.length >= max) return;
       if (e.nodeType === 1 && secret.length < max && sensitive(e)) secret.push(e);
-      if (e.nodeType === 1 && e !== root && e !== document.body && e !== document.documentElement) {
+      if (els.length < max && e.nodeType === 1 && e !== root && e !== document.body && e !== document.documentElement) {
         const y = e.scrollHeight > e.clientHeight + 1, x = e.scrollWidth > e.clientWidth + 1;
         if ((y || x) && e.clientHeight > 0 && e.clientWidth > 0) {
           const cs = getComputedStyle(e);

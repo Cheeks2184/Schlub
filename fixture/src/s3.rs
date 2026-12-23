@@ -307,7 +307,7 @@ pub fn page_html(name: &str, query: &str) -> Result<String, PageError> {
         "stale" => stale_page(seed),
         "nav" => nav_page(query, seed)?,
         "focus" => focus_page(seed),
-        "protected" => protected_page(seed),
+        "protected" => protected_page(query, seed)?,
         "huge" => huge_page(query, seed)?,
         _ => return Err(PageError::NotFound),
     };
@@ -1335,7 +1335,15 @@ document.getElementById('save').addEventListener('click', () => {
 });
 "##;
 
-fn protected_page(seed: u32) -> String {
+/// `protected?scrollers=N` (default 0, at most 40) puts N small scroll
+/// containers before the fields, so a page has more scroll containers than one
+/// read reports (16): the protected-field scan must still reach every field
+/// after them (PR #8 review). Without the parameter the page is unchanged.
+fn protected_page(query: &str, seed: u32) -> Result<String, PageError> {
+    let scrollers = param_u32(query, "scrollers", 0, 40)?;
+    let boxes: String = (1..=scrollers)
+        .map(|k| format!("<div style=\"height:20px;overflow:auto\"><div style=\"height:60px\">Box {k}</div></div>\n"))
+        .collect();
     let body = r##"<h1>Account</h1>
 <div class="field"><label for="city">City</label><input id="city" type="text" value="Springfield" autocomplete="off"></div>
 <div class="field"><label for="passenger">Passenger</label><input id="passenger" type="text" value="Ada" autocomplete="off"></div>
@@ -1347,7 +1355,8 @@ fn protected_page(seed: u32) -> String {
 <div class="field"><label for="note">Note</label><textarea id="note" name="api_token">MARKER-TOKEN-6</textarea></div>
 <button type="button" id="save">Save</button>
 <p role="status" id="status"></p>"##;
-    document("protected", "Account", seed, "", body, PROTECTED_JS)
+    let body = if boxes.is_empty() { body.to_string() } else { body.replacen("</h1>\n", &format!("</h1>\n{boxes}"), 1) };
+    Ok(document("protected", "Account", seed, "", &body, PROTECTED_JS))
 }
 
 // ---------------------------------------------------------------------------------------
@@ -1713,6 +1722,17 @@ mod tests {
         assert_eq!(page_html("huge", "grow=60001").unwrap_err(), PageError::BadRequest);
         assert!(page_html("huge", "rows=5&twin=1").unwrap().contains("aria-label=\"Billing \""));
         assert_eq!(page_html("huge", "twin=2").unwrap_err(), PageError::BadRequest);
+    }
+
+    #[test]
+    fn protected_scrollers_are_opt_in() {
+        let original = page_html("protected", "seed=2").unwrap();
+        assert!(!original.contains("Box 1"));
+        assert_eq!(page_html("protected", "seed=2&scrollers=0").unwrap(), original);
+        let v = page_html("protected", "seed=2&scrollers=20").unwrap();
+        assert!(v.contains("Box 20") && !v.contains("Box 21"));
+        assert!(v.find("Box 20").unwrap() < v.find("MARKER-PW-1").unwrap(), "containers come before the fields");
+        assert_eq!(page_html("protected", "scrollers=41").unwrap_err(), PageError::BadRequest);
     }
 
     #[test]

@@ -33,7 +33,7 @@ import { stopper, STOPPED_EXIT } from "../lib/stop.mjs";
 import { repoFacts, hostFacts, chromeFacts, browserMainArgv, assertNoSandboxFlag, sha256File } from "../lib/manifest.mjs";
 import { parseExperiments } from "../lib/experiments.mjs";
 import { buildSummary, toMarkdown } from "../lib/report.mjs";
-import { expectedWritesOf, recoveryFields, resultsFromCallLog, finalCallFailed } from "../lib/measures.mjs";
+import { expectedWritesOf, recoveryFields, resultsFromCallLog, finalCallFailed, gradeControllerRun } from "../lib/measures.mjs";
 
 import * as schlubDriver from "./drivers/schlub.mjs";
 import * as playwrightDriver from "./drivers/playwright.mjs";
@@ -345,11 +345,13 @@ async function runOne(entry, { fx, out, manifest, args, runNo }) {
   const state = await fx.state();
   const ledger = state.s3.map((e) => [e.action, e.item]);
   const truth = task.truthPath ? await fx.getJson(`/s3/${task.truthPath(entry.seed)}`) : null;
-  let grade;
-  if (driverError) grade = { pass: false, reason: `driver error: ${driverError}` };
-  else grade = task.grade({ seed: entry.seed, ledger, answer, truth });
+  // The server-side grade is computed even after a driver error: a write can reach the
+  // server while the tool's last answer is an error (for example outcome_unknown on a silent
+  // page), and that is exactly the case passedButReportedFailed measures (PR #8 review). The
+  // run's own pass still requires the driver to finish, as before, so headline totals keep
+  // their meaning; `serverPass` records the independent grade on its own.
+  const { grade, pass, serverPass } = gradeControllerRun({ task, seed: entry.seed, ledger, answer, truth, driverError });
   const wallMs = rec.elapsedSinceFirstCallMs();
-  const pass = grade.pass && !driverError;
 
   // Read the run's resources before the tool is closed, as the protocol requires.
   let cpuMs = null;
@@ -406,7 +408,7 @@ async function runOne(entry, { fx, out, manifest, args, runNo }) {
   // Schlub envelopes; the others are null with the reason. The final-result measure uses the
   // last recorded call's status.
   const recovery = recoveryFields({
-    pass,
+    pass: serverPass,
     ledger,
     expected: expectedWritesOf(task, { seed: entry.seed, truth }),
     finalFailed: finalCallFailed(rec.callLog),
@@ -426,6 +428,7 @@ async function runOne(entry, { fx, out, manifest, args, runNo }) {
     seed: entry.seed,
     variant: task.variant ?? null,
     pass,
+    serverPass,
     failure: pass ? null : grade.reason,
     ledgerEntries: ledger.length,
     calls: rec.calls,

@@ -131,6 +131,19 @@ export function recoveryFields({ pass, ledger, expected, finalFailed, results, s
   };
 }
 
+/**
+ * Grades one controller run. The server-side grade (`serverPass`) comes only from the ledger,
+ * truth and answer, and is computed even when the driver failed: a write can reach the server
+ * while the tool's last answer is an error, which is the case passedButReportedFailed exists
+ * to count (PR #8 review). The run's `pass` also requires the driver to have finished, so the
+ * headline totals keep their meaning; the recovery measures use `serverPass`.
+ */
+export function gradeControllerRun({ task, seed, ledger, answer, truth, driverError }) {
+  const serverGrade = task.grade({ seed, ledger, answer, truth });
+  const grade = driverError ? { pass: false, reason: `driver error: ${driverError}` } : serverGrade;
+  return { grade, pass: !!grade.pass && !driverError, serverPass: !!serverGrade.pass };
+}
+
 /** Converts a controller Recorder callLog into verification input: [name, status, bytes, ms, code, waitedMs]. */
 export function resultsFromCallLog(callLog) {
   return callLog.map(([, , , ms, code = null, waitedMs = null]) => ({ code, waitedMs, ms }));

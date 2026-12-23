@@ -21,6 +21,7 @@ import {
   recoveryFields,
   resultsFromCallLog,
   finalCallFailed,
+  gradeControllerRun,
   fmtCount,
   fmtTimeouts,
 } from "./measures.mjs";
@@ -54,10 +55,10 @@ const OK_ENVELOPE = JSON.stringify({ v: 1, id: null, ok: true, effect: "verified
  */
 function controllerRow({ tool = SCHLUB_TOOL, taskId = "T6", seed = 1, ledger, callLog, truth = null, driverError = null, warmup = false }) {
   const task = taskById(taskId);
-  const grade = driverError ? { pass: false, reason: `driver error: ${driverError}` } : task.grade({ seed, ledger, answer: undefined, truth });
-  const pass = grade.pass && !driverError;
+  // The same grading step controller/run.mjs uses (gradeControllerRun in measures.mjs).
+  const { grade, pass, serverPass } = gradeControllerRun({ task, seed, ledger, answer: undefined, truth, driverError });
   const rec = recoveryFields({
-    pass,
+    pass: serverPass,
     ledger,
     expected: expectedWritesOf(task, { seed, truth }),
     finalFailed: finalCallFailed(callLog),
@@ -75,6 +76,7 @@ function controllerRow({ tool = SCHLUB_TOOL, taskId = "T6", seed = 1, ledger, ca
     seed,
     variant: task.variant ?? null,
     pass,
+    serverPass,
     failure: pass ? null : grade.reason,
     ledgerEntries: ledger.length,
     calls,
@@ -200,6 +202,34 @@ describe("passed but reported failed", () => {
     assert.equal(row.passedButReportedFailed, true);
     assert.equal(row.verificationTimeouts, 1);
     assert.equal(row.verificationTimeoutMs, 600);
+  });
+
+  test("controller: a driver error after the write reached the server is a server pass reported failed", () => {
+    // The Schlub driver throws on the error envelope (must()), so driverError is set. The
+    // run fails, but the ledger shows the write: the measure must count it (PR #8 review).
+    const row = controllerRow({
+      ledger: [["cancel", "2"]],
+      callLog: [
+        ["schlub_navigate", "ok", 80, 40, null, null],
+        ["schlub_act", "error", 300, 10050, "outcome_unknown", 10000],
+      ],
+      driverError: "act: outcome_unknown",
+    });
+    assert.equal(row.pass, false, "the run itself still fails: the driver did not finish");
+    assert.equal(row.serverPass, true);
+    assert.equal(row.passedButReportedFailed, true);
+    assert.equal(row.verificationTimeouts, 1);
+  });
+
+  test("controller: a driver error with no write is not a pass of any kind", () => {
+    const row = controllerRow({
+      ledger: [],
+      callLog: [["schlub_act", "error", 300, 50, "not_found", null]],
+      driverError: "act: not_found",
+    });
+    assert.equal(row.pass, false);
+    assert.equal(row.serverPass, false);
+    assert.equal(row.passedButReportedFailed, false);
   });
 
   test("agent: graded pass whose final report said RESULT: failed is flagged", () => {

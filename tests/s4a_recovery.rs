@@ -529,6 +529,35 @@ async fn protected_values_never_leave_the_page() {
     h.close().await;
 }
 
+/// PR #8 review (P1): the scan that finds protected fields shares one walk with
+/// the scroll-container scan, which reports at most 16 containers. On a page
+/// with more containers than that before its fields, the walk used to stop at
+/// the 16th, leaving every later protected field unmarked, so its value was
+/// shown. The page here puts 20 scroll containers before the fields.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn protected_values_stay_hidden_past_the_scroll_container_cap() {
+    let h = H::start().await;
+    h.go("protected?scrollers=20").await;
+    let mut outputs = Vec::new();
+    for view in [json!({"view": "semantic"}), json!({"view": "structure"}), json!({"view": "semantic", "interactive": false})] {
+        let o = h.call("observe", view).await;
+        assert!(o.ok, "{}", show(&o));
+        outputs.push(show(&o));
+    }
+    let nodes = serde_json::from_str::<Value>(&outputs[0]).unwrap()["data"]["nodes"].as_array().cloned().unwrap_or_default();
+    for name in ["Code", "Card", "Answer", "PIN", "Note"] {
+        let r = record(&nodes, name);
+        assert_eq!((r["protected"].clone(), r.get("value")), (json!(true), None), "{name}: {r}");
+    }
+    assert_eq!(record(&nodes, "City")["value"], "Springfield", "ordinary values are still shown");
+    for out in &outputs {
+        for marker in schlub_fixture::s3::PROTECTED_MARKERS {
+            assert!(!out.contains(marker), "{marker} leaked: {out}");
+        }
+    }
+    h.close().await;
+}
+
 /// The T6 regression for lost replies (docs/s4a.md, "T6 regression for #3 and
 /// #7"), graded by the server ledger:
 ///

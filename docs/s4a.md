@@ -102,6 +102,15 @@ A read-only review of `9db69b6` (large pages and experiments) raised eight point
 | F7 | `network-hints` route classes kept letter-only tokens such as `/invite/kqzwjxhgfvbmtnrl` | Segments must be pronounceable and not hex-like; tests added. Still a reason the experiment stays off |
 | F8 | Network hints could start at an attempt the guard proved never arrived; `more` and `otherOrigins` are lower bounds after 64 notes | The start resets with the boundary; bounds documented |
 
+### PR #8 review
+
+The automated review of PR #8 (`950457e`) raised two more points, both fixed before merging:
+
+| Point | Finding | Resolution |
+| --- | --- | --- |
+| R1 (P1) | The protected-field scan shared one page walk with the scroll-container scan, which stops at 16 containers. On a page with more containers before its fields, later protected fields went unmarked and their values could appear in views | The walk now covers the whole document and stops early only when both lists are full (a full protected list already withholds every value). `protected?scrollers=N` puts N containers before the fields. Test `protected_values_stay_hidden_past_the_scroll_container_cap` fails without the fix (the Code value was shown) |
+| R2 (P2) | In the controller bench, a driver error replaced the ledger grade before `passedButReportedFailed` was computed, so a write that reached the server behind an error answer was never counted | `gradeControllerRun` (bench/lib/measures.mjs) grades from the ledger even after a driver error. Rows gain `serverPass`, and the recovery measures use it. The run's own `pass` is unchanged. Unit tests cover both cases. The published S4a scripted results are unaffected: none of their headline or variant runs had a driver error |
+
 ## Limits and open points
 
 - **Large pages.** `extract`, `changedSince`, `hasText` in a `within`, deltas (including `return: "delta"`, which answers with the `view_unavailable` warning) and expectations outside the part are refused on pages too large to read whole; they need a scope that holds them. A part can itself be too large (`scope_too_large`). Uniqueness counts list every element of the role (`queryAXTree`) and compare names as a whole-page read does, or use `querySelectorAll` for css; when a role has too many elements to list, or the selector is a `label` or `text`, the scope is refused rather than counted.

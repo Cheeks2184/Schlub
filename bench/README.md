@@ -186,6 +186,10 @@ Rules that keep the measures honest:
   No label is compared beyond the exact pairs.
 - **`repeatedWrite` is literal.** An extra entry is counted whatever its action, including a consent
   entry or a wrong-target write. The grader still decides the pass, so these rows also fail.
+- **The server grade is independent of the driver.** A controller row's `pass` needs the driver to
+  finish, but `serverPass` comes from the ledger alone and is computed even after a driver error.
+  The recovery measures use `serverPass`, so a write that reached the server behind an error answer
+  counts as passed but reported failed (`gradeControllerRun` in `lib/measures.mjs`).
 - **Null is not zero.** A measure that cannot be derived is `null`, with the reason in the row's
   `unmeasured` object. Playwright and agent-browser return plain text, so both verification measures
   are `null` for them. Rows from before these measures existed are also unmeasured. Summaries count
