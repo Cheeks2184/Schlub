@@ -2,16 +2,16 @@
 
 The checks for [S4c transfers](../../docs/s4c.md), on branch `t3/schlub-s4c-transfers`.
 
-**Tested revision.** The final code is `3e28282`. All three gates ran on it, and the gate files in `regression/` are from that run. The platform was Ubuntu 24.04.5 on x86-64 with kernel 7.0.0-44, packaged Google Chrome 159.0.8154.112 (headless) and Rust 1.95.0. Only controlled synthetic sites were used. No real account, no paid inference and no external write.
+**Tested revision.** The final code is `1c6fa25`. All three gates ran on it, and the gate files in `regression/` are from that run. Before its first push, the branch was rebuilt without its change to `.github/workflows/compat.yml`, because the push credential may not change workflow files. Every commit therefore has a new hash, and the source trees are otherwise identical. The gates ran under the original hash `3e28282`, which `regression/s1/gate.json` records. That workflow change (adding `s4c_transfers` to the channel matrix) is prepared but not pushed. The platform was Ubuntu 24.04.5 on x86-64 with kernel 7.0.0-44, packaged Google Chrome 159.0.8154.112 (headless) and Rust 1.95.0. Only controlled synthetic sites were used. No real account, no paid inference and no external write.
 
 ## Checks
 
-| Check on `3e28282` | Result |
+| Check on `1c6fa25` | Result |
 | --- | --- |
 | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` | Clean |
 | `cargo test --workspace --locked` (inside the S3 and S2 gates) | 266 passed, 0 failed each time, 2 ignored (the two measurement sweeps, as before). S4c 11/11, S4b 30/30 |
-| `cargo test --locked --test s4c_transfers`, repeated (on `f063f85`: three runs, then three at `--test-threads 4`; on `3e28282`: two runs after the gates) | 11/11 each |
-| `cargo test --locked --test s4b_lifecycle`, three runs on `3e28282` after the gates | 30/30 each (39.9–40.3 s), including 100 mutation trials per run with zero misroutes |
+| `cargo test --locked --test s4c_transfers`, repeated (on `78b1546`: three runs, then three at `--test-threads 4`; on `1c6fa25`: two runs after the gates) | 11/11 each |
+| `cargo test --locked --test s4b_lifecycle`, three runs on `1c6fa25` after the gates | 30/30 each (39.9–40.3 s), including 100 mutation trials per run with zero misroutes |
 | `switching_tabs_matches_the_headed_order`, five sequential runs (50 switches) | Hand-over 50/50. Old tab exact 50/50. Exactly the headed order 0/50: the new tab saw focus before `visibilitychange` in all 50 |
 | Four `switching_tabs_matches_the_headed_order` runs at once, six busy cores, 20 runs (200 switches) | 20/20 pass. Hand-over 200/200. Exactly the headed order 10/200, old tab exact 180/200 ([S4b transition order](../../docs/s4b.md#transition-order)) |
 | Four `printing_refuses_protected_values` runs at once, six busy cores, 20 runs | 20/20 |
@@ -30,17 +30,17 @@ Each gate ran in a fresh output directory inside the offline namespace. `gate.js
 
 ### Gate attempts
 
-1. **`3b5143d`, all three gates** (fixture pages, tests and the surrogate fix, before the review). Pass.
-2. **`2c0cc97`, all three gates** (review fixes `f063f85` plus documentation). S1 passed. S3 failed its workspace-test criterion: `printing_refuses_protected_values` was refused as `protected_unchecked` at 0 ms, because the cross-site card frame was still attaching. S2 failed its workspace-test criterion: in `switching_tabs_matches_the_headed_order` the new tab gained focus before the old tab's window blur (`a focusout`, `b window focus`, `a window blur`). That is an S4b guarantee. Both were fixed in `3e28282` ([what was found](../../docs/s4c.md#found-by-the-regression-gates)).
-3. **`3e28282`, all three gates** (16:34–16:49). Pass. The files in `regression/` are from this run.
+1. **`f13ee51`, all three gates** (fixture pages, tests and the surrogate fix, before the review). Pass.
+2. **`f24a6a8`, all three gates** (review fixes `78b1546` plus documentation). S1 passed. S3 failed its workspace-test criterion: `printing_refuses_protected_values` was refused as `protected_unchecked` at 0 ms, because the cross-site card frame was still attaching. S2 failed its workspace-test criterion: in `switching_tabs_matches_the_headed_order` the new tab gained focus before the old tab's window blur (`a focusout`, `b window focus`, `a window blur`). That is an S4b guarantee. Both were fixed in `1c6fa25` ([what was found](../../docs/s4c.md#found-by-the-regression-gates)).
+3. **`1c6fa25`, all three gates** (16:34–16:49). Pass. The files in `regression/` are from this run.
 
 In every attempt the gates' own criteria (workflows, mutation run, deltas, adapters, network isolation, negative cases) passed.
 
 ## Focus hand-over
 
-The S2 failure was reproduced before the fix by running four suites at once. With the first attempted fix (wait for the old blur after `Page.bringToFront`), it still happened, because that one command causes both changes. With `3e28282` the old tab's window is minimized first and its blur is awaited before the new tab is brought forward. Measured:
+The S2 failure was reproduced before the fix by running four suites at once. With the first attempted fix (wait for the old blur after `Page.bringToFront`), it still happened, because that one command causes both changes. With `1c6fa25` the old tab's window is minimized first and its blur is awaited before the new tab is brought forward. Measured:
 
-| Measure | S4b (`0ef8047`) | `3e28282` |
+| Measure | S4b (`0ef8047`) | `1c6fa25` |
 | --- | --- | --- |
 | Switch latency, client side, 30 switches | median 11 ms, max 13 ms | median 14 ms, max 15 ms |
 | `tests/s4b_lifecycle.rs`, whole suite | about 50 s | about 40 s |
@@ -51,7 +51,7 @@ The exact-order drop comes from restoring the window, which delivers the new tab
 
 ## Review
 
-An independent read-only review of `3b5143d` found no high-severity issue and fifteen others. All were addressed in `f063f85` or documented ([dispositions](../../docs/s4c.md#review)).
+An independent read-only review of `f13ee51` found no high-severity issue and fifteen others. All were addressed in `78b1546` or documented ([dispositions](../../docs/s4c.md#review)).
 
 ## Other observations
 

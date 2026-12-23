@@ -48,7 +48,7 @@ These are asserted on every switch:
 - Each tab's focus events keep the reference's order: the old tab's `focusout` before its `blur`, the new tab's `focus` before its `focusin`.
 - Everything the old tab loses (`focusout`, `blur`) comes before anything the new tab gains (`focus`, `focusin`), so no moment has two focused tabs.
 
-**The hand-over is enforced (S4c branch, `3e28282`).** Turning off focus emulation does not take focus from the tab in front: a wait for the old page's `document.hasFocus()` to turn false after that command timed out on 185 of 185 switches. Until `3e28282`, one bring-to-front of the new tab therefore caused the old tab's blur and the new tab's focus, delivered to the two renderers separately. That held in every measured switch until the S2 gate on `2c0cc97` (S4c's second regression attempt, under load) recorded `a focusout`, `b window focus`, `a window blur`. So the third property had been observed, not guaranteed.
+**The hand-over is enforced (S4c branch, `1c6fa25`).** Turning off focus emulation does not take focus from the tab in front: a wait for the old page's `document.hasFocus()` to turn false after that command timed out on 185 of 185 switches. Until `1c6fa25`, one bring-to-front of the new tab therefore caused the old tab's blur and the new tab's focus, delivered to the two renderers separately. That held in every measured switch until the S2 gate on `f24a6a8` (S4c's second regression attempt, under load) recorded `a focusout`, `b window focus`, `a window blur`. So the third property had been observed, not guaranteed.
 
 A switch between running tabs now minimizes the old tab's window first, also when the new tab shares it: minimizing is the one command that takes a page's focus by itself. It then waits until the old page has seen its blur. A window blur counter in Schlub's world (`act::GUARD_PRE`) is the direct evidence. Where the top window had already blurred (focus inside a frame) the counter cannot rise, and two reads in a row that find `hasFocus()` false suffice: Blink changes a page's focus and dispatches its blur in one task, and each read is a task of its own. Only then is the new tab brought forward and its window restored. The wait is bounded (1 s), and a page with a dialog open is not waited for. `finish_switch` still confirms both sides. A switch costs about 3 ms more (median 11 → 14 ms over 30 switches).
 
@@ -60,9 +60,9 @@ The enforced hand-over changed which order is usual. Restoring the window delive
 | --- | --- | --- | --- | --- |
 | Sequential, five runs | S4b (`0ef8047`) | 50 / 50 | 47 / 50 | not counted |
 | Four browsers at once, 20 runs | S4b (`0ef8047`) | 200 / 200 | 194 / 200 | not counted |
-| S2 gate on `2c0cc97`, under load | S4c before `3e28282` | one switch failed | — | — |
-| Sequential, five runs | `3e28282` | 50 / 50 | 0 / 50 | 50 / 50 |
-| Four browsers at once and six busy cores, 20 runs | `3e28282` | 200 / 200 | 10 / 200 | 180 / 200 |
+| S2 gate on `f24a6a8`, under load | S4c before `1c6fa25` | one switch failed | — | — |
+| Sequential, five runs | `1c6fa25` | 50 / 50 | 0 / 50 | 50 / 50 |
+| Four browsers at once and six busy cores, 20 runs | `1c6fa25` | 200 / 200 | 10 / 200 | 180 / 200 |
 
 Against the roadmap's acceptance criterion ("match the independently recorded … event sequence"), this is a partial match: the events, the focus order and the hand-over match, but the position of visibility events usually does not.
 

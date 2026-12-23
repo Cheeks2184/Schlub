@@ -125,7 +125,7 @@ Unit tests cover digests, safe names, content sniffing, staging a changed file, 
 
 ## Review
 
-An independent read-only review of `3b5143d` found no high-severity issue and fifteen others, all addressed in the next commit:
+An independent read-only review of `f13ee51` found no high-severity issue and fifteen others, all addressed in the next commit:
 
 | Finding | Disposition |
 | --- | --- |
@@ -147,7 +147,7 @@ An independent read-only review of `3b5143d` found no high-severity issue and fi
 
 ## Found by the regression gates
 
-The S3, S1 and S2 gates passed on `3b5143d`. On `2c0cc97` (review fixes and documentation) S1 passed and two tests failed under the gates' load. Both were fixed in `3e28282`, and both suites were then run under deliberate load ([evidence](../evidence/s4c/README.md)):
+The S3, S1 and S2 gates passed on `f13ee51`. On `f24a6a8` (review fixes and documentation) S1 passed and two tests failed under the gates' load. Both were fixed in `1c6fa25`, and both suites were then run under deliberate load ([evidence](../evidence/s4c/README.md)):
 
 - **S3, `printing_refuses_protected_values`:** `protected_unchecked` at 0 ms, because the card frame was still attaching. The print check now waits for frames ([above](#printing-never-exports-a-protected-value)). In twenty runs, four at once beside six busy cores, all twenty passed.
 - **S2, `switching_tabs_matches_the_headed_order`:** a new tab gained focus before the old tab's window blur. That is an S4b guarantee, which the user asked to preserve. A switch now takes the old tab's focus first and waits for it ([S4b transition order](s4b.md#transition-order)). The hand-over held in 200 of 200 switches under load. The cost is that the new tab now usually sees focus before `visibilitychange`.
@@ -160,4 +160,4 @@ The S3, S1 and S2 gates passed on `3b5143d`. On `2c0cc97` (review fixes and docu
 - **No origin binding.** A grant applies to every site the session allows. Allow only the sites the task needs; binding a grant to sites is a candidate for S8's one-use confirmations.
 - **Protected values in shadow roots** are not found by the print check (nor hidden by views).
 - **TTL** counts from launch, not from the first transfer.
-- **Engine coverage.** Measured on Chrome 159 (local) and run in CI on 158. The PDF viewer preference and the download events are Chrome behaviour, rechecked by the compatibility suite on every channel.
+- **Engine coverage.** Measured on Chrome 159 (local) and run in CI on 158. The PDF viewer preference and the download events are Chrome behaviour. CI runs the suite on every push (stable). Running it on beta, dev and canary through the compatibility matrix is prepared but not yet pushed (it needs a credential allowed to change workflow files).

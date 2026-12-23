@@ -8,7 +8,7 @@
 
 **S4b approved.** Target lifecycle ([record](#s4b-record-2026-12-23), [design and measurements](docs/s4b.md)): several tabs and windows with a confirmed foreground, popups, close and crash, dialogs, history, frames (including out-of-process ones), service workers, refused pickers and permissions. The guaranteed focus ordering and the refusal of input during unresolved transitions are preserved. Its open frame and evidence limits are tracked in [issue #10](https://github.com/Cheeks2184/Schlub/issues/10).
 
-**S4c implemented, awaiting review.** Transfers ([record](#s4c-record-2026-12-23), [design](docs/s4c.md), [file grants](docs/file-grants.md), [evidence](evidence/s4c/README.md)) are on `t3/schlub-s4c-transfers`. They comprise operator file grants fixed at launch, uploads, downloads into a private quarantine, collection into one granted folder, cancellation, `downloadComplete`, and print to PDF without protected values. All three gates pass on `3e28282`. The branch also enforces S4b's focus hand-over, which a gate run showed had only been observed, and it fixes a session loss on binary uploads that dated from S1. Not merged.
+**S4c implemented, awaiting review.** Transfers ([record](#s4c-record-2026-12-23), [design](docs/s4c.md), [file grants](docs/file-grants.md), [evidence](evidence/s4c/README.md)) are on `t3/schlub-s4c-transfers`. They comprise operator file grants fixed at launch, uploads, downloads into a private quarantine, collection into one granted folder, cancellation, `downloadComplete`, and print to PDF without protected values. All three gates pass on `1c6fa25`. The branch also enforces S4b's focus hand-over, which a gate run showed had only been observed, and it fixes a session loss on binary uploads that dated from S1. Not merged.
 
 **Next.** The authorized overnight model-driven benchmark runs at 23:30 on 2026-12-23 against the merged S4b build (`0ef8047`), in an isolated checkout. Then the S4c review. S5 has not started.
 
@@ -19,7 +19,7 @@ S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was appr
 | S1 Local browser | **Passed and approved** at `1a67186`, merged in PR #2 | [Gate report](evidence/s1/README.md), [D1](docs/decisions/D1-backend.md) |
 | S2 Contracts and clients | **Passed and approved** at `983f377`, merged in PR #4 | [Gate report](evidence/s2/README.md), [D10](docs/decisions/D10-contract-and-adapters.md), [compatibility](docs/compatibility.md) |
 | S3 Reliable actions and observation | **Passed and approved** at `3dc2bb7` (settling change `fe3bdee`), PR #5. Follow-up in PR #6 | [Gate report](evidence/s3/README.md), [D11](docs/decisions/D11-observation-loop.md), [baseline](docs/comparison.md#merged-build-follow-up), [focus results](evidence/s3/focus/README.md) |
-| S4 Complete browser surfaces | **S4a passed and approved**, merged in PR #8 (`34661d0`). **S4b passed and approved**, merged through PR #9. **S4c implemented** on `t3/schlub-s4c-transfers` (gates pass on `3e28282`), awaiting review | [S4a progress](docs/s4a.md#progress), [S4a evidence](evidence/s4a/README.md), [S4b](docs/s4b.md), [S4b evidence](evidence/s4b/README.md), [S4c](docs/s4c.md), [S4c evidence](evidence/s4c/README.md), [evaluation plan](docs/benchmarks.md#s4-evaluation-plan) |
+| S4 Complete browser surfaces | **S4a passed and approved**, merged in PR #8 (`34661d0`). **S4b passed and approved**, merged through PR #9. **S4c implemented** on `t3/schlub-s4c-transfers` (gates pass on `1c6fa25`), awaiting review | [S4a progress](docs/s4a.md#progress), [S4a evidence](evidence/s4a/README.md), [S4b](docs/s4b.md), [S4b evidence](evidence/s4b/README.md), [S4c](docs/s4c.md), [S4c evidence](evidence/s4c/README.md), [evaluation plan](docs/benchmarks.md#s4-evaluation-plan) |
 | S5 Local operation and integration | Priority approved | — |
 | S6 Fast visual evidence | Priority approved | — |
 | S7 Layout and change evidence | Priority approved | — |
@@ -39,33 +39,33 @@ These entries describe each stage at close. Later evidence and the current next 
 
 **Assignment.** After S4b was approved (including its ordering deviation): merge S4b and verify CI on main (done: PR #9, `0ef8047`, CI passed). Run the authorized 255-session benchmark with Haiku 5.5 overnight against the merged S4b build, isolated from later changes, preserving historical baselines. Then recommend on `scoped-reads` and `write-delta` without enabling either. Implement S4c on a dedicated branch by the revised roadmap. Address the MCP tool-description budget by consolidation rather than a larger limit. Keep the S4b frame limits tracked. Run the gates, review, document, push, and stop before merging S4c or starting S5.
 
-**Tested revision.** Final code at `3e28282` on `t3/schlub-s4c-transfers`, from `0ef8047`. Ubuntu 24.04.5, kernel 7.0.0-44, x86-64, packaged Google Chrome 159.0.8154.112 (headless), Rust 1.95.0.
+**Tested revision.** Final code at `1c6fa25` on `t3/schlub-s4c-transfers`, from `0ef8047`. Ubuntu 24.04.5, kernel 7.0.0-44, x86-64, packaged Google Chrome 159.0.8154.112 (headless), Rust 1.95.0.
 
 **Work completed** ([record](docs/s4c.md), [interface](docs/interface.md#s4c-implemented-subset), [security](docs/security.md#s4c-implementation), [agent guide](docs/agent-guide.md#files-downloads-and-printing), [operator guide](docs/file-grants.md)).
 
-- **MCP budget** (`4f63e64`): the tool list went from 16,299 to 14,818 bytes by consolidating descriptions and schemas, with no tool removed and no meaning lost. With S4c the core list is 14,829 bytes (12 tools), and 16,250 with the opt-in file group (13 tools). The 16 KiB limit is kept ([D10](docs/decisions/D10-contract-and-adapters.md), [budget](docs/s4c.md#tool-description-budget)).
+- **MCP budget** (`e2c6da5`): the tool list went from 16,299 to 14,818 bytes by consolidating descriptions and schemas, with no tool removed and no meaning lost. With S4c the core list is 14,829 bytes (12 tools), and 16,250 with the opt-in file group (13 tools). The 16 KiB limit is kept ([D10](docs/decisions/D10-contract-and-adapters.md), [budget](docs/s4c.md#tool-description-budget)).
 - **Grants** fixed at launch (`--upload NAME=PATH`, `--download-dir`, `--transfer-max-bytes`, `--grant-ttl`), checked before the browser starts. Files are fingerprinted (device, inode, size, SHA-256). The folder is held open, must belong to the user and is never followed through a link.
 - **The `file` operation:** `upload`, `downloads`, `cancel`, `collect`, `printPdf`. `readPdf` is refused as unsupported ([coverage](docs/s4c.md#pdf-coverage)). Opaque handles `dN` and `pN`. A collected copy never replaces a file, and its digest is checked before it gets a name. Printing is refused while any protected field, frames included, holds a value, or while the page cannot be checked.
 - **Downloads** go to a private quarantine under the protocol's GUID, never under the page's name. They count as complete only after Schlub hashed the file itself. Without a folder, the browser refuses them. New predicate `downloadComplete`, new error code `transfer_failed`.
 - **Defect from S1 fixed:** a binary request body (an image upload) ended the session, because Chrome escapes it with unpaired surrogates that the JSON parser rejected ([details](docs/s4c.md#found-and-fixed-sessions-lost-to-binary-request-bodies)).
 - **New dependency:** `sha2` 0.11.3 without default features, MIT OR Apache-2.0 ([D1](docs/decisions/D1-backend.md)).
 
-**Checks on `3e28282`** ([evidence](evidence/s4c/README.md)).
+**Checks on `1c6fa25`** ([evidence](evidence/s4c/README.md)).
 
 - fmt and clippy are clean. The workspace passed 266/266 inside the S3 and S2 gates. S4c 11/11 and S4b 30/30, each repeated.
 - Ten seeded transfer runs across stdio and MCP, graded independently: server-side upload digests, the test's own download digests, and page counts from the test and `pdfinfo`.
 - **S3 gate: pass**, 8/8. Mutation run 0 wrong-node actions (91 `ok`, 9 `stale_ref`), 160/160 deltas exact.
 - **S1 gate: pass**, 8/8. 30/30 runs, 14/14 negative cases, 1,144 packets with 0 non-fixture.
 - **S2 gate: pass**, 9/9. Four adapters 10/10 each, golden replay, MCP SDKs 3/3 each.
-- The second gate attempt (`2c0cc97`) failed two workspace tests under load. Both were fixed in `3e28282` ([attempts](evidence/s4c/README.md#gate-attempts)):
+- The second gate attempt (`f24a6a8`) failed two workspace tests under load. Both were fixed in `1c6fa25` ([attempts](evidence/s4c/README.md#gate-attempts)):
   - a print refused while a frame was still attaching, now waited for;
   - an S4b focus hand-over violation.
 
-**Review.** An independent read-only review of `3b5143d` found fifteen issues, none high. All were fixed in `f063f85` or documented ([dispositions](docs/s4c.md#review)).
+**Review.** An independent read-only review of `f13ee51` found fifteen issues, none high. All were fixed in `78b1546` or documented ([dispositions](docs/s4c.md#review)).
 
 **Deviation (S4b ordering).** To keep the guaranteed hand-over, a switch now takes the old tab's focus by minimizing its window, and waits for it, before the new tab comes forward. The hand-over held in 200/200 switches under load and 50/50 sequentially. As a result, the new tab sees focus before `visibilitychange`: the exact headed order fell from 47/50 to 0/50 sequentially. The old tab's side now matches 50/50. Switches cost about 3 ms more ([transition order](docs/s4b.md#transition-order)).
 
-**Remaining risks and limits.** Nothing asks a person; that is S8. Grants are not bound to sites. `readPdf` and crops are not available. Directory pickers, drag-and-drop, the File System Access API and service-worker downloads are not covered. The print check does not search shadow roots. TTL counts from launch. Nothing in S4c has been measured with a model. The S4b frame limits and the placeholder-tab idea are in [issue #10](https://github.com/Cheeks2184/Schlub/issues/10). Issue #3 remains a release prerequisite.
+**Remaining risks and limits.** Nothing asks a person; that is S8. Grants are not bound to sites. `readPdf` and crops are not available. Directory pickers, drag-and-drop, the File System Access API and service-worker downloads are not covered. The print check does not search shadow roots. TTL counts from launch. Nothing in S4c has been measured with a model. Adding the S4c suite to the channel matrix (`compat.yml`) is prepared locally but not pushed, because the push credential may not change workflow files; CI still runs it on every push with the workspace tests. The S4b frame limits and the placeholder-tab idea are in [issue #10](https://github.com/Cheeks2184/Schlub/issues/10). Issue #3 remains a release prerequisite.
 
 ## S4b record (2026-12-23)
 
