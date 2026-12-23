@@ -278,6 +278,60 @@ No error code, effect or default changed: an action whose expectation never came
 
 **MCP.** The tool list is 10 tools and about 14.5 KB in a compact projection of the schema; numeric bounds and long descriptions stay in `describe` and `schlub schema` and are enforced by the parser ([D10](decisions/D10-contract-and-adapters.md)).
 
+## S4b implemented subset
+
+S4b adds several tabs, windows, frames, dialogs and history on top of S4a. Every adapter supports it. The design, transition table and measurements are in [S4b](s4b.md). The foreground rules extend [D14](decisions/D14-foreground-focus.md).
+
+**Tabs in the envelope.** `tab` names any tab of the session (`t1`, `t2`, …). With exactly one open tab it may be omitted. With more, a page operation without `tab` is `ambiguous`, with the open tabs as candidates. Work never moves to another tab by itself. Reading a background tab (`observe`, `extract`, `events`) is allowed. Input to it is `foreground_required`, with effect `none`, before anything is sent.
+
+| `op` | S4b behavior |
+| --- | --- |
+| `tab` | `kind: "list"`: `tabs` (each with `tab`, `state` `open \| crashed \| closed`, redacted `url`, `origin`, `openedBy` `start \| agent \| page`, `foreground`, `window`, and when known `opener` and `openerAccess`, `reason` for a closed tab, `dialog: true` when one is open), `windows` (`window`, `minimized`), `foreground` and `refusedTabs`. `kind: "new"` with optional `focus` (default true), `newWindow`, `url` and `until`: opens a blank tab, brings it to the front unless `focus` is false, then loads `url` as `navigate` would. A URL the policy refuses opens no tab. `kind: "focus"` (with `tab`): a confirmed switch, `changed: false` when the tab was already in front. `kind: "close"` (with `tab`): runs the page's leave-page handler. A `beforeunload` dialog makes the answer `dialog_pending`, and accepting it finishes the close. Answers name the tab now in front. |
+| `dialog` | `kind: "info"`, or `accept` / `dismiss` with the `dialog` handle (`g1`, `g2`, …) the caller saw. `text` is only for an ordinary prompt. A handle that no longer names the open dialog is `stale_ref`, and with no dialog open it is `not_found`. Answering reports the next dialog under `next` when the page opens another one at once, and `tabClosed: true` when accepting a leave-page dialog closed the tab. |
+| `navigate` | Adds `kind: "back" \| "forward" \| "reload" \| "stop"`. Moving where history has no entry is refused with effect `none`. A page restored from the back/forward cache keeps its document handle. `stop` answers `stopped: true` when something was loading. |
+| `events` | Adds types `target` (`change`: `opened`, `closed` with `reason`, `refused`, `foreground`, `background`) and `frame` (`change: "navigated"`). |
+
+**Frames in targets.** A target (except `ref`) may add `frame: "fN"` to search that frame's document instead of the top one. `within` inherits it and may not set its own. CSS targets are top-document only (`unsupported` with `frame`). A match that exists only inside frames is `not_found` at once, with candidates that name their `frame`. Refs from inside a frame work without `frame`.
+
+**Frames in views.** An `<iframe>` is a `frame` record with `holds: "fN"` and `origin`, plus `sandboxed: true` for an opaque origin or `blocked: true` when its site is not granted. Records inside it carry `frame: "fN"`. Field values inside frames are withheld.
+
+**Results added in S4b.**
+
+- `data.newTabs` on an input that opened tabs or windows: their summaries as in `tab list`, after they are attached and placed. `data.foreground` when the front moved. `data.refusedTabs` when the page was at the tab limit.
+- `data.dialog` is now the dialog itself (`dialog`, `dialogType`, `message`, redacted `url`, `defaultText` for prompts, `meaning` for leave-page dialogs, `source: "untrusted_page"`), so it can be answered in one call. Input a dialog interrupted is answered as `dispatched`.
+- `data.tabClosed` and `reason` when the input closed its own tab, answered as `dispatched`, not uncertain.
+- `data.fileChooser: {refused: true}` when the page asked to choose a file.
+
+**Error codes added.**
+
+| Code | Meaning | `next` |
+| --- | --- | --- |
+| `tab_closed` | The tab closed, crashed or detached (`detail.reason`). Its handle never names another tab. | `list_tabs` |
+| `foreground_required` | Input to a background tab, or while a switch is unresolved. Nothing was sent. `detail.foreground` names the tab in front. | `focus_tab` |
+| `dialog_pending` | A dialog blocks the tab. `detail` carries the dialog. | `resolve_dialog` |
+
+The colour and calendar pickers are `unsupported` before anything is sent. Permission prompts are denied at the browser level, so the page sees an ordinary refusal.
+
+**Warnings added in S4b.**
+
+- `dialog_opened`: a dialog interrupted the input, so its result could not be checked.
+- `tab_closed`: the tab closed after the input was sent.
+- `tab_limit`: the page tried to open a tab beyond the limit; it was closed at once.
+- `new_tab_unconfirmed`: a tab the page asked for was not ready before the answer.
+- `file_chooser_refused`: the page asked to choose a file and got none.
+
+**Bounds.**
+
+| Limit | Value |
+| --- | --- |
+| Open tabs per session | 16 (`budget_exceeded` for `tab new`, `tab_limit` for a page) |
+| Closed tabs remembered | 32 |
+| Frames per tab / depth / child sessions | 32 / 8 / 32 |
+| Waiting for tabs an input opened | 2 s |
+| One foreground switch | 3 s |
+
+**MCP.** Twelve tools (adding `schlub_tab` and `schlub_dialog`) and a `tab` field on every page tool. The list is 16,299 bytes, under the 16 KiB budget the adapter tests enforce.
+
 ## Adapter conformance
 
 - **CLI** emits one result on stdout for `run --json`. Human help and redacted diagnostics use stderr during machine operation. Exit 0 success, 2 invalid input, 3 policy or handoff required, 4 browser/session failure, 5 timeout, cancellation or uncertain effect, 1 other failure (including refused targets such as `not_found` or `stale_ref`). Trust the structured effect field for recovery.

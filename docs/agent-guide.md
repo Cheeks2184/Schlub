@@ -1,4 +1,4 @@
-# Agent guide (S3, updated for S4a)
+# Agent guide (S3, updated for S4a and S4b)
 
 How to drive Schlub from an agent with few calls and small answers, and how to recover when the page does not cooperate. The example exchanges below come from the [S3 fixture pack](fixtures-s3.md) (`schlub stdio`, Chrome 159). Fixture addresses are shortened to `http://127.0.0.1:8400`, and `v`, `session`, `tab` and `seq` are left out of the answers. The exact contract is in the [interface](interface.md#s3-implemented-subset), and the [actionability matrix](actionability.md) lists what each action checks.
 
@@ -247,6 +247,38 @@ Observe one part, then act on its refs or give the target `within` that part:
 
 A part is read in about a quarter of a second on a 32,000-row page (p95 about one second), against several seconds for the refused whole read. Keep targets and expectations inside the part: anything else is refused without sending input. A target that matches many elements across the page is still `ambiguous`, never guessed from the part.
 
+## Tabs, frames and dialogs
+
+**Name the tab.** With one tab open, `tab` can be left out. Once a page opens another tab, every page operation needs `tab`. Without it the answer is `ambiguous` and lists the open tabs. The click that opened a tab says so (abbreviated: summaries also carry `url` and `origin`), and it does not move your work there:
+
+```json
+{"ok":true,"effect":"dispatched","data":{"newTabs":[{"tab":"t2","state":"open","openedBy":"page","opener":"t1","openerAccess":true,"window":"w2","foreground":true}],"foreground":"t2"}}
+```
+
+A popup comes to the front, as it would for a person. Only the tab in front takes input. Input to another tab is `foreground_required` with nothing sent: bring it to the front with `{"op":"tab","args":{"kind":"focus"},"tab":"t1"}`, then act. Reading a background tab works without switching. `tab list` shows every tab, its state and the one in front.
+
+**Closed tabs stay closed.** A tab that closed or crashed answers `tab_closed` (`detail.reason`), and its handle never names another tab. If it was in front, its opener comes back to the front, and the answer says so under `foreground`. A click that closes its own tab is answered `dispatched` with `tabClosed: true`.
+
+**Frames.** A view shows an `<iframe>` as a `frame` record with `holds: "f2"` and its `origin`. Records inside a frame carry `frame: "f2"`. Refs from inside a frame work as they are. A role and name search only the page itself, so to reach a control inside a frame by name, add the frame:
+
+```json
+{"v":1,"id":"p1","op":"act","args":{"kind":"click","target":{"role":"button","name":"Save","frame":"f2"}}}
+```
+
+Without `frame`, a control that exists only inside frames answers `not_found` at once, with candidates naming their frames. A frame from a site that is not granted shows `blocked: true` and has nothing to act on. Field values inside frames are not shown.
+
+**Dialogs.** When a page opens an alert, confirm or prompt, the answer carries it with its handle, and the page is blocked until it is answered:
+
+```json
+{"v":1,"id":"d1","op":"dialog","args":{"kind":"accept","dialog":"g1"}}
+```
+
+Use `dismiss` to cancel, and `text` to answer a prompt. A leave-page question (`dialogType: "beforeunload"`) comes from `navigate` or `tab close`: accept to leave, dismiss to stay. A dialog that appears later is reported by the next operation as `dialog_pending`.
+
+**History.** `navigate` with `kind: "back"`, `"forward"`, `"reload"` or `"stop"`. A page restored by back or forward keeps its document handle and what was typed into it.
+
+**Not available.** Choosing files (the page gets no file), the browser's colour and calendar pickers (type the date digits with `key` instead) and permission prompts (always refused, as if a person had said no).
+
 ## Recovery at a glance
 
 | Answer | What happened | Do |
@@ -259,6 +291,9 @@ A part is read in about a quarter of a second on a 32,000-row page (p95 about on
 | `occluded` | A dialog or overlay covers the target | Handle the overlay (`detail.occludedBy`), then retry |
 | `not_actionable` | Disabled, read-only, invisible or never stable | Read the message; fix the page state first |
 | `outcome_unknown` | The input was sent but the expectation never became true | Read `detail.delivered` and `detail.observed`. Observe once; report unconfirmed if nothing shows the result. Never resend |
+| `foreground_required` | The tab is not in front, or a switch is still running; nothing sent | `tab focus` on that tab, then act |
+| `tab_closed` | The tab closed or crashed (`detail.reason`) | `tab list`; continue in another tab |
+| `dialog_pending` | A dialog blocks the tab (`detail` has it) | Answer it with `dialog` |
 | `budget_exceeded`, `reason: page_too_large` | The page is too large to read whole; nothing sent | Observe a suggested `scope`, then act on its refs or with `within` |
 | `deadline` | Ran out of time; `effect` says whether anything was sent | Check `effect` before retrying |
 | warning `expectation_already_met` / `expectation_unchecked` | The expectation proves nothing | Use an expectation that is false before the action |

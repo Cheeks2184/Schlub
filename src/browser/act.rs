@@ -1439,7 +1439,7 @@ impl Session {
     /// to 0 of 384, at about 13 ms (p50); one frame left 3 of 192. A loss is
     /// still caught by the guard and answered as `outcome_unknown`, so this
     /// improves reliability, not honesty. Pages without such frames send all
-    /// input to one document and lose none (0 of 192), so they skip the wait.
+    /// input to one document and lose none (0 of 48), so they skip the wait.
     async fn pointer_barrier(&self, deadline: Instant) {
         if self.state.with(|s| s.frames.children.is_empty() && s.frames.refused == 0) {
             return;

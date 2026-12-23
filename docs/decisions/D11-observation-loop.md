@@ -89,3 +89,9 @@ The constraints that shaped the answer:
 - **Field values.** Records carry bounded field values and closed-select options; option records of a closed select are withheld; protected fields are marked, never shown. The S3 exact-delta guarantee covers the new fields.
 - **Large pages.** The full on-demand read stays the default. A browser answer above 16 MiB fails only its call. A page that cannot be read whole is refused with suggested scopes; a countable scope or `within` is then read alone (`Accessibility.queryAXTree` plus its ancestors), with refs bound to that part and uniqueness counted over the whole document. Reading parts alone on smaller pages (`scoped-reads`) is an experiment because it changes ref identity contexts between part and whole reads. Maintained AX state was not needed and was not built.
 - Evidence: `tests/s4a_recovery.rs`, `tests/s4a_scale.rs`, [S4a measurements](../s4a.md#experiments).
+
+## S4b amendments (2026-12-23)
+
+- **Frames.** Each frame's accessibility tree is read on demand and spliced under its `<iframe>` record. Out-of-process frames are read through their own sessions. Node keys carry a document slot, and slots are never reused, so a ref cannot resolve in another document or in a later document of the same frame. Text, identity context and protected-field detection stay within one document, and field values inside frames are withheld. Locators search one document, and frames are never entered implicitly ([S4b frames](../s4b.md#frames)).
+- **Guarded input across documents.** The hit test runs level by level through the ancestor documents, which catches ancestor occlusion. On pages with out-of-process frames, pointer input first waits for two rendering frames, because the browser's routing could drop a press right after load ([measurements](../s4b.md#lost-presses-on-pages-with-out-of-process-frames)).
+- Evidence: `tests/s4b_lifecycle.rs`.
