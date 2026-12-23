@@ -695,8 +695,10 @@ impl<'a> Gate<'a> {
     }
 
     /// Undo the boundary: only for input the guard proved never arrived.
+    /// Network hints then start again from the next attempt's input.
     fn clear(&self) {
         self.mark.clear();
+        *self.marked_at.lock().expect("marked_at poisoned") = None;
     }
 
     /// Sample the expectation now, unless input was already sent.
@@ -2374,13 +2376,22 @@ impl Session {
 /// Page text in it is capped and tagged as page content.
 fn unmet(e: BrowserError, done: &Done, expect: &Predicate, loading: bool) -> BrowserError {
     let permanent = e.detail.as_ref().is_some_and(|d| d["permanent"] == true);
-    if e.code != ErrorCode::Deadline && !permanent {
+    // A read refused after the input (the action grew the page past what can
+    // be read whole, or the expectation is not confined to a part that can
+    // be) is no less an unknown outcome: report it as one, with the reason,
+    // so it never reads as "ask for less and try again" after a write.
+    let unreadable = e.code == ErrorCode::BudgetExceeded;
+    if e.code != ErrorCode::Deadline && !permanent && !unreadable {
         return e.phase("verify");
     }
     let mut detail = match e.detail {
         Some(Value::Object(m)) => Value::Object(m),
         _ => json!({}),
     };
+    if unreadable {
+        detail["unreadable"] = json!(true);
+        detail["reason"] = json!(e.message);
+    }
     detail["condition"] = json!(expect.kind_name());
     detail["delivered"] = json!(done.delivered);
     if loading {
@@ -2392,7 +2403,9 @@ fn unmet(e: BrowserError, done: &Done, expect: &Predicate, loading: bool) -> Bro
     if let Some(t) = &done.target {
         detail["target"] = t.to_json();
     }
-    let what = if permanent {
+    let what = if unreadable {
+        "could not be checked because the page is too large to read that way (see detail.reason)".to_string()
+    } else if permanent {
         "can never be checked (see detail.reason)".to_string()
     } else {
         format!("did not appear within {} ms", detail["waitedMs"].as_u64().unwrap_or(0))

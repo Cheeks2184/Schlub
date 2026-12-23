@@ -82,15 +82,19 @@ pub struct PageState {
     /// input: it is removed before the next action (`act::disarm_unread_guard`).
     pub guard_unread: Option<String>,
     /// Document (loader) whose accessibility tree was too large to read whole
-    /// (S4a scale). Later whole-page reads of it are refused at once instead of
-    /// making the browser serialize it again; scoped reads still work. Cleared
-    /// by any new document.
-    pub too_large: Option<String>,
+    /// (S4a scale), with its element count at the time. Later whole-page reads
+    /// of it are refused at once instead of making the browser serialize it
+    /// again, until the page has shrunk to under three quarters of that count
+    /// (`locate::fresh_index`); scoped reads still work. A new document has
+    /// another loader, so it is never refused by this.
+    pub too_large: Option<(String, u64)>,
     /// The last scope resolved over the whole of a too-large document:
-    /// (loader, anchor, DOM activity total at the time, element). Reused only
-    /// while the document and its activity total are unchanged, so a new or
-    /// renamed element is always counted again (`locate::one_in_document`).
-    pub scope_cache: Option<(String, String, u64, i64)>,
+    /// (loader, anchor, DOM activity total at the time, element, when). Reused
+    /// only while the document and its activity total are unchanged, and for at
+    /// most [`crate::browser::locate::SCOPE_CACHE_TTL`]: the activity counter
+    /// misses some changes (shadow roots attached later, closed shadow roots),
+    /// so the count is always repeated between calls (`locate::one_in_document`).
+    pub scope_cache: Option<(String, String, u64, i64, Instant)>,
     /// `--experiment network-hints` only: recent requests the page made
     /// (bounded, coarse; see [`RequestNote`]). Empty and unrecorded otherwise.
     pub record_requests: bool,
@@ -611,16 +615,38 @@ pub struct RequestNote {
 const MAX_REQUEST_NOTES: usize = 64;
 
 /// A coarse, privacy-reducing class of a URL path: up to four segments, each
-/// kept only when it is a lowercase word of at most 16 letters (`-` and `_`
-/// allowed), otherwise `:x`; deeper paths end in `/…`. Query and fragment are
+/// kept only when it looks like an ordinary word ([`plain_word`]), otherwise
+/// `:x`; deeper paths end in `/…`. Query and fragment are
 /// dropped. A kept word can still be personal (a user name in a path), which
 /// is one reason the experiment is off by default (docs/s4a.md#experiments).
 pub fn route_class(url: &str) -> String {
     let path = url::Url::parse(url).map(|u| u.path().to_string()).unwrap_or_default();
     let segs: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
-    let word = |s: &str| s.len() <= 16 && s.chars().all(|c| c.is_ascii_lowercase() || c == '-' || c == '_');
-    let shown: Vec<&str> = segs.iter().take(4).map(|s| if word(s) { *s } else { ":x" }).collect();
+    let shown: Vec<&str> = segs.iter().take(4).map(|s| if plain_word(s) { *s } else { ":x" }).collect();
     format!("/{}{}", shown.join("/"), if segs.len() > 4 { "/…" } else { "" })
+}
+
+/// Whether a path segment looks like an ordinary word, safe to show in a route
+/// class: at most 16 characters of lowercase letters, `-` and `_`, and every
+/// part between separators pronounceable (it has a vowel, no run of five
+/// consonants) and not hexadecimal-looking (six or more of `a`–`f` only).
+/// Letter-only tokens such as invitation codes mostly fail one of these; the
+/// rule over-masks real words rather than show a token.
+fn plain_word(s: &str) -> bool {
+    if s.is_empty() || s.len() > 16 || !s.chars().all(|c| c.is_ascii_lowercase() || c == '-' || c == '_') {
+        return false;
+    }
+    s.split(['-', '_']).filter(|p| !p.is_empty()).all(|p| {
+        let vowel = |c: char| "aeiouy".contains(c);
+        let hexish = p.len() >= 6 && p.chars().all(|c| ('a'..='f').contains(&c));
+        let mut run = 0;
+        let mut longest = 0;
+        for c in p.chars() {
+            run = if vowel(c) { 0 } else { run + 1 };
+            longest = longest.max(run);
+        }
+        p.chars().any(vowel) && longest < 5 && !hexish
+    })
 }
 
 fn handle_event(ev: &Event, conn: &Connection, policy: &OriginPolicy, sid: &str, state: &StateHandle) {
@@ -891,8 +917,13 @@ mod route_tests {
         assert_eq!(route_class("http://a.test/s3/ledger"), "/:x/ledger");
         assert_eq!(route_class("http://a.test/api/orders/1234/cancel?token=abc#f"), "/api/orders/:x/cancel");
         assert_eq!(route_class("http://a.test/users/Alice/settings"), "/users/:x/settings");
-        assert_eq!(route_class("http://a.test/a/b/c/d/e"), "/a/b/c/d/…");
+        assert_eq!(route_class("http://a.test/one/two/three/four/five"), "/one/two/three/four/…");
         assert_eq!(route_class("http://a.test/averyveryverylongsegmentname"), "/:x");
         assert_eq!(route_class("not a url"), "/");
+        // Letter-only tokens are masked too (S4a review).
+        assert_eq!(route_class("http://a.test/invite/kqzwjxhgfvbmtnrl"), "/invite/:x");
+        assert_eq!(route_class("http://a.test/s/deadbeefcafe"), "/:x/:x");
+        assert_eq!(route_class("http://a.test/api/order-items/zxcvb"), "/api/order-items/:x");
+        assert_eq!(route_class("http://a.test/checkout/payment"), "/checkout/payment");
     }
 }

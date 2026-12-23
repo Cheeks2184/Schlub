@@ -55,18 +55,30 @@ impl Target {
 /// replaced while the tree was read, read once more; a second race is reported.
 ///
 /// A document whose tree is too large for one protocol message (about 5,000
-/// table rows on the S4a `huge` fixture; see `evidence/s4a`) is refused with
-/// `budget_exceeded` and advice to read part of it ([`Session::page_too_large`]).
-/// The refusal is remembered for that document, so later whole-page reads fail
-/// at once instead of making the browser serialize tens of megabytes again.
+/// table rows on the S4a `huge` fixture; see `evidence/s4a`), or larger than
+/// [`super::index::MAX_INDEX_NODES`] nodes (an index cut there could hide a
+/// second match), is refused with `budget_exceeded` and advice to read part
+/// of it ([`Session::page_too_large`]). The refusal is remembered for that
+/// document, so later whole-page reads fail at once instead of making the
+/// browser serialize tens of megabytes again, until the page has shrunk to
+/// under three quarters of its element count at the refusal.
 /// Operations that can be confined to one part of the page use
 /// [`Session::index_for`] or [`Session::scope_index`] instead.
 pub async fn fresh_index(session: &Session, deadline: Instant) -> Res<(PageIndex, String)> {
     for _ in 0..2 {
         session.check_alive()?;
         let before = session.current_loader().ok_or_else(|| BrowserError::new(ErrorCode::NotFound, "No page is loaded yet."))?;
-        if session.state.with(|s| s.too_large.as_deref() == Some(before.as_str())) {
-            return Err(session.page_too_large(deadline).await);
+        let refused_at = session.state.with(|s| match &s.too_large {
+            Some((l, n)) if *l == before => Some(*n),
+            _ => None,
+        });
+        if let Some(n) = refused_at {
+            // One cheap count decides whether the page could fit again. When
+            // it cannot be read, the refusal stands (it only ever refuses).
+            match session.element_count(deadline).await {
+                Some(now) if now.saturating_mul(4) < n.saturating_mul(3) => session.state.quietly(|s| s.too_large = None),
+                _ => return Err(session.page_too_large(deadline).await),
+            }
         }
         let r = match session.page("Accessibility.getFullAXTree", json!({}), deadline).await {
             Ok(r) => r,
@@ -74,8 +86,7 @@ pub async fn fresh_index(session: &Session, deadline: Instant) -> Res<(PageIndex
                 if session.current_loader().as_deref() != Some(before.as_str()) {
                     continue;
                 }
-                session.state.quietly(|s| s.too_large = Some(before.clone()));
-                return Err(session.page_too_large(deadline).await);
+                return Err(session.refuse_whole(before, deadline).await);
             }
             Err(e) => return Err(e.into()),
         };
@@ -85,6 +96,11 @@ pub async fn fresh_index(session: &Session, deadline: Instant) -> Res<(PageIndex
         }
         let nodes = r["nodes"].as_array().map(Vec::as_slice).unwrap_or(&[]);
         let idx = PageIndex::from_ax(nodes).ok_or_else(|| BrowserError::internal("empty accessibility tree"))?;
+        // An index cut at MAX_INDEX_NODES could resolve a target as unique when
+        // a second match lies past the cut: treat it as too large to read whole.
+        if idx.incomplete {
+            return Err(session.refuse_whole(before, deadline).await);
+        }
         return Ok((idx, before));
     }
     Err(BrowserError::new(
@@ -130,7 +146,37 @@ const SCOPES_FN: &str = r#"(max) => {
 /// Most scopes suggested in a page-too-large refusal.
 const MAX_SUGGESTED_SCOPES: usize = 8;
 
+/// How long a whole-document count of a scope is reused (see
+/// `PageState::scope_cache`). Long enough to cover the repeated resolutions
+/// within one call (actionability samples, the pre-dispatch check,
+/// verification), short enough that every new call counts again.
+pub const SCOPE_CACHE_TTL: std::time::Duration = std::time::Duration::from_secs(2);
+
 impl Session {
+    /// Remember that document `loader` is too large to read whole, with its
+    /// element count (0 when unreadable: then the refusal lasts for the
+    /// document), and build the refusal.
+    async fn refuse_whole(&self, loader: String, deadline: Instant) -> BrowserError {
+        let n = self.element_count(deadline).await.unwrap_or(0);
+        self.state.quietly(|s| s.too_large = Some((loader, n)));
+        self.page_too_large(deadline).await
+    }
+
+    /// Number of elements in the document (light DOM), or `None` when it
+    /// cannot be read. Used only to tell whether a too-large page has shrunk.
+    async fn element_count(&self, deadline: Instant) -> Option<u64> {
+        let ctx = self.world(deadline).await.ok()?;
+        let r = self
+            .page(
+                "Runtime.evaluate",
+                json!({"expression": "document.getElementsByTagName('*').length", "contextId": ctx, "returnByValue": true}),
+                deadline,
+            )
+            .await
+            .ok()?;
+        r["result"]["value"].as_u64()
+    }
+
     /// The refusal for a whole-page read of a page too large to read at once:
     /// `budget_exceeded` (next `narrow_request`) with `detail.reason:
     /// page_too_large` and up to eight labelled parts of the page to scope to.
@@ -251,15 +297,18 @@ impl Session {
     /// name, `DOM.querySelectorAll` for css. Other forms need the whole tree.
     async fn one_in_document(&self, sel: &Selector, deadline: Instant) -> Res<i64> {
         // Counting over the whole document costs about 30 ms per 1,000 rows on
-        // the huge fixture. Reuse the last answer while nothing in the page has
-        // changed since (same document, same DOM activity total); any mutation
-        // means counting again, so uniqueness is never assumed from old data.
+        // the huge fixture, and one call can resolve the same scope many times
+        // (actionability samples, the pre-dispatch check, verification). Reuse
+        // the answer only while the document and its DOM activity total are
+        // unchanged and for at most SCOPE_CACHE_TTL: the activity counter
+        // cannot see every change (a shadow root attached after the watcher's
+        // scan, a closed shadow root), so each new call counts again.
         let loader = self.current_loader().unwrap_or_default();
         let key = anchor_key(sel);
         let total = self.activity_total(deadline).await?;
         if let Some(t) = total
             && let Some(b) = self.state.with(|s| match &s.scope_cache {
-                Some((l, k, at, b)) if *l == loader && *k == key && *at == t => Some(*b),
+                Some((l, k, at, b, when)) if *l == loader && *k == key && *at == t && when.elapsed() < SCOPE_CACHE_TTL => Some(*b),
                 _ => None,
             })
         {
@@ -270,7 +319,7 @@ impl Session {
             0 => Err(BrowserError::new(ErrorCode::NotFound, format!("No {} was found on the page.", Self::describe(sel)))),
             1 => {
                 if let Some(t) = total {
-                    self.state.quietly(|s| s.scope_cache = Some((loader, key, t, found[0])));
+                    self.state.quietly(|s| s.scope_cache = Some((loader, key, t, found[0], Instant::now())));
                 }
                 Ok(found[0])
             }
@@ -288,25 +337,34 @@ impl Session {
         let doc_backend = doc["root"]["backendNodeId"].as_i64().ok_or_else(|| BrowserError::internal("no document node"))?;
         let found: Vec<i64> = match (&sel.kind, &sel.within) {
             (SelectorKind::Role { role, name: Some(name), has_text: None }, None) => {
+                // Query by role alone and compare names here, normalized exactly
+                // as a whole-page index normalizes them (`index_name`). Chrome's
+                // own `accessibleName` filter is exact on the raw name, which can
+                // keep a leading or trailing space or an NBSP, so it could miss a
+                // duplicate that a whole-page read would see (S4a review F5).
+                // When even the role's elements are too many to list, refuse.
                 let r = self
-                    .page(
-                        "Accessibility.queryAXTree",
-                        json!({"backendNodeId": doc_backend, "role": role, "accessibleName": name}),
-                        deadline,
-                    )
+                    .page("Accessibility.queryAXTree", json!({"backendNodeId": doc_backend, "role": role}), deadline)
                     .await
                     .map_err(|e| match e {
                         CdpError::TooLarge => BrowserError::new(
                             ErrorCode::BudgetExceeded,
                             format!(
-                                "Too many elements match {} to count them. Choose a more specific part of the page.",
+                                "There are too many elements with role {role} on this page to tell whether {} is unique. Name a part with another role (a region, form, table or list) or by css.",
                                 Self::describe(sel)
                             ),
-                        ),
+                        )
+                        .detail(json!({"reason": "page_too_large"})),
                         e => e.into(),
                     })?;
+                let wanted = super::index::index_name(name);
                 let nodes = r["nodes"].as_array().cloned().unwrap_or_default();
-                nodes.iter().filter(|n| n["ignored"] != true).filter_map(|n| n["backendDOMNodeId"].as_i64()).collect()
+                nodes
+                    .iter()
+                    .filter(|n| n["ignored"] != true)
+                    .filter(|n| super::index::index_name(n["name"]["value"].as_str().unwrap_or_default()) == wanted)
+                    .filter_map(|n| n["backendDOMNodeId"].as_i64())
+                    .collect()
             }
             (SelectorKind::Css(css), None) => {
                 let root = doc["root"]["nodeId"].as_i64().ok_or_else(|| BrowserError::internal("no document node"))?;
@@ -395,6 +453,14 @@ impl Session {
             }
             nodes.extend(chain);
             let mut idx = PageIndex::from_ax(&nodes).ok_or_else(|| BrowserError::internal("empty accessibility tree"))?;
+            // A part cut at MAX_INDEX_NODES could hide a second match inside it.
+            if idx.incomplete {
+                return Err(BrowserError::new(
+                    ErrorCode::BudgetExceeded,
+                    "The part of the page you chose is itself too large to read. Choose a smaller part (a section, a form, one row).",
+                )
+                .detail(json!({"reason": "scope_too_large"})));
+            }
             let Some(pos) = idx.by_backend(root) else {
                 return Err(BrowserError::new(ErrorCode::NotFound, "The chosen part of the page is not in its accessibility tree."));
             };

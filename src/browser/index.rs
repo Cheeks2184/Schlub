@@ -438,9 +438,18 @@ impl PageIndex {
 /// Longest value kept per node (bytes). Views cut shorter.
 pub const MAX_VALUE: usize = 512;
 
+/// The name an index keeps for a node's raw accessible name: whitespace
+/// collapsed and trimmed (Chrome keeps one leading or trailing space, and other
+/// Unicode spaces such as NBSP), then capped. Every comparison with a
+/// selector's name goes through this, including whole-document counts made
+/// without an index (`locate::count_in_document`).
+pub fn index_name(raw: &str) -> String {
+    cap(&normalize_ws(raw), MAX_NAME)
+}
+
 fn node_from(n: &Value, parent: Option<usize>, depth: usize) -> AxNode {
     let role = n["role"]["value"].as_str().unwrap_or_default().to_string();
-    let name = cap(&normalize_ws(n["name"]["value"].as_str().unwrap_or_default()), MAX_NAME);
+    let name = index_name(n["name"]["value"].as_str().unwrap_or_default());
     let props = n["properties"]
         .as_array()
         .map(|ps| ps.iter().filter_map(|p| Some((p["name"].as_str()?.to_string(), p["value"]["value"].clone()))).collect())

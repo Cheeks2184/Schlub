@@ -1365,21 +1365,37 @@ const HUGE_JS: &str = r##"
 // Delete button with the same name, so a page-wide "Delete" is ambiguous far
 // beyond any candidate cutoff and `within` a row is the only way to name one.
 const body = document.getElementById('rows');
-const frag = document.createDocumentFragment();
-for (let k = 1; k <= ROWS; k++) {
-  const tr = document.createElement('tr');
-  const label = document.createElement('td');
-  label.textContent = 'Order #' + k;
-  const cell = document.createElement('td');
-  const del = document.createElement('button');
-  del.type = 'button';
-  del.textContent = 'Delete';
-  del.addEventListener('click', () => ledger('delete', String(k)));
-  cell.append(del);
-  tr.append(label, cell);
-  frag.append(tr);
+const addRows = (from, to) => {
+  const frag = document.createDocumentFragment();
+  for (let k = from; k <= to; k++) {
+    const tr = document.createElement('tr');
+    const label = document.createElement('td');
+    label.textContent = 'Order #' + k;
+    const cell = document.createElement('td');
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.textContent = 'Delete';
+    del.addEventListener('click', () => ledger('delete', String(k)));
+    cell.append(del);
+    tr.append(label, cell);
+    frag.append(tr);
+  }
+  body.append(frag);
+};
+addRows(1, ROWS);
+// `grow=M`: a Display region whose buttons change the page's size, so a page
+// can become too large to read whole because of an action, or small again.
+const loadAll = document.getElementById('load-all');
+if (loadAll) {
+  loadAll.addEventListener('click', () => {
+    ledger('grow', String(GROW));
+    addRows(body.rows.length + 1, GROW);
+  });
+  document.getElementById('recent').addEventListener('click', () => {
+    ledger('trim', '10');
+    while (body.rows.length > 10) body.lastElementChild.remove();
+  });
 }
-body.append(frag);
 // The small Billing form sits after the whole table: in a document too big to
 // read at once it is the part a cut-off read would miss.
 document.getElementById('save').addEventListener('click', () => {
@@ -1393,8 +1409,16 @@ document.getElementById('save').addEventListener('click', () => {
 /// Save, a status line). Used for S4a scale checks: large and incomplete
 /// accessibility reads, cursors, duplicate names beyond cutoffs and a known
 /// small scope in a huge document. Records `delete <k>` and `save <city>`.
+///
+/// `grow=M` (at most 60000) adds a Display region: `Load all` appends rows up
+/// to M (records `grow <M>`), `Show recent` keeps the first 10 (records
+/// `trim 10`). `twin=1` adds a second region labelled `Billing ` (trailing
+/// space, which Chrome keeps in the raw accessible name), so a `Billing` scope
+/// is ambiguous. Without these the page is unchanged.
 fn huge_page(query: &str, seed: u32) -> Result<String, PageError> {
     let rows = param_u32(query, "rows", 1000, 60_000)?;
+    let grow = param_u32(query, "grow", 0, 60_000)?;
+    let twin = param_u32(query, "twin", 0, 1)? == 1;
     let body = r##"<h1>Orders archive</h1>
 <table aria-label="Orders"><tbody id="rows"></tbody></table>
 <section aria-label="Billing">
@@ -1403,8 +1427,15 @@ fn huge_page(query: &str, seed: u32) -> Result<String, PageError> {
 <button type="button" id="save">Save</button>
 <p role="status" id="status"></p>
 </section>"##;
-    let script = format!("const ROWS = {rows};\n{HUGE_JS}");
-    Ok(document("huge", "Orders archive", seed, HUGE_CSS, body, &script))
+    let controls = if grow > 0 {
+        "\n<section aria-label=\"Display\"><button type=\"button\" id=\"load-all\">Load all</button> <button type=\"button\" id=\"recent\">Show recent</button></section>"
+    } else {
+        ""
+    };
+    let twin = if twin { "\n<section aria-label=\"Billing \"><h2>Old billing</h2></section>" } else { "" };
+    let body = format!("{body}{controls}{twin}");
+    let script = format!("const ROWS = {rows};\nconst GROW = {grow};\n{HUGE_JS}");
+    Ok(document("huge", "Orders archive", seed, HUGE_CSS, &body, &script))
 }
 
 fn cart_page(seed: u32) -> String {
@@ -1677,6 +1708,11 @@ mod tests {
         assert!(!page_html("nav", "n=3").unwrap().contains("Next"));
         assert!(page_html("huge", "rows=60000").unwrap().contains("const ROWS = 60000;"));
         assert_eq!(page_html("huge", "rows=60001").unwrap_err(), PageError::BadRequest);
+        assert!(!page_html("huge", "rows=5").unwrap().contains("Load all"));
+        assert!(page_html("huge", "rows=5&grow=9").unwrap().contains("Load all"));
+        assert_eq!(page_html("huge", "grow=60001").unwrap_err(), PageError::BadRequest);
+        assert!(page_html("huge", "rows=5&twin=1").unwrap().contains("aria-label=\"Billing \""));
+        assert_eq!(page_html("huge", "twin=2").unwrap_err(), PageError::BadRequest);
     }
 
     #[test]

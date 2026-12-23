@@ -232,6 +232,59 @@ async fn duplicates_and_cursors_beyond_the_cutoffs() {
     h.close().await;
 }
 
+/// The page's size changes under the session (S4a review findings F2 and F3).
+/// An action that makes the page too large to read whole leaves its effect
+/// unknown, with a "do not repeat" message, never a plain "ask for less"; and a
+/// page that was too large is read whole again once it has shrunk.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn page_size_changes_keep_refusals_honest() {
+    let h = H::start().await;
+    let display = json!({"role": "region", "name": "Display"});
+    // Fits at first; `Load all` grows it to 12,000 rows.
+    h.ok("navigate", json!({"kind": "go", "url": h.fx.s3_url("huge?rows=2000&grow=12000")})).await;
+    h.ok("observe", json!({"view": "semantic", "maxNodes": 5})).await;
+    let o = h
+        .call(
+            "act",
+            json!({"kind": "click", "target": {"role": "button", "name": "Load all", "within": display},
+                   "expect": {"kind": "visible", "target": {"text": "Order #12000"}}}),
+        )
+        .await;
+    assert_eq!((code(&o), o.effect), ("outcome_unknown", Effect::Unknown), "{}", show(&o));
+    let d = detail(&o);
+    assert_eq!(d["unreadable"], true, "{d}");
+    let msg = &o.error.as_ref().unwrap().message;
+    assert!(msg.contains("Do not repeat"), "{msg}");
+    // The page is now too large; shrinking it makes it readable again.
+    let o = h.call("observe", json!({"view": "semantic"})).await;
+    assert_eq!(detail(&o)["reason"], "page_too_large", "{}", show(&o));
+    let o = h.call("act", json!({"kind": "click", "target": {"role": "button", "name": "Show recent", "within": display}})).await;
+    assert!(o.ok, "{}", show(&o));
+    let d = h.ok("observe", json!({"view": "semantic"})).await;
+    assert!(d["nodes"].as_array().unwrap().iter().any(|r| r["name"] == "Show recent"), "{d}");
+    let entries: Vec<String> = h.fx.snapshot().s3.iter().map(|e| format!("{} {}", e.action, e.item)).collect();
+    assert_eq!(entries, vec!["grow 12000", "trim 10"], "one write each, never repeated");
+    h.close().await;
+}
+
+/// Uniqueness over the whole document uses the same name comparison as a
+/// whole-page read (S4a review F5): a region labelled "Billing " (Chrome keeps
+/// the trailing space in its raw name) is a second "Billing", so a scope on a
+/// page too large to read whole is ambiguous, never the first one found.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn whole_document_counts_compare_names_like_whole_reads() {
+    let h = H::start().await;
+    h.ok("navigate", json!({"kind": "go", "url": h.fx.s3_url("huge?rows=12000&twin=1")})).await;
+    let o = h.call("observe", json!({"view": "semantic", "scope": {"role": "region", "name": "Billing"}})).await;
+    assert_eq!((code(&o), o.effect), ("ambiguous", Effect::None), "{}", show(&o));
+    assert!(o.error.as_ref().unwrap().message.contains("2 elements match"), "{}", show(&o));
+    // The same page read whole (small) agrees.
+    h.ok("navigate", json!({"kind": "go", "url": h.fx.s3_url("huge?rows=5&twin=1")})).await;
+    let o = h.call("observe", json!({"view": "semantic", "scope": {"role": "region", "name": "Billing"}})).await;
+    assert_eq!(code(&o), "ambiguous", "{}", show(&o));
+    h.close().await;
+}
+
 /// Size sweep for the S4a evidence: per size, the time and answer bytes of a
 /// whole-page semantic observe and of a scoped one (Billing), over repeated
 /// runs, and the controller's peak resident memory. Prints one JSON line per
