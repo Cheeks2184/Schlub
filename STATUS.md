@@ -1,6 +1,6 @@
 # Development state
 
-**S3 approved and merged; official benchmark baseline recorded; foreground focus fixed on a follow-up branch (2026-12-23).** The maintainer gave S3 final approval on 2026-12-23. The comparative benchmarks then ran on the merged build `a151d8b` and are preserved as the official S3 baseline ([analysis](evidence/s3/bench/analysis-a151d8b.md)). After that, the focus issue found at PR review was resolved: Schlub's tab now looks to pages like a person's foreground tab in a focused window ([D14](docs/decisions/D14-foreground-focus.md), [evidence](evidence/s3/focus/README.md)). Both are on branch `t3/schlub-s3-followup`, not yet merged. Ten benchmark-driven recommendations await the maintainer's review and are **not implemented**. **Stop before S4:** S4 has not started.
+**S3 and its follow-up approved (2026-12-23); official benchmark baseline recorded; foreground focus fixed.** The maintainer gave S3 final approval on 2026-12-23. The comparative benchmarks then ran on the merged build `a151d8b` and are preserved as the official S3 baseline ([analysis](evidence/s3/bench/analysis-a151d8b.md)). After that, the focus issue found at PR review was resolved: Schlub's tab now looks to pages like a person's foreground tab in a focused window ([D14](docs/decisions/D14-foreground-focus.md), [evidence](evidence/s3/focus/README.md)). The maintainer approved the follow-up, including D14 and the benchmark evidence, and it was merged from branch `t3/schlub-s3-followup`. The maintainer agreed with the ten benchmark-driven recommendations; they are **not implemented** and are expected to be scheduled in S4a by the revised roadmap. **Stop before S4:** S4 has not started.
 
 At merge (PR #5), the action and observation loop (one page index per read, exact deltas against cached revisions, refs that keep their identity through re-renders, actionability with an in-page dispatch guard, scrolling into panels, conditions, bounded batches, typed extraction and event replay) passed its gate, was approved by the maintainer subject to optimizing the post-action settle, and was merged into `main` in PR #5 after that change passed every gate again ([evidence](evidence/s3/README.md)). The S1 and S2 gates still pass on it.
 
@@ -44,9 +44,11 @@ No release exists or is authorized. **Release prerequisite:** independent securi
 
 **Remaining risks.** The pilot is small (24 runs per tool, one model). Recommendations 1 and 2 are known defects still present. Focus emulation keeps pages focused even when no input arrives for a long time, as a person's foreground tab would.
 
-**Open decisions.** D14 (foreground focus) is decided and awaits review with the branch. D12 now has a task-success pilot, still not powered.
+**Open decisions.** D14 (foreground focus) is decided and approved. D12 now has a task-success pilot, still not powered.
 
-**Next smallest unblocked task.** The maintainer reviews the [recommendations](evidence/s3/bench/analysis-a151d8b.md#recommendations) and the follow-up branch. Recommended first: fixing the two defects (1, false `verified` from Schlub's own scrolling; 2, lost reasons and values in unmet expectations), each measured against this baseline. S4 waits for authorization; when authorized, start with the target-lifecycle fixture, where background tabs will turn focus emulation off.
+**Approval.** The maintainer approved the follow-up on 2026-12-23 and agreed with the [recommendations](evidence/s3/bench/analysis-a151d8b.md#recommendations), deferring their implementation.
+
+**Next smallest unblocked task.** None until the maintainer assigns one. A revised architecture and roadmap is being prepared separately and will fold the recommendations into S4a. When work resumes, fix the two defects first (1, false `verified` from Schlub's own scrolling; 2, lost reasons and values in unmet expectations), each measured against this baseline. Do not start S4 before it is authorized.
 
 ## S3 record
 

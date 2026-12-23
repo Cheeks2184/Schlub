@@ -1,6 +1,6 @@
 # D14: Pages see a foreground tab in a focused window
 
-**Status:** decided 2026-12-23, pending review. Owner stage: S3 follow-up; extended by S4 (tabs, popups and windows).
+**Status:** decided and approved by the maintainer 2026-12-23, with the S3 follow-up. Owner stage: S3 follow-up; extended by S4 (tabs, popups and windows).
 
 ## Context
 
