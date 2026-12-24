@@ -45,6 +45,21 @@ if (!(CLK_TCK > 0) || !(PAGE_KB > 0)) throw new Error("getconf CLK_TCK / PAGESIZ
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const nowIso = () => new Date().toISOString();
 
+/**
+ * The per-client request-ID budget (src/limits.rs MAX_LEDGER_IDS). In a held-open
+ * process, each new operation ID that the ledger admits counts toward it. The next new ID
+ * is refused with budget_exceeded, phase "admit", and nothing runs. A new process starts
+ * with an empty ledger. `describe` and `request` bypass admission (src/controller.rs,
+ * the Persistent arm of `call`), so they never count.
+ */
+export const LEDGER_LIMIT = 4096;
+const UNMETERED_OPS = new Set(["describe", "request"]);
+
+/** True for the admit-phase refusal at the ID budget. Matches the code and phase, never the message. */
+export function isLifetimeRefusal(outcome) {
+  return outcome?.ok === false && outcome.error?.code === "budget_exceeded" && outcome.error?.phase === "admit";
+}
+
 /** Letters and digits only, unique per process and per start. Safe in a path. */
 export function newRunId() {
   return `${process.pid.toString(36)}${Date.now().toString(36)}`;
@@ -145,6 +160,12 @@ export class Controller {
     this.exit = null;
     this.spawnError = null;
     this.protocolViolations = 0;
+    // Request-ID accounting (the lifetime budget). ledgerIds counts every metered call sent,
+    // so the call that would be the next new ID has number ledgerIds. admitted counts metered
+    // responses that were not refused at admit. firstRefusal records the first such refusal.
+    this.ledgerIds = 0;
+    this.admitted = 0;
+    this.firstRefusal = null;
   }
 
   start() {
@@ -195,6 +216,13 @@ export class Controller {
       const p = this.pending.get(msg.id);
       if (!p) continue;
       this.pending.delete(msg.id);
+      if (p.meter) {
+        if (isLifetimeRefusal(msg.result)) {
+          if (!this.firstRefusal) this.firstRefusal = { seq: p.seq, op: p.op, kind: p.kind, admittedBefore: this.admitted };
+        } else {
+          this.admitted++;
+        }
+      }
       if (msg.error) p.reject(new Error(`protocol error: ${JSON.stringify(msg.error).slice(0, 200)}`));
       else p.resolve(msg.result);
     }
@@ -207,6 +235,8 @@ export class Controller {
   call(op, args = {}, { id, session, tab, timeoutMs, transportMs = 60000 } = {}) {
     if (this.closed) return Promise.reject(new Error(`${this.name} is not running`));
     const rpc = ++this.rpc;
+    const meter = !UNMETERED_OPS.has(op);
+    const seq = meter ? ++this.ledgerIds : null;
     const params = { v: 1, id: id ?? `${this.name}.${rpc}`, op, args };
     if (timeoutMs !== undefined) params.timeoutMs = timeoutMs;
     if (session) params.session = session;
@@ -217,6 +247,10 @@ export class Controller {
         rejectP(new Error(`no reply to ${op} within ${transportMs} ms`));
       }, transportMs);
       this.pending.set(rpc, {
+        meter,
+        seq,
+        op,
+        kind: args?.kind ?? null,
         resolve: (r) => {
           clearTimeout(timer);
           resolveP(r);
