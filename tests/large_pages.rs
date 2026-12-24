@@ -420,3 +420,27 @@ async fn an_empty_find_names_the_panels_that_scroll() {
     assert!(o.ok && o.effect == Effect::Verified, "{}", show(&o));
     h.close().await;
 }
+
+/// Page activity reaches Schlub (pre-S6 run 3). The report binding never
+/// reached the isolated world, so an unconfirmed click that replaced 6,000
+/// rows answered `changed: false`, `events` listed no activity, and agents
+/// clicked "Show recent" again (L4). An unconfirmed answer's `changed` is the
+/// caller's only sign of a reaction, so both directions are checked: a click
+/// that changes the page says so, and one that changes nothing does not.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn unconfirmed_answers_report_page_changes() {
+    let h = H::start().await;
+    h.open("rows=6000&grow=6000&rebuild=1").await;
+    // A click on plain text changes nothing.
+    let o = h.call("act", json!({"kind": "click", "target": {"text": "Orders archive"}})).await;
+    assert!(o.ok && o.effect == Effect::Dispatched, "{}", show(&o));
+    assert_eq!(o.data.as_ref().unwrap()["changed"], false, "nothing changed: {}", show(&o));
+    let d = h.ok("observe", json!({"find": "Show recent"})).await;
+    let o = h.call("act", json!({"kind": "click", "target": {"ref": d["matches"][0]["ref"]}})).await;
+    assert!(o.ok && o.effect == Effect::Dispatched, "{}", show(&o));
+    assert_eq!(h.ledger(1).await, vec!["trim 10"]);
+    assert_eq!(o.data.as_ref().unwrap()["changed"], true, "6,000 rows were replaced: {}", show(&o));
+    let e = h.ok("events", json!({"after": 0})).await;
+    assert!(e["events"].as_array().unwrap().iter().any(|v| v["type"] == "changed"), "activity is listed: {e}");
+    h.close().await;
+}

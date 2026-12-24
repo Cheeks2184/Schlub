@@ -316,7 +316,10 @@ impl Session {
             )
             .await?;
         let ctx = r["executionContextId"].as_i64().ok_or_else(|| BrowserError::internal("no isolated world"))?;
-        // Activity instrumentation, as in the top document (best effort).
+        // Activity instrumentation, as in the top document (best effort): the
+        // report binding first, since it never reaches a world created after
+        // it was added (`Session::expose_notify`).
+        self.expose_notify(&sid, deadline).await;
         let _ = self
             .page_in(
                 &sid,

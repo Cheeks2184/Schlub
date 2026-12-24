@@ -424,6 +424,10 @@ impl Session {
         // Activity reports from our isolated world. Scoped to contexts named like
         // ours, so the page's own world never has the function. Runtime.enable is
         // not needed for `Runtime.bindingCalled` (checked against Chrome 159).
+        // This call alone does not reach worlds created later, though: Chrome
+        // exposes a name-scoped binding only to the matching contexts that exist
+        // when it is added, so every world Schlub creates adds it again
+        // (`Session::expose_notify`, pre-S6).
         queued.push(
             conn.enqueue("Runtime.addBinding", json!({"name": NOTIFY_BINDING, "executionContextName": WORLD_NAME}), s, deadline).await?,
         );
@@ -591,11 +595,30 @@ impl Session {
         let ctx = r["executionContextId"].as_i64().ok_or_else(|| BrowserError::internal("no isolated world"))?;
         // Best effort: a page whose world cannot be instrumented still works; it
         // only loses activity reports (settling then relies on its time bound).
+        self.expose_notify(&self.sid, deadline).await;
         let _ = self.page("Runtime.evaluate", json!({"expression": WATCH_SCRIPT, "contextId": ctx, "returnByValue": true}), deadline).await;
         if let Some(l) = loader {
             self.state.update(|s| s.world = Some((l, ctx)));
         }
         Ok(ctx)
+    }
+
+    /// Expose the activity-report binding to the isolated worlds that exist now
+    /// on CDP session `sid`, for a world just created. Chrome exposes a binding
+    /// scoped by `executionContextName` only to the matching contexts present
+    /// when `Runtime.addBinding` runs, not to worlds created afterwards (checked
+    /// on Chrome 159: `typeof __schlubNotify` was "undefined" in every world
+    /// until it was added again). Before the pre-S6 branch it was added only at
+    /// tab setup, so no activity report ever arrived: an unverified action
+    /// answered `changed: false` after any change, `events` never listed page
+    /// activity, and settling waited only its quiet period from the input
+    /// (benchmark run 3, L4: agents read `changed: false` after a click that
+    /// replaced 6,000 rows, and clicked again). Adding it again is idempotent,
+    /// and the name still keeps it out of the page's own world. Best effort: a
+    /// failure leaves the world working without reports, as before.
+    pub(super) async fn expose_notify(&self, sid: &str, deadline: Instant) {
+        let _ =
+            self.page_in(sid, "Runtime.addBinding", json!({"name": NOTIFY_BINDING, "executionContextName": WORLD_NAME}), deadline).await;
     }
 
     /// Total DOM activity seen by the page-side counter, read directly (not from
