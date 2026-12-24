@@ -43,8 +43,9 @@ pub struct Target {
     /// Frame handle when the element is inside a frame (S4b).
     pub frame: Option<String>,
     /// Ref of the part of the page the element was found in, when only that
-    /// part was read (a page too large to read whole): the scope to observe
-    /// to check an action's result there (pre-S6, `Session::check_read`).
+    /// part was read (a page too large to read whole) and the part is larger
+    /// than the element: the scope to observe to check an action's result
+    /// there (pre-S6, `Session::check_read`).
     pub part: Option<String>,
 }
 
@@ -874,7 +875,11 @@ impl Session {
                 let root = idx.subtree.as_ref().map(|s| s.backend);
                 let mut refs = self.refs.lock().expect("refs poisoned");
                 let r = refs.alias(loader, own, &n.role, &n.name, ctx, root);
-                let part = idx.subtree.as_ref().and_then(|s| {
+                // A part that is the target itself (a button read on its own,
+                // with no row or item around it) cannot show an action's result,
+                // so it is no `check` (benchmark: L4 s10 re-clicked after
+                // reading only the button it had clicked).
+                let part = idx.subtree.as_ref().filter(|s| s.root != i).and_then(|s| {
                     let p = &idx.nodes[s.root];
                     p.backend.map(|b| refs.alias(loader, b, &p.role, &p.name, idx.context(s.root), Some(s.backend)))
                 });
@@ -948,7 +953,7 @@ impl Session {
         }
         let live = |node: Option<usize>| {
             RefState::Live(Target {
-                part: idx.subtree.as_ref().and_then(|s| {
+                part: idx.subtree.as_ref().filter(|s| node != Some(s.root)).and_then(|s| {
                     let p = &idx.nodes[s.root];
                     let b = p.backend?;
                     Some(self.refs.lock().expect("refs poisoned").alias(loader, b, &p.role, &p.name, idx.context(s.root), Some(s.backend)))

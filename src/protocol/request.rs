@@ -1471,8 +1471,11 @@ fn parse_cursor(s: &str, prefix: char) -> Result<(u64, usize), RequestError> {
 }
 
 fn parse_observe(w: WireObserve) -> Result<ObserveArgs, RequestError> {
-    // `find` names its own view, so `view` may be left out (or be "find").
-    if w.find.is_some() && w.view.as_deref().is_some_and(|v| v != "find") {
+    // `find` names its own view, so `view` may be left out or be "find".
+    // "semantic" is accepted too: a find answers in semantic records, and
+    // agents often send both (benchmark: 17 of 178 finds), so refusing it
+    // only cost a turn. Other views contradict `find` and are refused.
+    if w.find.is_some() && w.view.as_deref().is_some_and(|v| v != "find" && v != "semantic") {
         return Err(RequestError::invalid("`find` is its own view: leave out `view` or set it to \"find\"."));
     }
     let view = match (w.view.as_deref(), &w.cursor) {
@@ -2226,6 +2229,11 @@ mod tests {
         let Op::Batch(b) = r.op else { panic!("a batch") };
         let StepKind::Observe(o) = &b.steps[0].kind else { panic!("an observe") };
         assert_eq!((o.view, o.find.as_deref()), (View::Find, Some("Order #7")));
+        // A find answers in semantic records, so `view: "semantic"` is accepted.
+        let r = parse_request(job(r#"{"op":"observe","args":{"view":"semantic","find":"x"}}"#).as_bytes()).expect("semantic find");
+        let Op::Batch(b) = r.op else { panic!("a batch") };
+        let StepKind::Observe(o) = &b.steps[0].kind else { panic!("an observe") };
+        assert_eq!(o.view, View::Find);
         for bad in [
             r#"{"find":" "}"#,
             r#"{"view":"find"}"#,

@@ -203,6 +203,11 @@ async fn candidates_on_a_huge_page_can_be_used() {
     let o = h.call("act", json!({"kind": "click", "target": {"role": "button", "name": "Save"}})).await;
     assert!(o.ok, "{}", show(&o));
     assert_eq!(h.ledger(2).await, vec!["delete 2", "save Ely"]);
+    // The button was read as its own part (no row or item around it), and
+    // reading only the button cannot show the result, so the check is not
+    // that part: with no whole-page revision it is a plain semantic read.
+    assert_eq!(o.effect, Effect::Dispatched, "{}", show(&o));
+    assert_eq!(o.data.as_ref().unwrap()["check"], json!({"view": "semantic"}), "{}", show(&o));
     h.close().await;
 }
 
