@@ -444,3 +444,27 @@ async fn unconfirmed_answers_report_page_changes() {
     assert!(e["events"].as_array().unwrap().iter().any(|v| v["type"] == "changed"), "activity is listed: {e}");
     h.close().await;
 }
+
+/// A find reads parts, and a part's ref for an element is not the whole
+/// page's ref for it. Issuing one must not retire the other (benchmark run 3,
+/// T1 s5: the list ref from a semantic read answered `stale_ref` after a find
+/// named the same list again).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_find_keeps_refs_from_an_earlier_view_working() {
+    let h = H::start().await;
+    h.ok("navigate", json!({"kind": "go", "url": h.fx.s3_url("list?seed=1")})).await;
+    let v = h.ok("observe", json!({"view": "semantic"})).await;
+    let list = v["nodes"].as_array().unwrap().iter().find(|n| n["role"] == "list").expect("the list")["ref"].clone();
+    let del =
+        v["nodes"].as_array().unwrap().iter().find(|n| n["in"] == "Item 0002" && n["name"] == "Delete").expect("a Delete")["ref"].clone();
+    let d = h.ok("observe", json!({"find": "Item 0047"})).await;
+    assert_ne!(d["scrollable"][0]["ref"], list, "a part's ref is its own: {d}");
+    let d = h.ok("observe", json!({"find": "Item 0002"})).await;
+    assert_eq!(d["total"], 1, "{d}");
+    let o = h.call("act", json!({"kind": "scroll", "target": {"ref": list}, "dy": 1})).await;
+    assert!(o.ok, "the view's list ref still works: {}", show(&o));
+    let gone = json!({"kind": "hidden", "target": {"role": "listitem", "hasText": "Item 0002"}});
+    let o = h.call("act", json!({"kind": "click", "target": {"ref": del}, "expect": gone})).await;
+    assert!(o.ok && o.effect == Effect::Verified, "the view's button ref still works: {}", show(&o));
+    h.close().await;
+}

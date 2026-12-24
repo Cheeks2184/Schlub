@@ -10,6 +10,12 @@
 //!   that closes and reopens its session gets a fresh table, but never a number
 //!   it was already given, so a ref kept from the earlier browser reads as stale;
 //! * the same node observed again with the same fingerprint keeps its ref;
+//! * a node has at most one live ref per reading context: the whole page, or
+//!   each part read on its own (`RefEntry::root`). A part's identity context
+//!   differs from the whole page's, so the two cannot share one ref, and
+//!   issuing one must not retire the other: before the pre-S6 run 3 fix, a
+//!   `find` (which reads parts) retired the list ref an agent had just read
+//!   in a whole-page view, and its scroll on that ref answered `stale_ref`;
 //! * a ref from a previous document, a detached node, or a node whose role, name
 //!   or context changed is stale. The context rule is what protects recycled rows:
 //!   a virtual list that reuses a row's DOM node for other data keeps the node and
@@ -48,7 +54,8 @@ pub struct RefEntry {
 #[derive(Debug, Default)]
 pub struct RefTable {
     by_ref: HashMap<u64, RefEntry>,
-    by_node: HashMap<(String, i64), u64>,
+    /// Live ref per (document, node, part root): see the module rules.
+    by_node: HashMap<(String, i64, Option<i64>), u64>,
     /// Retired refs whose element is known to have left the page (detached, or
     /// its document replaced), as opposed to ones whose node changed meaning or
     /// were evicted. Conditions need the difference: a ref known to be gone
@@ -79,7 +86,7 @@ pub enum Lookup<'a> {
 impl RefTable {
     /// Alias for a node, reusing an existing ref when the node and fingerprint match.
     pub fn alias(&mut self, loader: &str, backend: i64, role: &str, name: &str, ctx: u64, root: Option<i64>) -> String {
-        let key = (loader.to_string(), backend);
+        let key = (loader.to_string(), backend, root);
         if let Some(&n) = self.by_node.get(&key) {
             if let Some(e) = self.by_ref.get(&n)
                 && e.role == role
@@ -96,7 +103,7 @@ impl RefTable {
             && let Some(&oldest) = self.by_ref.keys().min()
             && let Some(e) = self.by_ref.remove(&oldest)
         {
-            self.by_node.remove(&(e.loader, e.backend));
+            self.by_node.remove(&(e.loader, e.backend, e.root));
         }
         let n = LAST_REF.fetch_add(1, Ordering::Relaxed) + 1;
         self.by_ref.insert(n, RefEntry { backend, loader: loader.to_string(), role: role.to_string(), name: name.to_string(), ctx, root });
@@ -122,7 +129,7 @@ impl RefTable {
         if let Some(n) = r.strip_prefix('e').and_then(|d| d.parse::<u64>().ok())
             && let Some(e) = self.by_ref.remove(&n)
         {
-            self.by_node.remove(&(e.loader, e.backend));
+            self.by_node.remove(&(e.loader, e.backend, e.root));
             if why == Retirement::Gone {
                 self.remember_gone(n);
             }
@@ -134,7 +141,7 @@ impl RefTable {
     pub fn retire_other_documents(&mut self, current: &str) {
         let old: Vec<u64> = self.by_ref.iter().filter(|(_, e)| e.loader != current).map(|(n, _)| *n).collect();
         self.by_ref.retain(|_, e| e.loader == current);
-        self.by_node.retain(|(l, _), _| l == current);
+        self.by_node.retain(|(l, _, _), _| l == current);
         for n in old {
             self.remember_gone(n);
         }
@@ -169,6 +176,25 @@ mod tests {
         assert_ne!(a, b);
         assert_eq!(t.lookup(&a), Lookup::Retired(Retirement::Other));
         assert!(matches!(t.lookup(&b), Lookup::Live(_)));
+    }
+
+    #[test]
+    fn a_part_ref_and_a_whole_page_ref_live_side_by_side() {
+        let mut t = RefTable::default();
+        let page = t.alias("L1", 10, "list", "Results", 7, None);
+        let part = t.alias("L1", 10, "list", "Results", 9, Some(10));
+        assert_ne!(page, part);
+        assert!(matches!(t.lookup(&page), Lookup::Live(_)), "the part read must not retire the page's ref");
+        assert!(matches!(t.lookup(&part), Lookup::Live(_)));
+        // Each context still keeps its own ref, and retires only its own.
+        assert_eq!(t.alias("L1", 10, "list", "Results", 7, None), page);
+        assert_eq!(t.alias("L1", 10, "list", "Results", 9, Some(10)), part);
+        let changed = t.alias("L1", 10, "list", "Results", 8, None);
+        assert_eq!(t.lookup(&page), Lookup::Retired(Retirement::Other));
+        assert!(matches!(t.lookup(&changed), Lookup::Live(_)));
+        assert!(matches!(t.lookup(&part), Lookup::Live(_)));
+        t.retire(&part, Retirement::Gone);
+        assert!(matches!(t.lookup(&changed), Lookup::Live(_)));
     }
 
     #[test]
