@@ -394,6 +394,8 @@ pub struct FoundPart {
 
 /// Most matches one `find` answer shows.
 pub const MAX_FIND_SHOWN: usize = 10;
+/// Most scrollable panels a `find` that matched nothing names.
+pub const MAX_FIND_PANELS: usize = 3;
 
 impl Session {
     /// The parts holding the text `needle` (or inside element `root`), for

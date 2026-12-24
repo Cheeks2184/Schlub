@@ -23,7 +23,7 @@
 use serde_json::{Map, Value, json};
 use tokio::time::Instant;
 
-use super::find::{MAX_COUNTED, MAX_FIND_SHOWN, search_key};
+use super::find::{MAX_COUNTED, MAX_FIND_PANELS, MAX_FIND_SHOWN, search_key};
 use super::index::PageIndex;
 use super::locate::{Hit, RefState, Target, anchor_key, fresh_index, truncate};
 use super::session::Session;
@@ -359,6 +359,28 @@ impl Session {
         // budget ran out. Narrow with a longer text or a `scope`. (Several
         // matches in one row are one place.)
         out.insert("truncated".into(), json!(found.cut() || more || shown < parts.len()));
+        // Nothing found, but panels hold more than they show: a list that
+        // draws only the rows in view (virtualized) has not drawn the text
+        // yet, so it cannot be searched. Name up to three such panels (only
+        // the scope itself when one was given), with refs to scroll, so the
+        // next step needs no other read (benchmark T1, d446b1c: agents
+        // alternated find and a semantic read after every scroll).
+        if found.total == 0 {
+            let mut panels: Vec<(i64, &Vec<&'static str>)> =
+                marks.scrollers.iter().filter(|(b, _)| root.is_none_or(|r| r == **b)).map(|(b, d)| (*b, d)).collect();
+            panels.sort_by_key(|p| p.0);
+            let mut listed = Vec::new();
+            for (b, dirs) in panels.into_iter().take(MAX_FIND_PANELS) {
+                // A panel too large to read on its own is left out.
+                let Ok((idx, loader)) = self.subtree_index(b, "ref".into(), deadline).await else { continue };
+                let Some(pos) = idx.subtree.as_ref().map(|s| s.root) else { continue };
+                let t = self.target_for(&idx, &loader, Hit::Node(pos));
+                listed.push(json!({"ref": t.r#ref, "role": t.role, "name": truncate(&t.name, 80), "scroll": dirs}));
+            }
+            if !listed.is_empty() {
+                out.insert("scrollable".into(), Value::Array(listed));
+            }
+        }
         Ok(Value::Object(out))
     }
 

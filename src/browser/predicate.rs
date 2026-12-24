@@ -179,7 +179,9 @@ impl Pass {
             (_, Some(w)) => s.countable(w),
             _ => false,
         };
-        if s.experiments.scoped_reads && confined {
+        // A ref issued in a part is always read there (`Session::index_for`).
+        let rooted = s.rooted_ref(sel) || sel.within.as_ref().is_some_and(|w| s.rooted_ref(w));
+        if rooted || (s.experiments.scoped_reads && confined) {
             return self.part(s, sel, deadline).await;
         }
         if !self.too_large(s, deadline).await? {

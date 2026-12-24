@@ -265,7 +265,7 @@ A part is read in about a quarter of a second on a 32,000-row page (p95 about on
 {"v":1,"id":"f2","op":"act","args":{"kind":"click","target":{"ref":"e13"}}}
 ```
 
-Up to 10 places are shown, within `maxBytes`; `total` counts every match. Narrow a common text with a longer one or a `scope`. Only text a person could read is searched: not hidden text, not text typed into fields, not text in frames or drawn by stylesheets.
+Up to 10 places are shown, within `maxBytes`; `total` counts every match. Narrow a common text with a longer one or a `scope`. Only text a person could read is searched: not hidden text, not text typed into fields, not text in frames or drawn by stylesheets. A list that draws only the rows in view has not drawn the rest: when nothing matches, the answer names the panels that can scroll (`scrollable`, with refs). Scroll one with `act` and find again.
 
 **Text targets work at any size.** A role with `hasText`, an exact `text`, and a role with an exact name are counted over the whole page, so `{"role":"row","hasText":"Order #4097"}` works as a target, a `within` or a `scope` even when the page is too large to read whole. A `count` condition counts them, or a css selector, over the whole page: `{"kind":"count","target":{"css":"table tbody tr"},"min":200}` checks that rows loaded. Each is checked exactly as on a small page: a text in several rows is `ambiguous`, with candidates whose refs work there. A text so common that Schlub cannot check every place answers `budget_exceeded` with `reason: "text_too_common"`: use a longer text or a part.
 

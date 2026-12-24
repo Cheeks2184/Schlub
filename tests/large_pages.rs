@@ -375,3 +375,32 @@ async fn find_matches_only_readable_text() {
     assert!(!names(&d).contains("Edit"), "{d}");
     h.close().await;
 }
+
+/// A list that draws only the rows in view has not drawn a far row's text, so
+/// `find` cannot see it. The empty answer names the panel that scrolls, with
+/// a ref that scrolls it, so the agent can scroll and search again directly.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_empty_find_names_the_panels_that_scroll() {
+    let h = H::start().await;
+    h.ok("navigate", json!({"kind": "go", "url": h.fx.s3_url("list?seed=1")})).await;
+    let d = h.ok("observe", json!({"find": "Item 0047"})).await;
+    assert_eq!(d["total"], 0, "not drawn yet: {d}");
+    let panel = d["scrollable"][0].clone();
+    assert_eq!(panel["scroll"], json!(["down"]), "{d}");
+    let o = h.call("act", json!({"kind": "scroll", "target": {"ref": panel["ref"]}, "dy": 2000})).await;
+    assert!(o.ok, "the panel's ref scrolls it: {}", show(&o));
+    // A find that matches lists no panels.
+    let d = h.ok("observe", json!({"find": "Results"})).await;
+    assert!(d["total"].as_u64().unwrap() >= 1 && d.get("scrollable").is_none(), "{d}");
+    // Refs from a find work on a page that reads whole (they read as changed
+    // when resolved in a whole-page read). This list reuses an item's element
+    // for the next item after a delete, so the result is named by its text:
+    // the item's own ref then rightly names a changed element.
+    h.ok("navigate", json!({"kind": "go", "url": h.fx.s3_url("list?seed=1")})).await;
+    let d = h.ok("observe", json!({"find": "Item 0003"})).await;
+    let del = d["matches"][0]["nodes"].as_array().unwrap().iter().find(|n| n["name"] == "Delete").expect("a Delete button")["ref"].clone();
+    let gone = json!({"kind": "hidden", "target": {"role": "listitem", "hasText": "Item 0003"}});
+    let o = h.call("act", json!({"kind": "click", "target": {"ref": del}, "expect": gone})).await;
+    assert!(o.ok && o.effect == Effect::Verified, "{}", show(&o));
+    h.close().await;
+}

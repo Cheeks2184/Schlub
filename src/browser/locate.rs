@@ -25,6 +25,9 @@ use crate::limits::MAX_CANDIDATES;
 use crate::protocol::outcome::ErrorCode;
 use crate::protocol::request::{Selector, SelectorKind};
 
+/// A ref whose part was lost between the lookup and the read.
+const STALE_PART_REF: &str = "This ref no longer points at the element it was issued for (the page changed). Observe again.";
+
 /// A uniquely resolved element.
 #[derive(Debug, Clone)]
 pub struct Target {
@@ -253,6 +256,22 @@ impl Session {
     /// semantic target with no `within` is refused there: being the only match
     /// in part of a page says nothing about the rest.
     pub async fn index_for(&self, sel: &Selector, deadline: Instant) -> Res<(PageIndex, String)> {
+        // A ref issued in a part (`find`, a scoped observe or candidates on a
+        // page read in parts) is always resolved in that part, at any page
+        // size: its identity (the context digest) was taken there, and a
+        // whole-page read gives the same element another context (headings
+        // and item text outside the part), so it read as changed (benchmark
+        // T1, d446b1c: stale_ref on refs from `find` on a small page).
+        if let SelectorKind::Ref(r) = &sel.kind
+            && self.ref_root(r).is_some()
+        {
+            return self.ref_subtree(r, BrowserError::new(ErrorCode::StaleRef, STALE_PART_REF), deadline).await;
+        }
+        if let Some(w) = &sel.within
+            && self.rooted_ref(w)
+        {
+            return self.scope_index_partial(w, deadline).await;
+        }
         // `--experiment scoped-reads`: read the part directly even when the
         // whole page would fit (docs/s4a.md#experiments).
         if self.experiments.scoped_reads {
@@ -289,7 +308,8 @@ impl Session {
     /// An index for an observation scope: the whole page, or on a page too
     /// large to read whole, the scope's own subtree.
     pub async fn scope_index(&self, sel: &Selector, deadline: Instant) -> Res<(PageIndex, String)> {
-        if self.experiments.scoped_reads && self.countable(sel) {
+        // A ref issued in a part is read in that part (see `index_for`).
+        if (self.experiments.scoped_reads && self.countable(sel)) || self.rooted_ref(sel) {
             return self.scope_index_partial(sel, deadline).await;
         }
         match fresh_index(self, deadline).await {
@@ -320,6 +340,11 @@ impl Session {
             (SelectorKind::Role { has_text: Some(_), .. } | SelectorKind::Text(_), None) => true,
             _ => false,
         }
+    }
+
+    /// A ref issued in a part of the page (it has a root).
+    pub fn rooted_ref(&self, sel: &Selector) -> bool {
+        matches!(&sel.kind, SelectorKind::Ref(r) if self.ref_root(r).is_some())
     }
 
     /// The part a live ref was issued in, if it came from a partial read.
@@ -822,7 +847,10 @@ impl Session {
 
     /// Resolve a selector to exactly one element, reading a fresh index.
     pub async fn resolve(&self, sel: &Selector, deadline: Instant) -> Res<(Target, PageIndex)> {
-        let (idx, loader) = fresh_index(self, deadline).await?;
+        // The whole page, or the part the selector is confined to (`index_for`):
+        // a ref from a part, and on a huge page any countable selector, so
+        // check, select and scroll resolve like click and fill (pre-S6).
+        let (idx, loader) = self.index_for(sel, deadline).await?;
         let t = self.resolve_in(&idx, &loader, sel, deadline).await?;
         Ok((t, idx))
     }
