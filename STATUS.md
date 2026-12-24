@@ -10,15 +10,15 @@
 
 **S4c approved and merged** in [PR #11](https://github.com/Cheeks2184/Schlub/pull/11) (`1c6faf0`, 2026-12-24). CI passed on the PR head and on main after the merge. Automated review of the PR found three issues, all fixed with regression tests in `0a30d85`: file collection now honours the request deadline, file requests observe cancellation (an interruption after dispatch is `outcome_unknown`), and a print reserves its quarantine space and record before it starts ([review](docs/s4c.md#pull-request-review)). Transfers ([record](#s4c-record-2026-12-23), [design](docs/s4c.md), [file grants](docs/file-grants.md), [evidence](evidence/s4c/README.md)). They comprise operator file grants fixed at launch, uploads, downloads into a private quarantine, collection into one granted folder, cancellation, `downloadComplete`, and print to PDF without protected values. All three gates pass on `1c6fa25`. The branch also enforces S4b's focus hand-over, which a gate run showed had only been observed, and it fixes a session loss on binary uploads that dated from S1.
 
-**S5 approved subject to follow-up work** (2026-12-24; [record](#s5-approval-follow-up-2026-12-24), [S5 record](#s5-record-2026-12-23), [design and measurements](docs/s5.md), [evidence](evidence/s5/README.md)) on `t3/schlub-s5-local-operation`. Follow-up work so far:
+**S5 approved and merged** in [PR #12](https://github.com/Cheeks2184/Schlub/pull/12) (`ddb3013`, 2026-12-24) after its follow-up work ([record](#s5-approval-follow-up-2026-12-24), [S5 record](#s5-record-2026-12-23), [design and measurements](docs/s5.md), [evidence](evidence/s5/README.md)):
 
-- **The local-mode WebSocket gap is closed.** A connection relay admits only granted loopback destinations, and a profile preference stops WebRTC UDP ([D4](docs/decisions/D4-host-boundary.md) point 6).
-- **CI failures traced and fixed at their causes**, together with a cleanup defect.
-- **Every gate passes again** on `0344af2`.
+- **The local-mode WebSocket gap is closed.** A connection relay admits only granted loopback destinations, and a profile preference stops WebRTC UDP ([D4](docs/decisions/D4-host-boundary.md) point 6). Its independent review is a release prerequisite.
+- **CI failures traced and fixed at their causes**, together with a cleanup defect. CI on the merge commit then failed once more in a test of the same kind (a cancellation signal at a fixed time from spawn), fixed the same way ([details](docs/s5.md#intermittent-test-failures-after-the-s4c-merge)).
+- **Every gate passes** on `0344af2`. The automated security review of the PR found nothing.
 
-Still to come: the S5 pull request, the targeted `write-delta` benchmark and a separate pre-S6 optimization branch. S6 has not started.
+Still to come: the targeted `write-delta` benchmark report and the separate pre-S6 optimization branch, both for the maintainer's review. S6 has not started.
 
-**Next.** Open the S5 pull request, address its review, merge when CI is green and verify main. Then report the targeted benchmark and the optimization branch for review. Stop before S6.
+**Next.** Report the targeted benchmark and the optimization branch for review. Stop before S6.
 
 S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was approved and merged in PR #2. S3 was provisionally approved on 2026-12-22 on three conditions: optimize the 100 ms settle, rerun the affected gates and record the measurements, and keep the benchmark tooling and earlier results with the full comparison deferred. All three are met below.
 
@@ -28,7 +28,7 @@ S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was appr
 | S2 Contracts and clients | **Passed and approved** at `983f377`, merged in PR #4 | [Gate report](evidence/s2/README.md), [D10](docs/decisions/D10-contract-and-adapters.md), [compatibility](docs/compatibility.md) |
 | S3 Reliable actions and observation | **Passed and approved** at `3dc2bb7` (settling change `fe3bdee`), PR #5. Follow-up in PR #6 | [Gate report](evidence/s3/README.md), [D11](docs/decisions/D11-observation-loop.md), [baseline](docs/comparison.md#merged-build-follow-up), [focus results](evidence/s3/focus/README.md) |
 | S4 Complete browser surfaces | **S4a passed and approved**, merged in PR #8 (`34661d0`). **S4b passed and approved**, merged through PR #9. **S4c approved and merged** in PR #11 (`1c6faf0`; gates on `1c6fa25`, review fixes `0a30d85`) | [S4a progress](docs/s4a.md#progress), [S4a evidence](evidence/s4a/README.md), [S4b](docs/s4b.md), [S4b evidence](evidence/s4b/README.md), [S4c](docs/s4c.md), [S4c evidence](evidence/s4c/README.md), [evaluation plan](docs/benchmarks.md#s4-evaluation-plan) |
-| S5 Local operation and integration | **Approved subject to follow-up**, on `t3/schlub-s5-local-operation`. Gates pass on `a0aba5c` and again on `0344af2` after the relay; soaks pass on `a0aba5c`'s build | [S5](docs/s5.md), [evidence](evidence/s5/README.md), [D2](docs/decisions/D2-process-model.md), [D3](docs/decisions/D3-integration-surface.md), [D4](docs/decisions/D4-host-boundary.md) |
+| S5 Local operation and integration | **Approved and merged** in PR #12 (`ddb3013`). Gates pass on `a0aba5c` and again on `0344af2` after the relay; soaks pass on `a0aba5c`'s build | [S5](docs/s5.md), [evidence](evidence/s5/README.md), [D2](docs/decisions/D2-process-model.md), [D3](docs/decisions/D3-integration-surface.md), [D4](docs/decisions/D4-host-boundary.md) |
 | S6 Fast visual evidence | Priority approved | — |
 | S7 Layout and change evidence | Priority approved | — |
 | S8 Human intervention contract | Priority approved | — |
@@ -65,6 +65,7 @@ Stop before S6.
 - `pickers_and_permissions_are_refused_honestly`. A test race on rebuilt media controls.
 - `ee22a4f`, `cancellation_after_dispatch_reports_unknown_and_cleans_up`. A fixed-time signal outran a slow launch. The signal now follows the server's write. The 1.2-second fill on CI is unexplained.
 - In the first relay gate run, `closed_tabs_answer_with_tab_closed`. A product race, fixed: a self-closing tab was answered `outcome_unknown`. 70/70 loaded runs after the fix. A different step failed once in 20 loaded runs before it and did not recur; its cause is unknown.
+- `ddb3013` (the S5 merge), `cancellation_before_dispatch_has_no_effect`. A fixed-time signal outran a slow launch. The signal now follows the served page.
 
 **Cleanup defect.** Data roots were removed in directory order, which could delete the owner record first. An interrupted removal then left a root that `schlub cleanup` could not prove was a leftover. 280 such roots had built up in `/tmp` from benchmark and soak hosts. The owner record is now removed last.
 

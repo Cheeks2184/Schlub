@@ -651,7 +651,9 @@ async fn dialogs_from_timers_and_in_a_row() {
     // operation, and in the event log.
     let o = h.click(None, "Remind me").await;
     assert!(o.ok, "{}", show(&o));
-    tokio::time::sleep(Duration::from_millis(600)).await;
+    // Wait for the timer's dialog to open, not for a fixed delay.
+    let l = h.tabs_until(|l| l["tabs"][0]["dialog"] == true).await;
+    assert_eq!(l["tabs"][0]["dialog"], true, "the timer's dialog never opened: {l}");
     let o = h.call("observe", json!({"view": "text"})).await;
     assert_eq!(code(&o), "dialog_pending", "{}", show(&o));
     let g3 = detail(&o)["dialog"].as_str().unwrap_or_else(|| panic!("detail names the dialog: {}", show(&o))).to_string();
