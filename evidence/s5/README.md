@@ -50,6 +50,22 @@ The earlier gate records above stay as they were run.
 - Per tree at generation starts and ends: 242–308 MB PSS with 19–22 processes. Controller 9.0–10.9 MB and 13 file descriptors. Data root 2.3–2.8 MB.
 - Drift across generations in browser-tree PSS: −11.1 to +12.7 MB per hour against limits of 27.3–27.5. Every other measure passed its drift limit.
 
+## After approval: connection relay and CI fixes
+
+After S5 was approved subject to further work, the local-mode WebSocket gap was closed with a connection relay ([S5](../../docs/s5.md#websocket-gap-closed), [D4](../../docs/decisions/D4-host-boundary.md) point 6). Three intermittent test failures and a cleanup defect were also fixed at their causes ([S5](../../docs/s5.md#intermittent-test-failures-after-the-s4c-merge)). Every gate was rerun on `0344af2`, in fresh output directories, on an otherwise idle host. Records are under [`relay/`](relay/).
+
+| Gate | Result |
+| --- | --- |
+| S1 ([`relay/s1/gate.json`](relay/s1/gate.json)) | **Pass**, 8/8. 30/30 runs, 14/14 negative cases, 3,931 packets with 0 non-fixture. 2,861 packets were on the browser's hop to the relay. The relay listener was present in every Schlub run and no other listener was |
+| S2 ([`relay/s2/gate.json`](relay/s2/gate.json)) | **Pass**, 9/9. Four adapters 10/10 each, golden replay, workspace 308/308, MCP clients 3/3 each. 4,006 packets with 0 non-fixture |
+| S3 ([`relay/s3/gate.json`](relay/s3/gate.json)) | **Pass**, 8/8. 16 workflows × 10 seeds. Mutation run 0 wrong-node actions (89 `ok`, 11 `stale_ref`). Deltas 160/160 exact. `tests/s3_loop.rs` 25/25. Workspace 308/308 |
+| Host boundary ([`relay/boundary/gate.json`](relay/boundary/gate.json)) | **Pass**. Flow 10/10. Denied port, public HTTPS, host SSH, DNS, UDP and IPv6 refused from inside; firewall counters 101 allowed, 4 denied |
+| Clean-host install ([`relay/install/check.json`](relay/install/check.json)) | **Pass**. Doctor ok, first task 10/10, flow 10/10, 0 denied arrivals, stdio 4/4, MCP 12 tools, 0 roots left |
+
+Two earlier attempts in this pass were stopped or failed, and their records were discarded before the rerun. The first, on `e655dbf`, was stopped after S1 passed, because a CI failure needed a fix to the S1 gate's cancellation case. The second, on `4538fa3`, passed S1 and failed S2 on two points. `adapter_client` scored 0/10, because the grader accepted the relay only from the root process, and the Rust client's root is the client. `workspace_tests` had one failure, the self-closing tab race. Both are fixed in `0344af2`.
+
+No soak was rerun. The relay adds one listener and two descriptors per open tunnel to the controller. Its tunnels are bounded and end with their connections. The final soak's descriptor and memory figures predate it.
+
 ## Soaks
 
 The soak tool and its criteria are in [`bench/s5`](../../bench/s5/README.md). Each lane is a held-open `schlub stdio` controller with its own browser and private `TMPDIR`. A lane rotates to a new controller when the 4,096-ID lifetime refuses a call. Both soaks below used the release build with sha256 `3085a49e…`, built from the sources of `cbc755c`. A release build at 19:40 replaced that file for about 25 seconds; it was restored from a running controller's image before any lane started a new controller, and every controller in the records has that checksum.

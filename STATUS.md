@@ -10,9 +10,15 @@
 
 **S4c approved and merged** in [PR #11](https://github.com/Cheeks2184/Schlub/pull/11) (`1c6faf0`, 2026-12-24). CI passed on the PR head and on main after the merge. Automated review of the PR found three issues, all fixed with regression tests in `0a30d85`: file collection now honours the request deadline, file requests observe cancellation (an interruption after dispatch is `outcome_unknown`), and a print reserves its quarantine space and record before it starts ([review](docs/s4c.md#pull-request-review)). Transfers ([record](#s4c-record-2026-12-23), [design](docs/s4c.md), [file grants](docs/file-grants.md), [evidence](evidence/s4c/README.md)). They comprise operator file grants fixed at launch, uploads, downloads into a private quarantine, collection into one granted folder, cancellation, `downloadComplete`, and print to PDF without protected values. All three gates pass on `1c6fa25`. The branch also enforces S4b's focus hand-over, which a gate run showed had only been observed, and it fixes a session loss on binary uploads that dated from S1.
 
-**S5 implemented, awaiting review** ([record](#s5-record-2026-12-23), [design and measurements](docs/s5.md), [evidence](evidence/s5/README.md)) on `t3/schlub-s5-local-operation`, branched from the S4c branch and brought up to date with main after the S4c merge. It is pushed for review and not merged; no S5 pull request is open. Page, frame and resource access; a host boundary required beyond loopback (D4); per-site file grants; addresses reduced in extraction; proof-based cleanup; a clean-host install; two independent MCP clients and two agent hosts. All gates pass on the final code. Both soaks pass on the build from before the review fixes; the two-hour mixed soak passed on an idle host after a first run on a shared host failed the growth criterion. A confirming two-hour mixed soak on the final build passed all eight criteria. Not merged.
+**S5 approved subject to follow-up work** (2026-12-24; [record](#s5-approval-follow-up-2026-12-24), [S5 record](#s5-record-2026-12-23), [design and measurements](docs/s5.md), [evidence](evidence/s5/README.md)) on `t3/schlub-s5-local-operation`. Follow-up work so far:
 
-**Next.** S5 review: open its pull request when the maintainer asks, then address findings. S6 waits for S5's approval.
+- **The local-mode WebSocket gap is closed.** A connection relay admits only granted loopback destinations, and a profile preference stops WebRTC UDP ([D4](docs/decisions/D4-host-boundary.md) point 6).
+- **CI failures traced and fixed at their causes**, together with a cleanup defect.
+- **Every gate passes again** on `0344af2`.
+
+Still to come: the S5 pull request, the targeted `write-delta` benchmark and a separate pre-S6 optimization branch. S6 has not started.
+
+**Next.** Open the S5 pull request, address its review, merge when CI is green and verify main. Then report the targeted benchmark and the optimization branch for review. Stop before S6.
 
 S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was approved and merged in PR #2. S3 was provisionally approved on 2026-12-22 on three conditions: optimize the 100 ms settle, rerun the affected gates and record the measurements, and keep the benchmark tooling and earlier results with the full comparison deferred. All three are met below.
 
@@ -22,7 +28,7 @@ S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was appr
 | S2 Contracts and clients | **Passed and approved** at `983f377`, merged in PR #4 | [Gate report](evidence/s2/README.md), [D10](docs/decisions/D10-contract-and-adapters.md), [compatibility](docs/compatibility.md) |
 | S3 Reliable actions and observation | **Passed and approved** at `3dc2bb7` (settling change `fe3bdee`), PR #5. Follow-up in PR #6 | [Gate report](evidence/s3/README.md), [D11](docs/decisions/D11-observation-loop.md), [baseline](docs/comparison.md#merged-build-follow-up), [focus results](evidence/s3/focus/README.md) |
 | S4 Complete browser surfaces | **S4a passed and approved**, merged in PR #8 (`34661d0`). **S4b passed and approved**, merged through PR #9. **S4c approved and merged** in PR #11 (`1c6faf0`; gates on `1c6fa25`, review fixes `0a30d85`) | [S4a progress](docs/s4a.md#progress), [S4a evidence](evidence/s4a/README.md), [S4b](docs/s4b.md), [S4b evidence](evidence/s4b/README.md), [S4c](docs/s4c.md), [S4c evidence](evidence/s4c/README.md), [evaluation plan](docs/benchmarks.md#s4-evaluation-plan) |
-| S5 Local operation and integration | **Implemented, awaiting review** on `t3/schlub-s5-local-operation`. Gates pass on `a0aba5c`; soaks pass before and after the review fixes | [S5](docs/s5.md), [evidence](evidence/s5/README.md), [D2](docs/decisions/D2-process-model.md), [D3](docs/decisions/D3-integration-surface.md), [D4](docs/decisions/D4-host-boundary.md) |
+| S5 Local operation and integration | **Approved subject to follow-up**, on `t3/schlub-s5-local-operation`. Gates pass on `a0aba5c` and again on `0344af2` after the relay; soaks pass on `a0aba5c`'s build | [S5](docs/s5.md), [evidence](evidence/s5/README.md), [D2](docs/decisions/D2-process-model.md), [D3](docs/decisions/D3-integration-surface.md), [D4](docs/decisions/D4-host-boundary.md) |
 | S6 Fast visual evidence | Priority approved | — |
 | S7 Layout and change evidence | Priority approved | — |
 | S8 Human intervention contract | Priority approved | — |
@@ -31,11 +37,59 @@ S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was appr
 | S11 Paired phone | Retired, notification external | [D15](docs/decisions/D15-product-scope.md) |
 | S12 Stable public release | Pending S4–S8 and both S9 dispositions. Release also blocked by issue #3 | — |
 
-No release exists or is authorized. **Release prerequisite:** independent security review of the S2 sandbox-evidence check (`src/engine/sandbox.rs`, see [security](docs/security.md#s2-implementation)), tracked in issue #3.
+No release exists or is authorized. **Release prerequisites:**
+
+- Independent security review of the S2 sandbox-evidence check (`src/engine/sandbox.rs`, see [security](docs/security.md#s2-implementation)), tracked in issue #3.
+- Independent review of local-mode connection enforcement: the relay (`src/relay.rs`), its launch flags and its WebRTC preference ([D4](docs/decisions/D4-host-boundary.md) point 6). The maintainer made the WebSocket gap a release blocker. The relay closes the gap within the existing architecture, but like issue #3 it needs a review that was not written by its author. Security reports follow [SECURITY.md](SECURITY.md); no public issue carries the details.
 
 ## Historical implementation records
 
 These entries describe each stage at close. Later evidence and the current next task are summarized above. The original approvals and limits remain in force.
+
+## S5 approval follow-up (2026-12-24)
+
+**Assignment.** S5 is approved subject to the following work:
+
+1. Resolve CI run 51541212259 on `694078d` at its cause, and review the earlier unexplained frame failure.
+2. Open the S5 PR, address review, merge when green and verify main.
+3. Treat the local-mode WebSocket gap as a release blocker alongside issue #3. Fix it within the architecture if practical, otherwise document the limits and the remedy, keeping security reports private.
+4. Run a targeted `write-delta` benchmark: Haiku 5.5, at least 20 seeds per task, T6–T8, L2 and L4, matched arms.
+5. Run a pre-S6 optimization pass on a separate branch, pushed and not merged.
+
+Stop before S6.
+
+**CI (item 1).** Each failure was traced, not rerun until green ([details](docs/s5.md#intermittent-test-failures-after-the-s4c-merge)):
+
+- `694078d`, `background_windows_start_in_the_background`. A test race: an autofocus report arrived after the test's starting point. Reproduced 2/30 on two loaded cores, then 0/40 with a settled starting point.
+- The earlier frame failure. A product reporting window, fixed: a refused frame is reported `blocked` until it commits.
+- `pickers_and_permissions_are_refused_honestly`. A test race on rebuilt media controls.
+- `ee22a4f`, `cancellation_after_dispatch_reports_unknown_and_cleans_up`. A fixed-time signal outran a slow launch. The signal now follows the server's write. The 1.2-second fill on CI is unexplained.
+- In the first relay gate run, `closed_tabs_answer_with_tab_closed`. A product race, fixed: a self-closing tab was answered `outcome_unknown`. 70/70 loaded runs after the fix. A different step failed once in 20 loaded runs before it and did not recur; its cause is unknown.
+
+**Cleanup defect.** Data roots were removed in directory order, which could delete the owner record first. An interrupted removal then left a root that `schlub cleanup` could not prove was a leftover. 280 such roots had built up in `/tmp` from benchmark and soak hosts. The owner record is now removed last.
+
+**WebSocket gap (item 3)** ([S5](docs/s5.md#websocket-gap-closed), [D4](docs/decisions/D4-host-boundary.md), [security](docs/security.md#s5-implementation)).
+
+- **The relay.** In local mode a SOCKS5 relay in the controller carries every browser connection. It admits only the exact host and port of a granted loopback origin and never resolves a name. It serves only sockets owned by Schlub's user: another user's connection was reset unanswered.
+- **WebRTC.** WebRTC UDP, a second channel found while testing, is stopped by a profile preference. Each fix has a test and a negative control.
+- **The S1 grader** accepts exactly the relay's listener and still fails any other.
+- **Remaining limits.**
+  - Local mode still trusts the browser to honor its proxy setting.
+  - WebTransport was not tested.
+  - Same-user processes can reach the relay. They gain nothing from it.
+  - Independent review is a release prerequisite.
+
+**Gates** on `0344af2` ([evidence](evidence/s5/README.md#after-approval-connection-relay-and-ci-fixes)):
+
+- **S1 pass** 8/8: 3,931 packets, 0 non-fixture.
+- **S2 pass** 9/9.
+- **S3 pass** 8/8.
+- **Host boundary pass.**
+- **Clean-host install pass.**
+- Workspace 308/308, clippy and fmt clean.
+- No soak was rerun after the relay.
+
+**Benchmark tooling.** Agent runs now record writing acts, deltas delivered and observes right after a write. A recount of the 0ef8047 runs found that the headline `write-delta` arm delivered a delta on 25 of 25 writes made without `return`, and the default arm on none. T7's writes mostly asked for `return: "summary"`, so the experiment did not touch them.
 
 ## S5 record (2026-12-23)
 
