@@ -1,0 +1,7 @@
+{"v": 1, "id": "first-task", "op": "batch", "args": {"steps": [
+  {"op": "navigate", "args": {"kind": "go", "url": "http://127.0.0.1:8400/form"}},
+  {"op": "act", "args": {"kind": "fill", "target": {"label": "City"}, "text": "Lisbon"}},
+  {"op": "act", "args": {"kind": "click", "target": {"role": "button", "name": "Save"},
+                         "expect": {"kind": "visible", "target": {"role": "heading", "name": "Saved"}}}},
+  {"op": "observe", "args": {"view": "text", "maxBytes": 1024}}
+]}}

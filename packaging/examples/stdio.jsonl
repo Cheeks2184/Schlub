@@ -1,0 +1,4 @@
+{"jsonrpc": "2.0", "id": 1, "method": "schlub.call", "params": {"v": 1, "id": "open", "op": "navigate", "args": {"kind": "go", "url": "http://127.0.0.1:8400/form"}}}
+{"jsonrpc": "2.0", "id": 2, "method": "schlub.call", "params": {"v": 1, "id": "fill", "op": "act", "args": {"kind": "fill", "target": {"label": "City"}, "text": "Lisbon"}}}
+{"jsonrpc": "2.0", "id": 3, "method": "schlub.call", "params": {"v": 1, "id": "save", "op": "act", "args": {"kind": "click", "target": {"role": "button", "name": "Save"}, "expect": {"kind": "visible", "target": {"role": "heading", "name": "Saved"}}}}}
+{"jsonrpc": "2.0", "id": 4, "method": "schlub.call", "params": {"v": 1, "id": "read", "op": "observe", "args": {"view": "text", "maxBytes": 1024}}}
