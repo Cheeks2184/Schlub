@@ -41,5 +41,6 @@ pub mod ledger;
 pub mod limits;
 pub mod policy;
 pub mod protocol;
+pub mod relay;
 pub mod runtime;
 pub mod transfer;

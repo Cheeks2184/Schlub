@@ -6,7 +6,7 @@
 //! or one complete lifetime of a persistent adapter (`stdio`, `mcp`, or the Rust
 //! client example) carrying the same single request.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::CString;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
@@ -139,6 +139,8 @@ pub struct RunOutcome {
     pub surviving_processes: usize,
     pub leftover_temp_entries: usize,
     pub unexpected_listeners: usize,
+    /// Whether the controller held its connection relay's listener (0 or 1).
+    pub relay_listeners: usize,
     pub peak_tree_pss_kib: u64,
     pub peak_controller_pss_kib: u64,
     pub controller_peak_rss_kib: u64,
@@ -161,9 +163,10 @@ fn count_entries(dir: &Path) -> usize {
     std::fs::read_dir(dir).map(|d| d.count()).unwrap_or(0)
 }
 
-/// Socket inodes in LISTEN state in this network namespace.
-fn listening_inodes() -> BTreeSet<u64> {
-    let mut out = BTreeSet::new();
+/// Socket inodes in LISTEN state in this network namespace, with their local
+/// address as `/proc/net/tcp*` prints it.
+fn listening_inodes() -> BTreeMap<u64, String> {
+    let mut out = BTreeMap::new();
     for file in ["/proc/net/tcp", "/proc/net/tcp6"] {
         let Ok(raw) = std::fs::read_to_string(file) else { continue };
         for line in raw.lines().skip(1) {
@@ -172,18 +175,37 @@ fn listening_inodes() -> BTreeSet<u64> {
                 && cols[3] == "0A"
                 && let Ok(inode) = cols[9].parse()
             {
-                out.insert(inode);
+                out.insert(inode, cols[1].to_string());
             }
         }
     }
     out
 }
 
-/// Listening sockets held open by any process in the controller's tree.
-fn tree_listeners(root: i32) -> usize {
+/// Schlub's local-mode connection relay listens on this loopback address
+/// (`schlub::relay::RELAY_IP`, 127.83.0.1), written as `/proc/net/tcp` stores
+/// it: the address bytes read as a little-endian integer on the hosts the gate
+/// supports.
+const RELAY_ADDR_HEX: &str = "0100537F";
+
+/// Listening sockets held by the controller's process tree.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+struct Listeners {
+    /// Any listener except the one below.
+    unexpected: usize,
+    /// One listener on the relay address held by the controller itself. The
+    /// relay is the local-mode connection check (docs/decisions/D4), not a
+    /// debug or control port: it serves only Schlub's own user and admits
+    /// only granted destinations. A second one, or one held by any other
+    /// process in the tree, counts as unexpected.
+    relay: usize,
+}
+
+fn tree_listeners(root: i32) -> Listeners {
     let listening = listening_inodes();
+    let mut found = Listeners::default();
     if listening.is_empty() {
-        return 0;
+        return found;
     }
     let mut pids: Vec<i32> = procs::descendants(root).into_iter().map(|p| p.pid).collect();
     pids.push(root);
@@ -195,14 +217,20 @@ fn tree_listeners(root: i32) -> usize {
                 let t = target.to_string_lossy();
                 if let Some(inode) = t.strip_prefix("socket:[").and_then(|s| s.strip_suffix(']'))
                     && let Ok(i) = inode.parse::<u64>()
-                    && listening.contains(&i)
+                    && let Some(addr) = listening.get(&i)
+                    && owned.insert(i)
                 {
-                    owned.insert(i);
+                    let relay = pid == root && addr.split(':').next() == Some(RELAY_ADDR_HEX);
+                    if relay && found.relay == 0 {
+                        found.relay = 1;
+                    } else {
+                        found.unexpected += 1;
+                    }
                 }
             }
         }
     }
-    owned.len()
+    found
 }
 
 /// The browser main process: the controller's direct child.
@@ -322,13 +350,16 @@ pub async fn run(fixture: &Fixture, spec: RunSpec) -> RunOutcome {
     let mut peak_ctrl = 0u64;
     let mut ctrl_hwm = 0u64;
     let mut listeners = 0usize;
+    let mut relay_listeners = 0usize;
     let interval = if spec.sample_memory { Duration::from_millis(40) } else { Duration::from_millis(20) };
     let deadline = started + spec.hard_timeout;
     let mut hard_timeout_hit = false;
 
     let status = loop {
         watch.observe(pid);
-        listeners = listeners.max(tree_listeners(pid));
+        let l = tree_listeners(pid);
+        listeners = listeners.max(l.unexpected);
+        relay_listeners = relay_listeners.max(l.relay);
         if spec.sample_memory {
             peak_tree = peak_tree.max(procs::tree_pss_kib(pid));
             peak_ctrl = peak_ctrl.max(procs::pss_kib(pid));
@@ -408,6 +439,7 @@ pub async fn run(fixture: &Fixture, spec: RunSpec) -> RunOutcome {
         surviving_processes: survivors.len(),
         leftover_temp_entries: leftover,
         unexpected_listeners: listeners,
+        relay_listeners,
         peak_tree_pss_kib: peak_tree,
         peak_controller_pss_kib: peak_ctrl,
         controller_peak_rss_kib: ctrl_hwm,
@@ -454,7 +486,35 @@ mod oracle_tests {
         let n = tree_listeners(child.id() as i32);
         let _ = child.kill();
         let _ = child.wait();
-        assert_eq!(n, 1, "listener held by the root process must be counted");
+        assert_eq!(n, Listeners { unexpected: 1, relay: 0 }, "listener held by the root process must be counted");
+    }
+
+    /// Spawn `python3` listening on `addrs` (in this process or in a child)
+    /// and return what the tree check sees.
+    fn listeners_of(script: &str) -> Listeners {
+        let mut child = std::process::Command::new("python3").args(["-I", "-c", script]).stdout(Stdio::piped()).spawn().expect("python3");
+        let mut line = String::new();
+        std::io::BufRead::read_line(&mut std::io::BufReader::new(child.stdout.as_mut().unwrap()), &mut line).unwrap();
+        let n = tree_listeners(child.id() as i32);
+        let _ = child.kill();
+        let _ = child.wait();
+        n
+    }
+
+    #[test]
+    fn only_the_controllers_own_relay_listener_is_accepted() {
+        let listen = |addrs: &str| {
+            format!(
+                "import socket,time\nfor a in {addrs}:\n  s=socket.socket(); s.bind((a,0)); s.listen(); globals().setdefault('k',[]).append(s)\nprint('up', flush=True); time.sleep(30)"
+            )
+        };
+        assert_eq!(listeners_of(&listen("['127.83.0.1']")), Listeners { unexpected: 0, relay: 1 });
+        // A second relay-address listener, or one beside it elsewhere: unexpected.
+        assert_eq!(listeners_of(&listen("['127.83.0.1','127.83.0.1']")), Listeners { unexpected: 1, relay: 1 });
+        assert_eq!(listeners_of(&listen("['127.83.0.1','127.0.0.1']")), Listeners { unexpected: 1, relay: 1 });
+        // Held by a child of the controller (a browser process, say): unexpected.
+        let child = "import subprocess,sys,time\nsubprocess.Popen([sys.executable,'-I','-c',\"import socket,time; s=socket.socket(); s.bind(('127.83.0.1',0)); s.listen(); time.sleep(2)\"])\ntime.sleep(0.5); print('up', flush=True); time.sleep(30)";
+        assert_eq!(listeners_of(child), Listeners { unexpected: 1, relay: 0 });
     }
 
     #[test]

@@ -20,8 +20,11 @@
 //!   and its redirects, carrying the synthetic marker [`MARK`].
 //! * `/s5/channels`: preconnect and DNS-prefetch hints, an `<object>` and a
 //!   download link, all aimed at the denied listener (channels a request
-//!   filter might miss). `/s5/socket`: a WebSocket aimed there (a known gap,
-//!   docs/s5.md#remaining-limits).
+//!   filter might miss). `/s5/socket`: a WebSocket aimed there, which
+//!   request interception never sees (Schlub's relay refuses it).
+//!   `/s5/rtc?udp=PORT`: a WebRTC connection whose STUN server is that
+//!   loopback UDP port (UDP the relay never sees; a profile preference keeps
+//!   WebRTC on proxied TCP).
 //! * `/s5/framed-download`: a main-site page framing the second site's
 //!   downloads page (a download a frame starts is judged by the frame's site).
 //! * `/s5/embed`: the framed document, with a button that reports a press.
@@ -96,6 +99,7 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx) -> i
         ("GET", "workers") => html(stream, &workers_page(&ctx.denied_origin)).await,
         ("GET", "channels") => html(stream, &channels_page(&ctx.denied_origin)).await,
         ("GET", "socket") => html(stream, &socket_page(&ctx.denied_origin)).await,
+        ("GET", "rtc") => html(stream, &rtc_page()).await,
         ("GET", "framed-download") => html(stream, &framed_download_page(&ctx.second_origin)).await,
         // Shared and service workers: each fetches from its own site and from
         // the denied listener (passed in the message), and reports both.
@@ -236,8 +240,8 @@ fn channels_page(denied: &str) -> String {
 }
 
 /// A WebSocket aimed at the denied listener. Chromium's request interception
-/// does not see WebSocket handshakes, so in local mode this reaches another
-/// port on a granted loopback host (a documented gap; the test is ignored).
+/// does not see WebSocket handshakes; without Schlub's relay this reached
+/// another port on a granted loopback host in local mode.
 fn socket_page(denied: &str) -> String {
     let ws = denied.replacen("http://", "ws://", 1);
     shell(
@@ -247,6 +251,18 @@ fn socket_page(denied: &str) -> String {
             "const out = document.getElementById('socket');\ntry {{ const s = new WebSocket({:?}); s.onopen = () => {{ out.textContent = 'Socket: open'; }}; s.onerror = () => {{ out.textContent = 'Socket: error'; }}; s.onclose = () => {{ if (out.textContent === 'Socket not tried') out.textContent = 'Socket: closed'; }}; }} catch (e) {{ out.textContent = 'Socket: ' + e.name; }}",
             format!("{ws}/s5/socket")
         ),
+    )
+}
+
+/// A WebRTC peer connection whose STUN server is the loopback UDP port in
+/// `?udp=`: gathering candidates sends a STUN request there unless WebRTC is
+/// held to proxied connections. Reports `RTC: done` once gathering ends (or
+/// after three seconds).
+fn rtc_page() -> String {
+    shell(
+        "RTC",
+        "<h1>RTC</h1>\n<p id=\"rtc\">RTC not tried</p>",
+        "const out = document.getElementById('rtc');\nconst port = new URLSearchParams(location.search).get('udp');\nconst done = () => { out.textContent = 'RTC: done'; };\ntry { const pc = new RTCPeerConnection({iceServers: [{urls: 'stun:127.0.0.1:' + port}]}); pc.createDataChannel('x'); pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') done(); }; pc.createOffer().then((o) => pc.setLocalDescription(o)); out.textContent = 'RTC: gathering'; } catch (e) { out.textContent = 'RTC: ' + e.name; }\nsetTimeout(done, 3000);",
     )
 }
 

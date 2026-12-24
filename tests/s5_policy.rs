@@ -406,16 +406,39 @@ async fn other_channels_do_not_reach_a_denied_port() {
 /// covers a broader setup. Ignored so the suite stays honest; run it with
 /// `--ignored` to see the gap.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[ignore = "known gap: WebSocket handshakes bypass request interception (docs/s5.md#remaining-limits)"]
 async fn a_socket_does_not_reach_a_denied_port() {
     let fx = Fixture::start().await.unwrap();
-    let s = S::start(builder().allow_origin(&fx.allowed_origin())).await;
+    let dir = TempDir::new("socket");
+    let report = dir.path().join("blocked.txt");
+    let s = S::start(builder().allow_origin(&fx.allowed_origin()).blocked_report(&report)).await;
     s.ok("navigate", json!({"kind": "go", "url": fx.s5_url("socket")})).await;
     let settled = s.visible(json!({"text": "Socket: error"})).await;
     tokio::time::sleep(Duration::from_millis(500)).await;
     s.close().await;
     let st = fx.snapshot();
     assert_eq!((st.denied_arrivals, st.denied_paths.clone()), (0, vec![]), "the socket reached the denied listener; {settled}");
+    // The operator's report names the refused destination (host and port).
+    let text = std::fs::read_to_string(&report).unwrap();
+    let denied = fx.denied_origin().trim_start_matches("http://").to_string();
+    assert!(text.contains("Direct connections refused") && text.contains(&format!("#   {denied}")), "{text}");
+}
+
+/// WebRTC's UDP passes neither the request policy nor the relay. A page's
+/// STUN request to a loopback UDP port arrived there on Chrome 159 until the
+/// profile held WebRTC to proxied connections (`engine::launch`).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn webrtc_sends_no_udp() {
+    let fx = Fixture::start().await.unwrap();
+    let udp = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+    udp.set_read_timeout(Some(Duration::from_millis(200))).unwrap();
+    let port = udp.local_addr().unwrap().port();
+    let s = S::start(builder().allow_origin(&fx.allowed_origin())).await;
+    s.ok("navigate", json!({"kind": "go", "url": fx.s5_url(&format!("rtc?udp={port}"))})).await;
+    let settled = s.visible(json!({"text": "RTC: done"})).await;
+    s.close().await;
+    let mut buf = [0u8; 2048];
+    let got = udp.recv_from(&mut buf).ok().map(|(n, from)| format!("{n} bytes from {from}"));
+    assert_eq!(got, None, "a datagram reached the UDP port; {settled}");
 }
 
 /// Output policy (docs/s5.md#output-policy). Every address Schlub reports is

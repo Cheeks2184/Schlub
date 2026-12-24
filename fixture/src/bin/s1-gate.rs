@@ -239,6 +239,8 @@ struct SuccessRun {
     surviving_processes: usize,
     leftover_temp_entries: usize,
     unexpected_listeners: usize,
+    /// 1 when the controller held its local-mode connection relay (D4).
+    relay_listeners: usize,
     writes: Vec<String>,
     denied_arrivals: u64,
     cleanup: Value,
@@ -290,6 +292,7 @@ async fn success_series(ctx: &Ctx, exe: &Path, label: &str, warmups: usize, runs
             surviving_processes: o.surviving_processes,
             leftover_temp_entries: o.leftover_temp_entries,
             unexpected_listeners: o.unexpected_listeners,
+            relay_listeners: o.relay_listeners,
             writes: st.writes.clone(),
             denied_arrivals: st.denied_arrivals,
             cleanup: o.result.get("cleanup").cloned().unwrap_or(Value::Null),
@@ -881,10 +884,21 @@ struct CaptureSummary {
     fixture_tcp_packets: u64,
     syn_to_allowed: u64,
     syn_to_denied: u64,
-    /// Packets that were not TCP between loopback addresses on a fixture port.
+    /// TCP between the browser and Schlub's connection relay (S5, local
+    /// mode): every browser connection goes to the relay, on its own
+    /// loopback address [`RELAY_IP`], and the relay connects only to granted
+    /// destinations (those packets count as fixture TCP).
+    relay_packets: u64,
+    /// Packets that were not TCP between loopback addresses on a fixture
+    /// port or with the relay.
     other_packets: u64,
     other_examples: Vec<String>,
 }
+
+/// Schlub's relay address (`schlub::relay::RELAY_IP`; this crate does not
+/// depend on the product, so the value is repeated here). A packet to or
+/// from it is Schlub's own hop, not a destination.
+const RELAY_IP: [u8; 4] = [127, 83, 0, 1];
 
 /// Minimal pcap reader for what tcpdump writes on Linux `lo`: classic pcap, link
 /// type Ethernet (1) or Linux cooked (113). Only headers are inspected.
@@ -927,16 +941,17 @@ fn summarize_pcap(bytes: &[u8], allowed: u16, denied: u16) -> Result<CaptureSumm
         }
         let ethertype = u16::from_be_bytes([pkt[link_len - 2], pkt[link_len - 1]]);
         let ip = &pkt[link_len..];
-        let (proto, l4, src_lo, dst_lo, desc) = match ethertype {
+        let (proto, l4, src_lo, dst_lo, relay, desc) = match ethertype {
             0x0800 if ip.len() >= 20 => {
                 let ihl = usize::from(ip[0] & 0x0f) * 4;
                 let src = [ip[12], ip[13], ip[14], ip[15]];
                 let dst = [ip[16], ip[17], ip[18], ip[19]];
-                (ip[9], ip.get(ihl..).unwrap_or(&[]), src[0] == 127, dst[0] == 127, format!("{src:?}->{dst:?}"))
+                let relay = src == RELAY_IP || dst == RELAY_IP;
+                (ip[9], ip.get(ihl..).unwrap_or(&[]), src[0] == 127, dst[0] == 127, relay, format!("{src:?}->{dst:?}"))
             }
             0x86dd if ip.len() >= 40 => {
                 let lo = |a: &[u8]| a[..15].iter().all(|b| *b == 0) && a[15] == 1;
-                (ip[6], &ip[40..], lo(&ip[8..24]), lo(&ip[24..40]), "ipv6".to_string())
+                (ip[6], &ip[40..], lo(&ip[8..24]), lo(&ip[24..40]), false, "ipv6".to_string())
             }
             other => {
                 note(&mut s, format!("ethertype {other:#06x}"));
@@ -950,6 +965,10 @@ fn summarize_pcap(bytes: &[u8], allowed: u16, denied: u16) -> Result<CaptureSumm
         let sport = u16::from_be_bytes([l4[0], l4[1]]);
         let dport = u16::from_be_bytes([l4[2], l4[3]]);
         let flags = l4[13];
+        if relay {
+            s.relay_packets += 1;
+            continue;
+        }
         let fixture = [allowed, denied];
         if !fixture.contains(&sport) && !fixture.contains(&dport) {
             note(&mut s, format!("tcp {desc} port {sport}->{dport}"));
@@ -983,8 +1002,8 @@ fn verify_capture_cmd(args: &[String]) -> i32 {
             // nothing in the namespace may be anything but fixture TCP on loopback.
             let pass = s.other_packets == 0 && s.syn_to_denied == probes && s.syn_to_allowed > 0;
             let detail = format!(
-                "{} packets; {} non-fixture; {} SYN to the denied port (grader probes: {probes}); {} SYN to the allowed port",
-                s.packets, s.other_packets, s.syn_to_denied, s.syn_to_allowed
+                "{} packets; {} non-fixture; {} SYN to the denied port (grader probes: {probes}); {} SYN to the allowed port; {} on the browser's hop to Schlub's relay",
+                s.packets, s.other_packets, s.syn_to_denied, s.syn_to_allowed, s.relay_packets
             );
             (pass, detail, serde_json::to_value(&s).unwrap())
         }
@@ -1079,5 +1098,11 @@ mod tests {
         ]);
         let s = summarize_pcap(&b, 8000, 9000).unwrap();
         assert_eq!((s.packets, s.fixture_tcp_packets, s.syn_to_allowed, s.syn_to_denied, s.other_packets), (5, 3, 1, 1, 2));
+        // The browser's hop to Schlub's relay (any port) is its own class;
+        // the relay's address is not a way around the denied-port count.
+        let b =
+            pcap_with(&[tcp4(lo, RELAY_IP, 40004, 41000, 0x02), tcp4(RELAY_IP, lo, 41000, 40004, 0x12), tcp4(lo, lo, 40005, 9000, 0x02)]);
+        let s = summarize_pcap(&b, 8000, 9000).unwrap();
+        assert_eq!((s.relay_packets, s.other_packets, s.syn_to_denied), (2, 0, 1));
     }
 }

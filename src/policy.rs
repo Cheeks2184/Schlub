@@ -86,6 +86,11 @@ struct BlockedLog {
     /// Refusals of origins past [`MAX_BLOCKED_ORIGINS`], and of URLs without
     /// an origin (other schemes).
     other: u64,
+    /// Direct connections the relay refused (`crate::relay`), by
+    /// `host:port`: WebSockets, and anything else the request policy does
+    /// not see. Bounded like `by_origin`; past it, only `other_connections`.
+    connections: BTreeMap<String, u64>,
+    other_connections: u64,
 }
 
 #[derive(Debug, Default)]
@@ -96,12 +101,16 @@ pub struct OriginPolicy {
     /// Under a host boundary: granted names and the recorded address each
     /// must resolve to (`crate::boundary`). Empty for local use.
     pins: Vec<(String, String)>,
+    /// Running under a verified host boundary (set with [`Self::pin`]): its
+    /// firewall checks every connection, so no relay is started. In local
+    /// mode Schlub's relay does (`crate::relay`).
+    boundary: bool,
 }
 
 impl Clone for OriginPolicy {
     /// A copy has the same grants and pins and starts with an empty record.
     fn clone(&self) -> Self {
-        OriginPolicy { allowed: self.allowed.clone(), blocked: Mutex::default(), pins: self.pins.clone() }
+        OriginPolicy { allowed: self.allowed.clone(), blocked: Mutex::default(), pins: self.pins.clone(), boundary: self.boundary }
     }
 }
 
@@ -133,13 +142,66 @@ impl OriginPolicy {
                 None => allowed.push((o, a)),
             }
         }
-        OriginPolicy { allowed, blocked: Mutex::default(), pins: Vec::new() }
+        OriginPolicy { allowed, blocked: Mutex::default(), pins: Vec::new(), boundary: false }
     }
 
     /// Resolve these granted names only to these addresses (a host boundary's
     /// record, `crate::boundary::pinned_rules`): `(name, address)` pairs.
+    /// Called only once a host boundary is verified, so it also marks the
+    /// policy as running under one ([`Self::under_boundary`]).
     pub fn pin(&mut self, pins: Vec<(String, String)>) {
         self.pins = pins;
+        self.boundary = true;
+    }
+
+    /// Whether a verified host boundary checks connections (else the relay
+    /// does, `crate::relay`).
+    pub fn under_boundary(&self) -> bool {
+        self.boundary
+    }
+
+    /// The (host, port) pair of every granted origin, at any access: what the
+    /// relay may connect to. Ports are effective (a scheme's default port
+    /// when the origin names none).
+    pub fn destinations(&self) -> Vec<(Host<String>, u16)> {
+        self.allowed
+            .iter()
+            .filter_map(|(o, _)| match o {
+                Origin::Tuple(_, h, p) => Some((h.clone(), *p)),
+                Origin::Opaque(_) => None,
+            })
+            .collect()
+    }
+
+    /// Record a direct connection the relay refused (`host:port`), for the
+    /// operator's review. Bounded like [`Self::record_blocked`].
+    pub fn record_connection_refused(&self, dest: &str) {
+        let mut log = self.blocked.lock().unwrap_or_else(|p| p.into_inner());
+        if dest.len() > MAX_LOGGED_ORIGIN {
+            log.other_connections += 1;
+            return;
+        }
+        let full = log.connections.len() >= MAX_BLOCKED_ORIGINS;
+        match log.connections.get_mut(dest) {
+            Some(n) => *n += 1,
+            None if full => log.other_connections += 1,
+            None => {
+                log.connections.insert(dest.to_string(), 1);
+            }
+        }
+    }
+
+    /// Refused direct connections to machine addresses or `localhost` (where
+    /// a page's socket to a local service shows), by destination.
+    pub fn connections_to_addresses_refused(&self) -> usize {
+        self.connections_refused().0.iter().filter(|(d, _)| connection_to_address(d)).count()
+    }
+
+    /// Direct connections refused so far: per destination (sorted), and the
+    /// count of others.
+    pub fn connections_refused(&self) -> (Vec<(String, u64)>, u64) {
+        let log = self.blocked.lock().unwrap_or_else(|p| p.into_inner());
+        (log.connections.iter().map(|(k, v)| (k.clone(), *v)).collect(), log.other_connections)
     }
 
     /// Parse an operator grant such as `http://127.0.0.1:8400`. Paths, queries,
@@ -262,9 +324,19 @@ impl OriginPolicy {
     /// line is commented out, so nothing is granted until a person removes
     /// the `#` from the lines they accept and relaunches with `--policy`.
     /// `None` when nothing was blocked.
-    pub fn blocked_report(&self) -> Option<String> {
+    ///
+    /// Refused connections to names never granted are background noise in
+    /// practice: Chromium's own services try a few in every run, and in local
+    /// mode a name would fail to resolve even without the relay. They are
+    /// listed when the report exists anyway, or when `with_names` asks for
+    /// them (the operator's report file), but on their own they never make a
+    /// report, so a clean run prints nothing.
+    pub fn blocked_report(&self, with_names: bool) -> Option<String> {
         let (list, other) = self.blocked();
-        if list.is_empty() && other == 0 {
+        let (conns, other_conns) = self.connections_refused();
+        let to_addresses = conns.iter().any(|(d, _)| connection_to_address(d));
+        let names_shown = with_names && !conns.is_empty();
+        if list.is_empty() && other == 0 && other_conns == 0 && !to_addresses && !names_shown {
             return None;
         }
         let mut out = String::from(
@@ -283,6 +355,34 @@ impl OriginPolicy {
         }
         if other > 0 {
             out.push_str(&format!("# ({other} more requests blocked: other schemes, or past {MAX_BLOCKED_ORIGINS} origins)\n"));
+        }
+        // Not origins: a WebSocket or other direct connection names only a
+        // host and port. Granting the matching http or https origin (any
+        // access) admits it; these lines are notes, never policy lines.
+        // Machine addresses (and `localhost`) come first: that is where a
+        // page's socket to another local service shows. Names follow
+        // separately, because the browser's own background services try a
+        // few (they never resolve or connect; before the relay they failed
+        // at name resolution instead).
+        let (addrs, names): (Vec<_>, Vec<_>) = conns.iter().partition(|(d, _)| connection_to_address(d));
+        let line = |out: &mut String, d: &str, n: u64| {
+            let n = if n == 1 { "1 attempt".to_string() } else { format!("{n} attempts") };
+            out.push_str(&format!("#   {d}    # {n}\n"));
+        };
+        if !addrs.is_empty() {
+            out.push_str("# Direct connections refused (WebSockets and others); granting the site's origin admits them:\n");
+            for (d, n) in &addrs {
+                line(&mut out, d, *n);
+            }
+        }
+        if !names.is_empty() {
+            out.push_str("# Connections to names never granted, refused (the browser's own services try some of these):\n");
+            for (d, n) in &names {
+                line(&mut out, d, *n);
+            }
+        }
+        if other_conns > 0 {
+            out.push_str(&format!("#   ({other_conns} more connections refused, past {MAX_BLOCKED_ORIGINS} destinations)\n"));
         }
         Some(out)
     }
@@ -318,6 +418,14 @@ impl OriginPolicy {
         }
         rules.join(" , ")
     }
+}
+
+/// Whether a relay destination (`host:port`, `[v6]:port`) is a machine
+/// address or `localhost` rather than another name.
+fn connection_to_address(dest: &str) -> bool {
+    let host = dest.rsplit_once(':').map_or(dest, |(h, _)| h);
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    host == "localhost" || host.parse::<std::net::IpAddr>().is_ok()
 }
 
 /// A URL reduced to what an agent needs: origin and path. A query or fragment
@@ -515,7 +623,7 @@ mod tests {
     #[test]
     fn blocked_origins_are_bounded_and_reported_for_review() {
         let p = tiered("resource http://r.test\n");
-        assert!(p.blocked_report().is_none());
+        assert!(p.blocked_report(true).is_none());
         p.record_blocked("http://r.test/page", Access::Page);
         p.record_blocked("http://r.test/frame", Access::Frame);
         p.record_blocked("http://x.test/a.js?token=secret", Access::Resource);
@@ -530,7 +638,7 @@ mod tests {
         assert_eq!((list[1].origin.as_str(), list[1].needed, list[1].requests), ("http://r.test", Access::Page, 1));
         assert_eq!(list[2].origin, "http://x.test");
         assert_eq!(other, 1);
-        let report = p.blocked_report().unwrap();
+        let report = p.blocked_report(true).unwrap();
         // Nothing in the report is granted until a person uncomments it, and
         // it carries origins only, never paths or queries.
         assert!(parse_policy_file(&report).unwrap().is_empty(), "{report}");
@@ -549,6 +657,35 @@ mod tests {
         let (list, other) = p.blocked();
         assert_eq!(list.len(), MAX_BLOCKED_ORIGINS);
         assert!(other >= 5);
+    }
+
+    #[test]
+    fn refused_connections_are_reported_as_notes_and_bounded() {
+        let p = policy(&["http://127.0.0.1:8400"]);
+        // The browser's own name lookups alone: nothing to report on stderr,
+        // but listed in the report file.
+        p.record_connection_refused("clients2.google.com:80");
+        assert!(p.blocked_report(false).is_none());
+        assert!(p.blocked_report(true).unwrap().contains("#   clients2.google.com:80    # 1 attempt"));
+        p.record_connection_refused("127.0.0.1:22");
+        p.record_connection_refused("127.0.0.1:22");
+        p.record_connection_refused("[::1]:6379");
+        p.record_connection_refused("localhost:5432");
+        p.record_connection_refused("accounts.google.com:443");
+        assert_eq!(p.connections_to_addresses_refused(), 3);
+        let report = p.blocked_report(false).unwrap();
+        // Notes only: nothing in them parses as a grant, even uncommented.
+        assert!(parse_policy_file(&report).unwrap().is_empty(), "{report}");
+        let (addrs, names) = report.split_once("names never granted").unwrap();
+        assert!(addrs.contains("#   127.0.0.1:22    # 2 attempts") && addrs.contains("[::1]:6379") && addrs.contains("localhost:5432"));
+        assert!(names.contains("accounts.google.com:443") && !addrs.contains("google"), "{report}");
+        for i in 0..(MAX_BLOCKED_ORIGINS + 3) {
+            p.record_connection_refused(&format!("127.0.0.1:{}", 1000 + i));
+        }
+        p.record_connection_refused(&"x".repeat(MAX_LOGGED_ORIGIN + 1));
+        let (list, other) = p.connections_refused();
+        assert_eq!(list.len(), MAX_BLOCKED_ORIGINS);
+        assert!(other >= 4, "{other}");
     }
 
     #[test]

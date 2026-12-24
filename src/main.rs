@@ -297,16 +297,20 @@ fn config(c: &Common) -> Result<RunConfig, String> {
 /// a policy file to review (`--blocked-report`, or a short note on stderr).
 /// Origins only, never paths or queries; nothing in it is granted.
 fn report_blocked(c: &Common, policy: &OriginPolicy) {
-    let report = policy.blocked_report();
+    let report = policy.blocked_report(false);
     if let Some(path) = &c.blocked_report {
-        let text = report.clone().unwrap_or_else(|| "# Schlub: nothing was blocked in this run.\n".to_string());
+        let text = policy.blocked_report(true).unwrap_or_else(|| "# Schlub: nothing was blocked in this run.\n".to_string());
         if let Err(e) = write_private(path, &text) {
             eprintln!("schlub: could not write the blocked-origin report to {path}: {e}");
         }
     }
     if let Some(r) = report {
         let n = r.lines().filter(|l| l.starts_with("# page ") || l.starts_with("# frame ") || l.starts_with("# resource ")).count();
+        let conns = policy.connections_to_addresses_refused();
         match &c.blocked_report {
+            Some(path) if conns > 0 => {
+                eprintln!("schlub: {n} origin(s) and {conns} direct connection destination(s) were blocked; review them in {path}")
+            }
             Some(path) => eprintln!("schlub: {n} origin(s) were blocked; review them in {path}"),
             None => eprint!("{r}"),
         }
