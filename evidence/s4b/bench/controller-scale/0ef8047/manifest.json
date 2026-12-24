@@ -1,0 +1,121 @@
+{
+  "startedAt": "2026-12-23T23:16:47.839Z",
+  "masterSeed": 20261222,
+  "repo": {
+    "commit": "0ef804731fa120524d8be27e57461c0e969e9d31",
+    "branch": "HEAD",
+    "dirty": false,
+    "dirtyPathCount": 0,
+    "dirtyPaths": [],
+    "note": "Dirty paths include the untracked bench/ directory of this benchmark; see README."
+  },
+  "host": {
+    "node": "v24.19.0",
+    "nodeExec": "/usr/local/bin/node",
+    "kernel": "Linux 7.0.0-44-generic",
+    "cpuModel": "AMD Ryzen AI 7 445 w/ Radeon 840M",
+    "logicalCpus": "6",
+    "memTotalMiB": 15126,
+    "cgroupVersion": "v2 (unified)",
+    "systemd": "systemd 255 (255.4-1ubuntu8.19)",
+    "desktopSession": "wayland / ubuntu:GNOME",
+    "timezone": "system default"
+  },
+  "chrome": {
+    "launcher": "/usr/bin/google-chrome",
+    "resolved": "/opt/google/chrome/google-chrome",
+    "version": "Google Chrome 159.0.8154.112",
+    "binarySha256": "aea09d69ce7f24d5901f6bfb15dd44d0c856e793e0a498f8d8393ec7d2c308ec"
+  },
+  "tools": {
+    "schlub": {
+      "argvTemplate": [
+        "<out>/controller-scale/bin/schlub",
+        "mcp",
+        "--allow-origin",
+        "http://127.0.0.1:41181",
+        "--engine",
+        "/usr/bin/google-chrome"
+      ],
+      "browserArgv": [
+        "/usr/bin/google-chrome",
+        "--headless",
+        "--remote-debugging-pipe",
+        "--user-data-dir=/tmp/schlub-G5y4XZ/profile",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-background-networking",
+        "--disable-component-update",
+        "--disable-domain-reliability",
+        "--disable-client-side-phishing-detection",
+        "--disable-sync",
+        "--disable-extensions",
+        "--disable-default-apps",
+        "--disable-breakpad",
+        "--no-pings",
+        "--password-store=basic",
+        "--use-mock-keychain",
+        "--deny-permission-prompts",
+        "--mute-audio",
+        "--window-size=1280,720",
+        "--disable-features=Translate,OptimizationHints,MediaRouter,DialMediaRouteProvider,AutofillServerCommunication,InterestFeedContentSuggestions,CertificateTransparencyComponentUpdater",
+        "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
+        "about:blank"
+      ],
+      "noSandboxFlagAbsent": true,
+      "headless": true,
+      "version": "schlub 0.2.0",
+      "once": {
+        "serverInfo": {
+          "name": "schlub",
+          "title": "Schlub browser",
+          "version": "0.2.0"
+        },
+        "toolCount": 12,
+        "toolListBytes": 16347,
+        "instructionBytes": 689,
+        "version": "schlub 0.2.0"
+      }
+    }
+  },
+  "protocol": {
+    "warmups": "one per tool, task T7 seed 99, discarded",
+    "order": "per seed block: task order and tool order from seeded mulberry32 (see schedule.json)",
+    "settleMs": 250,
+    "runTimeoutMs": 150000
+  },
+  "commandLine": [
+    "--out",
+    "<out>/controller-scale",
+    "--tasks",
+    "L1,L2,L3,L4,L2-visible,L4-visible",
+    "--tools",
+    "schlub"
+  ],
+  "profileDirsBefore": {
+    "schlub": 1527,
+    "playwright": 0,
+    "agent-browser": 0
+  },
+  "binaries": {
+    "buildRevision": "0ef804731fa120524d8be27e57461c0e969e9d31",
+    "schlub": {
+      "source": "<repo>/target/bench-build/release/schlub",
+      "sha256": "35b0fd7ea69ce74be0465f897f00606253110649467842f747b374f40c605a1e"
+    },
+    "fixture": {
+      "source": "<repo>/target/bench-build/release/schlub-fixture",
+      "sha256": "6e291b97a55c9b61976febb068b0f7cb9e62a8f6f8be4e4ef31152a13860dfa4"
+    }
+  },
+  "schlubBinarySha256": "35b0fd7ea69ce74be0465f897f00606253110649467842f747b374f40c605a1e",
+  "schlubExperiments": [],
+  "fixtureBinarySha256": "6e291b97a55c9b61976febb068b0f7cb9e62a8f6f8be4e4ef31152a13860dfa4",
+  "profileDirsAfter": {
+    "schlub": 1527,
+    "playwright": 0,
+    "agent-browser": 0
+  },
+  "finishedAt": "2026-12-23T23:17:44.223Z",
+  "totalWallMs": 56384
+}

@@ -124,6 +124,18 @@ pub struct Frames {
     pub changes: u64,
     /// Out-of-process frames left unobserved over [`MAX_CHILD_SESSIONS`].
     pub refused: u64,
+    /// Committed URL of each child frame, by frame ID (S5): a download a
+    /// frame starts is checked against the frame's own site, not the tab's.
+    /// Kept from navigation events, so it covers frames no read has seen.
+    /// Bounded by [`MAX_FRAME_HANDLES`]; a frame past it is unknown, and a
+    /// download from an unknown frame is refused.
+    urls: HashMap<String, String>,
+    /// Child frames whose latest document request the origin policy refused,
+    /// until the frame commits a document. Chrome commits its error page a
+    /// moment after the refusal; a read in between finds the frame's initial
+    /// empty document, which is reported `blocked` from this, not as an
+    /// empty frame of some origin. Bounded by [`MAX_FRAME_HANDLES`].
+    refused_navs: std::collections::HashSet<String>,
 }
 
 impl Frames {
@@ -180,20 +192,49 @@ impl Frames {
     }
 
     /// A frame committed a document: its earlier documents are gone.
-    pub fn navigated(&mut self, frame_id: &str, loader: &str) {
+    pub fn navigated(&mut self, frame_id: &str, loader: &str, url: &str) {
         self.docs.retain(|d| d.frame_id != frame_id || d.loader == loader);
+        self.refused_navs.remove(frame_id);
+        if self.urls.len() < MAX_FRAME_HANDLES || self.urls.contains_key(frame_id) {
+            self.urls.insert(frame_id.to_string(), url.to_string());
+        }
         self.changes += 1;
+    }
+
+    /// The origin policy refused a child frame's document request (S5).
+    pub fn nav_refused(&mut self, frame_id: &str) {
+        if self.refused_navs.len() < MAX_FRAME_HANDLES {
+            self.refused_navs.insert(frame_id.to_string());
+        }
+        self.changes += 1;
+    }
+
+    /// Whether a frame's latest document request was refused and it has not
+    /// committed a document since.
+    pub fn refused_pending(&self, frame_id: &str) -> bool {
+        self.refused_navs.contains(frame_id)
+    }
+
+    /// The committed URL of a child frame, if it is known.
+    pub fn url_of(&self, frame_id: &str) -> Option<&str> {
+        self.urls.get(frame_id).map(String::as_str)
     }
 
     /// A frame was removed or moved to another process.
     pub fn detached(&mut self, frame_id: &str) {
         self.docs.retain(|d| d.frame_id != frame_id);
+        // A frame moving to another process commits there again; until it
+        // does, a download it starts is from an unknown site.
+        self.urls.remove(frame_id);
+        self.refused_navs.remove(frame_id);
         self.changes += 1;
     }
 
     /// The top document was replaced: every frame document went with it.
     pub fn top_replaced(&mut self) {
         self.docs.clear();
+        self.urls.clear();
+        self.refused_navs.clear();
         self.changes += 1;
     }
 
@@ -203,6 +244,10 @@ impl Frames {
         // Sessions attached by a gone session go too (nested frames).
         while let Some(s) = gone.pop() {
             self.docs.retain(|d| d.sid.as_deref() != Some(s.as_str()));
+            if let Some(c) = self.children.iter().find(|c| c.sid == s) {
+                self.urls.remove(&c.frame_id);
+                self.refused_navs.remove(&c.frame_id);
+            }
             let nested: Vec<String> = self.children.iter().filter(|c| c.parent_sid == s).map(|c| c.sid.clone()).collect();
             self.children.retain(|c| c.sid != s);
             gone.extend(nested);
@@ -838,9 +883,11 @@ pub async fn set_up_child(conn: Connection, state: StateHandle, sid: String, wai
         ("Page.enable", json!({})),
         ("Page.addScriptToEvaluateOnNewDocument", json!({"source": super::act::GUARD_PRE, "worldName": WORLD_NAME})),
         ("Page.setInterceptFileChooserDialog", json!({"enabled": true})),
+        // Workers too, so they are released rather than held (see the tab's
+        // auto-attach in `session`).
         (
             "Target.setAutoAttach",
-            json!({"autoAttach": true, "waitForDebuggerOnStart": true, "flatten": true, "filter": [{"type": "iframe"}]}),
+            json!({"autoAttach": true, "waitForDebuggerOnStart": true, "flatten": true, "filter": [{"type": "iframe"}, {"type": "worker"}]}),
         ),
     ];
     for (m, p) in cmds {
@@ -866,6 +913,20 @@ pub async fn set_up_child(conn: Connection, state: StateHandle, sid: String, wai
     });
 }
 
+/// The URL a frame's site is judged by: its own for a web document, else
+/// the origin it inherited (`about:blank` and `about:srcdoc` frames run as
+/// their creator). An opaque origin stays non-web and matches no site.
+pub(crate) fn site_url(frame: &Value) -> String {
+    let url = frame["url"].as_str().unwrap_or_default();
+    if url.starts_with("http://") || url.starts_with("https://") {
+        return url.to_string();
+    }
+    match frame["securityOrigin"].as_str() {
+        Some(o) if o.starts_with("http://") || o.starts_with("https://") => o.to_string(),
+        _ => url.to_string(),
+    }
+}
+
 /// One event of an out-of-process frame session `sid` of the tab whose state
 /// is `state`. Only frame bookkeeping and file choosers: the frame's dialogs
 /// arrive on the tab's session, and its lifecycle is not the tab's.
@@ -875,8 +936,9 @@ pub(crate) fn handle_child_event(ev: &Event, state: &StateHandle, sid: &str) {
             let f = &ev.params["frame"];
             let id = f["id"].as_str().unwrap_or_default().to_string();
             let loader = f["loaderId"].as_str().unwrap_or_default().to_string();
+            let url = site_url(f);
             state.update(|s| {
-                s.frames.navigated(&id, &loader);
+                s.frames.navigated(&id, &loader, &url);
                 s.events.push("frame", json!({"change": "navigated"}));
             });
         }
@@ -901,8 +963,9 @@ pub(crate) fn note_top_frame_event(ev: &Event, state: &StateHandle) {
             }
             let id = f["id"].as_str().unwrap_or_default().to_string();
             let loader = f["loaderId"].as_str().unwrap_or_default().to_string();
+            let url = site_url(f);
             state.update(|s| {
-                s.frames.navigated(&id, &loader);
+                s.frames.navigated(&id, &loader, &url);
                 s.events.push("frame", json!({"change": "navigated"}));
             });
         }
@@ -945,5 +1008,21 @@ mod tests {
         assert_eq!(f.handle("F2"), "f2");
         assert_eq!(f.handle("F1"), "f1");
         assert_eq!(f.frame_of_handle("f2"), Some("F2"));
+    }
+
+    #[test]
+    fn a_refused_frame_navigation_lasts_until_the_frame_commits() {
+        let mut f = Frames::default();
+        f.nav_refused("F1");
+        f.nav_refused("F2");
+        assert!(f.refused_pending("F1") && f.refused_pending("F2"));
+        // The error page (or any later document) commits.
+        f.navigated("F1", "L1", "chrome-error://chromewebdata/");
+        assert!(!f.refused_pending("F1"));
+        f.detached("F2");
+        assert!(!f.refused_pending("F2"));
+        f.nav_refused("F3");
+        f.top_replaced();
+        assert!(!f.refused_pending("F3"));
     }
 }

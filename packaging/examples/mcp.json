@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "schlub": {
+      "command": "schlub",
+      "args": ["mcp", "--allow-origin", "http://127.0.0.1:8400"]
+    }
+  }
+}

@@ -164,9 +164,9 @@ Extraction reads rows into typed columns without a model reading the page. Field
 ```json
 {"ok":true,"effect":"none","data":{"extraction":"x1","offset":0,"total":30,"cursor":"x1+3",
  "columns":["ref","order","customer","qty","link"],
- "rows":[["e14","#1001","Åsa Lindqvist",null,"http://127.0.0.1:8400/s3/orders/1001?ref=t"],
-  ["e15","#1002","Ada Lovelace",5,"http://127.0.0.1:8400/s3/orders/1002?ref=t"],
-  ["e16","#1003","Zoë Müller",5,"http://127.0.0.1:8400/s3/orders/1003?ref=t"]],
+ "rows":[["e14","#1001","Åsa Lindqvist",null,"http://127.0.0.1:8400/s3/orders/1001?…"],
+  ["e15","#1002","Ada Lovelace",5,"http://127.0.0.1:8400/s3/orders/1002?…"],
+  ["e16","#1003","Zoë Müller",5,"http://127.0.0.1:8400/s3/orders/1003?…"]],
  "issues":[{"row":0,"field":"qty","reason":"not_integer"}],"source":"untrusted_page"}}
 ```
 
@@ -174,6 +174,7 @@ Extraction reads rows into typed columns without a model reading the page. Field
 - A value that does not convert is `null` with an issue; it is never guessed. Add `"required": true` to list such rows as invalid instead.
 - Continue with `{"cursor":"x1+3"}` alone. The extraction is frozen at its first read, so pages never skip or repeat rows. A cursor from a page that has since changed document is `stale_view`.
 - `selector` with `nth` picks the n-th match inside a row when a row has several, such as two links.
+- A link's address comes back as origin and path; a query or fragment shows as `?…` or `#…`, because links often carry tokens and personal data there. To open a row's link, click it through the row's ref: `{"op":"act","args":{"kind":"click","target":{"role":"link","within":{"ref":"e14"}}}}`.
 
 ## Waiting and events
 

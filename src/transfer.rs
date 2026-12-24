@@ -70,11 +70,21 @@ pub struct Grants {
     pub max_bytes: u64,
     pub started: Instant,
     pub ttl: Option<Duration>,
+    /// The sites (ASCII origins) that may take part in a transfer: receive an
+    /// upload, start a kept download, be printed (S5, [`Grants::bind_sites`]).
+    pub sites: Vec<String>,
 }
 
 impl Default for Grants {
     fn default() -> Self {
-        Grants { uploads: Vec::new(), destination: None, max_bytes: limits::DEFAULT_TRANSFER_BYTES, started: Instant::now(), ttl: None }
+        Grants {
+            uploads: Vec::new(),
+            destination: None,
+            max_bytes: limits::DEFAULT_TRANSFER_BYTES,
+            started: Instant::now(),
+            ttl: None,
+            sites: Vec::new(),
+        }
     }
 }
 
@@ -85,11 +95,13 @@ pub struct GrantFlags {
     pub download_dir: Option<String>,
     pub max_bytes: Option<String>,
     pub ttl: Option<String>,
+    /// `--transfer-origin`, repeatable (S5).
+    pub sites: Vec<String>,
 }
 
 impl GrantFlags {
     pub fn is_empty(&self) -> bool {
-        self.uploads.is_empty() && self.download_dir.is_none() && self.max_bytes.is_none() && self.ttl.is_none()
+        self.uploads.is_empty() && self.download_dir.is_none() && self.max_bytes.is_none() && self.ttl.is_none() && self.sites.is_empty()
     }
 }
 
@@ -127,7 +139,52 @@ impl Grants {
         }
         let destination =
             f.download_dir.as_deref().map(|d| Destination::open(Path::new(d)).map_err(|e| format!("--download-dir: {e}"))).transpose()?;
-        Ok(Grants { uploads, destination, max_bytes, started: Instant::now(), ttl })
+        Ok(Grants { uploads, destination, max_bytes, started: Instant::now(), ttl, sites: Vec::new() })
+    }
+
+    /// Bind the grants to sites (S5, least privilege). `named` are the
+    /// `--transfer-origin` values; each must be allowed as a page or frame
+    /// origin, because only a document can receive or start a transfer.
+    /// Without any, a session that allows exactly one such origin binds to it;
+    /// a session that allows several must name them, so a file meant for one
+    /// site is never offered to every site the session can reach.
+    pub fn bind_sites(&mut self, policy: &crate::policy::OriginPolicy, named: &[String]) -> Result<(), String> {
+        use crate::policy::{Access, OriginPolicy};
+        if !self.any() {
+            return if named.is_empty() { Ok(()) } else { Err("--transfer-origin needs a file grant (--upload or --download-dir)".into()) };
+        }
+        let documents: Vec<String> = policy.origins_at(Access::Page).into_iter().chain(policy.origins_at(Access::Frame)).collect();
+        let mut sites = Vec::new();
+        for n in named {
+            let o = OriginPolicy::parse_grant(n).map_err(|e| format!("--transfer-origin {e}"))?.ascii_serialization();
+            if !documents.contains(&o) {
+                return Err(format!(
+                    "--transfer-origin {o}: allow it as a page or frame origin first (only a page can send or receive a file)"
+                ));
+            }
+            if !sites.contains(&o) {
+                sites.push(o);
+            }
+        }
+        if sites.is_empty() {
+            match documents.len() {
+                0 | 1 => sites = documents,
+                _ => {
+                    return Err(format!(
+                        "this session allows {} sites; name the ones that may send or receive files with --transfer-origin (docs/file-grants.md#sites)",
+                        documents.len()
+                    ));
+                }
+            }
+        }
+        sites.sort();
+        self.sites = sites;
+        Ok(())
+    }
+
+    /// Whether the document at `url` may take part in a transfer.
+    pub fn site_allowed(&self, url: &str) -> bool {
+        self.sites.iter().any(|s| *s == crate::policy::origin_of(url))
     }
 
     /// Whether any file grant exists (the `file` tool is then offered).
@@ -156,6 +213,7 @@ impl Grants {
             "uploads": self.uploads.iter().map(|u| json!({"name": u.name, "fileName": u.file_name, "bytes": u.bytes, "sha256": u.sha256})).collect::<Vec<_>>(),
             "downloads": self.downloads(),
             "maxBytes": self.max_bytes,
+            "sites": self.sites,
         });
         if let Some(t) = self.ttl {
             let left = t.saturating_sub(self.started.elapsed());

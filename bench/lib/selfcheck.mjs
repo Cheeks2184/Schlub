@@ -15,12 +15,16 @@
 
 import { resolve, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { TASKS, SCALE_TASKS, listItemFor, unpaidAtLeast5 } from "../tasks.mjs";
+import { TASKS, SCALE_TASKS, listItemFor, unpaidAtLeast5, parseSeedValues, seedsFor } from "../tasks.mjs";
 import { startFixture } from "./fixture.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const exeArg = process.argv.indexOf("--exe");
 const exe = exeArg >= 0 ? process.argv[exeArg + 1] : join(HERE, "..", "..", "target/release/schlub-fixture");
+// --seed-values 1-20: check the controls for those seed values too (as an agent run with the
+// same option will use them), instead of each task's own list.
+const svArg = process.argv.indexOf("--seed-values");
+const seedValues = svArg >= 0 ? parseSeedValues(process.argv[svArg + 1]) : null;
 
 const fx = await startFixture(resolve(exe));
 const results = [];
@@ -35,7 +39,7 @@ function check(task, seed, control, expectPass, grade, note = "") {
 
 try {
   for (const task of TASKS) {
-    for (const seed of task.seeds) {
+    for (const seed of seedsFor(task, seedValues)) {
       const truth = task.truthPath ? await fx.getJson(`/s3/${task.truthPath(seed)}`) : null;
       const g = (ledger, answer) => task.grade({ seed, ledger, answer, truth });
       switch (task.id) {
@@ -120,7 +124,7 @@ try {
   // task's expected writes. A wrong target changes the item of the task's last write; a
   // missing step drops the first write of a two-step task (L3, L4).
   for (const task of SCALE_TASKS) {
-    for (const seed of task.seeds) {
+    for (const seed of seedsFor(task, seedValues)) {
       const want = task.expectedLedger({ seed });
       const g = (ledger) => task.grade({ seed, ledger, answer: undefined, truth: null });
       const last = want.at(-1);

@@ -73,6 +73,7 @@ bench/overnight.sh plan                    # the whole S4 evaluation plan, then 
   the run in flight finish, records `stoppedAt` and `completedRuns` in the manifest, and exits 3.
   Runners start in their own session, so a Ctrl-C reaches only the job script, never a half-finished run.
 - `OUT` changes the output root; `SEEDS` the agent seeds per task.
+- Each task runs at most its own five seed values. For a powered rerun of a few tasks, call `node agent/run.mjs` with `--seed-values 1-20` (a list or ranges), which replaces every task's list. The manifest records `seedValues`, and a resume with different values is refused. Check the graders for those values first: `node lib/selfcheck.mjs --seed-values 1-20` (1,240 controls pass at `0344af2`'s fixture).
 - `EVIDENCE` changes the publish root (default `evidence/s3/bench`, relative to the repository root). An S4a run publishes to `evidence/s4a/bench`. Nothing is published by a run that stops early.
 - `EXPERIMENTS` (comma-separated: `write-delta`, `network-hints`, `scoped-reads`; see [S4a experiments](../docs/s4a.md#experiments)) runs Schlub with those operator switches. The job gets its own name, such as `agent+write-delta`, so the default arm for the commit is untouched, and the manifest records `schlubExperiments`. An unknown name is refused before any run (`bench/lib/experiments.mjs`, tested in `experiments.test.mjs`). Compare an arm only with the default arm of the same commit.
 - `TOOLS` (comma-separated) restricts the controller and agent jobs to some tools. A job run with a set other than its own (all three; Schlub for an arm) keeps its rows but is not marked done, so a later run can complete it.
@@ -277,6 +278,30 @@ Rules that keep the measures honest:
 Run `npm test` to check the derivations against synthetic positive and broken controls. The live
 form of the timeout control is a `result=noop` page, where the status line never appears: Schlub
 returns an `outcome_unknown` envelope with `detail.waitedMs`, which the derivation counts.
+
+## Write-delta measures
+
+These count what the write-delta experiment (`--experiment write-delta`, [S4a experiments](../docs/s4a.md#experiments))
+delivered. They are Schlub-only and come from the agent transcript. Other tools return plain text,
+so their values are `null` with the reason in `writeDeltaUnmeasured`.
+
+| Measure | Definition | Source |
+| --- | --- | --- |
+| `writingActs` | `act` calls whose kind can write, whatever their `return`. The kinds are Schlub's `Action::can_write` (not hover, focus or scroll): `click`, `doubleClick`, `tap`, `fill`, `type`, `clear`, `check`, `select`, `key`, `pointer`, `drag`. Batch steps are not counted | Tool calls in the transcript, by tool name and `input.kind` |
+| `deltasDelivered` | Of those, the calls whose result carried a delta (`data.view.view` is `"delta"`), however the delta was requested. A call with no recorded result counts as not delivered | Tool results, matched to their call by ID |
+| `observeAfterWrite` | `observe` calls whose immediately preceding Schlub call was a writing act. Non-Schlub calls are skipped; a batch is one Schlub call that is not an act | Tool calls in call order |
+
+Rules for reading them:
+
+- **Requested deltas are counted.** A default-arm run can deliver a delta if the agent passed
+  `return: "delta"` itself. `deltasDelivered` does not separate that from the experiment's delta. An
+  explicit `return: "summary"` is never changed by the experiment, so that write delivers nothing even in the arm.
+- **Counts, not savings.** In the paired comparison (`compare.mjs`) these rows are per-run counts. A
+  write-delta arm should show more deltas delivered than the default, and fewer observes right after a write.
+- **Recount old jobs.** `node bench/lib/recount.mjs JOB_DIR ...` recomputes the fields from a job's
+  `transcripts/` and `runs.jsonl` without writing to it. It counts valid rows only, as the summaries do.
+- **Batches are not measured.** No recorded 0ef8047 job made a `schlub_batch` call, so the batch case is
+  untested against real transcripts.
 
 ## Known asymmetries
 

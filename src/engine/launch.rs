@@ -16,6 +16,9 @@
 //!   signal, so a killed controller cannot leave it running.
 //! * The sandbox is never disabled. There is deliberately no flag for it.
 //! * Browser flags are fixed here; jobs cannot add any.
+//! * In local mode every connection goes through Schlub's relay
+//!   (`crate::relay`), which admits only granted destinations; under a host
+//!   boundary its firewall does that instead.
 
 use std::ffi::{CString, OsString};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
@@ -75,10 +78,33 @@ impl DataRoot {
         buf.pop();
         let path = PathBuf::from(OsString::from_vec(buf));
         let root = DataRoot { path, removed: false };
+        // The owner record comes first, so a root whose controller dies at any
+        // later point can be proven a leftover (`crate::cleanup`).
+        root.write_owner(&crate::cleanup::owner_record(), true)?;
         for sub in ["profile", "home", "tmp", "config", "cache", "data"] {
             std::fs::create_dir(root.path.join(sub))?;
         }
         Ok(root)
+    }
+
+    /// Write (or append to) the owner record, private to this user.
+    fn write_owner(&self, text: &str, create: bool) -> std::io::Result<()> {
+        use std::io::Write;
+        use std::os::unix::fs::OpenOptionsExt;
+        let mut o = std::fs::OpenOptions::new();
+        if create {
+            o.write(true).create_new(true);
+        } else {
+            o.append(true);
+        }
+        let mut f = o.mode(0o600).custom_flags(libc::O_NOFOLLOW).open(self.path.join(crate::cleanup::OWNER_FILE))?;
+        f.write_all(text.as_bytes())
+    }
+
+    /// Record the browser's pid (its session id) in the owner record, so
+    /// cleanup can find the browser's helpers after an abrupt end.
+    pub fn record_browser(&self, pid: i32) -> std::io::Result<()> {
+        self.write_owner(&crate::cleanup::browser_line(pid), false)
     }
 
     pub fn path(&self) -> &Path {
@@ -90,19 +116,15 @@ impl DataRoot {
         if self.removed {
             return true;
         }
+        // The owner record goes last (`cleanup::remove_root_tree`), so an
+        // interrupted removal still leaves a provable leftover.
         for _ in 0..3 {
-            match std::fs::remove_dir_all(&self.path) {
-                Ok(()) => {
-                    self.removed = true;
-                    return true;
-                }
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                    self.removed = true;
-                    return true;
-                }
-                // A dying helper may still be writing; retry briefly.
-                Err(_) => std::thread::sleep(std::time::Duration::from_millis(30)),
+            if crate::cleanup::remove_root_tree(&self.path) {
+                self.removed = true;
+                return true;
             }
+            // A dying helper may still be writing; retry briefly.
+            std::thread::sleep(std::time::Duration::from_millis(30));
         }
         false
     }
@@ -151,7 +173,7 @@ fn high_fd(fd: OwnedFd) -> std::io::Result<OwnedFd> {
 
 /// Fixed browser arguments. Each disables a background service that could reach the
 /// network or write outside the data root, or pins behaviour the controller relies on.
-pub fn browser_args(root: &Path, policy: &OriginPolicy) -> Vec<OsString> {
+pub fn browser_args(root: &Path, policy: &OriginPolicy, relay: Option<std::net::SocketAddr>) -> Vec<OsString> {
     let profile = root.join("profile");
     let mut args: Vec<OsString> = vec![
         "--headless".into(),
@@ -176,10 +198,32 @@ pub fn browser_args(root: &Path, policy: &OriginPolicy) -> Vec<OsString> {
         "--use-mock-keychain".into(),
         "--deny-permission-prompts".into(),
         "--mute-audio".into(),
+        // HTTP over TCP only: no QUIC (UDP), which a host boundary blocks and
+        // which would only add failed attempts (S5).
+        "--disable-quic".into(),
+        // Bounds the HTTP cache only (the largest grower in a long session;
+        // Chrome would otherwise size it from free disk space). Other profile
+        // stores (service-worker caches, IndexedDB) are not capped (S5 limit).
+        format!("--disk-cache-size={}", crate::limits::BROWSER_DISK_CACHE_BYTES).into(),
         "--window-size=1280,720".into(),
         "--disable-features=Translate,OptimizationHints,MediaRouter,DialMediaRouteProvider,AutofillServerCommunication,InterestFeedContentSuggestions,CertificateTransparencyComponentUpdater".into(),
     ];
-    args.push(format!("--host-resolver-rules={}", policy.host_resolver_rules()).into());
+    let mut rules = policy.host_resolver_rules();
+    if let Some(r) = relay {
+        // The resolver's `MAP * ~NOTFOUND` covers IP literals too, the
+        // relay's own address included: without this exception the browser
+        // cannot reach its proxy and every load fails.
+        rules.push_str(&format!(" , EXCLUDE {}", r.ip()));
+    }
+    args.push(format!("--host-resolver-rules={rules}").into());
+    if let Some(r) = relay {
+        // Every connection through the relay (local mode, `crate::relay`).
+        // `<-loopback>` removes Chromium's implicit bypass of loopback hosts,
+        // which are the only ones local mode grants; without it, loopback
+        // connections would go direct and the relay would check nothing.
+        args.push(format!("--proxy-server=socks5://{r}").into());
+        args.push("--proxy-bypass-list=<-loopback>".into());
+    }
     args.push("about:blank".into());
     args
 }
@@ -189,11 +233,30 @@ pub fn browser_args(root: &Path, policy: &OriginPolicy) -> Vec<OsString> {
 /// extension frame that exposes no page text to the protocol (measured on
 /// Chrome 159; docs/s4c.md#pdf-coverage), and a download is quarantined under
 /// a grant or refused, never shown in a frame the agent could act in.
+///
+/// Network prediction is off (`net.network_prediction_options` = 2, "never";
+/// S5). Otherwise Chrome preconnects to a frame's origin before the request
+/// reaches the request policy: a page framing a denied loopback port opened a
+/// TCP connection to it in 10 of 10 runs on Chrome 159, and 0 of 10 with this
+/// setting (`tests/s5_policy.rs`). Names never resolve for ungranted hosts
+/// (`--host-resolver-rules`), but IP literals need no lookup. The host
+/// boundary (docs/s5.md#host-boundary) is still what stops connections.
+///
+/// WebRTC may use only proxied connections (`webrtc.ip_handling_policy` =
+/// `disable_non_proxied_udp`, S5). WebRTC's UDP never passes the relay or the
+/// request policy: a page's STUN request reached a denied loopback UDP port
+/// on Chrome 159 without this, and did not with it. The command-line switch
+/// of the same name had no effect there. With it WebRTC can only use TCP
+/// through the proxy, which the relay refuses unless the destination is
+/// granted. Under a host boundary the firewall drops UDP anyway.
 fn write_profile_preferences(root: &Path) -> std::io::Result<()> {
     use std::os::unix::fs::DirBuilderExt;
     let dir = root.join("profile").join("Default");
     std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&dir)?;
-    std::fs::write(dir.join("Preferences"), br#"{"plugins":{"always_open_pdf_externally":true}}"#)
+    std::fs::write(
+        dir.join("Preferences"),
+        br#"{"plugins":{"always_open_pdf_externally":true},"net":{"network_prediction_options":2},"webrtc":{"ip_handling_policy":"disable_non_proxied_udp"}}"#,
+    )
 }
 
 /// Spawn the browser. The caller owns cleanup of the returned process.
@@ -245,7 +308,7 @@ fn font_config_xml(cache: &Path) -> Option<String> {
     ))
 }
 
-pub fn spawn(engine: &Path, root: &DataRoot, policy: &OriginPolicy) -> std::io::Result<Spawned> {
+pub fn spawn(engine: &Path, root: &DataRoot, policy: &OriginPolicy, relay: Option<std::net::SocketAddr>) -> std::io::Result<Spawned> {
     // Parent writes commands -> child reads on fd 3.
     let (cmd_child_read, cmd_parent_write) = cloexec_pipe()?;
     // Child writes replies on fd 4 -> parent reads.
@@ -260,7 +323,7 @@ pub fn spawn(engine: &Path, root: &DataRoot, policy: &OriginPolicy) -> std::io::
 
     let r = root.path();
     let mut cmd = Command::new(engine);
-    cmd.args(browser_args(r, policy))
+    cmd.args(browser_args(r, policy, relay))
         .env_clear()
         .env("HOME", r.join("home"))
         .env("TMPDIR", r.join("tmp"))
@@ -374,7 +437,12 @@ mod tests {
     #[test]
     fn args_never_disable_the_sandbox_or_open_a_port() {
         let policy = OriginPolicy::new(vec![OriginPolicy::parse_grant("http://127.0.0.1:1").unwrap()]);
-        let args = browser_args(Path::new("/x"), &policy);
+        let relay = std::net::SocketAddr::new(crate::relay::RELAY_IP.into(), 4321);
+        let args = browser_args(Path::new("/x"), &policy, Some(relay));
+        assert!(args.iter().any(|a| *a == *format!("--proxy-server=socks5://{relay}")), "connections go through the relay");
+        assert!(args.iter().any(|a| a == "--proxy-bypass-list=<-loopback>"), "loopback is relayed too");
+        let rules = args.iter().map(|a| a.to_string_lossy()).find(|a| a.starts_with("--host-resolver-rules=")).unwrap().into_owned();
+        assert!(rules.ends_with(&format!("EXCLUDE {}", relay.ip())), "the relay's address resolves: {rules}");
         for a in &args {
             let s = a.to_string_lossy();
             assert!(!s.contains("no-sandbox"), "{s}");
@@ -383,5 +451,7 @@ mod tests {
             assert!(!s.contains("remote-allow-origins"), "{s}");
         }
         assert!(args.iter().any(|a| a == "--remote-debugging-pipe"));
+        let cache = format!("--disk-cache-size={}", crate::limits::BROWSER_DISK_CACHE_BYTES);
+        assert!(args.iter().any(|a| *a == *cache), "the disk cache is bounded");
     }
 }

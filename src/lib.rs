@@ -16,7 +16,9 @@
 //! * [`adapter`]    – CLI framing, JSON-RPC subprocess and MCP projections;
 //! * [`client`]     – async Rust client over the subprocess protocol;
 //! * [`doctor`]     – host and browser diagnostics;
+//! * [`cleanup`]    – data-root owner records and `schlub cleanup` for proven leftovers;
 //! * [`policy`]     – exact-origin grants and URL redaction;
+//! * [`boundary`]   – the host boundary required for sites beyond loopback;
 //! * [`cdp`]        – bounded DevTools protocol transport over the pipe;
 //! * [`engine`]     – launch, sandbox verification, teardown;
 //! * [`browser`]    – page session, targeting, actions and observations.
@@ -25,8 +27,10 @@
 //! of the other modules is unstable before 1.0.
 
 pub mod adapter;
+pub mod boundary;
 pub mod browser;
 pub mod cdp;
+pub mod cleanup;
 pub mod client;
 pub mod compat;
 pub mod controller;
@@ -37,5 +41,6 @@ pub mod ledger;
 pub mod limits;
 pub mod policy;
 pub mod protocol;
+pub mod relay;
 pub mod runtime;
 pub mod transfer;

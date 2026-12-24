@@ -1,0 +1,264 @@
+{
+  "masterSeed": 20261222,
+  "blockTaskOrder": {
+    "1": [
+      "L2",
+      "L1",
+      "L3",
+      "L4-visible",
+      "L2-visible",
+      "L4"
+    ],
+    "2": [
+      "L2",
+      "L2-visible",
+      "L1",
+      "L4",
+      "L4-visible",
+      "L3"
+    ],
+    "3": [
+      "L3",
+      "L4-visible",
+      "L2",
+      "L1",
+      "L2-visible",
+      "L4"
+    ],
+    "4": [
+      "L2-visible",
+      "L4-visible",
+      "L4",
+      "L3",
+      "L2",
+      "L1"
+    ],
+    "5": [
+      "L3",
+      "L1",
+      "L2",
+      "L4-visible",
+      "L4",
+      "L2-visible"
+    ]
+  },
+  "runs": [
+    {
+      "phase": "warmup",
+      "tool": "schlub",
+      "task": "T7",
+      "seed": 99,
+      "block": 0
+    },
+    {
+      "phase": "measured",
+      "tool": "schlub",
+      "task": "L2",
+      "seed": 1,
+      "block": 1
+    },
+    {
+      "phase": "measured",
+      "tool": "schlub",
+      "task": "L1",
+      "seed": 1,
+      "block": 1
+    },
+    {
+      "phase": "measured",
+      "tool": "schlub",
+      "task": "L3",
+      "seed": 1,
+      "block": 1
+    },
+    {
+      "phase": "measured",
+      "tool": "schlub",
+      "task": "L4-visible",
+      "seed": 1,
+      "block": 1
+    },
+    {
+      "phase": "measured",
+      "tool": "schlub",
+      "task": "L2-visible",
+      "seed": 1,
+      "block": 1
+    },
+    {
+      "phase": "measured",
+      "tool": "schlub",
+      "task": "L4",
+      "seed": 1,
+      "block": 1
+    },
+    {
+      "phase": "measured",
+      "tool": "schlub",
+      "task": "L2",
+      "seed": 2,
+      "block": 2
+    },
+    {
+      "phase": "measured",
+      "tool": "schlub",
+      "task": "L2-visible",
+      "seed": 2,
+      "block": 2
+    },
+    {
+      "phase": "measured",
+      "tool": "schlub",
+      "task": "L1",
+      "seed": 2,
+      "block": 2
+    },
+    {
+      "phase": "measured",
+      "tool": "schlub",
+      "task": "L4",
+      "seed": 2,
+      "block": 2
+    },
+    {
+      "phase": "measured",
+      "tool": "schlub",
+      "task": "L4-visible",
+      "seed": 2,
+      "block": 2
+    },
+    {
+      "phase": "measured",
+      "tool": "schlub",
+      "task": "L3",
+      "seed": 2,
+      "block": 2
+    },
+    {
+      "phase": "measured",
+      "tool": "schlub",
+      "task": "L3",
+      "seed": 3,
+      "block": 3
+    },
+    {
+      "phase": "measured",
+      "tool": "schlub",
+      "task": "L4-visible",
+      "seed": 3,
+      "block": 3
+    },
+    {
+      "phase": "measured",
+      "tool": "schlub",
+      "task": "L2",
+      "seed": 3,
+      "block": 3
+    },
+    {
+      "phase": "measured",
+      "tool": "schlub",
+      "task": "L1",
+      "seed": 3,
+      "block": 3
+    },
+    {
+      "phase": "measured",
+      "tool": "schlub",
+      "task": "L2-visible",
+      "seed": 3,
+      "block": 3
+    },
+    {
+      "phase": "measured",
+      "tool": "schlub",
+      "task": "L4",
+      "seed": 3,
+      "block": 3
+    },
+    {
+      "phase": "measured",
+      "tool": "schlub",
+      "task": "L2-visible",
+      "seed": 4,
+      "block": 4
+    },
+    {
+      "phase": "measured",
+      "tool": "schlub",
+      "task": "L4-visible",
+      "seed": 4,
+      "block": 4
+    },
+    {
+      "phase": "measured",
+      "tool": "schlub",
+      "task": "L4",
+      "seed": 4,
+      "block": 4
+    },
+    {
+      "phase": "measured",
+      "tool": "schlub",
+      "task": "L3",
+      "seed": 4,
+      "block": 4
+    },
+    {
+      "phase": "measured",
+      "tool": "schlub",
+      "task": "L2",
+      "seed": 4,
+      "block": 4
+    },
+    {
+      "phase": "measured",
+      "tool": "schlub",
+      "task": "L1",
+      "seed": 4,
+      "block": 4
+    },
+    {
+      "phase": "measured",
+      "tool": "schlub",
+      "task": "L3",
+      "seed": 5,
+      "block": 5
+    },
+    {
+      "phase": "measured",
+      "tool": "schlub",
+      "task": "L1",
+      "seed": 5,
+      "block": 5
+    },
+    {
+      "phase": "measured",
+      "tool": "schlub",
+      "task": "L2",
+      "seed": 5,
+      "block": 5
+    },
+    {
+      "phase": "measured",
+      "tool": "schlub",
+      "task": "L4-visible",
+      "seed": 5,
+      "block": 5
+    },
+    {
+      "phase": "measured",
+      "tool": "schlub",
+      "task": "L4",
+      "seed": 5,
+      "block": 5
+    },
+    {
+      "phase": "measured",
+      "tool": "schlub",
+      "task": "L2-visible",
+      "seed": 5,
+      "block": 5
+    }
+  ]
+}

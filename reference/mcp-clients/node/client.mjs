@@ -6,33 +6,47 @@
  *
  *   node reference/mcp-clients/node/client.mjs [SCHLUB_BIN] [FIXTURE_BIN]
  *
- * Each run starts one `schlub-fixture` (the sites under test, whose admin origin is never given
- * to the browser) and one `schlub mcp` server over stdio, then checks in order:
+ * One `schlub-fixture` (the sites under test, whose admin origin is never given to the
+ * browser) serves the whole run. Three `schlub mcp` processes then run, each over stdio, and
+ * the checks are named after what they prove:
  *
- * 1. Discovery. The SDK negotiates by `initialize`. This SDK version does not speak the
- *    2026-07-28 modern protocol, so the expected version is 2025-11-25. A transport hook
- *    records the handshake bytes. The tool list must be exactly the ten `schlub_*` tools, each
- *    with an object `inputSchema`, and `schlub_describe` must succeed.
- * 2. Task. `schlub_batch` opens the allowed form, fills City with "Lisbon", clicks Save, waits
- *    for the "Saved" heading and reads the page. The outcome must be `ok` with effect `verified`
- *    and show "City saved: Lisbon". The fixture's own ledger, read over its admin origin, must
- *    also record the save.
- * 3. Cancellation. `schlub_wait` on a heading that never appears is abandoned by an
- *    AbortSignal after 500 ms. The SDK must send `notifications/cancelled` for that request,
- *    which the transport hook records. The server then finishes the request with a `cancelled`
- *    receipt and effect `none`. The first status read may still say `pending`, which
- *    docs/interface.md allows, so this check polls until `done` within a bound and records what
- *    it saw first.
+ * 1. discovery, task, cancel (the main session, default TMPDIR)
+ *    - Discovery. The SDK negotiates by `initialize`. This SDK version does not speak the
+ *      2026-07-28 modern protocol, so the expected version is 2025-11-25. A transport hook
+ *      records the handshake bytes. The tool list must be exactly the twelve `schlub_*` tools,
+ *      each with an object `inputSchema`, and `schlub_describe` must succeed.
+ *    - Task. `schlub_batch` opens the allowed form, fills City with "Lisbon", clicks Save, waits
+ *      for the "Saved" heading and reads the page. The outcome must be `ok` with effect
+ *      `verified` and show "City saved: Lisbon". The fixture's own ledger, read over its admin
+ *      origin, must also record the save.
+ *    - Cancel. `schlub_wait` on a heading that never appears is abandoned by an AbortSignal
+ *      after 500 ms. The SDK must send `notifications/cancelled` for that request, which the
+ *      transport hook records. The server then finishes the request with a `cancelled` receipt
+ *      and effect `none`. The first status read may still say `pending`, which
+ *      docs/interface.md allows, so this check polls until `done` within a bound and records
+ *      what it saw first.
+ * 2. loss (its own private TMPDIR)
+ *    The controller is killed with SIGKILL while a `schlub_wait` is in flight. The in-flight
+ *    call must fail with a connection error promptly (not succeed, not hang), a later call must
+ *    fail as closed, and the exact error shapes are recorded. The folder is kept for check 3.
+ * 3. cleanup (its own private TMPDIR, then the loss folder)
+ *    - Normal close. A session is closed with `client.close()`. Within 10 s the schlub process
+ *      must have exited, the folder must hold no `schlub-*` data root, and no process may still
+ *      name the folder.
+ *    - After the loss. `schlub cleanup` run with TMPDIR set to the loss folder must print
+ *      `removed` and leave no `schlub-*` root and no process that names that folder.
  *
  * Stdout carries exactly one JSON summary line. Diagnostics go to stderr. The exit status is 0
  * only if every assertion passed.
  */
-import { spawn } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
 
 // This file lives at reference/mcp-clients/node/client.mjs, so the repo root is three levels up.
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -63,20 +77,38 @@ const STATUS_POLL_MS = 50;
 const STATUS_DEADLINE_MS = 5000; // bound for the cancelled request to reach "done"
 const FIRST_STATUS_MAX_MS = 1000; // the status call itself must return promptly
 const CANCEL_BUDGET_MS = 5000; // cancellation must take effect well before the 20 s deadline
+const LOSS_REQUEST_ID = 'loss-me';
+const LOSS_PENDING_MS = 5000; // bound for the in-flight wait to show as pending before the kill
+const LOSS_SETTLE_MS = 15000; // bound for a call to fail after the controller is killed
+const EXIT_BOUND_MS = 10000; // bound for the process and its folder to be clean after close
 const FIXTURE_TIMEOUT_MS = 10000;
 const RUN_TIMEOUT_MS = 120000;
 
 const round = (ms) => Math.round(ms * 10) / 10;
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
-/** Collects every failed assertion so one run reports all of its problems. */
+/**
+ * Collects every failed assertion so one run reports all of its problems. Each assertion
+ * belongs to a named check (discovery, task, cancel, loss, cleanup); `results` maps each
+ * check that ran to 'pass' or 'fail', so the summary reports them separately.
+ */
 class Checks {
   constructor() {
     this.failures = [];
+    this.results = {};
+    this.section = null;
+  }
+
+  begin(name) {
+    this.section = name;
+    this.results[name] ??= 'pass';
   }
 
   expect(condition, message) {
-    if (!condition) this.failures.push(message);
+    if (!condition) {
+      this.failures.push(this.section ? `${this.section}: ${message}` : message);
+      if (this.section) this.results[this.section] = 'fail';
+    }
     return condition;
   }
 }
@@ -172,6 +204,174 @@ async function readLedger(admin) {
   return res.json();
 }
 
+// ---------------------------------------------------------------------------------------------
+// Process and folder helpers for the loss and cleanup checks. They read /proc and the data root
+// layout that src/engine/launch.rs and src/cleanup.rs define; they never write to the host.
+// ---------------------------------------------------------------------------------------------
+
+const ROOT_NAME = /^schlub-[A-Za-z0-9]{6}$/; // a data root: `schlub-` plus six mkdtemp characters
+
+/** A fresh private folder for one schlub process's TMPDIR (mkdtemp: mode 0700). */
+function privateFolder() {
+  return mkdtempSync(join(tmpdir(), 'mcp-check-'));
+}
+
+/** Data roots (`schlub-XXXXXX`) directly inside a folder. */
+function rootsIn(folder) {
+  return readdirSync(folder)
+    .filter((name) => ROOT_NAME.test(name))
+    .map((name) => join(folder, name));
+}
+
+/** The controller and browser pids from the single data root's owner record, or null. */
+function ownerIn(folder) {
+  const roots = rootsIn(folder);
+  if (roots.length !== 1) return null;
+  let text;
+  try {
+    text = readFileSync(join(roots[0], 'owner'), 'utf8');
+  } catch {
+    return null;
+  }
+  const controller = /^controller (\d+) \d+$/m.exec(text);
+  const browser = /^browser (\d+)(?: \d+)?$/m.exec(text);
+  return {
+    root: roots[0],
+    controller: controller ? Number(controller[1]) : null,
+    browser: browser ? Number(browser[1]) : null,
+  };
+}
+
+/** The parent pid of a process from /proc, or null when it is gone. */
+function parentPid(pid) {
+  let stat;
+  try {
+    stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
+  } catch {
+    return null;
+  }
+  // Field 2 (the command name) is in parentheses and may hold spaces; the fields after it follow.
+  const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
+  return Number(fields[1]);
+}
+
+/** Whether a pid names a live process. A zombie has already ended and holds nothing. */
+function pidAlive(pid) {
+  let stat;
+  try {
+    stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
+  } catch {
+    return false;
+  }
+  const state = stat.slice(stat.lastIndexOf(')') + 2).split(' ')[0];
+  return state !== 'Z' && state !== 'X';
+}
+
+/** Pids of processes with an argument (on the command line) that contains `needle`. */
+function pidsNaming(needle) {
+  const pids = [];
+  for (const entry of readdirSync('/proc')) {
+    if (!/^\d+$/.test(entry)) continue;
+    let cmdline;
+    try {
+      cmdline = readFileSync(`/proc/${entry}/cmdline`, 'utf8');
+    } catch {
+      continue; // gone, or not readable by this user
+    }
+    if (cmdline.split('\0').some((arg) => arg.includes(needle))) pids.push(Number(entry));
+  }
+  return pids;
+}
+
+/** Poll `test` every 100 ms until it returns a truthy value or `ms` passes. Returns it, or null. */
+async function pollUntil(ms, test) {
+  const deadline = performance.now() + ms;
+  for (;;) {
+    const value = test();
+    if (value) return value;
+    if (performance.now() >= deadline) return null;
+    await sleep(100);
+  }
+}
+
+/** Await `promise` for at most `ms`. Reports how it ended; never throws. */
+async function settle(promise, ms) {
+  let timer;
+  const timeout = new Promise((resolveTimeout) => {
+    timer = setTimeout(() => resolveTimeout({ settled: 'hang' }), ms);
+  });
+  const first = promise.then(
+    (value) => ({ settled: 'resolved', value }),
+    (error) => ({ settled: 'rejected', error }),
+  );
+  const outcome = await Promise.race([first, timeout]);
+  clearTimeout(timer);
+  return outcome;
+}
+
+/** The parts of an error that the report records: its class, name, JSON-RPC code and message. */
+function errorShape(error) {
+  return {
+    class: error?.constructor?.name ?? null,
+    name: error?.name ?? null,
+    code: error?.code ?? null,
+    message: String(error?.message ?? error),
+  };
+}
+
+/**
+ * Whether an error is the transport kind: the SDK's ConnectionClosed, or a plain message saying
+ * the connection closed or was never open. An outcome, a server error or a timeout is not.
+ */
+function isConnectionError(error) {
+  if (error instanceof McpError) return error.code === ErrorCode.ConnectionClosed;
+  return /connection|closed|not connected/i.test(String(error?.message ?? ''));
+}
+
+/** Wait for a child's stderr pipe to end (bounded), so everything it wrote is captured. */
+async function streamEnd(stream) {
+  if (stream.readableEnded) return;
+  await new Promise((done) => {
+    const timer = setTimeout(done, 2000);
+    stream.once('end', () => {
+      clearTimeout(timer);
+      done();
+    });
+  });
+}
+
+/**
+ * Stop whatever is still running for a folder this check made, then remove the folder. Used on
+ * every exit, so a failed run does not leave browsers behind. Only folders from privateFolder().
+ */
+function disposeFolder(folder) {
+  for (const pid of pidsNaming(folder)) {
+    try {
+      process.kill(pid, 'SIGKILL');
+    } catch {
+      // already gone
+    }
+  }
+  rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+}
+
+/** A schlub mcp client over stdio whose TMPDIR is `folder`. The SDK merges this over its default env. */
+function connectWithTmpdir(schlubBin, allowed, folder) {
+  const transport = new StdioClientTransport({
+    command: schlubBin,
+    args: ['mcp', '--allow-origin', allowed],
+    env: { TMPDIR: folder },
+    // Capture stderr instead of inheriting it, so the check can assert it stayed empty.
+    stderr: 'pipe',
+  });
+  let stderrText = '';
+  transport.stderr.on('data', (chunk) => {
+    stderrText += chunk.toString('utf8');
+  });
+  const client = new Client({ name: 'mcp-conformance-check-node', version: '1.0.0' });
+  return { transport, client, stderr: () => stderrText };
+}
+
 /** One `schlub mcp` process: discovery, the task, then cancellation. */
 async function runSession({ schlubBin, allowed, admin, checks, summary }) {
   const wire = [];
@@ -181,7 +381,7 @@ async function runSession({ schlubBin, allowed, admin, checks, summary }) {
     new StdioClientTransport({
       command: schlubBin,
       args: ['mcp', '--allow-origin', allowed],
-      // Capture stderr instead of inheriting it, so the check can assert it stayed empty.
+      // Capture stderr instead of inheriting it, so the check can assert it is empty.
       stderr: 'pipe',
     }),
     wire,
@@ -197,6 +397,7 @@ async function runSession({ schlubBin, allowed, admin, checks, summary }) {
     await client.connect(transport);
 
     // 1. Discovery. The protocol version comes from the captured `initialize` exchange.
+    checks.begin('discovery');
     const initRequest = wire.find((e) => e.dir === 'out' && e.message.method === 'initialize');
     const initResult = wire.find((e) => e.dir === 'in' && e.message.result && 'protocolVersion' in e.message.result);
     summary.protocolVersion = initResult?.message.result.protocolVersion ?? null;
@@ -226,6 +427,7 @@ async function runSession({ schlubBin, allowed, admin, checks, summary }) {
     };
 
     // 2. Task: a real browser flow through the allowed form.
+    checks.begin('task');
     t = performance.now();
     const batch = await client.callTool(
       {
@@ -270,6 +472,7 @@ async function runSession({ schlubBin, allowed, admin, checks, summary }) {
     };
 
     // 3. Cancellation: abandon a wait that cannot finish, then ask the server for its status.
+    checks.begin('cancel');
     const waitArgs = {
       until: { kind: 'visible', target: { role: 'heading', name: 'Never' } },
       timeoutMs: CANCEL_WAIT_DEADLINE_MS,
@@ -395,17 +598,237 @@ async function runSession({ schlubBin, allowed, admin, checks, summary }) {
     }
   }
   // The server has exited, so everything it wrote to stderr is in. Wait for the pipe to end.
-  const stream = transport.stderr;
-  if (!stream.readableEnded) {
-    await new Promise((done) => {
-      const timer = setTimeout(done, 2000);
-      stream.once('end', () => {
-        clearTimeout(timer);
-        done();
-      });
-    });
-  }
+  await streamEnd(transport.stderr);
+  checks.begin('cancel');
+  checks.expect(summary.closeError === null, `client.close() failed: ${summary.closeError}`);
+  checks.expect(stderrText === '', `schlub mcp wrote to stderr (${stderrText.length} chars): ${JSON.stringify(stderrText.slice(0, 200))}`);
+  summary.stderrBytes = Buffer.byteLength(stderrText, 'utf8');
   return stderrText;
+}
+
+/**
+ * The `loss` check. A `schlub_wait` is in flight when the controller is killed with SIGKILL.
+ * The in-flight call must fail with a connection error within LOSS_SETTLE_MS (not succeed,
+ * not hang), a later call must fail as closed, and the exact error shapes are recorded. Only
+ * the controller is killed. Its browser and helpers are left for `schlub cleanup` to reclaim
+ * (check `cleanup`), so this check does not clean up after itself.
+ */
+async function runLossSession({ schlubBin, allowed, checks, summary, folder }) {
+  checks.begin('loss');
+  const loss = {};
+  summary.loss = loss;
+  const { transport, client, stderr } = connectWithTmpdir(schlubBin, allowed, folder);
+  await client.connect(transport);
+  const pid = transport.pid;
+  loss.controllerPid = pid;
+  try {
+    const nav = outcomeOf(
+      await client.callTool({ name: 'schlub_navigate', arguments: { kind: 'go', url: `${allowed}/form?v=default` } }, undefined, {
+        timeout: 60000,
+      }),
+    );
+    checks.expect(nav.ok === true, `schlub_navigate did not return ok before the kill: ${JSON.stringify(nav)}`);
+
+    // The owner record must name this child, and a browser must be running, so the kill is a real
+    // loss of a live session rather than of an idle controller.
+    const owner = ownerIn(folder);
+    loss.owner = owner && { controller: owner.controller, browser: owner.browser };
+    checks.expect(owner !== null && owner.controller === pid, `owner record does not name the spawned schlub pid ${pid}`);
+    checks.expect(owner?.browser != null && pidAlive(owner.browser), 'no browser was running before the kill');
+    checks.expect(owner !== null && parentPid(pid) === process.pid, 'the killed controller is not a child of this client');
+
+    // Start a wait that cannot finish; it is the in-flight call the kill must fail.
+    let settledAt = null;
+    const inflight = client
+      .callTool(
+        {
+          name: 'schlub_wait',
+          arguments: {
+            until: { kind: 'visible', target: { role: 'heading', name: 'Never shown' } },
+            timeoutMs: 5000,
+            id: LOSS_REQUEST_ID,
+          },
+        },
+        undefined,
+        { timeout: 30000 },
+      )
+      .then(
+        (value) => {
+          settledAt = performance.now();
+          return { settled: 'resolved', value };
+        },
+        (error) => {
+          settledAt = performance.now();
+          return { settled: 'rejected', error };
+        },
+      );
+
+    // Do not kill until the server reports the wait as pending, so the kill lands mid-request.
+    let lastState = null;
+    const pendingDeadline = performance.now() + LOSS_PENDING_MS;
+    while (lastState !== 'pending' && lastState !== 'done' && performance.now() < pendingDeadline) {
+      const status = outcomeOf(
+        await client.callTool({ name: 'schlub_request', arguments: { kind: 'status', requestId: LOSS_REQUEST_ID } }),
+      );
+      lastState = status.data?.state ?? null;
+      if (lastState !== 'pending') await sleep(50);
+    }
+    loss.inFlight = { requestId: LOSS_REQUEST_ID, stateBeforeKill: lastState };
+    checks.expect(lastState === 'pending', `schlub_wait was not pending on the server before the kill (last state ${JSON.stringify(lastState)})`);
+
+    const killedAt = performance.now();
+    process.kill(pid, 'SIGKILL');
+    const outcome = await Promise.race([inflight, sleep(LOSS_SETTLE_MS).then(() => ({ settled: 'hang' }))]);
+    loss.inFlight.settled = outcome.settled;
+    loss.inFlight.settleMs = settledAt === null ? null : round(settledAt - killedAt);
+    if (outcome.settled === 'rejected') loss.inFlight.error = errorShape(outcome.error);
+    checks.expect(outcome.settled === 'rejected', `the in-flight schlub_wait after the kill was ${outcome.settled}, expected a connection error`);
+    checks.expect(
+      outcome.settled !== 'rejected' || isConnectionError(outcome.error),
+      `the in-flight schlub_wait failed, but not with a connection error: ${JSON.stringify(errorShape(outcome.error))}`,
+    );
+
+    // A call made after the loss must fail as closed, not succeed and not hang.
+    const later = await settle(
+      client.callTool({ name: 'schlub_describe', arguments: {} }, undefined, { timeout: LOSS_SETTLE_MS }),
+      LOSS_SETTLE_MS,
+    );
+    loss.laterCall = { tool: 'schlub_describe', settled: later.settled, settleMs: round(performance.now() - killedAt) };
+    if (later.settled === 'rejected') loss.laterCall.error = errorShape(later.error);
+    checks.expect(later.settled === 'rejected', `a call after the kill was ${later.settled}, expected it to fail as closed`);
+    checks.expect(
+      later.settled !== 'rejected' || isConnectionError(later.error),
+      `a call after the kill failed, but not as closed: ${JSON.stringify(errorShape(later.error))}`,
+    );
+
+    const gone = await pollUntil(EXIT_BOUND_MS, () => (!pidAlive(pid) ? round(performance.now() - killedAt) : null));
+    loss.controllerGoneMs = gone;
+    checks.expect(gone !== null, `the killed controller ${pid} is still running ${EXIT_BOUND_MS / 1000} s later`);
+    // What the kill left for `schlub cleanup`: the data root, and any browser process still naming the folder.
+    loss.leftAfterKill = { roots: rootsIn(folder).map((p) => basename(p)), processesNamingFolder: pidsNaming(folder).length };
+    checks.expect(loss.leftAfterKill.roots.length === 1, `expected one data root left by the kill, found ${JSON.stringify(loss.leftAfterKill.roots)}`);
+    // How long the browser processes that the kill orphaned keep naming the folder. Measured only; no
+    // cleanup happens here, so `schlub cleanup` (check `cleanup`) sees whatever is still running.
+    loss.orphanTimeline = [];
+    for (const atMs of [0, 50, 100, 200, 500]) {
+      const wait = killedAt + atMs - performance.now();
+      if (wait > 0) await sleep(wait);
+      loss.orphanTimeline.push({ atMs, processesNamingFolder: pidsNaming(folder).length });
+    }
+  } finally {
+    // Nothing may be left running on a failed path: kill the controller if the check did not.
+    if (pidAlive(pid)) process.kill(pid, 'SIGKILL');
+    try {
+      await client.close();
+    } catch (err) {
+      loss.closeError = errorShape(err);
+      checks.expect(false, `client.close() after the loss threw: ${JSON.stringify(loss.closeError)}`);
+    }
+    await streamEnd(transport.stderr);
+    loss.stderrBytes = Buffer.byteLength(stderr(), 'utf8');
+    checks.expect(stderr() === '', `schlub mcp wrote to stderr during the loss run (${loss.stderrBytes} bytes)`);
+  }
+}
+
+/**
+ * The `cleanup` check, in two parts. First a normal close: the process must exit, and the
+ * folder must end with no data root and no process naming it, within EXIT_BOUND_MS. Second,
+ * `schlub cleanup` run on the folder left by the `loss` check must reclaim it: it must print
+ * `removed`, and no root or process may remain.
+ */
+async function runCleanupSession({ schlubBin, allowed, checks, summary, lossFolder, folders }) {
+  checks.begin('cleanup');
+  const cleanup = { close: null, postLoss: null };
+  summary.cleanup = cleanup;
+
+  const folder = privateFolder();
+  folders.push(folder);
+  const { transport, client, stderr } = connectWithTmpdir(schlubBin, allowed, folder);
+  await client.connect(transport);
+  const pid = transport.pid;
+  try {
+    const nav = outcomeOf(
+      await client.callTool({ name: 'schlub_navigate', arguments: { kind: 'go', url: `${allowed}/form?v=default` } }, undefined, {
+        timeout: 60000,
+      }),
+    );
+    checks.expect(nav.ok === true, `schlub_navigate did not return ok before close: ${JSON.stringify(nav)}`);
+    const owner = ownerIn(folder);
+    const procsBeforeClose = pidsNaming(folder).length;
+    cleanup.close = { controllerPid: pid, browserPid: owner?.browser ?? null, processesNamingFolderBeforeClose: procsBeforeClose };
+    checks.expect(owner !== null && owner.controller === pid, `owner record does not name the spawned schlub pid ${pid}`);
+    // The check proves nothing unless a browser is running for the folder before the close.
+    checks.expect(procsBeforeClose > 0, 'no process named the folder before the close, so the check would prove nothing');
+
+    // The SDK's normal close: stdin ends and the controller exits on its own.
+    const closedAt = performance.now();
+    await client.close();
+    let last = null;
+    const clean = await pollUntil(EXIT_BOUND_MS, () => {
+      last = {
+        exited: !pidAlive(pid),
+        rootsLeft: rootsIn(folder).map((p) => basename(p)),
+        processesLeft: pidsNaming(folder),
+      };
+      const ok = last.exited && last.rootsLeft.length === 0 && last.processesLeft.length === 0;
+      return ok ? round(performance.now() - closedAt) : null;
+    });
+    cleanup.close.final = last;
+    cleanup.close.cleanMs = clean;
+    checks.expect(last?.exited === true, `schlub process ${pid} still running ${EXIT_BOUND_MS / 1000} s after close`);
+    checks.expect(
+      (last?.rootsLeft ?? []).length === 0,
+      `data root(s) left in the folder after close: ${JSON.stringify(last?.rootsLeft)}`,
+    );
+    checks.expect(
+      (last?.processesLeft ?? []).length === 0,
+      `process(es) still name the folder ${EXIT_BOUND_MS / 1000} s after close: ${JSON.stringify(last?.processesLeft)}`,
+    );
+  } finally {
+    try {
+      await client.close();
+    } catch {
+      // closing twice is not an error to report; the assertions above already decided the result
+    }
+    await streamEnd(transport.stderr);
+    const stderrBytes = Buffer.byteLength(stderr(), 'utf8');
+    if (cleanup.close) cleanup.close.stderrBytes = stderrBytes;
+    checks.expect(stderr() === '', `schlub mcp wrote to stderr during the cleanup run (${stderrBytes} bytes)`);
+  }
+
+  // After the loss: schlub cleanup, run with TMPDIR on the loss folder, reclaims the leftovers.
+  if (lossFolder === undefined) {
+    checks.expect(false, 'the loss check did not leave a folder for schlub cleanup');
+    return;
+  }
+  const r = spawnSync(schlubBin, ['cleanup'], {
+    env: { ...process.env, TMPDIR: lossFolder },
+    encoding: 'utf8',
+    timeout: 30000,
+  });
+  cleanup.postLoss = {
+    folder: lossFolder,
+    exitCode: r.status,
+    signal: r.signal,
+    stdout: (r.stdout ?? '').trim().split('\n'),
+    stderrBytes: (r.stderr ?? '').length,
+    rootsLeft: rootsIn(lossFolder).map((p) => basename(p)),
+    processesLeft: pidsNaming(lossFolder),
+  };
+  checks.expect(r.status === 0, `schlub cleanup exited ${r.status} (signal ${r.signal}), expected 0`);
+  checks.expect(/^removed /m.test(r.stdout ?? ''), `schlub cleanup did not print "removed": ${JSON.stringify((r.stdout ?? '').slice(0, 300))}`);
+  checks.expect(cleanup.postLoss.rootsLeft.length === 0, `data root(s) left after schlub cleanup: ${JSON.stringify(cleanup.postLoss.rootsLeft)}`);
+  checks.expect(cleanup.postLoss.processesLeft.length === 0, `process(es) still name the loss folder after schlub cleanup: ${JSON.stringify(cleanup.postLoss.processesLeft)}`);
+}
+
+/** Run one check as a section: a thrown error is recorded as that check's failure, not a crash. */
+async function runSection(checks, name, fn) {
+  checks.begin(name);
+  try {
+    await fn();
+  } catch (err) {
+    checks.expect(false, `threw ${JSON.stringify(errorShape(err))}`);
+  }
 }
 
 async function main(argv) {
@@ -430,6 +853,7 @@ async function main(argv) {
   let stderrText = '';
   let error = null;
   let watchdog = null;
+  const folders = []; // private TMPDIR folders this run made; all are disposed in `finally`
 
   try {
     for (const [label, path] of [
@@ -444,7 +868,17 @@ async function main(argv) {
     const timeout = new Promise((_, reject) => {
       watchdog = setTimeout(() => reject(new Error(`run exceeded ${RUN_TIMEOUT_MS / 1000} s`)), RUN_TIMEOUT_MS);
     });
-    stderrText = await Promise.race([runSession({ schlubBin, allowed, admin, checks, summary }), timeout]);
+    const work = (async () => {
+      const mainStderr = await runSession({ schlubBin, allowed, admin, checks, summary });
+      const lossFolder = privateFolder();
+      folders.push(lossFolder);
+      await runSection(checks, 'loss', () => runLossSession({ schlubBin, allowed, checks, summary, folder: lossFolder }));
+      await runSection(checks, 'cleanup', () =>
+        runCleanupSession({ schlubBin, allowed, checks, summary, lossFolder, folders }),
+      );
+      return mainStderr;
+    })();
+    stderrText = await Promise.race([work, timeout]);
     summary.fixtureStderrBytes = fixture.fixtureStderrBytes();
   } catch (err) {
     error = `${err?.name ?? 'Error'}: ${err?.message ?? err}`;
@@ -452,15 +886,22 @@ async function main(argv) {
     checks.failures.push(error);
   } finally {
     clearTimeout(watchdog);
+    for (const folder of folders) {
+      try {
+        disposeFolder(folder);
+      } catch (err) {
+        console.error(`could not dispose ${folder}: ${err?.message ?? err}`);
+      }
+    }
     if (fixtureChild) summary.fixtureExit = await stopFixture(fixtureChild);
   }
 
-  if (stderrText) {
-    checks.failures.push(`schlub mcp wrote to stderr (${stderrText.length} chars): ${JSON.stringify(stderrText.slice(0, 200))}`);
-  }
-  summary.stderrBytes = Buffer.byteLength(stderrText, 'utf8');
   summary.timingsMs = { total: round(performance.now() - started) };
-  if (summary.closeError) checks.failures.push(`client.close() failed: ${summary.closeError}`);
+  // Every named check must have run; a check that never started is a failure, not a pass.
+  for (const name of ['discovery', 'task', 'cancel', 'loss', 'cleanup']) {
+    if (!(name in checks.results)) checks.failures.push(`${name}: did not run`);
+  }
+  summary.checks = checks.results;
   summary.pass = checks.failures.length === 0;
   summary.failures = checks.failures;
   if (error !== null) summary.error = error;

@@ -57,6 +57,11 @@ pub const LAUNCH_BUDGET: Duration = Duration::from_secs(15);
 pub const GRACEFUL_CLOSE: Duration = Duration::from_millis(1500);
 /// Upper bound on the whole cleanup path after a deadline (docs/roadmap.md S1 gate: <= 5 s).
 pub const CLEANUP_GRACE: Duration = Duration::from_secs(4);
+/// Ceiling for the browser's HTTP disk cache in a session's data root (S5).
+/// Chrome otherwise sizes it from free disk space; a long session on real
+/// sites could fill that. The S5 soak saw the whole data root level off near
+/// 18 MB on the fixture.
+pub const BROWSER_DISK_CACHE_BYTES: u64 = 64 * 1024 * 1024;
 /// Browser stderr is kept only in a small internal ring for failure classification.
 pub const STDERR_RING_BYTES: usize = 16 * 1024;
 

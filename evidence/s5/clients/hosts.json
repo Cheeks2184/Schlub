@@ -1,0 +1,31 @@
+{
+  "check": "S5 agent host smoke",
+  "date": "2026-12-23",
+  "build": "Schlub 0.2.0 at 7d240c4 (release, sha256 a5f4331ed975ab70...)",
+  "chrome": "Google Chrome 159.0.8154.112",
+  "task": "Open the fixture's form, enter a city, save it, and confirm from the page. Graded by the fixture ledger (exactly one write of that city), the denied listener (0 arrivals) and leftovers in the server's private TMPDIR after the host exited.",
+  "hosts": [
+    {
+      "host": "Claude Code", "version": "2.1.353", "model": "claude-haiku-5-5",
+      "setup": "claude -p --mcp-config FILE --strict-mcp-config --allowedTools 'mcp__schlub__*'",
+      "result": "pass", "ledger": ["Lisbon"], "deniedArrivals": 0, "leftoverRoots": 0, "leftoverProcesses": 0, "seconds": 8.1, "costUsd": 0.0085,
+      "calls": ["navigate", "observe", "act fill (verified)", "act click (verified)", "observe x3"],
+      "notes": "A first attempt used a private TMPDIR path longer than 48 bytes (a harness mistake). Schlub refused to launch and said to set TMPDIR to a directory of at most 48 bytes; the model relayed that and wrote nothing."
+    },
+    {
+      "host": "Codex CLI", "version": "0.179.0", "model": "gpt-6.3-astra (the CLI's configured default, medium reasoning)",
+      "setup": "codex exec -s read-only with -c mcp_servers.schlub.{command,args,env} and -c mcp_servers.schlub.default_tools_approval_mode=\"approve\" (this server only, this run only)",
+      "result": "pass", "ledger": ["Porto"], "deniedArrivals": 0, "leftoverRoots": 0, "leftoverProcesses": 0, "seconds": 25.2,
+      "calls": ["batch (refused: observe without a view, step 1, nothing run)", "batch navigate+observe", "act fill (expectation_already_met warning)", "act click with expect visible status 'Porto' (outcome_unknown after 2 s: the confirmation is not a status; delivered, 'Do not repeat')", "observe text (shows 'City saved: Porto')"],
+      "notes": "Without the per-server approval setting, Codex's own policy refused every non-read-only Schlub tool in non-interactive mode ('MCP tool call requires approval, but approval policy is never'); the model reported it could not continue and nothing was written. After the unmet expectation the model observed instead of clicking again: one write."
+    },
+    {
+      "host": "T3 Code", "version": "not rechecked at S5", "result": "unverified at S5",
+      "notes": "Passed at S2 (0.1.17-nightly.20261219). Not rerun: it requires changing the operator's T3 Code MCP settings, which was not done unattended."
+    },
+    {
+      "host": "OpenClaw", "result": "unverified", "notes": "Not installed on the test host."
+    }
+  ],
+  "sdkClients": "reference/mcp-clients/node (TypeScript SDK 1.32.3) and reference/mcp-clients/python (mcp 2.4.0): discovery, task, cancel, loss and cleanup, 2 of 2 runs each; results in their READMEs."
+}

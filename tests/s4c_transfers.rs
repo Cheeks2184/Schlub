@@ -73,7 +73,16 @@ impl TempDir {
 
 impl Drop for TempDir {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        // A folder used as a session's TMPDIR can still hold its data root for
+        // a moment after the session is dropped: the controller removes it as
+        // it exits, which can race this removal and leave the folder behind.
+        // Retry briefly instead of leaking it into the system temp directory.
+        for _ in 0..50 {
+            match std::fs::remove_dir_all(&self.0) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => std::thread::sleep(Duration::from_millis(100)),
+                _ => return,
+            }
+        }
     }
 }
 
@@ -98,6 +107,10 @@ struct Grants {
 }
 
 impl Grants {
+    fn any(&self) -> bool {
+        !self.uploads.is_empty() || self.download_dir.is_some()
+    }
+
     fn args(&self) -> Vec<String> {
         let mut a = Vec::new();
         for (n, p) in &self.uploads {
@@ -130,6 +143,18 @@ struct McpPeer {
     stdin: ChildStdin,
     lines: Lines<BufReader<ChildStdout>>,
     next: i64,
+}
+
+/// A peer that goes out of scope ends its controller with SIGTERM, which
+/// still closes the browser and removes the data root; SIGKILL (the old
+/// `kill_on_drop`) left one root per session behind in `$TMPDIR`.
+impl Drop for McpPeer {
+    fn drop(&mut self) {
+        if let Some(pid) = self._child.id() {
+            // SAFETY: plain kill(2) on our own unreaped child.
+            unsafe { libc::kill(pid as i32, libc::SIGTERM) };
+        }
+    }
 }
 
 impl McpPeer {
@@ -183,10 +208,15 @@ impl S {
                 cmd.args(["--engine", &e]);
             }
             cmd.args(g.args());
+            // Two sites are allowed, so file grants name the sites that may
+            // take part (S5); both do here (the framed upload is on the second).
+            if g.any() {
+                cmd.args(["--transfer-origin", &fx.allowed_origin(), "--transfer-origin", &fx.second_origin()]);
+            }
             if let Some(t) = &g.tmpdir {
                 cmd.env("TMPDIR", t);
             }
-            let mut child = cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit()).kill_on_drop(true).spawn().unwrap();
+            let mut child = cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit()).spawn().unwrap();
             let stdin = child.stdin.take().unwrap();
             let lines = BufReader::new(child.stdout.take().unwrap()).lines();
             Driver::Mcp(Box::new(McpPeer { _child: child, stdin, lines, next: 0 }))
@@ -207,6 +237,9 @@ impl S {
             }
             if let Some(t) = g.ttl {
                 b = b.grant_ttl(t);
+            }
+            if g.any() {
+                b = b.transfer_origin(&fx.allowed_origin()).transfer_origin(&fx.second_origin());
             }
             Driver::Stdio(b.spawn().await.expect("controller starts"))
         };

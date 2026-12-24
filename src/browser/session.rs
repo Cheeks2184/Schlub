@@ -14,7 +14,7 @@ use tokio::time::Instant;
 
 use crate::cdp::{CdpError, Connection, Event};
 use crate::limits;
-use crate::policy::{OriginPolicy, origin_of, redact_url};
+use crate::policy::{Access, OriginPolicy, origin_of, redact_url};
 use crate::protocol::outcome::ErrorCode;
 
 use super::refs::RefTable;
@@ -444,10 +444,16 @@ impl Session {
         // reported instead (`Page.fileChooserOpened`) and gets no file.
         queued.push(conn.enqueue("Page.setInterceptFileChooserDialog", json!({"enabled": true}), s, deadline).await?);
         // Out-of-process frames, attached paused like tabs (`frames`).
+        // Workers are in the filter too: with `waitForDebuggerOnStart`, Chrome
+        // holds every new child paused, including ones the filter leaves
+        // unattached, so a worker outside the filter would never run (measured
+        // on Chrome 159, S5). Attached workers are released at once
+        // (`Tabs::on_child_attached`); their requests are under the
+        // browser-wide policy.
         queued.push(
             conn.enqueue(
                 "Target.setAutoAttach",
-                json!({"autoAttach": true, "waitForDebuggerOnStart": true, "flatten": true, "filter": [{"type": "iframe"}]}),
+                json!({"autoAttach": true, "waitForDebuggerOnStart": true, "flatten": true, "filter": [{"type": "iframe"}, {"type": "worker"}]}),
                 s,
                 deadline,
             )
@@ -764,14 +770,15 @@ fn plain_word(s: &str) -> bool {
 }
 
 /// Answer one paused request from the exact-origin policy (browser-wide
-/// interception). `state` is the tab whose frame made the request, for the
-/// `blocked_requests` warning and the `network-hints` experiment; `None` when
-/// no tab is known yet (the decision is the same). Detached sends keep the
-/// router from ever blocking.
-pub(crate) fn policy_decision(ev: &Event, conn: &Connection, policy: &OriginPolicy, state: Option<&StateHandle>) {
+/// interception). `need` is what the request is for (a tab's page, a frame's
+/// document or a resource load, S5). `state` is the tab whose frame made the
+/// request, for the `blocked_requests` warning and the `network-hints`
+/// experiment; `None` when no tab is known yet (the decision is the same).
+/// Detached sends keep the router from ever blocking.
+pub(crate) fn policy_decision(ev: &Event, conn: &Connection, policy: &OriginPolicy, state: Option<&StateHandle>, need: Access) {
     let request_id = ev.params["requestId"].as_str().unwrap_or_default().to_string();
     let url = ev.params["request"]["url"].as_str().unwrap_or_default();
-    if policy.allows(url) {
+    if policy.allows_as(url, need) {
         conn.send_detached("Fetch.continueRequest", json!({"requestId": request_id}), ev.session_id.as_deref());
         let kind = ev.params["resourceType"].as_str().unwrap_or_default();
         if let Some(state) = state
@@ -801,13 +808,20 @@ pub(crate) fn policy_decision(ev: &Event, conn: &Connection, policy: &OriginPoli
             json!({"requestId": request_id, "errorReason": "BlockedByClient"}),
             ev.session_id.as_deref(),
         );
+        policy.record_blocked(url, need);
         let origin = origin_of(url);
         let is_nav = ev.params["resourceType"] == "Document";
+        let frame = ev.params["frameId"].as_str().unwrap_or_default();
         if let Some(state) = state {
             state.update(|s| {
                 s.denials.count += 1;
                 if is_nav {
                     s.denials.navigations += 1;
+                    // A child frame's document: views report it blocked until
+                    // the browser's error page (or anything else) commits there.
+                    if !frame.is_empty() && frame != s.main_frame {
+                        s.frames.nav_refused(frame);
+                    }
                 }
                 if !s.denials.origins.contains(&origin) && s.denials.origins.len() < MAX_DENIAL_ORIGINS {
                     s.denials.origins.push(origin);
@@ -824,6 +838,10 @@ pub struct Chooser {
     pub sid: String,
     pub backend: i64,
     pub multiple: bool,
+    /// The frame whose input the chooser fills (`frameId` of the event):
+    /// the document that receives the files, which may differ from the one
+    /// whose control was clicked. Its site is checked before files are set.
+    pub frame: String,
 }
 
 /// Record a chooser. Without a pending upload it is refused (no file is
@@ -833,6 +851,7 @@ pub(crate) fn note_chooser(state: &StateHandle, sid: &str, params: &Value) {
         sid: sid.to_string(),
         backend,
         multiple: params["mode"].as_str() == Some("selectMultiple"),
+        frame: params["frameId"].as_str().unwrap_or_default().to_string(),
     });
     state.update(|s| {
         s.file_choosers += 1;

@@ -281,8 +281,15 @@ impl PageIndex {
     /// Record the frames read into this index (`infos` in document-number
     /// order) and whether any was left out. Frames are listed, and a frame
     /// seen for the first time gets its handle from `handle`, in document
-    /// order.
-    pub fn set_frames(&mut self, infos: &[super::frames::FrameInfo], complete: bool, mut handle: impl FnMut(&str) -> String) {
+    /// order. `refused` says whether the policy refused the frame's latest
+    /// document request and it has not committed since (`Frames::refused_pending`).
+    pub fn set_frames(
+        &mut self,
+        infos: &[super::frames::FrameInfo],
+        complete: bool,
+        mut handle: impl FnMut(&str) -> String,
+        refused: impl Fn(&str) -> bool,
+    ) {
         self.missing_frames = !complete;
         for i in 0..self.nodes.len() {
             let n = &self.nodes[i];
@@ -291,7 +298,12 @@ impl PageIndex {
                 continue;
             }
             let Some(info) = infos.get(n.doc - 1) else { continue };
-            let blocked = info.url.starts_with("chrome-error:");
+            // The browser's error page, or (S5) a frame whose document request
+            // was refused and that still holds its initial empty document: the
+            // error page has not committed yet. A frame still showing an earlier
+            // real document is reported as that document until it is replaced.
+            let initial = info.url.is_empty() || info.url == "about:blank";
+            let blocked = info.url.starts_with("chrome-error:") || (initial && refused(&info.frame_id));
             self.frames.push(IndexFrame {
                 handle: handle(&info.frame_id),
                 origin: info.origin(),
@@ -630,6 +642,43 @@ pub mod tests {
             with_parent(ax("8", "button", "Delete", &["8t"], Some(8)), "6"),
             with_parent(ax("8t", "StaticText", "Delete", &[], Some(80)), "8"),
         ]
+    }
+
+    #[test]
+    fn a_refused_frame_is_blocked_until_its_error_page_commits() {
+        // Top document with three <iframe>s, each holding a frame document.
+        let doc = |v: Value, n: u64| {
+            let mut v = v;
+            v["schlubDoc"] = json!(n);
+            v
+        };
+        let raw = vec![
+            ax("1", "RootWebArea", "Top", &["i1", "i2", "i3"], Some(1)),
+            with_parent(ax("i1", "Iframe", "", &["d1"], Some(2)), "1"),
+            doc(with_parent(ax("d1", "RootWebArea", "", &[], Some(3)), "i1"), 1),
+            with_parent(ax("i2", "Iframe", "", &["d2"], Some(4)), "1"),
+            doc(with_parent(ax("d2", "RootWebArea", "", &[], Some(5)), "i2"), 2),
+            with_parent(ax("i3", "Iframe", "", &["d3"], Some(6)), "1"),
+            doc(with_parent(ax("d3", "RootWebArea", "Old", &[], Some(7)), "i3"), 3),
+        ];
+        let info = |id: &str, url: &str| super::super::frames::FrameInfo { frame_id: id.into(), slot: 1, url: url.into(), opaque: false };
+        let infos = [
+            // Refused, still on its initial empty document: blocked.
+            info("F1", "about:blank"),
+            // Its error page committed: blocked by its URL alone.
+            info("F2", "chrome-error://chromewebdata/"),
+            // Refused, but still showing an earlier real document: reported
+            // as that document until the browser replaces it.
+            info("F3", "http://a.test/old"),
+        ];
+        let mut idx = PageIndex::from_ax(&raw).unwrap();
+        idx.set_frames(&infos, true, |id| id.to_lowercase(), |id| id == "F1" || id == "F3");
+        let blocked: Vec<(String, bool)> = idx.frames.iter().map(|f| (f.handle.clone(), f.blocked)).collect();
+        assert_eq!(blocked, [("f1".into(), true), ("f2".into(), true), ("f3".into(), false)]);
+        // Not refused: an empty frame is an empty frame.
+        let mut idx = PageIndex::from_ax(&raw).unwrap();
+        idx.set_frames(&infos, true, |id| id.to_lowercase(), |_| false);
+        assert!(!idx.frames[0].blocked);
     }
 
     #[test]

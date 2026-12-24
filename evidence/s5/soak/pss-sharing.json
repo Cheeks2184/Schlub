@@ -1,0 +1,238 @@
+{
+  "tool": "bench/s5/pss-sharing.mjs",
+  "startedAt": "2026-12-24T03:37:33.534Z",
+  "host": {
+    "node": "v24.19.0",
+    "kernel": "7.0.0-44-generic",
+    "cpus": 12,
+    "affinity": "0-5",
+    "clkTck": 100,
+    "pageKb": 4,
+    "schlubVersion": "schlub 0.2.0",
+    "schlubSha256": "3085a49e2975678d43ce8f677c84dbb7ade7944308df63c14577b5bcfa440e15",
+    "fixtureSha256": "5e1ce71cfe0bdef9b20e1338ccd9fec56146472f0b934f809deca147d5dcc54d",
+    "chrome": "/usr/bin/google-chrome",
+    "chromeVersion": "Google Chrome 159.0.8154.112"
+  },
+  "config": {
+    "others": 8,
+    "samples": 10,
+    "page": "/s5/page (page, frame and resource origins)"
+  },
+  "phases": [
+    {
+      "label": "alone",
+      "samples": [
+        {
+          "pss": 446888,
+          "uss": 257572,
+          "pids": 21,
+          "chromeOnHost": 19
+        },
+        {
+          "pss": 445672,
+          "uss": 260268,
+          "pids": 21,
+          "chromeOnHost": 19
+        },
+        {
+          "pss": 441525,
+          "uss": 256228,
+          "pids": 21,
+          "chromeOnHost": 19
+        },
+        {
+          "pss": 441525,
+          "uss": 256228,
+          "pids": 21,
+          "chromeOnHost": 19
+        },
+        {
+          "pss": 441525,
+          "uss": 256228,
+          "pids": 21,
+          "chromeOnHost": 19
+        },
+        {
+          "pss": 441525,
+          "uss": 256228,
+          "pids": 21,
+          "chromeOnHost": 19
+        },
+        {
+          "pss": 437987,
+          "uss": 252660,
+          "pids": 21,
+          "chromeOnHost": 19
+        },
+        {
+          "pss": 437987,
+          "uss": 252660,
+          "pids": 21,
+          "chromeOnHost": 19
+        },
+        {
+          "pss": 437991,
+          "uss": 252664,
+          "pids": 21,
+          "chromeOnHost": 19
+        },
+        {
+          "pss": 437991,
+          "uss": 252664,
+          "pids": 21,
+          "chromeOnHost": 19
+        }
+      ],
+      "medianPssKb": 441525,
+      "medianUssKb": 256228,
+      "medianPids": 21,
+      "medianChromeOnHost": 19
+    },
+    {
+      "label": "crowded",
+      "samples": [
+        {
+          "pss": 223193,
+          "uss": 157540,
+          "pids": 21,
+          "chromeOnHost": 171
+        },
+        {
+          "pss": 223193,
+          "uss": 157540,
+          "pids": 21,
+          "chromeOnHost": 171
+        },
+        {
+          "pss": 223199,
+          "uss": 157544,
+          "pids": 21,
+          "chromeOnHost": 171
+        },
+        {
+          "pss": 223199,
+          "uss": 157544,
+          "pids": 21,
+          "chromeOnHost": 171
+        },
+        {
+          "pss": 223199,
+          "uss": 157544,
+          "pids": 21,
+          "chromeOnHost": 171
+        },
+        {
+          "pss": 223198,
+          "uss": 157544,
+          "pids": 21,
+          "chromeOnHost": 171
+        },
+        {
+          "pss": 223193,
+          "uss": 157544,
+          "pids": 21,
+          "chromeOnHost": 171
+        },
+        {
+          "pss": 223197,
+          "uss": 157548,
+          "pids": 21,
+          "chromeOnHost": 171
+        },
+        {
+          "pss": 223197,
+          "uss": 157548,
+          "pids": 21,
+          "chromeOnHost": 171
+        },
+        {
+          "pss": 223197,
+          "uss": 157548,
+          "pids": 21,
+          "chromeOnHost": 171
+        }
+      ],
+      "medianPssKb": 223197,
+      "medianUssKb": 157544,
+      "medianPids": 21,
+      "medianChromeOnHost": 171
+    },
+    {
+      "label": "alone2",
+      "samples": [
+        {
+          "pss": 410866,
+          "uss": 225216,
+          "pids": 18,
+          "chromeOnHost": 16
+        },
+        {
+          "pss": 410866,
+          "uss": 225216,
+          "pids": 18,
+          "chromeOnHost": 16
+        },
+        {
+          "pss": 410866,
+          "uss": 225216,
+          "pids": 18,
+          "chromeOnHost": 16
+        },
+        {
+          "pss": 410866,
+          "uss": 225216,
+          "pids": 18,
+          "chromeOnHost": 16
+        },
+        {
+          "pss": 410866,
+          "uss": 225216,
+          "pids": 18,
+          "chromeOnHost": 16
+        },
+        {
+          "pss": 410866,
+          "uss": 225216,
+          "pids": 18,
+          "chromeOnHost": 16
+        },
+        {
+          "pss": 410866,
+          "uss": 225216,
+          "pids": 18,
+          "chromeOnHost": 16
+        },
+        {
+          "pss": 410866,
+          "uss": 225216,
+          "pids": 18,
+          "chromeOnHost": 16
+        },
+        {
+          "pss": 410870,
+          "uss": 225220,
+          "pids": 18,
+          "chromeOnHost": 16
+        },
+        {
+          "pss": 410870,
+          "uss": 225220,
+          "pids": 18,
+          "chromeOnHost": 16
+        }
+      ],
+      "medianPssKb": 410866,
+      "medianUssKb": 225216,
+      "medianPids": 18,
+      "medianChromeOnHost": 16
+    }
+  ],
+  "result": {
+    "pssCrowdedMinusAloneKb": -218328,
+    "pssAlone2MinusAloneKb": -30659,
+    "ussCrowdedMinusAloneKb": -98684,
+    "ussAlone2MinusAloneKb": -31012
+  },
+  "finishedAt": "2026-12-24T03:38:15.357Z"
+}

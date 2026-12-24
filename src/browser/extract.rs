@@ -187,7 +187,7 @@ impl Session {
             FieldRead::Text => Raw::Text(n.text.clone(), n.text.len() >= MAX_TEXT),
             FieldRead::AccessibleName => Raw::Text(n.name.clone(), false),
             FieldRead::Href => match n.prop("url").and_then(Value::as_str) {
-                Some(u) => Raw::Text(u.to_string(), false),
+                Some(u) => return Ok(link_target(u, f.ty)),
                 None => return Ok((Value::Null, Some("no_link"))),
             },
             FieldRead::Checked => match n.prop("checked") {
@@ -218,6 +218,25 @@ fn tristate(v: &Value) -> Option<bool> {
         Value::String(s) if s == "true" => Some(true),
         Value::String(s) if s == "false" => Some(false),
         _ => None,
+    }
+}
+
+/// An extracted link target, under the same output rule as every address
+/// Schlub reports (S5, docs/s5.md#output-policy): origin and path, with a
+/// query or fragment withheld as `?…` or `#…` and never credentials. Links
+/// carry tokens and personal data in exactly those parts. To follow a link
+/// whose target was withheld, act on it through its row's ref (`within`).
+/// `type` does not change this: a string is the same withheld address, and
+/// an integer or boolean of a link is never one.
+fn link_target(u: &str, ty: FieldType) -> (Value, Option<&'static str>) {
+    match Url::parse(u.trim()) {
+        Ok(p) if matches!(p.scheme(), "http" | "https") => match ty {
+            FieldType::Url | FieldType::String => (json!(crate::policy::redact_url(p.as_str())), None),
+            FieldType::Integer => (Value::Null, Some("not_integer")),
+            FieldType::Boolean => (Value::Null, Some("not_boolean")),
+        },
+        Ok(_) => (Value::Null, Some("not_web_link")),
+        Err(_) => (Value::Null, Some("not_url")),
     }
 }
 
@@ -320,6 +339,18 @@ mod tests {
         assert_eq!(convert(t("/relative"), FieldType::Url).1, Some("not_url"));
         assert_eq!(convert(Raw::Bool(true), FieldType::Boolean), (json!(true), None));
         assert_eq!(convert(Raw::Text("x".into(), true), FieldType::String).1, Some("truncated"));
+    }
+
+    #[test]
+    fn link_targets_withhold_queries_fragments_and_credentials() {
+        let u = "https://u:p@a.test/orders/7?token=SECRET#frag";
+        assert_eq!(link_target(u, FieldType::Url), (json!("https://a.test/orders/7?…#…"), None));
+        assert_eq!(link_target(u, FieldType::String), (json!("https://a.test/orders/7?…#…"), None));
+        assert_eq!(link_target("https://a.test/plain", FieldType::Url), (json!("https://a.test/plain"), None));
+        assert_eq!(link_target(u, FieldType::Integer).1, Some("not_integer"));
+        assert_eq!(link_target("javascript:alert(1)", FieldType::String).1, Some("not_web_link"));
+        assert_eq!(link_target("mailto:a@b.test?subject=x", FieldType::Url).1, Some("not_web_link"));
+        assert_eq!(link_target("not a url", FieldType::String).1, Some("not_url"));
     }
 
     #[test]

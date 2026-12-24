@@ -51,6 +51,10 @@ pub struct Engine {
     pub assessment: Assessment,
     pub sandbox: sandbox::SandboxEvidence,
     cleanup: Option<Cleanup>,
+    /// Local mode's connection check (`crate::relay`); `None` under a host
+    /// boundary. Kept for the browser's lifetime and dropped with it.
+    #[expect(dead_code, reason = "held, never read: dropping it stops the relay")]
+    relay: Option<crate::relay::Relay>,
 }
 
 fn spawn_stderr_ring(fd: std::os::fd::OwnedFd) -> Arc<Mutex<VecDeque<u8>>> {
@@ -83,13 +87,31 @@ async fn alternatives_off_executor(current: std::path::PathBuf) -> Vec<serde_jso
 impl Engine {
     /// Launch and verify a fresh browser. On any failure after spawning, everything
     /// is torn down before returning, and the cleanup record is returned with the error.
-    pub async fn launch(choice: &Choice, policy: &OriginPolicy, deadline: Instant) -> Result<Engine, (EngineError, Option<Cleanup>)> {
+    pub async fn launch(choice: &Choice, policy: &Arc<OriginPolicy>, deadline: Instant) -> Result<Engine, (EngineError, Option<Cleanup>)> {
         let selected = compat::detect::select(choice).map_err(|m| (EngineError::Missing(m), None))?;
         let path = selected.path.clone();
+        // Local mode: the relay starts first, so the browser never runs
+        // without it (no fallback to direct connections).
+        let relay = if policy.under_boundary() {
+            None
+        } else {
+            Some(crate::relay::Relay::start(policy.clone()).await.map_err(|e| {
+                (
+                    EngineError::LaunchFailed(format!(
+                        "Could not start the connection check on {}: {e}. Schlub will not run the browser without it.",
+                        crate::relay::RELAY_IP
+                    )),
+                    None,
+                )
+            })?)
+        };
         let root = DataRoot::create()
             .map_err(|e| (EngineError::LaunchFailed(format!("Could not create a private data directory: {e}.")), None))?;
-        let spawned = launch::spawn(&path, &root, policy)
+        let spawned = launch::spawn(&path, &root, policy, relay.as_ref().map(crate::relay::Relay::addr))
             .map_err(|e| (EngineError::LaunchFailed(format!("Could not start the browser at {}: {e}", path.display())), None))?;
+        // Best effort: without it, cleanup after an abrupt end still finds the
+        // browser's processes by their profile folder.
+        let _ = root.record_browser(spawned.pid);
         let process = match BrowserProcess::adopt(spawned.pid) {
             Ok(p) => p,
             Err(e) => {
@@ -124,6 +146,7 @@ impl Engine {
             assessment: compat::classify("", None, manifest),
             sandbox: Default::default(),
             cleanup: None,
+            relay,
         };
         let launch_deadline = deadline.min(Instant::now() + limits::LAUNCH_BUDGET);
         match eng.conn.call("Browser.getVersion", json!({}), None, launch_deadline).await {
@@ -177,6 +200,7 @@ impl Engine {
             assessment: compat::classify("", None, Manifest::embedded()),
             sandbox: Default::default(),
             cleanup: None,
+            relay: None,
         }
     }
 

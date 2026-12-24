@@ -3,8 +3,11 @@
 // synthetic transcripts. New here: `hasResult` (whether the CLI reported a final result;
 // without one, the final report is unknown) and `toolResults` (error codes and waitedMs
 // from every tool result, for the verification measures in lib/measures.mjs).
+// Also the write-delta fields (writingActs, deltasDelivered, observeAfterWrite and
+// writeDeltaUnmeasured), computed from every tool call in call order. They are Schlub-only:
+// the run's init tool list decides whether its results are Schlub envelopes.
 
-import { callRoleOf, parseEnvelope } from "./measures.mjs";
+import { callRoleOf, carriesDelta, hasSchlubTools, parseEnvelope, writeDeltaFields } from "./measures.mjs";
 
 /** The text of a tool_result block: a string, or the text items of a content array. */
 function resultText(content) {
@@ -29,6 +32,10 @@ export function measure(lines) {
   // verification claim counts only for a committing act or batch, see measures.mjs callRoleOf).
   const toolNames = new Map();
   const toolInputs = new Map();
+  // Every tool call in call order (for the write-delta fields), and whether each call's result
+  // carried a delta, by tool_use id. A call with no recorded result has no entry.
+  const calls = [];
+  const deltaById = new Map();
   for (const line of lines) {
     let d;
     try {
@@ -42,6 +49,7 @@ export function measure(lines) {
       for (const c of d.message.content ?? []) {
         if (c.type === "tool_use") {
           toolCalls += 1;
+          calls.push({ id: typeof c.id === "string" ? c.id : null, tool: c.name ?? null, args: c.input ?? null });
           if (typeof c.id === "string") {
             toolNames.set(c.id, c.name ?? null);
             toolInputs.set(c.id, c.input ?? null);
@@ -56,17 +64,31 @@ export function measure(lines) {
         const body = typeof c.content === "string" ? c.content : JSON.stringify(c.content ?? "");
         toolResultBytes += Buffer.byteLength(body, "utf8");
         // The reader keeps no per-call duration, so ms is null here.
-        const env = parseEnvelope(resultText(c.content));
+        const text = resultText(c.content);
+        const env = parseEnvelope(text);
         const tool = toolNames.get(c.tool_use_id) ?? null;
         const role = callRoleOf(tool, toolInputs.get(c.tool_use_id));
         toolResults.push({ tool, code: env.code, waitedMs: env.waitedMs, ms: null, effect: env.effect, role });
+        deltaById.set(c.tool_use_id, carriesDelta(text));
       }
     }
     if (d.type === "result") result = d;
   }
+  // Schlub is recognised by its init tool list (every Schlub run lists schlub_act, and the
+  // agent runner rejects a run whose tools are not its own). Other tools are unmeasured.
+  const writeDelta = writeDeltaFields(
+    calls.map((c) => ({ tool: c.tool, args: c.args, delta: c.id !== null && deltaById.has(c.id) ? deltaById.get(c.id) : null })),
+    {
+      structured: hasSchlubTools(init?.tools),
+      unstructuredReason: init
+        ? "the run's tools are not Schlub's, so its results are plain text, not Schlub envelopes"
+        : "the run has no init event, so its tool list and results cannot be checked",
+    },
+  );
   const u = result?.usage ?? {};
   return {
     init,
+    ...writeDelta,
     modelRequests: ids.size,
     toolCalls,
     toolResultBytes,

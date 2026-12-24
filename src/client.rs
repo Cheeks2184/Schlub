@@ -167,7 +167,8 @@ pub struct ClientBuilder {
     allow: Vec<String>,
     engine: Option<String>,
     experiments: Vec<String>,
-    /// S4c file grants, passed as the operator's launch flags.
+    /// Further operator launch flags (S4c file grants, S5 origin grants),
+    /// passed in the order given.
     grant_args: Vec<(&'static str, std::ffi::OsString)>,
 }
 
@@ -175,6 +176,39 @@ impl ClientBuilder {
     /// Grant an exact origin (operator decision; requests cannot widen it).
     pub fn allow_origin(mut self, origin: &str) -> Self {
         self.allow.push(origin.to_string());
+        self
+    }
+    /// Let pages show `origin` in a frame, never as a tab (S5, `--allow-frame-origin`).
+    pub fn allow_frame_origin(mut self, origin: &str) -> Self {
+        self.grant_args.push(("--allow-frame-origin", origin.into()));
+        self
+    }
+    /// Let pages load resources from `origin` only (S5, `--allow-resource-origin`).
+    pub fn allow_resource_origin(mut self, origin: &str) -> Self {
+        self.grant_args.push(("--allow-resource-origin", origin.into()));
+        self
+    }
+    /// Read grants from an operator policy file (S5, `--policy`).
+    pub fn policy_file(mut self, path: impl AsRef<std::path::Path>) -> Self {
+        self.grant_args.push(("--policy", path.as_ref().as_os_str().to_owned()));
+        self
+    }
+    /// Write the blocked origins to `path` for review when the run ends (S5, `--blocked-report`).
+    pub fn blocked_report(mut self, path: impl AsRef<std::path::Path>) -> Self {
+        self.grant_args.push(("--blocked-report", path.as_ref().as_os_str().to_owned()));
+        self
+    }
+    /// Run under the host boundary `name` (S5, `--boundary`, docs/s5.md#host-boundary).
+    /// Required for any origin that is not on this machine's loopback; the
+    /// controller checks the boundary before launching anything, and refuses
+    /// to start without it.
+    pub fn boundary(mut self, name: &str) -> Self {
+        self.grant_args.push(("--boundary", name.into()));
+        self
+    }
+    /// A site that may take part in file transfers (S5, `--transfer-origin`).
+    pub fn transfer_origin(mut self, origin: &str) -> Self {
+        self.grant_args.push(("--transfer-origin", origin.into()));
         self
     }
     /// Select a browser: an installation ID (`chrome`, `chrome-beta`, …) or a path.
@@ -247,6 +281,23 @@ struct Inner {
     child: tokio::sync::Mutex<Option<Child>>,
 }
 
+impl Drop for Inner {
+    /// The last handle went away without [`Client::close`] (a dropped client,
+    /// a panic): stdin closes with the writer, and SIGTERM asks the controller
+    /// to cancel at the next safe point, close the browser and remove its data
+    /// root. Never SIGKILL, which would leave the root behind (S5: dropped
+    /// clients left one root each, about 2.7 MB, in `$TMPDIR`). The child is
+    /// not waited for here; tokio reaps it in the background.
+    fn drop(&mut self) {
+        if let Some(child) = self.child.get_mut().take()
+            && let Some(pid) = child.id()
+        {
+            // SAFETY: plain kill(2) on our own child, not yet reaped (we hold it).
+            unsafe { libc::kill(pid as i32, libc::SIGTERM) };
+        }
+    }
+}
+
 /// A connection to one `schlub stdio` lifetime. Cheap to clone.
 #[derive(Debug, Clone)]
 pub struct Client {
@@ -283,22 +334,31 @@ impl Client {
         ClientBuilder { exe: exe.into(), allow: Vec::new(), engine: None, experiments: Vec::new(), grant_args: Vec::new() }
     }
 
-    async fn spawn(b: ClientBuilder) -> Result<Client, ClientError> {
-        let mut cmd = Command::new(&b.exe);
-        cmd.arg("stdio");
+    /// The controller's arguments for `b`: `stdio` and every launch option.
+    fn args(b: &ClientBuilder) -> Vec<std::ffi::OsString> {
+        let mut a: Vec<std::ffi::OsString> = vec!["stdio".into()];
         for o in &b.allow {
-            cmd.arg("--allow-origin").arg(o);
+            a.extend(["--allow-origin".into(), o.into()]);
         }
         if let Some(e) = &b.engine {
-            cmd.arg("--engine").arg(e);
+            a.extend(["--engine".into(), e.into()]);
         }
         for x in &b.experiments {
-            cmd.arg("--experiment").arg(x);
+            a.extend(["--experiment".into(), x.into()]);
         }
         for (flag, v) in &b.grant_args {
-            cmd.arg(flag).arg(v);
+            a.extend([(*flag).into(), v.clone()]);
         }
-        cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit()).kill_on_drop(true);
+        a
+    }
+
+    async fn spawn(b: ClientBuilder) -> Result<Client, ClientError> {
+        let mut cmd = Command::new(&b.exe);
+        cmd.args(Self::args(&b));
+        // Not `kill_on_drop`: SIGKILL leaves the controller no chance to remove
+        // its data root. Dropping the last handle ends it cleanly instead
+        // (`Drop for Inner`).
+        cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit());
         let mut child = cmd.spawn().map_err(ClientError::Spawn)?;
         let mut stdin = child.stdin.take().expect("piped stdin");
         let stdout = child.stdout.take().expect("piped stdout");
@@ -393,19 +453,20 @@ impl Client {
         r
     }
 
-    /// End the lifetime: close stdin, let the controller finish or cancel what
-    /// is in flight and close the browser, and wait (bounded) for it to exit.
-    ///
-    /// Escalation, each step bounded by the cleanup grace: end of input (calls
-    /// still running from other clones may finish), then SIGTERM (cancel at the
-    /// next safe point, still clean up), then SIGKILL (the browser dies with the
-    /// controller, but its data directory may remain).
     /// The controller's process ID while it runs (tests use it to find the
     /// browser processes it supervises).
     pub async fn pid(&self) -> Option<u32> {
         self.inner.child.lock().await.as_ref().and_then(Child::id)
     }
 
+    /// End the lifetime: close stdin, let the controller finish or cancel what
+    /// is in flight and close the browser, and wait (bounded) for it to exit.
+    ///
+    /// Escalation, each step bounded by the cleanup grace: end of input (calls
+    /// still running from other clones may finish), then SIGTERM (cancel at the
+    /// next safe point, still clean up), then SIGKILL (the browser dies with the
+    /// controller, but its data directory may remain; `schlub cleanup` removes
+    /// it).
     pub async fn close(self) -> Result<(), ClientError> {
         let Some(mut child) = self.inner.child.lock().await.take() else { return Ok(()) };
         // Dropping our sender ends the writer task, which closes stdin. Other
@@ -426,5 +487,36 @@ impl Client {
         let _ = child.start_kill();
         let _ = child.wait().await;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every S5 launch option reaches the controller, including the host
+    /// boundary, without which no non-loopback grant can launch.
+    #[test]
+    fn builder_options_reach_the_controller() {
+        let b = Client::builder("schlub")
+            .allow_origin("https://example.test")
+            .boundary("shop")
+            .policy_file("/p/policy.txt")
+            .transfer_origin("https://example.test");
+        let args: Vec<String> = Client::args(&b).iter().map(|a| a.to_string_lossy().into_owned()).collect();
+        assert_eq!(
+            args,
+            [
+                "stdio",
+                "--allow-origin",
+                "https://example.test",
+                "--boundary",
+                "shop",
+                "--policy",
+                "/p/policy.txt",
+                "--transfer-origin",
+                "https://example.test"
+            ]
+        );
     }
 }

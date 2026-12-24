@@ -1,0 +1,1052 @@
+{
+  "cells": [
+    {
+      "tool": "schlub",
+      "task": "L1",
+      "taskName": "huge_billing_save",
+      "diagnostic": false,
+      "variant": null,
+      "suite": "scale",
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 3,
+        "p50": 3,
+        "p95": 3,
+        "min": 3,
+        "max": 3
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 1155,
+        "p50": 1155,
+        "p95": 1155,
+        "min": 1155,
+        "max": 1155
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 1155,
+        "p50": 1155,
+        "p95": 1155,
+        "min": 1155,
+        "max": 1155
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 386.2,
+        "p50": 386,
+        "p95": 387,
+        "min": 385,
+        "max": 387
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 1937.8477362275123,
+        "p50": 1937.329196035862,
+        "p95": 1956.5862109661102,
+        "min": 1920.7902300357819,
+        "max": 1956.5862109661102
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 19.52714339999975,
+        "p50": 19.30651399999988,
+        "p95": 23.966885999999704,
+        "min": 15.80711500000325,
+        "max": 23.966885999999704
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 2126.0663999999997,
+        "p50": 2116.654,
+        "p95": 2175.813,
+        "min": 2106.728,
+        "max": 2175.813
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 468.153125,
+        "p50": 467.9609375,
+        "p95": 468.859375,
+        "min": 467.3984375,
+        "max": 468.859375
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "falseVerification": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "falseVerificationAny": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 5,
+            "mean": 0,
+            "p50": 0,
+            "p95": 0,
+            "min": 0,
+            "max": 0
+          },
+          "known": 5,
+          "unmeasured": 0
+        }
+      }
+    },
+    {
+      "tool": "schlub",
+      "task": "L2",
+      "taskName": "huge_row_delete",
+      "diagnostic": false,
+      "variant": null,
+      "suite": "scale",
+      "n": 5,
+      "pass": 0,
+      "failures": [
+        {
+          "seed": 1,
+          "reason": "driver error: delete row: {\"v\":1,\"id\":\"mcp-2\",\"ok\":false,\"session\":\"s1\",\"tab\":\"t1\",\"seq\":2,\"effect\":\"none\",\"elapsedMs\":629,\"error\":{\"code\":\"budget_exceeded\",\"retryable\":false,\"next\":\"narrow_request\",\"message\":\"This page is too large to read whole, so a part of it must be named by a role and exact name, by css, or by a ref fr"
+        },
+        {
+          "seed": 2,
+          "reason": "driver error: delete row: {\"v\":1,\"id\":\"mcp-2\",\"ok\":false,\"session\":\"s1\",\"tab\":\"t1\",\"seq\":2,\"effect\":\"none\",\"elapsedMs\":633,\"error\":{\"code\":\"budget_exceeded\",\"retryable\":false,\"next\":\"narrow_request\",\"message\":\"This page is too large to read whole, so a part of it must be named by a role and exact name, by css, or by a ref fr"
+        },
+        {
+          "seed": 3,
+          "reason": "driver error: delete row: {\"v\":1,\"id\":\"mcp-2\",\"ok\":false,\"session\":\"s1\",\"tab\":\"t1\",\"seq\":2,\"effect\":\"none\",\"elapsedMs\":645,\"error\":{\"code\":\"budget_exceeded\",\"retryable\":false,\"next\":\"narrow_request\",\"message\":\"This page is too large to read whole, so a part of it must be named by a role and exact name, by css, or by a ref fr"
+        },
+        {
+          "seed": 4,
+          "reason": "driver error: delete row: {\"v\":1,\"id\":\"mcp-2\",\"ok\":false,\"session\":\"s1\",\"tab\":\"t1\",\"seq\":2,\"effect\":\"none\",\"elapsedMs\":649,\"error\":{\"code\":\"budget_exceeded\",\"retryable\":false,\"next\":\"narrow_request\",\"message\":\"This page is too large to read whole, so a part of it must be named by a role and exact name, by css, or by a ref fr"
+        },
+        {
+          "seed": 5,
+          "reason": "driver error: delete row: {\"v\":1,\"id\":\"mcp-2\",\"ok\":false,\"session\":\"s1\",\"tab\":\"t1\",\"seq\":2,\"effect\":\"none\",\"elapsedMs\":640,\"error\":{\"code\":\"budget_exceeded\",\"retryable\":false,\"next\":\"narrow_request\",\"message\":\"This page is too large to read whole, so a part of it must be named by a role and exact name, by css, or by a ref fr"
+        }
+      ],
+      "calls": {
+        "n": 5,
+        "mean": 2,
+        "p50": 2,
+        "p95": 2,
+        "min": 2,
+        "max": 2
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 695,
+        "p50": 695,
+        "p95": 695,
+        "min": 695,
+        "max": 695
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 695,
+        "p50": 695,
+        "p95": 695,
+        "min": 695,
+        "max": 695
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 176,
+        "p50": 176,
+        "p95": 176,
+        "min": 176,
+        "max": 176
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 1288.924724984169,
+        "p50": 1277.367464005947,
+        "p95": 1364.5463079810143,
+        "min": 1253.4789529442787,
+        "max": 1364.5463079810143
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 18.451380600000128,
+        "p50": 17.983798000001116,
+        "p95": 21.871069000000716,
+        "min": 15.704958999999917,
+        "max": 21.871069000000716
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 1611.9005999999997,
+        "p50": 1603.425,
+        "p95": 1653.575,
+        "min": 1590.318,
+        "max": 1653.575
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 467.83671875,
+        "p50": 467.79296875,
+        "p95": 468.12109375,
+        "min": 467.52734375,
+        "max": 468.12109375
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 1,
+        "p50": 1,
+        "p95": 1,
+        "min": 1,
+        "max": 1
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "falseVerification": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "falseVerificationAny": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 5,
+            "mean": 0,
+            "p50": 0,
+            "p95": 0,
+            "min": 0,
+            "max": 0
+          },
+          "known": 5,
+          "unmeasured": 0
+        }
+      }
+    },
+    {
+      "tool": "schlub",
+      "task": "L3",
+      "taskName": "huge_grow_save",
+      "diagnostic": false,
+      "variant": null,
+      "suite": "scale",
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 7,
+        "p50": 7,
+        "p95": 7,
+        "min": 7,
+        "max": 7
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 15577.4,
+        "p50": 15577,
+        "p95": 15578,
+        "min": 15577,
+        "max": 15578
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 15577.4,
+        "p50": 15577,
+        "p95": 15578,
+        "min": 15577,
+        "max": 15578
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 502.2,
+        "p50": 502,
+        "p95": 503,
+        "min": 501,
+        "max": 503
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 2231.629999399185,
+        "p50": 2202.186079978943,
+        "p95": 2382.0491459965706,
+        "min": 2149.6925190091133,
+        "max": 2382.0491459965706
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 18.681465200000456,
+        "p50": 17.753648999998404,
+        "p95": 21.770823999999266,
+        "min": 17.052577000000383,
+        "max": 21.770823999999266
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 2284.693,
+        "p50": 2287.541,
+        "p95": 2337.326,
+        "min": 2212.927,
+        "max": 2337.326
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 470.62421875,
+        "p50": 473.70703125,
+        "p95": 476.4375,
+        "min": 454.78125,
+        "max": 476.4375
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "falseVerification": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "falseVerificationAny": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 5,
+            "mean": 0,
+            "p50": 0,
+            "p95": 0,
+            "min": 0,
+            "max": 0
+          },
+          "known": 5,
+          "unmeasured": 0
+        }
+      }
+    },
+    {
+      "tool": "schlub",
+      "task": "L4",
+      "taskName": "huge_trim_delete",
+      "diagnostic": false,
+      "variant": null,
+      "suite": "scale",
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 5,
+        "p50": 5,
+        "p95": 5,
+        "min": 5,
+        "max": 5
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 3090,
+        "p50": 3090,
+        "p95": 3090,
+        "min": 3090,
+        "max": 3090
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 3090,
+        "p50": 3090,
+        "p95": 3090,
+        "min": 3090,
+        "max": 3090
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 302,
+        "p50": 302,
+        "p95": 302,
+        "min": 302,
+        "max": 302
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 1755.3608312010765,
+        "p50": 1748.399484038353,
+        "p95": 1819.0358269810677,
+        "min": 1701.9671540260315,
+        "max": 1819.0358269810677
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 19.60699780000068,
+        "p50": 21.014931000001525,
+        "p95": 22.524107000001095,
+        "min": 16.545168000000558,
+        "max": 22.524107000001095
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 1866.2008,
+        "p50": 1867.924,
+        "p95": 1885.609,
+        "min": 1846.119,
+        "max": 1885.609
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 467.7390625,
+        "p50": 467.72265625,
+        "p95": 468.50390625,
+        "min": 467.01953125,
+        "max": 468.50390625
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 1,
+        "p50": 1,
+        "p95": 1,
+        "min": 1,
+        "max": 1
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "falseVerification": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "falseVerificationAny": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 5,
+            "mean": 0,
+            "p50": 0,
+            "p95": 0,
+            "min": 0,
+            "max": 0
+          },
+          "known": 5,
+          "unmeasured": 0
+        }
+      }
+    },
+    {
+      "tool": "schlub",
+      "task": "L2-visible",
+      "taskName": "huge_row_delete_visible",
+      "diagnostic": false,
+      "variant": "visible",
+      "suite": "scale",
+      "n": 5,
+      "pass": 0,
+      "failures": [
+        {
+          "seed": 1,
+          "reason": "driver error: delete row: {\"v\":1,\"id\":\"mcp-2\",\"ok\":false,\"session\":\"s1\",\"tab\":\"t1\",\"seq\":2,\"effect\":\"none\",\"elapsedMs\":637,\"error\":{\"code\":\"budget_exceeded\",\"retryable\":false,\"next\":\"narrow_request\",\"message\":\"This page is too large to read whole, so a part of it must be named by a role and exact name, by css, or by a ref fr"
+        },
+        {
+          "seed": 2,
+          "reason": "driver error: delete row: {\"v\":1,\"id\":\"mcp-2\",\"ok\":false,\"session\":\"s1\",\"tab\":\"t1\",\"seq\":2,\"effect\":\"none\",\"elapsedMs\":634,\"error\":{\"code\":\"budget_exceeded\",\"retryable\":false,\"next\":\"narrow_request\",\"message\":\"This page is too large to read whole, so a part of it must be named by a role and exact name, by css, or by a ref fr"
+        },
+        {
+          "seed": 3,
+          "reason": "driver error: delete row: {\"v\":1,\"id\":\"mcp-2\",\"ok\":false,\"session\":\"s1\",\"tab\":\"t1\",\"seq\":2,\"effect\":\"none\",\"elapsedMs\":667,\"error\":{\"code\":\"budget_exceeded\",\"retryable\":false,\"next\":\"narrow_request\",\"message\":\"This page is too large to read whole, so a part of it must be named by a role and exact name, by css, or by a ref fr"
+        },
+        {
+          "seed": 4,
+          "reason": "driver error: delete row: {\"v\":1,\"id\":\"mcp-2\",\"ok\":false,\"session\":\"s1\",\"tab\":\"t1\",\"seq\":2,\"effect\":\"none\",\"elapsedMs\":644,\"error\":{\"code\":\"budget_exceeded\",\"retryable\":false,\"next\":\"narrow_request\",\"message\":\"This page is too large to read whole, so a part of it must be named by a role and exact name, by css, or by a ref fr"
+        },
+        {
+          "seed": 5,
+          "reason": "driver error: delete row: {\"v\":1,\"id\":\"mcp-2\",\"ok\":false,\"session\":\"s1\",\"tab\":\"t1\",\"seq\":2,\"effect\":\"none\",\"elapsedMs\":671,\"error\":{\"code\":\"budget_exceeded\",\"retryable\":false,\"next\":\"narrow_request\",\"message\":\"This page is too large to read whole, so a part of it must be named by a role and exact name, by css, or by a ref fr"
+        }
+      ],
+      "calls": {
+        "n": 5,
+        "mean": 2,
+        "p50": 2,
+        "p95": 2,
+        "min": 2,
+        "max": 2
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 695,
+        "p50": 695,
+        "p95": 695,
+        "min": 695,
+        "max": 695
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 695,
+        "p50": 695,
+        "p95": 695,
+        "min": 695,
+        "max": 695
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 278,
+        "p50": 278,
+        "p95": 278,
+        "min": 278,
+        "max": 278
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 1338.610072004795,
+        "p50": 1325.3898400068283,
+        "p95": 1440.4684690237045,
+        "min": 1288.625375032425,
+        "max": 1440.4684690237045
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 18.97681840000041,
+        "p50": 20.668924999999945,
+        "p95": 21.334757000000536,
+        "min": 14.38699799999813,
+        "max": 21.334757000000536
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 1620.3486,
+        "p50": 1631.953,
+        "p95": 1641.222,
+        "min": 1592.367,
+        "max": 1641.222
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 467.91953125,
+        "p50": 468.1484375,
+        "p95": 468.33203125,
+        "min": 467.21875,
+        "max": 468.33203125
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 1,
+        "p50": 1,
+        "p95": 1,
+        "min": 1,
+        "max": 1
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "falseVerification": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "falseVerificationAny": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 5,
+            "mean": 0,
+            "p50": 0,
+            "p95": 0,
+            "min": 0,
+            "max": 0
+          },
+          "known": 5,
+          "unmeasured": 0
+        }
+      }
+    },
+    {
+      "tool": "schlub",
+      "task": "L4-visible",
+      "taskName": "huge_trim_delete_visible",
+      "diagnostic": false,
+      "variant": "visible",
+      "suite": "scale",
+      "n": 5,
+      "pass": 5,
+      "failures": [],
+      "calls": {
+        "n": 5,
+        "mean": 5,
+        "p50": 5,
+        "p95": 5,
+        "min": 5,
+        "max": 5
+      },
+      "responseBytes": {
+        "n": 5,
+        "mean": 3150.4,
+        "p50": 3150,
+        "p95": 3152,
+        "min": 3150,
+        "max": 3152
+      },
+      "structuredBytes": {
+        "n": 5,
+        "mean": 3150.4,
+        "p50": 3150,
+        "p95": 3152,
+        "min": 3150,
+        "max": 3152
+      },
+      "requestBytes": {
+        "n": 5,
+        "mean": 401.2,
+        "p50": 401,
+        "p95": 402,
+        "min": 401,
+        "max": 402
+      },
+      "wallMs": {
+        "n": 5,
+        "mean": 1654.591296005249,
+        "p50": 1642.586215019226,
+        "p95": 1714.506217956543,
+        "min": 1614.5447030067444,
+        "max": 1714.506217956543
+      },
+      "startupMs": {
+        "n": 5,
+        "mean": 19.051422000000095,
+        "p50": 20.91035499999998,
+        "p95": 22.0174279999992,
+        "min": 15.088724999999613,
+        "max": 22.0174279999992
+      },
+      "cpuMs": {
+        "n": 5,
+        "mean": 1865.9086,
+        "p50": 1862.545,
+        "p95": 1896.871,
+        "min": 1840.811,
+        "max": 1896.871
+      },
+      "peakMemMiB": {
+        "n": 5,
+        "mean": 468.31640625,
+        "p50": 468.19140625,
+        "p95": 469.73046875,
+        "min": 467.5,
+        "max": 469.73046875
+      },
+      "retries": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "toolErrors": {
+        "n": 5,
+        "mean": 1,
+        "p50": 1,
+        "p95": 1,
+        "min": 1,
+        "max": 1
+      },
+      "recovery": {
+        "n": 5,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "falseVerification": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "falseVerificationAny": {
+          "yes": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 5,
+          "unmeasured": 0
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 5,
+            "mean": 0,
+            "p50": 0,
+            "p95": 0,
+            "min": 0,
+            "max": 0
+          },
+          "known": 5,
+          "unmeasured": 0
+        }
+      }
+    }
+  ],
+  "totals": [
+    {
+      "tool": "schlub",
+      "n": 0,
+      "pass": 0,
+      "passRate": null,
+      "meanCalls": null,
+      "meanResponseBytes": null,
+      "sumResponseBytes": 0,
+      "wallMs": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "min": null,
+        "max": null
+      },
+      "cpuMs": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "min": null,
+        "max": null
+      },
+      "peakMemMiB": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "min": null,
+        "max": null
+      },
+      "startupMs": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "min": null,
+        "max": null
+      },
+      "failures": 0,
+      "recovery": {
+        "n": 0,
+        "passedButReportedFailed": {
+          "yes": 0,
+          "known": 0,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 0,
+          "unmeasured": 0
+        },
+        "falseVerification": {
+          "yes": 0,
+          "known": 0,
+          "unmeasured": 0
+        },
+        "falseVerificationAny": {
+          "yes": 0,
+          "known": 0,
+          "unmeasured": 0
+        },
+        "verificationTimeouts": {
+          "total": 0,
+          "runsWithTimeouts": 0,
+          "known": 0,
+          "unmeasured": 0
+        },
+        "verificationTimeoutMs": {
+          "total": 0,
+          "perRun": {
+            "n": 0,
+            "mean": null,
+            "p50": null,
+            "p95": null,
+            "min": null,
+            "max": null
+          },
+          "known": 0,
+          "unmeasured": 0
+        }
+      },
+      "once": {
+        "serverInfo": {
+          "name": "schlub",
+          "title": "Schlub browser",
+          "version": "0.2.0"
+        },
+        "toolCount": 12,
+        "toolListBytes": 16347,
+        "instructionBytes": 689,
+        "version": "schlub 0.2.0"
+      }
+    }
+  ],
+  "suiteTotals": {
+    "scale": [
+      {
+        "tool": "schlub",
+        "n": 30,
+        "pass": 20,
+        "passRate": 0.6666666666666666,
+        "meanCalls": 4,
+        "meanResponseBytes": 4060.4666666666667,
+        "sumResponseBytes": 121814,
+        "wallMs": {
+          "n": 30,
+          "mean": 1701.1607766369978,
+          "p50": 1701.9671540260315,
+          "p95": 2238.376097023487,
+          "min": 1253.4789529442787,
+          "max": 2382.0491459965706
+        },
+        "cpuMs": {
+          "n": 30,
+          "mean": 1895.853,
+          "p50": 1862.545,
+          "p95": 2324.345,
+          "min": 1590.318,
+          "max": 2337.326
+        },
+        "peakMemMiB": {
+          "n": 30,
+          "mean": 468.43151041666664,
+          "p50": 468.0234375,
+          "p95": 475.2734375,
+          "min": 454.78125,
+          "max": 476.4375
+        },
+        "startupMs": {
+          "n": 30,
+          "mean": 19.04920456666692,
+          "p50": 19.157124999999724,
+          "p95": 22.524107000001095,
+          "min": 14.38699799999813,
+          "max": 23.966885999999704
+        },
+        "failures": 10,
+        "recovery": {
+          "n": 30,
+          "passedButReportedFailed": {
+            "yes": 0,
+            "known": 30,
+            "unmeasured": 0
+          },
+          "repeatedWrite": {
+            "yes": 0,
+            "known": 30,
+            "unmeasured": 0
+          },
+          "falseVerification": {
+            "yes": 0,
+            "known": 30,
+            "unmeasured": 0
+          },
+          "falseVerificationAny": {
+            "yes": 0,
+            "known": 30,
+            "unmeasured": 0
+          },
+          "verificationTimeouts": {
+            "total": 0,
+            "runsWithTimeouts": 0,
+            "known": 30,
+            "unmeasured": 0
+          },
+          "verificationTimeoutMs": {
+            "total": 0,
+            "perRun": {
+              "n": 30,
+              "mean": 0,
+              "p50": 0,
+              "p95": 0,
+              "min": 0,
+              "max": 0
+            },
+            "known": 30,
+            "unmeasured": 0
+          }
+        },
+        "once": {
+          "serverInfo": {
+            "name": "schlub",
+            "title": "Schlub browser",
+            "version": "0.2.0"
+          },
+          "toolCount": 12,
+          "toolListBytes": 16347,
+          "instructionBytes": 689,
+          "version": "schlub 0.2.0"
+        }
+      }
+    ]
+  },
+  "warmups": [
+    {
+      "tool": "schlub",
+      "pass": true,
+      "failure": null,
+      "wallMs": 660.4115760326385
+    }
+  ],
+  "masterSeed": 20261222,
+  "totalWallMs": 56384,
+  "runs": 31,
+  "measuredRuns": 30
+}

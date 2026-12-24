@@ -112,7 +112,22 @@ At S2 each host below was given Schlub as an MCP server and asked to complete th
 
 Revisions 2025-06-18, 2025-03-26 and 2024-11-05 are covered only by Schlub's own tests (`tests/s2_adapters.rs`), not by an independent client.
 
-The S2 results establish the listed checks only. S3 adds extraction and events. S5 should repeat discovery, use and cancellation with the current tool groups, include [OpenClaw](guide.md#connect-an-agent-host-mcp) as an unverified candidate, and record what happens on host reset. S12 requires a fresh pass for every advertised integration. A working MCP connection gives no authority to approve a protected request.
+The S2 results establish the listed checks only. S3 added extraction and events.
+
+**S5 (2026-12-23, Schlub at `7d240c4`, Chrome 159.0.8154.112).** Same task, graded by the fixture ledger, the denied listener and leftovers in the server's private `TMPDIR` after the host exited ([record](../evidence/s5/clients/hosts.json)):
+
+| Host | Version | Model | Result |
+| --- | --- | --- | --- |
+| Claude Code | 2.1.353 | Claude Haiku 5.5 | Passed. Fill and click both `verified`, one write, nothing left behind |
+| Codex CLI | 0.179.0 | gpt-6.3-astra | Passed with `default_tools_approval_mode = "approve"` for the Schlub server. Without it, Codex's own policy refuses every non-read-only tool in `codex exec`, and nothing happens. Its click expectation guessed the wrong role and ended `outcome_unknown`; the model observed instead of repeating; one write |
+| T3 Code | — | — | Unverified at S5 (passed at S2). Rerunning it means changing the operator's T3 Code MCP settings, which was not done unattended |
+| OpenClaw | — | — | Unverified: not installed on the test host |
+| TypeScript MCP SDK | 1.32.3 | — | Passed discovery, task, cancel, loss (SIGKILL mid-call: the call and later calls fail promptly as closed) and cleanup, 2 of 2 runs |
+| Python MCP SDK | `mcp` 2.4.0 | — | Same, 2 of 2 runs |
+
+**Host reset.** When the host ends the server (closing its input), Schlub closes the browser and removes its data root, typically within about 0.1–0.2 s. When the server is killed, the browser dies with it, and `schlub cleanup` removes the root ([lifetime](s5.md#lifetime)). A host that keeps one server for a very long session reaches the lifetime limit of 4,096 request IDs. Further calls are refused with "Start a new client to continue", and the host must restart the server.
+
+S12 requires a fresh pass for every advertised integration. A working MCP connection gives no authority to approve a protected request.
 
 ## Coverage
 

@@ -1,0 +1,5262 @@
+{
+  "tool": "bench/s5/soak.mjs",
+  "startedAt": "2026-12-24T01:33:08.145Z",
+  "config": {
+    "procs": 4,
+    "minutes": 40,
+    "mixed": false,
+    "sampleSeconds": 30,
+    "rotation": [
+      "form"
+    ],
+    "sessionEvery": null,
+    "ledgerLimit": 4096,
+    "thresholds": {
+      "maxProcs": 4,
+      "slowTaskMs": 30000,
+      "transportStallMs": 60000,
+      "starvationMinRatio": 0.5,
+      "growthFractionPerHour": 0.1,
+      "minGrowthSamples": 8,
+      "minFullGenerations": 3,
+      "maxRotationsPerLane": 20,
+      "rotationVerifyMs": 10000,
+      "sampleSeconds": 30,
+      "orphanGraceMs": 10000
+    },
+    "base": "/tmp/sb5-12w9smy0w0nu9",
+    "allowedOrigin": "http://127.0.0.1:39115"
+  },
+  "host": {
+    "node": "v24.19.0",
+    "kernel": "7.0.0-44-generic",
+    "cpus": 12,
+    "affinity": "0-5",
+    "clkTck": 100,
+    "pageKb": 4,
+    "schlubVersion": "schlub 0.2.0",
+    "schlubSha256": "3085a49e2975678d43ce8f677c84dbb7ade7944308df63c14577b5bcfa440e15",
+    "fixtureSha256": "5e1ce71cfe0bdef9b20e1338ccd9fec56146472f0b934f809deca147d5dcc54d",
+    "chrome": "/usr/bin/google-chrome",
+    "chromeVersion": "Google Chrome 159.0.8154.112"
+  },
+  "error": null,
+  "deadlineAt": "2026-12-24T02:13:08.220Z",
+  "shutdowns": [
+    {
+      "lane": "s0",
+      "how": "eof",
+      "code": 0,
+      "signal": null,
+      "ms": 187.47486499976367
+    },
+    {
+      "lane": "s1",
+      "how": "eof",
+      "code": 0,
+      "signal": null,
+      "ms": 193.66060200007632
+    },
+    {
+      "lane": "s2",
+      "how": "eof",
+      "code": 0,
+      "signal": null,
+      "ms": 187.20861700037494
+    },
+    {
+      "lane": "s3",
+      "how": "eof",
+      "code": 0,
+      "signal": null,
+      "ms": 196.1076949997805
+    }
+  ],
+  "criteria": {
+    "crossSession": {
+      "status": "PASS",
+      "violations": 0,
+      "examples": []
+    },
+    "starvation": {
+      "status": "PASS",
+      "completedPerLane": {
+        "s0": 3699,
+        "s1": 3703,
+        "s2": 3700,
+        "s3": 3702
+      },
+      "minToMedianRatio": 0.9995,
+      "tasksOverSlowThreshold": 0,
+      "slowThresholdMs": 30000,
+      "lanesStoppedEarly": []
+    },
+    "duplicateEffects": {
+      "status": "PASS",
+      "submittedValues": 14812,
+      "reportedVerified": 14812,
+      "refusedAtAdmitValues": 0,
+      "writesRecorded": 14812,
+      "valuesWrittenMoreThanOnce": 0,
+      "reportedVerifiedNotWrittenOnce": 0,
+      "unexpectedWrites": 0,
+      "refusedValuesWritten": 0
+    },
+    "orphanProcesses": {
+      "status": "PASS",
+      "controllersCovered": 16,
+      "sessionsCovered": 16,
+      "leftoversAfterGrace": 0,
+      "leftoversAtFirstLook": 0,
+      "graceWaitMs": 8.1,
+      "sample": []
+    },
+    "unreclaimedRoots": {
+      "status": "PASS",
+      "lanesWithRootsAfterClose": [],
+      "lanesWithRootsAfterCleanup": []
+    },
+    "forbiddenArrivals": {
+      "status": "PASS",
+      "deniedListenerConnections": 0
+    },
+    "lifetimeRotation": {
+      "status": "PASS",
+      "rotations": 12,
+      "cleanRotations": 12,
+      "uncleanOrMismatched": [],
+      "limitNotEnforced": [],
+      "lanesAtRotationCap": [],
+      "limitReachedInRun": true,
+      "ledgerLimit": 4096,
+      "expectedRefusalId": 4097
+    },
+    "unboundedGrowth": {
+      "status": "PASS",
+      "thresholdFractionPerHour": 0.1,
+      "minSamplesPerGeneration": 8,
+      "minFullGenerations": 3,
+      "perLane": {
+        "s0": {
+          "status": "PASS",
+          "fullGenerations": 3,
+          "minFullGenerations": 3,
+          "generations": [
+            {
+              "gen": 1,
+              "full": true,
+              "rotated": true,
+              "samples": 22,
+              "midHours": 0.096,
+              "startLevels": {
+                "controllerRssKb": 5900,
+                "treePssKb": 196202,
+                "treePids": 16,
+                "controllerFds": 13,
+                "dataRootDiskBytes": 2875392
+              },
+              "endLevels": {
+                "controllerRssKb": 8024,
+                "treePssKb": 201526,
+                "treePids": 17,
+                "controllerFds": 13,
+                "dataRootDiskBytes": 18051072
+              }
+            },
+            {
+              "gen": 2,
+              "full": true,
+              "rotated": true,
+              "samples": 22,
+              "midHours": 0.279,
+              "startLevels": {
+                "controllerRssKb": 5844,
+                "treePssKb": 192235,
+                "treePids": 16,
+                "controllerFds": 13,
+                "dataRootDiskBytes": 2764800
+              },
+              "endLevels": {
+                "controllerRssKb": 7600,
+                "treePssKb": 201274,
+                "treePids": 17,
+                "controllerFds": 13,
+                "dataRootDiskBytes": 18022400
+              }
+            },
+            {
+              "gen": 3,
+              "full": true,
+              "rotated": true,
+              "samples": 22,
+              "midHours": 0.463,
+              "startLevels": {
+                "controllerRssKb": 5944,
+                "treePssKb": 196239,
+                "treePids": 16,
+                "controllerFds": 13,
+                "dataRootDiskBytes": 2686976
+              },
+              "endLevels": {
+                "controllerRssKb": 7952,
+                "treePssKb": 202117,
+                "treePids": 17,
+                "controllerFds": 13,
+                "dataRootDiskBytes": 18038784
+              }
+            },
+            {
+              "gen": 4,
+              "full": false,
+              "rotated": false,
+              "samples": 15,
+              "reason": "not rotated out (the lane ended, or the controller stopped, while it was live)",
+              "midHours": 0.613,
+              "startLevels": {
+                "controllerRssKb": 5932,
+                "treePssKb": 199421,
+                "treePids": 16,
+                "controllerFds": 13,
+                "dataRootDiskBytes": 2613248
+              },
+              "endLevels": {
+                "controllerRssKb": 7460,
+                "treePssKb": 199442,
+                "treePids": 17,
+                "controllerFds": 13,
+                "dataRootDiskBytes": 17858560
+              }
+            }
+          ],
+          "withinGeneration": {
+            "informational": true,
+            "byGeneration": {
+              "1": {
+                "controllerRssKb": {
+                  "samples": 22,
+                  "slopePerHour": 11808.1,
+                  "firstQuarterMedian": 6284,
+                  "lastQuarterMedian": 8024
+                },
+                "treePssKb": {
+                  "samples": 22,
+                  "slopePerHour": -33224.6,
+                  "firstQuarterMedian": 194613,
+                  "lastQuarterMedian": 202039
+                },
+                "treePids": {
+                  "samples": 22,
+                  "slopePerHour": 2.2,
+                  "firstQuarterMedian": 16,
+                  "lastQuarterMedian": 17
+                },
+                "controllerFds": {
+                  "samples": 22,
+                  "slopePerHour": 0,
+                  "firstQuarterMedian": 13,
+                  "lastQuarterMedian": 13
+                },
+                "dataRootDiskBytes": {
+                  "samples": 22,
+                  "slopePerHour": 100506820,
+                  "firstQuarterMedian": 3014656,
+                  "lastQuarterMedian": 18010112
+                }
+              },
+              "2": {
+                "controllerRssKb": {
+                  "samples": 22,
+                  "slopePerHour": 7838.3,
+                  "firstQuarterMedian": 6356,
+                  "lastQuarterMedian": 7600
+                },
+                "treePssKb": {
+                  "samples": 22,
+                  "slopePerHour": -1429.4,
+                  "firstQuarterMedian": 192235,
+                  "lastQuarterMedian": 202665
+                },
+                "treePids": {
+                  "samples": 22,
+                  "slopePerHour": 2.2,
+                  "firstQuarterMedian": 16,
+                  "lastQuarterMedian": 17
+                },
+                "controllerFds": {
+                  "samples": 22,
+                  "slopePerHour": 0,
+                  "firstQuarterMedian": 13,
+                  "lastQuarterMedian": 13
+                },
+                "dataRootDiskBytes": {
+                  "samples": 22,
+                  "slopePerHour": 101433797.3,
+                  "firstQuarterMedian": 2904064,
+                  "lastQuarterMedian": 18006016
+                }
+              },
+              "3": {
+                "controllerRssKb": {
+                  "samples": 22,
+                  "slopePerHour": 10849.5,
+                  "firstQuarterMedian": 6328,
+                  "lastQuarterMedian": 7952
+                },
+                "treePssKb": {
+                  "samples": 22,
+                  "slopePerHour": -4044.3,
+                  "firstQuarterMedian": 193578,
+                  "lastQuarterMedian": 203275
+                },
+                "treePids": {
+                  "samples": 22,
+                  "slopePerHour": 2.2,
+                  "firstQuarterMedian": 16,
+                  "lastQuarterMedian": 17
+                },
+                "controllerFds": {
+                  "samples": 22,
+                  "slopePerHour": 0,
+                  "firstQuarterMedian": 13,
+                  "lastQuarterMedian": 13
+                },
+                "dataRootDiskBytes": {
+                  "samples": 22,
+                  "slopePerHour": 102117043.1,
+                  "firstQuarterMedian": 2801664,
+                  "lastQuarterMedian": 18001920
+                }
+              },
+              "4": {
+                "controllerRssKb": {
+                  "samples": 15,
+                  "slopePerHour": 16224.4,
+                  "firstQuarterMedian": 5932,
+                  "lastQuarterMedian": 7460
+                },
+                "treePssKb": {
+                  "samples": 15,
+                  "slopePerHour": -69657,
+                  "firstQuarterMedian": 199421,
+                  "lastQuarterMedian": 199442
+                },
+                "treePids": {
+                  "samples": 15,
+                  "slopePerHour": 2.6,
+                  "firstQuarterMedian": 16,
+                  "lastQuarterMedian": 17
+                },
+                "controllerFds": {
+                  "samples": 15,
+                  "slopePerHour": 0,
+                  "firstQuarterMedian": 13,
+                  "lastQuarterMedian": 13
+                },
+                "dataRootDiskBytes": {
+                  "samples": 15,
+                  "slopePerHour": 177233079.1,
+                  "firstQuarterMedian": 2613248,
+                  "lastQuarterMedian": 17858560
+                }
+              }
+            }
+          },
+          "drift": {
+            "controllerRssKb": {
+              "status": "PASS",
+              "medianValue": 7084,
+              "limitPerHour": 708.4,
+              "startLevels": {
+                "points": 3,
+                "slopePerHour": 120
+              },
+              "endLevels": {
+                "points": 3,
+                "slopePerHour": -196.3
+              }
+            },
+            "treePssKb": {
+              "status": "PASS",
+              "medianValue": 198302,
+              "limitPerHour": 19830.2,
+              "startLevels": {
+                "points": 3,
+                "slopePerHour": 101.2
+              },
+              "endLevels": {
+                "points": 3,
+                "slopePerHour": 1611.8
+              }
+            },
+            "treePids": {
+              "status": "PASS",
+              "medianValue": 17,
+              "limitPerHour": 1.7,
+              "startLevels": {
+                "points": 3,
+                "slopePerHour": 0
+              },
+              "endLevels": {
+                "points": 3,
+                "slopePerHour": 0
+              }
+            },
+            "controllerFds": {
+              "status": "PASS",
+              "medianValue": 13,
+              "limitPerHour": 1.3,
+              "startLevels": {
+                "points": 3,
+                "slopePerHour": 0
+              },
+              "endLevels": {
+                "points": 3,
+                "slopePerHour": 0
+              }
+            },
+            "dataRootDiskBytes": {
+              "status": "PASS",
+              "medianValue": 17571840,
+              "limitPerHour": 1757184,
+              "startLevels": {
+                "points": 3,
+                "slopePerHour": -513841.2
+              },
+              "endLevels": {
+                "points": 3,
+                "slopePerHour": -33509.9
+              }
+            }
+          }
+        },
+        "s1": {
+          "status": "PASS",
+          "fullGenerations": 3,
+          "minFullGenerations": 3,
+          "generations": [
+            {
+              "gen": 1,
+              "full": true,
+              "rotated": true,
+              "samples": 22,
+              "midHours": 0.096,
+              "startLevels": {
+                "controllerRssKb": 5568,
+                "treePssKb": 196566,
+                "treePids": 16,
+                "controllerFds": 13,
+                "dataRootDiskBytes": 2875392
+              },
+              "endLevels": {
+                "controllerRssKb": 7792,
+                "treePssKb": 202054,
+                "treePids": 17,
+                "controllerFds": 13,
+                "dataRootDiskBytes": 18034688
+              }
+            },
+            {
+              "gen": 2,
+              "full": true,
+              "rotated": true,
+              "samples": 22,
+              "midHours": 0.279,
+              "startLevels": {
+                "controllerRssKb": 5792,
+                "treePssKb": 190366,
+                "treePids": 16,
+                "controllerFds": 13,
+                "dataRootDiskBytes": 2793472
+              },
+              "endLevels": {
+                "controllerRssKb": 7756,
+                "treePssKb": 202048,
+                "treePids": 17,
+                "controllerFds": 13,
+                "dataRootDiskBytes": 18038784
+              }
+            },
+            {
+              "gen": 3,
+              "full": true,
+              "rotated": true,
+              "samples": 22,
+              "midHours": 0.463,
+              "startLevels": {
+                "controllerRssKb": 5804,
+                "treePssKb": 196934,
+                "treePids": 16,
+                "controllerFds": 13,
+                "dataRootDiskBytes": 2715648
+              },
+              "endLevels": {
+                "controllerRssKb": 7768,
+                "treePssKb": 203347,
+                "treePids": 17,
+                "controllerFds": 13,
+                "dataRootDiskBytes": 18018304
+              }
+            },
+            {
+              "gen": 4,
+              "full": false,
+              "rotated": false,
+              "samples": 15,
+              "reason": "not rotated out (the lane ended, or the controller stopped, while it was live)",
+              "midHours": 0.613,
+              "startLevels": {
+                "controllerRssKb": 5860,
+                "treePssKb": 201271,
+                "treePids": 16,
+                "controllerFds": 13,
+                "dataRootDiskBytes": 2670592
+              },
+              "endLevels": {
+                "controllerRssKb": 7212,
+                "treePssKb": 200550,
+                "treePids": 17,
+                "controllerFds": 13,
+                "dataRootDiskBytes": 17846272
+              }
+            }
+          ],
+          "withinGeneration": {
+            "informational": true,
+            "byGeneration": {
+              "1": {
+                "controllerRssKb": {
+                  "samples": 22,
+                  "slopePerHour": 10387.1,
+                  "firstQuarterMedian": 6080,
+                  "lastQuarterMedian": 7792
+                },
+                "treePssKb": {
+                  "samples": 22,
+                  "slopePerHour": -31953.5,
+                  "firstQuarterMedian": 195839,
+                  "lastQuarterMedian": 202271
+                },
+                "treePids": {
+                  "samples": 22,
+                  "slopePerHour": 2.2,
+                  "firstQuarterMedian": 16,
+                  "lastQuarterMedian": 17
+                },
+                "controllerFds": {
+                  "samples": 22,
+                  "slopePerHour": 0,
+                  "firstQuarterMedian": 13,
+                  "lastQuarterMedian": 13
+                },
+                "dataRootDiskBytes": {
+                  "samples": 22,
+                  "slopePerHour": 100319759.3,
+                  "firstQuarterMedian": 3014656,
+                  "lastQuarterMedian": 18001920
+                }
+              },
+              "2": {
+                "controllerRssKb": {
+                  "samples": 22,
+                  "slopePerHour": 8966.9,
+                  "firstQuarterMedian": 6176,
+                  "lastQuarterMedian": 7756
+                },
+                "treePssKb": {
+                  "samples": 22,
+                  "slopePerHour": 14491.9,
+                  "firstQuarterMedian": 186171,
+                  "lastQuarterMedian": 203363
+                },
+                "treePids": {
+                  "samples": 22,
+                  "slopePerHour": 2.2,
+                  "firstQuarterMedian": 16,
+                  "lastQuarterMedian": 17
+                },
+                "controllerFds": {
+                  "samples": 22,
+                  "slopePerHour": 0,
+                  "firstQuarterMedian": 13,
+                  "lastQuarterMedian": 13
+                },
+                "dataRootDiskBytes": {
+                  "samples": 22,
+                  "slopePerHour": 101342764.8,
+                  "firstQuarterMedian": 2916352,
+                  "lastQuarterMedian": 18018304
+                }
+              },
+              "3": {
+                "controllerRssKb": {
+                  "samples": 22,
+                  "slopePerHour": 9431.4,
+                  "firstQuarterMedian": 6188,
+                  "lastQuarterMedian": 7768
+                },
+                "treePssKb": {
+                  "samples": 22,
+                  "slopePerHour": 1065.7,
+                  "firstQuarterMedian": 193305,
+                  "lastQuarterMedian": 204523
+                },
+                "treePids": {
+                  "samples": 22,
+                  "slopePerHour": 2.2,
+                  "firstQuarterMedian": 16,
+                  "lastQuarterMedian": 17
+                },
+                "controllerFds": {
+                  "samples": 22,
+                  "slopePerHour": 0,
+                  "firstQuarterMedian": 13,
+                  "lastQuarterMedian": 13
+                },
+                "dataRootDiskBytes": {
+                  "samples": 22,
+                  "slopePerHour": 101676142.2,
+                  "firstQuarterMedian": 2859008,
+                  "lastQuarterMedian": 17969152
+                }
+              },
+              "4": {
+                "controllerRssKb": {
+                  "samples": 15,
+                  "slopePerHour": 14897.3,
+                  "firstQuarterMedian": 5860,
+                  "lastQuarterMedian": 7212
+                },
+                "treePssKb": {
+                  "samples": 15,
+                  "slopePerHour": -82170.5,
+                  "firstQuarterMedian": 201271,
+                  "lastQuarterMedian": 200550
+                },
+                "treePids": {
+                  "samples": 15,
+                  "slopePerHour": 2.6,
+                  "firstQuarterMedian": 16,
+                  "lastQuarterMedian": 17
+                },
+                "controllerFds": {
+                  "samples": 15,
+                  "slopePerHour": 0,
+                  "firstQuarterMedian": 13,
+                  "lastQuarterMedian": 13
+                },
+                "dataRootDiskBytes": {
+                  "samples": 15,
+                  "slopePerHour": 176410396.9,
+                  "firstQuarterMedian": 2670592,
+                  "lastQuarterMedian": 17846272
+                }
+              }
+            }
+          },
+          "drift": {
+            "controllerRssKb": {
+              "status": "PASS",
+              "medianValue": 7052,
+              "limitPerHour": 705.2,
+              "startLevels": {
+                "points": 3,
+                "slopePerHour": 643.6
+              },
+              "endLevels": {
+                "points": 3,
+                "slopePerHour": -65.5
+              }
+            },
+            "treePssKb": {
+              "status": "PASS",
+              "medianValue": 199135,
+              "limitPerHour": 19913.5,
+              "startLevels": {
+                "points": 3,
+                "slopePerHour": 1004
+              },
+              "endLevels": {
+                "points": 3,
+                "slopePerHour": 3526.3
+              }
+            },
+            "treePids": {
+              "status": "PASS",
+              "medianValue": 17,
+              "limitPerHour": 1.7,
+              "startLevels": {
+                "points": 3,
+                "slopePerHour": 0
+              },
+              "endLevels": {
+                "points": 3,
+                "slopePerHour": 0
+              }
+            },
+            "controllerFds": {
+              "status": "PASS",
+              "medianValue": 13,
+              "limitPerHour": 1.3,
+              "startLevels": {
+                "points": 3,
+                "slopePerHour": 0
+              },
+              "endLevels": {
+                "points": 3,
+                "slopePerHour": 0
+              }
+            },
+            "dataRootDiskBytes": {
+              "status": "PASS",
+              "medianValue": 17649664,
+              "limitPerHour": 1764966.4,
+              "startLevels": {
+                "points": 3,
+                "slopePerHour": -435648.8
+              },
+              "endLevels": {
+                "points": 3,
+                "slopePerHour": -44682.8
+              }
+            }
+          }
+        },
+        "s2": {
+          "status": "PASS",
+          "fullGenerations": 3,
+          "minFullGenerations": 3,
+          "generations": [
+            {
+              "gen": 1,
+              "full": true,
+              "rotated": true,
+              "samples": 22,
+              "midHours": 0.096,
+              "startLevels": {
+                "controllerRssKb": 5852,
+                "treePssKb": 195660,
+                "treePids": 16,
+                "controllerFds": 13,
+                "dataRootDiskBytes": 2875392
+              },
+              "endLevels": {
+                "controllerRssKb": 8020,
+                "treePssKb": 201470,
+                "treePids": 17,
+                "controllerFds": 13,
+                "dataRootDiskBytes": 18046976
+              }
+            },
+            {
+              "gen": 2,
+              "full": true,
+              "rotated": true,
+              "samples": 22,
+              "midHours": 0.279,
+              "startLevels": {
+                "controllerRssKb": 6044,
+                "treePssKb": 193107,
+                "treePids": 16,
+                "controllerFds": 13,
+                "dataRootDiskBytes": 2764800
+              },
+              "endLevels": {
+                "controllerRssKb": 7388,
+                "treePssKb": 203511,
+                "treePids": 17,
+                "controllerFds": 13,
+                "dataRootDiskBytes": 18046976
+              }
+            },
+            {
+              "gen": 3,
+              "full": true,
+              "rotated": true,
+              "samples": 22,
+              "midHours": 0.463,
+              "startLevels": {
+                "controllerRssKb": 5940,
+                "treePssKb": 194854,
+                "treePids": 16,
+                "controllerFds": 13,
+                "dataRootDiskBytes": 2686976
+              },
+              "endLevels": {
+                "controllerRssKb": 8084,
+                "treePssKb": 201279,
+                "treePids": 17,
+                "controllerFds": 13,
+                "dataRootDiskBytes": 18059264
+              }
+            },
+            {
+              "gen": 4,
+              "full": false,
+              "rotated": false,
+              "samples": 15,
+              "reason": "not rotated out (the lane ended, or the controller stopped, while it was live)",
+              "midHours": 0.613,
+              "startLevels": {
+                "controllerRssKb": 5816,
+                "treePssKb": 199760,
+                "treePids": 16,
+                "controllerFds": 13,
+                "dataRootDiskBytes": 2613248
+              },
+              "endLevels": {
+                "controllerRssKb": 7280,
+                "treePssKb": 202265,
+                "treePids": 17,
+                "controllerFds": 13,
+                "dataRootDiskBytes": 17833984
+              }
+            }
+          ],
+          "withinGeneration": {
+            "informational": true,
+            "byGeneration": {
+              "1": {
+                "controllerRssKb": {
+                  "samples": 22,
+                  "slopePerHour": 11485.8,
+                  "firstQuarterMedian": 5980,
+                  "lastQuarterMedian": 7892
+                },
+                "treePssKb": {
+                  "samples": 22,
+                  "slopePerHour": -21427.7,
+                  "firstQuarterMedian": 193781,
+                  "lastQuarterMedian": 203436
+                },
+                "treePids": {
+                  "samples": 22,
+                  "slopePerHour": 2.2,
+                  "firstQuarterMedian": 16,
+                  "lastQuarterMedian": 17
+                },
+                "controllerFds": {
+                  "samples": 22,
+                  "slopePerHour": 0,
+                  "firstQuarterMedian": 13,
+                  "lastQuarterMedian": 13
+                },
+                "dataRootDiskBytes": {
+                  "samples": 22,
+                  "slopePerHour": 100492665.6,
+                  "firstQuarterMedian": 3014656,
+                  "lastQuarterMedian": 18010112
+                }
+              },
+              "2": {
+                "controllerRssKb": {
+                  "samples": 22,
+                  "slopePerHour": 5757.3,
+                  "firstQuarterMedian": 6300,
+                  "lastQuarterMedian": 7388
+                },
+                "treePssKb": {
+                  "samples": 22,
+                  "slopePerHour": 12986.9,
+                  "firstQuarterMedian": 192815,
+                  "lastQuarterMedian": 203511
+                },
+                "treePids": {
+                  "samples": 22,
+                  "slopePerHour": 2.2,
+                  "firstQuarterMedian": 16,
+                  "lastQuarterMedian": 17
+                },
+                "controllerFds": {
+                  "samples": 22,
+                  "slopePerHour": 0,
+                  "firstQuarterMedian": 13,
+                  "lastQuarterMedian": 13
+                },
+                "dataRootDiskBytes": {
+                  "samples": 22,
+                  "slopePerHour": 101510952.9,
+                  "firstQuarterMedian": 2904064,
+                  "lastQuarterMedian": 18026496
+                }
+              },
+              "3": {
+                "controllerRssKb": {
+                  "samples": 22,
+                  "slopePerHour": 11830.1,
+                  "firstQuarterMedian": 6196,
+                  "lastQuarterMedian": 8084
+                },
+                "treePssKb": {
+                  "samples": 22,
+                  "slopePerHour": 3177.5,
+                  "firstQuarterMedian": 191940,
+                  "lastQuarterMedian": 202967
+                },
+                "treePids": {
+                  "samples": 22,
+                  "slopePerHour": 2.2,
+                  "firstQuarterMedian": 16,
+                  "lastQuarterMedian": 17
+                },
+                "controllerFds": {
+                  "samples": 22,
+                  "slopePerHour": 0,
+                  "firstQuarterMedian": 13,
+                  "lastQuarterMedian": 13
+                },
+                "dataRootDiskBytes": {
+                  "samples": 22,
+                  "slopePerHour": 102168100.7,
+                  "firstQuarterMedian": 2801664,
+                  "lastQuarterMedian": 17973248
+                }
+              },
+              "4": {
+                "controllerRssKb": {
+                  "samples": 15,
+                  "slopePerHour": 14761,
+                  "firstQuarterMedian": 5816,
+                  "lastQuarterMedian": 7280
+                },
+                "treePssKb": {
+                  "samples": 15,
+                  "slopePerHour": -62182.3,
+                  "firstQuarterMedian": 199760,
+                  "lastQuarterMedian": 202265
+                },
+                "treePids": {
+                  "samples": 15,
+                  "slopePerHour": 2.6,
+                  "firstQuarterMedian": 16,
+                  "lastQuarterMedian": 17
+                },
+                "controllerFds": {
+                  "samples": 15,
+                  "slopePerHour": 0,
+                  "firstQuarterMedian": 13,
+                  "lastQuarterMedian": 13
+                },
+                "dataRootDiskBytes": {
+                  "samples": 15,
+                  "slopePerHour": 176970050.3,
+                  "firstQuarterMedian": 2613248,
+                  "lastQuarterMedian": 17833984
+                }
+              }
+            }
+          },
+          "drift": {
+            "controllerRssKb": {
+              "status": "PASS",
+              "medianValue": 6968,
+              "limitPerHour": 696.8,
+              "startLevels": {
+                "points": 3,
+                "slopePerHour": 240
+              },
+              "endLevels": {
+                "points": 3,
+                "slopePerHour": 174.6
+              }
+            },
+            "treePssKb": {
+              "status": "PASS",
+              "medianValue": 198496,
+              "limitPerHour": 19849.6,
+              "startLevels": {
+                "points": 3,
+                "slopePerHour": -2198
+              },
+              "endLevels": {
+                "points": 3,
+                "slopePerHour": -521
+              }
+            },
+            "treePids": {
+              "status": "PASS",
+              "medianValue": 17,
+              "limitPerHour": 1.7,
+              "startLevels": {
+                "points": 3,
+                "slopePerHour": 0
+              },
+              "endLevels": {
+                "points": 3,
+                "slopePerHour": 0
+              }
+            },
+            "controllerFds": {
+              "status": "PASS",
+              "medianValue": 13,
+              "limitPerHour": 1.3,
+              "startLevels": {
+                "points": 3,
+                "slopePerHour": 0
+              },
+              "endLevels": {
+                "points": 3,
+                "slopePerHour": 0
+              }
+            },
+            "dataRootDiskBytes": {
+              "status": "PASS",
+              "medianValue": 17620992,
+              "limitPerHour": 1762099.2,
+              "startLevels": {
+                "points": 3,
+                "slopePerHour": -513841.2
+              },
+              "endLevels": {
+                "points": 3,
+                "slopePerHour": 33511.9
+              }
+            }
+          }
+        },
+        "s3": {
+          "status": "PASS",
+          "fullGenerations": 3,
+          "minFullGenerations": 3,
+          "generations": [
+            {
+              "gen": 1,
+              "full": true,
+              "rotated": true,
+              "samples": 22,
+              "midHours": 0.096,
+              "startLevels": {
+                "controllerRssKb": 5912,
+                "treePssKb": 205478,
+                "treePids": 16,
+                "controllerFds": 13,
+                "dataRootDiskBytes": 2879488
+              },
+              "endLevels": {
+                "controllerRssKb": 7944,
+                "treePssKb": 201716,
+                "treePids": 17,
+                "controllerFds": 13,
+                "dataRootDiskBytes": 18055168
+              }
+            },
+            {
+              "gen": 2,
+              "full": true,
+              "rotated": true,
+              "samples": 22,
+              "midHours": 0.279,
+              "startLevels": {
+                "controllerRssKb": 5772,
+                "treePssKb": 192797,
+                "treePids": 16,
+                "controllerFds": 13,
+                "dataRootDiskBytes": 2813952
+              },
+              "endLevels": {
+                "controllerRssKb": 7660,
+                "treePssKb": 201234,
+                "treePids": 17,
+                "controllerFds": 13,
+                "dataRootDiskBytes": 18030592
+              }
+            },
+            {
+              "gen": 3,
+              "full": true,
+              "rotated": true,
+              "samples": 22,
+              "midHours": 0.463,
+              "startLevels": {
+                "controllerRssKb": 5932,
+                "treePssKb": 196506,
+                "treePids": 16,
+                "controllerFds": 13,
+                "dataRootDiskBytes": 2715648
+              },
+              "endLevels": {
+                "controllerRssKb": 7860,
+                "treePssKb": 203293,
+                "treePids": 17,
+                "controllerFds": 13,
+                "dataRootDiskBytes": 18030592
+              }
+            },
+            {
+              "gen": 4,
+              "full": false,
+              "rotated": false,
+              "samples": 15,
+              "reason": "not rotated out (the lane ended, or the controller stopped, while it was live)",
+              "midHours": 0.613,
+              "startLevels": {
+                "controllerRssKb": 5896,
+                "treePssKb": 202297,
+                "treePids": 16,
+                "controllerFds": 13,
+                "dataRootDiskBytes": 2662400
+              },
+              "endLevels": {
+                "controllerRssKb": 7276,
+                "treePssKb": 201307,
+                "treePids": 17,
+                "controllerFds": 13,
+                "dataRootDiskBytes": 17838080
+              }
+            }
+          ],
+          "withinGeneration": {
+            "informational": true,
+            "byGeneration": {
+              "1": {
+                "controllerRssKb": {
+                  "samples": 22,
+                  "slopePerHour": 10147.5,
+                  "firstQuarterMedian": 6040,
+                  "lastQuarterMedian": 7816
+                },
+                "treePssKb": {
+                  "samples": 22,
+                  "slopePerHour": -61356.3,
+                  "firstQuarterMedian": 204115,
+                  "lastQuarterMedian": 202553
+                },
+                "treePids": {
+                  "samples": 22,
+                  "slopePerHour": 2.2,
+                  "firstQuarterMedian": 16,
+                  "lastQuarterMedian": 17
+                },
+                "controllerFds": {
+                  "samples": 22,
+                  "slopePerHour": 0,
+                  "firstQuarterMedian": 13,
+                  "lastQuarterMedian": 13
+                },
+                "dataRootDiskBytes": {
+                  "samples": 22,
+                  "slopePerHour": 100356949.4,
+                  "firstQuarterMedian": 3014656,
+                  "lastQuarterMedian": 18026496
+                }
+              },
+              "2": {
+                "controllerRssKb": {
+                  "samples": 22,
+                  "slopePerHour": 10041.2,
+                  "firstQuarterMedian": 5900,
+                  "lastQuarterMedian": 7660
+                },
+                "treePssKb": {
+                  "samples": 22,
+                  "slopePerHour": -1912.8,
+                  "firstQuarterMedian": 192797,
+                  "lastQuarterMedian": 201587
+                },
+                "treePids": {
+                  "samples": 22,
+                  "slopePerHour": 2.2,
+                  "firstQuarterMedian": 16,
+                  "lastQuarterMedian": 17
+                },
+                "controllerFds": {
+                  "samples": 22,
+                  "slopePerHour": 0,
+                  "firstQuarterMedian": 13,
+                  "lastQuarterMedian": 13
+                },
+                "dataRootDiskBytes": {
+                  "samples": 22,
+                  "slopePerHour": 101258948.3,
+                  "firstQuarterMedian": 2912256,
+                  "lastQuarterMedian": 18022400
+                }
+              },
+              "3": {
+                "controllerRssKb": {
+                  "samples": 22,
+                  "slopePerHour": 10245.2,
+                  "firstQuarterMedian": 6188,
+                  "lastQuarterMedian": 7860
+                },
+                "treePssKb": {
+                  "samples": 22,
+                  "slopePerHour": -1570.3,
+                  "firstQuarterMedian": 193272,
+                  "lastQuarterMedian": 203293
+                },
+                "treePids": {
+                  "samples": 22,
+                  "slopePerHour": 2.2,
+                  "firstQuarterMedian": 16,
+                  "lastQuarterMedian": 17
+                },
+                "controllerFds": {
+                  "samples": 22,
+                  "slopePerHour": 0,
+                  "firstQuarterMedian": 13,
+                  "lastQuarterMedian": 13
+                },
+                "dataRootDiskBytes": {
+                  "samples": 22,
+                  "slopePerHour": 101600646.4,
+                  "firstQuarterMedian": 2859008,
+                  "lastQuarterMedian": 18010112
+                }
+              },
+              "4": {
+                "controllerRssKb": {
+                  "samples": 15,
+                  "slopePerHour": 14314.6,
+                  "firstQuarterMedian": 5896,
+                  "lastQuarterMedian": 7276
+                },
+                "treePssKb": {
+                  "samples": 15,
+                  "slopePerHour": -88705.7,
+                  "firstQuarterMedian": 202297,
+                  "lastQuarterMedian": 201307
+                },
+                "treePids": {
+                  "samples": 15,
+                  "slopePerHour": 2.6,
+                  "firstQuarterMedian": 16,
+                  "lastQuarterMedian": 17
+                },
+                "controllerFds": {
+                  "samples": 15,
+                  "slopePerHour": 0,
+                  "firstQuarterMedian": 13,
+                  "lastQuarterMedian": 13
+                },
+                "dataRootDiskBytes": {
+                  "samples": 15,
+                  "slopePerHour": 176418691.1,
+                  "firstQuarterMedian": 2662400,
+                  "lastQuarterMedian": 17838080
+                }
+              }
+            }
+          },
+          "drift": {
+            "controllerRssKb": {
+              "status": "PASS",
+              "medianValue": 7164,
+              "limitPerHour": 716.4,
+              "startLevels": {
+                "points": 3,
+                "slopePerHour": 54.6
+              },
+              "endLevels": {
+                "points": 3,
+                "slopePerHour": -229.1
+              }
+            },
+            "treePssKb": {
+              "status": "PASS",
+              "medianValue": 198857,
+              "limitPerHour": 19885.7,
+              "startLevels": {
+                "points": 3,
+                "slopePerHour": -24467.6
+              },
+              "endLevels": {
+                "points": 3,
+                "slopePerHour": 4300.8
+              }
+            },
+            "treePids": {
+              "status": "PASS",
+              "medianValue": 17,
+              "limitPerHour": 1.7,
+              "startLevels": {
+                "points": 3,
+                "slopePerHour": 0
+              },
+              "endLevels": {
+                "points": 3,
+                "slopePerHour": 0
+              }
+            },
+            "controllerFds": {
+              "status": "PASS",
+              "medianValue": 13,
+              "limitPerHour": 1.3,
+              "startLevels": {
+                "points": 3,
+                "slopePerHour": 0
+              },
+              "endLevels": {
+                "points": 3,
+                "slopePerHour": 0
+              }
+            },
+            "dataRootDiskBytes": {
+              "status": "PASS",
+              "medianValue": 17641472,
+              "limitPerHour": 1764147.2,
+              "startLevels": {
+                "points": 3,
+                "slopePerHour": -446820.6
+              },
+              "endLevels": {
+                "points": 3,
+                "slopePerHour": -67022.1
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "overall": "PASS",
+  "rotations": {
+    "total": 12,
+    "perLane": {
+      "s0": 3,
+      "s1": 3,
+      "s2": 3,
+      "s3": 3
+    },
+    "clean": 12,
+    "cleanupRuns": 0,
+    "closeMs": {
+      "n": 12,
+      "min": 91,
+      "p50": 140.3,
+      "p90": 243.2,
+      "p99": 275.9,
+      "max": 275.9,
+      "mean": 166
+    },
+    "verifyMs": {
+      "n": 12,
+      "min": 7.7,
+      "p50": 10.8,
+      "p90": 15.5,
+      "p99": 31.1,
+      "max": 31.1,
+      "mean": 12.6
+    },
+    "newControllerReadyMs": {
+      "n": 12,
+      "min": 183.8,
+      "p50": 263.5,
+      "p90": 401.5,
+      "p99": 460.9,
+      "max": 460.9,
+      "mean": 285.3
+    },
+    "idsUsedAtRefusal": {
+      "n": 12,
+      "min": 4096,
+      "p50": 4096,
+      "p90": 4096,
+      "p99": 4096,
+      "max": 4096,
+      "mean": 4096
+    }
+  },
+  "controllers": [
+    {
+      "name": "s0",
+      "marker": "SOAK-MARK-000-END",
+      "controllerGenerations": 4,
+      "tasksStarted": 3702,
+      "completed": 3699,
+      "failed": 0,
+      "transportErrors": 0,
+      "diedEarly": false,
+      "stopReason": null,
+      "latencyMs": {
+        "n": 3699,
+        "min": 549,
+        "p50": 650.1,
+        "p90": 664,
+        "p99": 700.2,
+        "max": 1127.2,
+        "mean": 648.1
+      },
+      "byKind": {
+        "form": {
+          "n": 3699,
+          "ok": 3699,
+          "latencyMs": {
+            "n": 3699,
+            "min": 549,
+            "p50": 650.1,
+            "p90": 664,
+            "p99": 700.2,
+            "max": 1127.2,
+            "mean": 648.1
+          }
+        }
+      },
+      "slowTaskCount": 0,
+      "slowTasks": [],
+      "failureMessages": {},
+      "infoMisses": {},
+      "ownDataMissing": 0,
+      "protocolViolations": 0,
+      "refusedAtAdmitValues": 0,
+      "generations": [
+        {
+          "gen": 1,
+          "ledgerIdsSent": 4097,
+          "idsAdmitted": 4096,
+          "firstRefusal": {
+            "seq": 4097,
+            "op": "navigate",
+            "kind": "go",
+            "admittedBefore": 4096
+          },
+          "endedBy": "refusal",
+          "closeHow": "eof"
+        },
+        {
+          "gen": 2,
+          "ledgerIdsSent": 4097,
+          "idsAdmitted": 4096,
+          "firstRefusal": {
+            "seq": 4097,
+            "op": "observe",
+            "kind": null,
+            "admittedBefore": 4096
+          },
+          "endedBy": "refusal",
+          "closeHow": "eof"
+        },
+        {
+          "gen": 3,
+          "ledgerIdsSent": 4097,
+          "idsAdmitted": 4096,
+          "firstRefusal": {
+            "seq": 4097,
+            "op": "observe",
+            "kind": null,
+            "admittedBefore": 4096
+          },
+          "endedBy": "refusal",
+          "closeHow": "eof"
+        },
+        {
+          "gen": 4,
+          "ledgerIdsSent": 2517,
+          "idsAdmitted": 2517,
+          "firstRefusal": null,
+          "endedBy": "deadline"
+        }
+      ],
+      "rotations": [
+        {
+          "rotation": 1,
+          "gen": 1,
+          "atTask": 1024,
+          "interruptedTask": "form",
+          "refusedCall": "navigate/go",
+          "idsUsed": 4096,
+          "refusedAtId": 4097,
+          "refusalAtExpectedId": true,
+          "closeHow": "eof",
+          "closeMs": 208.8,
+          "rootRemoved": true,
+          "leftoverProcs": 0,
+          "verifyMs": 7.7,
+          "cleanupRun": false,
+          "leftoversAfterCleanup": null,
+          "newControllerReadyMs": 183.8,
+          "clean": true
+        },
+        {
+          "rotation": 2,
+          "gen": 2,
+          "atTask": 2048,
+          "interruptedTask": "form",
+          "refusedCall": "observe",
+          "idsUsed": 4096,
+          "refusedAtId": 4097,
+          "refusalAtExpectedId": true,
+          "closeHow": "eof",
+          "closeMs": 108.1,
+          "rootRemoved": true,
+          "leftoverProcs": 0,
+          "verifyMs": 8,
+          "cleanupRun": false,
+          "leftoversAfterCleanup": null,
+          "newControllerReadyMs": 460.9,
+          "clean": true
+        },
+        {
+          "rotation": 3,
+          "gen": 3,
+          "atTask": 3072,
+          "interruptedTask": "form",
+          "refusedCall": "observe",
+          "idsUsed": 4096,
+          "refusedAtId": 4097,
+          "refusalAtExpectedId": true,
+          "closeHow": "eof",
+          "closeMs": 145.5,
+          "rootRemoved": true,
+          "leftoverProcs": 0,
+          "verifyMs": 13.5,
+          "cleanupRun": false,
+          "leftoversAfterCleanup": null,
+          "newControllerReadyMs": 336.3,
+          "clean": true
+        }
+      ],
+      "roots": {
+        "leftAfterClose": 0,
+        "names": [],
+        "cleanup": null,
+        "leftAfterCleanup": 0
+      },
+      "shutdown": {
+        "lane": "s0",
+        "how": "eof",
+        "code": 0,
+        "signal": null,
+        "ms": 187.47486499976367
+      },
+      "samples": [
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:33:38.238Z",
+          "elapsedS": 30,
+          "controllerRssKb": 5644,
+          "treePssKb": 261736,
+          "treePids": 19,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2867200
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:34:08.240Z",
+          "elapsedS": 60,
+          "controllerRssKb": 5900,
+          "treePssKb": 196202,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2875392
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:34:38.241Z",
+          "elapsedS": 90,
+          "controllerRssKb": 6284,
+          "treePssKb": 194253,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3506176
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:35:08.241Z",
+          "elapsedS": 120,
+          "controllerRssKb": 6284,
+          "treePssKb": 190285,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 4120576
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:35:38.241Z",
+          "elapsedS": 150,
+          "controllerRssKb": 6540,
+          "treePssKb": 194613,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3014656
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:36:08.239Z",
+          "elapsedS": 180,
+          "controllerRssKb": 6540,
+          "treePssKb": 192261,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3657728
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:36:38.242Z",
+          "elapsedS": 210,
+          "controllerRssKb": 6796,
+          "treePssKb": 199190,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 13918208
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:37:08.241Z",
+          "elapsedS": 240,
+          "controllerRssKb": 7052,
+          "treePssKb": 195053,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 14938112
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:37:38.241Z",
+          "elapsedS": 270,
+          "controllerRssKb": 7308,
+          "treePssKb": 195706,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 15867904
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:38:08.243Z",
+          "elapsedS": 300,
+          "controllerRssKb": 7544,
+          "treePssKb": 198396,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 16928768
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:38:38.244Z",
+          "elapsedS": 330,
+          "controllerRssKb": 7544,
+          "treePssKb": 197132,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17829888
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:39:08.245Z",
+          "elapsedS": 360,
+          "controllerRssKb": 7544,
+          "treePssKb": 202182,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17895424
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:39:38.245Z",
+          "elapsedS": 390,
+          "controllerRssKb": 7544,
+          "treePssKb": 198969,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17932288
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:40:08.244Z",
+          "elapsedS": 420,
+          "controllerRssKb": 7544,
+          "treePssKb": 198893,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17874944
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:40:38.244Z",
+          "elapsedS": 450,
+          "controllerRssKb": 7544,
+          "treePssKb": 198862,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17887232
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:41:08.245Z",
+          "elapsedS": 480,
+          "controllerRssKb": 7544,
+          "treePssKb": 201225,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17932288
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:41:38.247Z",
+          "elapsedS": 510,
+          "controllerRssKb": 7544,
+          "treePssKb": 202590,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17993728
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:42:08.249Z",
+          "elapsedS": 540,
+          "controllerRssKb": 7544,
+          "treePssKb": 202039,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17940480
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:42:38.251Z",
+          "elapsedS": 570,
+          "controllerRssKb": 7544,
+          "treePssKb": 204070,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17993728
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:43:08.250Z",
+          "elapsedS": 600,
+          "controllerRssKb": 8024,
+          "treePssKb": 205980,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18051072
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:43:38.250Z",
+          "elapsedS": 630,
+          "controllerRssKb": 8024,
+          "treePssKb": 200944,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18051072
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:44:08.255Z",
+          "elapsedS": 660,
+          "controllerRssKb": 8024,
+          "treePssKb": 201526,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18010112
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:44:38.255Z",
+          "elapsedS": 690,
+          "controllerRssKb": 5588,
+          "treePssKb": 254172,
+          "treePids": 19,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2764800
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:45:08.254Z",
+          "elapsedS": 720,
+          "controllerRssKb": 5844,
+          "treePssKb": 192235,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2736128
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:45:38.264Z",
+          "elapsedS": 750,
+          "controllerRssKb": 6356,
+          "treePssKb": 176959,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3358720
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:46:08.256Z",
+          "elapsedS": 780,
+          "controllerRssKb": 6484,
+          "treePssKb": 191699,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3969024
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:46:38.255Z",
+          "elapsedS": 810,
+          "controllerRssKb": 6484,
+          "treePssKb": 192411,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2904064
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:47:08.256Z",
+          "elapsedS": 840,
+          "controllerRssKb": 6740,
+          "treePssKb": 193615,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3543040
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:47:38.260Z",
+          "elapsedS": 870,
+          "controllerRssKb": 6868,
+          "treePssKb": 196153,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 13725696
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:48:08.256Z",
+          "elapsedS": 900,
+          "controllerRssKb": 6996,
+          "treePssKb": 195387,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 14794752
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:48:38.258Z",
+          "elapsedS": 930,
+          "controllerRssKb": 7124,
+          "treePssKb": 195998,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 15798272
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:49:08.257Z",
+          "elapsedS": 960,
+          "controllerRssKb": 7356,
+          "treePssKb": 195750,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 16723968
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:49:38.257Z",
+          "elapsedS": 990,
+          "controllerRssKb": 7224,
+          "treePssKb": 198063,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17801216
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:50:08.258Z",
+          "elapsedS": 1020,
+          "controllerRssKb": 7036,
+          "treePssKb": 197624,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17866752
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:50:38.260Z",
+          "elapsedS": 1050,
+          "controllerRssKb": 7036,
+          "treePssKb": 199305,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17899520
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:51:08.261Z",
+          "elapsedS": 1080,
+          "controllerRssKb": 7036,
+          "treePssKb": 200016,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17842176
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:51:38.263Z",
+          "elapsedS": 1110,
+          "controllerRssKb": 7036,
+          "treePssKb": 201288,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17866752
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:52:08.264Z",
+          "elapsedS": 1140,
+          "controllerRssKb": 7036,
+          "treePssKb": 200613,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17907712
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:52:38.264Z",
+          "elapsedS": 1170,
+          "controllerRssKb": 7036,
+          "treePssKb": 199938,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17960960
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:53:08.266Z",
+          "elapsedS": 1200,
+          "controllerRssKb": 7036,
+          "treePssKb": 203098,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17936384
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:53:38.267Z",
+          "elapsedS": 1230,
+          "controllerRssKb": 7036,
+          "treePssKb": 202665,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17969152
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:54:08.269Z",
+          "elapsedS": 1260,
+          "controllerRssKb": 7600,
+          "treePssKb": 203365,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18022400
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:54:38.268Z",
+          "elapsedS": 1290,
+          "controllerRssKb": 7600,
+          "treePssKb": 200452,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18034688
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:55:08.268Z",
+          "elapsedS": 1320,
+          "controllerRssKb": 7600,
+          "treePssKb": 201274,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18006016
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:55:38.274Z",
+          "elapsedS": 1350,
+          "controllerRssKb": 5816,
+          "treePssKb": 244168,
+          "treePids": 19,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2686976
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:56:08.269Z",
+          "elapsedS": 1380,
+          "controllerRssKb": 5944,
+          "treePssKb": 196239,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2670592
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:56:38.272Z",
+          "elapsedS": 1410,
+          "controllerRssKb": 6328,
+          "treePssKb": 193578,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3297280
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:57:08.270Z",
+          "elapsedS": 1440,
+          "controllerRssKb": 6328,
+          "treePssKb": 191491,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3907584
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:57:38.270Z",
+          "elapsedS": 1470,
+          "controllerRssKb": 6456,
+          "treePssKb": 193302,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2801664
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:58:08.272Z",
+          "elapsedS": 1500,
+          "controllerRssKb": 6584,
+          "treePssKb": 194074,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3407872
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:58:38.277Z",
+          "elapsedS": 1530,
+          "controllerRssKb": 6712,
+          "treePssKb": 194467,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 13631488
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:59:08.277Z",
+          "elapsedS": 1560,
+          "controllerRssKb": 7096,
+          "treePssKb": 193914,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 14680064
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:59:38.276Z",
+          "elapsedS": 1590,
+          "controllerRssKb": 7096,
+          "treePssKb": 193670,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 15683584
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:00:08.278Z",
+          "elapsedS": 1620,
+          "controllerRssKb": 7096,
+          "treePssKb": 195042,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 16629760
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:00:38.275Z",
+          "elapsedS": 1650,
+          "controllerRssKb": 7344,
+          "treePssKb": 198302,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17682432
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:01:08.276Z",
+          "elapsedS": 1680,
+          "controllerRssKb": 7344,
+          "treePssKb": 197028,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17879040
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:01:38.275Z",
+          "elapsedS": 1710,
+          "controllerRssKb": 7344,
+          "treePssKb": 198181,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17899520
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:02:08.282Z",
+          "elapsedS": 1740.1,
+          "controllerRssKb": 7344,
+          "treePssKb": 194087,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17842176
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:02:38.281Z",
+          "elapsedS": 1770.1,
+          "controllerRssKb": 7344,
+          "treePssKb": 203029,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17866752
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:03:08.278Z",
+          "elapsedS": 1800.1,
+          "controllerRssKb": 7344,
+          "treePssKb": 199913,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17895424
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:03:38.280Z",
+          "elapsedS": 1830.1,
+          "controllerRssKb": 7472,
+          "treePssKb": 202404,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17940480
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:04:08.280Z",
+          "elapsedS": 1860.1,
+          "controllerRssKb": 7472,
+          "treePssKb": 204934,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17915904
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:04:38.281Z",
+          "elapsedS": 1890.1,
+          "controllerRssKb": 7472,
+          "treePssKb": 204044,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17952768
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:05:08.282Z",
+          "elapsedS": 1920.1,
+          "controllerRssKb": 7952,
+          "treePssKb": 203275,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18001920
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:05:38.283Z",
+          "elapsedS": 1950.1,
+          "controllerRssKb": 7952,
+          "treePssKb": 201724,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18038784
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:06:08.286Z",
+          "elapsedS": 1980.1,
+          "controllerRssKb": 7952,
+          "treePssKb": 202117,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18067456
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:06:38.287Z",
+          "elapsedS": 2010.1,
+          "controllerRssKb": 5676,
+          "treePssKb": 238365,
+          "treePids": 19,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2613248
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:07:08.288Z",
+          "elapsedS": 2040.1,
+          "controllerRssKb": 5932,
+          "treePssKb": 199421,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2584576
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:07:38.288Z",
+          "elapsedS": 2070.1,
+          "controllerRssKb": 6188,
+          "treePssKb": 190710,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3231744
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:08:08.288Z",
+          "elapsedS": 2100.1,
+          "controllerRssKb": 6188,
+          "treePssKb": 192173,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3829760
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:08:38.291Z",
+          "elapsedS": 2130.1,
+          "controllerRssKb": 6188,
+          "treePssKb": 190774,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2707456
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:09:08.289Z",
+          "elapsedS": 2160.1,
+          "controllerRssKb": 6572,
+          "treePssKb": 193711,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3358720
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:09:38.289Z",
+          "elapsedS": 2190.1,
+          "controllerRssKb": 6700,
+          "treePssKb": 194380,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 13447168
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:10:08.293Z",
+          "elapsedS": 2220.1,
+          "controllerRssKb": 7084,
+          "treePssKb": 193489,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 14598144
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:10:38.290Z",
+          "elapsedS": 2250.1,
+          "controllerRssKb": 7084,
+          "treePssKb": 195693,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 15618048
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:11:08.292Z",
+          "elapsedS": 2280.1,
+          "controllerRssKb": 7084,
+          "treePssKb": 196951,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 16531456
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:11:38.295Z",
+          "elapsedS": 2310.1,
+          "controllerRssKb": 7332,
+          "treePssKb": 197993,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17571840
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:12:08.292Z",
+          "elapsedS": 2340.1,
+          "controllerRssKb": 7332,
+          "treePssKb": 203182,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17891328
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:12:38.293Z",
+          "elapsedS": 2370.1,
+          "controllerRssKb": 7332,
+          "treePssKb": 199083,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17911808
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:13:08.296Z",
+          "elapsedS": 2400.1,
+          "controllerRssKb": 7460,
+          "treePssKb": 199832,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17858560
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:13:08.847Z",
+          "elapsedS": 2400.6,
+          "controllerRssKb": 7460,
+          "treePssKb": 199442,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17858560
+        }
+      ]
+    },
+    {
+      "name": "s1",
+      "marker": "SOAK-MARK-001-END",
+      "controllerGenerations": 4,
+      "tasksStarted": 3706,
+      "completed": 3703,
+      "failed": 0,
+      "transportErrors": 0,
+      "diedEarly": false,
+      "stopReason": null,
+      "latencyMs": {
+        "n": 3703,
+        "min": 551.7,
+        "p50": 650.1,
+        "p90": 663.4,
+        "p99": 698.6,
+        "max": 1191.3,
+        "mean": 647.6
+      },
+      "byKind": {
+        "form": {
+          "n": 3703,
+          "ok": 3703,
+          "latencyMs": {
+            "n": 3703,
+            "min": 551.7,
+            "p50": 650.1,
+            "p90": 663.4,
+            "p99": 698.6,
+            "max": 1191.3,
+            "mean": 647.6
+          }
+        }
+      },
+      "slowTaskCount": 0,
+      "slowTasks": [],
+      "failureMessages": {},
+      "infoMisses": {},
+      "ownDataMissing": 0,
+      "protocolViolations": 0,
+      "refusedAtAdmitValues": 0,
+      "generations": [
+        {
+          "gen": 1,
+          "ledgerIdsSent": 4097,
+          "idsAdmitted": 4096,
+          "firstRefusal": {
+            "seq": 4097,
+            "op": "navigate",
+            "kind": "go",
+            "admittedBefore": 4096
+          },
+          "endedBy": "refusal",
+          "closeHow": "eof"
+        },
+        {
+          "gen": 2,
+          "ledgerIdsSent": 4097,
+          "idsAdmitted": 4096,
+          "firstRefusal": {
+            "seq": 4097,
+            "op": "observe",
+            "kind": null,
+            "admittedBefore": 4096
+          },
+          "endedBy": "refusal",
+          "closeHow": "eof"
+        },
+        {
+          "gen": 3,
+          "ledgerIdsSent": 4097,
+          "idsAdmitted": 4096,
+          "firstRefusal": {
+            "seq": 4097,
+            "op": "observe",
+            "kind": null,
+            "admittedBefore": 4096
+          },
+          "endedBy": "refusal",
+          "closeHow": "eof"
+        },
+        {
+          "gen": 4,
+          "ledgerIdsSent": 2533,
+          "idsAdmitted": 2533,
+          "firstRefusal": null,
+          "endedBy": "deadline"
+        }
+      ],
+      "rotations": [
+        {
+          "rotation": 1,
+          "gen": 1,
+          "atTask": 1024,
+          "interruptedTask": "form",
+          "refusedCall": "navigate/go",
+          "idsUsed": 4096,
+          "refusedAtId": 4097,
+          "refusalAtExpectedId": true,
+          "closeHow": "eof",
+          "closeMs": 198.1,
+          "rootRemoved": true,
+          "leftoverProcs": 0,
+          "verifyMs": 15.5,
+          "cleanupRun": false,
+          "leftoversAfterCleanup": null,
+          "newControllerReadyMs": 263.5,
+          "clean": true
+        },
+        {
+          "rotation": 2,
+          "gen": 2,
+          "atTask": 2048,
+          "interruptedTask": "form",
+          "refusedCall": "observe",
+          "idsUsed": 4096,
+          "refusedAtId": 4097,
+          "refusalAtExpectedId": true,
+          "closeHow": "eof",
+          "closeMs": 140,
+          "rootRemoved": true,
+          "leftoverProcs": 0,
+          "verifyMs": 31.1,
+          "cleanupRun": false,
+          "leftoversAfterCleanup": null,
+          "newControllerReadyMs": 299.7,
+          "clean": true
+        },
+        {
+          "rotation": 3,
+          "gen": 3,
+          "atTask": 3072,
+          "interruptedTask": "form",
+          "refusedCall": "observe",
+          "idsUsed": 4096,
+          "refusedAtId": 4097,
+          "refusalAtExpectedId": true,
+          "closeHow": "eof",
+          "closeMs": 136.3,
+          "rootRemoved": true,
+          "leftoverProcs": 0,
+          "verifyMs": 11.4,
+          "cleanupRun": false,
+          "leftoversAfterCleanup": null,
+          "newControllerReadyMs": 259.1,
+          "clean": true
+        }
+      ],
+      "roots": {
+        "leftAfterClose": 0,
+        "names": [],
+        "cleanup": null,
+        "leftAfterCleanup": 0
+      },
+      "shutdown": {
+        "lane": "s1",
+        "how": "eof",
+        "code": 0,
+        "signal": null,
+        "ms": 193.66060200007632
+      },
+      "samples": [
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:33:38.238Z",
+          "elapsedS": 30,
+          "controllerRssKb": 5440,
+          "treePssKb": 261882,
+          "treePids": 19,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2867200
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:34:08.240Z",
+          "elapsedS": 60,
+          "controllerRssKb": 5568,
+          "treePssKb": 195839,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2875392
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:34:38.241Z",
+          "elapsedS": 90,
+          "controllerRssKb": 6080,
+          "treePssKb": 196566,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3502080
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:35:08.241Z",
+          "elapsedS": 120,
+          "controllerRssKb": 6336,
+          "treePssKb": 191595,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 4116480
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:35:38.241Z",
+          "elapsedS": 150,
+          "controllerRssKb": 6592,
+          "treePssKb": 194409,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3014656
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:36:08.239Z",
+          "elapsedS": 180,
+          "controllerRssKb": 6592,
+          "treePssKb": 192811,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3653632
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:36:38.242Z",
+          "elapsedS": 210,
+          "controllerRssKb": 6592,
+          "treePssKb": 195732,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 13963264
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:37:08.241Z",
+          "elapsedS": 240,
+          "controllerRssKb": 6592,
+          "treePssKb": 194012,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 15003648
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:37:38.241Z",
+          "elapsedS": 270,
+          "controllerRssKb": 6592,
+          "treePssKb": 194427,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 15917056
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:38:08.243Z",
+          "elapsedS": 300,
+          "controllerRssKb": 6936,
+          "treePssKb": 197332,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 16990208
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:38:38.244Z",
+          "elapsedS": 330,
+          "controllerRssKb": 7064,
+          "treePssKb": 196899,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17813504
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:39:08.245Z",
+          "elapsedS": 360,
+          "controllerRssKb": 7064,
+          "treePssKb": 199842,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17879040
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:39:38.245Z",
+          "elapsedS": 390,
+          "controllerRssKb": 7064,
+          "treePssKb": 199135,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17915904
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:40:08.244Z",
+          "elapsedS": 420,
+          "controllerRssKb": 7064,
+          "treePssKb": 198981,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17858560
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:40:38.244Z",
+          "elapsedS": 450,
+          "controllerRssKb": 7064,
+          "treePssKb": 201920,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17870848
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:41:08.245Z",
+          "elapsedS": 480,
+          "controllerRssKb": 7064,
+          "treePssKb": 201725,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17920000
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:41:38.247Z",
+          "elapsedS": 510,
+          "controllerRssKb": 7064,
+          "treePssKb": 200888,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17973248
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:42:08.249Z",
+          "elapsedS": 540,
+          "controllerRssKb": 7064,
+          "treePssKb": 202271,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17936384
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:42:38.251Z",
+          "elapsedS": 570,
+          "controllerRssKb": 7064,
+          "treePssKb": 206142,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17977344
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:43:08.250Z",
+          "elapsedS": 600,
+          "controllerRssKb": 7792,
+          "treePssKb": 205767,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18034688
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:43:38.250Z",
+          "elapsedS": 630,
+          "controllerRssKb": 7792,
+          "treePssKb": 199982,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18034688
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:44:08.255Z",
+          "elapsedS": 660,
+          "controllerRssKb": 7792,
+          "treePssKb": 202054,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18001920
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:44:38.255Z",
+          "elapsedS": 690,
+          "controllerRssKb": 5792,
+          "treePssKb": 256710,
+          "treePids": 19,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2793472
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:45:08.254Z",
+          "elapsedS": 720,
+          "controllerRssKb": 5792,
+          "treePssKb": 190366,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2768896
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:45:38.264Z",
+          "elapsedS": 750,
+          "controllerRssKb": 6176,
+          "treePssKb": 177013,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3391488
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:46:08.256Z",
+          "elapsedS": 780,
+          "controllerRssKb": 6304,
+          "treePssKb": 185987,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3977216
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:46:38.255Z",
+          "elapsedS": 810,
+          "controllerRssKb": 6560,
+          "treePssKb": 186171,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2916352
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:47:08.256Z",
+          "elapsedS": 840,
+          "controllerRssKb": 6816,
+          "treePssKb": 193113,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3502080
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:47:38.260Z",
+          "elapsedS": 870,
+          "controllerRssKb": 6816,
+          "treePssKb": 194701,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 13819904
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:48:08.256Z",
+          "elapsedS": 900,
+          "controllerRssKb": 6816,
+          "treePssKb": 194933,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 14856192
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:48:38.258Z",
+          "elapsedS": 930,
+          "controllerRssKb": 6816,
+          "treePssKb": 196529,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 15769600
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:49:08.257Z",
+          "elapsedS": 960,
+          "controllerRssKb": 7128,
+          "treePssKb": 198317,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 16793600
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:49:38.257Z",
+          "elapsedS": 990,
+          "controllerRssKb": 6996,
+          "treePssKb": 198359,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17813504
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:50:08.258Z",
+          "elapsedS": 1020,
+          "controllerRssKb": 7052,
+          "treePssKb": 199359,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17879040
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:50:38.260Z",
+          "elapsedS": 1050,
+          "controllerRssKb": 7052,
+          "treePssKb": 199553,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17911808
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:51:08.261Z",
+          "elapsedS": 1080,
+          "controllerRssKb": 7052,
+          "treePssKb": 200160,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17858560
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:51:38.263Z",
+          "elapsedS": 1110,
+          "controllerRssKb": 7052,
+          "treePssKb": 201239,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17891328
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:52:08.264Z",
+          "elapsedS": 1140,
+          "controllerRssKb": 7052,
+          "treePssKb": 201366,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17915904
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:52:38.264Z",
+          "elapsedS": 1170,
+          "controllerRssKb": 7052,
+          "treePssKb": 201910,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17973248
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:53:08.266Z",
+          "elapsedS": 1200,
+          "controllerRssKb": 7052,
+          "treePssKb": 203363,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17948672
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:53:38.267Z",
+          "elapsedS": 1230,
+          "controllerRssKb": 7180,
+          "treePssKb": 204558,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17981440
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:54:08.269Z",
+          "elapsedS": 1260,
+          "controllerRssKb": 7756,
+          "treePssKb": 203826,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18038784
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:54:38.268Z",
+          "elapsedS": 1290,
+          "controllerRssKb": 7756,
+          "treePssKb": 199847,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18046976
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:55:08.268Z",
+          "elapsedS": 1320,
+          "controllerRssKb": 7756,
+          "treePssKb": 202048,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18018304
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:55:38.274Z",
+          "elapsedS": 1350,
+          "controllerRssKb": 5676,
+          "treePssKb": 247975,
+          "treePids": 19,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2715648
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:56:08.269Z",
+          "elapsedS": 1380,
+          "controllerRssKb": 5804,
+          "treePssKb": 196934,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2629632
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:56:38.272Z",
+          "elapsedS": 1410,
+          "controllerRssKb": 6188,
+          "treePssKb": 193305,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3350528
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:57:08.270Z",
+          "elapsedS": 1440,
+          "controllerRssKb": 6316,
+          "treePssKb": 192510,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3960832
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:57:38.270Z",
+          "elapsedS": 1470,
+          "controllerRssKb": 6572,
+          "treePssKb": 191559,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2859008
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:58:08.272Z",
+          "elapsedS": 1500,
+          "controllerRssKb": 6828,
+          "treePssKb": 192295,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3493888
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:58:38.277Z",
+          "elapsedS": 1530,
+          "controllerRssKb": 6956,
+          "treePssKb": 194715,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 13680640
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:59:08.277Z",
+          "elapsedS": 1560,
+          "controllerRssKb": 6956,
+          "treePssKb": 196194,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 14716928
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:59:38.276Z",
+          "elapsedS": 1590,
+          "controllerRssKb": 6956,
+          "treePssKb": 196110,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 15638528
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:00:08.278Z",
+          "elapsedS": 1620,
+          "controllerRssKb": 7208,
+          "treePssKb": 197810,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 16666624
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:00:38.275Z",
+          "elapsedS": 1650,
+          "controllerRssKb": 7208,
+          "treePssKb": 201243,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17707008
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:01:08.276Z",
+          "elapsedS": 1680,
+          "controllerRssKb": 7208,
+          "treePssKb": 200591,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17858560
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:01:38.275Z",
+          "elapsedS": 1710,
+          "controllerRssKb": 7208,
+          "treePssKb": 201383,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17891328
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:02:08.282Z",
+          "elapsedS": 1740.1,
+          "controllerRssKb": 7208,
+          "treePssKb": 200754,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17842176
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:02:38.281Z",
+          "elapsedS": 1770.1,
+          "controllerRssKb": 7208,
+          "treePssKb": 203412,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17858560
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:03:08.278Z",
+          "elapsedS": 1800.1,
+          "controllerRssKb": 7208,
+          "treePssKb": 202351,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17899520
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:03:38.280Z",
+          "elapsedS": 1830.1,
+          "controllerRssKb": 7208,
+          "treePssKb": 203445,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17952768
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:04:08.280Z",
+          "elapsedS": 1860.1,
+          "controllerRssKb": 7208,
+          "treePssKb": 207784,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17928192
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:04:38.281Z",
+          "elapsedS": 1890.1,
+          "controllerRssKb": 7208,
+          "treePssKb": 204523,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17969152
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:05:08.282Z",
+          "elapsedS": 1920.1,
+          "controllerRssKb": 7768,
+          "treePssKb": 206491,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18018304
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:05:38.283Z",
+          "elapsedS": 1950.1,
+          "controllerRssKb": 7768,
+          "treePssKb": 203347,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18034688
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:06:08.286Z",
+          "elapsedS": 1980.1,
+          "controllerRssKb": 7768,
+          "treePssKb": 200513,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17907712
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:06:38.287Z",
+          "elapsedS": 2010.1,
+          "controllerRssKb": 5604,
+          "treePssKb": 241085,
+          "treePids": 19,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2662400
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:07:08.288Z",
+          "elapsedS": 2040.1,
+          "controllerRssKb": 5860,
+          "treePssKb": 201271,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2670592
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:07:38.288Z",
+          "elapsedS": 2070.1,
+          "controllerRssKb": 5988,
+          "treePssKb": 192264,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3301376
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:08:08.288Z",
+          "elapsedS": 2100.1,
+          "controllerRssKb": 6244,
+          "treePssKb": 192632,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3883008
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:08:38.291Z",
+          "elapsedS": 2130.1,
+          "controllerRssKb": 6244,
+          "treePssKb": 191321,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2801664
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:09:08.289Z",
+          "elapsedS": 2160.1,
+          "controllerRssKb": 6628,
+          "treePssKb": 192247,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3411968
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:09:38.289Z",
+          "elapsedS": 2190.1,
+          "controllerRssKb": 6756,
+          "treePssKb": 194055,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 13623296
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:10:08.293Z",
+          "elapsedS": 2220.1,
+          "controllerRssKb": 6884,
+          "treePssKb": 196024,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 14671872
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:10:38.290Z",
+          "elapsedS": 2250.1,
+          "controllerRssKb": 7012,
+          "treePssKb": 196374,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 15609856
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:11:08.292Z",
+          "elapsedS": 2280.1,
+          "controllerRssKb": 7012,
+          "treePssKb": 196055,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 16601088
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:11:38.295Z",
+          "elapsedS": 2310.1,
+          "controllerRssKb": 7340,
+          "treePssKb": 197844,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17649664
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:12:08.292Z",
+          "elapsedS": 2340.1,
+          "controllerRssKb": 7212,
+          "treePssKb": 204469,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17879040
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:12:38.293Z",
+          "elapsedS": 2370.1,
+          "controllerRssKb": 7212,
+          "treePssKb": 197789,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17899520
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:13:08.296Z",
+          "elapsedS": 2400.1,
+          "controllerRssKb": 7212,
+          "treePssKb": 200809,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17846272
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:13:08.847Z",
+          "elapsedS": 2400.6,
+          "controllerRssKb": 7212,
+          "treePssKb": 200550,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17846272
+        }
+      ]
+    },
+    {
+      "name": "s2",
+      "marker": "SOAK-MARK-002-END",
+      "controllerGenerations": 4,
+      "tasksStarted": 3703,
+      "completed": 3700,
+      "failed": 0,
+      "transportErrors": 0,
+      "diedEarly": false,
+      "stopReason": null,
+      "latencyMs": {
+        "n": 3700,
+        "min": 554.2,
+        "p50": 650.2,
+        "p90": 664,
+        "p99": 697.9,
+        "max": 1141,
+        "mean": 647.9
+      },
+      "byKind": {
+        "form": {
+          "n": 3700,
+          "ok": 3700,
+          "latencyMs": {
+            "n": 3700,
+            "min": 554.2,
+            "p50": 650.2,
+            "p90": 664,
+            "p99": 697.9,
+            "max": 1141,
+            "mean": 647.9
+          }
+        }
+      },
+      "slowTaskCount": 0,
+      "slowTasks": [],
+      "failureMessages": {},
+      "infoMisses": {},
+      "ownDataMissing": 0,
+      "protocolViolations": 0,
+      "refusedAtAdmitValues": 0,
+      "generations": [
+        {
+          "gen": 1,
+          "ledgerIdsSent": 4097,
+          "idsAdmitted": 4096,
+          "firstRefusal": {
+            "seq": 4097,
+            "op": "navigate",
+            "kind": "go",
+            "admittedBefore": 4096
+          },
+          "endedBy": "refusal",
+          "closeHow": "eof"
+        },
+        {
+          "gen": 2,
+          "ledgerIdsSent": 4097,
+          "idsAdmitted": 4096,
+          "firstRefusal": {
+            "seq": 4097,
+            "op": "observe",
+            "kind": null,
+            "admittedBefore": 4096
+          },
+          "endedBy": "refusal",
+          "closeHow": "eof"
+        },
+        {
+          "gen": 3,
+          "ledgerIdsSent": 4097,
+          "idsAdmitted": 4096,
+          "firstRefusal": {
+            "seq": 4097,
+            "op": "observe",
+            "kind": null,
+            "admittedBefore": 4096
+          },
+          "endedBy": "refusal",
+          "closeHow": "eof"
+        },
+        {
+          "gen": 4,
+          "ledgerIdsSent": 2521,
+          "idsAdmitted": 2521,
+          "firstRefusal": null,
+          "endedBy": "deadline"
+        }
+      ],
+      "rotations": [
+        {
+          "rotation": 1,
+          "gen": 1,
+          "atTask": 1024,
+          "interruptedTask": "form",
+          "refusedCall": "navigate/go",
+          "idsUsed": 4096,
+          "refusedAtId": 4097,
+          "refusalAtExpectedId": true,
+          "closeHow": "eof",
+          "closeMs": 91,
+          "rootRemoved": true,
+          "leftoverProcs": 0,
+          "verifyMs": 11.5,
+          "cleanupRun": false,
+          "leftoversAfterCleanup": null,
+          "newControllerReadyMs": 268.7,
+          "clean": true
+        },
+        {
+          "rotation": 2,
+          "gen": 2,
+          "atTask": 2048,
+          "interruptedTask": "form",
+          "refusedCall": "observe",
+          "idsUsed": 4096,
+          "refusedAtId": 4097,
+          "refusalAtExpectedId": true,
+          "closeHow": "eof",
+          "closeMs": 275.9,
+          "rootRemoved": true,
+          "leftoverProcs": 0,
+          "verifyMs": 14.8,
+          "cleanupRun": false,
+          "leftoversAfterCleanup": null,
+          "newControllerReadyMs": 324.4,
+          "clean": true
+        },
+        {
+          "rotation": 3,
+          "gen": 3,
+          "atTask": 3072,
+          "interruptedTask": "form",
+          "refusedCall": "observe",
+          "idsUsed": 4096,
+          "refusedAtId": 4097,
+          "refusalAtExpectedId": true,
+          "closeHow": "eof",
+          "closeMs": 243.2,
+          "rootRemoved": true,
+          "leftoverProcs": 0,
+          "verifyMs": 7.7,
+          "cleanupRun": false,
+          "leftoversAfterCleanup": null,
+          "newControllerReadyMs": 401.5,
+          "clean": true
+        }
+      ],
+      "roots": {
+        "leftAfterClose": 0,
+        "names": [],
+        "cleanup": null,
+        "leftAfterCleanup": 0
+      },
+      "shutdown": {
+        "lane": "s2",
+        "how": "eof",
+        "code": 0,
+        "signal": null,
+        "ms": 187.20861700037494
+      },
+      "samples": [
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:33:38.238Z",
+          "elapsedS": 30,
+          "controllerRssKb": 5724,
+          "treePssKb": 262196,
+          "treePids": 19,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2867200
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:34:08.240Z",
+          "elapsedS": 60,
+          "controllerRssKb": 5852,
+          "treePssKb": 193781,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2875392
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:34:38.241Z",
+          "elapsedS": 90,
+          "controllerRssKb": 5980,
+          "treePssKb": 195660,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3502080
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:35:08.241Z",
+          "elapsedS": 120,
+          "controllerRssKb": 6236,
+          "treePssKb": 190165,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 4120576
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:35:38.241Z",
+          "elapsedS": 150,
+          "controllerRssKb": 6492,
+          "treePssKb": 192087,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3014656
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:36:08.239Z",
+          "elapsedS": 180,
+          "controllerRssKb": 6620,
+          "treePssKb": 193404,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3661824
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:36:38.242Z",
+          "elapsedS": 210,
+          "controllerRssKb": 6876,
+          "treePssKb": 198496,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 13918208
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:37:08.241Z",
+          "elapsedS": 240,
+          "controllerRssKb": 6876,
+          "treePssKb": 194553,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 14938112
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:37:38.241Z",
+          "elapsedS": 270,
+          "controllerRssKb": 6876,
+          "treePssKb": 195182,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 15900672
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:38:08.243Z",
+          "elapsedS": 300,
+          "controllerRssKb": 7296,
+          "treePssKb": 188732,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 16928768
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:38:38.244Z",
+          "elapsedS": 330,
+          "controllerRssKb": 7296,
+          "treePssKb": 196498,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17829888
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:39:08.245Z",
+          "elapsedS": 360,
+          "controllerRssKb": 7296,
+          "treePssKb": 201468,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17895424
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:39:38.245Z",
+          "elapsedS": 390,
+          "controllerRssKb": 7296,
+          "treePssKb": 199698,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17932288
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:40:08.244Z",
+          "elapsedS": 420,
+          "controllerRssKb": 7296,
+          "treePssKb": 199414,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17874944
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:40:38.244Z",
+          "elapsedS": 450,
+          "controllerRssKb": 7296,
+          "treePssKb": 202153,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17887232
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:41:08.245Z",
+          "elapsedS": 480,
+          "controllerRssKb": 7296,
+          "treePssKb": 202559,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17932288
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:41:38.247Z",
+          "elapsedS": 510,
+          "controllerRssKb": 7424,
+          "treePssKb": 203107,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17993728
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:42:08.249Z",
+          "elapsedS": 540,
+          "controllerRssKb": 7424,
+          "treePssKb": 203436,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17940480
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:42:38.251Z",
+          "elapsedS": 570,
+          "controllerRssKb": 7424,
+          "treePssKb": 206807,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17993728
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:43:08.250Z",
+          "elapsedS": 600,
+          "controllerRssKb": 7892,
+          "treePssKb": 205314,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18046976
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:43:38.250Z",
+          "elapsedS": 630,
+          "controllerRssKb": 8020,
+          "treePssKb": 201265,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18051072
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:44:08.255Z",
+          "elapsedS": 660,
+          "controllerRssKb": 8020,
+          "treePssKb": 201470,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18010112
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:44:38.255Z",
+          "elapsedS": 690,
+          "controllerRssKb": 5788,
+          "treePssKb": 253168,
+          "treePids": 19,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2764800
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:45:08.254Z",
+          "elapsedS": 720,
+          "controllerRssKb": 6044,
+          "treePssKb": 193107,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2736128
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:45:38.264Z",
+          "elapsedS": 750,
+          "controllerRssKb": 6300,
+          "treePssKb": 176314,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3358720
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:46:08.256Z",
+          "elapsedS": 780,
+          "controllerRssKb": 6556,
+          "treePssKb": 189273,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3960832
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:46:38.255Z",
+          "elapsedS": 810,
+          "controllerRssKb": 6556,
+          "treePssKb": 192815,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2904064
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:47:08.256Z",
+          "elapsedS": 840,
+          "controllerRssKb": 6812,
+          "treePssKb": 193103,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3538944
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:47:38.260Z",
+          "elapsedS": 870,
+          "controllerRssKb": 7068,
+          "treePssKb": 195568,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 13783040
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:48:08.256Z",
+          "elapsedS": 900,
+          "controllerRssKb": 7068,
+          "treePssKb": 194973,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 14823424
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:48:38.258Z",
+          "elapsedS": 930,
+          "controllerRssKb": 7068,
+          "treePssKb": 197682,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 15826944
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:49:08.257Z",
+          "elapsedS": 960,
+          "controllerRssKb": 7420,
+          "treePssKb": 196297,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 16764928
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:49:38.257Z",
+          "elapsedS": 990,
+          "controllerRssKb": 7508,
+          "treePssKb": 198277,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17805312
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:50:08.258Z",
+          "elapsedS": 1020,
+          "controllerRssKb": 6968,
+          "treePssKb": 199196,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17870848
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:50:38.260Z",
+          "elapsedS": 1050,
+          "controllerRssKb": 6968,
+          "treePssKb": 199824,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17903616
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:51:08.261Z",
+          "elapsedS": 1080,
+          "controllerRssKb": 6968,
+          "treePssKb": 198996,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17846272
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:51:38.263Z",
+          "elapsedS": 1110,
+          "controllerRssKb": 6968,
+          "treePssKb": 198667,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17870848
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:52:08.264Z",
+          "elapsedS": 1140,
+          "controllerRssKb": 6968,
+          "treePssKb": 200679,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17911808
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:52:38.264Z",
+          "elapsedS": 1170,
+          "controllerRssKb": 6968,
+          "treePssKb": 201442,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17965056
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:53:08.266Z",
+          "elapsedS": 1200,
+          "controllerRssKb": 6968,
+          "treePssKb": 206941,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17956864
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:53:38.267Z",
+          "elapsedS": 1230,
+          "controllerRssKb": 6840,
+          "treePssKb": 202851,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17989632
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:54:08.269Z",
+          "elapsedS": 1260,
+          "controllerRssKb": 7388,
+          "treePssKb": 205610,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18046976
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:54:38.268Z",
+          "elapsedS": 1290,
+          "controllerRssKb": 7388,
+          "treePssKb": 201921,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18055168
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:55:08.268Z",
+          "elapsedS": 1320,
+          "controllerRssKb": 7388,
+          "treePssKb": 203511,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18026496
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:55:38.274Z",
+          "elapsedS": 1350,
+          "controllerRssKb": 5684,
+          "treePssKb": 243369,
+          "treePids": 19,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2686976
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:56:08.269Z",
+          "elapsedS": 1380,
+          "controllerRssKb": 5940,
+          "treePssKb": 194854,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2670592
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:56:38.272Z",
+          "elapsedS": 1410,
+          "controllerRssKb": 6196,
+          "treePssKb": 191940,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3297280
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:57:08.270Z",
+          "elapsedS": 1440,
+          "controllerRssKb": 6196,
+          "treePssKb": 191640,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3883008
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:57:38.270Z",
+          "elapsedS": 1470,
+          "controllerRssKb": 6324,
+          "treePssKb": 191440,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2801664
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:58:08.272Z",
+          "elapsedS": 1500,
+          "controllerRssKb": 6708,
+          "treePssKb": 186473,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3411968
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:58:38.277Z",
+          "elapsedS": 1530,
+          "controllerRssKb": 6836,
+          "treePssKb": 192962,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 13631488
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:59:08.277Z",
+          "elapsedS": 1560,
+          "controllerRssKb": 6964,
+          "treePssKb": 193277,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 14680064
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:59:38.276Z",
+          "elapsedS": 1590,
+          "controllerRssKb": 6964,
+          "treePssKb": 194949,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 15699968
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:00:08.278Z",
+          "elapsedS": 1620,
+          "controllerRssKb": 6964,
+          "treePssKb": 195730,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 16547840
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:00:38.275Z",
+          "elapsedS": 1650,
+          "controllerRssKb": 7272,
+          "treePssKb": 198161,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17731584
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:01:08.276Z",
+          "elapsedS": 1680,
+          "controllerRssKb": 7400,
+          "treePssKb": 198408,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17870848
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:01:38.275Z",
+          "elapsedS": 1710,
+          "controllerRssKb": 7400,
+          "treePssKb": 198951,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17891328
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:02:08.282Z",
+          "elapsedS": 1740.1,
+          "controllerRssKb": 7400,
+          "treePssKb": 190193,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17838080
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:02:38.281Z",
+          "elapsedS": 1770.1,
+          "controllerRssKb": 7400,
+          "treePssKb": 200919,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17858560
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:03:08.278Z",
+          "elapsedS": 1800.1,
+          "controllerRssKb": 7400,
+          "treePssKb": 200091,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17887232
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:03:38.280Z",
+          "elapsedS": 1830.1,
+          "controllerRssKb": 7400,
+          "treePssKb": 201558,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17944576
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:04:08.280Z",
+          "elapsedS": 1860.1,
+          "controllerRssKb": 7400,
+          "treePssKb": 206052,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17944576
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:04:38.281Z",
+          "elapsedS": 1890.1,
+          "controllerRssKb": 7400,
+          "treePssKb": 202967,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17973248
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:05:08.282Z",
+          "elapsedS": 1920.1,
+          "controllerRssKb": 8084,
+          "treePssKb": 201279,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17940480
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:05:38.283Z",
+          "elapsedS": 1950.1,
+          "controllerRssKb": 8084,
+          "treePssKb": 199862,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18059264
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:06:08.286Z",
+          "elapsedS": 1980.1,
+          "controllerRssKb": 8084,
+          "treePssKb": 203527,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18087936
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:06:38.287Z",
+          "elapsedS": 2010.1,
+          "controllerRssKb": 5560,
+          "treePssKb": 239871,
+          "treePids": 19,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2613248
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:07:08.288Z",
+          "elapsedS": 2040.1,
+          "controllerRssKb": 5816,
+          "treePssKb": 199760,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2613248
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:07:38.288Z",
+          "elapsedS": 2070.1,
+          "controllerRssKb": 6072,
+          "treePssKb": 191505,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3231744
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:08:08.288Z",
+          "elapsedS": 2100.1,
+          "controllerRssKb": 6328,
+          "treePssKb": 193792,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3829760
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:08:38.291Z",
+          "elapsedS": 2130.1,
+          "controllerRssKb": 6328,
+          "treePssKb": 193181,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2732032
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:09:08.289Z",
+          "elapsedS": 2160.1,
+          "controllerRssKb": 6840,
+          "treePssKb": 195522,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3362816
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:09:38.289Z",
+          "elapsedS": 2190.1,
+          "controllerRssKb": 6840,
+          "treePssKb": 196797,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 13537280
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:10:08.293Z",
+          "elapsedS": 2220.1,
+          "controllerRssKb": 6968,
+          "treePssKb": 189761,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 14614528
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:10:38.290Z",
+          "elapsedS": 2250.1,
+          "controllerRssKb": 6968,
+          "treePssKb": 195456,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 15667200
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:11:08.292Z",
+          "elapsedS": 2280.1,
+          "controllerRssKb": 6968,
+          "treePssKb": 197281,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 16564224
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:11:38.295Z",
+          "elapsedS": 2310.1,
+          "controllerRssKb": 7280,
+          "treePssKb": 198317,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17620992
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:12:08.292Z",
+          "elapsedS": 2340.1,
+          "controllerRssKb": 7152,
+          "treePssKb": 204007,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17866752
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:12:38.293Z",
+          "elapsedS": 2370.1,
+          "controllerRssKb": 7280,
+          "treePssKb": 201442,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17887232
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:13:08.296Z",
+          "elapsedS": 2400.1,
+          "controllerRssKb": 7280,
+          "treePssKb": 202892,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17833984
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:13:08.847Z",
+          "elapsedS": 2400.6,
+          "controllerRssKb": 7280,
+          "treePssKb": 202265,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17833984
+        }
+      ]
+    },
+    {
+      "name": "s3",
+      "marker": "SOAK-MARK-003-END",
+      "controllerGenerations": 4,
+      "tasksStarted": 3705,
+      "completed": 3702,
+      "failed": 0,
+      "transportErrors": 0,
+      "diedEarly": false,
+      "stopReason": null,
+      "latencyMs": {
+        "n": 3702,
+        "min": 544.6,
+        "p50": 650.1,
+        "p90": 663.5,
+        "p99": 698.6,
+        "max": 1173.7,
+        "mean": 647.7
+      },
+      "byKind": {
+        "form": {
+          "n": 3702,
+          "ok": 3702,
+          "latencyMs": {
+            "n": 3702,
+            "min": 544.6,
+            "p50": 650.1,
+            "p90": 663.5,
+            "p99": 698.6,
+            "max": 1173.7,
+            "mean": 647.7
+          }
+        }
+      },
+      "slowTaskCount": 0,
+      "slowTasks": [],
+      "failureMessages": {},
+      "infoMisses": {},
+      "ownDataMissing": 0,
+      "protocolViolations": 0,
+      "refusedAtAdmitValues": 0,
+      "generations": [
+        {
+          "gen": 1,
+          "ledgerIdsSent": 4097,
+          "idsAdmitted": 4096,
+          "firstRefusal": {
+            "seq": 4097,
+            "op": "navigate",
+            "kind": "go",
+            "admittedBefore": 4096
+          },
+          "endedBy": "refusal",
+          "closeHow": "eof"
+        },
+        {
+          "gen": 2,
+          "ledgerIdsSent": 4097,
+          "idsAdmitted": 4096,
+          "firstRefusal": {
+            "seq": 4097,
+            "op": "observe",
+            "kind": null,
+            "admittedBefore": 4096
+          },
+          "endedBy": "refusal",
+          "closeHow": "eof"
+        },
+        {
+          "gen": 3,
+          "ledgerIdsSent": 4097,
+          "idsAdmitted": 4096,
+          "firstRefusal": {
+            "seq": 4097,
+            "op": "observe",
+            "kind": null,
+            "admittedBefore": 4096
+          },
+          "endedBy": "refusal",
+          "closeHow": "eof"
+        },
+        {
+          "gen": 4,
+          "ledgerIdsSent": 2529,
+          "idsAdmitted": 2529,
+          "firstRefusal": null,
+          "endedBy": "deadline"
+        }
+      ],
+      "rotations": [
+        {
+          "rotation": 1,
+          "gen": 1,
+          "atTask": 1024,
+          "interruptedTask": "form",
+          "refusedCall": "navigate/go",
+          "idsUsed": 4096,
+          "refusedAtId": 4097,
+          "refusalAtExpectedId": true,
+          "closeHow": "eof",
+          "closeMs": 140.3,
+          "rootRemoved": true,
+          "leftoverProcs": 0,
+          "verifyMs": 9.8,
+          "cleanupRun": false,
+          "leftoversAfterCleanup": null,
+          "newControllerReadyMs": 203,
+          "clean": true
+        },
+        {
+          "rotation": 2,
+          "gen": 2,
+          "atTask": 2048,
+          "interruptedTask": "form",
+          "refusedCall": "observe",
+          "idsUsed": 4096,
+          "refusedAtId": 4097,
+          "refusalAtExpectedId": true,
+          "closeHow": "eof",
+          "closeMs": 181.8,
+          "rootRemoved": true,
+          "leftoverProcs": 0,
+          "verifyMs": 9,
+          "cleanupRun": false,
+          "leftoversAfterCleanup": null,
+          "newControllerReadyMs": 230.6,
+          "clean": true
+        },
+        {
+          "rotation": 3,
+          "gen": 3,
+          "atTask": 3072,
+          "interruptedTask": "form",
+          "refusedCall": "observe",
+          "idsUsed": 4096,
+          "refusedAtId": 4097,
+          "refusalAtExpectedId": true,
+          "closeHow": "eof",
+          "closeMs": 123.4,
+          "rootRemoved": true,
+          "leftoverProcs": 0,
+          "verifyMs": 10.8,
+          "cleanupRun": false,
+          "leftoversAfterCleanup": null,
+          "newControllerReadyMs": 192.6,
+          "clean": true
+        }
+      ],
+      "roots": {
+        "leftAfterClose": 0,
+        "names": [],
+        "cleanup": null,
+        "leftAfterCleanup": 0
+      },
+      "shutdown": {
+        "lane": "s3",
+        "how": "eof",
+        "code": 0,
+        "signal": null,
+        "ms": 196.1076949997805
+      },
+      "samples": [
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:33:38.238Z",
+          "elapsedS": 30,
+          "controllerRssKb": 5656,
+          "treePssKb": 262794,
+          "treePids": 19,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2867200
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:34:08.240Z",
+          "elapsedS": 60,
+          "controllerRssKb": 5912,
+          "treePssKb": 204115,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2879488
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:34:38.241Z",
+          "elapsedS": 90,
+          "controllerRssKb": 6040,
+          "treePssKb": 205478,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3502080
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:35:08.241Z",
+          "elapsedS": 120,
+          "controllerRssKb": 6424,
+          "treePssKb": 201480,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 4165632
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:35:38.241Z",
+          "elapsedS": 150,
+          "controllerRssKb": 6808,
+          "treePssKb": 192537,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3014656
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:36:08.239Z",
+          "elapsedS": 180,
+          "controllerRssKb": 6936,
+          "treePssKb": 192617,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3653632
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:36:38.242Z",
+          "elapsedS": 210,
+          "controllerRssKb": 6936,
+          "treePssKb": 197294,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 13983744
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:37:08.241Z",
+          "elapsedS": 240,
+          "controllerRssKb": 6936,
+          "treePssKb": 194698,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 15020032
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:37:38.241Z",
+          "elapsedS": 270,
+          "controllerRssKb": 6936,
+          "treePssKb": 194058,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 15937536
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:38:08.243Z",
+          "elapsedS": 300,
+          "controllerRssKb": 7284,
+          "treePssKb": 197549,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17006592
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:38:38.244Z",
+          "elapsedS": 330,
+          "controllerRssKb": 7284,
+          "treePssKb": 197675,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17805312
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:39:08.245Z",
+          "elapsedS": 360,
+          "controllerRssKb": 7284,
+          "treePssKb": 203191,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17883136
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:39:38.245Z",
+          "elapsedS": 390,
+          "controllerRssKb": 7284,
+          "treePssKb": 199966,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17907712
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:40:08.244Z",
+          "elapsedS": 420,
+          "controllerRssKb": 7284,
+          "treePssKb": 198857,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17862656
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:40:38.244Z",
+          "elapsedS": 450,
+          "controllerRssKb": 7284,
+          "treePssKb": 201800,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17862656
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:41:08.245Z",
+          "elapsedS": 480,
+          "controllerRssKb": 7284,
+          "treePssKb": 202289,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17907712
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:41:38.247Z",
+          "elapsedS": 510,
+          "controllerRssKb": 7284,
+          "treePssKb": 203428,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18059264
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:42:08.249Z",
+          "elapsedS": 540,
+          "controllerRssKb": 7284,
+          "treePssKb": 202553,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17965056
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:42:38.251Z",
+          "elapsedS": 570,
+          "controllerRssKb": 7284,
+          "treePssKb": 206307,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17932288
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:43:08.250Z",
+          "elapsedS": 600,
+          "controllerRssKb": 7816,
+          "treePssKb": 204545,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18055168
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:43:38.250Z",
+          "elapsedS": 630,
+          "controllerRssKb": 7944,
+          "treePssKb": 200958,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18059264
+        },
+        {
+          "gen": 1,
+          "t": "2026-12-24T01:44:08.255Z",
+          "elapsedS": 660,
+          "controllerRssKb": 8072,
+          "treePssKb": 201716,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18026496
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:44:38.255Z",
+          "elapsedS": 690,
+          "controllerRssKb": 5644,
+          "treePssKb": 255825,
+          "treePids": 19,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2813952
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:45:08.254Z",
+          "elapsedS": 720,
+          "controllerRssKb": 5772,
+          "treePssKb": 192797,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2760704
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:45:38.264Z",
+          "elapsedS": 750,
+          "controllerRssKb": 5900,
+          "treePssKb": 176988,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3383296
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:46:08.256Z",
+          "elapsedS": 780,
+          "controllerRssKb": 6028,
+          "treePssKb": 190083,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3989504
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:46:38.255Z",
+          "elapsedS": 810,
+          "controllerRssKb": 6284,
+          "treePssKb": 193853,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2912256
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:47:08.256Z",
+          "elapsedS": 840,
+          "controllerRssKb": 6540,
+          "treePssKb": 193588,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3559424
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:47:38.260Z",
+          "elapsedS": 870,
+          "controllerRssKb": 6924,
+          "treePssKb": 196019,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 13807616
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:48:08.256Z",
+          "elapsedS": 900,
+          "controllerRssKb": 6924,
+          "treePssKb": 196874,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 14839808
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:48:38.258Z",
+          "elapsedS": 930,
+          "controllerRssKb": 6924,
+          "treePssKb": 196556,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 15753216
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:49:08.257Z",
+          "elapsedS": 960,
+          "controllerRssKb": 7308,
+          "treePssKb": 194811,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 16777216
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:49:38.257Z",
+          "elapsedS": 990,
+          "controllerRssKb": 7232,
+          "treePssKb": 196821,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17797120
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:50:08.258Z",
+          "elapsedS": 1020,
+          "controllerRssKb": 7164,
+          "treePssKb": 196874,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17862656
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:50:38.260Z",
+          "elapsedS": 1050,
+          "controllerRssKb": 7164,
+          "treePssKb": 198970,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17895424
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:51:08.261Z",
+          "elapsedS": 1080,
+          "controllerRssKb": 7164,
+          "treePssKb": 198030,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17838080
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:51:38.263Z",
+          "elapsedS": 1110,
+          "controllerRssKb": 7164,
+          "treePssKb": 198969,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17874944
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:52:08.264Z",
+          "elapsedS": 1140,
+          "controllerRssKb": 7164,
+          "treePssKb": 199402,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17842176
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:52:38.264Z",
+          "elapsedS": 1170,
+          "controllerRssKb": 7164,
+          "treePssKb": 202142,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17956864
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:53:08.266Z",
+          "elapsedS": 1200,
+          "controllerRssKb": 7164,
+          "treePssKb": 206193,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17932288
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:53:38.267Z",
+          "elapsedS": 1230,
+          "controllerRssKb": 7176,
+          "treePssKb": 201587,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17965056
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:54:08.269Z",
+          "elapsedS": 1260,
+          "controllerRssKb": 7660,
+          "treePssKb": 206349,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18022400
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:54:38.268Z",
+          "elapsedS": 1290,
+          "controllerRssKb": 7660,
+          "treePssKb": 199479,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18030592
+        },
+        {
+          "gen": 2,
+          "t": "2026-12-24T01:55:08.268Z",
+          "elapsedS": 1320,
+          "controllerRssKb": 7660,
+          "treePssKb": 201234,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18087936
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:55:38.274Z",
+          "elapsedS": 1350,
+          "controllerRssKb": 5676,
+          "treePssKb": 247451,
+          "treePids": 19,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2715648
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:56:08.269Z",
+          "elapsedS": 1380,
+          "controllerRssKb": 5932,
+          "treePssKb": 196506,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2715648
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:56:38.272Z",
+          "elapsedS": 1410,
+          "controllerRssKb": 6188,
+          "treePssKb": 190998,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3375104
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:57:08.270Z",
+          "elapsedS": 1440,
+          "controllerRssKb": 6316,
+          "treePssKb": 189622,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3989504
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:57:38.270Z",
+          "elapsedS": 1470,
+          "controllerRssKb": 6572,
+          "treePssKb": 193272,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2859008
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:58:08.272Z",
+          "elapsedS": 1500,
+          "controllerRssKb": 6828,
+          "treePssKb": 192489,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3493888
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:58:38.277Z",
+          "elapsedS": 1530,
+          "controllerRssKb": 6828,
+          "treePssKb": 193393,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 13725696
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:59:08.277Z",
+          "elapsedS": 1560,
+          "controllerRssKb": 6828,
+          "treePssKb": 193706,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 14766080
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T01:59:38.276Z",
+          "elapsedS": 1590,
+          "controllerRssKb": 6828,
+          "treePssKb": 194612,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 15781888
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:00:08.278Z",
+          "elapsedS": 1620,
+          "controllerRssKb": 7180,
+          "treePssKb": 196848,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 16695296
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:00:38.275Z",
+          "elapsedS": 1650,
+          "controllerRssKb": 7180,
+          "treePssKb": 197690,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17793024
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:01:08.276Z",
+          "elapsedS": 1680,
+          "controllerRssKb": 7308,
+          "treePssKb": 198468,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17801216
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:01:38.275Z",
+          "elapsedS": 1710,
+          "controllerRssKb": 7308,
+          "treePssKb": 199041,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17891328
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:02:08.282Z",
+          "elapsedS": 1740.1,
+          "controllerRssKb": 7308,
+          "treePssKb": 198832,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17838080
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:02:38.281Z",
+          "elapsedS": 1770.1,
+          "controllerRssKb": 7308,
+          "treePssKb": 200542,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17858560
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:03:08.278Z",
+          "elapsedS": 1800.1,
+          "controllerRssKb": 7308,
+          "treePssKb": 199749,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17899520
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:03:38.280Z",
+          "elapsedS": 1830.1,
+          "controllerRssKb": 7308,
+          "treePssKb": 201136,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17948672
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:04:08.280Z",
+          "elapsedS": 1860.1,
+          "controllerRssKb": 7308,
+          "treePssKb": 206749,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17944576
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:04:38.281Z",
+          "elapsedS": 1890.1,
+          "controllerRssKb": 7308,
+          "treePssKb": 202385,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17985536
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:05:08.282Z",
+          "elapsedS": 1920.1,
+          "controllerRssKb": 7860,
+          "treePssKb": 203760,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18030592
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:05:38.283Z",
+          "elapsedS": 1950.1,
+          "controllerRssKb": 7860,
+          "treePssKb": 201337,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18051072
+        },
+        {
+          "gen": 3,
+          "t": "2026-12-24T02:06:08.286Z",
+          "elapsedS": 1980.1,
+          "controllerRssKb": 7860,
+          "treePssKb": 203293,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 18010112
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:06:38.287Z",
+          "elapsedS": 2010.1,
+          "controllerRssKb": 5640,
+          "treePssKb": 243334,
+          "treePids": 19,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2662400
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:07:08.288Z",
+          "elapsedS": 2040.1,
+          "controllerRssKb": 5896,
+          "treePssKb": 202297,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2646016
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:07:38.288Z",
+          "elapsedS": 2070.1,
+          "controllerRssKb": 6152,
+          "treePssKb": 193058,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3301376
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:08:08.288Z",
+          "elapsedS": 2100.1,
+          "controllerRssKb": 6280,
+          "treePssKb": 193878,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3883008
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:08:38.291Z",
+          "elapsedS": 2130.1,
+          "controllerRssKb": 6280,
+          "treePssKb": 191960,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 2801664
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:09:08.289Z",
+          "elapsedS": 2160.1,
+          "controllerRssKb": 6536,
+          "treePssKb": 193178,
+          "treePids": 16,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 3407872
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:09:38.289Z",
+          "elapsedS": 2190.1,
+          "controllerRssKb": 6664,
+          "treePssKb": 194833,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 13619200
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:10:08.293Z",
+          "elapsedS": 2220.1,
+          "controllerRssKb": 6792,
+          "treePssKb": 195362,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 14663680
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:10:38.290Z",
+          "elapsedS": 2250.1,
+          "controllerRssKb": 6920,
+          "treePssKb": 194248,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 15667200
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:11:08.292Z",
+          "elapsedS": 2280.1,
+          "controllerRssKb": 6920,
+          "treePssKb": 195881,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 16592896
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:11:38.295Z",
+          "elapsedS": 2310.1,
+          "controllerRssKb": 7148,
+          "treePssKb": 198604,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17641472
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:12:08.292Z",
+          "elapsedS": 2340.1,
+          "controllerRssKb": 7148,
+          "treePssKb": 204161,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17874944
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:12:38.293Z",
+          "elapsedS": 2370.1,
+          "controllerRssKb": 7276,
+          "treePssKb": 200223,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17891328
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:13:08.296Z",
+          "elapsedS": 2400.1,
+          "controllerRssKb": 7276,
+          "treePssKb": 201636,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17838080
+        },
+        {
+          "gen": 4,
+          "t": "2026-12-24T02:13:08.847Z",
+          "elapsedS": 2400.6,
+          "controllerRssKb": 7276,
+          "treePssKb": 201307,
+          "treePids": 17,
+          "controllerFds": 13,
+          "dataRootDiskBytes": 17838080
+        }
+      ]
+    }
+  ],
+  "fixture": {
+    "writes": 14812,
+    "deniedArrivals": 0
+  },
+  "finishedAt": "2026-12-24T02:13:09.398Z"
+}

@@ -371,3 +371,25 @@ export function taskById(id) {
   if (!t) throw new Error(`unknown task ${id}`);
   return t;
 }
+
+/**
+ * Parse a `--seed-values` list such as `1-20` or `1,2,5`: the seed values to run for every task
+ * instead of each task's own `seeds` (for powered reruns of a few tasks). Seed values are page
+ * parameters; every grader and expected ledger above is defined for any positive integer.
+ * Returns null for an absent value; throws on anything else that is not a list of positive integers.
+ */
+export function parseSeedValues(text) {
+  if (text === undefined || text === null || text === "") return null;
+  const out = [];
+  for (const part of String(text).split(",")) {
+    const m = /^(\d+)(?:-(\d+))?$/.exec(part.trim());
+    if (!m) throw new Error(`--seed-values: '${part}' is not a seed or a range like 1-20`);
+    const [lo, hi] = [Number(m[1]), Number(m[2] ?? m[1])];
+    if (lo < 1 || hi < lo || hi - lo > 999) throw new Error(`--seed-values: bad range '${part}'`);
+    for (let v = lo; v <= hi; v++) if (!out.includes(v)) out.push(v);
+  }
+  return out;
+}
+
+/** The seed values a run uses for `task`: the override when given, else the task's own. */
+export const seedsFor = (task, override) => override ?? task.seeds;

@@ -541,12 +541,33 @@ async fn wf_table(s: &mut Session, fx: &Fixture, seed: u32) -> Result<(), String
     for (i, (row, t)) in rows.iter().zip(&truth).enumerate() {
         for k in ["order", "customer", "qty", "href", "paid"] {
             let got = cols.iter().position(|c| c == k).map(|p| row[p].clone()).unwrap_or(Value::Null);
-            if got != t[k] {
-                return Err(format!("row {i} {k}: got {got}, truth {}", t[k]));
+            // Since S5 an extracted link follows the output policy for every
+            // address (docs/s5.md#output-policy): origin and path exactly, a
+            // withheld query or fragment as `?…` / `#…`. The expected value is
+            // derived here, independently of Schlub's implementation.
+            let want = if k == "href" { json!(withheld(t[k].as_str().unwrap_or_default())) } else { t[k].clone() };
+            if got != want {
+                return Err(format!("row {i} {k}: got {got}, expected {want}"));
             }
         }
     }
     Ok(())
+}
+
+/// An absolute fixture link as the agent must receive it: everything before
+/// the query, then `?…` if there was a query and `#…` if there was a
+/// fragment. The fixture's truth links are already normalized (lowercase
+/// origin, no default port, no credentials), so splitting the string is exact.
+fn withheld(href: &str) -> String {
+    let (before_fragment, fragment) = match href.split_once('#') {
+        Some((b, _)) => (b, "#…"),
+        None => (href, ""),
+    };
+    let (path, query) = match before_fragment.split_once('?') {
+        Some((p, _)) => (p, "?…"),
+        None => (before_fragment, ""),
+    };
+    format!("{path}{query}{fragment}")
 }
 
 async fn wf_stale(s: &mut Session, fx: &Fixture, seed: u32) -> Result<(), String> {
@@ -1131,4 +1152,17 @@ fn run_cmd(args: &[String]) -> i32 {
         eprintln!("  {} {}: {}", if c["pass"] == true { "PASS" } else { "FAIL" }, c["id"].as_str().unwrap(), c["detail"].as_str().unwrap());
     }
     if report["status"] == "pass" { 0 } else { 1 }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::withheld;
+
+    #[test]
+    fn withheld_links_keep_origin_and_path_only() {
+        assert_eq!(withheld("http://127.0.0.1:9999/s3/orders/1001?ref=t"), "http://127.0.0.1:9999/s3/orders/1001?…");
+        assert_eq!(withheld("http://127.0.0.1:9999/a#top"), "http://127.0.0.1:9999/a#…");
+        assert_eq!(withheld("http://127.0.0.1:9999/a?x=1#top"), "http://127.0.0.1:9999/a?…#…");
+        assert_eq!(withheld("http://127.0.0.1:9999/a"), "http://127.0.0.1:9999/a");
+    }
 }

@@ -1,4 +1,4 @@
-# Build, install and run guide (S3)
+# Build, install and run guide (S5)
 
 Schlub drives a fresh, sandboxed, disposable Chromium on behalf of a software agent. Every interface speaks the same versioned contract ([interface](interface.md#s3-implemented-subset)). For how an agent should use it, read the [agent guide](agent-guide.md).
 
@@ -9,11 +9,15 @@ Schlub drives a fresh, sandboxed, disposable Chromium on behalf of a software ag
 | `schlub mcp` | The same operations as MCP tools over stdio, for agent hosts such as Claude Code, Codex and T3 Code. |
 | Rust `schlub::client` | An async client over `schlub stdio` ([example](../examples/s1_task.rs)). |
 | `schlub doctor` | Checks this computer and the browser, and says exactly how to fix problems. |
+| `schlub cleanup` | Removes what a killed Schlub left behind, and nothing else ([below](#after-a-forced-kill)). |
 | `schlub schema` | Prints the request or result schema, the MCP tool list, or one operation's details. |
 
 There is no daemon, network listener, account or telemetry. Nothing is downloaded or updated at run time. Use Schlub only with sites and data you control.
 
 ## Install on a clean host
+
+**From a release tarball.** `scripts/package.sh` builds `schlub-VERSION-x86_64-linux.tar.gz` with the binary, an install guide and copyable examples; install the browser (step 1 below), unpack the tarball, and follow its `INSTALL.md` ([source](../packaging/INSTALL.md)). No Rust toolchain is needed. The steps below build from source.
+
 
 The steps below were tested on Ubuntu 24.04 x86-64, on a desktop install and in a fresh `ubuntu:24.04` container. On a minimal system, first install the basic tools as root:
 
@@ -57,7 +61,7 @@ apt-get update && apt-get install -y curl gnupg ca-certificates sudo
 
    Doctor starts the browser once on a blank page, with every site blocked, then removes it. It reports the platform, the sandbox, the temporary directory, the installed browsers and their compatibility, and the result of every capability check. Exit status is 0 if Schlub can run (possibly with warnings) and 4 if it cannot. Add `--json` for machine-readable output and `--no-launch` to skip starting the browser. `--no-launch` checks the installation only; it says "the browser was not started" and does not prove the sandbox works. In a container, see [containers](#containers).
 
-**Uninstall.** Delete the binary and, if you like, the font cache in `~/.cache/schlub`. Normal shutdown removes the disposable profile. After a forced kill, check for an owned temporary root as described [below](#what-it-touches-on-the-host).
+**Uninstall.** Run `schlub cleanup` once, in case a killed session left anything behind, then delete the binary and, if you like, the font cache in `~/.cache/schlub`. Normal shutdown removes the disposable profile.
 
 ## Choosing a browser
 
@@ -240,7 +244,27 @@ CLI exit status:
 - **Files you grant, and nothing else.** With [file grants](file-grants.md) (`--upload`, `--download-dir`), Schlub reads each granted file and writes finished downloads and printed PDFs into the one folder you named, never replacing a file. Downloads wait in `transfers/` inside the data root and are deleted with it. Without grants it reads and writes none of your files.
 - **Nothing else.** The browser gets no display, session bus, proxy or credentials. It never touches your real Chrome profile and never opens a debugging port.
 
-SIGINT, SIGTERM and SIGHUP cancel work in progress, still report it, and clean up. If the controller is killed with SIGKILL, the browser dies with it, but the data root may remain in `$TMPDIR`.
+SIGINT, SIGTERM and SIGHUP cancel work in progress, still report it, and clean up. So does closing Schlub's input or stopping reading its output. If the controller is killed with SIGKILL, the browser dies with it, but the data root may remain in `$TMPDIR`.
+
+### After a forced kill
+
+Every data root holds a small `owner` file naming the Schlub process that made it. `schlub cleanup --dry-run` lists what a dead Schlub left in `$TMPDIR`; `schlub cleanup` removes it: the root, and any of that browser's processes still running. It touches a root only when the file proves its Schlub is gone, never a running session and never a folder without the file. `schlub doctor` mentions leftovers when it finds any. Run cleanup with the same `TMPDIR` the killed process used. See [lifetime](s5.md#lifetime).
+
+## Sites and access
+
+`--allow-origin` lets tabs open a site. S5 adds two narrower grants: `--allow-frame-origin` for a site shown only inside another page's frame, and `--allow-resource-origin` for a site that only serves scripts, styles, images or data, such as a CDN. Everything else is blocked. To see what a task needed, add `--blocked-report blocked.txt`. When Schlub exits, that file lists every blocked site and the access it would have needed, each line commented out. Remove the `# ` from the lines you accept and relaunch with `--policy blocked.txt`. Nothing is ever allowed because a page asked for it ([origin policy](s5.md#origin-policy)).
+
+## Sites beyond this machine
+
+Sites on this machine (`127.0.0.1`, `localhost`, `[::1]`) need nothing more. For any other site, Schlub requires a *host boundary*: a network namespace, set up by root, whose firewall lets the browser reach only the allowed sites. Schlub checks it before starting and refuses to run without it.
+
+```sh
+sudo scripts/boundary.sh up shop --egress https://shop.example.test   # once, as root
+sudo scripts/boundary.sh run shop -- schlub mcp --boundary shop --allow-origin https://shop.example.test
+sudo scripts/boundary.sh down shop                                    # when finished
+```
+
+`run` starts the command as you, inside the boundary. Add `--allow-private` to `up` only for sites on your own network. See [host boundary](s5.md#host-boundary) for what it blocks and its limits.
 
 ## Checks
 
@@ -272,6 +296,8 @@ After an intended contract change, regenerate the golden transcripts with `SCHLU
 scripts/s1-gate.sh       # S1: 30 graded CLI runs and 14 negative cases, offline, with packet capture
 scripts/s2-gate.sh       # S2: 10 graded runs per interface, golden replay, MCP clients, offline
 scripts/s3-gate.sh       # S3: dynamic workflows, 100-seed mutation run, exact deltas, stale bases, offline
+scripts/s5-gate.sh       # S5: multi-origin flow through a host boundary, firewall probes, refusals
+scripts/s5-install-check.sh  # S5: the release tarball on a fresh container, network off (needs Docker)
 scripts/compat-lab.sh    # several Chrome builds side by side; see docs/compatibility.md
 ```
 
@@ -294,6 +320,10 @@ The browser-tool comparison is separate and needs Node.js and the other tools in
 ### Comparative benchmarks
 
 Benchmarks against Playwright MCP and agent-browser are separate from the gates and never block a commit. `bench/jobs.sh` runs them as independent, stoppable and resumable jobs (`selfcheck`, `controller`, `agent`), builds into `target/bench-build/` so it cannot disturb a gate or test run, and publishes redacted results per commit under `evidence/s3/bench/` (`EVIDENCE=evidence/s4a/bench` for S4a). `VARIANTS=visible` adds the visible-result tasks and `EXPERIMENTS=write-delta` (for example) runs a Schlub experiment arm as its own job. The model-driven `agent` job needs a logged-in `claude` CLI and spends model usage. See [bench/README.md](../bench/README.md#running-the-benchmarks-as-jobs).
+
+### The S5 checks
+
+`scripts/s5-gate.sh` writes `evidence/s5/boundary/gate.json`. It builds the release binary, sets up a host boundary named `s5gate` for the S5 fixture on a non-loopback address, runs the multi-origin flow through it ten times, probes the firewall from inside without the browser, counts arrivals at the denied listener and checks the three launch refusals. It removes the boundary afterwards. `scripts/s5-install-check.sh` builds the tarball, installs it in a fresh `ubuntu:24.04` container with Chrome and the network off, and writes `evidence/s5/install/check.json`. `tests/s5_policy.rs` and `tests/s5_lifetime.rs` are part of the workspace tests ([S5](s5.md#tests)).
 
 ### The compatibility lab
 
@@ -319,7 +349,9 @@ Never use `--privileged`, `--cap-add SYS_ADMIN` or a browser flag that disables 
 | `engine_unverified` warning | The browser is newer than this Schlub has been tested with. It passed the capability checks, so it runs, but update Schlub when you can. |
 | `sandbox_unavailable` | The browser could not start its sandbox. `schlub doctor` names the likely cause. Use Google's package or a distribution package. A downloaded build needs its `chrome-sandbox` helper installed root-owned with mode 4755. In a container, see [containers](#containers). Never use `--no-sandbox`; Schlub has no such option. |
 | `internal` with "temporary directory path is too long" | Set `TMPDIR` to a shorter directory, such as `/tmp`. |
-| `denied` | The URL, a redirect or the final page was outside the `--allow-origin` grants. |
+| `denied` | The URL, a redirect, a frame or the final page was outside the grants, or was granted for less (a resource-only site opened as a page). Add `--blocked-report FILE` to see what was blocked and the access it needed. With file grants, `detail.reason: "site_not_granted"` means the site was not chosen with `--transfer-origin`. |
+| Exit 2 naming a host boundary | A site is not on this machine. Run Schlub inside a boundary and name it with `--boundary` ([above](#sites-beyond-this-machine)), or use a loopback address. |
+| A page loads but a script, image or frame is missing | That site was blocked. Check the blocked report and grant the narrowest access that works (`--allow-resource-origin` for scripts and images). |
 | `navigation_failed` | The site could not be reached. The message includes the Chromium network error name. |
 | `id_conflict` / `busy` | The ID was already used for a different request, or the same request is still running. Check `request status` in the original lifetime. A new ID means new work and can repeat a write. |
 | `session_lost` | The session was closed or the browser died. Run `session open` (stdio, MCP) to start a new one. |

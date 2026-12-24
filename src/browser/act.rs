@@ -63,6 +63,14 @@ const MODAL_PATIENCE: Duration = Duration::from_millis(1000);
 /// own element that is still rendering is waited for, a target that lives in
 /// a frame is reported without using up the deadline.
 const FRAME_ONLY_QUIET: Duration = Duration::from_millis(500);
+/// How long a dispatch whose guard could not be read waits for the tab's
+/// close to be reported before calling the input's destination unknown. A
+/// page that closes its own tab in answer to the input (`window.close()`)
+/// fails the read before the browser reports the tab gone; on a loaded host
+/// that report came after the read (an S2 gate run on the S5 branch). The
+/// input was sent either way: the wait only decides between "sent, then the
+/// tab closed" and "unknown", and never repeats anything.
+const CLOSE_REPORT_WAIT: Duration = Duration::from_millis(500);
 /// How long a drag waits for the page to start an HTML drag-and-drop.
 const DRAG_START_WAIT: Duration = Duration::from_millis(250);
 /// Samples of an in-place actionability check (`ready_in_place`).
@@ -1636,8 +1644,8 @@ impl Session {
         if !self.policy.allows(&url) {
             return Err(BrowserError::new(ErrorCode::Denied, "The page is no longer on an allowed site.").phase("dispatch"));
         }
-        // A target inside a frame: the frame's document must be on an allowed
-        // site too. A frame on another site can only have loaded through the
+        // A target inside a frame: the frame's document must be on a site
+        // allowed as a frame or page (S5: never a resource-only origin). A frame on another site can only have loaded through the
         // browser-wide request policy; a document without a network address
         // (`about:srcdoc`, `about:blank`) belongs to the page that wrote it;
         // anything else (`data:`, `blob:`) is refused.
@@ -1645,7 +1653,7 @@ impl Session {
         if slot != 0 {
             let frame_url = self.state.with(|s| s.frames.doc(slot).map(|d| d.url.clone())).unwrap_or_default();
             let local = frame_url == "about:srcdoc" || frame_url == "about:blank";
-            if !local && !self.policy.allows(&frame_url) {
+            if !local && !self.policy.allows_as(&frame_url, crate::policy::Access::Frame) {
                 return Err(
                     BrowserError::new(ErrorCode::Denied, "The frame holding the target is not on an allowed site.").phase("dispatch")
                 );
@@ -1723,6 +1731,11 @@ impl Session {
             GuardRead::Gone => return Ok(false),
             GuardRead::Closed => return Err(closed(self)),
             GuardRead::Failed => {
+                let until = deadline.min(Instant::now() + CLOSE_REPORT_WAIT);
+                let closing = super::session::wait_state(&self.state, until, |_| false).await;
+                if matches!(&closing, Err(e) if e.code == ErrorCode::TabClosed) {
+                    return Err(closed(self));
+                }
                 return Err(BrowserError::new(
                     ErrorCode::OutcomeUnknown,
                     "Schlub could not confirm where the input landed. Check the page before retrying.",
