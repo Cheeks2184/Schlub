@@ -43,7 +43,7 @@
 //!
 //! Schlub cannot read the namespace's firewall without privileges, so it
 //! trusts the record for what the firewall allows; the gate
-//! (`scripts/s5-boundary-gate.sh`) probes the real firewall from inside, both
+//! (`scripts/s5-gate.sh`) probes the real firewall from inside, both
 //! with the browser and without it. With a boundary, names resolve only to
 //! the recorded addresses (`--host-resolver-rules` maps each granted name to
 //! its address), so the browser needs no DNS, which the boundary blocks.
