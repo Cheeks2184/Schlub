@@ -48,6 +48,10 @@ impl H {
         self.c.call(Call::new(op, args).with_timeout(Duration::from_secs(30))).await.expect("transport works")
     }
 
+    async fn call_within(&self, op: &str, args: Value, ms: u64) -> Outcome {
+        self.c.call(Call::new(op, args).with_timeout(Duration::from_millis(ms))).await.expect("transport works")
+    }
+
     async fn ok(&self, op: &str, args: Value) -> Value {
         let o = self.call(op, args.clone()).await;
         assert!(o.ok, "{op} {args} failed: {}", show(&o));
@@ -156,6 +160,27 @@ async fn text_selectors_work_at_any_size() {
     let nodes = d["nodes"].as_array().cloned().unwrap_or_default();
     assert!(nodes.iter().any(|r| r["name"] == "Delete"), "{d}");
     assert!(nodes.len() < 6, "only the row was read: {d}");
+    // Counts are counted over the whole document, as on a small page: css
+    // exactly, a text form exactly while its search is complete. Reading the
+    // target as its own part demanded one match and answered `ambiguous`.
+    let rows = HUGE;
+    let css = json!({"css": "table tbody tr"});
+    let w = h.call_within("wait", json!({"until": {"kind": "count", "target": css, "min": 200}}), 10_000).await;
+    assert!(w.ok, "a css count: {}", show(&w));
+    let w = h.call_within("wait", json!({"until": {"kind": "count", "target": css, "min": rows, "max": rows}}), 10_000).await;
+    assert!(w.ok, "an exact css count past the match cap: {}", show(&w));
+    // "Order #1199" is in rows 1199 and 11990-11999.
+    let text = json!({"role": "row", "hasText": "Order #1199"});
+    let w = h.call_within("wait", json!({"until": {"kind": "count", "target": text, "min": 11, "max": 11}}), 10_000).await;
+    assert!(w.ok, "a text count: {}", show(&w));
+    let w = h.call_within("wait", json!({"until": {"kind": "count", "target": text, "max": 3}}), 1_500).await;
+    assert_eq!(code(&w), "deadline", "{}", show(&w));
+    assert_eq!(
+        w.error.as_ref().unwrap().detail.as_ref().unwrap()["last"],
+        "false",
+        "a count above max is false, not undecided: {}",
+        show(&w)
+    );
     // A button within it, with an expectation confined to the same row.
     let o = h.call("act", json!({"kind": "click", "target": {"role": "button", "name": "Delete", "within": row}})).await;
     assert!(o.ok, "{}", show(&o));

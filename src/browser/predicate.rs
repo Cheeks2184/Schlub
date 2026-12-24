@@ -182,6 +182,15 @@ impl Pass {
         if s.experiments.scoped_reads && confined {
             return self.part(s, sel, deadline).await;
         }
+        if !self.too_large(s, deadline).await? {
+            return Ok(self.index.as_ref().expect("read above"));
+        }
+        self.part(s, sel, deadline).await
+    }
+
+    /// Whether the page is too large to read whole. The whole-page read is
+    /// tried once per pass and kept when it fits.
+    async fn too_large(&mut self, s: &Session, deadline: Instant) -> Res<bool> {
         if !self.too_large && self.index.is_none() {
             match fresh_index(s, deadline).await {
                 Ok(v) => self.index = Some(v),
@@ -189,10 +198,7 @@ impl Pass {
                 Err(e) => return Err(e),
             }
         }
-        if !self.too_large {
-            return Ok(self.index.as_ref().expect("read above"));
-        }
-        self.part(s, sel, deadline).await
+        Ok(self.too_large)
     }
 
     /// The part `sel` is confined to, read once per pass.
@@ -469,6 +475,27 @@ impl Session {
                         Found::Absent => Some(0),
                         other => return Ok(undecided(other, kind, target, pass)),
                     },
+                    // On a page too large to read whole, a countable target
+                    // with no `within` is counted over the whole document, with
+                    // the same rules as a whole-page read (css includes
+                    // unrendered matches there too). Reading it as its own part
+                    // would demand one match and answer `ambiguous`, which is
+                    // wrong for a count (benchmark: L3 waited for 200 rows).
+                    // A count that stopped early is a lower bound.
+                    _ if target.within.is_none() && self.countable(target) && pass.too_large(self, deadline).await? => {
+                        let (n, cut) = self.document_count(target, limits::MAX_EXTRACT_MATCHES + 1, deadline).await?;
+                        if cut {
+                            let unsure =
+                                || Tri::Unknown(format!("At least {n} elements match, and no more are counted on a page this large."));
+                            return Ok(match (min, max) {
+                                (_, Some(m)) if n > *m => Tri::False,
+                                (Some(m), _) if n < *m => unsure(),
+                                (_, None) => Tri::True,
+                                _ => unsure(),
+                            });
+                        }
+                        Some(n)
+                    }
                     _ => {
                         let (idx, loader) = pass.index_for(self, target, deadline).await?;
                         match self.matches(idx, loader, target, deadline).await {

@@ -423,6 +423,27 @@ impl Session {
         self.count_in_document(sel, limit, deadline).await
     }
 
+    /// How many elements `sel` (a countable form with no `within`) names in
+    /// the whole document, at most `limit`, and whether the count stopped
+    /// there. A css count needs no per-node lookups: `querySelectorAll`
+    /// already gives every match, so it is exact.
+    pub(super) async fn document_count(&self, sel: &Selector, limit: usize, deadline: Instant) -> Res<(u64, bool)> {
+        if let (SelectorKind::Css(css), None) = (&sel.kind, &sel.within) {
+            let doc = self.page("DOM.getDocument", json!({"depth": 0}), deadline).await?;
+            let root = doc["root"]["nodeId"].as_i64().ok_or_else(|| BrowserError::internal("no document node"))?;
+            let r = match self.page("DOM.querySelectorAll", json!({"nodeId": root, "selector": css}), deadline).await {
+                Ok(v) => v,
+                Err(CdpError::Protocol { .. }) => {
+                    return Err(BrowserError::new(ErrorCode::InvalidRequest, "The `css` selector is not valid CSS.").phase("resolve"));
+                }
+                Err(e) => return Err(e.into()),
+            };
+            return Ok((r["nodeIds"].as_array().map_or(0, Vec::len) as u64, false));
+        }
+        let (found, cut) = self.count_in_document(sel, limit, deadline).await?;
+        Ok((found.len() as u64, cut))
+    }
+
     /// Every element `sel` names in the whole document, at most `limit`, and
     /// whether the list was cut there (or, for a text search, may be
     /// incomplete).

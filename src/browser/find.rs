@@ -337,6 +337,9 @@ impl Session {
                     {
                         out.push(own);
                         if out.len() >= want {
+                            // Stopped at `want`: more may exist (a count is
+                            // then only a lower bound).
+                            cut = true;
                             break 'candidates;
                         }
                     }
