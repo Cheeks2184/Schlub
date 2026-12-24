@@ -1,0 +1,381 @@
+{
+  "adapters": {
+    "cli": {
+      "consecutivePasses": 10,
+      "kib": {
+        "peakControllerPss": {
+          "max": 3976.0,
+          "min": 3895.0,
+          "n": 10,
+          "p50": 3940.0,
+          "p95": 3976.0
+        },
+        "peakTreePss": {
+          "max": 430664.0,
+          "min": 418410.0,
+          "n": 10,
+          "p50": 419616.0,
+          "p95": 430664.0
+        }
+      },
+      "leftoverTempEntries": 0,
+      "ms": {
+        "launch": {
+          "max": 220.0,
+          "min": 135.0,
+          "n": 10,
+          "p50": 159.0,
+          "p95": 220.0
+        },
+        "steps": {
+          "max": 737.0,
+          "min": 673.0,
+          "n": 10,
+          "p50": 706.0,
+          "p95": 737.0
+        },
+        "wall": {
+          "max": 1054.093449,
+          "min": 957.084303,
+          "n": 10,
+          "p50": 1001.565253,
+          "p95": 1054.093449
+        }
+      },
+      "passed": 10,
+      "processesSeen": {
+        "max": 16.0,
+        "min": 16.0,
+        "n": 10,
+        "p50": 16.0,
+        "p95": 16.0
+      },
+      "runs": 10,
+      "survivingProcesses": 0
+    },
+    "client": {
+      "consecutivePasses": 10,
+      "kib": {
+        "peakControllerPss": {
+          "max": 1101.0,
+          "min": 1045.0,
+          "n": 10,
+          "p50": 1093.0,
+          "p95": 1101.0
+        },
+        "peakTreePss": {
+          "max": 426335.0,
+          "min": 420203.0,
+          "n": 10,
+          "p50": 421332.0,
+          "p95": 426335.0
+        }
+      },
+      "leftoverTempEntries": 0,
+      "ms": {
+        "launch": {
+          "max": 310.0,
+          "min": 129.0,
+          "n": 10,
+          "p50": 167.0,
+          "p95": 310.0
+        },
+        "steps": {
+          "max": 780.0,
+          "min": 681.0,
+          "n": 10,
+          "p50": 716.0,
+          "p95": 780.0
+        },
+        "wall": {
+          "max": 1222.229108,
+          "min": 993.562061,
+          "n": 10,
+          "p50": 1126.981327,
+          "p95": 1222.229108
+        }
+      },
+      "passed": 10,
+      "processesSeen": {
+        "max": 17.0,
+        "min": 17.0,
+        "n": 10,
+        "p50": 17.0,
+        "p95": 17.0
+      },
+      "runs": 10,
+      "survivingProcesses": 0
+    },
+    "mcp": {
+      "consecutivePasses": 10,
+      "kib": {
+        "peakControllerPss": {
+          "max": 4104.0,
+          "min": 3980.0,
+          "n": 10,
+          "p50": 4024.0,
+          "p95": 4104.0
+        },
+        "peakTreePss": {
+          "max": 420892.0,
+          "min": 418241.0,
+          "n": 10,
+          "p50": 419909.0,
+          "p95": 420892.0
+        }
+      },
+      "leftoverTempEntries": 0,
+      "ms": {
+        "launch": {
+          "max": 267.0,
+          "min": 124.0,
+          "n": 10,
+          "p50": 198.0,
+          "p95": 267.0
+        },
+        "steps": {
+          "max": 791.0,
+          "min": 676.0,
+          "n": 10,
+          "p50": 755.0,
+          "p95": 791.0
+        },
+        "wall": {
+          "max": 1262.734117,
+          "min": 1052.909534,
+          "n": 10,
+          "p50": 1137.838024,
+          "p95": 1262.734117
+        }
+      },
+      "passed": 10,
+      "processesSeen": {
+        "max": 16.0,
+        "min": 16.0,
+        "n": 10,
+        "p50": 16.0,
+        "p95": 16.0
+      },
+      "runs": 10,
+      "survivingProcesses": 0
+    },
+    "stdio": {
+      "consecutivePasses": 10,
+      "kib": {
+        "peakControllerPss": {
+          "max": 4109.0,
+          "min": 3984.0,
+          "n": 10,
+          "p50": 4029.0,
+          "p95": 4109.0
+        },
+        "peakTreePss": {
+          "max": 421584.0,
+          "min": 419003.0,
+          "n": 10,
+          "p50": 420086.0,
+          "p95": 421584.0
+        }
+      },
+      "leftoverTempEntries": 0,
+      "ms": {
+        "launch": {
+          "max": 260.0,
+          "min": 127.0,
+          "n": 10,
+          "p50": 181.0,
+          "p95": 260.0
+        },
+        "steps": {
+          "max": 821.0,
+          "min": 668.0,
+          "n": 10,
+          "p50": 707.0,
+          "p95": 821.0
+        },
+        "wall": {
+          "max": 1172.210159,
+          "min": 948.109133,
+          "n": 10,
+          "p50": 1133.013666,
+          "p95": 1172.210159
+        }
+      },
+      "passed": 10,
+      "processesSeen": {
+        "max": 16.0,
+        "min": 16.0,
+        "n": 10,
+        "p50": 16.0,
+        "p95": 16.0
+      },
+      "runs": 10,
+      "survivingProcesses": 0
+    }
+  },
+  "capture": {
+    "fixtureTcpPackets": 1440,
+    "otherExamples": [],
+    "otherPackets": 0,
+    "packets": 1440,
+    "synToAllowed": 80,
+    "synToDenied": 40
+  },
+  "criteria": [
+    {
+      "detail": "10 consecutive of 10 independent runs passed (gate requires 10 of 10)",
+      "id": "adapter_cli",
+      "pass": true
+    },
+    {
+      "detail": "10 consecutive of 10 independent runs passed (gate requires 10 of 10)",
+      "id": "adapter_stdio",
+      "pass": true
+    },
+    {
+      "detail": "10 consecutive of 10 independent runs passed (gate requires 10 of 10)",
+      "id": "adapter_mcp",
+      "pass": true
+    },
+    {
+      "detail": "10 consecutive of 10 independent runs passed (gate requires 10 of 10)",
+      "id": "adapter_client",
+      "pass": true
+    },
+    {
+      "detail": "{\"interfaces\":[\"lo\"],\"non_loopback_routes\":0,\"external_connect\":\"NetworkUnreachable\",\"isolated\":true}",
+      "id": "network_isolated",
+      "pass": true
+    },
+    {
+      "detail": "1440 packets; 0 non-fixture; 40 SYN to the denied port (grader probes: 40); 80 SYN to the allowed port",
+      "id": "capture_verified",
+      "pass": true
+    },
+    {
+      "detail": "tests/s2_adapters.rs: test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.20s",
+      "id": "golden_replay",
+      "pass": true
+    },
+    {
+      "detail": "cargo test --workspace: 295 passed, 0 failed",
+      "id": "workspace_tests",
+      "pass": true
+    },
+    {
+      "detail": "python mcp SDK 3/3, node @modelcontextprotocol/sdk 3/3 (discovery, task, cancellation)",
+      "id": "independent_mcp_clients",
+      "pass": true
+    }
+  ],
+  "doctor": {
+    "browsers": [
+      {
+        "channel": "stable",
+        "engine": "chrome",
+        "path": "/opt/google/chrome/chrome",
+        "status": "tested",
+        "version": "159.0.8154.112"
+      }
+    ],
+    "checks": [
+      {
+        "level": "ok",
+        "message": "linux x86_64",
+        "name": "platform"
+      },
+      {
+        "level": "info",
+        "message": "AppArmor restricts unprivileged user namespaces. Packaged Google Chrome is allowed by its AppArmor profile; downloaded builds such as Chrome for Testing need a setuid sandbox helper or a matching profile.",
+        "name": "user_namespaces"
+      },
+      {
+        "level": "ok",
+        "message": "Private data roots can be created in /tmp.",
+        "name": "temp_dir"
+      },
+      {
+        "level": "ok",
+        "message": "Shared font cache at ~/.cache/schlub/fontconfig.",
+        "name": "font_cache"
+      },
+      {
+        "level": "info",
+        "message": "41 folder(s) named schlub-* in /tmp have no record of their owner, so cleanup leaves them alone.",
+        "name": "leftovers",
+        "remedy": "`schlub cleanup --dry-run` lists them; remove them by hand once you know no Schlub process uses them."
+      },
+      {
+        "level": "ok",
+        "message": "Selected chrome (stable) at /opt/google/chrome/chrome.",
+        "name": "browser"
+      },
+      {
+        "level": "ok",
+        "message": "Chrome or Chromium 159.0.8154.112 has been tested with this Schlub. [tested]",
+        "name": "compatibility"
+      },
+      {
+        "level": "info",
+        "message": "Not started (--no-launch), so the sandbox and capability checks did not run.",
+        "name": "launch",
+        "remedy": "Run `schlub doctor` without --no-launch to test them."
+      }
+    ],
+    "compatibility": {
+      "engine": "Google Chrome 159.0.8154.112",
+      "manifest": {
+        "minimumMajor": 132,
+        "newestKnownMajor": 159,
+        "revision": 2,
+        "testedBuilds": [
+          "132.0.6834.159",
+          "140.0.7339.207",
+          "150.0.7871.124",
+          "155.0.8059.84",
+          "158.0.8127.107",
+          "159.0.8154.112"
+        ],
+        "updated": "2026-12-22"
+      },
+      "reason": "Chrome or Chromium 159.0.8154.112 has been tested with this Schlub.",
+      "remedy": {
+        "action": "none",
+        "message": "No action needed."
+      },
+      "schlub": "0.2.0",
+      "status": "tested",
+      "version": "159.0.8154.112"
+    },
+    "launchChecked": false,
+    "manifest": {
+      "minimumMajor": 132,
+      "newestKnownMajor": 159,
+      "revision": 2,
+      "testedBuilds": [
+        "132.0.6834.159",
+        "140.0.7339.207",
+        "150.0.7871.124",
+        "155.0.8059.84",
+        "158.0.8127.107",
+        "159.0.8154.112"
+      ],
+      "updated": "2026-12-22"
+    },
+    "schlub": "0.2.0",
+    "status": "ok"
+  },
+  "fixture": {
+    "allowedPort": 45495,
+    "deniedPort": 34731,
+    "graderDeniedProbes": 40
+  },
+  "gate": "S2",
+  "host": {
+    "kernel": "7.0.0-44-generic",
+    "os": "Ubuntu 24.04.5 LTS"
+  },
+  "runsPerAdapter": 10,
+  "schlub": "schlub 0.2.0",
+  "status": "pass"
+}

@@ -266,3 +266,13 @@ Each run takes its minutes plus shutdown (a fraction of a second per controller 
 validation runs). Read the evidence's
 `overall` and `criteria`, not the exit status alone, since `INCONCLUSIVE` also exits
 non-zero.
+
+## PSS and other browsers
+
+`pss-sharing.mjs` checks how much one browser tree's PSS depends on other browsers on the host. PSS splits each shared page, such as Chrome's own code, among every process that maps it. One controller stays idle on `/s5/page` and its tree is sampled three times: alone, with `--others` more controllers on the same page, and alone again after they close. It reports PSS and private memory (USS) for each phase. Run it on an otherwise idle host:
+
+```sh
+node bench/s5/pss-sharing.mjs --out evidence/s5/soak/pss-sharing.json --others 8
+```
+
+On the S5 host the tree measured 441 MB alone, 223 MB beside eight browsers and 411 MB alone again. USS fell too, from 256 to 158 MB, because file-backed pages that only one process maps count as private until another process maps them. Neither measure is independent of the host. A soak's growth verdict is only meaningful when nothing else runs a browser during it ([evidence](../../evidence/s5/README.md#soaks)).
