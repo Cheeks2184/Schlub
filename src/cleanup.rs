@@ -23,8 +23,8 @@
 //! name is exactly `schlub-XXXXXX` directly in the scanned folder; it is a
 //! real directory (not a link) owned by the user running cleanup; its owner
 //! record parses; it was written in this boot and this pid namespace; and the
-//! recorded controller is gone (no such process, or a different process with
-//! that number, told apart by its start time). A root without a readable
+//! recorded controller is gone (no such process, a zombie, or a different
+//! process with that number, told apart by its start time). A root without a readable
 //! record (another program's, an older Schlub's, or one being created this
 //! instant) is reported and never touched.
 //!
@@ -106,6 +106,18 @@ pub fn start_time(pid: i32) -> Option<u64> {
     rest.split(' ').nth(19)?.parse().ok()
 }
 
+/// Whether the process `pid` that started at `start` is still running. A
+/// zombie (dead, not yet reaped by its parent) has ended: its start time is
+/// still readable, but it holds nothing and will never clean up.
+fn is_running(pid: i32, start: u64) -> bool {
+    let Ok(stat) = std::fs::read_to_string(format!("/proc/{pid}/stat")) else { return false };
+    let Some(close) = stat.rfind(')') else { return false };
+    let mut f = stat[close + 2..].split(' ');
+    let state = f.next();
+    let started = f.nth(18).and_then(|v| v.parse::<u64>().ok());
+    state != Some("Z") && state != Some("X") && started == Some(start)
+}
+
 /// Session id of a process (`/proc/PID/stat` field 6).
 fn session_of(pid: i32) -> Option<i32> {
     let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
@@ -167,7 +179,7 @@ pub fn scan(dir: &Path) -> std::io::Result<Scan> {
             out.unproven.push((path, "written in another process namespace (a container?)"));
             continue;
         }
-        if start_time(owner.controller) == Some(owner.start) {
+        if is_running(owner.controller, owner.start) {
             out.live.push(path);
             continue;
         }

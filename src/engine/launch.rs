@@ -199,6 +199,9 @@ pub fn browser_args(root: &Path, policy: &OriginPolicy) -> Vec<OsString> {
         "--use-mock-keychain".into(),
         "--deny-permission-prompts".into(),
         "--mute-audio".into(),
+        // HTTP over TCP only: no QUIC (UDP), which a host boundary blocks and
+        // which would only add failed attempts (S5).
+        "--disable-quic".into(),
         "--window-size=1280,720".into(),
         "--disable-features=Translate,OptimizationHints,MediaRouter,DialMediaRouteProvider,AutofillServerCommunication,InterestFeedContentSuggestions,CertificateTransparencyComponentUpdater".into(),
     ];

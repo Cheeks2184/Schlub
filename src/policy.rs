@@ -89,12 +89,15 @@ pub struct OriginPolicy {
     allowed: Vec<(Origin, Access)>,
     /// Browser-wide record of refusals for the whole process (every session).
     blocked: Mutex<BlockedLog>,
+    /// Under a host boundary: granted names and the recorded address each
+    /// must resolve to (`crate::boundary`). Empty for local use.
+    pins: Vec<(String, String)>,
 }
 
 impl Clone for OriginPolicy {
-    /// A copy has the same grants and starts with an empty record.
+    /// A copy has the same grants and pins and starts with an empty record.
     fn clone(&self) -> Self {
-        OriginPolicy { allowed: self.allowed.clone(), blocked: Mutex::default() }
+        OriginPolicy { allowed: self.allowed.clone(), blocked: Mutex::default(), pins: self.pins.clone() }
     }
 }
 
@@ -126,7 +129,13 @@ impl OriginPolicy {
                 None => allowed.push((o, a)),
             }
         }
-        OriginPolicy { allowed, blocked: Mutex::default() }
+        OriginPolicy { allowed, blocked: Mutex::default(), pins: Vec::new() }
+    }
+
+    /// Resolve these granted names only to these addresses (a host boundary's
+    /// record, `crate::boundary::pinned_rules`): `(name, address)` pairs.
+    pub fn pin(&mut self, pins: Vec<(String, String)>) {
+        self.pins = pins;
     }
 
     /// Parse an operator grant such as `http://127.0.0.1:8400`. Paths, queries,
@@ -266,8 +275,15 @@ impl OriginPolicy {
     /// granted ones. Chromium applies the `MAP *` rule to IP literals as well, so every
     /// granted host (name or address) gets an `EXCLUDE`. Defense in depth only: the
     /// network boundary remains the operator's responsibility.
+    ///
+    /// Under a host boundary, a granted name instead maps to its recorded
+    /// address, and that rule comes first. Chromium checks every `EXCLUDE`
+    /// before any `MAP` (an excluded name would skip its own `MAP` and need
+    /// DNS, which the boundary blocks), so a pinned name gets no `EXCLUDE`;
+    /// among `MAP` rules the first match wins.
     pub fn host_resolver_rules(&self) -> String {
-        let mut rules = vec!["MAP * ~NOTFOUND".to_string()];
+        let mut rules: Vec<String> = self.pins.iter().map(|(name, addr)| format!("MAP {name} {addr}")).collect();
+        rules.push("MAP * ~NOTFOUND".to_string());
         for (o, _) in &self.allowed {
             if let Origin::Tuple(_, host, _) = o {
                 let h = match host {
@@ -275,6 +291,9 @@ impl OriginPolicy {
                     Host::Ipv4(a) => a.to_string(),
                     Host::Ipv6(a) => format!("[{a}]"),
                 };
+                if self.pins.iter().any(|(name, _)| *name == h) {
+                    continue;
+                }
                 let rule = format!("EXCLUDE {h}");
                 if !rules.contains(&rule) {
                     rules.push(rule);

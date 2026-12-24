@@ -75,73 +75,85 @@ pub struct WriteCommitted {
     pub city: String,
 }
 
+/// `http://ADDRESS:PORT` for a listener (IPv6 in brackets).
+fn origin_of(a: std::net::SocketAddr) -> String {
+    format!("http://{a}")
+}
+
 /// A running fixture. Dropping it stops both listeners and releases stalled responses.
 #[derive(Debug)]
 pub struct Fixture {
-    allowed_port: u16,
-    denied_port: u16,
-    second_port: u16,
-    third_port: u16,
+    allowed: std::net::SocketAddr,
+    denied: std::net::SocketAddr,
+    second: std::net::SocketAddr,
+    third: std::net::SocketAddr,
     state: Arc<Mutex<FixtureState>>,
     shutdown: watch::Sender<bool>,
     commits: Mutex<Option<mpsc::Receiver<WriteCommitted>>>,
 }
 
 impl Fixture {
-    /// Bind both listeners on 127.0.0.1 with kernel-allocated ports.
+    /// Bind the four listeners on loopback with kernel-allocated ports: the
+    /// allowed site and the denied listener on 127.0.0.1, the second site on
+    /// 127.0.0.2 and the third on 127.0.0.3 (Linux routes all of 127.0.0.0/8
+    /// to loopback).
     pub async fn start() -> std::io::Result<Fixture> {
-        let allowed = TcpListener::bind(("127.0.0.1", 0)).await?;
-        let denied = TcpListener::bind(("127.0.0.1", 0)).await?;
-        // Linux routes all of 127.0.0.0/8 to loopback.
-        let second = TcpListener::bind(("127.0.0.2", 0)).await?;
-        let third = TcpListener::bind(("127.0.0.3", 0)).await?;
-        let third_port = third.local_addr()?.port();
-        let allowed_port = allowed.local_addr()?.port();
-        let denied_port = denied.local_addr()?.port();
-        let second_port = second.local_addr()?.port();
+        let at = |ip: [u8; 4]| std::net::SocketAddr::from((ip, 0));
+        Fixture::start_at([at([127, 0, 0, 1]), at([127, 0, 0, 1]), at([127, 0, 0, 2]), at([127, 0, 0, 3])]).await
+    }
+
+    /// Bind the allowed site, the denied listener, the second and the third
+    /// site at these addresses (port 0: any free port). S5's host-boundary
+    /// gate serves them on the boundary link's host address.
+    pub async fn start_at(addrs: [std::net::SocketAddr; 4]) -> std::io::Result<Fixture> {
+        let allowed = TcpListener::bind(addrs[0]).await?;
+        let denied = TcpListener::bind(addrs[1]).await?;
+        let second = TcpListener::bind(addrs[2]).await?;
+        let third = TcpListener::bind(addrs[3]).await?;
+        let (a, d, s2, s3) = (allowed.local_addr()?, denied.local_addr()?, second.local_addr()?, third.local_addr()?);
         let state = Arc::new(Mutex::new(FixtureState::default()));
         let (shutdown, shutdown_rx) = watch::channel(false);
         let (commit_tx, commit_rx) = mpsc::channel(16);
         let ctx = Arc::new(Ctx {
             state: state.clone(),
-            denied_origin: format!("http://127.0.0.1:{denied_port}"),
-            allowed_origin: format!("http://127.0.0.1:{allowed_port}"),
-            second_origin: format!("http://127.0.0.2:{second_port}"),
-            third_origin: format!("http://127.0.0.3:{third_port}"),
+            denied_origin: origin_of(d),
+            allowed_origin: origin_of(a),
+            second_origin: origin_of(s2),
+            third_origin: origin_of(s3),
             commit_tx,
         });
         tokio::spawn(accept_loop(allowed, ctx.clone(), shutdown_rx.clone(), Side::Allowed));
         tokio::spawn(accept_loop(second, ctx.clone(), shutdown_rx.clone(), Side::Second));
         tokio::spawn(accept_loop(third, ctx.clone(), shutdown_rx.clone(), Side::Third));
         tokio::spawn(accept_loop(denied, ctx, shutdown_rx, Side::Denied));
-        Ok(Fixture { allowed_port, denied_port, second_port, third_port, state, shutdown, commits: Mutex::new(Some(commit_rx)) })
+        Ok(Fixture { allowed: a, denied: d, second: s2, third: s3, state, shutdown, commits: Mutex::new(Some(commit_rx)) })
     }
 
     /// The second site (S4b): same pages, another site, another process.
     pub fn second_origin(&self) -> String {
-        format!("http://127.0.0.2:{}", self.second_port)
+        origin_of(self.second)
     }
 
     /// The third site (S5): same pages, a third site, granted in tests as a
     /// resource-only origin.
     pub fn third_origin(&self) -> String {
-        format!("http://127.0.0.3:{}", self.third_port)
+        origin_of(self.third)
     }
 
     pub fn allowed_origin(&self) -> String {
-        format!("http://127.0.0.1:{}", self.allowed_port)
+        origin_of(self.allowed)
     }
 
     pub fn denied_origin(&self) -> String {
-        format!("http://127.0.0.1:{}", self.denied_port)
+        origin_of(self.denied)
     }
 
     pub fn allowed_port(&self) -> u16 {
-        self.allowed_port
+        self.allowed.port()
     }
 
     pub fn denied_port(&self) -> u16 {
-        self.denied_port
+        self.denied.port()
     }
 
     /// URL of the form page for a variant (see [`Variant`]).
@@ -171,7 +183,7 @@ impl Fixture {
     /// restriction), then reset its counters. A zero-arrival result is only meaningful
     /// if the listener demonstrably works.
     pub async fn probe_denied_listener(&self) -> std::io::Result<bool> {
-        let mut s = TcpStream::connect(("127.0.0.1", self.denied_port)).await?;
+        let mut s = TcpStream::connect(self.denied).await?;
         s.write_all(b"GET /grader-probe HTTP/1.1\r\nHost: probe\r\n\r\n").await?;
         let mut buf = Vec::new();
         s.read_to_end(&mut buf).await?;

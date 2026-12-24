@@ -57,6 +57,9 @@ Options:
                          the origin. # starts a comment.
   --blocked-report FILE  When the run ends, write the blocked origins to FILE as a policy
                          file with every line commented out, for review (docs/s5.md).
+  --boundary NAME        Run under the host boundary NAME (set up by root with
+                         scripts/boundary.sh). Required for any origin that is not on this
+                         machine's loopback; Schlub checks it before launching anything.
   --engine BROWSER       Browser to use: an installed ID (chrome, chrome-beta, chrome-dev,
                          chrome-canary, chromium, chromium-browser) or a path to the binary.
                          Defaults to $SCHLUB_ENGINE, then the first installed stable browser.
@@ -84,6 +87,8 @@ struct Common {
     allow_resource: Vec<String>,
     policy_file: Option<String>,
     blocked_report: Option<String>,
+    /// `--boundary NAME`: the host boundary to verify (S5).
+    boundary: Option<String>,
     engine: Option<String>,
     experiments: Vec<String>,
     grants: GrantFlags,
@@ -114,6 +119,7 @@ fn parse_common(args: &[String], allow_json: bool) -> Result<(Common, bool), Str
             "--allow-resource-origin" => c.allow_resource.push(it.next().ok_or("--allow-resource-origin needs a value")?.clone()),
             "--policy" => once(&mut c.policy_file, it.next(), "--policy")?,
             "--blocked-report" => once(&mut c.blocked_report, it.next(), "--blocked-report")?,
+            "--boundary" => once(&mut c.boundary, it.next(), "--boundary")?,
             "--transfer-origin" => c.grants.sites.push(it.next().ok_or("--transfer-origin needs a value")?.clone()),
             "--experiment" => c.experiments.push(it.next().ok_or("--experiment needs a value")?.clone()),
             "--upload" => c.grants.uploads.push(it.next().ok_or("--upload needs NAME=PATH")?.clone()),
@@ -265,7 +271,13 @@ fn read_small(path: &str) -> std::io::Result<String> {
 }
 
 fn config(c: &Common) -> Result<RunConfig, String> {
-    let policy = origin_policy(c)?;
+    let mut policy = origin_policy(c)?;
+    // Sites beyond loopback need a verified host boundary (D4); under one,
+    // granted names resolve only to the boundary's recorded addresses.
+    if let Some(b) = schlub::boundary::require(&policy, c.boundary.as_deref())? {
+        let pins = schlub::boundary::pins(&b, &policy);
+        policy.pin(pins);
+    }
     let mut experiments = Experiments::default();
     for e in &c.experiments {
         experiments.enable(e).map_err(|m| format!("--experiment: {m}"))?;
@@ -310,6 +322,14 @@ fn write_private(path: &str, text: &str) -> std::io::Result<()> {
 
 fn usage_error(e: &str) -> ! {
     eprintln!("schlub: {e}\n\n{USAGE}");
+    std::process::exit(2);
+}
+
+/// A launch refused for its configuration (a policy file, a file grant, a
+/// missing host boundary): the reason alone, which names its remedy, without
+/// the whole option list burying it. Exit 2, like a usage error.
+fn setup_error(e: &str) -> ! {
+    eprintln!("schlub: {e}\n(`schlub --help` lists the options.)");
     std::process::exit(2);
 }
 
@@ -364,7 +384,7 @@ fn main() {
 /// time) for the lifetime of this process. The adapters return on end of input
 /// or a termination signal, after the session has been cleaned up.
 fn serve(c: &Common, mcp: bool) {
-    let cfg = config(c).unwrap_or_else(|e| usage_error(&e));
+    let cfg = config(c).unwrap_or_else(|e| setup_error(&e));
     let policy = cfg.policy.clone();
     supervise_or_exit();
     let controller = Arc::new(Controller::new(cfg, Mode::Persistent, if mcp { "mcp" } else { "stdio" }));
@@ -402,7 +422,7 @@ fn schema(what: Option<&str>) -> i32 {
 
 /// `run --json`: one request, one result line on stdout.
 fn run_once(c: &Common) -> i32 {
-    let cfg = config(c).unwrap_or_else(|e| usage_error(&e));
+    let cfg = config(c).unwrap_or_else(|e| setup_error(&e));
     let policy = cfg.policy.clone();
     // Bounded stdin: read one byte past the cap so an oversized request is detected.
     let mut input = Vec::new();

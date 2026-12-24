@@ -18,6 +18,7 @@
 //! * [`doctor`]     – host and browser diagnostics;
 //! * [`cleanup`]    – data-root owner records and `schlub cleanup` for proven leftovers;
 //! * [`policy`]     – exact-origin grants and URL redaction;
+//! * [`boundary`]   – the host boundary required for sites beyond loopback;
 //! * [`cdp`]        – bounded DevTools protocol transport over the pipe;
 //! * [`engine`]     – launch, sandbox verification, teardown;
 //! * [`browser`]    – page session, targeting, actions and observations.
@@ -26,6 +27,7 @@
 //! of the other modules is unstable before 1.0.
 
 pub mod adapter;
+pub mod boundary;
 pub mod browser;
 pub mod cdp;
 pub mod cleanup;
