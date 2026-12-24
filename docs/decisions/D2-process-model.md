@@ -8,7 +8,7 @@ The working decision since the plan was one disposable browser tree per controll
 
 ## Measurements
 
-Release builds on Ubuntu 24.04, Chrome 159.0.8154.112, six reserved cores per run. Records: [`resources.json`](../../evidence/s5/resources.json), [`soak/plain-4x40.json`](../../evidence/s5/soak/plain-4x40.json) and [`soak/mixed-4x120.json`](../../evidence/s5/soak/mixed-4x120.json), from [`bench/s5`](../../bench/s5/README.md).
+Release builds on Ubuntu 24.04, Chrome 159.0.8154.112, six reserved cores per run. Records: [`resources.json`](../../evidence/s5/resources.json), [`soak/plain-4x40.json`](../../evidence/s5/soak/plain-4x40.json), [`soak/mixed-4x120.json`](../../evidence/s5/soak/mixed-4x120.json) and [`soak/final-mixed-4x120.json`](../../evidence/s5/soak/final-mixed-4x120.json), from [`bench/s5`](../../bench/s5/README.md).
 
 **Four processes for 40 minutes** (the roadmap asks for 30). Four held-open `schlub stdio` controllers, each with its own browser and private `TMPDIR`, submitted the S1 form in a loop with a unique value per task:
 
@@ -25,7 +25,7 @@ Release builds on Ubuntu 24.04, Chrome 159.0.8154.112, six reserved cores per ru
 
 Within one controller's life the controller's memory rises by about 2 MB, because the ledger keeps a receipt for each admitted ID up to the lifetime limit. It resets at the restart.
 
-**Two hours, mixed tasks.** The first run passed seven of eight criteria: 63,647 tasks, each of 30,571 writes exactly once, 44 clean restarts, 994 sessions with no orphan. It failed the growth criterion on one lane's browser-tree PSS (26.5 MB per hour against a 26.0 MB limit). It shared the host with other browser work for its first hour and ran alone after that. Rerun with nothing else on the host, it passed all eight: 63,768 tasks, 30,630 writes each exactly once, 44 clean restarts, 991 sessions, and a browser-tree drift of −8 to +7 MB per hour against a 27 MB limit. Trees held 238–318 MB PSS with 19–22 processes; the controller 9–11 MB ([evidence](../../evidence/s5/README.md#soaks)).
+**Two hours, mixed tasks.** The first run passed seven of eight criteria: 63,647 tasks, each of 30,571 writes exactly once, 44 clean restarts, 994 sessions with no orphan. It failed the growth criterion on one lane's browser-tree PSS (26.5 MB per hour against a 26.0 MB limit). It shared the host with other browser work for its first hour and ran alone after that. Rerun with nothing else on the host, it passed all eight: 63,768 tasks, 30,630 writes each exactly once, 44 clean restarts, 991 sessions, and a browser-tree drift of −8 to +7 MB per hour against a 27 MB limit. Trees held 238–318 MB PSS with 19–22 processes; the controller 9–11 MB ([evidence](../../evidence/s5/README.md#soaks)). A confirming run on the final build passed all eight as well: 63,946 tasks, 30,715 writes each exactly once, 44 clean restarts, 996 sessions, trees 242–308 MB with 19–22 processes, drift −11 to +13 MB per hour.
 
 **PSS depends on the host.** PSS divides shared pages, Chrome's code among them, between every process that maps them. One idle tree measured 441 MB alone and 223 MB while eight other browsers ran ([`pss-sharing.json`](../../evidence/s5/soak/pss-sharing.json)). A single tree on an idle host therefore accounts for about 410–440 MB. Each of several trees on one host accounts for about 200 MB.
 

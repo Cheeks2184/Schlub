@@ -43,7 +43,12 @@ On the final code, `a0aba5c`, every gate was rerun from a separate checkout of t
 
 The earlier gate records above stay as they were run.
 
-**Confirming soak on the final build.** The soaks below used the build from before the review fixes. A two-hour mixed soak on the final build (`e4517b74…`, identical to the gate checkout's build) runs from 23:41 into `soak/final-mixed-4x120.json`. *Filled in when it finishes.*
+**Confirming soak on the final build** ([`soak/final-mixed-4x120.json`](soak/final-mixed-4x120.json)). The soaks below used the build from before the review fixes. This two-hour mixed soak ran the final build (`e4517b74…`, identical to the gate checkout's build) with the same tool, criteria and configuration, cores 6–11, 23:41–01:41, with nothing else running a browser. **Pass**, all eight criteria:
+
+- 63,946 tasks (15,922–16,050 per lane, minimum-to-median 0.996), 0 failed, 0 transport errors. 30,715 writes, each exactly once; 28 values refused at admission, none written.
+- 44 rotations, 11 per lane, all clean; each refusal came at ID 4,097. Close p50 120 ms, max 279 ms. 48 controllers and 996 sessions, no orphan, no leftover root, 0 denied arrivals, no cross-session result.
+- Per tree at generation starts and ends: 242–308 MB PSS with 19–22 processes. Controller 9.0–10.9 MB and 13 file descriptors. Data root 2.3–2.8 MB.
+- Drift across generations in browser-tree PSS: −11.1 to +12.7 MB per hour against limits of 27.3–27.5. Every other measure passed its drift limit.
 
 ## Soaks
 
