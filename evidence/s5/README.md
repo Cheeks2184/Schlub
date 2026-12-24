@@ -14,7 +14,7 @@ While S5 was developed, the authorized S4 benchmark ran on six reserved cores (0
 | Versioned host smokes or unverified status | [`clients/hosts.json`](clients/hosts.json) | Claude Code 2.1.353 and Codex 0.179.0 pass. T3 Code and OpenClaw unverified |
 | Resources: CPU, disk, PIDs, memory, cold and warm times, queue | [`resources.json`](resources.json) (`bench/s5/resources.mjs`) | One-shot 1,087 ms and 0.60 s CPU per task; held-open 650 ms and 0.12 s; warm call 15 ms (p50); 8 concurrent requests all answered |
 | Four processes for 30 minutes | [`soak/plain-4x40.json`](soak/plain-4x40.json) | Pass, all eight criteria, over 40 minutes ([below](#soaks)) |
-| Two-hour mixed soak | [`soak/mixed-4x120.json`](soak/mixed-4x120.json) | *Rerun in progress* ([below](#soaks)). The first run passed seven criteria and failed the growth criterion because of other work on the host |
+| Two-hour mixed soak | [`soak/mixed-4x120.json`](soak/mixed-4x120.json) | Pass, all eight criteria, on an idle host ([below](#soaks)). The first run, on a shared host, failed the growth criterion ([`mixed-4x120-shared-host.json`](soak/mixed-4x120-shared-host.json)) |
 
 ## Regression gates
 
@@ -43,6 +43,8 @@ On the final code, `2d73abe`, every gate was rerun from a separate checkout of t
 
 The earlier gate records above stay as they were run.
 
+**Confirming soak on the final build.** The soaks below used the build from before the review fixes. A two-hour mixed soak on the final build (`e4517b74…`, identical to the gate checkout's build) runs from 23:41 into `soak/final-mixed-4x120.json`. *Filled in when it finishes.*
+
 ## Soaks
 
 The soak tool and its criteria are in [`bench/s5`](../../bench/s5/README.md). Each lane is a held-open `schlub stdio` controller with its own browser and private `TMPDIR`. A lane rotates to a new controller when the 4,096-ID lifetime refuses a call. Both soaks below used the release build with sha256 `3085a49e…`, built from the sources of `d58bf25`. A release build at 19:40 replaced that file for about 25 seconds; it was restored from a running controller's image before any lane started a new controller, and every controller in the records has that checksum.
@@ -59,6 +61,11 @@ The soak tool and its criteria are in [`bench/s5`](../../bench/s5/README.md). Ea
 - Passed: 63,647 tasks (15,896–15,932 per lane); 30,571 writes, each exactly once; 28 values refused at admission, none written; 44 rotations, all clean; 48 controllers and 994 sessions with no orphan; no leftover root; 0 denied arrivals; no cross-session result.
 - **Failed: `unboundedGrowth`, lane `s2`, browser-tree PSS.** Its end-of-generation levels rose 26,458 kB per hour against a limit of 26,026 (10% of the lane's median per hour). The other lanes rose 11,417–20,937 kB per hour, under the limit. Controller memory, processes, descriptors and disk did not drift.
 
-**Why PSS rose** ([`soak/pss-sharing.json`](soak/pss-sharing.json), [`bench/s5/pss-sharing.mjs`](../../bench/s5/pss-sharing.mjs)). PSS divides each shared page, such as Chrome's own code, among every process that maps it. For its first hour the mixed soak shared the host with the plain soak (about 70 Chrome processes until 20:13) and then the final gates (until 20:31). After that it ran alone. Each generation starts a new browser, so a real leak cannot carry from one generation to the next. A controlled run on the idle host confirmed the effect. One idle tree on the S5 page measured **441 MB** PSS alone, **223 MB** while eight other browsers ran, and **411 MB** after they closed. The S2 gate showed the same thing: 220 MiB per run while the soak ran and 411 MiB on an idle host. The growth criterion was not changed. The mixed soak is being rerun with nothing else on the host.
+**Why PSS rose** ([`soak/pss-sharing.json`](soak/pss-sharing.json), [`bench/s5/pss-sharing.mjs`](../../bench/s5/pss-sharing.mjs)). PSS divides each shared page, such as Chrome's own code, among every process that maps it. For its first hour the mixed soak shared the host with the plain soak (about 70 Chrome processes until 20:13) and then the final gates (until 20:31). After that it ran alone. Each generation starts a new browser, so a real leak cannot carry from one generation to the next. A controlled run on the idle host confirmed the effect. One idle tree on the S5 page measured **441 MB** PSS alone, **223 MB** while eight other browsers ran, and **411 MB** after they closed. The S2 gate showed the same thing: 220 MiB per run while the soak ran and 411 MiB on an idle host. The growth criterion was not changed. The mixed soak was rerun with nothing else on the host, and passed.
 
-**Two hours, mixed, rerun on an idle host** ([`soak/mixed-4x120.json`](soak/mixed-4x120.json)), cores 6–11, from 21:38. *Filled in when it finishes.*
+**Two hours, mixed, rerun on an idle host** (build `3085a49e…`, before the review fixes) ([`soak/mixed-4x120.json`](soak/mixed-4x120.json)), cores 6–11, 21:38–23:38, nothing else running a browser. The same tool, criteria and binary as the first run. **Pass**, all eight criteria:
+
+- 63,768 tasks (15,908–15,968 per lane). 30,630 writes, each exactly once; 28 values refused at admission, none written.
+- 44 rotations, 11 per lane, all clean. Close p50 140 ms, max 257 ms. 48 controllers and 991 sessions, no orphan, no leftover root, 0 denied arrivals, no cross-session result.
+- Per tree: 238–318 MB PSS with 19–22 processes (tabs, frames and three sites). Controller 9.0–10.9 MB and 13 file descriptors. Data root 2.3–2.8 MB.
+- Drift across generations in browser-tree PSS: −8.1 to +7.1 MB per hour against limits of 27.3–27.7. Every other measure was flat or falling.
