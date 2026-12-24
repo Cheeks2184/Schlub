@@ -16,7 +16,7 @@
 //! controller <pid> <start time in clock ticks since boot>
 //! boot <kernel boot id>
 //! pidns <pid namespace inode>
-//! browser <pid>                 (appended once the browser is spawned)
+//! browser <pid> <start time>    (appended once the browser is spawned)
 //! ```
 //!
 //! **Proof.** A root is a *proven leftover* only when all of these hold: its
@@ -32,7 +32,11 @@
 //! processes of the same user that are in the browser's session (the browser
 //! calls `setsid`, so its session id is its pid, and Linux does not reuse a
 //! pid while a session still uses it as its id) or whose command line names
-//! the root's exact profile folder. Then it removes the root.
+//! the root's exact profile folder. The session is the browser's only while
+//! that pid is free or still held by the process that started at the
+//! recorded time: once the whole session is gone, the number can be reused by
+//! an unrelated process that starts a session of its own, and that one is
+//! left alone. Then it removes the root.
 //!
 //! This is an operator command: it prints host paths. No agent tool reaches it.
 
@@ -53,7 +57,8 @@ pub struct Owner {
     pub start: u64,
     pub boot: String,
     pub pidns: u64,
-    pub browser: Option<i32>,
+    /// The browser's pid (its session id) and start time (0 if unread).
+    pub browser: Option<(i32, u64)>,
 }
 
 /// The owner record for this process, as written into a new data root.
@@ -70,7 +75,7 @@ pub fn owner_record() -> String {
 
 /// The line appended once the browser is spawned.
 pub fn browser_line(pid: i32) -> String {
-    format!("browser {pid}\n")
+    format!("browser {pid} {}\n", start_time(pid).unwrap_or(0))
 }
 
 /// Parse an owner record. `None` for anything that is not exactly one.
@@ -89,12 +94,12 @@ pub fn parse_owner(text: &str) -> Option<Owner> {
             }
             (Some("boot"), Some(b), None, None) if !b.is_empty() => boot = Some(b.to_string()),
             (Some("pidns"), Some(n), None, None) => pidns = n.parse().ok(),
-            (Some("browser"), Some(p), None, None) => browser = p.parse().ok(),
+            (Some("browser"), Some(p), Some(s), None) => browser = p.parse().ok().zip(s.parse().ok()),
             _ => return None,
         }
     }
     let owner = Owner { controller: controller?, start: start?, boot: boot?, pidns: pidns?, browser };
-    (owner.controller > 0 && owner.start > 0 && owner.browser.is_none_or(|b| b > 0)).then_some(owner)
+    (owner.controller > 0 && owner.start > 0 && owner.browser.is_none_or(|(b, _)| b > 0)).then_some(owner)
 }
 
 /// Start time of a process in clock ticks since boot (`/proc/PID/stat` field
@@ -198,8 +203,16 @@ fn read_owner(root: &Path) -> Option<Owner> {
 
 /// This user's processes that belong to a leftover root: in the browser's
 /// session, or naming the root's profile folder on their command line.
-fn processes_of(root: &Path, browser: Option<i32>, uid: u32) -> Vec<i32> {
+fn processes_of(root: &Path, browser: Option<(i32, u64)>, uid: u32) -> Vec<i32> {
     let profile = format!("--user-data-dir={}", root.join("profile").display());
+    // The browser's session, while its number still means it: free (the
+    // leader is gone; members keep the number reserved), or held by the
+    // process that started at the recorded time.
+    let browser = browser.filter(|&(pid, start)| match start_time(pid) {
+        None => true,
+        Some(now) => start != 0 && now == start,
+    });
+    let browser = browser.map(|(pid, _)| pid);
     let mut out = Vec::new();
     let Ok(entries) = std::fs::read_dir("/proc") else { return out };
     for e in entries.flatten() {
@@ -278,7 +291,8 @@ mod tests {
         // SAFETY: getpid has no preconditions.
         assert_eq!(o.controller, unsafe { libc::getpid() });
         assert_eq!(Some(o.start), start_time(o.controller));
-        assert_eq!(o.browser, Some(4242));
+        assert_eq!(o.browser.map(|(pid, _)| pid), Some(4242));
+        assert!(parse_owner(&(owner_record() + "browser 4242\n")).is_none(), "start time missing");
         assert!(parse_owner("schlub-root 2\ncontroller 1 2\nboot b\npidns 3\n").is_none());
         assert!(parse_owner("schlub-root 1\ncontroller 1 2\nboot b\n").is_none(), "pidns missing");
         assert!(parse_owner("schlub-root 1\ncontroller 1 2\nboot b\npidns 3\nextra line\n").is_none());
@@ -370,20 +384,28 @@ mod tests {
         // Same user, neither in the session nor naming the profile.
         let mut bystander = std::process::Command::new("sleep").arg("30").spawn().unwrap();
 
-        let record = {
+        let gone_controller = || {
             let mut l: Vec<String> = owner_record().lines().map(str::to_string).collect();
             // A start time no process has: the controller is gone.
             // SAFETY: getpid has no preconditions.
             l[1] = format!("controller {} 1", unsafe { libc::getpid() });
-            l.join("\n") + "\n" + &browser_line(browser.id() as i32)
+            l.join("\n") + "\n"
         };
-        std::fs::write(root.join(OWNER_FILE), record).unwrap();
         // The browser must have called setsid before the scan reads its session.
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
         while session_of(browser.id() as i32) != Some(browser.id() as i32) {
             assert!(std::time::Instant::now() < deadline, "the stand-in browser never led its session");
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
+        // A recorded browser whose number now belongs to a process that
+        // started at another time (a reused pid): its session is left alone,
+        // and only the helper naming the profile is the root's.
+        std::fs::write(root.join(OWNER_FILE), gone_controller() + &format!("browser {} 1\n", browser.id())).unwrap();
+        let s = scan(&base).unwrap();
+        let (_, procs) = s.leftovers.iter().find(|(p, _)| *p == root).expect("proven leftover");
+        assert_eq!(*procs, vec![helper.id() as i32], "a reused number's session is not the browser's");
+
+        std::fs::write(root.join(OWNER_FILE), gone_controller() + &browser_line(browser.id() as i32)).unwrap();
 
         let s = scan(&base).unwrap();
         let (_, procs) = s.leftovers.iter().find(|(p, _)| *p == root).expect("proven leftover");

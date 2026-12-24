@@ -120,10 +120,10 @@ S5 implements the [policy enforcement](#policy-enforcement) rules for broader br
 - **Host boundary required beyond loopback.** Schlub refuses to launch with any non-loopback origin unless it runs inside a root-prepared network namespace whose record lists that origin. The namespace firewall limits every process in it to TCP to the recorded addresses and ports. DNS, UDP and QUIC, IPv6, other destinations and private addresses are refused ([evidence](../evidence/s5/boundary/gate.json)). Inside the boundary, names resolve only to recorded addresses. Schlub trusts the record for the firewall's contents, and the gate probes the real firewall.
 - **No speculative connections.** Network prediction is off in the profile, so the browser does not preconnect to origins it may not use. Before this change, a frame pointing at a denied origin opened a TCP connection to it in every run.
 - **Workers are policed.** Dedicated, shared and service workers run, and their requests pass through the same router.
-- **File transfers are bound to sites.** Uploads check the receiving document, downloads the page that started them, printing the page printed. With several document sites, the operator must name the transfer sites.
+- **File transfers are bound to sites.** Uploads check the receiving document, downloads the document that started them (a framed document by its own site), printing the page and every framed document with a web origin. With several document sites, the operator must name the transfer sites.
 - **Addresses in extraction.** Extracted links drop queries, fragments and credentials, like every other address.
 - **Cleanup is operator-only.** `schlub cleanup` acts only on roots with an owner record proving that their controller is gone. It is limited to the caller's processes in that browser's session or naming that profile. No agent tool reaches it, and its output contains host paths.
-- **Limits.** IPv4 only, addresses pinned when the boundary is set up, one host namespace rather than a VM, and per-site (not per-file) transfer binding.
+- **Limits.** IPv4 only, addresses pinned when the boundary is set up, one host namespace rather than a VM, and per-site (not per-file) transfer binding. In local mode, without a boundary, **WebSocket connections are not policed**: request interception does not see their handshakes, so a granted page can open a socket to another port on a loopback host ([S5 limits](s5.md#remaining-limits)). Only the boundary's firewall stops them.
 
 ## Information release and retention
 

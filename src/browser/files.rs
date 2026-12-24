@@ -337,15 +337,28 @@ impl Transfers {
             return;
         }
         let url = p["url"].as_str().unwrap_or_default().to_string();
-        let (tab, tab_state) = match tab_of(p["frameId"].as_str().unwrap_or_default()) {
+        let frame = p["frameId"].as_str().unwrap_or_default();
+        let (tab, tab_state) = match tab_of(frame) {
             Some((h, s)) => (Some(h), Some(s)),
             None => (None, None),
         };
         let name = safe_name(p["suggestedFilename"].as_str().unwrap_or_default()).unwrap_or_else(|| "download".into());
-        // The site that started it: the tab's page (S5). A download without a
-        // known tab (one a service worker started) has no site to check, so it
-        // is refused too.
-        let site_ok = tab_state.as_ref().is_some_and(|st| self.grants.site_allowed(&st.with(|s| s.url.clone())));
+        // The site that started it (S5): the document of the frame that
+        // started it — the tab's page for its main frame, else the frame's
+        // last committed site — so a frame from a site without file grants
+        // cannot save through a granted page. A download without a known tab
+        // or frame (one a service worker started, or a frame past the record
+        // bound) has no site to check, so it is refused too.
+        let starter = tab_state.as_ref().and_then(|st| {
+            st.with(|s| {
+                if s.main_frame.is_empty() || s.main_frame == frame {
+                    Some(s.url.clone())
+                } else {
+                    s.frames.url_of(frame).map(str::to_string)
+                }
+            })
+        });
+        let site_ok = starter.as_deref().is_some_and(|u| self.grants.site_allowed(u));
         let refused = if self.grants.destination.is_none() {
             Some("No download folder was granted, so the browser did not save it.")
         } else if self.grants.expired() {
@@ -964,7 +977,8 @@ impl Session {
     /// same-process and out-of-process frames) holds a value, or when some
     /// frame could not be checked: a printed page would carry a value that
     /// every view withholds. Shadow roots are not searched (a documented
-    /// limit, as for views).
+    /// limit, as for views). The same walk refuses a frame from a site
+    /// without file grants (S5), from a fresh frame tree.
     async fn check_no_protected_values(&self, deadline: Instant) -> Res<()> {
         // A frame still attaching (just after a load) is waited for, and an
         // incomplete check is tried again, within a short bound; only then is
@@ -986,6 +1000,8 @@ impl Session {
 
     /// One pass of [`Self::check_no_protected_values`].
     async fn protected_values_once(&self, deadline: Instant) -> Res<()> {
+        let transfers = self.transfers()?;
+        let grants = transfers.grants();
         let (children, refused) = self.state.with(|s| (s.frames.children.clone(), s.frames.refused));
         let unchecked = || {
             BrowserError::new(
@@ -1011,6 +1027,18 @@ impl Session {
                 if let Some(id) = node["frame"]["id"].as_str()
                     && (Some(id) == own || !remote.contains(id))
                 {
+                    // A frame from a site without file grants would be
+                    // copied into the PDF with its page (S5): refused like
+                    // a download it started. A frame with an opaque origin
+                    // (sandboxed, `data:`) belongs to no site and is printed.
+                    let site = super::frames::site_url(&node["frame"]);
+                    if (site.starts_with("http://") || site.starts_with("https://")) && !grants.site_allowed(&site) {
+                        return Err(BrowserError::new(
+                            ErrorCode::Denied,
+                            "A frame on this page is from a site that may not be printed: the operator granted file transfers to other sites only. Nothing was printed.",
+                        )
+                        .detail(json!({"reason": "site_not_granted", "site": crate::policy::origin_of(&site)})));
+                    }
                     frames.push(id.to_string());
                 }
                 if let Some(kids) = node["childFrames"].as_array() {
@@ -1070,8 +1098,8 @@ impl Session {
         }
         self.check_alive()?;
         // Only a granted site's page may be printed into the operator's reach
-        // (S5). Frames inside it are printed with it; the protected-value
-        // check below covers them.
+        // (S5). Frames inside it are printed with it: the protected-value
+        // check below also refuses a frame from a site without grants.
         let page = self.state.with(|s| s.url.clone());
         if !transfers.grants().site_allowed(&page) {
             return Err(BrowserError::new(

@@ -358,8 +358,17 @@ impl Controller {
         // left it), so the previous value is how many wait ahead of this one:
         // with MAX_QUEUED_OPS already waiting, this request is refused (S5; it
         // was `>` before, which admitted one more than the documented bound).
-        if self.queued.fetch_add(1, Ordering::SeqCst) >= limits::MAX_QUEUED_OPS {
-            self.queued.fetch_sub(1, Ordering::SeqCst);
+        // The count is given back on every path, including this future being
+        // dropped while it waits (a guard, so the bound never drifts).
+        struct Waiting<'a>(&'a AtomicUsize);
+        impl Drop for Waiting<'_> {
+            fn drop(&mut self) {
+                self.0.fetch_sub(1, Ordering::SeqCst);
+            }
+        }
+        let ahead = self.queued.fetch_add(1, Ordering::SeqCst);
+        let waiting = Waiting(&self.queued);
+        if ahead >= limits::MAX_QUEUED_OPS {
             return Err(fail(
                 &req.id,
                 ErrorBody::new(ErrorCode::Busy, format!("{} operations are already waiting for this session.", limits::MAX_QUEUED_OPS))
@@ -370,11 +379,10 @@ impl Controller {
         let guard = tokio::select! {
             g = tokio::time::timeout_at(deadline, self.slot.lock()) => g.ok(),
             _ = cancelled(cancel) => {
-                self.queued.fetch_sub(1, Ordering::SeqCst);
                 return Err(fail(&req.id, ErrorBody::new(ErrorCode::Cancelled, "The request was cancelled before it started.").phase("queue"), started));
             }
         };
-        self.queued.fetch_sub(1, Ordering::SeqCst);
+        drop(waiting);
         guard.ok_or_else(|| {
             fail(
                 &req.id,

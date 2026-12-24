@@ -256,8 +256,9 @@ fn owner_of(root: &Path) -> Option<Owner> {
         if let Some(rest) = line.strip_prefix("controller ") {
             controller = rest.split(' ').next()?.parse().ok();
         }
+        // `browser <pid> <start time>`: the pid is the browser's session id.
         if let Some(rest) = line.strip_prefix("browser ") {
-            browser = rest.parse().ok();
+            browser = rest.split(' ').next()?.parse().ok();
         }
     }
     Some(Owner { controller: controller?, browser })

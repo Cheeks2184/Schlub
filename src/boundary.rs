@@ -206,12 +206,18 @@ pub fn parse_record(text: &str) -> Result<Vec<(Origin, Vec<SocketAddr>)>, String
         };
         let o = OriginPolicy::parse_grant(origin).map_err(|e| format!("line {n}: {e}"))?;
         let port = match &o {
+            // The boundary is IPv4 only (IPv6 is off in its namespace), so an
+            // IPv6 address origin could never be reached through it.
+            Origin::Tuple(_, Host::Ipv6(_), _) => return Err(format!("line {n}: IPv6 origins are not supported by a host boundary")),
             Origin::Tuple(_, _, p) => *p,
             Origin::Opaque(_) => return Err(format!("line {n}: not a web origin")),
         };
         let mut list = Vec::new();
         for a in addrs.split(',') {
             let sa: SocketAddr = a.parse().map_err(|_| format!("line {n}: {a:?} is not ADDRESS:PORT"))?;
+            if !sa.is_ipv4() {
+                return Err(format!("line {n}: {a} is not an IPv4 address; a host boundary is IPv4 only"));
+            }
             if sa.port() != port {
                 return Err(format!("line {n}: {a} does not use the origin's port {port}"));
             }
@@ -295,6 +301,8 @@ mod tests {
             ("schlub-boundary 1\nallow https://example.com/path 1.2.3.4:443\n", "line 2"),
             ("schlub-boundary 1\nallow https://a.test 1.2.3.4:443\nallow https://a.test 1.2.3.4:443\n", "twice"),
             ("schlub-boundary 1\npermit https://a.test 1.2.3.4:443\n", "line 2"),
+            ("schlub-boundary 1\nallow http://[::1]:80 [::1]:80\n", "IPv6"),
+            ("schlub-boundary 1\nallow https://a.test [2001:db8::1]:443\n", "IPv4 only"),
         ] {
             let e = parse_record(bad).unwrap_err();
             assert!(e.contains(why), "{bad:?}: {e}");

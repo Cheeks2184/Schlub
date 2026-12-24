@@ -55,17 +55,26 @@ addr_plus() { # a.b.c.d n -> a.b.c.(d+n)
   echo "$a.$b.$c.$(( d + $2 ))"
 }
 
-is_ipv4() { [[ $1 =~ ^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$ ]]; }
+# Dotted-decimal IPv4 only: each part 0-255 with no leading zero, so that
+# "010.0.0.1" (octal to some parsers) is not an address here at all.
+octet='(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])'
+is_ipv4() { [[ $1 =~ ^$octet\.$octet\.$octet\.$octet$ ]]; }
 
-# Private, loopback, link-local, carrier-grade NAT, multicast and reserved.
+# Private, loopback, link-local, carrier-grade NAT, documentation, benchmark,
+# multicast and reserved. Parts are read as decimal (10#) whatever their form.
 is_special() {
   local IFS=.
-  read -r a b _ _ <<<"$1"
+  read -r a b c _ <<<"$1"
+  a=$((10#$a)); b=$((10#$b)); c=$((10#$c))
   (( a == 0 || a == 10 || a == 127 || a >= 224 )) && return 0
   (( a == 100 && b >= 64 && b <= 127 )) && return 0
   (( a == 169 && b == 254 )) && return 0
   (( a == 172 && b >= 16 && b <= 31 )) && return 0
   (( a == 192 && b == 168 )) && return 0
+  (( a == 192 && b == 0 && (c == 0 || c == 2) )) && return 0
+  (( a == 198 && (b == 18 || b == 19) )) && return 0
+  (( a == 198 && b == 51 && c == 100 )) && return 0
+  (( a == 203 && b == 0 && c == 113 )) && return 0
   return 1
 }
 
@@ -104,17 +113,21 @@ cmd_up() {
     [[ $o =~ ^(https?)://([A-Za-z0-9.-]+)(:([0-9]{1,5}))?/?$ ]] || die "$o: expected scheme://host[:port] (IPv4 or a name; no path)"
     local scheme=${BASH_REMATCH[1]} host=${BASH_REMATCH[2],,} port=${BASH_REMATCH[4]}
     [ -n "$port" ] || { [ "$scheme" = https ] && port=443 || port=80; }
+    port=$((10#$port))
+    (( port >= 1 && port <= 65535 )) || die "$o: the port must be 1-65535"
     local origin="$scheme://$host"
     if { [ "$scheme" = https ] && [ "$port" != 443 ]; } || { [ "$scheme" = http ] && [ "$port" != 80 ]; }; then origin="$origin:$port"; fi
     local addrs
     if is_ipv4 "$host"; then
       addrs=$host
     else
+      [[ $host =~ ^[0-9.]+$ ]] && die "$host: not a dotted-decimal IPv4 address (0-255 per part, no leading zeros)"
       addrs=$(getent ahostsv4 "$host" | awk '{print $1}' | sort -u | tr '\n' ' ') || true
       [ -n "${addrs// }" ] || die "$host: no IPv4 address found"
     fi
     local list=()
     for ip in $addrs; do
+      is_ipv4 "$ip" || die "$host resolved to $ip, which is not a plain IPv4 address"
       if is_special "$ip" && [ $private = 0 ]; then
         die "$origin resolves to $ip, a private or special address; pass --allow-private only if that is intended"
       fi
@@ -127,22 +140,22 @@ cmd_up() {
   local net host_ip ns_ip
   net=$(subnet_of "$name"); host_ip=$(addr_plus "$net" 1); ns_ip=$(addr_plus "$net" 2)
 
+  # From here on a failure removes whatever was made, so no namespace is
+  # ever left without its firewall (and no half-made boundary has a record).
+  UP_NAME=$name UP_DONE=0
+  trap 'if [ "$UP_DONE" != 1 ]; then cmd_down "$UP_NAME" >/dev/null 2>&1; fi' EXIT
   cmd_down "$name"
-  if ip -4 -o addr show | grep -q " $host_ip/"; then die "address $host_ip is already in use on this host"; fi
+  # Read whole before matching: `grep -q` closing the pipe early would fail
+  # the pipeline under pipefail and hide a match.
+  local in_use
+  in_use=$(ip -4 -o addr show)
+  if [[ $in_use == *" $host_ip/"* ]]; then die "address $host_ip is already in use on this host"; fi
 
   ip netns add "$name"
-  ip link add "sbh-$name" type veth peer name "sbn-$name"
-  ip link set "sbn-$name" netns "$name"
-  ip addr add "$host_ip/30" dev "sbh-$name"
-  ip link set "sbh-$name" up
-  ip -n "$name" link set lo up
-  ip -n "$name" addr add "$ns_ip/30" dev "sbn-$name"
-  ip -n "$name" link set "sbn-$name" up
-  ip -n "$name" route add default via "$host_ip"
-  ip netns exec "$name" sysctl -qw net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1
 
-  # The boundary itself: in the namespace, for every process. New TCP
-  # connections only to the allowed address-port pairs. Everything else is
+  # The boundary itself: in the namespace, for every process, in place
+  # before the namespace has any link out. New TCP connections only to the
+  # allowed address-port pairs. Everything else is
   # counted and refused at once: TCP with a reset (connection refused rather
   # than a long timeout), anything else dropped (the sender sees EPERM).
   local set_elems
@@ -169,9 +182,23 @@ table inet schlub {
 }
 EOF
 
+  # Only now a link out, and the namespace's own addresses.
+  ip link add "sbh-$name" type veth peer name "sbn-$name"
+  ip link set "sbn-$name" netns "$name"
+  ip addr add "$host_ip/30" dev "sbh-$name"
+  ip link set "sbh-$name" up
+  ip -n "$name" link set lo up
+  ip -n "$name" addr add "$ns_ip/30" dev "sbn-$name"
+  ip -n "$name" link set "sbn-$name" up
+  ip -n "$name" route add default via "$host_ip"
+  ip netns exec "$name" sysctl -qw net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1
+
   local prev_forward=""
+  [ $egress = 1 ] && prev_forward=$(sysctl -n net.ipv4.ip_forward)
+  # The state `down` undoes, written before the host is changed.
+  mkdir -p "$state_dir"
+  printf 'EGRESS=%s\nPREV_FORWARD=%s\nHOST_IP=%s\nNS_IP=%s\n' "$egress" "$prev_forward" "$host_ip" "$ns_ip" >"$state_dir/$name.state"
   if [ $egress = 1 ]; then
-    prev_forward=$(sysctl -n net.ipv4.ip_forward)
     # The host repeats the namespace's rule for traffic it forwards, and NATs
     # only the namespace's own subnet. Other forwarding on the host is untouched.
     nft -f - <<EOF
@@ -194,8 +221,6 @@ EOF
     sysctl -qw net.ipv4.ip_forward=1
   fi
 
-  mkdir -p "$state_dir"
-  printf 'EGRESS=%s\nPREV_FORWARD=%s\nHOST_IP=%s\nNS_IP=%s\n' "$egress" "$prev_forward" "$host_ip" "$ns_ip" >"$state_dir/$name.state"
   # The record Schlub checks: root's, in root's folders, written atomically.
   install -d -m 0755 -o root -g root /etc/schlub "$records"
   local tmp
@@ -203,6 +228,7 @@ EOF
   { echo "schlub-boundary 1"; printf '%s\n' "${lines[@]}"; } >"$tmp"
   chmod 0644 "$tmp"; chown root:root "$tmp"
   mv -f "$tmp" "$records/$name"
+  UP_DONE=1
   echo "boundary $name is up: namespace $name, this host is $host_ip from inside, egress=$egress"
   cat "$records/$name"
 }
@@ -212,6 +238,9 @@ cmd_run() {
   [ "${1:-}" = "--" ] && shift
   [ $# -gt 0 ] || die "name a command to run"
   [ -e "/run/netns/$name" ] || die "boundary $name is not up"
+  # Only a finished boundary: its record written and its firewall in place.
+  [ -f "$records/$name" ] || die "boundary $name has no record; run \`up\` again"
+  ip netns exec "$name" nft list table inet schlub >/dev/null 2>&1 || die "boundary $name has no firewall; run \`up\` again"
   local uid=${SUDO_UID:-} gid=${SUDO_GID:-}
   [ -n "$uid" ] && [ "$uid" != 0 ] || die "run this through sudo as an ordinary user; the command runs as that user"
   local user home

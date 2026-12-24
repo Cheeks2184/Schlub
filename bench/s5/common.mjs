@@ -518,7 +518,7 @@ export function discoverBrowsers(base) {
     } catch {
       continue; // no owner record yet, or removed
     }
-    const m = text.match(/^browser (\d+)$/m);
+    const m = text.match(/^browser (\d+)(?: \d+)?$/m);
     if (m) pids.push(Number(m[1]));
   }
   return pids;

@@ -62,6 +62,10 @@ impl Access {
 /// more are only counted.
 pub const MAX_BLOCKED_ORIGINS: usize = 64;
 
+/// Longest origin the blocked log keeps by name (`scheme://` + a 253-byte
+/// DNS name + `:port` fits); longer ones are only counted.
+const MAX_LOGGED_ORIGIN: usize = 280;
+
 /// Refusals of one origin for one kind of access, for the operator's review
 /// (never shown to pages). An origin refused both as a frame and as a page
 /// has two entries, so the operator can grant the lesser one alone.
@@ -151,8 +155,16 @@ impl OriginPolicy {
         if u.path() != "/" || u.query().is_some() || u.fragment().is_some() {
             return Err(format!("{s:?}: grant an origin only (scheme, host and port), without a path"));
         }
-        if u.host().is_none() {
-            return Err(format!("{s:?}: missing host"));
+        match u.host() {
+            None => return Err(format!("{s:?}: missing host")),
+            // Names as DNS has them (letters, digits, `-`, `_`, dots; already
+            // lowercased and punycoded by the parser). The URL standard also
+            // admits `,` and `*`, which would split or widen the browser's
+            // resolver rules built from grants (`MAP name address,...`).
+            Some(Host::Domain(d)) if !d.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.')) => {
+                return Err(format!("{s:?}: a host name may hold only letters, digits, '-', '_' and '.'"));
+            }
+            Some(_) => {}
         }
         Ok(u.origin())
     }
@@ -213,8 +225,12 @@ impl OriginPolicy {
     /// Record a refused request for the operator's review. Bounded: past
     /// [`MAX_BLOCKED_ORIGINS`] origins, refusals are only counted.
     pub fn record_blocked(&self, url: &str, need: Access) {
+        // An origin longer than any real one (a page can make up hosts) is
+        // only counted, so the log stays bounded in bytes too.
         let origin = match Url::parse(url) {
-            Ok(u) if matches!(u.scheme(), "http" | "https") => Some(u.origin().ascii_serialization()),
+            Ok(u) if matches!(u.scheme(), "http" | "https") => {
+                Some(u.origin().ascii_serialization()).filter(|o| o.len() <= MAX_LOGGED_ORIGIN)
+            }
             _ => None,
         };
         let granted = origin.as_deref().and_then(|o| self.access_of(o));
@@ -380,6 +396,26 @@ mod tests {
 
     fn policy(origins: &[&str]) -> OriginPolicy {
         OriginPolicy::new(origins.iter().map(|o| OriginPolicy::parse_grant(o).unwrap()).collect())
+    }
+
+    #[test]
+    fn grant_hosts_cannot_split_resolver_rules() {
+        assert!(OriginPolicy::parse_grant("https://a,b.example").is_err());
+        assert!(OriginPolicy::parse_grant("https://*.example").is_err());
+        assert!(OriginPolicy::parse_grant("https://my_host.example:8443").is_ok());
+        assert!(OriginPolicy::parse_grant("https://xn--bcher-kva.example").is_ok());
+        assert!(OriginPolicy::parse_grant("https://Bücher.example").is_ok(), "punycoded by the parser");
+    }
+
+    #[test]
+    fn an_overlong_origin_is_only_counted() {
+        let p = policy(&["http://127.0.0.1:8400"]);
+        let long = format!("http://{}.example/", vec!["a".repeat(60); 5].join("."));
+        assert!(Url::parse(&long).is_ok(), "a URL the browser could request");
+        p.record_blocked(&long, Access::Page);
+        let (by, other) = p.blocked();
+        assert!(by.is_empty());
+        assert_eq!(other, 1);
     }
 
     #[test]

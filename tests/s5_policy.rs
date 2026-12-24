@@ -337,6 +337,23 @@ async fn transfers_are_bound_to_sites() {
     assert_eq!(items.len(), 1, "{l}");
     assert_eq!(items[0]["state"], "refused", "{l}");
     assert!(items[0]["reason"].as_str().unwrap_or_default().contains("other sites"), "{l}");
+
+    // On a granted page, a frame from the second site is judged by its own
+    // site: its download is not kept, and the page is not printed with it.
+    s.ok("navigate", json!({"kind": "go", "url": fx.s5_url("framed-download")})).await;
+    let f = s.frame("Second site downloads").await.expect("framed downloads");
+    let _ = s.call("act", json!({"kind": "click", "target": {"role": "link", "name": "Download report", "frame": f}})).await;
+    tokio::time::sleep(Duration::from_millis(800)).await;
+    let l = s.ok("file", json!({"kind": "downloads"})).await;
+    let items: Vec<Value> = l["data"]["transfers"].as_array().unwrap().iter().filter(|t| t["type"] == "download").cloned().collect();
+    assert_eq!(items.len(), 2, "{l}");
+    assert!(items.iter().all(|t| t["state"] == "refused"), "{l}");
+    let p = s.call("file", json!({"kind": "printPdf"})).await;
+    assert_eq!(
+        (p["error"]["detail"]["reason"].clone(), p["error"]["detail"]["site"].clone(), p["effect"].clone()),
+        (json!("site_not_granted"), json!(second), json!("none")),
+        "{p}"
+    );
     s.close().await;
 
     // Server-side: exactly one upload, the receipt, to the main site's field.
@@ -363,6 +380,42 @@ async fn workers_run_under_the_policy() {
     let st = fx.snapshot();
     assert_eq!((st.denied_arrivals, st.denied_paths.clone()), (0, vec![]), "a worker reached the denied listener");
     assert_eq!(fx.paths_of("main").iter().filter(|p| *p == "/s5/data.json").count(), 2, "each worker reached its own site");
+}
+
+/// Channels a request filter might miss (S5 review): explicit preconnect
+/// and DNS-prefetch hints, an `<object>` document and a download link, each
+/// aimed at the denied listener on loopback. Counted at the listener itself.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn other_channels_do_not_reach_a_denied_port() {
+    let fx = Fixture::start().await.unwrap();
+    let dir = TempDir::new("channels");
+    let s = S::start(builder().allow_origin(&fx.allowed_origin()).download_dir(dir.path())).await;
+    s.ok("navigate", json!({"kind": "go", "url": fx.s5_url("channels")})).await;
+    let click = s.call("act", json!({"kind": "click", "target": {"role": "link", "name": "Save file"}})).await;
+    // Give the hints, the object and the download time to arrive.
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    s.close().await;
+    let st = fx.snapshot();
+    assert_eq!((st.denied_arrivals, st.denied_paths.clone()), (0, vec![]), "a channel reached the denied listener; click: {click}");
+}
+
+/// A known gap (docs/s5.md#remaining-limits): Chromium's request
+/// interception does not see WebSocket handshakes, and its URL blocking was
+/// unreliable for them, so in local mode a page on a granted loopback host
+/// can open a socket to another port there. The host boundary's firewall
+/// covers a broader setup. Ignored so the suite stays honest; run it with
+/// `--ignored` to see the gap.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "known gap: WebSocket handshakes bypass request interception (docs/s5.md#remaining-limits)"]
+async fn a_socket_does_not_reach_a_denied_port() {
+    let fx = Fixture::start().await.unwrap();
+    let s = S::start(builder().allow_origin(&fx.allowed_origin())).await;
+    s.ok("navigate", json!({"kind": "go", "url": fx.s5_url("socket")})).await;
+    let settled = s.visible(json!({"text": "Socket: error"})).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    s.close().await;
+    let st = fx.snapshot();
+    assert_eq!((st.denied_arrivals, st.denied_paths.clone()), (0, vec![]), "the socket reached the denied listener; {settled}");
 }
 
 /// Output policy (docs/s5.md#output-policy). Every address Schlub reports is

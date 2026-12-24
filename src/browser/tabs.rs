@@ -55,6 +55,9 @@ use super::{BrowserError, Res};
 /// Open tabs a session may hold. A page that opens more has the extra tab
 /// closed at once (reported as a `target` event with `change: "refused"`).
 pub const MAX_TABS: usize = 16;
+
+/// Top-level targets remembered for classifying document requests.
+const MAX_RECENT_TOPS: usize = 256;
 /// Closed tabs remembered so their handles answer `tab_closed`, not "unknown".
 const MAX_CLOSED_RECORDS: usize = 32;
 /// Setting up one new tab (page events, world, guard) while it is paused.
@@ -212,6 +215,13 @@ struct Registry {
     /// while one is in flight waits to learn whether it is the agent's.
     agent_creating: usize,
     agent_targets: Vec<String>,
+    /// The most recent top-level page targets attached, whatever became of
+    /// them (tabs, refused popups past [`MAX_TABS`], targets let go): a
+    /// document request in one of them is a page, never a frame (S5). Every
+    /// page target attaches paused before it navigates, so its ID is here
+    /// before its first request. Bounded by [`MAX_RECENT_TOPS`]; an open tab
+    /// past it is still found among `tabs`.
+    recent_tops: std::collections::VecDeque<String>,
     /// Frame → owning tab, for attributing refused requests (frame IDs are
     /// unique across the browser; a page's main frame has the target's ID).
     frames: HashMap<String, String>,
@@ -1248,6 +1258,14 @@ impl Tabs {
         let sid = ev.params["sessionId"].as_str().unwrap_or_default().to_string();
         let waiting = ev.params["waitingForDebugger"] == true;
         let target = info["targetId"].as_str().unwrap_or_default().to_string();
+        if info["type"] == "page" && !target.is_empty() {
+            self.update(|r| {
+                if r.recent_tops.len() >= MAX_RECENT_TOPS {
+                    r.recent_tops.pop_front();
+                }
+                r.recent_tops.push_back(target.clone());
+            });
+        }
         if info["type"] != "page" || sid.is_empty() {
             // Not ours (the filter asks only for pages): let it run, let go.
             if waiting {
@@ -1368,6 +1386,8 @@ impl Tabs {
                 r.windows.push(w);
             }
             let agent = r.agent_targets.contains(&target);
+            // Classified: the tab record answers from here (bounds the list).
+            r.agent_targets.retain(|t| *t != target);
             let opener_handle = r
                 .by_handle(&handle)
                 .and_then(|t| t.opener_target.clone())
@@ -1572,14 +1592,19 @@ impl Tabs {
     /// What a paused request needs from the policy (S5, `policy::Access`): a
     /// document in a tab's main frame is a page (a tab's main frame has the
     /// page target's ID, and every page target is attached, paused, before it
-    /// navigates); any other document is a frame; everything else is a
+    /// navigates, including popups refused past the tab limit and targets
+    /// Schlub lets go); any other document is a frame; everything else is a
     /// resource load.
     fn access_needed(&self, ev: &Event, frame: &str) -> Access {
         if ev.params["resourceType"] != "Document" {
             return Access::Resource;
         }
-        let top =
-            !frame.is_empty() && self.with(|r| r.tabs.iter().any(|t| t.target_id == frame) || r.agent_targets.iter().any(|t| t == frame));
+        let top = !frame.is_empty()
+            && self.with(|r| {
+                r.tabs.iter().any(|t| t.target_id == frame)
+                    || r.agent_targets.iter().any(|t| t == frame)
+                    || r.recent_tops.iter().any(|t| t == frame)
+            });
         if top { Access::Page } else { Access::Frame }
     }
 

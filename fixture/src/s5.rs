@@ -18,6 +18,12 @@
 //!   its own site and from the denied listener.
 //! * `/s5/marked`, `/s5/bounce`, `/s5/bounce-out`: the output-policy page
 //!   and its redirects, carrying the synthetic marker [`MARK`].
+//! * `/s5/channels`: preconnect and DNS-prefetch hints, an `<object>` and a
+//!   download link, all aimed at the denied listener (channels a request
+//!   filter might miss). `/s5/socket`: a WebSocket aimed there (a known gap,
+//!   docs/s5.md#remaining-limits).
+//! * `/s5/framed-download`: a main-site page framing the second site's
+//!   downloads page (a download a frame starts is judged by the frame's site).
 //! * `/s5/embed`: the framed document, with a button that reports a press.
 //! * `/s5/lib.js`, `/s5/pixel.svg`, `/s5/data.json`: resources.
 //! * `/s5/landing`: the page a tab must never reach on a frame or resource
@@ -88,6 +94,9 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx) -> i
             respond(stream, "200 OK", "text/javascript", "", js.as_bytes()).await
         }
         ("GET", "workers") => html(stream, &workers_page(&ctx.denied_origin)).await,
+        ("GET", "channels") => html(stream, &channels_page(&ctx.denied_origin)).await,
+        ("GET", "socket") => html(stream, &socket_page(&ctx.denied_origin)).await,
+        ("GET", "framed-download") => html(stream, &framed_download_page(&ctx.second_origin)).await,
         // Shared and service workers: each fetches from its own site and from
         // the denied listener (passed in the message), and reports both.
         ("GET", "shared.js") => {
@@ -210,6 +219,45 @@ fn workers_page(denied: &str) -> String {
         &format!(
             "const denied = {denied:?};\nconst w = new SharedWorker('/s5/shared.js'); w.port.onmessage = (e) => {{ document.getElementById('shared').textContent = e.data; }}; w.port.start(); w.port.postMessage(denied);\nnavigator.serviceWorker.onmessage = (e) => {{ document.getElementById('service').textContent = e.data; }};\nnavigator.serviceWorker.register('/s5/sw.js').then(() => navigator.serviceWorker.ready).then((r) => r.active.postMessage(denied), (e) => {{ document.getElementById('service').textContent = 'Service worker: ' + e.name; }});"
         ),
+    )
+}
+
+/// Channels a request filter might miss: explicit preconnect and DNS
+/// prefetch hints, an `<object>` document and a download link, each aimed at
+/// the denied listener. The test counts arrivals there (S5 review).
+fn channels_page(denied: &str) -> String {
+    shell(
+        "Channels",
+        &format!(
+            "<h1>Channels</h1>\n<link rel=\"preconnect\" href=\"{denied}\">\n<link rel=\"dns-prefetch\" href=\"{denied}\">\n<object data=\"{denied}/s5/object\" type=\"text/html\" width=\"10\" height=\"10\"></object>\n<p><a href=\"{denied}/s5/file.txt\" download=\"file.txt\">Save file</a></p>"
+        ),
+        "",
+    )
+}
+
+/// A WebSocket aimed at the denied listener. Chromium's request interception
+/// does not see WebSocket handshakes, so in local mode this reaches another
+/// port on a granted loopback host (a documented gap; the test is ignored).
+fn socket_page(denied: &str) -> String {
+    let ws = denied.replacen("http://", "ws://", 1);
+    shell(
+        "Socket",
+        "<h1>Socket</h1>\n<p id=\"socket\">Socket not tried</p>",
+        &format!(
+            "const out = document.getElementById('socket');\ntry {{ const s = new WebSocket({:?}); s.onopen = () => {{ out.textContent = 'Socket: open'; }}; s.onerror = () => {{ out.textContent = 'Socket: error'; }}; s.onclose = () => {{ if (out.textContent === 'Socket not tried') out.textContent = 'Socket: closed'; }}; }} catch (e) {{ out.textContent = 'Socket: ' + e.name; }}",
+            format!("{ws}/s5/socket")
+        ),
+    )
+}
+
+/// A main-site page framing the second site's downloads page.
+fn framed_download_page(second: &str) -> String {
+    shell(
+        "Framed downloads",
+        &format!(
+            "<h1>Framed downloads</h1>\n<iframe title=\"Second site downloads\" src=\"{second}/s4c/downloads\" width=\"600\" height=\"300\"></iframe>"
+        ),
+        "",
     )
 }
 

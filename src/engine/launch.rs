@@ -202,8 +202,9 @@ pub fn browser_args(root: &Path, policy: &OriginPolicy) -> Vec<OsString> {
         // HTTP over TCP only: no QUIC (UDP), which a host boundary blocks and
         // which would only add failed attempts (S5).
         "--disable-quic".into(),
-        // Bounded disk use: the HTTP cache lives in the data root, and Chrome
-        // would otherwise size it from free disk space (S5).
+        // Bounds the HTTP cache only (the largest grower in a long session;
+        // Chrome would otherwise size it from free disk space). Other profile
+        // stores (service-worker caches, IndexedDB) are not capped (S5 limit).
         format!("--disk-cache-size={}", crate::limits::BROWSER_DISK_CACHE_BYTES).into(),
         "--window-size=1280,720".into(),
         "--disable-features=Translate,OptimizationHints,MediaRouter,DialMediaRouteProvider,AutofillServerCommunication,InterestFeedContentSuggestions,CertificateTransparencyComponentUpdater".into(),

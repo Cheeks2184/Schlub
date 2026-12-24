@@ -195,7 +195,7 @@ def owner_in(folder: str) -> dict[str, Any] | None:
     except OSError:
         return None
     controller = re.search(r"^controller (\d+) \d+$", text, re.MULTILINE)
-    browser = re.search(r"^browser (\d+)$", text, re.MULTILINE)
+    browser = re.search(r"^browser (\d+)(?: \d+)?$", text, re.MULTILINE)
     return {
         "root": roots[0],
         "controller": int(controller.group(1)) if controller else None,

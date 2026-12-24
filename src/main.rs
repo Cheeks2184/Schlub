@@ -314,9 +314,13 @@ fn report_blocked(c: &Common, policy: &OriginPolicy) {
 }
 
 /// Replace `path` with `text`, readable by this user only.
+/// Write an operator's report file: never through a symbolic link (the
+/// last component), and private (0600) even when the file already existed.
 fn write_private(path: &str, text: &str) -> std::io::Result<()> {
-    use std::os::unix::fs::OpenOptionsExt;
-    let mut f = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(path)?;
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+    let mut f =
+        std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).custom_flags(libc::O_NOFOLLOW).open(path)?;
+    f.set_permissions(std::fs::Permissions::from_mode(0o600))?;
     f.write_all(text.as_bytes())
 }
 

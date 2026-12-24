@@ -234,7 +234,7 @@ function ownerIn(folder) {
     return null;
   }
   const controller = /^controller (\d+) \d+$/m.exec(text);
-  const browser = /^browser (\d+)$/m.exec(text);
+  const browser = /^browser (\d+)(?: \d+)?$/m.exec(text);
   return {
     root: roots[0],
     controller: controller ? Number(controller[1]) : null,

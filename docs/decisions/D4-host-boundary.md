@@ -45,6 +45,7 @@ On Chrome 159.0.8154.112, Ubuntu 24.04, kernel 7.0.
 
 - Broader use needs root once per boundary. Local use needs nothing.
 - IPv4 only. IPv6 is disabled inside the namespace.
+- Local (loopback-only) mode has no firewall, so it relies on request interception, which does not see WebSocket handshakes. A granted page can open a socket to another loopback port ([S5 limits](../s5.md#remaining-limits)). This is the strongest reason the boundary, not the browser, is the enforcement point. Local mode suits hosts whose other loopback services are not sensitive.
 - Addresses are resolved when the boundary is set up, and only the first address of a name is pinned. Sites with rotating addresses need `up` again. CDNs with many addresses work only through the pinned one.
 - `--egress` turns on host IPv4 forwarding globally while any boundary needs it, and restores the previous value on `down`. A host firewall (for example Docker's `FORWARD` policy) may still block forwarded traffic. `status` shows the counters for diagnosis.
 - Schlub cannot read the namespace's firewall without privileges, so it trusts root's record for what the firewall allows. The gate probes the real firewall.
