@@ -19,7 +19,7 @@ use crate::limits;
 use crate::protocol::outcome::{Effect, ErrorCode};
 
 /// Contract revision. Changes whenever a schema, example or default changes.
-pub const SCHEMA_REVISION: &str = "2026-12-22.s3";
+pub const SCHEMA_REVISION: &str = "2026-12-24.pre-s6";
 
 /// MCP behavior hints for a tool.
 #[derive(Debug, Clone, Copy)]
@@ -59,7 +59,7 @@ pub const OPS: &[OpSpec] = &[
     OpSpec {
         name: "observe",
         available: true,
-        summary: "Read the page as records with refs (semantic or structure), visible text, or only what changed since a revision (delta).",
+        summary: "Read the page as records with refs (semantic, structure), visible text, changes since a revision (delta), or find a text.",
         planned_for: None,
         persistent_only: false,
         mcp: Some(READ),
@@ -387,7 +387,8 @@ fn args_schema_inner(op: &str, d: Detail) -> Option<Value> {
         ),
         "observe" => closed(
             json!({
-                "view": {"type": "string", "enum": ["semantic", "structure", "text", "delta"], "description": "semantic: controls and context with refs; `scroll` marks a panel with more content that way. structure: plus landmarks, lists, tables and rows, with depth. text: visible text. delta: only changes since `since`. Omit with `cursor`."},
+                "view": {"type": "string", "enum": ["semantic", "structure", "text", "delta", "find"], "description": "semantic: controls and context with refs (`scroll`: a panel holds more that way). structure: plus landmarks, lists, tables, rows, depth. text: visible text. delta: changes since `since`. Omit with `cursor` or `find`."},
+                "find": {"type": "string", "minLength": 1, "maxLength": limits::MAX_NAME_BYTES, "description": "Text to find (any page size; case, spacing ignored): each place as its row or item, with refs."},
                 "maxBytes": {"type": "integer", "minimum": limits::MIN_OBSERVE_BYTES, "maximum": limits::MAX_OBSERVE_BYTES, "description": "Output budget in UTF-8 bytes. Default 8192."},
                 "maxNodes": {"type": "integer", "minimum": 1, "maximum": limits::MAX_OBSERVE_NODES, "description": "Record views: records per answer. Default 100."},
                 "interactive": {"type": "boolean", "description": "semantic, structure: false also lists static text. Default true."},
@@ -541,6 +542,7 @@ pub fn examples(op: &str) -> Vec<Value> {
             json!({"view": "delta", "since": "r3"}),
             json!({"cursor": "r3+50"}),
             json!({"view": "text", "maxBytes": 1024}),
+            json!({"find": "Order #4097"}),
         ],
         "act" => vec![
             json!({"kind": "fill", "target": {"label": "City"}, "text": "Leeds"}),

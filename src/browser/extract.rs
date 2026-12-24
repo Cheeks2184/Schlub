@@ -21,15 +21,18 @@ use tokio::time::Instant;
 use url::Url;
 
 use super::index::{MAX_TEXT, PageIndex};
-use super::locate::{Hit, fresh_index};
+use super::locate::{Hit, fresh_index, is_page_too_large};
 use super::session::Session;
 use super::{BrowserError, Res};
 use crate::limits;
 use crate::protocol::outcome::ErrorCode;
-use crate::protocol::request::{ExtractArgs, Field, FieldRead, FieldType};
+use crate::protocol::request::{ExtractArgs, Field, FieldRead, FieldType, Selector};
 
 /// Extractions kept per session (for cursors).
 const MAX_EXTRACTIONS: usize = 8;
+/// Rows read one by one in an extraction on a page too large to read whole
+/// (each is one small read; narrow the rows with `hasText` for more).
+pub const MAX_PART_ROWS: usize = 50;
 
 /// One stored extraction.
 #[derive(Debug, Clone)]
@@ -102,20 +105,32 @@ impl Session {
     }
 
     async fn extract_fresh(&self, a: &ExtractArgs, deadline: Instant) -> Res<Extraction> {
-        let (idx, loader) = fresh_index(self, deadline).await?;
-        let rows = a.rows.as_ref().expect("validated: a fresh extraction has rows");
-        let hits = self.matches(&idx, &loader, rows, deadline).await?;
-        let capped = hits.len() > limits::MAX_EXTRACT_MATCHES;
+        let sel = a.rows.as_ref().expect("validated: a fresh extraction has rows");
+        // The indexes rows are read from, and each row as (index, hit): one
+        // whole-page index normally; on a page too large to read whole, the
+        // part the rows are confined to, or one small part per row (pre-S6).
+        let (parts, hits, capped) = match fresh_index(self, deadline).await {
+            Ok((idx, loader)) => {
+                let hits = self.matches(&idx, &loader, sel, deadline).await?;
+                let capped = hits.len() > limits::MAX_EXTRACT_MATCHES;
+                let hits: Vec<(usize, Hit)> = hits.into_iter().take(limits::MAX_EXTRACT_MATCHES).map(|h| (0, h)).collect();
+                (vec![(idx, loader)], hits, capped)
+            }
+            Err(e) if is_page_too_large(&e) => self.extract_parts(sel, e, deadline).await?,
+            Err(e) => return Err(e),
+        };
+        let loader = parts[0].1.clone();
         let mut columns = vec!["ref".to_string()];
         columns.extend(a.fields.iter().map(|f| f.key.clone()));
         let mut rows = Vec::new();
         let mut issues = Vec::new();
         let mut invalid = Vec::new();
-        for (r, hit) in hits.into_iter().take(limits::MAX_EXTRACT_MATCHES).enumerate() {
+        for (r, (p, hit)) in hits.into_iter().enumerate() {
+            let (idx, row_loader) = &parts[p];
             let mut row = Vec::with_capacity(columns.len());
             let row_node = match hit {
                 Hit::Node(i) => {
-                    let t = self.target_for(&idx, &loader, hit);
+                    let t = self.target_for(idx, row_loader, hit);
                     row.push(json!(t.r#ref));
                     Some(i)
                 }
@@ -128,7 +143,7 @@ impl Session {
             for f in &a.fields {
                 let (v, why) = match row_node {
                     None => (Value::Null, Some("not_rendered")),
-                    Some(i) => self.field(&idx, i, f, deadline).await?,
+                    Some(i) => self.field(idx, i, f, deadline).await?,
                 };
                 if let Some(w) = why {
                     issues.push((r, f.key.clone(), w));
@@ -145,6 +160,51 @@ impl Session {
         }
         let x = Extraction { n: 0, loader, columns, rows, issues, invalid, capped };
         Ok(self.extracts.lock().expect("extracts poisoned").store(x))
+    }
+
+    /// Rows of an extraction on a page too large to read whole: inside the
+    /// part the rows are confined to (`within`, read on its own), or, for rows
+    /// that can be counted over the whole document (css, a role and name,
+    /// `hasText`, `text`), each matching row read on its own, at most
+    /// [`MAX_PART_ROWS`] of them (then `capped`). A column needs its table's
+    /// header row, which a row read on its own does not have: such fields come
+    /// back `no_column`. Any other rows selector keeps the refusal `refusal`.
+    async fn extract_parts(
+        &self,
+        sel: &Selector,
+        refusal: BrowserError,
+        deadline: Instant,
+    ) -> Res<(Vec<(PageIndex, String)>, Vec<(usize, Hit)>, bool)> {
+        if sel.within.is_some() {
+            let (idx, loader) = self.index_for(sel, deadline).await?;
+            let hits = self.matches(&idx, &loader, sel, deadline).await?;
+            let capped = hits.len() > limits::MAX_EXTRACT_MATCHES;
+            let hits = hits.into_iter().take(limits::MAX_EXTRACT_MATCHES).map(|h| (0, h)).collect();
+            return Ok((vec![(idx, loader)], hits, capped));
+        }
+        if !self.countable(sel) || sel.is_ref() {
+            return Err(refusal);
+        }
+        let (backends, cut) = self.document_matches(sel, MAX_PART_ROWS + 1, deadline).await?;
+        let capped = cut || backends.len() > MAX_PART_ROWS;
+        let mut parts = Vec::new();
+        let mut hits = Vec::new();
+        for b in backends.into_iter().take(MAX_PART_ROWS) {
+            let (idx, loader) = match self.subtree_index(b, "ref".into(), deadline).await {
+                Ok(v) => v,
+                Err(e) if e.code == ErrorCode::NotFound => continue,
+                Err(e) => return Err(e),
+            };
+            let Some(root) = idx.subtree.as_ref().map(|s| s.root) else { continue };
+            hits.push((parts.len(), Hit::Node(root)));
+            parts.push((idx, loader));
+        }
+        if parts.is_empty() {
+            // Nothing to read: an empty extraction of the current document.
+            let loader = self.current_loader().unwrap_or_default();
+            parts.push((PageIndex::default(), loader));
+        }
+        Ok((parts, hits, capped))
     }
 
     /// Read and convert one field of the row at index node `row`. Returns the

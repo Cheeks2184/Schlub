@@ -718,6 +718,11 @@ impl ViewCache {
     pub fn latest(&self, loader: &str) -> Option<&Snapshot> {
         self.snaps.iter().rev().find(|s| s.loader == loader)
     }
+
+    /// The newest complete whole-page revision of document `loader`.
+    pub fn newest_whole(&self, loader: &str) -> Option<&Snapshot> {
+        self.snaps.iter().rev().find(|s| s.loader == loader && s.spec.scope.is_none() && s.complete)
+    }
 }
 
 /// Parse `r<n>`.

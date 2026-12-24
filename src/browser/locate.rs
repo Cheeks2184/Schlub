@@ -42,6 +42,10 @@ pub struct Target {
     pub r#ref: Option<String>,
     /// Frame handle when the element is inside a frame (S4b).
     pub frame: Option<String>,
+    /// Ref of the part of the page the element was found in, when only that
+    /// part was read (a page too large to read whole): the scope to observe
+    /// to check an action's result there (pre-S6, `Session::check_read`).
+    pub part: Option<String>,
 }
 
 impl Target {
@@ -232,7 +236,8 @@ impl Session {
         }
         BrowserError::new(
             ErrorCode::BudgetExceeded,
-            "This page is too large to read whole. Read one part of it: observe with a `scope` (a role and name, css or a ref), \
+            "This page is too large to read whole. To find something on it, observe with `find` and a text it holds: you get each \
+             place with refs. To read one part, observe with a `scope` (a role and name, css, a ref, or a role with `hasText`), \
              then act on the refs it returns, or give a target `within` that part.",
         )
         .detail(json!({"reason": "page_too_large", "limitBytes": crate::limits::MAX_CDP_MESSAGE, "scopes": scopes}))
@@ -241,9 +246,11 @@ impl Session {
     /// An index in which `sel` can be resolved. Normally the whole page. On a
     /// page too large to read whole: the subtree a ref was issued in, or the
     /// subtree of the target's `within`, which must be exactly one element
-    /// counted over the whole document. A semantic target with no `within`
-    /// cannot be resolved there: being the only match in part of a page says
-    /// nothing about the rest, so it is refused rather than guessed.
+    /// counted over the whole document, or (pre-S6) the target's own subtree
+    /// when the target itself can be counted that way (a role and exact name,
+    /// css, `hasText` or `text`, see [`Session::countable`]). Any other
+    /// semantic target with no `within` is refused there: being the only match
+    /// in part of a page says nothing about the rest.
     pub async fn index_for(&self, sel: &Selector, deadline: Instant) -> Res<(PageIndex, String)> {
         // `--experiment scoped-reads`: read the part directly even when the
         // whole page would fit (docs/s4a.md#experiments).
@@ -267,6 +274,10 @@ impl Session {
                 }
                 match &sel.within {
                     Some(w) => self.scope_index_partial(w, deadline).await,
+                    // The target itself counted over the whole document, then
+                    // read on its own: the only way a unique answer is proven
+                    // without the whole tree.
+                    None if self.countable(sel) => self.scope_index_partial(sel, deadline).await,
                     None => Err(e),
                 }
             }
@@ -295,13 +306,17 @@ impl Session {
         self.subtree_index(root, anchor_key(sel), deadline).await
     }
 
-    /// Whether a scope can be read on its own: a role with an exact name or
-    /// css (both counted over the whole document), or a ref that came from
-    /// such a read. Anything else needs the whole page to resolve.
+    /// Whether a scope can be read on its own: a role with an exact name,
+    /// css, a role with `hasText`, or `text` (all counted over the whole top
+    /// document, the last two by the text search in `find.rs`), or a ref that
+    /// came from such a read. Anything else needs the whole page to resolve.
     pub fn countable(&self, sel: &Selector) -> bool {
         match (&sel.kind, &sel.within) {
-            (SelectorKind::Role { name: Some(_), has_text: None, .. }, None) | (SelectorKind::Css(_), None) => true,
             (SelectorKind::Ref(r), _) => self.ref_root(r).is_some(),
+            (_, Some(_)) => false,
+            _ if sel.frame.is_some() => false,
+            (SelectorKind::Role { name: Some(_), .. } | SelectorKind::Css(_), None) => true,
+            (SelectorKind::Role { has_text: Some(_), .. } | SelectorKind::Text(_), None) => true,
             _ => false,
         }
     }
@@ -349,7 +364,23 @@ impl Session {
         {
             return Ok(b);
         }
-        let found = self.count_in_document(sel, deadline).await?;
+        let (found, cut) = self.count_in_document(sel, MAX_CANDIDATES + 1, deadline).await?;
+        // A text search cut short with fewer than two confirmed matches
+        // proves nothing about uniqueness.
+        if cut && found.len() < 2 {
+            let needle = match &sel.kind {
+                SelectorKind::Role { has_text: Some(h), .. } | SelectorKind::Text(h) => h.as_str(),
+                _ => "",
+            };
+            return Err(BrowserError::new(
+                ErrorCode::BudgetExceeded,
+                format!(
+                    "Too many places on this page contain {needle:?} to tell whether the {} is unique. Use a longer text, or give the target `within` a part.",
+                    Self::describe(sel)
+                ),
+            )
+            .detail(json!({"reason": "text_too_common"})));
+        }
         match found.len() {
             0 => Err(BrowserError::new(ErrorCode::NotFound, format!("No {} was found on the page.", Self::describe(sel)))),
             1 => {
@@ -358,19 +389,53 @@ impl Session {
                 }
                 Ok(found[0])
             }
-            n => Err(BrowserError::new(
-                ErrorCode::Ambiguous,
-                format!("{n} elements match {}. On a page this large, choose a part with a unique name.", Self::describe(sel)),
-            )),
+            n => {
+                // Css and text forms stop counting past the candidate list.
+                let count = if n > MAX_CANDIDATES && !matches!(sel.kind, SelectorKind::Role { has_text: None, .. }) {
+                    format!("More than {MAX_CANDIDATES}")
+                } else {
+                    n.to_string()
+                };
+                let mut e = BrowserError::new(
+                    ErrorCode::Ambiguous,
+                    format!(
+                        "{count} elements match {}. Choose one by ref from the candidates, or narrow it with `hasText` or `within` a part.",
+                        Self::describe(sel)
+                    ),
+                );
+                // Each candidate read on its own, in its row or list item, so
+                // its ref works on this page and says where it is (pre-S6).
+                e.candidates = self.document_candidates(&found[..n.min(MAX_CANDIDATES)], deadline).await;
+                Err(e)
+            }
         }
     }
 
-    /// Every element `sel` names in the whole document (for css, at most two:
-    /// enough to tell one from many).
-    async fn count_in_document(&self, sel: &Selector, deadline: Instant) -> Res<Vec<i64>> {
+    /// [`Session::one_in_document`] for other modules (the find view's scope).
+    pub(super) async fn one_in_document_pub(&self, sel: &Selector, deadline: Instant) -> Res<i64> {
+        self.one_in_document(sel, deadline).await
+    }
+
+    /// The elements of the whole document that `sel` names (a countable form
+    /// with no `within`), at most `limit`, and whether more may exist.
+    pub(super) async fn document_matches(&self, sel: &Selector, limit: usize, deadline: Instant) -> Res<(Vec<i64>, bool)> {
+        self.count_in_document(sel, limit, deadline).await
+    }
+
+    /// Every element `sel` names in the whole document, at most `limit`, and
+    /// whether the list was cut there (or, for a text search, may be
+    /// incomplete).
+    async fn count_in_document(&self, sel: &Selector, limit: usize, deadline: Instant) -> Res<(Vec<i64>, bool)> {
         let doc = self.page("DOM.getDocument", json!({"depth": 0}), deadline).await?;
         let doc_backend = doc["root"]["backendNodeId"].as_i64().ok_or_else(|| BrowserError::internal("no document node"))?;
         let found: Vec<i64> = match (&sel.kind, &sel.within) {
+            // Text forms (pre-S6): found by the whole-document text search and
+            // confirmed part by part with the index's own rules (`find.rs`).
+            // Two confirmed matches settle ambiguity; fewer than two from a
+            // search that was cut short settle nothing.
+            (SelectorKind::Role { has_text: Some(_), .. }, None) | (SelectorKind::Text(_), None) => {
+                return self.text_selector_matches(sel, limit, deadline).await;
+            }
             (SelectorKind::Role { role, name: Some(name), has_text: None }, None) => {
                 // Query by role alone and compare names here, normalized exactly
                 // as a whole-page index normalizes them (`index_name`). Chrome's
@@ -412,21 +477,25 @@ impl Session {
                 };
                 let ids: Vec<i64> = r["nodeIds"].as_array().map(|a| a.iter().filter_map(Value::as_i64).collect()).unwrap_or_default();
                 let mut out = Vec::new();
-                for id in ids.into_iter().take(2) {
+                let cut = ids.len() > limit;
+                for id in ids.into_iter().take(limit) {
                     let d = self.page("DOM.describeNode", json!({"nodeId": id}), deadline).await?;
                     out.extend(d["node"]["backendNodeId"].as_i64());
                 }
-                out
+                return Ok((out, cut));
             }
             _ => {
                 return Err(BrowserError::new(
                     ErrorCode::BudgetExceeded,
-                    "This page is too large to read whole, so a part of it must be named by a role and exact name, by css, or by a ref from a scoped observe.",
+                    "This page is too large to read whole, so a part of it must be named by a role and exact name, a role with `hasText`, \
+                     a `text`, css, or a ref from a scoped observe or a find.",
                 )
                 .detail(json!({"reason": "page_too_large"})));
             }
         };
-        Ok(found)
+        // A role and name: the whole list is already known, so it is never cut
+        // (and an ambiguity reports the exact count).
+        Ok((found, false))
     }
 
     /// A partial index: the subtree of DOM node `root` (`Accessibility.queryAXTree`
@@ -583,6 +652,13 @@ impl Session {
                     }
                 }
                 Some(w) => Err(not_in_part(w)),
+                // The part was read for this very target, after it was counted
+                // over the whole document (`index_for`): its root is the match.
+                None if anchor_key(sel) == sub.anchor => {
+                    let root = sub.root;
+                    let hits = self.matches_in(idx, sel, None, deadline).await?;
+                    Ok(hits.into_iter().filter(|h| matches!(h, Hit::Node(i) if idx.within(*i, root))).collect())
+                }
                 None => Err(not_in_part(sel)),
             };
         }
@@ -796,8 +872,15 @@ impl Session {
                 let own = n.backend.expect("matches only yield nodes with a DOM node");
                 let ctx = idx.context(i);
                 let root = idx.subtree.as_ref().map(|s| s.backend);
-                let r = self.refs.lock().expect("refs poisoned").alias(loader, own, &n.role, &n.name, ctx, root);
+                let mut refs = self.refs.lock().expect("refs poisoned");
+                let r = refs.alias(loader, own, &n.role, &n.name, ctx, root);
+                let part = idx.subtree.as_ref().and_then(|s| {
+                    let p = &idx.nodes[s.root];
+                    p.backend.map(|b| refs.alias(loader, b, &p.role, &p.name, idx.context(s.root), Some(s.backend)))
+                });
+                drop(refs);
                 Target {
+                    part,
                     backend: dom_backend(idx, i).unwrap_or(own),
                     node: Some(i),
                     role: n.role.clone(),
@@ -810,6 +893,7 @@ impl Session {
             }
             // Not in the accessibility tree (not rendered): no fingerprint, no ref.
             Hit::Dom(b) => Target {
+                part: None,
                 backend: b,
                 node: None,
                 role: String::new(),
@@ -864,6 +948,11 @@ impl Session {
         }
         let live = |node: Option<usize>| {
             RefState::Live(Target {
+                part: idx.subtree.as_ref().and_then(|s| {
+                    let p = &idx.nodes[s.root];
+                    let b = p.backend?;
+                    Some(self.refs.lock().expect("refs poisoned").alias(loader, b, &p.role, &p.name, idx.context(s.root), Some(s.backend)))
+                }),
                 backend: node.and_then(|i| dom_backend(idx, i)).unwrap_or(entry.backend),
                 node,
                 role: entry.role.clone(),

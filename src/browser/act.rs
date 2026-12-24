@@ -913,6 +913,11 @@ impl Session {
                     if let (Some(n), Some(d)) = (self.network_note(gate.marked_at()), err.detail.as_mut()) {
                         d["network"] = n;
                     }
+                    if let Some(d) = err.detail.as_mut()
+                        && err.code == ErrorCode::OutcomeUnknown
+                    {
+                        d["check"] = self.check_read(done.target.as_ref());
+                    }
                     return Err(err);
                 }
                 let was = sample.tri;
@@ -1012,7 +1017,32 @@ impl Session {
         if let Some(n) = self.network_note(gate.marked_at()) {
             evidence["network"] = n;
         }
+        // Sent but not proven: the one read that would show the result. The S4
+        // benchmark's unconfirmed writes were followed by reads that the page
+        // refused (too large to read whole) in 8 of 135 cases, and request
+        // status (a receipt, no new evidence) was never the answer (pre-S6).
+        if done.dispatched && !verified {
+            data["check"] = self.check_read(done.target.as_ref());
+        }
         Ok(ActResult { dispatched: done.dispatched, verified, evidence, target, data, warnings })
+    }
+
+    /// An `observe` request that shows an action's result with the least
+    /// reading: the part the target was found in, on a page read in parts;
+    /// else the changes since this document's latest whole-page revision;
+    /// else the semantic view of the page. Arguments only: Schlub never reads
+    /// it on the caller's behalf.
+    pub fn check_read(&self, target: Option<&Target>) -> Value {
+        if let Some(p) = target.and_then(|t| t.part.clone()) {
+            return json!({"view": "semantic", "scope": {"ref": p}});
+        }
+        if let Some(loader) = self.current_loader() {
+            let views = self.views.lock().expect("views poisoned");
+            if let Some(s) = views.newest_whole(&loader) {
+                return json!({"view": "delta", "since": format!("r{}", s.rev)});
+            }
+        }
+        json!({"view": "semantic"})
     }
 
     /// Browser-drawn pickers (colour, calendar) have no page content to act
@@ -1176,6 +1206,7 @@ impl Session {
                             depth: None,
                             since: None,
                             cursor: None,
+                            find: None,
                         };
                         self.observe(&a, deadline).await
                     }

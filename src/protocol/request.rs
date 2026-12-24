@@ -316,6 +316,8 @@ pub struct ObserveArgs {
     pub since: Option<u64>,
     /// Continue a stored revision: `(revision, offset)`.
     pub cursor: Option<(u64, usize)>,
+    /// Find view: the text to search for (whitespace and case ignored).
+    pub find: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -324,6 +326,9 @@ pub enum View {
     Structure,
     Text,
     Delta,
+    /// The places on the page that hold a text, each with its row or item
+    /// and refs (pre-S6). Works at any page size.
+    Find,
 }
 
 #[derive(Debug, Clone)]
@@ -801,6 +806,8 @@ struct WireObserve {
     since: Option<String>,
     #[serde(default)]
     cursor: Option<String>,
+    #[serde(default)]
+    find: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -1464,7 +1471,13 @@ fn parse_cursor(s: &str, prefix: char) -> Result<(u64, usize), RequestError> {
 }
 
 fn parse_observe(w: WireObserve) -> Result<ObserveArgs, RequestError> {
+    // `find` names its own view, so `view` may be left out (or be "find").
+    if w.find.is_some() && w.view.as_deref().is_some_and(|v| v != "find") {
+        return Err(RequestError::invalid("`find` is its own view: leave out `view` or set it to \"find\"."));
+    }
     let view = match (w.view.as_deref(), &w.cursor) {
+        (_, _) if w.find.is_some() => View::Find,
+        (Some("find"), _) => return Err(RequestError::invalid("The find view needs `find`: the text to look for.")),
         (Some("semantic"), _) => View::Semantic,
         (Some("structure"), _) => View::Structure,
         (Some("text"), _) => View::Text,
@@ -1474,8 +1487,24 @@ fn parse_observe(w: WireObserve) -> Result<ObserveArgs, RequestError> {
         (None, Some(_)) => View::Semantic,
         (None, None) => return Err(RequestError::invalid("`observe` needs a `view`, or a `cursor` from an earlier observation.")),
     };
-    let max_bytes = bounded(w.max_bytes, limits::DEFAULT_OBSERVE_BYTES, limits::MIN_OBSERVE_BYTES, limits::MAX_OBSERVE_BYTES, "maxBytes")?;
-    let max_nodes = bounded(w.max_nodes, limits::DEFAULT_OBSERVE_NODES, 1, limits::MAX_OBSERVE_NODES, "maxNodes")?;
+    // A budget above the maximum is reduced to it rather than refused: the
+    // answer still says what it left out (`truncated`, `cursor`), and the S4
+    // benchmark saw models lose a turn to this refusal (pre-S6).
+    let max_bytes = clamped(w.max_bytes, limits::DEFAULT_OBSERVE_BYTES, limits::MIN_OBSERVE_BYTES, limits::MAX_OBSERVE_BYTES, "maxBytes")?;
+    let max_nodes = clamped(w.max_nodes, limits::DEFAULT_OBSERVE_NODES, 1, limits::MAX_OBSERVE_NODES, "maxNodes")?;
+    let find = match w.find {
+        None => None,
+        Some(f) => {
+            let f = normalize_ws(&f);
+            if f.is_empty() {
+                return Err(RequestError::invalid("`find` needs some text to look for."));
+            }
+            if f.len() > limits::MAX_NAME_BYTES {
+                return Err(RequestError::invalid(format!("`find` is at most {} bytes.", limits::MAX_NAME_BYTES)));
+            }
+            Some(f)
+        }
+    };
     let since = w.since.as_deref().map(|s| parse_revision(s, "since")).transpose()?;
     let cursor = w.cursor.as_deref().map(|c| parse_cursor(c, 'r')).transpose()?;
     let depth = match w.depth {
@@ -1484,6 +1513,9 @@ fn parse_observe(w: WireObserve) -> Result<ObserveArgs, RequestError> {
         Some(_) => return Err(RequestError::invalid("`depth` must be between 0 and 64.")),
     };
     match view {
+        View::Find if w.interactive.is_some() || w.depth.is_some() || w.since.is_some() || cursor.is_some() => {
+            return Err(RequestError::invalid("The find view takes only `find`, `scope` and budgets."));
+        }
         View::Text if w.max_nodes.is_some() || w.interactive.is_some() || w.depth.is_some() => {
             return Err(RequestError::invalid("`maxNodes`, `interactive` and `depth` apply only to record views."));
         }
@@ -1509,7 +1541,13 @@ fn parse_observe(w: WireObserve) -> Result<ObserveArgs, RequestError> {
         return Err(RequestError::invalid("A `cursor` continues its stored view; do not repeat `scope`, `interactive` or `depth`."));
     }
     let scope = w.scope.map(|s| parse_selector(s, true)).transpose()?;
-    Ok(ObserveArgs { view, include_text: w.interactive == Some(false), max_bytes, max_nodes, scope, depth, since, cursor })
+    Ok(ObserveArgs { view, include_text: w.interactive == Some(false), max_bytes, max_nodes, scope, depth, since, cursor, find })
+}
+
+/// Like [`bounded`], but a value above `max` is reduced to `max` (budgets,
+/// where asking for more than allowed is harmless).
+fn clamped(v: Option<u64>, default: usize, min: usize, max: usize, field: &str) -> Result<usize, RequestError> {
+    bounded(v.map(|n| n.min(max as u64)), default, min, max, field)
 }
 
 fn bounded(v: Option<u64>, default: usize, min: usize, max: usize, field: &str) -> Result<usize, RequestError> {
@@ -2172,8 +2210,32 @@ mod tests {
         assert_eq!(err(&job("")).code, ErrorCode::InvalidRequest);
         let big = vec![b' '; limits::MAX_REQUEST_BYTES + 1];
         assert_eq!(parse_request(&big).unwrap_err().code, ErrorCode::BudgetExceeded);
-        let e = err(&job(r#"{"op":"observe","args":{"view":"text","maxBytes":99999999}}"#));
+        // A budget above the maximum is reduced to it (pre-S6); below the
+        // minimum it is still refused.
+        let r = parse_request(job(r#"{"op":"observe","args":{"view":"text","maxBytes":99999999,"maxNodes":0}}"#).as_bytes());
+        assert_eq!(r.unwrap_err().code, ErrorCode::InvalidRequest, "maxNodes 0 is refused");
+        let r = parse_request(job(r#"{"op":"observe","args":{"view":"semantic","maxBytes":99999999,"maxNodes":99999}}"#).as_bytes())
+            .expect("clamped");
+        let Op::Batch(b) = r.op else { panic!("a batch") };
+        let StepKind::Observe(o) = &b.steps[0].kind else { panic!("an observe") };
+        assert_eq!((o.max_bytes, o.max_nodes), (limits::MAX_OBSERVE_BYTES, limits::MAX_OBSERVE_NODES));
+        let e = err(&job(r#"{"op":"observe","args":{"view":"text","maxBytes":10}}"#));
         assert_eq!(e.code, ErrorCode::InvalidRequest);
+        // `find`: its own view, never empty, never with record-view filters.
+        let r = parse_request(job(r#"{"op":"observe","args":{"find":"  Order   #7 "}}"#).as_bytes()).expect("a find");
+        let Op::Batch(b) = r.op else { panic!("a batch") };
+        let StepKind::Observe(o) = &b.steps[0].kind else { panic!("an observe") };
+        assert_eq!((o.view, o.find.as_deref()), (View::Find, Some("Order #7")));
+        for bad in [
+            r#"{"find":" "}"#,
+            r#"{"view":"find"}"#,
+            r#"{"view":"text","find":"x"}"#,
+            r#"{"find":"x","depth":2}"#,
+            r#"{"find":"x","since":"r1"}"#,
+        ] {
+            let e = err(&job(&format!(r#"{{"op":"observe","args":{bad}}}"#)));
+            assert_eq!(e.code, ErrorCode::InvalidRequest, "{bad}");
+        }
         let e = err(
             r#"{"v":1,"id":"a","op":"batch","timeoutMs":1000,"args":{"steps":[{"op":"observe","args":{"view":"text"},"timeoutMs":2000}]}}"#,
         );
