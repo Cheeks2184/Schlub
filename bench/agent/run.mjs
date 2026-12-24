@@ -41,7 +41,7 @@
 // stays comparable with earlier commits. --tasks overrides the suite's task list.
 //
 // Usage: node agent/run.mjs --out DIR [--suite headline|visible|scale] [--tools a,b]
-//          [--tasks T1,T2] [--seeds N] [--model claude-haiku-5-5] [--max-turns 40]
+//          [--tasks T1,T2] [--seeds N | --seed-values 1-20] [--model claude-haiku-5-5] [--max-turns 40]
 //          [--timeout-ms 300000] [--report]
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync, appendFileSync, readFileSync, existsSync, copyFileSync } from "node:fs";
@@ -49,7 +49,7 @@ import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { spawn, spawnSync } from "node:child_process";
-import { TASKS, SUITES, taskById, suiteOf } from "../tasks.mjs";
+import { TASKS, SUITES, taskById, suiteOf, parseSeedValues, seedsFor } from "../tasks.mjs";
 import { startFixture } from "../lib/fixture.mjs";
 import { wrap, newRunId, stopSlice, readStats, liveProcessCount, versionOf } from "../lib/cgroup.mjs";
 import { shuffle, deriveSeed } from "../lib/prng.mjs";
@@ -129,8 +129,13 @@ const TOOLS = {
 /** Display labels by tool ID, for the summaries. */
 const LABELS = Object.fromEntries(Object.entries(TOOLS).map(([k, v]) => [k, v.label]));
 
+/** The seeds a run covers for one task: --seed-values when given, else the first --seeds of the task's list. */
+function runSeeds(a, task) {
+  return a.seedValues ?? seedsFor(task, null).slice(0, a.seeds);
+}
+
 function parseArgs(argv) {
-  const a = { out: null, suite: "headline", tools: Object.keys(TOOLS), tasks: null, seeds: 1, model: "claude-haiku-5-5", maxTurns: 40, timeoutMs: 300000, report: false };
+  const a = { out: null, suite: "headline", tools: Object.keys(TOOLS), tasks: null, seeds: 1, seedValues: null, model: "claude-haiku-5-5", maxTurns: 40, timeoutMs: 300000, report: false };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
     const v = () => argv[++i];
@@ -139,6 +144,8 @@ function parseArgs(argv) {
     else if (k === "--tools") a.tools = v().split(",");
     else if (k === "--tasks") a.tasks = v().split(",");
     else if (k === "--seeds") a.seeds = Number(v());
+    // Explicit seed values for every task (e.g. 1-20), replacing --seeds and each task's own list.
+    else if (k === "--seed-values") a.seedValues = parseSeedValues(v());
     else if (k === "--model") a.model = v();
     else if (k === "--max-turns") a.maxTurns = Number(v());
     else if (k === "--timeout-ms") a.timeoutMs = Number(v());
@@ -303,7 +310,7 @@ function reportOnly(a) {
   const manifest = JSON.parse(readFileSync(join(outDir, "manifest.json"), "utf8"));
   const tools = a.tools.filter((t) => rows.some((r) => r.tool === t));
   const tasks = a.tasks.filter((t) => rows.some((r) => r.task === t));
-  const expected = a.tools.length * a.tasks.reduce((k, t) => k + Math.min(a.seeds, taskById(t).seeds.length), 0);
+  const expected = a.tools.length * a.tasks.reduce((k, t) => k + runSeeds(a, taskById(t)).length, 0);
   const summary = {
     manifest,
     partial: rows.length < expected,
@@ -349,6 +356,8 @@ async function main() {
     maxTurns: a.maxTurns,
     timeoutMs: a.timeoutMs,
     masterSeed: MASTER_SEED,
+    // Present only when --seed-values replaced the tasks' own seed lists.
+    ...(a.seedValues ? { seedValues: a.seedValues } : {}),
     schlubExperiments: CFG.schlubExperiments,
     startedAt: new Date().toISOString(),
     repo: repoFacts(REPO),
@@ -368,6 +377,7 @@ async function main() {
     same("model", first.model, manifest.model);
     same("Schlub experiments", first.schlubExperiments, manifest.schlubExperiments);
     same("suite", first.suite, manifest.suite);
+    same("seed values", first.seedValues, manifest.seedValues);
     same("Schlub binary", first.binaries?.schlub?.sha256, manifest.binaries.schlub.sha256);
     same("fixture binary", first.binaries?.fixture?.sha256, manifest.binaries.fixture.sha256);
     manifest.startedAt = first.startedAt;
@@ -380,7 +390,7 @@ async function main() {
   let stopped = null;
   outer: for (const taskId of a.tasks) {
     const task = taskById(taskId);
-    for (const seed of task.seeds.slice(0, a.seeds)) {
+    for (const seed of runSeeds(a, task)) {
       // Tool order is shuffled per (task, seed) block so no tool always runs first.
       const order = shuffle([...a.tools], deriveSeed(MASTER_SEED, taskId, seed));
       for (const toolId of order) {
