@@ -59,7 +59,7 @@ The section is the nearest heading before the target or a labelled container aro
 | Already in the wanted state (check, select) | Nothing is sent: `effect: none`, evidence `already: true` |
 | `expect` unknown before | `effect: dispatched` with `expectation_unchecked` |
 | `expect` not met by the deadline | `ok: false`, `outcome_unknown`, `effect: unknown`. `error.detail` says whether the input was seen arriving (`delivered`), what the condition last saw (`last`, `reason`, `observed`), how long it waited and the action's own read-back ([interface](interface.md#results-added-in-s4a)). Nothing is resent |
-| `expect` that can never be decided (a retired or never-issued ref, a revision that is gone) | Stops at the first sample with `detail.permanent: true`, instead of waiting out the deadline |
+| `expect` that can never be decided (a retired or never-issued ref, a revision that is gone, a download that failed) | Refused before any input (pre-S6): the condition's own code (`stale_view`, `stale_ref`, ...), `effect: none`, `detail.permanent: true`. One that becomes undecidable after the input stops at that sample with `outcome_unknown` and `detail.permanent: true`, instead of waiting out the deadline |
 | Self-check (fill, type, check, select, focus) | `verified` when it matches; otherwise `effect: dispatched` with the value or state read and, for values, `value_changed` |
 | Page still busy when answering | `page_busy` warning, only on an answer that waited for the page to settle ([below](#settling)); the answer does not wait for a page that never settles |
 

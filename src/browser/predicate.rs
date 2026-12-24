@@ -606,6 +606,17 @@ impl Session {
         // compared in that part again, at any page size (pre-S6). The S4
         // benchmark refused 88 such actions because this compared the whole
         // page. Whole-page revisions still need the whole page.
+        // A revision never issued (or long gone) is stale at any page size.
+        // Checked first: on a huge page the whole-page read below would fail
+        // and call it "a view of the whole page" (benchmark: L2 s8 expected
+        // changedSince on an r1 it had invented after a find, which makes no
+        // revision).
+        if self.views.lock().expect("views poisoned").get(rev).is_none() {
+            return Ok(Tri::Never(
+                ErrorCode::StaleView,
+                format!("Revision r{rev} is not available (never issued or too old). Observe again and use the new revision."),
+            ));
+        }
         let part = self.part_of_revision(rev);
         let read = match &part {
             Some(sel) => pass.part(self, sel, deadline).await,

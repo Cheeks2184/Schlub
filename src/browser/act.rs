@@ -782,6 +782,16 @@ impl<'a> Gate<'a> {
             && !self.mark.dispatched()
         {
             let taken = s.sample(p, deadline).await.map_err(|e| e.phase("actionability"))?;
+            // An expectation that can never be decided (a revision never
+            // issued or gone, a retired ref, a failed download) could only
+            // turn the action into an unverifiable write: refuse it before any
+            // input instead (pre-S6). Before this, the input was sent and the
+            // answer was `outcome_unknown` with `permanent: true`.
+            if let Tri::Never(code, why) = &taken.tri {
+                return Err(BrowserError::new(*code, format!("The expectation can never be checked: {why} Nothing was sent."))
+                    .phase("actionability")
+                    .detail(json!({"condition": p.kind_name(), "permanent": true})));
+            }
             *self.sample.lock().expect("sample poisoned") = Some(taken);
         }
         Ok(())

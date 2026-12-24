@@ -274,6 +274,9 @@ async fn a_part_revision_is_compared_in_its_part() {
     let o = h.call("act", json!({"kind": "click", "target": {"role": "button", "name": "Show recent", "within": display}, "expect": {"kind": "changedSince", "revision": whole}})).await;
     assert_eq!((code(&o), o.effect), ("budget_exceeded", Effect::None), "{}", show(&o));
     assert!(o.error.as_ref().unwrap().message.contains("with a `scope`"), "{}", show(&o));
+    // A revision never issued is stale, not "a view of the whole page".
+    let o = h.call("act", json!({"kind": "click", "target": {"role": "button", "name": "Show recent", "within": display}, "expect": {"kind": "changedSince", "revision": "r999"}})).await;
+    assert_eq!((code(&o), o.effect), ("stale_view", Effect::None), "{}", show(&o));
     assert_eq!(h.ledger(2).await, vec!["save Leeds", format!("grow {HUGE}").as_str()]);
     h.close().await;
 }
@@ -308,6 +311,20 @@ async fn find_on_a_small_page_matches_what_is_shown() {
     assert_eq!(o.effect, Effect::Dispatched, "{}", show(&o));
     assert_eq!(o.data.as_ref().unwrap()["check"], json!({"view": "delta", "since": rev}), "{}", show(&o));
     assert_eq!(h.ledger(1).await, vec!["delete 3"]);
+    // An expectation that can never be checked (a revision never issued) is
+    // refused before any input: nothing is sent.
+    let o = h
+        .call(
+            "act",
+            json!({"kind": "click", "target": {"role": "button", "name": "Delete", "within": {"role": "row", "hasText": "Order #4"}},
+                   "expect": {"kind": "changedSince", "revision": "r999"}}),
+        )
+        .await;
+    assert_eq!((code(&o), o.effect), ("stale_view", Effect::None), "{}", show(&o));
+    assert_eq!(o.error.as_ref().unwrap().detail.as_ref().unwrap()["permanent"], true, "{}", show(&o));
+    let o = h.call("observe", json!({"view": "semantic", "find": "Order #4"})).await;
+    assert!(o.ok, "a find may name the semantic view: {}", show(&o));
+    assert_eq!(h.ledger(1).await, vec!["delete 3"], "nothing was sent");
     // Invalid requests.
     let o = h.call("observe", json!({"find": "   "})).await;
     assert_eq!(code(&o), "invalid_request", "{}", show(&o));
