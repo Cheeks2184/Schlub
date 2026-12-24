@@ -196,7 +196,14 @@ Extraction reads rows into typed columns without a model reading the page. Field
 
 ## When a write has no visible confirmation
 
-Give a consequential request an explicit ID. The illustrative query below assumes the original ID was `save7`. If a click returns `dispatched` and the same button remains visible, it may already have worked. Check the receipt in the same persistent process, then look for independent evidence such as updated order history. An unchanged page or a timeout says nothing definitive about the server. If you cannot tell, report the uncertainty and stop.
+Give a consequential request an explicit ID. If a click returns `dispatched` and the same button remains visible, it may already have worked. Do not click again. The answer carries `data.check`, the one read that shows the result with the least reading (on an `outcome_unknown` error it is `error.detail.check`): on a page read in parts, the row or item the button was found in; otherwise the changes since your latest whole-page view. Send it once, then look for independent evidence such as updated order history. An unchanged page says nothing definitive about the server. If you cannot tell, report the uncertainty and stop.
+
+```json
+{"ok":true,"effect":"dispatched","data":{"changed":false,"check":{"view":"delta","since":"r4"}}}
+{"v":1,"id":"look7","op":"observe","args":{"view":"delta","since":"r4"}}
+```
+
+A receipt (`request status`) repeats the answer Schlub already gave; it holds no new evidence about the page. Use it when the answer itself never arrived: the host timed out or the connection was lost. The illustrative query below assumes the original ID was `save7`. The receipt says whether the request was sent and what its result was, so you never send it twice blind.
 
 ```json
 {"v":1,"id":"check7","op":"request","args":{"kind":"status","requestId":"save7"}}
@@ -233,7 +240,7 @@ Some pages are too large for one read (tens of thousands of rows). Schlub then r
 
 ```json
 {"ok":false,"effect":"none","error":{"code":"budget_exceeded","phase":"observe","next":"narrow_request",
- "message":"This page is too large to read whole. Read one part of it: observe with a `scope` (a role and name, css or a ref), then act on the refs it returns, or give a target `within` that part.",
+ "message":"This page is too large to read whole. To find something on it, observe with `find` and a text it holds: you get each place with refs. To read one part, observe with a `scope` (a role and name, css, a ref, or a role with `hasText`), then act on the refs it returns, or give a target `within` that part.",
  "detail":{"reason":"page_too_large","limitBytes":16777216,
   "scopes":[{"role":"table","name":"Orders","source":"untrusted_page"},{"role":"region","name":"Billing","source":"untrusted_page"}]}}}
 ```
@@ -247,6 +254,22 @@ Observe one part, then act on its refs or give the target `within` that part:
 ```
 
 A part is read in about a quarter of a second on a 32,000-row page (p95 about one second), against several seconds for the refused whole read. Keep targets and expectations inside the part: anything else is refused without sending input. A target that matches many elements across the page is still `ambiguous`, never guessed from the part.
+
+**Find by text.** When you know a text but not where it is (an order number, a name, a phrase), observe with `find`. It searches the whole page at any size, ignoring case and spacing. Each place comes back as its row or list item, with the containers it sits in and the refs of its controls:
+
+```json
+{"v":1,"id":"f1","op":"observe","args":{"find":"Order #4097"}}
+{"ok":true,"effect":"none","data":{"view":"find","find":"Order #4097","total":1,"truncated":false,"matches":[
+  {"ref":"e12","role":"row","name":"Order #4097 Delete","text":"Order #4097 Delete","in":[{"role":"table","name":"Orders"}],
+   "nodes":[{"ref":"e13","role":"button","name":"Delete"}]}]}}
+{"v":1,"id":"f2","op":"act","args":{"kind":"click","target":{"ref":"e13"}}}
+```
+
+Up to 10 places are shown, within `maxBytes`; `total` counts every match. Narrow a common text with a longer one or a `scope`. Only text a person could read is searched: not hidden text, not text typed into fields, not text in frames or drawn by stylesheets.
+
+**Text targets work at any size.** A role with `hasText`, an exact `text`, and a role with an exact name are counted over the whole page, so `{"role":"row","hasText":"Order #4097"}` works as a target, a `within` or a `scope` even when the page is too large to read whole. A `count` condition counts them, or a css selector, over the whole page: `{"kind":"count","target":{"css":"table tbody tr"},"min":200}` checks that rows loaded. Each is checked exactly as on a small page: a text in several rows is `ambiguous`, with candidates whose refs work there. A text so common that Schlub cannot check every place answers `budget_exceeded` with `reason: "text_too_common"`: use a longer text or a part.
+
+**Checking a part.** `changedSince` on the revision of a scoped observe, and a `delta` from it, compare that part again. Observe the part that will change, then expect `changedSince` on its revision.
 
 ## Tabs, frames and dialogs
 
@@ -323,13 +346,14 @@ The answer lists the download under `data.downloads` (`handle` `d1`, `name`, `st
 | `stale_view` | The delta base, cursor or scope no longer exists | Observe again without `since` |
 | `occluded` | A dialog or overlay covers the target | Handle the overlay (`detail.occludedBy`), then retry |
 | `not_actionable` | Disabled, read-only, invisible or never stable | Read the message; fix the page state first |
-| `outcome_unknown` | The input was sent but the expectation never became true | Read `detail.delivered` and `detail.observed`. Observe once; report unconfirmed if nothing shows the result. Never resend |
+| `outcome_unknown` | The input was sent but the expectation never became true | Read `detail.delivered` and `detail.observed`. Send `detail.check` once; report unconfirmed if nothing shows the result. Never resend |
 | `foreground_required` | The tab is not in front, or a switch is still running; nothing sent | `tab focus` on that tab, then act |
 | `tab_closed` | The tab closed or crashed (`detail.reason`) | `tab list`; continue in another tab |
 | `dialog_pending` | A dialog blocks the tab (`detail` has it) | Answer it with `dialog` |
 | `transfer_failed` | A download ended without completing, or could not be kept | `file downloads` for the state and reason; do not repeat the click |
 | `denied`, `reason: not_granted / expired / changed` | No such file grant, the grants ended, or the file changed | Report it; only the operator can grant files |
-| `budget_exceeded`, `reason: page_too_large` | The page is too large to read whole; nothing sent | Observe a suggested `scope`, then act on its refs or with `within` |
+| `budget_exceeded`, `reason: page_too_large` | The page is too large to read whole; nothing sent | `find` a text, or observe a suggested `scope`, then act on its refs or with `within` |
+| `budget_exceeded`, `reason: text_too_common` | Too many places hold that text to check them all; nothing sent | Use a longer text, or name a part with `within` |
 | `deadline` | Ran out of time; `effect` says whether anything was sent | Check `effect` before retrying |
 | warning `expectation_already_met` / `expectation_unchecked` | The expectation proves nothing | Use an expectation that is false before the action |
 | warning `page_busy` | The page never settled (animation, polling) after an unverified action | Usually harmless; read the evidence, or add an `expect` |

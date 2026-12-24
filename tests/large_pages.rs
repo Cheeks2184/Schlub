@@ -233,6 +233,16 @@ async fn candidates_on_a_huge_page_can_be_used() {
     // that part: with no whole-page revision it is a plain semantic read.
     assert_eq!(o.effect, Effect::Dispatched, "{}", show(&o));
     assert_eq!(o.data.as_ref().unwrap()["check"], json!({"view": "semantic"}), "{}", show(&o));
+    // A part revision whose part the action removes has changed (the whole
+    // page path already said so for a vanished scope; this said not_found).
+    h.open(&format!("rows={HUGE}&remove=1")).await;
+    let row = json!({"role": "row", "hasText": "Order #77 Delete"});
+    let rev = h.ok("observe", json!({"view": "semantic", "scope": row})).await["revision"].clone();
+    let o = h
+        .call("act", json!({"kind": "click", "target": {"role": "button", "name": "Delete", "within": row}, "expect": {"kind": "changedSince", "revision": rev}}))
+        .await;
+    assert!(o.ok && o.effect == Effect::Verified, "{}", show(&o));
+    assert_eq!(h.ledger(3).await, vec!["delete 2", "save Ely", "delete 77"]);
     h.close().await;
 }
 
@@ -333,5 +343,35 @@ async fn find_on_a_small_page_matches_what_is_shown() {
     // A budget above the maximum is reduced to it, not refused.
     let d = h.ok("observe", json!({"view": "semantic", "maxBytes": 100000})).await;
     assert!(d["nodes"].is_array(), "{d}");
+    h.close().await;
+}
+
+/// `find` matches only text a person could read: never hidden content, and
+/// never text typed into a field (a protected value could otherwise be
+/// recovered by counting matches). A scoped find shows nothing from outside
+/// its scope.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn find_matches_only_readable_text() {
+    let h = H::start().await;
+    h.ok("navigate", json!({"kind": "go", "url": h.fx.s3_url("findedge")})).await;
+    for hidden in ["HIDDEN-CELL-77", "NONE-BLOCK-7", "INVISIBLE-8", "CLOSED-DETAILS-9", "4111", "1111 1111", "EDITABLE-NOTE-5"] {
+        let d = h.ok("observe", json!({"find": hidden})).await;
+        assert_eq!(d["total"], 0, "{hidden}: {d}");
+    }
+    // Positive controls: a visible child of a hidden paragraph, and a row.
+    let d = h.ok("observe", json!({"find": "Visible ZQX-1"})).await;
+    assert_eq!(d["total"], 1, "{d}");
+    let d = h.ok("observe", json!({"find": "Order #2"})).await;
+    assert_eq!((d["total"].clone(), d["matches"][0]["role"].clone()), (json!(1), json!("row")), "{d}");
+    // Unscoped, the place is its list item, with the item's Edit button.
+    let names = |d: &Value| serde_json::to_string(&d["matches"][0]["nodes"]).unwrap();
+    let d = h.ok("observe", json!({"find": "PX-4097"})).await;
+    assert_eq!(d["matches"][0]["role"], "listitem", "{d}");
+    assert!(names(&d).contains("Edit"), "{d}");
+    // Scoped to the group inside it, nothing from outside the group.
+    let d = h.ok("observe", json!({"find": "PX-4097", "scope": {"role": "group", "name": "Details"}})).await;
+    assert_eq!(d["total"], 1, "{d}");
+    assert_ne!(d["matches"][0]["role"], "listitem", "{d}");
+    assert!(!names(&d).contains("Edit"), "{d}");
     h.close().await;
 }

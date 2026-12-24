@@ -309,6 +309,7 @@ pub fn page_html(name: &str, query: &str) -> Result<String, PageError> {
         "focus" => focus_page(seed),
         "protected" => protected_page(query, seed)?,
         "huge" => huge_page(query, seed)?,
+        "findedge" => findedge_page(seed),
         _ => return Err(PageError::NotFound),
     };
     Ok(html)
@@ -1360,6 +1361,38 @@ fn protected_page(query: &str, seed: u32) -> Result<String, PageError> {
 }
 
 // ---------------------------------------------------------------------------------------
+// findedge: text search edge cases (pre-S6 review)
+// ---------------------------------------------------------------------------------------
+
+/// Text a person cannot read, editable text and nested parts, for
+/// `observe {find}`: a hidden cell, a `display:none` block and a closed
+/// `<details>` each hold a marker that must never match; a protected
+/// editable card field and an ordinary editable note hold field values that
+/// must never match; and a list item holds a group "Details" whose text a
+/// scoped find must show without the item's Edit button. Visible text
+/// ("Order #2", "Visible ZQX-1") is the positive control.
+fn findedge_page(seed: u32) -> String {
+    let body = r##"<h1>Edges</h1>
+<table aria-label="Orders"><thead><tr><th>Order</th><th>State</th></tr></thead><tbody>
+<tr><td>Order #1</td><td>Shipped</td></tr>
+<tr><td>Order #2</td><td hidden>HIDDEN-CELL-77</td></tr>
+</tbody></table>
+<div style="display:none"><p>NONE-BLOCK-7</p></div>
+<p style="visibility:hidden">INVISIBLE-8 <span style="visibility:visible">Visible ZQX-1</span></p>
+<details><summary>More</summary><p>CLOSED-DETAILS-9</p></details>
+<form aria-label="Card">
+<div contenteditable="true" autocomplete="cc-number" role="textbox" aria-label="Card number">4111 1111 1111 1111</div>
+<div contenteditable="true" role="textbox" aria-label="Note">EDITABLE-NOTE-5</div>
+<button type="button">Pay</button>
+</form>
+<ul aria-label="Shipments">
+<li><span>Shipping</span><div role="group" aria-label="Details"><p>Parcel PX-4097 is packed</p></div><button type="button">Edit</button></li>
+<li><span>Other</span></li>
+</ul>"##;
+    document("findedge", "Edges", seed, "", body, "")
+}
+
+// ---------------------------------------------------------------------------------------
 // huge: S4a scale coverage
 // ---------------------------------------------------------------------------------------
 
@@ -1386,7 +1419,9 @@ const addRows = (from, to) => {
     const del = document.createElement('button');
     del.type = 'button';
     del.textContent = 'Delete';
-    del.addEventListener('click', () => ledger('delete', String(k)));
+    // `remove=1`: the deleted row also leaves the page (pre-S6 review: a part
+    // revision whose part an action removes).
+    del.addEventListener('click', () => { ledger('delete', String(k)); if (typeof REMOVE !== 'undefined') tr.remove(); });
     cell.append(del);
     tr.append(label, cell);
     frag.append(tr);
@@ -1438,6 +1473,7 @@ wireBilling();
 /// Save, a status line). Used for S4a scale checks: large and incomplete
 /// accessibility reads, cursors, duplicate names beyond cutoffs and a known
 /// small scope in a huge document. Records `delete <k>` and `save <city>`.
+/// With `remove=1` a deleted row also leaves the page.
 ///
 /// `grow=M` (at most 60000) adds a Display region: `Load all` appends rows up
 /// to M (records `grow <M>`), `Show recent` keeps the first 10 (records
@@ -1454,6 +1490,7 @@ fn huge_page(query: &str, seed: u32) -> Result<String, PageError> {
     let grow = param_u32(query, "grow", 0, 60_000)?;
     let twin = param_u32(query, "twin", 0, 1)? == 1;
     let rebuild = param_u32(query, "rebuild", 0, 1)? == 1;
+    let remove = param_u32(query, "remove", 0, 1)? == 1;
     let result = ResultMode::from_query(query)?;
     let body = r##"<h1>Orders archive</h1>
 <table aria-label="Orders"><tbody id="rows"></tbody></table>
@@ -1477,7 +1514,8 @@ fn huge_page(query: &str, seed: u32) -> Result<String, PageError> {
     // Each option adds its markup or script line only when set; without them the page
     // has the same elements and behaviour as before the options existed.
     let rebuild = if rebuild { "const REBUILD = true;\n" } else { "" };
-    let script = format!("const ROWS = {rows};\nconst GROW = {grow};\n{rebuild}{}", result.script(HUGE_JS));
+    let remove = if remove { "const REMOVE = true;\n" } else { "" };
+    let script = format!("const ROWS = {rows};\nconst GROW = {grow};\n{rebuild}{remove}{}", result.script(HUGE_JS));
     Ok(document("huge", "Orders archive", seed, HUGE_CSS, &body, &script))
 }
 
@@ -1724,6 +1762,7 @@ mod tests {
             "focus",
             "protected",
             "huge",
+            "findedge",
         ];
         let queries = ["seed=3", "seed=3&mutate=1", "seed=3&banner=now", "seed=3&n=2", "seed=3"];
         for name in names {

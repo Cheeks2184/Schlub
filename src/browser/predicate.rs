@@ -624,6 +624,10 @@ impl Session {
         };
         let (idx, loader) = match read {
             Ok(v) => v,
+            // The part itself is gone or replaced: its view changed, as on
+            // the whole-page path below (review of the pre-S6 branch: this
+            // answered not_found after a write that replaced its row).
+            Err(e) if part.is_some() && matches!(e.code, ErrorCode::NotFound | ErrorCode::StaleRef) => return Ok(Tri::True),
             // Comparing a view needs a whole-page read, and a `within` cannot
             // narrow it: the generic page-too-large advice does not apply. The
             // S4 benchmark saw 88 such refusals whose models kept following

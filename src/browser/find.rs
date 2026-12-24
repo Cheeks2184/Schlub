@@ -49,7 +49,9 @@ pub const MAX_COUNTED: usize = 10_000;
 /// `{els, total}`: up to `max` smallest rendered elements whose text contains
 /// `needle` (whitespace removed, case folded), and how many there are (up to
 /// `countMax`). With `exact`, only those whose rendered text (`innerText`) or
-/// whole text equals it. Iterative, so a deep document cannot exhaust the stack.
+/// whole text equals it. Candidates are judged on readable text (`ownKey`):
+/// hidden content and editable content never match. Both walks use explicit
+/// stacks, so a deep document cannot exhaust the stack.
 const FIND_FN: &str = r#"function(needle, max, countMax, exact) {
   const key = (s) => (s || '').replace(/\s+/g, '').toLowerCase();
   const want = key(needle);
@@ -76,19 +78,39 @@ const FIND_FN: &str = r#"function(needle, max, countMax, exact) {
     return out;
   };
   const shown = (e) => typeof e.checkVisibility !== 'function' || e.checkVisibility({ visibilityProperty: true });
-  // The text a person could read in an element: its text nodes, without
-  // script, style, template, noscript or textarea content (which
-  // `textContent` includes), through open shadow roots.
-  const ownKey = (e) => {
+  // Rendered at all (not display:none, `hidden`, or inside a closed
+  // <details> or other content-visibility:hidden box). Children of such an
+  // element cannot render either, so its subtree is left out.
+  const renders = (e) => typeof e.checkVisibility !== 'function' || e.checkVisibility();
+  // The text a person could read in an element (review of the pre-S6
+  // branch): its text nodes through open shadow roots, without script,
+  // style, template, noscript or textarea content (which `textContent`
+  // includes), without subtrees that do not render, without text whose
+  // element is visibility:hidden (a child may be visible again), and without
+  // editable content. Editable text is a field value: views show it only as
+  // a value, and protected ones never, so matching it would let `find`
+  // count, and so reveal, a protected value. Iterative (explicit stack), so a
+  // deep subtree cannot exhaust the stack.
+  const ownKey = (root) => {
     let t = '';
-    const walk = (n) => {
-      for (let c = n.firstChild; c; c = c.nextSibling) {
-        if (c.nodeType === 3) t += c.data;
-        else if (c.nodeType === 1 && !skip[c.tagName]) walk(c);
+    if (root.isContentEditable) return t;
+    const todo = [root];
+    while (todo.length) {
+      const n = todo.pop();
+      const kids = [];
+      for (let c = n.firstChild; c; c = c.nextSibling) kids.push(c);
+      if (n.nodeType === 1 && n.shadowRoot) for (let c = n.shadowRoot.firstChild; c; c = c.nextSibling) kids.push(c);
+      for (let k = kids.length - 1; k >= 0; k--) {
+        const c = kids[k];
+        if (c.nodeType === 3) {
+          const el = c.parentElement;
+          if (!el || getComputedStyle(el).visibility === 'visible') todo.push(c);
+        } else if (c.nodeType === 1 && !skip[c.tagName] && !c.isContentEditable && renders(c)) {
+          todo.push(c);
+        }
       }
-      if (n.nodeType === 1 && n.shadowRoot) walk(n.shadowRoot);
-    };
-    walk(e);
+      if (n.nodeType === 3) t += n.data;
+    }
     return key(t);
   };
   // Pre-order with an explicit stack: every element whose text holds the
@@ -118,7 +140,11 @@ const FIND_FN: &str = r#"function(needle, max, countMax, exact) {
     const entry = order[k];
     if (entry.covered || !shown(entry.e)) continue;
     const own = ownKey(entry.e);
-    const ok = exact ? (own === want || key(entry.e.innerText) === want) : own.includes(want);
+    // `innerText` follows rendering (generated text, text-transform), so it
+    // is a second way to equal the needle exactly; never for an element that
+    // is or holds editable content, whose text is a field value.
+    const editable = entry.e.isContentEditable || !!entry.e.querySelector('[contenteditable]:not([contenteditable="false"])');
+    const ok = exact ? (own === want || (!editable && key(entry.e.innerText) === want)) : own.includes(want);
     if (!ok) continue;
     found.push(entry.e);
     for (let p = entry.parent; p && !p.covered; p = p.parent) p.covered = true;
@@ -323,7 +349,12 @@ impl Session {
                         cut = true;
                         continue;
                     }
-                    Err(e) if e.code == ErrorCode::NotFound => continue,
+                    // Vanished since the search (the page is changing): it
+                    // cannot be counted, so uniqueness is not proven.
+                    Err(e) if e.code == ErrorCode::NotFound => {
+                        cut = true;
+                        continue;
+                    }
                     Err(e) => return Err(e),
                 };
                 let Some(top) = idx.subtree.as_ref().map(|s| s.root) else { continue };
@@ -387,7 +418,7 @@ impl Session {
             let chain = self.ax_chain(b, deadline).await?;
             // The unit shown: the nearest item ([`unit_of`]), else the
             // smallest element itself.
-            let unit = unit_of(&chain)
+            let unit = unit_of(&chain, root)
                 .or_else(|| chain.iter().find(|l| !l.ignored && l.role != "StaticText").and_then(|l| l.backend))
                 .unwrap_or(b);
             if !seen.insert(unit) {
@@ -401,7 +432,12 @@ impl Session {
             };
             let (index, loader) = match read {
                 Ok(v) => v,
-                Err(e) if matches!(e.code, ErrorCode::NotFound | ErrorCode::BudgetExceeded) => continue,
+                // A place that vanished or cannot be read is left out, and
+                // the answer says it is incomplete (`truncated`).
+                Err(e) if matches!(e.code, ErrorCode::NotFound | ErrorCode::BudgetExceeded) => {
+                    more = true;
+                    continue;
+                }
                 Err(e) => return Err(e),
             };
             let unit = index.subtree.as_ref().map_or(unit, |s| s.backend);
@@ -427,7 +463,7 @@ impl Session {
         let mut out = Vec::new();
         for &b in backends {
             let Ok(chain) = self.ax_chain(b, deadline).await else { continue };
-            let unit = unit_of(&chain).unwrap_or(b);
+            let unit = unit_of(&chain, None).unwrap_or(b);
             let Ok((idx, loader)) = self.subtree_index(unit, "ref".into(), deadline).await else { continue };
             if let Some(i) = idx.by_backend(b) {
                 out.push(self.candidate(&idx, &loader, Hit::Node(i)));
@@ -439,8 +475,10 @@ impl Session {
 
 /// The nearest item (a row, list item, option or tree item, or a child of a
 /// list or table) on an ancestor chain, below any page boundary: the unit a
-/// match is shown in, so the controls next to the text come with it.
-fn unit_of(chain: &[AxLink]) -> Option<i64> {
+/// match is shown in, so the controls next to the text come with it. With
+/// `stop` (a find's scope), the item is never above that element, so a
+/// scoped find shows nothing from outside its scope.
+fn unit_of(chain: &[AxLink], stop: Option<i64>) -> Option<i64> {
     for (k, l) in chain.iter().enumerate() {
         if k > 0 && is_boundary_role(&l.role) {
             return None;
@@ -448,6 +486,9 @@ fn unit_of(chain: &[AxLink]) -> Option<i64> {
         let parent = chain.get(k + 1).map(|p| p.role.as_str());
         if !l.ignored && l.role != "StaticText" && is_item(&l.role, parent) && l.backend.is_some() {
             return l.backend;
+        }
+        if stop.is_some() && l.backend == stop {
+            return None;
         }
     }
     None
