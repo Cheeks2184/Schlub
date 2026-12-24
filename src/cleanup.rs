@@ -336,4 +336,70 @@ mod tests {
         assert!(bare.exists() && other_boot.exists() && not_ours.exists());
         std::fs::remove_dir_all(&base).unwrap();
     }
+
+    /// The process-stopping path, made deterministic. With a real browser,
+    /// its helpers usually exit on their own before cleanup runs, so the
+    /// lifetime tests and the MCP client checks see `stopped 0`. Here two
+    /// stand-ins outlive their "controller": one leads its own session and
+    /// is recorded as the browser, the other names the root's profile on its
+    /// command line (as Chrome's helpers do). An unrelated process must
+    /// survive.
+    #[test]
+    fn cleanup_stops_a_leftover_browser_tree_and_nothing_else() {
+        use std::os::unix::process::CommandExt;
+        let base = std::env::temp_dir().join(format!("schlub-cleanup-procs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let root = base.join("schlub-tree01");
+        std::fs::create_dir(&root).unwrap();
+        let profile_arg = format!("--user-data-dir={}", root.join("profile").display());
+
+        // The "browser": a session leader, as Chrome is after `setsid`.
+        let mut browser = std::process::Command::new("sleep");
+        browser.arg("30");
+        // SAFETY: setsid is async-signal-safe and has no preconditions.
+        unsafe {
+            browser.pre_exec(|| {
+                libc::setsid();
+                Ok(())
+            });
+        }
+        let mut browser = browser.spawn().unwrap();
+        // A helper outside that session that names the profile (argv[0]).
+        let mut helper = std::process::Command::new("sleep").arg0(&profile_arg).arg("30").spawn().unwrap();
+        // Same user, neither in the session nor naming the profile.
+        let mut bystander = std::process::Command::new("sleep").arg("30").spawn().unwrap();
+
+        let record = {
+            let mut l: Vec<String> = owner_record().lines().map(str::to_string).collect();
+            // A start time no process has: the controller is gone.
+            // SAFETY: getpid has no preconditions.
+            l[1] = format!("controller {} 1", unsafe { libc::getpid() });
+            l.join("\n") + "\n" + &browser_line(browser.id() as i32)
+        };
+        std::fs::write(root.join(OWNER_FILE), record).unwrap();
+        // The browser must have called setsid before the scan reads its session.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while session_of(browser.id() as i32) != Some(browser.id() as i32) {
+            assert!(std::time::Instant::now() < deadline, "the stand-in browser never led its session");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+
+        let s = scan(&base).unwrap();
+        let (_, procs) = s.leftovers.iter().find(|(p, _)| *p == root).expect("proven leftover");
+        let mut expected = vec![browser.id() as i32, helper.id() as i32];
+        expected.sort_unstable();
+        assert_eq!(*procs, expected);
+
+        let r = remove(&root);
+        assert_eq!(r.stopped, 2, "{r:?}");
+        assert!(r.removed && !root.exists(), "{r:?}");
+        use std::os::unix::process::ExitStatusExt;
+        assert_eq!(browser.wait().unwrap().signal(), Some(libc::SIGKILL));
+        assert_eq!(helper.wait().unwrap().signal(), Some(libc::SIGKILL));
+        assert!(bystander.try_wait().unwrap().is_none(), "an unrelated process was stopped");
+        bystander.kill().unwrap();
+        bystander.wait().unwrap();
+        std::fs::remove_dir_all(&base).unwrap();
+    }
 }
