@@ -166,6 +166,15 @@ async fn a_page_too_large_to_read_whole_is_read_in_parts() {
         .await;
     assert_eq!((code(&o), o.effect), ("budget_exceeded", Effect::None), "{}", show(&o));
     assert_eq!(h.fx.snapshot().s3.len(), 1, "nothing was sent");
+    // So is `changedSince`, even on a revision of a part: comparing needs the
+    // whole page. The advice names what works here instead of `within`, which
+    // cannot narrow it (S5, from the S4 benchmark transcripts).
+    let rev = d["revision"].as_str().expect("the part's read has a revision").to_string();
+    let o = h.call("act", json!({"kind": "click", "target": {"ref": save}, "expect": {"kind": "changedSince", "revision": rev}})).await;
+    assert_eq!((code(&o), o.effect), ("budget_exceeded", Effect::None), "{}", show(&o));
+    let m = &o.error.as_ref().unwrap().message;
+    assert!(m.contains("changedSince compares the whole page") && m.contains("observe that part with a `scope`"), "{m}");
+    assert_eq!(h.fx.snapshot().s3.len(), 1, "nothing was sent");
 
     // Duplicate names: 12,000 Delete buttons. Without a part to search, no
     // target is guessed, not even one that a partial read would find once.

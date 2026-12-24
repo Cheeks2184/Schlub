@@ -561,7 +561,21 @@ impl Session {
     /// a view that differs from `rev` only by the action's preparation (Schlub
     /// scrolling the target into view) is reported as such in the notes.
     async fn changed_since(&self, rev: u64, pass: &mut Pass, deadline: Instant) -> Res<Tri> {
-        let (idx, loader) = pass.index(self, deadline).await?;
+        let (idx, loader) = match pass.index(self, deadline).await {
+            Ok(v) => v,
+            // Comparing a view needs a whole-page read, and a `within` cannot
+            // narrow it: the generic page-too-large advice does not apply. The
+            // S4 benchmark saw 88 such refusals whose models kept following
+            // that advice (docs/s5.md#benchmark-findings), so name what works.
+            Err(mut e) if e.code == ErrorCode::BudgetExceeded && e.detail.as_ref().is_some_and(|d| d["reason"] == "page_too_large") => {
+                e.message = "This page is too large to read whole, and changedSince compares the whole page, so it cannot be \
+                             checked here. Expect a condition on a target `within` one part (textEquals, \
+                             visible or count), or send the action without an expectation and then observe that part with a `scope`."
+                    .into();
+                return Err(e);
+            }
+            Err(e) => return Err(e),
+        };
         let base = {
             let views = self.views.lock().expect("views poisoned");
             match views.base(rev, loader) {
