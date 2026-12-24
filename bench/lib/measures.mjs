@@ -17,6 +17,9 @@
 //   verificationTimeouts     tool results whose error code is outcome_unknown or deadline.
 //   verificationTimeoutMs    sum of those results' detail.waitedMs; the call's own elapsed time
 //                            when waitedMs is absent. Null if any such result has neither.
+//
+// The write-delta measures (writingActs, deltasDelivered, observeAfterWrite) are a separate
+// group at the end of this file. They are Schlub-only and come from the agent transcript.
 
 import { summarize } from "./stats.mjs";
 
@@ -317,4 +320,113 @@ export function fmtTimeouts(t) {
 export function fmtTimeoutMs(t) {
   const base = t.known ? `${Math.round(t.total).toLocaleString("en-US")}` : "n/a";
   return t.unmeasured ? `${base} (${t.unmeasured} unmeasured)` : base;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Write-delta measures (S4a experiment #9, `--experiment write-delta`; test-only, never shipped).
+//
+// The experiment makes a writing act that names no `return` answer with a delta instead of a
+// summary (src/browser/act.rs, the write-delta branch in the act handler). These measures say,
+// per Schlub run, how many writing acts there were, how many of them actually delivered a delta,
+// and how many observe calls directly followed a writing act (the turn the delta is meant to
+// save). They are Schlub-only: other tools return plain text, so the fields are null with a reason.
+// ---------------------------------------------------------------------------------------------
+
+/** Every `act` kind on the wire: the `kind` match in the act parser (src/protocol/request.rs). */
+export const ACT_KINDS = Object.freeze(["click", "doubleClick", "hover", "focus", "tap", "fill", "type", "clear", "check", "select", "key", "pointer", "scroll", "drag"]);
+
+/** The kinds `Action::can_write` excludes (src/protocol/request.rs). Drift-checked in transcript.test.mjs. */
+export const NON_WRITING_KINDS = Object.freeze(["hover", "focus", "scroll"]);
+
+/**
+ * The kinds whose act can write, by Schlub's own definition (`Action::can_write`). This is wider
+ * than PREPARATION_KINDS: `tap` and `key` count here, and `check`, `select` and `clear` count in
+ * both. It is not the commit/prep split of callRoleOf, and the two must not be mixed.
+ */
+export const WRITING_KINDS = Object.freeze(ACT_KINDS.filter((k) => !NON_WRITING_KINDS.includes(k)));
+
+const ACT_TOOL = /(^|_)act$/;
+const OBSERVE_TOOL = /(^|_)observe$/;
+/** Every Schlub MCP tool is named `..schlub_<tool>` (the init event's tool list, see transcript.mjs). */
+const SCHLUB_TOOL = /(^|__)schlub_/;
+const SCHLUB_ACT_TOOL = /(^|__)schlub_act$/;
+
+/** Whether the run's init tool list is Schlub's (it always lists `schlub_act`). */
+export function hasSchlubTools(toolNames) {
+  return Array.isArray(toolNames) && toolNames.some((n) => typeof n === "string" && SCHLUB_ACT_TOOL.test(n));
+}
+
+/** Whether a call is an `act` whose kind can write. Batch steps are not counted (see writeDeltaFields). */
+export function isWritingAct(call) {
+  return !!call && ACT_TOOL.test(call.tool ?? "") && WRITING_KINDS.includes(call.args?.kind);
+}
+
+/**
+ * Whether an act result carries a delta: its envelope's `data.view.view` is "delta". The view
+ * record is set by the act handler's delta branch (src/browser/act.rs, after_payload) from
+ * observe_delta (src/browser/observe.rs, the header call with "delta"). A fresh view, which a
+ * new document gets instead, has its own kind ("semantic" and so on), so it is not a delta.
+ */
+export function carriesDelta(text) {
+  let v;
+  try {
+    v = JSON.parse(text);
+  } catch {
+    return false;
+  }
+  return v?.data?.view?.view === "delta";
+}
+
+/**
+ * The write-delta fields for one run, from its tool calls in call order. Each call is
+ * { tool, args, delta }: `delta` is true or false when the call's result was read, and null when
+ * no result was recorded (a run cut off mid-call). `structured` is false when the run's tools are
+ * not Schlub's, and then every field is null with `unstructuredReason`.
+ *
+ *   writingActs        act calls whose kind can write (isWritingAct), whatever their return mode.
+ *   deltasDelivered    of those, the calls whose result carried a delta, however it was requested.
+ *                      A call with no recorded result counts as not delivered: a delta that was
+ *                      never read cannot be shown.
+ *   observeAfterWrite  observe calls whose immediately preceding Schlub call was a writing act.
+ *                      Only Schlub calls are considered, so a non-Schlub call cannot hide a write.
+ *                      A batch with write steps is one Schlub call that is not an act: it is not a
+ *                      writing act and it does not start a chain. The recorded 0ef8047 jobs made no
+ *                      batch calls (bench/README.md, write-delta measures).
+ *
+ * Returns the three fields and `writeDeltaUnmeasured` (the reason, or null when measured).
+ */
+export function writeDeltaFields(calls, { structured, unstructuredReason }) {
+  if (!structured) {
+    return { writingActs: null, deltasDelivered: null, observeAfterWrite: null, writeDeltaUnmeasured: unstructuredReason };
+  }
+  const sc = calls.filter((c) => SCHLUB_TOOL.test(c.tool ?? ""));
+  let writingActs = 0;
+  let deltasDelivered = 0;
+  let observeAfterWrite = 0;
+  sc.forEach((c, i) => {
+    if (isWritingAct(c)) {
+      writingActs += 1;
+      if (c.delta === true) deltasDelivered += 1;
+    }
+    if (OBSERVE_TOOL.test(c.tool ?? "") && i > 0 && isWritingAct(sc[i - 1])) observeAfterWrite += 1;
+  });
+  return { writingActs, deltasDelivered, observeAfterWrite, writeDeltaUnmeasured: null };
+}
+
+/**
+ * Totals of the write-delta fields over rows. Sums cover the rows that measured them; a row
+ * without the field (before the measure existed, or unmeasured) is counted in `unmeasured`,
+ * never as zero. `runsWithDelta` counts measured rows with at least one delivered delta.
+ */
+export function writeDeltaSummary(rows) {
+  const known = rows.filter((r) => isNum(r.writingActs));
+  const sum = (k) => known.reduce((s, r) => s + (isNum(r[k]) ? r[k] : 0), 0);
+  return {
+    known: known.length,
+    unmeasured: rows.length - known.length,
+    writingActs: sum("writingActs"),
+    deltasDelivered: sum("deltasDelivered"),
+    observeAfterWrite: sum("observeAfterWrite"),
+    runsWithDelta: known.filter((r) => r.deltasDelivered > 0).length,
+  };
 }

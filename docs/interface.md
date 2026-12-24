@@ -387,7 +387,7 @@ S5 adds operator controls and changes no tool's arguments ([S5](s5.md)).
 | `--allow-frame-origin O` | Frame access: `O` may be shown, read and acted in inside another page's frame, never opened as a tab. |
 | `--allow-resource-origin O` | Resource access: `O` may serve scripts, styles, images, fonts, fetches and workers, and is never a readable document. |
 | `--policy FILE` | Grants from a file, one `page\|frame\|resource ORIGIN` per line, `#` comments. Any other line stops the launch (exit 2) with its line number. |
-| `--blocked-report FILE` | At exit, the refused origins with the access each needed, as a policy file with every line commented out. Without the flag, the same text goes to standard error when anything was blocked. |
+| `--blocked-report FILE` | At exit, the refused origins with the access each needed, as a policy file with every line commented out. In local mode it also lists refused direct connections (WebSockets and others) as notes, by host and port. Without the flag, the same text goes to standard error when anything was blocked. Refused connections to names that were never granted, which the browser's own services make, are listed in the file only. |
 | `--boundary NAME` | Required when any origin is not loopback. Checked before launch ([host boundary](s5.md#host-boundary)). |
 | `--transfer-origin O` | A page or frame origin that may take part in file transfers ([decision](s5.md#file-grants-per-site)). |
 | `schlub cleanup [--dry-run]` | Operator command: remove proven leftovers of a killed controller ([lifetime](s5.md#lifetime)). |

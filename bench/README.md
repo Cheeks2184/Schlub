@@ -278,6 +278,30 @@ Run `npm test` to check the derivations against synthetic positive and broken co
 form of the timeout control is a `result=noop` page, where the status line never appears: Schlub
 returns an `outcome_unknown` envelope with `detail.waitedMs`, which the derivation counts.
 
+## Write-delta measures
+
+These count what the write-delta experiment (`--experiment write-delta`, [S4a experiments](../docs/s4a.md#experiments))
+delivered. They are Schlub-only and come from the agent transcript. Other tools return plain text,
+so their values are `null` with the reason in `writeDeltaUnmeasured`.
+
+| Measure | Definition | Source |
+| --- | --- | --- |
+| `writingActs` | `act` calls whose kind can write, whatever their `return`. The kinds are Schlub's `Action::can_write` (not hover, focus or scroll): `click`, `doubleClick`, `tap`, `fill`, `type`, `clear`, `check`, `select`, `key`, `pointer`, `drag`. Batch steps are not counted | Tool calls in the transcript, by tool name and `input.kind` |
+| `deltasDelivered` | Of those, the calls whose result carried a delta (`data.view.view` is `"delta"`), however the delta was requested. A call with no recorded result counts as not delivered | Tool results, matched to their call by ID |
+| `observeAfterWrite` | `observe` calls whose immediately preceding Schlub call was a writing act. Non-Schlub calls are skipped; a batch is one Schlub call that is not an act | Tool calls in call order |
+
+Rules for reading them:
+
+- **Requested deltas are counted.** A default-arm run can deliver a delta if the agent passed
+  `return: "delta"` itself. `deltasDelivered` does not separate that from the experiment's delta. An
+  explicit `return: "summary"` is never changed by the experiment, so that write delivers nothing even in the arm.
+- **Counts, not savings.** In the paired comparison (`compare.mjs`) these rows are per-run counts. A
+  write-delta arm should show more deltas delivered than the default, and fewer observes right after a write.
+- **Recount old jobs.** `node bench/lib/recount.mjs JOB_DIR ...` recomputes the fields from a job's
+  `transcripts/` and `runs.jsonl` without writing to it. It counts valid rows only, as the summaries do.
+- **Batches are not measured.** No recorded 0ef8047 job made a `schlub_batch` call, so the batch case is
+  untested against real transcripts.
+
 ## Known asymmetries
 
 Read these before comparing numbers.

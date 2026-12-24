@@ -10,9 +10,13 @@
 // split into uncached / cache-write / cache-read with the cache-read share, output tokens,
 // wall time p50/p95, the CLI's reported cost, and every per-success ratio counting all
 // attempts, failures included (benchmarks.md "Cost per success").
+//
+// Write-delta totals (writing acts, deltas delivered, observes after a write) are Schlub-only
+// and come from the write-delta fields of each row (measures.mjs writeDeltaFields). They are
+// added per tool and per task; a row without them is "unmeasured", never zero.
 
 import { summarize } from "./stats.mjs";
-import { recoverySummary, fmtCount, fmtTimeouts, fmtTimeoutMs, rowSuite } from "./measures.mjs";
+import { recoverySummary, fmtCount, fmtTimeouts, fmtTimeoutMs, rowSuite, writeDeltaSummary } from "./measures.mjs";
 import { taskById } from "../tasks.mjs";
 
 /** The suites that get totals, in report order. */
@@ -77,6 +81,9 @@ function toolTotals(all, tasks, label) {
     costUsdPerSuccess: perSuccess(cost, ok.length, 4),
     wallMsPerSuccess: perSuccess(sumOrNull(rs, "wallMs"), ok.length),
     recovery: recoverySummary(rs),
+    // Write-delta totals over valid rows, and the same per task (only tasks of this suite).
+    writeDelta: writeDeltaSummary(rs),
+    writeDeltaPerTask: Object.fromEntries(tasks.map((t) => [t, writeDeltaSummary(rs.filter((r) => r.task === t))])),
   };
 }
 
@@ -147,6 +154,22 @@ function suiteTables(out, byTool, tools) {
     const rc = s.recovery;
     out.push(`| ${s.label} | ${fmtCount(rc.passedButReportedFailed)} | ${fmtCount(rc.repeatedWrite)} | ${fmtCount(rc.falseVerification)} | ${fmtCount(rc.falseVerificationAny)} | ${fmtTimeouts(rc.verificationTimeouts)} | ${fmtTimeoutMs(rc.verificationTimeoutMs)} |`);
   }
+  // Write deltas (S4a experiment #9). Null-only tools (not Schlub) show n/a and their run count
+  // as unmeasured, so a missing measure is never read as no deltas.
+  out.push(
+    "",
+    "Write deltas (valid runs; Schlub only). Writing acts are `act` calls whose kind can write, whatever their return. Deltas delivered are those whose result carried a delta. Observes after a write directly follow a writing act. \"Unmeasured\" is not a zero.",
+    "",
+    "| Tool | Writing acts | Deltas delivered | Observes after a write | Runs with a delta | Unmeasured runs |",
+    "| --- | ---: | ---: | ---: | ---: | ---: |",
+  );
+  for (const t of tools) {
+    const s = byTool[t];
+    if (!s || !s.runs) continue;
+    const w = s.writeDelta;
+    const v = (x) => (w.known ? n(x) : "n/a");
+    out.push(`| ${s.label} | ${v(w.writingActs)} | ${v(w.deltasDelivered)} | ${v(w.observeAfterWrite)} | ${v(w.runsWithDelta)} | ${w.unmeasured} |`);
+  }
 }
 
 /** The Markdown report: one section per suite, a per-task table, and every failure verbatim. */
@@ -175,6 +198,20 @@ export function toMarkdown(summary, rows, tools, tasks) {
     const suite = rowSuite(def);
     const note = suite === "scale" ? " (large-page suite)" : suite === "visible" ? " (visible-result variant)" : suite === "diagnostic" ? " (diagnostic, no totals)" : "";
     out.push(`| ${task} ${def.name}${note} | ${cells.join(" | ")} |`);
+  }
+  // Write-delta counts per task, only for the tools that measured them (Schlub).
+  const wdTools = tools.filter((t) => rows.some((r) => r.tool === t && r.valid && isNum(r.writingActs)));
+  if (wdTools.length) {
+    const labelOf = (t) => (summary.byTool[t] ?? Object.values(suites)[0]?.[t])?.label ?? t;
+    out.push("", "Write deltas per task (valid runs): writing acts · deltas delivered · observes after a write.", "");
+    out.push(`| Task | ${wdTools.map(labelOf).join(" | ")} |`, `| --- | ${wdTools.map(() => "---").join(" | ")} |`);
+    for (const task of tasks) {
+      const cells = wdTools.map((t) => {
+        const w = writeDeltaSummary(rows.filter((r) => r.tool === t && r.task === task && r.valid));
+        return w.known ? `${w.writingActs} · ${w.deltasDelivered} · ${w.observeAfterWrite}` : "n/a";
+      });
+      out.push(`| ${task} | ${cells.join(" | ")} |`);
+    }
   }
   const bad = rows.filter((r) => !r.pass);
   out.push("", `Failed or invalid runs: ${bad.length}`);

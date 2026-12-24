@@ -203,15 +203,26 @@ const RELAY_ADDR_HEX: &str = "0100537F";
 struct Listeners {
     /// Any listener except the one below.
     unexpected: usize,
-    /// One listener on the relay address held by the controller itself. The
-    /// relay is the local-mode connection check (docs/decisions/D4), not a
-    /// debug or control port: it serves only Schlub's own user and admits
-    /// only granted destinations. A second one, or one held by any other
-    /// process in the tree, counts as unexpected.
+    /// One listener on the relay address held by the controller under test:
+    /// the root process, or (for the Rust client transport, whose root is the
+    /// client and whose child is `schlub stdio`) a process running the
+    /// controller's own executable. The relay is the local-mode connection
+    /// check (docs/decisions/D4), not a debug or control port: it serves only
+    /// Schlub's own user and admits only granted destinations. A second one,
+    /// or one held by any other process (a browser process, say), counts as
+    /// unexpected.
     relay: usize,
 }
 
-fn tree_listeners(root: i32) -> Listeners {
+/// Whether `pid` runs the controller executable `exe` (compared after
+/// resolving links, as `/proc/PID/exe` is).
+fn runs_exe(pid: i32, exe: Option<&Path>) -> bool {
+    let Some(exe) = exe else { return false };
+    let (Ok(a), Ok(b)) = (std::fs::read_link(format!("/proc/{pid}/exe")), std::fs::canonicalize(exe)) else { return false };
+    a == b
+}
+
+fn tree_listeners(root: i32, controller_exe: Option<&Path>) -> Listeners {
     let listening = listening_inodes();
     let mut found = Listeners::default();
     if listening.is_empty() {
@@ -230,7 +241,7 @@ fn tree_listeners(root: i32) -> Listeners {
                     && let Some(addr) = listening.get(&i)
                     && owned.insert(i)
                 {
-                    let relay = pid == root && addr.split(':').next() == Some(RELAY_ADDR_HEX);
+                    let relay = (pid == root || runs_exe(pid, controller_exe)) && addr.split(':').next() == Some(RELAY_ADDR_HEX);
                     if relay && found.relay == 0 {
                         found.relay = 1;
                     } else {
@@ -371,7 +382,7 @@ pub async fn run(fixture: &Fixture, spec: RunSpec) -> RunOutcome {
 
     let status = loop {
         watch.observe(pid);
-        let l = tree_listeners(pid);
+        let l = tree_listeners(pid, Some(&spec.exe));
         listeners = listeners.max(l.unexpected);
         relay_listeners = relay_listeners.max(l.relay);
         if spec.sample_memory {
@@ -508,7 +519,7 @@ mod oracle_tests {
             .expect("python3");
         let mut line = String::new();
         std::io::BufRead::read_line(&mut std::io::BufReader::new(child.stdout.as_mut().unwrap()), &mut line).unwrap();
-        let n = tree_listeners(child.id() as i32);
+        let n = tree_listeners(child.id() as i32, None);
         let _ = child.kill();
         let _ = child.wait();
         assert_eq!(n, Listeners { unexpected: 1, relay: 0 }, "listener held by the root process must be counted");
@@ -517,10 +528,14 @@ mod oracle_tests {
     /// Spawn `python3` listening on `addrs` (in this process or in a child)
     /// and return what the tree check sees.
     fn listeners_of(script: &str) -> Listeners {
+        listeners_with(script, None)
+    }
+
+    fn listeners_with(script: &str, controller_exe: Option<&Path>) -> Listeners {
         let mut child = std::process::Command::new("python3").args(["-I", "-c", script]).stdout(Stdio::piped()).spawn().expect("python3");
         let mut line = String::new();
         std::io::BufRead::read_line(&mut std::io::BufReader::new(child.stdout.as_mut().unwrap()), &mut line).unwrap();
-        let n = tree_listeners(child.id() as i32);
+        let n = tree_listeners(child.id() as i32, controller_exe);
         let _ = child.kill();
         let _ = child.wait();
         n
@@ -540,6 +555,18 @@ mod oracle_tests {
         // Held by a child of the controller (a browser process, say): unexpected.
         let child = "import subprocess,sys,time\nsubprocess.Popen([sys.executable,'-I','-c',\"import socket,time; s=socket.socket(); s.bind(('127.83.0.1',0)); s.listen(); time.sleep(2)\"])\ntime.sleep(0.5); print('up', flush=True); time.sleep(30)";
         assert_eq!(listeners_of(child), Listeners { unexpected: 1, relay: 0 });
+        // ... unless that child runs the controller executable (the Rust
+        // client transport spawns `schlub stdio`): here python stands in.
+        let py = which_python();
+        assert_eq!(listeners_with(child, Some(&py)), Listeners { unexpected: 0, relay: 1 }, "{py:?}");
+    }
+
+    fn which_python() -> PathBuf {
+        let out = std::process::Command::new("python3")
+            .args(["-I", "-c", "import sys,os; print(os.path.realpath(sys.executable))"])
+            .output()
+            .unwrap();
+        PathBuf::from(String::from_utf8(out.stdout).unwrap().trim())
     }
 
     #[test]

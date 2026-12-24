@@ -63,6 +63,14 @@ const MODAL_PATIENCE: Duration = Duration::from_millis(1000);
 /// own element that is still rendering is waited for, a target that lives in
 /// a frame is reported without using up the deadline.
 const FRAME_ONLY_QUIET: Duration = Duration::from_millis(500);
+/// How long a dispatch whose guard could not be read waits for the tab's
+/// close to be reported before calling the input's destination unknown. A
+/// page that closes its own tab in answer to the input (`window.close()`)
+/// fails the read before the browser reports the tab gone; on a loaded host
+/// that report came after the read (an S2 gate run on the S5 branch). The
+/// input was sent either way: the wait only decides between "sent, then the
+/// tab closed" and "unknown", and never repeats anything.
+const CLOSE_REPORT_WAIT: Duration = Duration::from_millis(500);
 /// How long a drag waits for the page to start an HTML drag-and-drop.
 const DRAG_START_WAIT: Duration = Duration::from_millis(250);
 /// Samples of an in-place actionability check (`ready_in_place`).
@@ -1723,6 +1731,11 @@ impl Session {
             GuardRead::Gone => return Ok(false),
             GuardRead::Closed => return Err(closed(self)),
             GuardRead::Failed => {
+                let until = deadline.min(Instant::now() + CLOSE_REPORT_WAIT);
+                let closing = super::session::wait_state(&self.state, until, |_| false).await;
+                if matches!(&closing, Err(e) if e.code == ErrorCode::TabClosed) {
+                    return Err(closed(self));
+                }
                 return Err(BrowserError::new(
                     ErrorCode::OutcomeUnknown,
                     "Schlub could not confirm where the input landed. Check the page before retrying.",

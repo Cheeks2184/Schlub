@@ -26,6 +26,12 @@ export const PAIRED_MEASURES = [
   { key: "toolCalls", label: "Tool calls", digits: 2 },
   { key: "wallMs", label: "Wall time (ms)", digits: 0 },
   { key: "costUsd", label: "Cost (USD)", digits: 4 },
+  // Write-delta counts (measures.mjs writeDeltaFields). They are per-run counts, not costs: an arm
+  // that delivers deltas should show a positive difference in deltas delivered, and a negative one
+  // in observes after a write is the saved turn. Reading them as savings would be wrong.
+  { key: "writingActs", label: "Writing acts (count per run)", digits: 2 },
+  { key: "deltasDelivered", label: "Deltas delivered (count per run)", digits: 2 },
+  { key: "observeAfterWrite", label: "Observes right after a write (count per run)", digits: 2 },
 ];
 
 const BOOTSTRAP_RESAMPLES = 2000;
@@ -187,5 +193,6 @@ export function compareMarkdown(c) {
     }
   }
   out.push("", "Negative differences are savings for the arm. An interval that includes zero is inconclusive. Adoption also needs no new safety failure (docs/benchmarks.md, Experiments that guide v1).");
+  out.push("The write-delta rows are counts, not savings: a write-delta arm should show more deltas delivered than the default, and fewer observes right after a write.");
   return out.join("\n") + "\n";
 }
