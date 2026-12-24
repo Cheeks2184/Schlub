@@ -3,7 +3,7 @@
   "startedAt": "2026-12-24T01:01:30.678Z",
   "config": {
     "tasks": 20,
-    "cpuPolicy": "taskset -c 6-11 nice -n 10 (set by the caller)",
+    "cpuPolicy": "set by the caller (taskset, nice); the cores used are in host.affinity. Corrected after the run: this label first read \"taskset -c 6-11\", a fixed string, while the measured affinity was 0-5",
     "base": "/tmp/sb5-z3o6my0uvzqu",
     "allowedOrigin": "http://127.0.0.1:41661",
     "formUrl": "http://127.0.0.1:41661/form"

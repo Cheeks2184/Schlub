@@ -27,7 +27,7 @@ With the Rust client: `Client::builder(exe).upload("receipt", path).download_dir
 
 ## Sites
 
-File grants work only on the sites you choose. Each upload goes only into a page (or framed page) from one of those sites. Only those sites' pages can start a download you can keep. Only their pages can be printed.
+File grants work only on the sites you choose. Each upload goes only into a page (or framed page) from one of those sites. Only those sites' pages, and framed pages from those sites, can start a download you can keep. Only their pages can be printed, and a page is not printed while it shows a framed page from another site.
 
 - **One site allowed** (one `--allow-origin`, no `--allow-frame-origin`): that site is chosen automatically. Nothing else to add.
 - **Several sites allowed**: name the ones that handle files with `--transfer-origin`. Schlub will not start until you do, so a file meant for one site is never offered to the others. Each named site must also be allowed with `--allow-origin` or `--allow-frame-origin`.

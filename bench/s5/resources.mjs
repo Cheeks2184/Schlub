@@ -381,7 +381,7 @@ async function main() {
   const evidence = {
     tool: "bench/s5/resources.mjs",
     startedAt,
-    config: { tasks: args.tasks, cpuPolicy: "taskset -c 6-11 nice -n 10 (set by the caller)", base, allowedOrigin: allowed, formUrl },
+    config: { tasks: args.tasks, cpuPolicy: "set by the caller (taskset, nice); the cores used are in host.affinity", base, allowedOrigin: allowed, formUrl },
     host: hostFacts(),
     error: null,
   };

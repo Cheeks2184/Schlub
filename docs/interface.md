@@ -396,7 +396,7 @@ S5 adds operator controls and changes no tool's arguments ([S5](s5.md)).
 
 - A navigation, redirect or popup to an origin with less than page access is `denied`, as an unlisted origin is. A frame from an origin with less than frame access stays blank, and an action targeting it is `denied`.
 - `extract` fields that read an `href` (`"read": "href"` with `type` `url` or `string`) return origin and path, with `?…` or `#…` for a withheld query or fragment. Use the row's ref with `within` to follow the link.
-- `file` kinds refused for a site outside the bound transfer sites answer `denied` with `detail.reason: "site_not_granted"` and `detail.site` (an origin). A download such a site starts is `refused`.
+- `file` kinds refused for a site outside the bound transfer sites answer `denied` with `detail.reason: "site_not_granted"` and `detail.site` (an origin). A download such a site starts, from a page or a framed page, is `refused`. `printPdf` is also refused while the page holds a framed document from such a site.
 - `describe` adds `grants.frameOrigins` and `grants.resourceOrigins` when granted, and `grants.files.sites`.
 
 ## Adapter conformance
