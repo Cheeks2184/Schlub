@@ -305,7 +305,7 @@ impl Session {
             None => None,
             Some(sel) => Some(self.scope_backend(sel, deadline).await?),
         };
-        let (parts, found) = self.find_parts(needle, root, MAX_FIND_SHOWN, deadline).await?;
+        let (parts, found, more) = self.find_parts(needle, root, MAX_FIND_SHOWN, deadline).await?;
         let marks = self.page_marks(deadline).await?;
         let key = search_key(needle);
         let mut matches = Vec::new();
@@ -354,9 +354,11 @@ impl Session {
         }
         let shown = matches.len();
         out.insert("matches".into(), Value::Array(matches));
-        // More places hold the text than are shown: narrow with a longer text
-        // or a `scope`. (Several matches in one row count once as a place.)
-        out.insert("truncated".into(), json!(found.total > shown && found.backends.len() > shown));
+        // More places may hold the text than are shown: the search kept only
+        // its first candidates, places were left unread at the cap, or the
+        // budget ran out. Narrow with a longer text or a `scope`. (Several
+        // matches in one row are one place.)
+        out.insert("truncated".into(), json!(found.cut() || more || shown < parts.len()));
         Ok(Value::Object(out))
     }
 
@@ -364,19 +366,11 @@ impl Session {
     /// counted over the document (a large table can be searched although it
     /// is too large to read).
     async fn scope_backend(&self, sel: &Selector, deadline: Instant) -> Res<i64> {
-        if let SelectorKind::Ref(r) = &sel.kind {
-            let entry = match self.refs.lock().expect("refs poisoned").lookup(r) {
-                super::refs::Lookup::Live(e) => Some(e.backend),
-                _ => None,
-            };
-            // A live ref is still checked against the page before it is used.
-            if let Some(b) = entry {
-                let (idx, loader) = self.index_for(sel, deadline).await?;
-                let t = self.resolve_in(&idx, &loader, sel, deadline).await?;
-                return Ok(if t.backend == b { b } else { t.backend });
-            }
-            let (t, _) = self.resolve(sel, deadline).await?;
-            return Ok(t.backend);
+        // A ref is checked against the page in the part it came from (or the
+        // whole page) before it is used.
+        if sel.is_ref() {
+            let (idx, loader) = self.index_for(sel, deadline).await?;
+            return Ok(self.resolve_in(&idx, &loader, sel, deadline).await?.backend);
         }
         if sel.within.is_none() && self.countable(sel) {
             return self.one_in_document_pub(sel, deadline).await;

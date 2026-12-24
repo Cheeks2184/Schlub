@@ -200,6 +200,8 @@ impl Pass {
         let key = match (&sel.kind, &sel.within) {
             (SelectorKind::Ref(r), _) => format!("ref {r}"),
             (_, Some(w)) => anchor_key(w),
+            // The target read as its own part (counted over the document).
+            (_, None) if s.countable(sel) => anchor_key(sel),
             (_, None) => String::new(),
         };
         if let Some(i) = self.parts.iter().position(|(k, _)| *k == key && !key.is_empty()) {

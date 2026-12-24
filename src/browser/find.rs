@@ -76,33 +76,61 @@ const FIND_FN: &str = r#"function(needle, max, countMax, exact) {
     return out;
   };
   const shown = (e) => typeof e.checkVisibility !== 'function' || e.checkVisibility({ visibilityProperty: true });
-  // Pre-order with an explicit stack; an entry is [element, parentEntry].
-  // An element whose text holds the needle and none of whose children does is
-  // a smallest match.
+  // The text a person could read in an element: its text nodes, without
+  // script, style, template, noscript or textarea content (which
+  // `textContent` includes), through open shadow roots.
+  const ownKey = (e) => {
+    let t = '';
+    const walk = (n) => {
+      for (let c = n.firstChild; c; c = c.nextSibling) {
+        if (c.nodeType === 3) t += c.data;
+        else if (c.nodeType === 1 && !skip[c.tagName]) walk(c);
+      }
+      if (n.nodeType === 1 && n.shadowRoot) walk(n.shadowRoot);
+    };
+    walk(e);
+    return key(t);
+  };
+  // Pre-order with an explicit stack: every element whose text holds the
+  // needle (`textContent` is a quick, loose test), with its nearest such
+  // ancestor. Elements that cannot hold it are not descended, except shadow
+  // hosts and their ancestors.
   const stack = [[this, null]];
-  const holds = new Map();
   const order = [];
   while (stack.length) {
     const [e, parent] = stack.pop();
     if (skip[e.tagName]) continue;
     const has = key(e.textContent).includes(want);
     if (!has && !hosts.has(e)) continue;
-    const entry = { e, has, deeper: false, parent };
-    if (has) {
-      order.push(entry);
-      for (let p = parent; p && !p.deeper; p = p.parent) p.deeper = true;
-    }
+    const entry = { e, parent, covered: false };
+    if (has) order.push(entry);
     const c = kids(e);
     for (let k = c.length - 1; k >= 0; k--) stack.push([c[k], has ? entry : parent]);
   }
-  for (const entry of order) {
-    if (entry.deeper || !shown(entry.e)) continue;
-    // `text` selectors: only elements whose shown text (or all their text) is
-    // exactly the needle; a smallest element that holds more is no answer.
-    if (exact && key(entry.e.innerText) !== want && key(entry.e.textContent) !== want) continue;
-    total++;
-    if (els.length < max) els.push(entry.e);
-    if (total >= countMax) break;
+  // Smallest first (reverse pre-order visits every element before its
+  // ancestors): an element is a match when no rendered element inside it is
+  // one, it is rendered, and its readable text holds the needle (or, with
+  // `exact`, is the needle). A match covers its ancestors. A hidden element,
+  // or one that only seemed to hold the needle through script text, covers
+  // nothing, so a rendered ancestor is judged on its own.
+  const found = [];
+  for (let k = order.length - 1; k >= 0; k--) {
+    const entry = order[k];
+    if (entry.covered || !shown(entry.e)) continue;
+    const own = ownKey(entry.e);
+    const ok = exact ? (own === want || key(entry.e.innerText) === want) : own.includes(want);
+    if (!ok) continue;
+    found.push(entry.e);
+    for (let p = entry.parent; p && !p.covered; p = p.parent) p.covered = true;
+    if (found.length >= countMax) break;
+  }
+  // Document order. Past `countMax`, the first ones in document order are
+  // not known, so the last found are kept as the sample (`total` says so).
+  found.reverse();
+  total = found.length;
+  for (const e of found) {
+    if (els.length >= max) break;
+    els.push(e);
   }
   return {els, total};
 }"#;
@@ -335,13 +363,22 @@ pub const MAX_FIND_SHOWN: usize = 10;
 
 impl Session {
     /// The parts holding the text `needle` (or inside element `root`), for
-    /// `observe {find}`: up to `max`, document order, with the total count.
-    pub async fn find_parts(&self, needle: &str, root: Option<i64>, max: usize, deadline: Instant) -> Res<(Vec<FoundPart>, TextMatches)> {
+    /// `observe {find}`: up to `max`, document order, with the total count and
+    /// whether candidates were left unread when `max` was reached.
+    pub async fn find_parts(
+        &self,
+        needle: &str,
+        root: Option<i64>,
+        max: usize,
+        deadline: Instant,
+    ) -> Res<(Vec<FoundPart>, TextMatches, bool)> {
         let found = self.text_matches(needle, false, root, MAX_FIND_CANDIDATES, deadline).await?;
         let mut parts: Vec<FoundPart> = Vec::new();
         let mut seen: HashSet<i64> = HashSet::new();
-        for &b in &found.backends {
+        let mut more = false;
+        for (k, &b) in found.backends.iter().enumerate() {
             if parts.len() >= max {
+                more = k < found.backends.len();
                 break;
             }
             let chain = self.ax_chain(b, deadline).await?;
@@ -353,11 +390,18 @@ impl Session {
             if !seen.insert(unit) {
                 continue;
             }
-            let (index, loader) = match self.subtree_index(unit, "ref".into(), deadline).await {
+            // An item too large to read on its own (rare: a list item that
+            // holds a whole section) falls back to the smallest element.
+            let read = match self.subtree_index(unit, "ref".into(), deadline).await {
+                Err(e) if e.code == ErrorCode::BudgetExceeded && unit != b => self.subtree_index(b, "ref".into(), deadline).await,
+                other => other,
+            };
+            let (index, loader) = match read {
                 Ok(v) => v,
                 Err(e) if matches!(e.code, ErrorCode::NotFound | ErrorCode::BudgetExceeded) => continue,
                 Err(e) => return Err(e),
             };
+            let unit = index.subtree.as_ref().map_or(unit, |s| s.backend);
             let inside = chain
                 .iter()
                 .skip(1)
@@ -367,7 +411,7 @@ impl Session {
                 .collect();
             parts.push(FoundPart { backend: unit, index, loader, inside });
         }
-        Ok((parts, found))
+        Ok((parts, found, more))
     }
 }
 

@@ -260,6 +260,9 @@ async fn find_on_a_small_page_matches_what_is_shown() {
     // The inline script that builds the rows holds "Delete" too: never searched.
     let d = h.ok("observe", json!({"find": "Delete"})).await;
     assert_eq!(d["total"], 20, "{d}");
+    // Text that only the script holds is never a match, not even of <body>.
+    let d = h.ok("observe", json!({"find": "createDocumentFragment"})).await;
+    assert_eq!((d["total"].clone(), d["matches"].as_array().unwrap().len()), (json!(0), 0), "{d}");
     // Text inside the Billing form is found with its form controls.
     let d = h.ok("observe", json!({"find": "Billing"})).await;
     assert!(d["total"].as_u64().unwrap() >= 1, "{d}");
