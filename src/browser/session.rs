@@ -838,6 +838,10 @@ pub struct Chooser {
     pub sid: String,
     pub backend: i64,
     pub multiple: bool,
+    /// The frame whose input the chooser fills (`frameId` of the event):
+    /// the document that receives the files, which may differ from the one
+    /// whose control was clicked. Its site is checked before files are set.
+    pub frame: String,
 }
 
 /// Record a chooser. Without a pending upload it is refused (no file is
@@ -847,6 +851,7 @@ pub(crate) fn note_chooser(state: &StateHandle, sid: &str, params: &Value) {
         sid: sid.to_string(),
         backend,
         multiple: params["mode"].as_str() == Some("selectMultiple"),
+        frame: params["frameId"].as_str().unwrap_or_default().to_string(),
     });
     state.update(|s| {
         s.file_choosers += 1;

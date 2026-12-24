@@ -952,7 +952,7 @@ impl Session {
             } else {
                 Err(BrowserError::new(
                     ErrorCode::Denied,
-                    "This site may not receive files: the operator granted file transfers to other sites only. Nothing was sent.",
+                    "This site may not receive files: the operator granted file transfers to other sites only. No file was sent.",
                 )
                 .detail(json!({"reason": "site_not_granted", "site": crate::policy::origin_of(&doc)})))
             }
@@ -972,12 +972,13 @@ impl Session {
             })
             .collect();
         let probe = self.call_on(t.backend, FILE_INPUT_FN, vec![], deadline).await?.unwrap_or(Value::Null);
-        let (sid, backend, multiple, via) = if probe["file"] == true {
+        // `receiver`: the address of the document whose input gets the files.
+        let (sid, backend, multiple, via, receiver) = if probe["file"] == true {
             if probe["disabled"] == true {
                 return Err(BrowserError::new(ErrorCode::NotActionable, "The file input is disabled. Nothing was sent."));
             }
             let route = self.route(t.backend).ok_or_else(|| BrowserError::new(ErrorCode::StaleRef, "The file input is gone."))?;
-            (route.sid, route.raw, probe["multiple"] == true, "input")
+            (route.sid, route.raw, probe["multiple"] == true, "input", self.document_url(t.backend))
         } else {
             // Not an input: click it and answer the chooser it opens.
             let before = self.state.with(|s| s.file_choosers);
@@ -1005,7 +1006,18 @@ impl Session {
                 .state
                 .with(|s| s.chooser.clone())
                 .ok_or_else(|| BrowserError::new(ErrorCode::NotActionable, "The page opened a file chooser without an input to fill."))?;
-            (c.sid, c.backend, c.multiple, "chooser")
+            // The chooser fills an input in its own frame, which need not be
+            // the clicked control's (a page can open another frame's input).
+            // That document receives the files, so its site is the one
+            // checked. An unknown frame has no address and is refused.
+            let receiver = self.state.with(|s| {
+                if c.frame.is_empty() || c.frame == s.main_frame {
+                    s.url.clone()
+                } else {
+                    s.frames.url_of(&c.frame).unwrap_or_default().to_string()
+                }
+            });
+            (c.sid, c.backend, c.multiple, "chooser", receiver)
         };
         if names.len() > 1 && !multiple {
             return Err(BrowserError::new(
@@ -1017,7 +1029,8 @@ impl Session {
                 },
             ));
         }
-        site_check(self.document_url(t.backend))?;
+        // Immediately before the files are set: the receiving document now.
+        site_check(receiver)?;
         mark.mark();
         self.page_in(&sid, "DOM.setFileInputFiles", json!({"files": files, "backendNodeId": backend}), deadline).await?;
         // Read back what the input holds now (names and sizes only).

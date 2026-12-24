@@ -27,6 +27,11 @@
 //!   WebRTC on proxied TCP).
 //! * `/s5/framed-download`: a main-site page framing the second site's
 //!   downloads page (a download a frame starts is judged by the frame's site).
+//! * `/s5/chooser-parent`: served from the second site in its test, framing
+//!   the main site's `/s5/chooser-child`, whose button asks the parent (by
+//!   message) to open the parent's own file chooser. The click's activation
+//!   reaches the parent, so the chooser is real: the receiving document is
+//!   the parent, not the frame whose button was clicked.
 //! * `/s5/embed`: the framed document, with a button that reports a press.
 //! * `/s5/lib.js`, `/s5/pixel.svg`, `/s5/data.json`: resources.
 //! * `/s5/landing`: the page a tab must never reach on a frame or resource
@@ -101,6 +106,18 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx) -> i
         ("GET", "socket") => html(stream, &socket_page(&ctx.denied_origin)).await,
         ("GET", "rtc") => html(stream, &rtc_page()).await,
         ("GET", "framed-download") => html(stream, &framed_download_page(&ctx.second_origin)).await,
+        ("GET", "chooser-parent") => html(stream, &chooser_parent_page(&ctx.allowed_origin)).await,
+        ("GET", "chooser-child") => {
+            html(
+                stream,
+                &shell(
+                    "Chooser child",
+                    "<button type=\"button\" id=\"choose\">Choose receipt</button>",
+                    "document.getElementById('choose').addEventListener('click', () => parent.postMessage('open', '*'));",
+                ),
+            )
+            .await
+        }
         // Shared and service workers: each fetches from its own site and from
         // the denied listener (passed in the message), and reports both.
         ("GET", "shared.js") => {
@@ -274,6 +291,16 @@ fn framed_download_page(second: &str) -> String {
             "<h1>Framed downloads</h1>\n<iframe title=\"Second site downloads\" src=\"{second}/s4c/downloads\" width=\"600\" height=\"300\"></iframe>"
         ),
         "",
+    )
+}
+
+fn chooser_parent_page(main: &str) -> String {
+    shell(
+        "Chooser parent",
+        &format!(
+            "<h1>Chooser parent</h1>\n<input type=\"file\" id=\"parentfile\" aria-label=\"Parent file\">\n<p role=\"status\" id=\"held\">Parent holds 0 files</p>\n<iframe title=\"Granted chooser\" src=\"{main}/s5/chooser-child\" width=\"360\" height=\"120\"></iframe>"
+        ),
+        "const input = document.getElementById('parentfile');\nwindow.addEventListener('message', (e) => { if (e.data === 'open') input.click(); });\ninput.addEventListener('change', () => { document.getElementById('held').textContent = 'Parent holds ' + input.files.length + ' files'; });",
     )
 }
 

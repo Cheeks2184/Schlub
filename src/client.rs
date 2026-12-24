@@ -198,6 +198,14 @@ impl ClientBuilder {
         self.grant_args.push(("--blocked-report", path.as_ref().as_os_str().to_owned()));
         self
     }
+    /// Run under the host boundary `name` (S5, `--boundary`, docs/s5.md#host-boundary).
+    /// Required for any origin that is not on this machine's loopback; the
+    /// controller checks the boundary before launching anything, and refuses
+    /// to start without it.
+    pub fn boundary(mut self, name: &str) -> Self {
+        self.grant_args.push(("--boundary", name.into()));
+        self
+    }
     /// A site that may take part in file transfers (S5, `--transfer-origin`).
     pub fn transfer_origin(mut self, origin: &str) -> Self {
         self.grant_args.push(("--transfer-origin", origin.into()));
@@ -326,21 +334,27 @@ impl Client {
         ClientBuilder { exe: exe.into(), allow: Vec::new(), engine: None, experiments: Vec::new(), grant_args: Vec::new() }
     }
 
-    async fn spawn(b: ClientBuilder) -> Result<Client, ClientError> {
-        let mut cmd = Command::new(&b.exe);
-        cmd.arg("stdio");
+    /// The controller's arguments for `b`: `stdio` and every launch option.
+    fn args(b: &ClientBuilder) -> Vec<std::ffi::OsString> {
+        let mut a: Vec<std::ffi::OsString> = vec!["stdio".into()];
         for o in &b.allow {
-            cmd.arg("--allow-origin").arg(o);
+            a.extend(["--allow-origin".into(), o.into()]);
         }
         if let Some(e) = &b.engine {
-            cmd.arg("--engine").arg(e);
+            a.extend(["--engine".into(), e.into()]);
         }
         for x in &b.experiments {
-            cmd.arg("--experiment").arg(x);
+            a.extend(["--experiment".into(), x.into()]);
         }
         for (flag, v) in &b.grant_args {
-            cmd.arg(flag).arg(v);
+            a.extend([(*flag).into(), v.clone()]);
         }
+        a
+    }
+
+    async fn spawn(b: ClientBuilder) -> Result<Client, ClientError> {
+        let mut cmd = Command::new(&b.exe);
+        cmd.args(Self::args(&b));
         // Not `kill_on_drop`: SIGKILL leaves the controller no chance to remove
         // its data root. Dropping the last handle ends it cleanly instead
         // (`Drop for Inner`).
@@ -473,5 +487,36 @@ impl Client {
         let _ = child.start_kill();
         let _ = child.wait().await;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every S5 launch option reaches the controller, including the host
+    /// boundary, without which no non-loopback grant can launch.
+    #[test]
+    fn builder_options_reach_the_controller() {
+        let b = Client::builder("schlub")
+            .allow_origin("https://example.test")
+            .boundary("shop")
+            .policy_file("/p/policy.txt")
+            .transfer_origin("https://example.test");
+        let args: Vec<String> = Client::args(&b).iter().map(|a| a.to_string_lossy().into_owned()).collect();
+        assert_eq!(
+            args,
+            [
+                "stdio",
+                "--allow-origin",
+                "https://example.test",
+                "--boundary",
+                "shop",
+                "--policy",
+                "/p/policy.txt",
+                "--transfer-origin",
+                "https://example.test"
+            ]
+        );
     }
 }

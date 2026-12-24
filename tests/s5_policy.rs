@@ -321,6 +321,22 @@ async fn transfers_are_bound_to_sites() {
     // The page's own send finds no file to send.
     s.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Send statement", "frame": f}})).await;
 
+    // A chooser is judged by the document that receives the files, not by
+    // the frame whose button was clicked: here the granted main site's frame
+    // asks its ungranted second-site parent to open the parent's chooser.
+    s.ok("navigate", json!({"kind": "go", "url": format!("{second}/s5/chooser-parent")})).await;
+    let f = s.frame("Granted chooser").await.expect("chooser frame");
+    let refused = s
+        .call("file", json!({"kind": "upload", "target": {"role": "button", "name": "Choose receipt", "frame": f}, "files": ["receipt"]}))
+        .await;
+    assert_eq!(
+        (refused["error"]["code"].clone(), refused["error"]["detail"]["reason"].clone(), refused["error"]["detail"]["site"].clone()),
+        (json!("denied"), json!("site_not_granted"), json!(second)),
+        "{refused}"
+    );
+    let text = s.ok("observe", json!({"view": "text"})).await;
+    assert!(text.to_string().contains("Parent holds 0 files"), "no file reached the parent: {text}");
+
     // Printing: the main site yes, the second site no.
     s.ok("navigate", json!({"kind": "go", "url": fx.s4c_url("print")})).await;
     s.ok("file", json!({"kind": "printPdf"})).await;
