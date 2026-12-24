@@ -275,6 +275,13 @@ fn browser_main(controller: i32) -> Option<i32> {
 }
 
 pub async fn run(fixture: &Fixture, spec: RunSpec) -> RunOutcome {
+    // Paths served before this run (a fixture can be shared by several runs)
+    // never arm the signal. Taken before the controller starts, so a page it
+    // loads quickly is never mistaken for an earlier one (PR #13 review).
+    let mut served_from = match spec.disturbance {
+        Disturbance::SignalControllerAfterServe { .. } => Some(fixture.snapshot().allowed_paths.len()),
+        _ => None,
+    };
     let tmp = make_temp_dir();
     let mut cmd = match &spec.transport {
         Transport::Cli => {
@@ -369,12 +376,6 @@ pub async fn run(fixture: &Fixture, spec: RunSpec) -> RunOutcome {
     };
     let mut armed = commits.is_some();
     let mut signal_at = None;
-    // Paths served before this run (a fixture can be shared by several runs)
-    // never arm the signal.
-    let mut served_from = match spec.disturbance {
-        Disturbance::SignalControllerAfterServe { .. } => Some(fixture.snapshot().allowed_paths.len()),
-        _ => None,
-    };
     let mut signalled = false;
     let mut signalled_ms = None;
 
