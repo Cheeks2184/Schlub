@@ -238,7 +238,7 @@ Any of them except `ref` may add `within` (another target, one level). Matching 
 - Action evidence: `{kind, before, after}` for expectations, `value` for fill and type when the field holds something else, `checked`, `selected`, `focus`, `scroll` and drag `mode`. `attempts` (more than 1) when an attempt was stopped before any input reached the page and the action was checked again ([guard](actionability.md#the-dispatch-guard)).
 - Records in a view that share a role and name carry `in`: their row's text without its controls' names, or their section's heading.
 - `status`, `alert` and `tooltip` records without a name carry their visible text as `text`, so a message such as "Saved" is part of the semantic view and of its deltas.
-- Current-page addresses in results are origin and path only. Explicitly extracted links can include query strings and fragments. A withheld query or fragment shows as `?…` or `#…`.
+- Current-page addresses in results are origin and path only. A withheld query or fragment shows as `?…` or `#…`. Until S5, explicitly extracted links kept their query strings and fragments; since [S5](#s5-implemented-subset) they follow the same rule.
 - `data.dialog: true` when a dialog is open after the action.
 
 **Error codes now in use.** `stale_view` (an evicted, never issued, other-document or differently scoped base or cursor, a scope that is gone, or a delta whose new view would be incomplete), `occluded` (with `detail.occludedBy`), `ambiguous` (with `error.candidates`: ref, role, name and surrounding text of up to five matches) and `outcome_unknown` (an action was sent and its expectation did not become true). S3 errors name their `phase`: `resolve`, `actionability`, `dispatch`, `verify`, `when`, `observe`, `wait`, `extract` or `events` (S1 and S2 phases such as `launch`, `navigate` and `queue` are unchanged).
@@ -374,6 +374,30 @@ The warning `file_chooser_refused` is no longer given for the chooser an `upload
 | Waiting for a chooser after a click / for a download a navigation started | 2 s / 2 s |
 
 **MCP.** `schlub_file` is an opt-in group: listed only when the operator granted files or a folder. The core list stays at twelve tools and 14,829 bytes; with the file group, thirteen tools and 16,250 bytes, both under the 16 KiB budget the adapter tests enforce ([budget](s4c.md#tool-description-budget)).
+
+## S5 implemented subset
+
+S5 adds operator controls and changes no tool's arguments ([S5](s5.md)).
+
+**Launch options** (`run`, `stdio`, `mcp`; the Rust client's builder has the same):
+
+| Option | Effect |
+| --- | --- |
+| `--allow-origin O` | Page access, as before: a tab may open `O`; it may also be framed and loaded from. |
+| `--allow-frame-origin O` | Frame access: `O` may be shown, read and acted in inside another page's frame, never opened as a tab. |
+| `--allow-resource-origin O` | Resource access: `O` may serve scripts, styles, images, fonts, fetches and workers, and is never a readable document. |
+| `--policy FILE` | Grants from a file, one `page\|frame\|resource ORIGIN` per line, `#` comments. Any other line stops the launch (exit 2) with its line number. |
+| `--blocked-report FILE` | At exit, the refused origins with the access each needed, as a policy file with every line commented out. Without the flag, the same text goes to standard error when anything was blocked. |
+| `--boundary NAME` | Required when any origin is not loopback. Checked before launch ([host boundary](s5.md#host-boundary)). |
+| `--transfer-origin O` | A page or frame origin that may take part in file transfers ([decision](s5.md#file-grants-per-site)). |
+| `schlub cleanup [--dry-run]` | Operator command: remove proven leftovers of a killed controller ([lifetime](s5.md#lifetime)). |
+
+**Results.**
+
+- A navigation, redirect or popup to an origin with less than page access is `denied`, as an unlisted origin is. A frame from an origin with less than frame access stays blank, and an action targeting it is `denied`.
+- `extract` fields that read an `href` (`"read": "href"` with `type` `url` or `string`) return origin and path, with `?…` or `#…` for a withheld query or fragment. Use the row's ref with `within` to follow the link.
+- `file` kinds refused for a site outside the bound transfer sites answer `denied` with `detail.reason: "site_not_granted"` and `detail.site` (an origin). A download such a site starts is `refused`.
+- `describe` adds `grants.frameOrigins` and `grants.resourceOrigins` when granted, and `grants.files.sites`.
 
 ## Adapter conformance
 
