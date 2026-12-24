@@ -97,6 +97,23 @@ impl H {
         self.ledger()
     }
 
+    /// Wait until `request status` reports `id` as `pending` (admitted and
+    /// running), so an event that follows is known to happen after dispatch.
+    /// Fails if the request finishes first, or after 20 s.
+    async fn wait_admitted(&self, id: &str) {
+        let end = Instant::now() + Duration::from_secs(20);
+        loop {
+            let s = self.ok("request", json!({"kind": "status", "requestId": id})).await;
+            match s["state"].as_str() {
+                Some("pending") => return,
+                Some("unknown") => {}
+                other => panic!("{id} is {other:?} before it was seen running: {s}"),
+            }
+            assert!(Instant::now() < end, "{id} was not admitted within 20 s: {s}");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    }
+
     /// `request status` for an ID, once it is no longer pending (bounded).
     async fn settled_status(&self, id: &str) -> Value {
         let end = Instant::now() + Duration::from_secs(6);
@@ -612,7 +629,9 @@ async fn lost_replies_never_cause_a_second_write() {
         .with_timeout(Duration::from_secs(5));
     let c = h.c.clone();
     let lost = tokio::spawn(async move { c.call(call).await });
-    tokio::time::sleep(Duration::from_millis(400)).await;
+    // Lose the reply once the request is admitted and running (its target is
+    // still missing, so nothing has been sent).
+    h.wait_admitted("t6-lost-before").await;
     lost.abort();
     let _ = lost.await;
     let s = h.settled_status("t6-lost-before").await;

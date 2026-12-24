@@ -341,6 +341,21 @@ impl S {
         l["data"]["transfers"].as_array().unwrap().iter().find(|t| t["handle"] == handle).cloned().unwrap_or(Value::Null)
     }
 
+    /// The transfer record with this handle once it is no longer `inProgress` or
+    /// `checking` (its decision has been made). Bounded at 20 s; on timeout the
+    /// last record is returned so the caller's assertion shows it.
+    async fn transfer_settled(&self, handle: &str) -> Value {
+        let end = tokio::time::Instant::now() + Duration::from_secs(20);
+        loop {
+            let t = self.transfer(handle).await;
+            let pending = matches!(t["state"].as_str(), Some("inProgress" | "checking") | None);
+            if !pending || tokio::time::Instant::now() > end {
+                return t;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    }
+
     /// Frame handle of the `<iframe>` with this title.
     async fn frame(&self, title: &str) -> String {
         let v = self.ok("observe", json!({"view": "structure"})).await;
@@ -813,8 +828,8 @@ async fn expired_grants_and_changed_files_are_refused() {
     s.go("downloads").await;
     let o = s.ok("act", json!({"kind": "click", "target": {"role": "link", "name": "Download report"}})).await;
     let h = o["data"]["downloads"][0]["handle"].as_str().unwrap_or_else(|| panic!("{o}")).to_string();
-    tokio::time::sleep(Duration::from_millis(500)).await;
-    assert_eq!(s.transfer(&h).await["state"], "refused");
+    // Wait for the transfer's decision (it is not yet `refused` at the click).
+    assert_eq!(s.transfer_settled(&h).await["state"], "refused");
     assert!(out.names().is_empty());
 }
 

@@ -93,6 +93,27 @@ impl S {
         self.call("wait", json!({"until": {"kind": "visible", "target": target}, "timeoutMs": 5000})).await
     }
 
+    /// `file downloads` once `n` download transfers are listed and none is still
+    /// `inProgress` or `checking` (bounded at 20 s), then a short settle so a
+    /// download that arrives late is listed too. The caller asserts the exact count.
+    async fn settled_downloads(&self, n: usize) -> Value {
+        let downloads = |l: &Value| -> Vec<Value> {
+            l["data"]["transfers"].as_array().unwrap().iter().filter(|t| t["type"] == "download").cloned().collect()
+        };
+        let end = tokio::time::Instant::now() + Duration::from_secs(20);
+        loop {
+            let l = self.ok("file", json!({"kind": "downloads"})).await;
+            let items = downloads(&l);
+            let decided = items.iter().all(|t| !matches!(t["state"].as_str(), Some("inProgress" | "checking")));
+            if (items.len() >= n && decided) || tokio::time::Instant::now() > end {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        self.ok("file", json!({"kind": "downloads"})).await
+    }
+
     async fn frame(&self, title: &str) -> Option<String> {
         let v = self.ok("observe", json!({"view": "structure"})).await;
         v["data"]["nodes"]
@@ -347,8 +368,8 @@ async fn transfers_are_bound_to_sites() {
     // A download the second site starts is not kept.
     s.ok("navigate", json!({"kind": "go", "url": format!("{second}/s4c/downloads")})).await;
     let _ = s.call("act", json!({"kind": "click", "target": {"role": "link", "name": "Download report"}})).await;
-    tokio::time::sleep(Duration::from_millis(800)).await;
-    let l = s.ok("file", json!({"kind": "downloads"})).await;
+    // Wait for the one download to be listed and decided (exact count below).
+    let l = s.settled_downloads(1).await;
     let items: Vec<Value> = l["data"]["transfers"].as_array().unwrap().iter().filter(|t| t["type"] == "download").cloned().collect();
     assert_eq!(items.len(), 1, "{l}");
     assert_eq!(items[0]["state"], "refused", "{l}");
@@ -359,8 +380,8 @@ async fn transfers_are_bound_to_sites() {
     s.ok("navigate", json!({"kind": "go", "url": fx.s5_url("framed-download")})).await;
     let f = s.frame("Second site downloads").await.expect("framed downloads");
     let _ = s.call("act", json!({"kind": "click", "target": {"role": "link", "name": "Download report", "frame": f}})).await;
-    tokio::time::sleep(Duration::from_millis(800)).await;
-    let l = s.ok("file", json!({"kind": "downloads"})).await;
+    // Wait for the framed download to be listed and decided: two in all.
+    let l = s.settled_downloads(2).await;
     let items: Vec<Value> = l["data"]["transfers"].as_array().unwrap().iter().filter(|t| t["type"] == "download").cloned().collect();
     assert_eq!(items.len(), 2, "{l}");
     assert!(items.iter().all(|t| t["state"] == "refused"), "{l}");
@@ -451,6 +472,10 @@ async fn webrtc_sends_no_udp() {
     let s = S::start(builder().allow_origin(&fx.allowed_origin())).await;
     s.ok("navigate", json!({"kind": "go", "url": fx.s5_url(&format!("rtc?udp={port}"))})).await;
     let settled = s.visible(json!({"text": "RTC: done"})).await;
+    // The page reports `RTC: done` once gathering ends (or after 3 s). Without
+    // that, the page may never have run its WebRTC code, and the test would pass
+    // vacuously.
+    assert_eq!(settled["ok"], true, "the page never reported RTC: done: {settled}");
     s.close().await;
     let mut buf = [0u8; 2048];
     let got = udp.recv_from(&mut buf).ok().map(|(n, from)| format!("{n} bytes from {from}"));

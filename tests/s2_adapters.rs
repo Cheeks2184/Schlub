@@ -32,9 +32,15 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader, Lines};
 use tokio::process::{Child, ChildStdin, ChildStdout, Command};
 
 const MODERN: &str = "2026-07-28";
-/// How long to let a cancellable `wait` run before cancelling it. Long enough
-/// for a cold launch to finish, so the cancel lands inside the wait itself.
+/// Fixed delay before cancelling a cancellable `wait` (the one-shot CLI cancel),
+/// and the window for the dropped-call check. Neither has a status channel to
+/// observe admission through. Persistent peers wait for the request to be
+/// admitted instead (see the `*_wait_admitted` helpers), so a slow cold launch
+/// cannot make a cancel land before the request exists.
 const CANCEL_AFTER: Duration = Duration::from_millis(1500);
+/// Longest a status poll waits for a request to be admitted. Generous for a cold
+/// browser launch on a slow host; reaching it is a real fault, not timing.
+const ADMIT_DEADLINE: Duration = Duration::from_secs(20);
 
 fn exe() -> PathBuf {
     PathBuf::from(env!("CARGO_BIN_EXE_schlub"))
@@ -305,12 +311,37 @@ async fn stdio_call(p: &mut Peer, req: &Value) -> Value {
     r.get("result").cloned().unwrap_or_else(|| panic!("schlub.call failed at the protocol level: {r}"))
 }
 
+/// Wait until the controller has admitted `request_id` on this stdio peer: its
+/// status is `pending`, so a cancel sent now reaches the running request. The
+/// polled call is the only one in flight, so any other response means the
+/// request finished before it could be cancelled.
+async fn stdio_wait_admitted(p: &mut Peer, request_id: &str) {
+    let started = Instant::now();
+    loop {
+        let id = p.id();
+        let status = json!({"v": 1, "id": format!("admit-{id}"), "op": "request", "args": {"kind": "status", "requestId": request_id}});
+        p.send(&json!({"jsonrpc": "2.0", "id": id, "method": "schlub.call", "params": status})).await;
+        let r = p.recv().await;
+        assert_eq!(r["id"], id, "{request_id} finished before it could be cancelled: {r}");
+        let o = &r["result"];
+        assert_eq!(o["ok"], true, "{o}");
+        match o["data"]["state"].as_str() {
+            Some("pending") => return,
+            Some("unknown") => {}
+            other => panic!("{request_id} is {other:?} before it could be cancelled: {o}"),
+        }
+        assert!(started.elapsed() < ADMIT_DEADLINE, "{request_id} was not admitted within {ADMIT_DEADLINE:?}: {o}");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
 /// Start `req` and cancel it from a second request; returns (cancelled
 /// outcome, cancel request's outcome).
 async fn stdio_cancel(p: &mut Peer, req: &Value) -> (Value, Value) {
     let first = p.id();
     p.send(&json!({"jsonrpc": "2.0", "id": first, "method": "schlub.call", "params": req})).await;
-    tokio::time::sleep(CANCEL_AFTER).await;
+    // Cancel only once the call is admitted and running.
+    stdio_wait_admitted(p, req["id"].as_str().unwrap()).await;
     let second = p.id();
     let cancel = json!({"v": 1, "id": "g-cancel-req", "op": "request", "args": {"kind": "cancel", "requestId": req["id"]}});
     p.send(&json!({"jsonrpc": "2.0", "id": second, "method": "schlub.call", "params": cancel})).await;
@@ -395,6 +426,22 @@ async fn mcp_status(p: &mut Peer, request_id: &str) -> Value {
     o["data"].clone()
 }
 
+/// Wait until the server has admitted `request_id` (status `pending`), so a
+/// `notifications/cancelled` sent now reaches the running call.
+async fn mcp_wait_admitted(p: &mut Peer, request_id: &str) {
+    let started = Instant::now();
+    loop {
+        let s = mcp_status(p, request_id).await;
+        match s["state"].as_str() {
+            Some("pending") => return,
+            Some("unknown") => {}
+            other => panic!("{request_id} is {other:?} before it could be cancelled: {s}"),
+        }
+        assert!(started.elapsed() < ADMIT_DEADLINE, "{request_id} was not admitted within {ADMIT_DEADLINE:?}: {s}");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn golden_mcp() {
     let fx = fixture().await;
@@ -414,7 +461,8 @@ async fn golden_mcp() {
     // send no response for that call. The outcome is read back from the ledger.
     let call_id = p.id();
     p.send(&json!({"jsonrpc": "2.0", "id": call_id, "method": "tools/call", "params": tool_call(&cancellable())})).await;
-    tokio::time::sleep(CANCEL_AFTER).await;
+    // Cancel only once the call is admitted and running.
+    mcp_wait_admitted(&mut p, "g-cancel").await;
     p.send(&json!({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": call_id, "reason": "test"}})).await;
     let started = Instant::now();
     let status = loop {
@@ -471,6 +519,22 @@ async fn client_call(c: &Client, req: &Value) -> Value {
     serde_json::to_value(c.call(as_call(req)).await.expect("transport")).unwrap()
 }
 
+/// Client counterpart of `stdio_wait_admitted`: wait until `request_id` is `pending`.
+async fn client_wait_admitted(c: &Client, request_id: &str) {
+    let started = Instant::now();
+    loop {
+        let s = c.call(Call::status(request_id)).await.expect("transport");
+        let d = s.data.clone().unwrap_or_default();
+        match d["state"].as_str() {
+            Some("pending") => return,
+            Some("unknown") => {}
+            other => panic!("{request_id} is {other:?} before it could be cancelled: {d}"),
+        }
+        assert!(started.elapsed() < ADMIT_DEADLINE, "{request_id} was not admitted within {ADMIT_DEADLINE:?}: {d}");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn golden_client() {
     let fx = fixture().await;
@@ -491,7 +555,8 @@ async fn golden_client() {
     got.insert("timeout", normalize(client_call(&c, &timeout()).await, &origin));
     let to_cancel = cancellable();
     let (cancelled, cancel) = tokio::join!(client_call(&c, &to_cancel), async {
-        tokio::time::sleep(CANCEL_AFTER).await;
+        // Cancel only once the wait is admitted and running.
+        client_wait_admitted(&c, "g-cancel").await;
         client_call(&c, &json!({"v": 1, "id": "g-cancel-req", "op": "request", "args": {"kind": "cancel", "requestId": "g-cancel"}})).await
     });
     assert_eq!(cancel["ok"], true, "{cancel}");
@@ -683,7 +748,8 @@ async fn a_signal_cancels_persistent_work_promptly() {
     let fx = fixture().await;
     let mut p = Peer::spawn("stdio", &fx.allowed_origin()).await;
     p.send(&json!({"jsonrpc": "2.0", "id": 1, "method": "schlub.call", "params": never("sig", 30_000)})).await;
-    tokio::time::sleep(CANCEL_AFTER).await;
+    // Signal only once the wait is admitted and running.
+    stdio_wait_admitted(&mut p, "sig").await;
     // SAFETY: plain kill(2) on our own live child.
     unsafe { libc::kill(p.child.id().unwrap() as i32, libc::SIGTERM) };
     let started = Instant::now();
