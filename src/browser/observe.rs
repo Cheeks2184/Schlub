@@ -403,6 +403,15 @@ impl Session {
                 listed.push(panel);
             }
             if !listed.is_empty() {
+                // A top-level line, because agents in run 4 (279b16e) never
+                // sent the nested `scrollTo` and kept scrolling by guessed
+                // distances, a find after each step.
+                if listed.iter().any(|p| p.get("scrollTo").is_some()) {
+                    out.insert(
+                        "next".into(),
+                        json!("Not drawn yet. Send a panel's scrollTo as the act: it scrolls until an item with this text is drawn."),
+                    );
+                }
                 out.insert("scrollable".into(), Value::Array(listed));
             }
         }

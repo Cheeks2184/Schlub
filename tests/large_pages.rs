@@ -391,6 +391,7 @@ async fn an_empty_find_names_the_panels_that_scroll() {
     // until an item holding the text is drawn: sent as is, it brings the
     // row into view in one request, and a find then sees it.
     let to = panel["scrollTo"].clone();
+    assert!(d["next"].as_str().is_some_and(|n| n.contains("scrollTo")), "{d}");
     // Only an item inside this panel can answer it.
     assert_eq!(to["to"], json!({"role": "listitem", "hasText": "Item 0047", "within": {"ref": panel["ref"]}}), "{d}");
     assert_eq!(to["target"]["ref"], panel["ref"], "{d}");
@@ -408,7 +409,7 @@ async fn an_empty_find_names_the_panels_that_scroll() {
     assert_eq!(code(&o), "not_found", "{}", show(&o));
     // A find that matches lists no panels.
     let d = h.ok("observe", json!({"find": "Results"})).await;
-    assert!(d["total"].as_u64().unwrap() >= 1 && d.get("scrollable").is_none(), "{d}");
+    assert!(d["total"].as_u64().unwrap() >= 1 && d.get("scrollable").is_none() && d.get("next").is_none(), "{d}");
     // Refs from a find work on a page that reads whole (they read as changed
     // when resolved in a whole-page read). This list reuses an item's element
     // for the next item after a delete, so the result is named by its text:
