@@ -811,11 +811,17 @@ pub(crate) fn policy_decision(ev: &Event, conn: &Connection, policy: &OriginPoli
         policy.record_blocked(url, need);
         let origin = origin_of(url);
         let is_nav = ev.params["resourceType"] == "Document";
+        let frame = ev.params["frameId"].as_str().unwrap_or_default();
         if let Some(state) = state {
             state.update(|s| {
                 s.denials.count += 1;
                 if is_nav {
                     s.denials.navigations += 1;
+                    // A child frame's document: views report it blocked until
+                    // the browser's error page (or anything else) commits there.
+                    if !frame.is_empty() && frame != s.main_frame {
+                        s.frames.nav_refused(frame);
+                    }
                 }
                 if !s.denials.origins.contains(&origin) && s.denials.origins.len() < MAX_DENIAL_ORIGINS {
                     s.denials.origins.push(origin);

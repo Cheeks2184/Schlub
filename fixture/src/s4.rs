@@ -484,6 +484,12 @@ document.getElementById('locate').addEventListener('click', () => {
 // Native media controls: record what the player did, not what was clicked.
 const tone = document.getElementById('tone');
 tone.addEventListener('play', () => post('pickers', 'media', 'play'));
+// The browser rebuilds its media controls as the audio loads; tests read the
+// controls only after this (once, even if loading finished before this ran).
+let mediaReady = false;
+const ready = () => { if (!mediaReady && tone.readyState >= 4) { mediaReady = true; post('pickers', 'mediaready', 'yes'); } };
+tone.addEventListener('canplaythrough', ready);
+ready();
 tone.addEventListener('pause', () => post('pickers', 'media', 'pause'));
 tone.addEventListener('volumechange', () => post('pickers', 'media', tone.muted ? 'muted' : 'unmuted'));
 document.getElementById('notify').addEventListener('click', async () => {

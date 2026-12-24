@@ -130,6 +130,12 @@ pub struct Frames {
     /// Bounded by [`MAX_FRAME_HANDLES`]; a frame past it is unknown, and a
     /// download from an unknown frame is refused.
     urls: HashMap<String, String>,
+    /// Child frames whose latest document request the origin policy refused,
+    /// until the frame commits a document. Chrome commits its error page a
+    /// moment after the refusal; a read in between finds the frame's initial
+    /// empty document, which is reported `blocked` from this, not as an
+    /// empty frame of some origin. Bounded by [`MAX_FRAME_HANDLES`].
+    refused_navs: std::collections::HashSet<String>,
 }
 
 impl Frames {
@@ -188,10 +194,25 @@ impl Frames {
     /// A frame committed a document: its earlier documents are gone.
     pub fn navigated(&mut self, frame_id: &str, loader: &str, url: &str) {
         self.docs.retain(|d| d.frame_id != frame_id || d.loader == loader);
+        self.refused_navs.remove(frame_id);
         if self.urls.len() < MAX_FRAME_HANDLES || self.urls.contains_key(frame_id) {
             self.urls.insert(frame_id.to_string(), url.to_string());
         }
         self.changes += 1;
+    }
+
+    /// The origin policy refused a child frame's document request (S5).
+    pub fn nav_refused(&mut self, frame_id: &str) {
+        if self.refused_navs.len() < MAX_FRAME_HANDLES {
+            self.refused_navs.insert(frame_id.to_string());
+        }
+        self.changes += 1;
+    }
+
+    /// Whether a frame's latest document request was refused and it has not
+    /// committed a document since.
+    pub fn refused_pending(&self, frame_id: &str) -> bool {
+        self.refused_navs.contains(frame_id)
     }
 
     /// The committed URL of a child frame, if it is known.
@@ -205,6 +226,7 @@ impl Frames {
         // A frame moving to another process commits there again; until it
         // does, a download it starts is from an unknown site.
         self.urls.remove(frame_id);
+        self.refused_navs.remove(frame_id);
         self.changes += 1;
     }
 
@@ -212,6 +234,7 @@ impl Frames {
     pub fn top_replaced(&mut self) {
         self.docs.clear();
         self.urls.clear();
+        self.refused_navs.clear();
         self.changes += 1;
     }
 
@@ -223,6 +246,7 @@ impl Frames {
             self.docs.retain(|d| d.sid.as_deref() != Some(s.as_str()));
             if let Some(c) = self.children.iter().find(|c| c.sid == s) {
                 self.urls.remove(&c.frame_id);
+                self.refused_navs.remove(&c.frame_id);
             }
             let nested: Vec<String> = self.children.iter().filter(|c| c.parent_sid == s).map(|c| c.sid.clone()).collect();
             self.children.retain(|c| c.sid != s);
@@ -984,5 +1008,21 @@ mod tests {
         assert_eq!(f.handle("F2"), "f2");
         assert_eq!(f.handle("F1"), "f1");
         assert_eq!(f.frame_of_handle("f2"), Some("F2"));
+    }
+
+    #[test]
+    fn a_refused_frame_navigation_lasts_until_the_frame_commits() {
+        let mut f = Frames::default();
+        f.nav_refused("F1");
+        f.nav_refused("F2");
+        assert!(f.refused_pending("F1") && f.refused_pending("F2"));
+        // The error page (or any later document) commits.
+        f.navigated("F1", "L1", "chrome-error://chromewebdata/");
+        assert!(!f.refused_pending("F1"));
+        f.detached("F2");
+        assert!(!f.refused_pending("F2"));
+        f.nav_refused("F3");
+        f.top_replaced();
+        assert!(!f.refused_pending("F3"));
     }
 }

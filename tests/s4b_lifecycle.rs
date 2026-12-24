@@ -119,6 +119,54 @@ impl H {
     /// Each tab's own events keep their order (its sequence number); tabs are
     /// merged by page time. Each tab posts its own entries, so the server may
     /// receive them out of order. Waits until the log stops growing.
+    /// A ledger position to compare later entries against, taken only once
+    /// the pages have finished reporting what already happened. Pages report
+    /// through asynchronous `fetch`, so an event can reach the ledger after
+    /// the call that caused it has returned: on a loaded CI runner tab `a`'s
+    /// own `autofocus` (logged by the page before the mark, by its page
+    /// time) reached the ledger after `ledger().len()` was read, and a test
+    /// asserting that tab saw nothing failed. This waits (bounded) for every
+    /// focus event in `expect` (`"<tab name> <event prefix>"`), then until the
+    /// ledger stops changing for 300 ms. A missing expected event panics: the
+    /// page did not start as the test assumes.
+    async fn settled_mark(&self, expect: &[&str]) -> usize {
+        let end = Instant::now() + Duration::from_secs(5);
+        loop {
+            let seen = self.focus_events(0);
+            let missing: Vec<&&str> = expect.iter().filter(|x| !seen.iter().any(|e| e.starts_with(**x))).collect();
+            if missing.is_empty() {
+                break;
+            }
+            assert!(Instant::now() < end, "the page never reported {missing:?}: {seen:?}");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        let mut last = self.ledger().len();
+        let mut quiet_since = Instant::now();
+        while quiet_since.elapsed() < Duration::from_millis(300) && Instant::now() < end {
+            tokio::time::sleep(Duration::from_millis(30)).await;
+            let n = self.ledger().len();
+            if n != last {
+                last = n;
+                quiet_since = Instant::now();
+            }
+        }
+        last
+    }
+
+    /// Focus events from ledger position `from`, as `"<tab name> <event>"`,
+    /// in arrival order (no waiting).
+    fn focus_events(&self, from: usize) -> Vec<String> {
+        self.ledger()[from..]
+            .iter()
+            .filter(|e| e.page == "tabs" && e.action == "focus")
+            .filter_map(|e| {
+                let mut it = e.item.splitn(4, ' ');
+                let (_, _, name, ev) = (it.next()?, it.next()?, it.next()?, it.next()?);
+                Some(format!("{name} {ev}"))
+            })
+            .collect()
+    }
+
     async fn focus_log(&self, from: usize) -> Vec<String> {
         let mut last = usize::MAX;
         let end = Instant::now() + Duration::from_secs(3);
@@ -747,7 +795,12 @@ async fn pickers_and_permissions_are_refused_honestly() {
     assert_eq!(h.entries("pickers", "geo", 1).await, vec!["denied:1".to_string()]);
     assert_eq!(h.entries("pickers", "notify", 1).await, vec!["denied".to_string()]);
 
-    // Native media controls are in the page's view and work.
+    // Native media controls are in the page's view and work. They are read
+    // once the audio has loaded, from a fresh view: the browser rebuilds its
+    // media controls as the media loads, and a ref from the first view was
+    // (correctly) stale on a loaded run.
+    assert_eq!(h.entries("pickers", "mediaready", 1).await, vec!["yes".to_string()], "the audio loaded");
+    let v = h.ok("observe", json!({"view": "semantic"})).await;
     let play = node(&v, "play");
     h.ok("act", json!({"kind": "click", "target": {"ref": play}})).await;
     assert_eq!(h.entries("pickers", "media", 1).await, vec!["play".to_string()]);
@@ -1111,7 +1164,9 @@ async fn pages_cannot_move_the_foreground() {
     // A popup asks for its opener.
     let o = h.click(None, "Open popup").await;
     let p = o.data.unwrap()["newTabs"][0]["tab"].as_str().unwrap().to_string();
-    let from = h.ledger().len();
+    // The popup's own start-up and the opener's reaction to losing the front
+    // must be in the ledger before the mark (`settled_mark`).
+    let from = h.settled_mark(&["a focusin note", "a-p script"]).await;
     h.click(Some(&p), "Focus opener").await;
     tokio::time::sleep(Duration::from_millis(500)).await;
     let log = h.focus_log(from).await;
@@ -1512,7 +1567,9 @@ async fn dialogs_in_background_tabs_do_not_unsettle_the_foreground() {
 async fn background_windows_start_in_the_background() {
     let h = H::start().await;
     h.go(None, "tabs?name=a").await;
-    let from = h.ledger().len();
+    // Tab `a`'s own start-up (its `autofocus`) is reported asynchronously and
+    // must not be mistaken for a reaction to the new window (`settled_mark`).
+    let from = h.settled_mark(&["a script", "a focusin note"]).await;
     let d = h.ok("tab", json!({"kind": "new", "newWindow": true, "focus": false, "url": h.fx.s4_url("tabs?name=w")})).await;
     assert_eq!(d["foreground"], "t1", "{d}");
     let log = h.focus_log(from).await;
