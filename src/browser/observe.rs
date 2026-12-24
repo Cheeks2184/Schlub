@@ -370,8 +370,12 @@ impl Session {
                 marks.scrollers.iter().filter(|(b, _)| root.is_none_or(|r| r == **b)).map(|(b, d)| (*b, d)).collect();
             panels.sort_by_key(|p| p.0);
             let mut listed = Vec::new();
-            for (b, dirs) in panels.into_iter().take(MAX_FIND_PANELS) {
-                // A panel too large to read on its own is left out.
+            // A panel too large to read on its own is left out and the next
+            // one tried, with at most twice the shown number of reads.
+            for (b, dirs) in panels.into_iter().take(2 * MAX_FIND_PANELS) {
+                if listed.len() >= MAX_FIND_PANELS {
+                    break;
+                }
                 let Ok((idx, loader)) = self.subtree_index(b, "ref".into(), deadline).await else { continue };
                 let Some(pos) = idx.subtree.as_ref().map(|s| s.root) else { continue };
                 let t = self.target_for(&idx, &loader, Hit::Node(pos));
@@ -385,12 +389,15 @@ impl Session {
                 // only where the container's role says what its items are
                 // (ARIA required owned elements); `hasText` is the caller's
                 // text as written, so a match that differs only in case or
-                // spacing answers `not_found` rather than another item.
+                // spacing answers `not_found` rather than another item. The
+                // item must be inside this panel (`within`), so an item with
+                // the same text elsewhere, outside the find's scope, is never
+                // the answer (review of the pre-S6 branch).
                 if let Some(item) = item_role(&t.role) {
                     panel["scrollTo"] = json!({
                         "kind": "scroll",
                         "target": {"ref": t.r#ref},
-                        "to": {"role": item, "hasText": needle},
+                        "to": {"role": item, "hasText": needle, "within": {"ref": t.r#ref}},
                     });
                 }
                 listed.push(panel);

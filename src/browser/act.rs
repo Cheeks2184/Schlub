@@ -1901,12 +1901,15 @@ impl Session {
     }
 
     /// Let the page settle after input sent inside an action, and record the
-    /// instant the settle was measured from when it succeeded, so `act` knows
-    /// the page was already quiet after this input (`input_settled_from`).
+    /// instant the settle was measured from (`input_settled_from`), so the
+    /// answer's own settle is measured from it too: free when the page went
+    /// quiet, and at once at its bound when it did not, instead of waiting a
+    /// second full bound (review of the pre-S6 branch: a busy page paid 1.5 s
+    /// twice after scroll-to).
     async fn settle_input(&self, deadline: Instant) -> bool {
         let start = Instant::now();
         let ok = self.settle_since(start, deadline).await;
-        self.state.quietly(|s| s.input_settled_from = ok.then_some(start));
+        self.state.quietly(|s| s.input_settled_from = Some(start));
         ok
     }
 

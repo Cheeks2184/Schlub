@@ -1491,6 +1491,9 @@ fn huge_page(query: &str, seed: u32) -> Result<String, PageError> {
     let twin = param_u32(query, "twin", 0, 1)? == 1;
     let rebuild = param_u32(query, "rebuild", 0, 1)? == 1;
     let remove = param_u32(query, "remove", 0, 1)? == 1;
+    // `busy=1`: a counter that changes every 30 ms, so the page never goes
+    // quiet and every settle reaches its bound (pre-S6 settling tests).
+    let busy = param_u32(query, "busy", 0, 1)? == 1;
     let result = ResultMode::from_query(query)?;
     let body = r##"<h1>Orders archive</h1>
 <table aria-label="Orders"><tbody id="rows"></tbody></table>
@@ -1506,7 +1509,8 @@ fn huge_page(query: &str, seed: u32) -> Result<String, PageError> {
         ""
     };
     let twin = if twin { "\n<section aria-label=\"Billing \"><h2>Old billing</h2></section>" } else { "" };
-    let body = format!("{body}{controls}{twin}");
+    let ticker = if busy { "\n<p id=\"ticker\">0</p>" } else { "" };
+    let body = format!("{body}{controls}{twin}{ticker}");
     let body = match result.status_html() {
         "" => body,
         status => body.replacen("</h1>\n", &format!("</h1>\n{status}\n"), 1),
@@ -1515,7 +1519,12 @@ fn huge_page(query: &str, seed: u32) -> Result<String, PageError> {
     // has the same elements and behaviour as before the options existed.
     let rebuild = if rebuild { "const REBUILD = true;\n" } else { "" };
     let remove = if remove { "const REMOVE = true;\n" } else { "" };
-    let script = format!("const ROWS = {rows};\nconst GROW = {grow};\n{rebuild}{remove}{}", result.script(HUGE_JS));
+    let busy = if busy {
+        "let ticks = 0;\nsetInterval(() => { document.getElementById('ticker').textContent = String(++ticks); }, 30);\n"
+    } else {
+        ""
+    };
+    let script = format!("const ROWS = {rows};\nconst GROW = {grow};\n{rebuild}{remove}{busy}{}", result.script(HUGE_JS));
     Ok(document("huge", "Orders archive", seed, HUGE_CSS, &body, &script))
 }
 
@@ -1800,6 +1809,9 @@ mod tests {
         assert!(!plain.contains("const REBUILD") && !plain.contains("id=\"result\"") && !plain.contains("const RESULT "));
         assert!(page_html("huge", "rows=5&grow=9&rebuild=1").unwrap().contains("const REBUILD = true;"));
         assert_eq!(page_html("huge", "rebuild=2").unwrap_err(), PageError::BadRequest);
+        assert!(page_html("huge", "rows=1000&busy=1").unwrap().contains("setInterval"));
+        assert!(!page_html("huge", "rows=1000").unwrap().contains("ticker"));
+        assert_eq!(page_html("huge", "busy=2").unwrap_err(), PageError::BadRequest);
         let visible = page_html("huge", "rows=5&result=visible").unwrap();
         assert!(visible.contains("<h1>Orders archive</h1>\n<p role=\"status\" id=\"result\"></p>"), "status line after the heading");
         assert!(visible.contains("const RESULT = \"visible\";"));

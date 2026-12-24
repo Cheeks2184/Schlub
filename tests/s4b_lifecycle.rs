@@ -1597,3 +1597,20 @@ async fn a_tab_closing_mid_navigation_is_tab_closed() {
     h.ok_on(Some("t1"), "act", json!({"kind": "fill", "target": {"role": "textbox", "name": "Note"}, "text": "on"})).await;
     h.close().await;
 }
+
+/// Activity inside an out-of-process frame counts toward its tab, as in a
+/// same-process frame (review of the pre-S6 branch: once activity reports
+/// worked, the frame session's reports were still dropped). An unconfirmed
+/// click that changes the cross-site frame says the page changed.
+#[tokio::test]
+async fn activity_in_an_out_of_process_frame_counts() {
+    let h = H::with_second().await;
+    h.go(None, "frames").await;
+    let (_, frames) = frames_view(&h).await;
+    for title in ["Shipping", "Billing"] {
+        let f = frames[title].0.clone();
+        let o = h.call("act", json!({"kind": "click", "target": {"role": "button", "name": "Save", "frame": f}})).await;
+        assert!(o.ok && o.effect == Effect::Dispatched, "{title}: {}", show(&o));
+        assert_eq!(o.data.as_ref().unwrap()["changed"], true, "{title}: {}", show(&o));
+    }
+}

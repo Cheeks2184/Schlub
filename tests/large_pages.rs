@@ -391,7 +391,8 @@ async fn an_empty_find_names_the_panels_that_scroll() {
     // until an item holding the text is drawn: sent as is, it brings the
     // row into view in one request, and a find then sees it.
     let to = panel["scrollTo"].clone();
-    assert_eq!(to["to"], json!({"role": "listitem", "hasText": "Item 0047"}), "{d}");
+    // Only an item inside this panel can answer it.
+    assert_eq!(to["to"], json!({"role": "listitem", "hasText": "Item 0047", "within": {"ref": panel["ref"]}}), "{d}");
     assert_eq!(to["target"]["ref"], panel["ref"], "{d}");
     let o = h.call("act", to).await;
     assert!(o.ok, "the offered scroll finds the row: {}", show(&o));
@@ -466,5 +467,33 @@ async fn a_find_keeps_refs_from_an_earlier_view_working() {
     let gone = json!({"kind": "hidden", "target": {"role": "listitem", "hasText": "Item 0002"}});
     let o = h.call("act", json!({"kind": "click", "target": {"ref": del}, "expect": gone})).await;
     assert!(o.ok && o.effect == Effect::Verified, "the view's button ref still works: {}", show(&o));
+    h.close().await;
+}
+
+/// With activity reports working, a page that never goes quiet holds every
+/// settle to its 1.5 s bound. An answer that waits is bounded by it, and a
+/// settle owed to the next operation takes at most half that operation's time,
+/// so a short timeout still leaves time for the read itself (review of the
+/// pre-S6 branch). `busy=1` changes a counter every 30 ms.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_busy_page_bounds_every_settle() {
+    let h = H::start().await;
+    h.open("rows=1000&busy=1").await;
+    for _ in 0..3 {
+        // A verified fill owes its settle to the next operation.
+        let o = h.call("act", json!({"kind": "fill", "target": {"label": "City"}, "text": "York"})).await;
+        assert!(o.ok && o.effect == Effect::Verified, "{}", show(&o));
+        let o = h.call_within("observe", json!({"view": "text", "scope": {"role": "region", "name": "Billing"}}), 600).await;
+        assert!(o.ok, "the owed settle left the read its time: {}", show(&o));
+    }
+    // An unconfirmed click waits for the page, at most its bound, and says
+    // the page was still busy.
+    let t = Instant::now();
+    let o = h.call("act", json!({"kind": "click", "target": {"text": "Orders archive"}})).await;
+    assert!(o.ok && o.effect == Effect::Dispatched, "{}", show(&o));
+    assert!(t.elapsed() < Duration::from_millis(3000), "settling is bounded: {:?} {}", t.elapsed(), show(&o));
+    assert!(t.elapsed() >= Duration::from_millis(1400), "it waited for quiet: {:?}", t.elapsed());
+    assert!(o.warnings.iter().any(|w| w.code == "page_busy"), "{}", show(&o));
+    assert_eq!(o.data.as_ref().unwrap()["changed"], true, "the counter kept changing: {}", show(&o));
     h.close().await;
 }
