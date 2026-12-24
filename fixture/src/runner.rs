@@ -28,8 +28,13 @@ pub enum Disturbance {
     None,
     /// SIGKILL the browser main process as soon as the fixture commits a `crash` write.
     KillBrowserOnCommit,
-    /// Send a signal to the controller after a delay (cancellation tests).
-    SignalController { after: Duration, signal: i32 },
+    /// Send a signal to the controller `after` the allowed origin first serves
+    /// a request whose path starts with `path` during this run ("cancelled
+    /// before dispatch": the page is loaded and a later step is waiting). Tied
+    /// to the page, not to a time from spawn: a CI runner once took over 2 s to
+    /// launch, and a 2 s signal arrived before the navigation had finished, so
+    /// the waiting step had not started.
+    SignalControllerAfterServe { path: &'static str, after: Duration, signal: i32 },
     /// Send a signal to the controller `after` the fixture commits a write
     /// (`stall` and `crash` variants). For "cancelled after dispatch": the
     /// signal follows the server-side effect itself, however slow the host,
@@ -270,6 +275,13 @@ fn browser_main(controller: i32) -> Option<i32> {
 }
 
 pub async fn run(fixture: &Fixture, spec: RunSpec) -> RunOutcome {
+    // Paths served before this run (a fixture can be shared by several runs)
+    // never arm the signal. Taken before the controller starts, so a page it
+    // loads quickly is never mistaken for an earlier one (PR #13 review).
+    let mut served_from = match spec.disturbance {
+        Disturbance::SignalControllerAfterServe { .. } => Some(fixture.snapshot().allowed_paths.len()),
+        _ => None,
+    };
     let tmp = make_temp_dir();
     let mut cmd = match &spec.transport {
         Transport::Cli => {
@@ -363,10 +375,7 @@ pub async fn run(fixture: &Fixture, spec: RunSpec) -> RunOutcome {
         _ => None,
     };
     let mut armed = commits.is_some();
-    let mut signal_at = match spec.disturbance {
-        Disturbance::SignalController { after, signal } => Some((started + after, signal)),
-        _ => None,
-    };
+    let mut signal_at = None;
     let mut signalled = false;
     let mut signalled_ms = None;
 
@@ -390,6 +399,12 @@ pub async fn run(fixture: &Fixture, spec: RunSpec) -> RunOutcome {
             peak_ctrl = peak_ctrl.max(procs::pss_kib(pid));
         }
         ctrl_hwm = ctrl_hwm.max(procs::peak_rss_kib(pid));
+        if let (Some(from), Disturbance::SignalControllerAfterServe { path, after, signal }) = (served_from, &spec.disturbance)
+            && fixture.snapshot().allowed_paths.iter().skip(from).any(|p| p.starts_with(path))
+        {
+            served_from = None;
+            signal_at = Some((Instant::now() + *after, *signal));
+        }
         if let Some((at, sig)) = signal_at
             && !signalled
             && Instant::now() >= at

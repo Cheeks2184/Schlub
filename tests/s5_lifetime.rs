@@ -164,6 +164,35 @@ async fn run(c: &Client, call: Call) -> Value {
     serde_json::to_value(c.call(call).await.expect("transport works")).unwrap()
 }
 
+/// Wait until `hold_id` occupies the session's one slot, so operations sent
+/// afterwards queue behind it instead of racing it for the slot. Two events are
+/// awaited: the request is admitted (`request status` is `pending`), and then
+/// `describe` reports the session busy, which only a running operation causes.
+/// Fails if the session changes state, or after 20 s.
+async fn wait_slot_held(c: &Client, hold_id: &str) {
+    let end = Instant::now() + Duration::from_secs(20);
+    loop {
+        let s = run(c, Call::status(hold_id)).await;
+        match s["data"]["state"].as_str() {
+            Some("pending") => break,
+            Some("unknown") => {}
+            other => panic!("{hold_id} is {other:?} before it held the slot: {s}"),
+        }
+        assert!(Instant::now() < end, "{hold_id} was not admitted within 20 s: {s}");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    loop {
+        let d = run(c, Call::describe()).await;
+        match d["data"]["session"]["state"].as_str() {
+            Some("busy") => return,
+            Some("open") => {}
+            other => panic!("the session is {other:?} while {hold_id} waits: {d}"),
+        }
+        assert!(Instant::now() < end, "{hold_id} did not take the session's slot within 20 s: {d}");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
 /// Run `schlub cleanup` with `TMPDIR` set to `tmp`: (exit code, stdout, stderr).
 async fn cleanup(tmp: &Path, extra: &[&str]) -> (i32, String, String) {
     let out = Command::new(exe()).arg("cleanup").args(extra).env("TMPDIR", tmp).stdin(Stdio::null()).output().await.expect("cleanup runs");
@@ -458,7 +487,8 @@ async fn overload_is_refused_and_recovers() {
         )
         .await
     });
-    tokio::time::sleep(Duration::from_millis(300)).await;
+    // Send the overload only once the holder has the slot (see `wait_slot_held`).
+    wait_slot_held(&c, "ov-hold").await;
     assert!(!hold.is_finished(), "the holding wait finished early; the overload would not be measured");
 
     // Nineteen quick operations arrive while the slot is held.
