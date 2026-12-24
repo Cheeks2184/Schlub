@@ -202,6 +202,9 @@ pub fn browser_args(root: &Path, policy: &OriginPolicy) -> Vec<OsString> {
         // HTTP over TCP only: no QUIC (UDP), which a host boundary blocks and
         // which would only add failed attempts (S5).
         "--disable-quic".into(),
+        // Bounded disk use: the HTTP cache lives in the data root, and Chrome
+        // would otherwise size it from free disk space (S5).
+        format!("--disk-cache-size={}", crate::limits::BROWSER_DISK_CACHE_BYTES).into(),
         "--window-size=1280,720".into(),
         "--disable-features=Translate,OptimizationHints,MediaRouter,DialMediaRouteProvider,AutofillServerCommunication,InterestFeedContentSuggestions,CertificateTransparencyComponentUpdater".into(),
     ];
@@ -417,5 +420,7 @@ mod tests {
             assert!(!s.contains("remote-allow-origins"), "{s}");
         }
         assert!(args.iter().any(|a| a == "--remote-debugging-pipe"));
+        let cache = format!("--disk-cache-size={}", crate::limits::BROWSER_DISK_CACHE_BYTES);
+        assert!(args.iter().any(|a| *a == *cache), "the disk cache is bounded");
     }
 }
