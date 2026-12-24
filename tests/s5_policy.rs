@@ -450,6 +450,8 @@ async fn a_socket_does_not_reach_a_denied_port() {
     let s = S::start(builder().allow_origin(&fx.allowed_origin()).blocked_report(&report)).await;
     s.ok("navigate", json!({"kind": "go", "url": fx.s5_url("socket")})).await;
     let settled = s.visible(json!({"text": "Socket: error"})).await;
+    // The page must have tried the socket, or the test below would pass vacuously.
+    assert_eq!(settled["ok"], true, "the page never reported its socket attempt: {settled}");
     tokio::time::sleep(Duration::from_millis(500)).await;
     s.close().await;
     let st = fx.snapshot();

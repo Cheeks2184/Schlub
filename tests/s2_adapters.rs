@@ -32,9 +32,8 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader, Lines};
 use tokio::process::{Child, ChildStdin, ChildStdout, Command};
 
 const MODERN: &str = "2026-07-28";
-/// Fixed delay before cancelling a cancellable `wait` (the one-shot CLI cancel),
-/// and the window for the dropped-call check. Neither has a status channel to
-/// observe admission through. Persistent peers wait for the request to be
+/// Fixed delay before cancelling a cancellable `wait` in the one-shot CLI,
+/// which has no status channel to observe admission through. Persistent peers wait for the request to be
 /// admitted instead (see the `*_wait_admitted` helpers), so a slow cold launch
 /// cannot make a cancel land before the request exists.
 const CANCEL_AFTER: Duration = Duration::from_millis(1500);
@@ -566,8 +565,16 @@ async fn golden_client() {
     // the maximum length, so the cancellation cannot be built by extending it.
     let long_id = format!("g-dropped-{}", "x".repeat(54));
     assert_eq!(long_id.len(), 64);
-    let dropped = tokio::time::timeout(CANCEL_AFTER, c.call(as_call(&never(&long_id, 30_000)))).await;
-    assert!(dropped.is_err(), "the wait must still be running when dropped");
+    {
+        // Drop the call only once it is admitted and running: a drop before
+        // admission sends a cancel for an unknown request, which is lost.
+        let call = c.call(as_call(&never(&long_id, 30_000)));
+        tokio::pin!(call);
+        tokio::select! {
+            r = &mut call => panic!("the wait must still be running when dropped (finished, ok: {})", r.is_ok()),
+            () = client_wait_admitted(&c, &long_id) => {}
+        }
+    } // the call future is dropped here
     let started = Instant::now();
     loop {
         let s = c.call(Call::status(&long_id)).await.expect("transport");
