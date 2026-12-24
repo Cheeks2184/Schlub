@@ -300,6 +300,10 @@ pub const GUARD_PRE: &str = r#"(() => {
   // script, so it runs in the same dispatch as the page's own listeners.
   globalThis.__schlubVis = 0;
   document.addEventListener('visibilitychange', () => { globalThis.__schlubVis += 1; }, {capture: true});
+  // Window blurs seen, likewise: a switch waits until the old tab has seen
+  // its blur before the new tab gains focus (no moment with two).
+  globalThis.__schlubBlur = 0;
+  window.addEventListener('blur', (e) => { if (e.target === window) globalThis.__schlubBlur += 1; }, {capture: true});
   globalThis.__schlubPre = true;
 })()"#;
 
@@ -797,6 +801,8 @@ impl Session {
         // own count of window requests (`Tabs::opened_since`).
         let tab_mark = self.tabs.upgrade().map(|t| (t.mark(), self.state.with(|s| s.window_opens)));
         let choosers_before = self.state.with(|s| s.file_choosers);
+        // Downloads this input starts are listed in `data.downloads` (S4c).
+        let downloads_mark = self.tabs.upgrade().map(|t| t.transfers().mark());
         // S4a experiment #9 (`--experiment write-delta`, off by default): an
         // action that can write and names no `return` answers with a delta.
         let with_delta;
@@ -889,7 +895,7 @@ impl Session {
                 verified = done.self_check != Some(false);
             } else {
                 let sample = gate.take_sample().expect("an action with an expectation samples it before dispatch");
-                if let Err(e) = self.verify_after_input(expect, sample.bases.clone(), deadline).await {
+                if let Err(e) = self.verify_after_input(expect, &sample, deadline).await {
                     // A new document still loading at the deadline means the
                     // site's answer is in flight (e.g. a form post the server
                     // has not answered): that stays an unknown outcome even
@@ -982,7 +988,13 @@ impl Session {
         {
             self.report_new_tabs(&tabs, mark_seq, opens, &mut data, &mut warnings, deadline).await;
         }
-        if done.dispatched && self.state.with(|s| s.file_choosers) > choosers_before {
+        if let (true, Some(m), Some(tabs)) = (done.dispatched, downloads_mark, self.tabs.upgrade()) {
+            let began = tabs.transfers().began_since(m, &self.handle);
+            if !began.is_empty() {
+                data["downloads"] = json!(began);
+            }
+        }
+        if done.dispatched && self.state.with(|s| s.file_choosers) > choosers_before && !self.state.with(|s| s.upload_pending) {
             data["fileChooser"] = json!({"refused": true});
             warnings.push(Warning::new(
                 "file_chooser_refused",
@@ -2767,6 +2779,9 @@ fn unmet(e: BrowserError, done: &Done, expect: &Predicate, loading: bool) -> Bro
     }
     let what = if unreadable {
         "could not be checked because the page is too large to read that way (see detail.reason)".to_string()
+    } else if e.code == ErrorCode::TransferFailed {
+        // `downloadComplete`: the download ended without completing.
+        "will never appear: the download ended without completing (see detail.reason)".to_string()
     } else if permanent {
         "can never be checked (see detail.reason)".to_string()
     } else {

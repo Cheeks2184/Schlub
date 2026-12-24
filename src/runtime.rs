@@ -31,6 +31,9 @@ pub struct RunConfig {
     /// Measurement switches chosen by the operator (`--experiment`). All off
     /// by default; never settable through a request.
     pub experiments: Experiments,
+    /// The operator's file grants (S4c, `--upload`, `--download-dir`). Empty
+    /// by default: uploads and downloads are then refused.
+    pub grants: Arc<crate::transfer::Grants>,
 }
 
 /// S4a measured experiments (docs/s4a.md#experiments). Each changes default
@@ -135,7 +138,19 @@ pub async fn open(cfg: &RunConfig, deadline: Instant, cancel: &mut watch::Receiv
     };
     let events = engine.take_events().expect("fresh engine has its event stream");
     let attach_deadline = deadline.min(Instant::now() + crate::limits::LAUNCH_BUDGET);
-    let tabs = match Tabs::start(engine.conn.clone(), events, cfg.policy.clone(), cfg.experiments, attach_deadline).await {
+    let transfers = match crate::browser::files::Transfers::new(cfg.grants.clone(), engine.data_path(), engine.conn.clone()) {
+        Ok(t) => t,
+        Err(e) => {
+            let cleanup = engine.close().await;
+            return Err(OpenFailure {
+                error: ErrorBody::new(ErrorCode::Internal, format!("The session's transfer folder could not be made: {e}."))
+                    .phase("launch"),
+                cleanup: Some(cleanup),
+                launch_ms: ms(started.elapsed()),
+            });
+        }
+    };
+    let tabs = match Tabs::start(engine.conn.clone(), events, cfg.policy.clone(), cfg.experiments, transfers, attach_deadline).await {
         Ok(t) => t,
         Err(e) => {
             let mut body = e.phase("launch").into_body();

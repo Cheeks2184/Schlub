@@ -28,6 +28,7 @@ use schlub::policy::OriginPolicy;
 use schlub::protocol::outcome::{ErrorBody, ErrorCode, Outcome};
 use schlub::protocol::registry;
 use schlub::runtime::{Experiments, RunConfig};
+use schlub::transfer::{GrantFlags, Grants};
 use schlub::{doctor, limits};
 
 const USAGE: &str = "\
@@ -51,6 +52,14 @@ Options:
   --experiment NAME      Operator-only measurement switch, off by default: write-delta,
                          network-hints or scoped-reads (docs/s4a.md#experiments). Repeatable.
 
+File grants (S4c; off by default, docs/file-grants.md):
+  --upload NAME=PATH     Let the agent upload this one file, named NAME (a-z, 0-9, . _ -).
+                         Checked and fingerprinted now; refused later if it changes. Repeatable.
+  --download-dir DIR     Keep downloads in quarantine and let the agent copy finished ones,
+                         and printed PDFs, into this folder. Never replaces a file.
+  --transfer-max-bytes N Largest file in either direction (default 67108864, 64 MiB).
+  --grant-ttl SECS       End every file grant this long after start.
+
 Use only with sites and data you control. Docs: docs/guide.md, docs/interface.md.";
 
 #[derive(Debug)]
@@ -58,6 +67,7 @@ struct Common {
     allow: Vec<String>,
     engine: Option<String>,
     experiments: Vec<String>,
+    grants: GrantFlags,
 }
 
 #[derive(Debug)]
@@ -74,13 +84,17 @@ enum Command {
 /// Options shared by `run`, `stdio` and `mcp`. `--json` is accepted only by `run`.
 fn parse_common(args: &[String], allow_json: bool) -> Result<(Common, bool), String> {
     let mut json = false;
-    let mut c = Common { allow: Vec::new(), engine: None, experiments: Vec::new() };
+    let mut c = Common { allow: Vec::new(), engine: None, experiments: Vec::new(), grants: GrantFlags::default() };
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
             "--json" if allow_json => json = true,
             "--allow-origin" => c.allow.push(it.next().ok_or("--allow-origin needs a value")?.clone()),
             "--experiment" => c.experiments.push(it.next().ok_or("--experiment needs a value")?.clone()),
+            "--upload" => c.grants.uploads.push(it.next().ok_or("--upload needs NAME=PATH")?.clone()),
+            "--download-dir" => once(&mut c.grants.download_dir, it.next(), "--download-dir")?,
+            "--transfer-max-bytes" => once(&mut c.grants.max_bytes, it.next(), "--transfer-max-bytes")?,
+            "--grant-ttl" => once(&mut c.grants.ttl, it.next(), "--grant-ttl")?,
             "--engine" => {
                 if c.engine.is_some() {
                     return Err("--engine given twice".into());
@@ -93,6 +107,15 @@ fn parse_common(args: &[String], allow_json: bool) -> Result<(Common, bool), Str
     Ok((c, json))
 }
 
+/// A flag that may be given once, with a value.
+fn once(slot: &mut Option<String>, v: Option<&String>, flag: &str) -> Result<(), String> {
+    if slot.is_some() {
+        return Err(format!("{flag} given twice"));
+    }
+    *slot = Some(v.ok_or_else(|| format!("{flag} needs a value"))?.clone());
+    Ok(())
+}
+
 fn parse_args(args: &[String]) -> Result<Command, String> {
     let rest = args.get(1..).unwrap_or(&[]);
     match args.first().map(String::as_str) {
@@ -103,6 +126,9 @@ fn parse_args(args: &[String]) -> Result<Command, String> {
             let (c, json) = parse_common(rest, true)?;
             if !json {
                 return Err("`run` needs --json (the only output format)".into());
+            }
+            if !c.grants.is_empty() {
+                return Err("file grants need a session: use them with `stdio` or `mcp`".into());
             }
             Ok(Command::Run(c))
         }
@@ -154,6 +180,7 @@ fn config(c: &Common) -> Result<RunConfig, String> {
         policy: Arc::new(OriginPolicy::new(origins)),
         always_check: false,
         experiments,
+        grants: Arc::new(Grants::from_flags(&c.grants)?),
     })
 }
 

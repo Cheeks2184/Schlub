@@ -4,7 +4,8 @@
 //!
 //! The S3 dynamic page pack (`s3`) lives in the same fixture and records its effects in
 //! the same server-side ledger. See `docs/fixtures-s3.md`. The S4b pages (`s4`:
-//! tabs, popups, dialogs, history, frames) use the same ledger.
+//! tabs, popups, dialogs, history, frames) use the same ledger. The S4c pages
+//! (`s4c`: uploads, downloads, printing) record uploads the server itself hashed.
 //!
 //! Nothing in this crate is part of the shipped controller (`publish = false`, and
 //! the product depends on it only as a dev-dependency).
@@ -14,6 +15,7 @@ pub mod procs;
 pub mod runner;
 pub mod s3;
 pub mod s4;
+pub mod s4c;
 pub mod server;
 
 pub use s3::S3Entry;

@@ -163,6 +163,9 @@ async fn deny_permissions(conn: &Connection, deadline: Instant) -> Res<()> {
 struct SwitchPlan {
     new_sid: String,
     old: Option<(String, Option<Arc<Session>>)>,
+    /// The new tab's window, minimized now and to be restored once the new
+    /// tab is in front (`present`).
+    restore: Option<i64>,
 }
 
 /// What an input opened (`Tabs::opened_since`).
@@ -277,14 +280,19 @@ pub struct Tabs {
     version: watch::Sender<u64>,
     /// Serializes foreground switches (one at a time, across all tabs).
     switch_lock: tokio::sync::Mutex<()>,
+    /// Downloads, uploads and printed PDFs of this browser session (S4c).
+    transfers: Arc<super::files::Transfers>,
     me: Weak<Tabs>,
 }
 
 /// Page `document.hasFocus()` and visibility, read in our isolated world.
-/// `[hasFocus, visibilityState, visibility events seen]`, read in our world.
-/// The count is `-1` in a document without our early script (the first blank
-/// page): see `act::GUARD_PRE`.
-const FOCUS_PROBE: &str = "JSON.stringify([document.hasFocus(), document.visibilityState, typeof globalThis.__schlubVis === 'number' ? globalThis.__schlubVis : -1])";
+/// How long a switch waits for the old page to see its blur.
+const BLUR_WAIT: Duration = Duration::from_millis(1000);
+
+/// `[hasFocus, visibilityState, visibility events seen, window blurs seen]`,
+/// read in our world. A count is `-1` in a document without our early script
+/// (the first blank page): see `act::GUARD_PRE`.
+const FOCUS_PROBE: &str = "JSON.stringify([document.hasFocus(), document.visibilityState, typeof globalThis.__schlubVis === 'number' ? globalThis.__schlubVis : -1, typeof globalThis.__schlubBlur === 'number' ? globalThis.__schlubBlur : -1])";
 
 /// A parsed [`FOCUS_PROBE`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -293,11 +301,14 @@ struct Probe {
     visible: bool,
     /// Visibility events seen; `None` where that is not counted.
     vis_events: Option<u64>,
+    /// Window blur events seen; `None` where that is not counted.
+    blur_events: Option<u64>,
 }
 
 fn parse_probe(v: &str) -> Option<Probe> {
     let a: Value = serde_json::from_str(v).ok()?;
-    Some(Probe { focused: a[0] == true, visible: a[1] == "visible", vis_events: a[2].as_i64().and_then(|n| u64::try_from(n).ok()) })
+    let count = |v: &Value| v.as_i64().and_then(|n| u64::try_from(n).ok());
+    Some(Probe { focused: a[0] == true, visible: a[1] == "visible", vis_events: count(&a[2]), blur_events: count(&a[3]) })
 }
 
 impl Tabs {
@@ -308,12 +319,15 @@ impl Tabs {
         events: mpsc::Receiver<Event>,
         policy: Arc<OriginPolicy>,
         experiments: crate::runtime::Experiments,
+        transfers: Arc<super::files::Transfers>,
         deadline: Instant,
     ) -> Res<Arc<Tabs>> {
         // Policy first: browser-level Fetch interception pauses every request from
         // every target (pages, frames, popups, redirect hops, subresources).
         conn.call("Fetch.enable", json!({"patterns": [{"urlPattern": "*", "requestStage": "Request"}]}), None, deadline).await?;
-        conn.call("Browser.setDownloadBehavior", json!({"behavior": "deny"}), None, deadline).await?;
+        // Downloads go to quarantine under a grant, and are denied otherwise;
+        // both are reported to the router (S4c, `files`).
+        transfers.install(deadline).await?;
         deny_permissions(&conn, deadline).await?;
         let (version, _) = watch::channel(0);
         let tabs = Arc::new_cyclic(|me| Tabs {
@@ -323,6 +337,7 @@ impl Tabs {
             reg: Mutex::new(Registry::default()),
             version,
             switch_lock: tokio::sync::Mutex::new(()),
+            transfers,
             me: me.clone(),
         });
         // The router holds the registry only weakly, so dropping the session
@@ -366,6 +381,23 @@ impl Tabs {
             }
         })?;
         Ok(tabs)
+    }
+
+    /// This session's transfer store (S4c).
+    pub fn transfers(&self) -> Arc<super::files::Transfers> {
+        self.transfers.clone()
+    }
+
+    /// The tab a frame belongs to, for a download it started.
+    fn tab_of_frame(&self, frame: &str) -> Option<(String, StateHandle)> {
+        self.with(|r| {
+            // A tab's main frame has its target's ID, even before it navigated.
+            let t = match r.frames.get(frame) {
+                Some(h) => r.by_handle(h),
+                None => r.tabs.iter().find(|t| t.target_id == frame),
+            }?;
+            Some((t.handle.clone(), t.state.clone()))
+        })
     }
 
     fn with<R>(&self, f: impl FnOnce(&Registry) -> R) -> R {
@@ -859,16 +891,43 @@ impl Tabs {
             Some(p) => self.probe(p, deadline).await.ok(),
             None => None,
         };
-        let plan = self.begin_switch(to, deadline).await?;
-        let presented = self.present(&plan.new_sid, page.as_deref().map(|p| (p, before)), deadline).await?;
+        // The tab in front now, read before it is sent back, so the switch
+        // can wait for it to have seen its blur.
+        let old_page = self.with(|r| match r.fg() {
+            Foreground::Stable(h) | Foreground::Switching { to: h } if h != to => {
+                r.by_handle(&h).filter(|t| t.status == Status::Open).and_then(|t| t.page.clone())
+            }
+            _ => None,
+        });
+        // A page with a dialog open cannot answer until it is answered (see
+        // `confirm`): it is not waited for, here or for its blur.
+        let old_before = match old_page.as_ref().filter(|p| p.state.with(|s| s.dialog.is_none())) {
+            Some(p) => self.probe(p, deadline.min(Instant::now() + BLUR_WAIT)).await.ok().filter(|b| b.focused),
+            None => None,
+        };
+        let plan = self.begin_switch(to, true, deadline).await?;
+        if let (Some(op), Some(b)) = (&old_page, old_before) {
+            self.await_blur(op, b, deadline).await;
+        }
+        let presented = self.present(&plan.new_sid, page.as_deref().map(|p| (p, before)), plan.restore, deadline).await?;
         self.finish_switch(to, reason, plan, presented, page, deadline).await
     }
 
-    /// Switch, part 1: mark the switch (input is refused from here), send the
-    /// old tab to the background first, so its blur comes before the new
-    /// tab's focus (headed reference order), and show the new tab's window.
-    /// The new tab may still be starting (paused, see `set_up`).
-    async fn begin_switch(&self, to: &str, deadline: Instant) -> Res<SwitchPlan> {
+    /// Switch, part 1: mark the switch (input is refused from here) and send
+    /// the old tab to the background first, so its blur comes before the new
+    /// tab's focus (headed reference order). The new tab may still be
+    /// starting (paused, see `set_up`).
+    ///
+    /// Turning off focus emulation does not take focus from the tab in front
+    /// (docs/s4b.md#transition-order); only minimizing its window does. With
+    /// `blur_old`, the old tab's window is minimized even when the new tab
+    /// shares it, so the old page loses focus by itself, before the new tab
+    /// is brought forward. Otherwise one bring-to-front would cause both
+    /// changes, delivered to the two renderers separately, and under load the
+    /// new tab's focus could arrive first. The new tab's window is left
+    /// minimized when it was (`SwitchPlan::restore`): restoring it before the
+    /// new tab is in front would show the tab that was there.
+    async fn begin_switch(&self, to: &str, blur_old: bool, deadline: Instant) -> Res<SwitchPlan> {
         let plan = self.update(|r| {
             let new = r.by_handle(to).filter(|t| matches!(t.status, Status::Open | Status::Starting)).map(|t| (t.sid.clone(), t.window))?;
             // The tab presented in front before this switch, if still open.
@@ -911,17 +970,15 @@ impl Tabs {
                 Err(e) => return Err(BrowserError::from(e)),
             }
             // Headless keeps each window's own focus: blur another window by
-            // minimizing it.
-            if let (Some(ow), true) = (old_win, *old_win != new_win) {
+            // minimizing it, and the shared window too with `blur_old`.
+            if let (Some(ow), true) = (old_win, blur_old || *old_win != new_win)
+                && !self.with(|r| r.minimized.contains(ow))
+            {
                 self.set_window(*ow, true, deadline).await?;
             }
         }
-        if let Some(w) = new_win
-            && self.with(|r| r.minimized.contains(&w))
-        {
-            self.set_window(w, false, deadline).await?;
-        }
-        Ok(SwitchPlan { new_sid, old: old.map(|(h, _, _, p)| (h, p)) })
+        let restore = new_win.filter(|w| self.with(|r| r.minimized.contains(w)));
+        Ok(SwitchPlan { new_sid, old: old.map(|(h, _, _, p)| (h, p)), restore })
     }
 
     /// Switch, part 2: bring the new tab to the front and present it focused.
@@ -936,13 +993,30 @@ impl Tabs {
     /// blank page), the state is waited for. A paused tab (`None`, see
     /// `set_up`) has both commands only sent, in order; its replies come once
     /// it runs, and its first script sees only the final state.
-    async fn present(&self, sid: &str, page: Option<(&Session, Option<Probe>)>, deadline: Instant) -> Res<Vec<crate::cdp::Queued>> {
+    ///
+    /// The new tab's window (`restore`) is restored once the tab is in
+    /// front, so the page shown is the new tab.
+    async fn present(
+        &self,
+        sid: &str,
+        page: Option<(&Session, Option<Probe>)>,
+        restore: Option<i64>,
+        deadline: Instant,
+    ) -> Res<Vec<crate::cdp::Queued>> {
         let front = self.conn.enqueue("Page.bringToFront", json!({}), Some(sid), deadline).await?;
         let Some((page, before)) = page else {
+            // A paused tab's commands are only queued: its window is shown
+            // now, and its first script sees only the final state.
+            if let Some(w) = restore {
+                self.set_window(w, false, deadline).await?;
+            }
             let focus = self.conn.enqueue("Emulation.setFocusEmulationEnabled", json!({"enabled": true}), Some(sid), deadline).await?;
             return Ok(vec![front, focus]);
         };
         front.reply(deadline).await?;
+        if let Some(w) = restore {
+            self.set_window(w, false, deadline).await?;
+        }
         let was_visible = before.is_some_and(|b| b.visible);
         let seen_before = before.and_then(|b| b.vis_events);
         // Bounded: a tab that never reports visible is judged by `confirm`.
@@ -956,6 +1030,36 @@ impl Tabs {
         }
         let focus = self.conn.enqueue("Emulation.setFocusEmulationEnabled", json!({"enabled": true}), Some(sid), deadline).await?;
         Ok(vec![focus])
+    }
+
+    /// Wait until the old tab's page has seen its blur (`before` is what it
+    /// reported while still focused). Blink changes a page's focus and
+    /// dispatches its `focusout`/`blur` in one task, and each probe is a task
+    /// of its own, so a read that finds `hasFocus()` false comes after that
+    /// dispatch. The window blur count (`act::GUARD_PRE`) is the direct
+    /// evidence; it cannot rise where the top window had already blurred
+    /// (focus inside a frame) or is not counted, so there two reads in a row
+    /// that find the page unfocused suffice. Bounded (`BLUR_WAIT`): a page
+    /// that cannot answer (a busy script) does not hold the switch, and
+    /// `finish_switch` still confirms that it lost focus.
+    async fn await_blur(&self, page: &Session, before: Probe, deadline: Instant) {
+        let until = deadline.min(Instant::now() + BLUR_WAIT);
+        let mut unfocused = 0;
+        while Instant::now() < until && page.state.with(|s| s.dialog.is_none()) {
+            match self.probe(page, until).await {
+                Ok(p) if !p.focused => {
+                    let counted = matches!((before.blur_events, p.blur_events), (Some(b), Some(n)) if n > b);
+                    unfocused += 1;
+                    if counted || unfocused >= 2 {
+                        return;
+                    }
+                }
+                Ok(_) => unfocused = 0,
+                Err(e) if e.code == ErrorCode::TabClosed => return,
+                Err(_) => {}
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
     }
 
     /// Read [`FOCUS_PROBE`] in our world.
@@ -1283,8 +1387,8 @@ impl Tabs {
             match tokio::time::timeout_at(sdl, self.switch_lock.lock()).await {
                 Ok(guard) => {
                     let begun = async {
-                        let plan = self.begin_switch(&handle, sdl).await?;
-                        let presented = self.present(&sid, None, sdl).await?;
+                        let plan = self.begin_switch(&handle, false, sdl).await?;
+                        let presented = self.present(&sid, None, plan.restore, sdl).await?;
                         Ok::<_, BrowserError>((plan, presented))
                     }
                     .await;
@@ -1540,6 +1644,9 @@ async fn route(tabs: Weak<Tabs>, mut events: mpsc::Receiver<Event>) {
                 t.on_gone(&target, Status::Crashed);
             }
             "Target.targetInfoChanged" => t.on_info_changed(&ev.params["targetInfo"]),
+            "Browser.downloadWillBegin" | "Browser.downloadProgress" if ev.session_id.is_none() => {
+                t.transfers.on_event(&ev, |f| t.tab_of_frame(f));
+            }
             _ => {
                 if let Some(sid) = ev.session_id.as_deref()
                     && let Some(state) = t.state_for_child(sid)

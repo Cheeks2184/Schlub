@@ -234,6 +234,7 @@ pub async fn run(choice: &Choice, launch: bool) -> Report {
         policy: Arc::new(OriginPolicy::default()),
         always_check: true,
         experiments: Default::default(),
+        grants: Default::default(),
     };
     let started = Instant::now();
     let deadline = started + crate::limits::LAUNCH_BUDGET + Duration::from_secs(5);

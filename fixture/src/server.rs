@@ -54,6 +54,8 @@ pub struct FixtureState {
     pub second_accepts: u64,
     /// User-caused effects reported by the S3 dynamic pages (`POST /s3/ledger`), in arrival order.
     pub s3: Vec<S3Entry>,
+    /// Files received by `POST /s4c/upload`, hashed by the server (S4c).
+    pub s4c_uploads: Vec<crate::s4c::UploadEntry>,
 }
 
 /// Notification sent when a submission arrives for the `crash` variant, so the test
@@ -264,7 +266,7 @@ pub(crate) struct Request {
 
 async fn read_request(stream: &mut TcpStream) -> std::io::Result<Option<Request>> {
     let mut buf = Vec::with_capacity(1024);
-    let mut chunk = [0u8; 2048];
+    let mut chunk = [0u8; 16 * 1024];
     let head_end = loop {
         if let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
             break pos + 4;
@@ -291,7 +293,10 @@ async fn read_request(stream: &mut TcpStream) -> std::io::Result<Option<Request>
             content_length = v.trim().parse().unwrap_or(0);
         }
     }
-    if content_length > MAX_BODY {
+    // Uploaded files (S4c) may be larger than any other request body.
+    let path_only = target.split('?').next().unwrap_or_default();
+    let limit = if crate::s4c::is_upload(path_only) { crate::s4c::MAX_UPLOAD_BODY } else { MAX_BODY };
+    if content_length > limit {
         return Ok(None);
     }
     let mut body = buf[head_end..].to_vec();
@@ -344,6 +349,9 @@ async fn handle(mut stream: TcpStream, ctx: Arc<Ctx>, mut shutdown: watch::Recei
     }
     if req.path.starts_with("/s4/") {
         return crate::s4::serve(&mut stream, &req, &ctx, &mut shutdown).await;
+    }
+    if req.path.starts_with("/s4c/") {
+        return crate::s4c::serve(&mut stream, &req, &ctx, &mut shutdown).await;
     }
 
     match (req.method.as_str(), req.path.as_str()) {

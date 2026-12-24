@@ -222,6 +222,11 @@ impl Engine {
         self.process.pid()
     }
 
+    /// The session's private data root (S4c keeps transfers in it).
+    pub fn data_path(&self) -> &std::path::Path {
+        self.root.path()
+    }
+
     pub fn browser_exited(&self) -> bool {
         self.process.has_exited()
     }

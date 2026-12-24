@@ -1,4 +1,4 @@
-# Agent guide (S3, updated for S4a and S4b)
+# Agent guide (S3, updated for S4a, S4b and S4c)
 
 How to drive Schlub from an agent with few calls and small answers, and how to recover when the page does not cooperate. The example exchanges below come from the [S3 fixture pack](fixtures-s3.md) (`schlub stdio`, Chrome 159). Fixture addresses are shortened to `http://127.0.0.1:8400`, and `v`, `session`, `tab` and `seq` are left out of the answers. The exact contract is in the [interface](interface.md#s3-implemented-subset), and the [actionability matrix](actionability.md) lists what each action checks.
 
@@ -277,7 +277,39 @@ Use `dismiss` to cancel, and `text` to answer a prompt. A leave-page question (`
 
 **History.** `navigate` with `kind: "back"`, `"forward"`, `"reload"` or `"stop"`. A page restored by back or forward keeps its document handle and what was typed into it.
 
-**Not available.** Choosing files (the page gets no file), the browser's colour and calendar pickers (type the date digits with `key` instead) and permission prompts (always refused, as if a person had said no).
+**Not available.** Choosing files when the operator granted none (the page gets no file; see [files](#files-downloads-and-printing)), the browser's colour and calendar pickers (type the date digits with `key` instead) and permission prompts (always refused, as if a person had said no).
+
+## Files, downloads and printing
+
+Only when the operator started Schlub with [file grants](file-grants.md). `describe` lists them under `grants.files`: the names of files you may upload, and `downloads: true` when finished downloads and printed PDFs can be kept. Without grants, `file` answers `denied` (`reason: "not_granted"`) and MCP hosts do not list `schlub_file`. You never see or choose a host path.
+
+**Upload** a granted file by its grant name, into the file input or into the button that opens a file chooser:
+
+```json
+{"v":1,"id":"u1","op":"file","args":{"kind":"upload","target":{"label":"Receipt"},"files":["receipt"]}}
+```
+
+`effect: "verified"` means the input now holds exactly those files. Then submit the form as usual (`act`). A file the operator changed after starting Schlub is refused (`reason: "changed"`): report it rather than retrying.
+
+**Download** with an ordinary click, and wait for it in the same call:
+
+```json
+{"v":1,"id":"d1","op":"act","args":{"kind":"click","target":{"role":"link","name":"Download report"},"expect":{"kind":"downloadComplete"}}}
+```
+
+The answer lists the download under `data.downloads` (`handle` `d1`, `name`, `state`). A link to a PDF downloads too, and `navigate` to one answers `navigated: false` with the download. `file downloads` lists every transfer with its state, size and SHA-256. A download that ends badly (`tooLarge`, `interrupted`) never completes: after a click the answer is `outcome_unknown` with the reason, so do not click again; check `file downloads`.
+
+**Keep** a finished one in the operator's folder:
+
+```json
+{"v":1,"id":"k1","op":"file","args":{"kind":"collect","handle":"d1"}}
+```
+
+`collected` is the name it got. An existing file is never replaced: the copy becomes `report (1).csv` and the answer says `renamedFrom`. If the page's name does not match the content (a program called `invoice.pdf`), collecting is refused until you give an honest `name`.
+
+**Print** the page with `{"kind":"printPdf"}` (optionally `pages: "1-2"`, `paper: "a4"`, `landscape: true`), then `collect` its handle (`p1`). The answer gives the page count. Printing is refused while a password, card number or code is filled in on the page (`reason: "protected_values"`).
+
+**Not available.** Reading the text of a PDF (`readPdf` answers `unsupported`: the browser does not provide it), images of PDF pages, folders, drag-and-drop of files, and files the operator did not grant.
 
 ## Recovery at a glance
 
@@ -294,6 +326,8 @@ Use `dismiss` to cancel, and `text` to answer a prompt. A leave-page question (`
 | `foreground_required` | The tab is not in front, or a switch is still running; nothing sent | `tab focus` on that tab, then act |
 | `tab_closed` | The tab closed or crashed (`detail.reason`) | `tab list`; continue in another tab |
 | `dialog_pending` | A dialog blocks the tab (`detail` has it) | Answer it with `dialog` |
+| `transfer_failed` | A download ended without completing, or could not be kept | `file downloads` for the state and reason; do not repeat the click |
+| `denied`, `reason: not_granted / expired / changed` | No such file grant, the grants ended, or the file changed | Report it; only the operator can grant files |
 | `budget_exceeded`, `reason: page_too_large` | The page is too large to read whole; nothing sent | Observe a suggested `scope`, then act on its refs or with `within` |
 | `deadline` | Ran out of time; `effect` says whether anything was sent | Check `effect` before retrying |
 | warning `expectation_already_met` / `expectation_unchecked` | The expectation proves nothing | Use an expectation that is false before the action |

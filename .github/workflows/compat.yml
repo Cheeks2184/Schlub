@@ -72,7 +72,9 @@ jobs:
         run: |
           echo "::error::schlub doctor refused ${{ matrix.package }}; see the job summary and docs/compatibility.md"
           exit 1
+      # s4c_transfers: downloads, file choosers, printing and the PDF-as-download
+      # preference are Chrome behaviour the doctor probe does not check (S4c).
       - name: Browser suites
         env:
           SCHLUB_TEST_ENGINE: ${{ matrix.engine }}
-        run: cargo test --locked --test s1_cli --test s2_adapters --test engine_lifecycle
+        run: cargo test --locked --test s1_cli --test s2_adapters --test engine_lifecycle --test s4c_transfers

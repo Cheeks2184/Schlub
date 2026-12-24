@@ -123,6 +123,9 @@ pub struct Sample {
     pub tri: Tri,
     /// Those views, for [`Session::verify_after_input`].
     pub bases: Arc<Bases>,
+    /// Transfer mark at that moment (S4c): `downloadComplete` without a
+    /// handle then means a download this input began.
+    pub downloads_mark: Option<u64>,
 }
 
 /// Notes kept per evaluation (what a failed condition reports).
@@ -144,6 +147,8 @@ struct Pass {
     capture: Option<Bases>,
     /// Verifying after input: compare `changedSince` with these views.
     rebase: Option<Arc<Bases>>,
+    /// Verifying after input: downloads after this mark are the action's.
+    downloads_after: Option<u64>,
     /// What this evaluation saw, for an error that says why.
     notes: Vec<Value>,
 }
@@ -275,9 +280,10 @@ impl Session {
     /// as it is now and answers false against it (unknown when the view cannot
     /// be read in full, because then no later change could be attributed).
     pub async fn sample(&self, p: &Predicate, deadline: Instant) -> Res<Sample> {
+        let downloads_mark = self.tabs.upgrade().map(|t| t.transfers().mark());
         let mut pass = Pass { capture: Some(Bases::new()), ..Pass::default() };
         let tri = Box::pin(self.eval_in(p, &mut pass, deadline)).await?;
-        Ok(Sample { tri, bases: Arc::new(pass.capture.unwrap_or_default()) })
+        Ok(Sample { tri, bases: Arc::new(pass.capture.unwrap_or_default()), downloads_mark })
     }
 
     async fn eval_in(&self, p: &Predicate, pass: &mut Pass, deadline: Instant) -> Res<Tri> {
@@ -292,6 +298,25 @@ impl Session {
             Predicate::DocumentReady(r) => {
                 let ready = self.state.with(|s| s.lifecycle.contains(r.lifecycle_event()) && !s.nav_pending);
                 return Ok(Tri::from_bool(ready));
+            }
+            // S4c: state only, like `dialog`. A download that can never finish
+            // (refused, cancelled, too large, unknown) stops the wait at once.
+            Predicate::DownloadComplete(handle) => {
+                let Some(tabs) = self.tabs.upgrade() else {
+                    return Ok(Tri::Never(ErrorCode::SessionLost, "The browser session has ended.".into()));
+                };
+                let t = tabs.transfers();
+                let r = match handle {
+                    Some(h) => Some(t.complete(h)),
+                    // Sampled before an action's input: nothing it began yet.
+                    None if pass.capture.is_some() => Some(Ok(false)),
+                    None => t.complete_for_tab(&self.handle, pass.downloads_after),
+                };
+                return Ok(match r {
+                    None => Tri::False,
+                    Some(Ok(done)) => Tri::from_bool(done),
+                    Some(Err((code, why))) => Tri::Never(code, why),
+                });
             }
             Predicate::All(parts) => {
                 // False wins; then a part that can never be decided (the whole
@@ -479,7 +504,12 @@ impl Session {
                 Tri::from_bool(ok)
             }
             Predicate::ChangedSince(rev) => self.changed_since(*rev, pass, deadline).await?,
-            Predicate::Dialog | Predicate::UrlMatches { .. } | Predicate::DocumentReady(_) | Predicate::All(_) | Predicate::Any(_) => {
+            Predicate::Dialog
+            | Predicate::DownloadComplete(_)
+            | Predicate::UrlMatches { .. }
+            | Predicate::DocumentReady(_)
+            | Predicate::All(_)
+            | Predicate::Any(_) => {
                 unreachable!("handled above")
             }
         })
@@ -615,16 +645,23 @@ impl Session {
     /// On the deadline, the error says whether the condition was last false or
     /// undecidable, and why. A condition that can never be decided ends at once.
     pub async fn wait_for(&self, p: &Predicate, stable: Option<Duration>, deadline: Instant) -> Res<Value> {
-        self.wait_in(p, stable, None, deadline).await
+        self.wait_in(p, stable, None, None, deadline).await
     }
 
     /// Wait for an action's expectation after its input, judging `changedSince`
     /// against the views sampled just before the input ([`Session::sample`]).
-    pub async fn verify_after_input(&self, p: &Predicate, bases: Arc<Bases>, deadline: Instant) -> Res<Value> {
-        self.wait_in(p, None, Some(bases), deadline).await
+    pub async fn verify_after_input(&self, p: &Predicate, sample: &Sample, deadline: Instant) -> Res<Value> {
+        self.wait_in(p, None, Some(sample.bases.clone()), sample.downloads_mark, deadline).await
     }
 
-    async fn wait_in(&self, p: &Predicate, stable: Option<Duration>, rebase: Option<Arc<Bases>>, deadline: Instant) -> Res<Value> {
+    async fn wait_in(
+        &self,
+        p: &Predicate,
+        stable: Option<Duration>,
+        rebase: Option<Arc<Bases>>,
+        downloads_after: Option<u64>,
+        deadline: Instant,
+    ) -> Res<Value> {
         let started = Instant::now();
         let mut rx = self.state.subscribe();
         let mut true_since: Option<Instant> = None;
@@ -633,7 +670,7 @@ impl Session {
         loop {
             rx.borrow_and_update();
             let at = Instant::now();
-            let mut pass = Pass { rebase: rebase.clone(), ..Pass::default() };
+            let mut pass = Pass { rebase: rebase.clone(), downloads_after, ..Pass::default() };
             let r = match Box::pin(self.eval_in(p, &mut pass, deadline)).await {
                 Ok(r) => Some(r),
                 // A probe cut off by this wait's own deadline: the condition was
@@ -655,10 +692,17 @@ impl Session {
                     }
                 }
                 // Waiting cannot help: stop now and say why (S4a #4).
+                // A failed download is the one case that is decided: the
+                // condition is false for good, not unreadable.
                 (Some(Tri::Never(code, why)), _) => {
                     let (_, notes) = last.take().expect("just set");
-                    return Err(BrowserError::new(*code, format!("The condition can never be decided: {why}")).detail(unmet_detail(
-                        "unknown",
+                    let (lead, seen) = if *code == ErrorCode::TransferFailed {
+                        ("The condition can never become true", "false")
+                    } else {
+                        ("The condition can never be decided", "unknown")
+                    };
+                    return Err(BrowserError::new(*code, format!("{lead}: {why}")).detail(unmet_detail(
+                        seen,
                         Some(why),
                         notes,
                         started,

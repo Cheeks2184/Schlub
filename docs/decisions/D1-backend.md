@@ -88,6 +88,10 @@ Other S1 choices recorded here:
 - **Operational fallback.** If a Chrome release breaks the adapter, pin the last tested engine with `--engine` while the adapter is fixed. Schlub never falls back silently to another engine or an unsandboxed mode. The spike harness under `experiments/d1-fluxwright/` can re-run the library comparison.
 - **Review.** Implemented and measured by the S1 implementer. It has not yet been reviewed by a maintainer. The decision changes no public behavior beyond the documented S1 subset.
 
+## S4c dependency: sha2 (2026-12-23)
+
+Transfers are graded and released by SHA-256 ([S4c](../s4c.md)), which the standard library does not provide. S4c adds **`sha2 = "=0.11.3"`** with `default-features = false`, from the [RustCrypto hashes](https://github.com/RustCrypto/hashes) project: pure Rust, no C, no network or OS access, and used only through `Digest` (`src/transfer.rs`). It brings eight crates into the normal graph: `sha2`, `digest`, `block-buffer`, `crypto-common`, `hybrid-array`, `typenum`, `cpufeatures` (run-time CPU feature detection for the accelerated implementations) and `cfg-if`. All eight are licensed MIT OR Apache-2.0, compatible with Schlub's MIT license, with no other terms. The test-only fixture uses the same pinned crate to hash uploads it receives; the tests cross-check it against `sha256sum` and known vectors. Alternatives: hand-written SHA-256 (more unreviewed code on the release path) or `ring` (C and assembly, a larger build). Reconsider if a hash is needed elsewhere that RustCrypto does not cover.
+
 ## Reconsider when
 
 - Scope beyond S3 makes the direct client larger than a maintained library that passes the hard gates. Re-run the hard-gate review against fluxwright-cdp or a successor.

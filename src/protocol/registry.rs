@@ -144,13 +144,15 @@ pub const OPS: &[OpSpec] = &[
         persistent_only: true,
         mcp: Some(Hints { read_only: false, destructive: true, idempotent: false, open_world: true }),
     },
+    // S4c. Offered to MCP hosts only when the operator granted files or a
+    // download folder (the opt-in file group, docs/interface.md#adapters).
     OpSpec {
         name: "file",
-        available: false,
-        summary: "Uploads, downloads and PDF.",
-        planned_for: Some("S4c"),
+        available: true,
+        summary: "Upload files the operator granted, list, cancel and keep downloads, or print the page to PDF. Only granted files and the granted folder are ever used.",
+        planned_for: None,
         persistent_only: true,
-        mcp: None,
+        mcp: Some(Hints { read_only: false, destructive: false, idempotent: false, open_world: true }),
     },
     OpSpec { name: "capture", available: false, summary: "Screenshots.", planned_for: Some("S6"), persistent_only: false, mcp: None },
     OpSpec {
@@ -461,7 +463,14 @@ fn args_schema_inner(op: &str, d: Detail) -> Option<Value> {
                     "items": closed(json!({
                         "op": {"type": "string", "enum": ["navigate", "observe", "act", "wait", "extract"]},
                         "args": {"type": "object", "description": "Arguments of that operation, exactly as for the single operation."},
-                        "when": predicate(d),
+                        // Compact (MCP) lists spell the condition out once, in `wait`
+                        // and `act.expect`; a batch step points to that form instead of
+                        // repeating it (S4c budget work, D10). The parser checks it fully.
+                        "when": if d == Detail::Compact {
+                            json!({"type": "object", "description": "Run the step only if this condition holds, in the form of wait's `until`; otherwise skip it."})
+                        } else {
+                            predicate(d)
+                        },
                         "timeoutMs": {"type": "integer", "minimum": 1, "maximum": limits::MAX_JOB_TIMEOUT.as_millis() as u64}
                     }), &["op", "args"])
                 },
@@ -496,6 +505,24 @@ fn args_schema_inner(op: &str, d: Detail) -> Option<Value> {
                 "kind": {"type": "string", "enum": ["info", "accept", "dismiss"]},
                 "dialog": {"type": "string", "description": "accept, dismiss: its handle (g1...)."},
                 "text": {"type": "string", "maxLength": crate::protocol::request::MAX_PROMPT_BYTES, "description": "Prompt answer."}
+            }),
+            &["kind"],
+        ),
+        "file" => closed(
+            json!({
+                "kind": {"type": "string", "enum": ["upload", "downloads", "cancel", "collect", "printPdf"], "description": "upload: put granted files into a file input. downloads: list downloads and printed PDFs with state, size and SHA-256. cancel: stop a download. collect: copy a finished one into the operator's folder (never replaces a file). printPdf: print this tab to a PDF."},
+                "target": if d == Detail::Compact {
+                    json!({"type": "object", "description": "upload: the file input, or the button that opens a file chooser, in act's target form."})
+                } else {
+                    selector(d)
+                },
+                "files": {"type": "array", "minItems": 1, "maxItems": limits::MAX_UPLOAD_FILES, "items": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_.-]{0,63}$"}, "description": "upload: grant names, as describe lists them."},
+                "handle": {"type": "string", "pattern": "^[dp][0-9]{1,20}$", "description": "cancel, collect: a download (d1) or printed PDF (p1)."},
+                "name": {"type": "string", "minLength": 1, "maxLength": 200, "description": "collect: file name to use. Default: the download's own name, made safe."},
+                "pages": {"type": "string", "pattern": "^[0-9,-]{1,64}$", "description": "printPdf: pages such as 1-3,5. Default all."},
+                "paper": {"type": "string", "enum": ["letter", "a4"]},
+                "landscape": {"type": "boolean"},
+                "background": {"type": "boolean", "description": "printPdf: print backgrounds. Default true."}
             }),
             &["kind"],
         ),
@@ -556,6 +583,12 @@ pub fn examples(op: &str) -> Vec<Value> {
         "request" => vec![json!({"kind": "status", "requestId": "save.1"}), json!({"kind": "recent", "limit": 5})],
         "describe" => vec![json!({}), json!({"op": "act"})],
         "tab" => vec![json!({"kind": "list"}), json!({"kind": "new", "url": "http://127.0.0.1:8400/form"}), json!({"kind": "focus"})],
+        "file" => vec![
+            json!({"kind": "upload", "target": {"label": "Attachment"}, "files": ["invoice"]}),
+            json!({"kind": "downloads"}),
+            json!({"kind": "collect", "handle": "d1"}),
+            json!({"kind": "printPdf", "pages": "1-2", "paper": "a4"}),
+        ],
         "dialog" => vec![
             json!({"kind": "info"}),
             json!({"kind": "accept", "dialog": "g1"}),

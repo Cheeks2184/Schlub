@@ -184,6 +184,18 @@ pub fn browser_args(root: &Path, policy: &OriginPolicy) -> Vec<OsString> {
     args
 }
 
+/// Profile preferences written before the browser starts (S4c). PDFs open as
+/// downloads rather than in the built-in viewer: the viewer is a privileged
+/// extension frame that exposes no page text to the protocol (measured on
+/// Chrome 159; docs/s4c.md#pdf-coverage), and a download is quarantined under
+/// a grant or refused, never shown in a frame the agent could act in.
+fn write_profile_preferences(root: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::DirBuilderExt;
+    let dir = root.join("profile").join("Default");
+    std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&dir)?;
+    std::fs::write(dir.join("Preferences"), br#"{"plugins":{"always_open_pdf_externally":true}}"#)
+}
+
 /// Spawn the browser. The caller owns cleanup of the returned process.
 /// Persistent fontconfig cache shared by all jobs of this user.
 ///
@@ -292,6 +304,7 @@ pub fn spawn(engine: &Path, root: &DataRoot, policy: &OriginPolicy) -> std::io::
             Ok(())
         });
     }
+    write_profile_preferences(r)?;
     if let Some(xml) = font_cache_dir().as_deref().and_then(font_config_xml) {
         let conf = r.join("config").join("fonts.conf");
         std::fs::write(&conf, xml)?;

@@ -161,7 +161,7 @@ Key behaviour:
 
 ## Connect an agent host (MCP)
 
-`schlub mcp` serves ten tools: `schlub_navigate`, `schlub_observe`, `schlub_act`, `schlub_wait`, `schlub_batch`, `schlub_extract`, `schlub_events`, `schlub_session`, `schlub_request` and `schlub_describe`. It supports MCP protocol 2026-07-28, plus 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05 through `initialize`.
+`schlub mcp` serves twelve tools: `schlub_navigate`, `schlub_observe`, `schlub_act`, `schlub_wait`, `schlub_batch`, `schlub_extract`, `schlub_events`, `schlub_session`, `schlub_request`, `schlub_describe`, `schlub_tab` and `schlub_dialog`. With [file grants](file-grants.md) it also lists `schlub_file`. It supports MCP protocol 2026-07-28, plus 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05 through `initialize`.
 
 Each Schlub subprocess owns its own disposable session. Use an absolute path to the binary. The operator chooses the origins; an agent cannot widen them.
 
@@ -237,6 +237,7 @@ CLI exit status:
 - **A private data root.** Each session gets a fresh `schlub-XXXXXX` directory in `$TMPDIR` (mode 0700). It holds the profile, `HOME`, the XDG directories and temporary files, and is removed when the session ends. `cleanup.dataRemoved` reports whether that worked.
 - **A shared font cache** in `$XDG_CACHE_HOME/schlub/fontconfig` (or `~/.cache/schlub/fontconfig`). It holds metadata about installed fonts only, and saves about 230 ms per launch. It is safe to delete.
 - **`<browser> --version`** runs for detection (about 20 ms, no files) in `doctor`, after a failed launch, and once per lifetime for `describe` before a session exists.
+- **Files you grant, and nothing else.** With [file grants](file-grants.md) (`--upload`, `--download-dir`), Schlub reads each granted file and writes finished downloads and printed PDFs into the one folder you named, never replacing a file. Downloads wait in `transfers/` inside the data root and are deleted with it. Without grants it reads and writes none of your files.
 - **Nothing else.** The browser gets no display, session bus, proxy or credentials. It never touches your real Chrome profile and never opens a debugging port.
 
 SIGINT, SIGTERM and SIGHUP cancel work in progress, still report it, and clean up. If the controller is killed with SIGKILL, the browser dies with it, but the data root may remain in `$TMPDIR`.
@@ -258,6 +259,8 @@ SCALE_SIZES=500,1000,2000,4000,8000,16000,32000 SCALE_REPS=10 \
   cargo test --release --locked --test s4a_scale scale_measurements -- --ignored --nocapture
 EXP_REPS=10 cargo test --release --locked --test s4a_experiments experiment_measurements -- --ignored --nocapture
 ```
+
+S4c's checks are in `tests/s4c_transfers.rs`: ten seeded upload, download and print runs alternating stdio and MCP, graded by the fixture server's own digests and independent page counts (`pdfinfo` when installed), plus naming, folder-swap, failure, expiry and launch-refusal cases ([S4c](s4c.md#tests)).
 
 S4b's checks are in `tests/s4b_lifecycle.rs`: tabs, popups, windows, the foreground switch against the headed order, close and crash, dialogs, history, pickers and permissions, frames, service workers, adapter agreement and the target mutation trials. `SCHLUB_TRIALS` sets the trial count (default 100). Add `--nocapture` to print the exact-order switch count and the trial summary ([S4b](s4b.md)).
 

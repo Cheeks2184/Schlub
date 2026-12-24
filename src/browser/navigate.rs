@@ -18,6 +18,9 @@ use crate::protocol::request::{NavKind, NavigateArgs};
 #[derive(Debug)]
 pub struct Navigated {
     pub data: Value,
+    /// The response was a file (S4c): it became a download and the page did
+    /// not change. Sent, not verified as a page load.
+    pub download: bool,
 }
 
 /// Whether policy allows opening `url`, as a typed refusal before anything is sent.
@@ -60,9 +63,34 @@ impl Session {
         check_url(&self.policy, &url)?;
         let denials_before = self.state.with(|s| s.denials.clone());
         let (commits_before, loader_before, same_before) = self.state.with(|s| (s.commits, s.loader.clone(), s.same_doc_navs));
+        let transfers = self.tabs.upgrade().map(|t| t.transfers());
+        let dl_mark = transfers.as_ref().map(|t| t.mark());
         mark.mark();
         let r = self.page(method, params, deadline).await.map_err(|e| BrowserError::from(e).phase("navigate"))?;
         let denials_after = self.state.with(|s| s.denials.clone());
+        if r["isDownload"] == true
+            && let (Some(t), Some(m)) = (&transfers, dl_mark)
+        {
+            // A file (including any PDF, see engine::launch): the browser hands
+            // it to the download system and the page stays as it was. Its
+            // record appears with `Browser.downloadWillBegin`.
+            let until = deadline.min(Instant::now() + std::time::Duration::from_secs(2));
+            let mut rx = self.state.subscribe();
+            let mut began = t.began_since(m, &self.handle);
+            while began.is_empty() && tokio::time::timeout_at(until, rx.changed()).await.is_ok_and(|r| r.is_ok()) {
+                began = t.began_since(m, &self.handle);
+            }
+            let url = self.state.with(|s| s.url.clone());
+            return Ok(Navigated {
+                data: json!({
+                    "url": redact_url(&url),
+                    "navigated": false,
+                    "download": began.first().cloned(),
+                    "source": "untrusted_page",
+                }),
+                download: true,
+            });
+        }
         if let Some(err) = r["errorText"].as_str().filter(|e| !e.is_empty()) {
             // A navigation refused by our own request policy (e.g. a redirect to another
             // origin) is a denial, not a site failure.
@@ -133,6 +161,7 @@ impl Session {
                 "document": loader.as_deref().map(|l| self.document_handle(l)),
                 "source": "untrusted_page",
             }),
+            download: false,
         })
     }
 
@@ -151,6 +180,7 @@ impl Session {
                 "document": loader.as_deref().map(|l| self.document_handle(l)),
                 "source": "untrusted_page",
             }),
+            download: false,
         })
     }
 }
