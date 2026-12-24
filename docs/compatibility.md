@@ -114,7 +114,7 @@ Revisions 2025-06-18, 2025-03-26 and 2024-11-05 are covered only by Schlub's own
 
 The S2 results establish the listed checks only. S3 added extraction and events.
 
-**S5 (2026-12-23, Schlub at `a12b451`, Chrome 159.0.8154.112).** Same task, graded by the fixture ledger, the denied listener and leftovers in the server's private `TMPDIR` after the host exited ([record](../evidence/s5/clients/hosts.json)):
+**S5 (2026-12-23, Schlub at `7d240c4`, Chrome 159.0.8154.112).** Same task, graded by the fixture ledger, the denied listener and leftovers in the server's private `TMPDIR` after the host exited ([record](../evidence/s5/clients/hosts.json)):
 
 | Host | Version | Model | Result |
 | --- | --- | --- | --- |

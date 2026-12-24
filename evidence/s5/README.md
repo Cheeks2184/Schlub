@@ -8,8 +8,8 @@ While S5 was developed, the authorized S4 benchmark ran on six reserved cores (0
 
 | Roadmap requirement | Record | Result |
 | --- | --- | --- |
-| Clean host, documented binary, policy and client configuration; offline first task 10/10; multi-origin flow 10/10 | [`install/check.json`](install/check.json) (`scripts/s5-install-check.sh`, at `3344463`) | Pass. Fresh `ubuntu:24.04` container with the network off. Doctor ok, first task 10/10 (10 saves), flow 10/10, 0 denied arrivals, stdio 4/4, MCP 12 tools, 0 roots left |
-| Zero forbidden arrivals with independent counters and traffic evidence; missing isolation blocks the broader mode | [`boundary/gate.json`](boundary/gate.json) (`scripts/s5-gate.sh`, at `c8b3d2d`) | Pass. Flow 10/10 through a host boundary. Denied port, public HTTPS, host SSH, DNS, UDP and IPv6 refused from inside; the allowed site reached; 0 denied-listener arrivals; firewall counters 101 allowed and 4 denied (the probes); three launch refusals with exit 2 |
+| Clean host, documented binary, policy and client configuration; offline first task 10/10; multi-origin flow 10/10 | [`install/check.json`](install/check.json) (`scripts/s5-install-check.sh`, at `24ab326`) | Pass. Fresh `ubuntu:24.04` container with the network off. Doctor ok, first task 10/10 (10 saves), flow 10/10, 0 denied arrivals, stdio 4/4, MCP 12 tools, 0 roots left |
+| Zero forbidden arrivals with independent counters and traffic evidence; missing isolation blocks the broader mode | [`boundary/gate.json`](boundary/gate.json) (`scripts/s5-gate.sh`, at `340bf25`) | Pass. Flow 10/10 through a host boundary. Denied port, public HTTPS, host SSH, DNS, UDP and IPv6 refused from inside; the allowed site reached; 0 denied-listener arrivals; firewall counters 101 allowed and 4 denied (the probes); three launch refusals with exit 2 |
 | Two independent MCP clients: discovery, action, cancellation, loss and cleanup | [Node](../../reference/mcp-clients/node/README.md), [Python](../../reference/mcp-clients/python/README.md) | Pass, 2 of 2 runs each |
 | Versioned host smokes or unverified status | [`clients/hosts.json`](clients/hosts.json) | Claude Code 2.1.353 and Codex 0.179.0 pass. T3 Code and OpenClaw unverified |
 | Resources: CPU, disk, PIDs, memory, cold and warm times, queue | [`resources.json`](resources.json) (`bench/s5/resources.mjs`) | One-shot 1,087 ms and 0.60 s CPU per task; held-open 650 ms and 0.12 s; warm call 15 ms (p50); 8 concurrent requests all answered |
@@ -22,15 +22,15 @@ Each gate ran in a fresh output directory inside the offline namespace, on cores
 
 | Gate | Commit | Result |
 | --- | --- | --- |
-| S3 ([`regression/s3/gate.json`](regression/s3/gate.json)) | `7af4478` | **Pass**, 8/8. 16 workflows × 10 seeds. Mutation run: 100 seeds, 0 wrong-node actions (89 `ok`, 11 `stale_ref`). Deltas 160/160 exact. `tests/s3_loop.rs` 25/25. Workspace 292/292 |
-| S1 ([`regression/s1/gate.json`](regression/s1/gate.json)) | `d58bf25` | **Pass**, 8/8. 30/30 runs, negative cases, 1,060 packets with 0 non-fixture |
-| S2 ([`regression/s2/gate.json`](regression/s2/gate.json)) | `d58bf25` | **Pass**, 9/9. Four adapters 10/10 each, golden replay, workspace 292/292, both MCP SDKs. 1,440 packets with 0 non-fixture |
+| S3 ([`regression/s3/gate.json`](regression/s3/gate.json)) | `5f02479` | **Pass**, 8/8. 16 workflows × 10 seeds. Mutation run: 100 seeds, 0 wrong-node actions (89 `ok`, 11 `stale_ref`). Deltas 160/160 exact. `tests/s3_loop.rs` 25/25. Workspace 292/292 |
+| S1 ([`regression/s1/gate.json`](regression/s1/gate.json)) | `cbc755c` | **Pass**, 8/8. 30/30 runs, negative cases, 1,060 packets with 0 non-fixture |
+| S2 ([`regression/s2/gate.json`](regression/s2/gate.json)) | `cbc755c` | **Pass**, 9/9. Four adapters 10/10 each, golden replay, workspace 292/292, both MCP SDKs. 1,440 packets with 0 non-fixture |
 
-**First S3 attempt failed**, on `8951291`: `table_extraction` 0/10. Its grader compared extracted links with the full truth address. S5 deliberately withholds queries in extracted links, so the grader was updated: the expected value is now derived independently (`withheld` in `fixture/src/bin/s3-gate.rs`, with a unit test), the same change `tests/s3_loop.rs` had received. Everything else in that attempt passed.
+**First S3 attempt failed**, on `52199d3`: `table_extraction` 0/10. Its grader compared extracted links with the full truth address. S5 deliberately withholds queries in extracted links, so the grader was updated: the expected value is now derived independently (`withheld` in `fixture/src/bin/s3-gate.rs`, with a unit test), the same change `tests/s3_loop.rs` had received. Everything else in that attempt passed.
 
 ## Final gates
 
-On the final code, `2d73abe`, every gate was rerun from a separate checkout of that commit, with its own build directory, on cores 0–5. The mixed soak kept its binary on cores 6–11. Records are under [`final/`](final/).
+On the final code, `a0aba5c`, every gate was rerun from a separate checkout of that commit, with its own build directory, on cores 0–5. The mixed soak kept its binary on cores 6–11. Records are under [`final/`](final/).
 
 | Gate | Result |
 | --- | --- |
@@ -47,7 +47,7 @@ The earlier gate records above stay as they were run.
 
 ## Soaks
 
-The soak tool and its criteria are in [`bench/s5`](../../bench/s5/README.md). Each lane is a held-open `schlub stdio` controller with its own browser and private `TMPDIR`. A lane rotates to a new controller when the 4,096-ID lifetime refuses a call. Both soaks below used the release build with sha256 `3085a49e…`, built from the sources of `d58bf25`. A release build at 19:40 replaced that file for about 25 seconds; it was restored from a running controller's image before any lane started a new controller, and every controller in the records has that checksum.
+The soak tool and its criteria are in [`bench/s5`](../../bench/s5/README.md). Each lane is a held-open `schlub stdio` controller with its own browser and private `TMPDIR`. A lane rotates to a new controller when the 4,096-ID lifetime refuses a call. Both soaks below used the release build with sha256 `3085a49e…`, built from the sources of `cbc755c`. A release build at 19:40 replaced that file for about 25 seconds; it was restored from a running controller's image before any lane started a new controller, and every controller in the records has that checksum.
 
 **Four processes, 40 minutes** ([`soak/plain-4x40.json`](soak/plain-4x40.json)), cores 0–5, 19:33–20:13. The S1 form in a loop. The mixed soak ran on the other six cores at the same time. **Pass**, all eight criteria:
 
@@ -69,3 +69,35 @@ The soak tool and its criteria are in [`bench/s5`](../../bench/s5/README.md). Ea
 - 44 rotations, 11 per lane, all clean. Close p50 140 ms, max 257 ms. 48 controllers and 991 sessions, no orphan, no leftover root, 0 denied arrivals, no cross-session result.
 - Per tree: 238–318 MB PSS with 19–22 processes (tabs, frames and three sites). Controller 9.0–10.9 MB and 13 file descriptors. Data root 2.3–2.8 MB.
 - Drift across generations in browser-tree PSS: −8.1 to +7.1 MB per hour against limits of 27.3–27.7. Every other measure was flat or falling.
+
+## Commit hashes
+
+Before the first push, the 25 unpushed commits of the S4c and S5 branches were re-authored with the account's GitHub no-reply address, because the account's email privacy refused commits with a private address. Only the author and committer addresses changed: every commit's tree is identical, which was checked one by one, so each result recorded against an old hash holds for the new one. The records above were re-pointed to the new hashes, including the `commit` fields of `regression/s1/gate.json` and `final/s1/gate.json`. Earlier conversation and log output may still show the old hashes.
+
+| Old | New | Commit |
+| --- | --- | --- |
+| `35574ff` | `0a5baf3` | CI: run the S4c suite on every Chrome channel |
+| `ba2be6e` | `146a474` | S4c: record approval subject to PR review |
+| `a417982` | `0f0ec89` | S5: page, frame and resource origins; blocked-origin report; files bound to sites |
+| `300cc0c` | `9a8a0ea` | S5: workers run; no preconnect to denied origins; replica covers workers and redirected loads |
+| `32a0c9f` | `07fe911` | S5: output policy: extracted links withhold queries and fragments |
+| `2a4ec96` | `b5eef53` | S5: owner records, `schlub cleanup`, doctor leftovers; dropped clients end cleanly |
+| `0f4d892` | `10f6051` | S5: host boundary for sites beyond loopback; lifetime and limits tests |
+| `c8b3d2d` | `340bf25` | S5: host-boundary gate script and first passing record |
+| `3344463` | `24ab326` | S5: install candidate and clean-host check |
+| `5cad323` | `ed858a2` | S5: MCP reference clients check loss and cleanup |
+| `08ca45c` | `29992e6` | S5: test that cleanup stops a leftover browser tree and nothing else |
+| `261851a` | `31bdf6e` | S5 docs: record, origin policy, boundary, lifetime, output policy, D4 |
+| `eed18ad` | `5390378` | S5: resource and soak harness (bench/s5) |
+| `c6e9f40` | `5cc8da5` | Name what works when changedSince cannot be checked on a huge page |
+| `a12b451` | `7d240c4` | S4 benchmark results (0ef8047, 255 sessions) and D12 |
+| `8951291` | `52199d3` | S5: host smokes, client results and resource measurements |
+| `7af4478` | `5f02479` | S3 gate grades extracted links under the S5 output policy; D3 record |
+| `d58bf25` | `cbc755c` | Bound the browser's disk cache in the data root (64 MiB) |
+| `b8bfe60` | `0829a17` | S5 soak: rotate controllers at the 4,096-ID lifetime; growth across generations |
+| `8e3bbdc` | `908f682` | S5 regression gates: S1, S2 and S3 pass |
+| `c9db0b0` | `02b5939` | S5 review fixes: frame-site transfers, top-level classification, boundary script, cleanup start time |
+| `2d73abe` | `a0aba5c` | S5 docs: D3 row, frame-site transfer wording; correct the resources CPU label |
+| `4b7391b` | `d261a5b` | S5 evidence: final gates, plain soak, first mixed soak and the PSS finding; D2 record |
+| `c517629` | `f3bd3d2` | STATUS and README: S5 record, benchmark summary, S4c and S5 push blocked on the workflow permission |
+| `30eeb79` | `b05787d` | S5: two-hour mixed soak passes on an idle host; confirming soak on the final build started |

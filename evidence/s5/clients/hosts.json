@@ -1,7 +1,7 @@
 {
   "check": "S5 agent host smoke",
   "date": "2026-12-23",
-  "build": "Schlub 0.2.0 at a12b451 (release, sha256 a5f4331ed975ab70...)",
+  "build": "Schlub 0.2.0 at 7d240c4 (release, sha256 a5f4331ed975ab70...)",
   "chrome": "Google Chrome 159.0.8154.112",
   "task": "Open the fixture's form, enter a city, save it, and confirm from the page. Graded by the fixture ledger (exactly one write of that city), the denied listener (0 arrivals) and leftovers in the server's private TMPDIR after the host exited.",
   "hosts": [

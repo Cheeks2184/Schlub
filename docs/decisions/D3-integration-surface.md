@@ -14,7 +14,7 @@ Since S2, Schlub has had the first two. S5 measures them against each other, tes
 
 ## Measurements
 
-On a release build at `a12b451`, Chrome 159.0.8154.112 and six cores. The task fills and saves the S1 form, 20 tasks per mode ([`resources.json`](../../evidence/s5/resources.json), [`bench/s5/resources.mjs`](../../bench/s5/resources.mjs)).
+On a release build at `7d240c4`, Chrome 159.0.8154.112 and six cores. The task fills and saves the S1 form, 20 tasks per mode ([`resources.json`](../../evidence/s5/resources.json), [`bench/s5/resources.mjs`](../../bench/s5/resources.mjs)).
 
 | | One-shot `run --json` per batch | Held-open, one batch per task | Held-open, five calls per task |
 | --- | ---: | ---: | ---: |

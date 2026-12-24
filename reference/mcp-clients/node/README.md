@@ -59,7 +59,7 @@ The brief expected `done` on the **first** status call after the cancel. The ser
 
 ## Last verified
 
-Final runs on 2026-12-23, linux x86_64. Google Chrome 159.0.8154.112 (stable). Schlub `0.2.0` built with `cargo build --locked -p schlub -p schlub-fixture` at HEAD `3344463` with one uncommitted doc-comment edit in `src/boundary.rs` (not part of the run). `target/debug/schlub` sha256 `16a03474…`. Node v24.19.0, `@modelcontextprotocol/sdk` 1.32.3. Each run is one `node` process; each `schlub mcp` process had stderr length 0.
+Final runs on 2026-12-23, linux x86_64. Google Chrome 159.0.8154.112 (stable). Schlub `0.2.0` built with `cargo build --locked -p schlub -p schlub-fixture` at HEAD `24ab326` with one uncommitted doc-comment edit in `src/boundary.rs` (not part of the run). `target/debug/schlub` sha256 `16a03474…`. Node v24.19.0, `@modelcontextprotocol/sdk` 1.32.3. Each run is one `node` process; each `schlub mcp` process had stderr length 0.
 
 | Run | Result | Protocol | Task effect | Cancel first state / done after cancel | Loss: in-flight call | Loss: later call | Cleanup: clean after close | Post-loss `schlub cleanup` | Orphans at 0 / 500 ms |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
