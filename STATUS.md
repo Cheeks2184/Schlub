@@ -4,13 +4,15 @@
 
 **Roadmap approved.** [D15](docs/decisions/D15-product-scope.md) sets the v1 boundary. [D16](docs/decisions/D16-authenticated-browsing.md) makes authenticated research a conditional objective. Both private sign-in and delegated access stay disabled until separately qualified. S10 and S11 are retired. No release is authorized by this record.
 
-**Benchmark plan prepared, not run.** The [S4 evaluation plan](docs/benchmarks.md#s4-evaluation-plan) is ready as resumable jobs (`bench/overnight.sh`): a complete comparison of the default S4a configuration, Schlub-only `scoped-reads` and `write-delta` arms paired against it, a large-page suite, visible-confirmation variants and the full set of measures. Its harness was checked end to end with a stand-in CLI that makes no model request. The model-driven run needs separate authorization; until it runs, every model-turn benefit is unverified.
+**S4 benchmark run** (2026-12-23, against the merged S4b build `0ef8047`, Claude Haiku 5.5, [analysis](evidence/s4b/bench/analysis-0ef8047.md), [D12](docs/decisions/D12-whole-task-comparison.md)). 255 sessions, all valid, $0.74. On the headline tasks Schlub completed 24/24 at 5.42 requests and 53,168 tokens per success, against 21/24, 7.76 and 77,296 at the official baseline `a151d8b`. Playwright MCP completed 21/24 at 5.76 and 60,159, agent-browser 19/24 at 10.16 and 120,973. Schlub had no repeated write and no false verification. Large pages remain the main gap (Schlub 10/18, Playwright MCP 14/18). `write-delta` saved 0.33 requests per headline task (confidence interval excludes zero) but is not adopted pending a targeted rerun; `scoped-reads` showed no benefit. Neither experiment is enabled.
 
 **S4b approved.** Target lifecycle ([record](#s4b-record-2026-12-23), [design and measurements](docs/s4b.md)): several tabs and windows with a confirmed foreground, popups, close and crash, dialogs, history, frames (including out-of-process ones), service workers, refused pickers and permissions. The guaranteed focus ordering and the refusal of input during unresolved transitions are preserved. Its open frame and evidence limits are tracked in [issue #10](https://github.com/Cheeks2184/Schlub/issues/10).
 
-**S4c approved, subject to PR review** (2026-12-23). Transfers ([record](#s4c-record-2026-12-23), [design](docs/s4c.md), [file grants](docs/file-grants.md), [evidence](evidence/s4c/README.md)) are on `t3/schlub-s4c-transfers`. They comprise operator file grants fixed at launch, uploads, downloads into a private quarantine, collection into one granted folder, cancellation, `downloadComplete`, and print to PDF without protected values. All three gates pass on `1c6fa25`. The branch also enforces S4b's focus hand-over, which a gate run showed had only been observed, and it fixes a session loss on binary uploads that dated from S1. It merges through its PR once review findings are addressed and CI is green.
+**S4c approved, subject to PR review** (2026-12-23); **its PR is not yet open**. The branch's last local commit adds a Chrome channel matrix to CI, and pushing a workflow file needs a GitHub token with the `workflow` permission, which this machine's token lacked when S5 was recorded (checked every two minutes from 19:25 on 2026-12-23). Transfers ([record](#s4c-record-2026-12-23), [design](docs/s4c.md), [file grants](docs/file-grants.md), [evidence](evidence/s4c/README.md)) are on `t3/schlub-s4c-transfers`. They comprise operator file grants fixed at launch, uploads, downloads into a private quarantine, collection into one granted folder, cancellation, `downloadComplete`, and print to PDF without protected values. All three gates pass on `1c6fa25`. The branch also enforces S4b's focus hand-over, which a gate run showed had only been observed, and it fixes a session loss on binary uploads that dated from S1. It merges through its PR once review findings are addressed and CI is green.
 
-**Next.** The authorized model-driven benchmark started early, at 17:15 on 2026-12-23, against the merged S4b build (`0ef8047`) in an isolated checkout, pinned to its own CPU cores. The S4c PR and its review follow. S5 (local operation and integration) is authorized and proceeds on its own branch.
+**S5 implemented, awaiting review** ([record](#s5-record-2026-12-23), [design and measurements](docs/s5.md), [evidence](evidence/s5/README.md)) on `t3/schlub-s5-local-operation`, branched from the unmerged S4c branch. The branch contains S4c's CI commit, so pushing it needs the same `workflow` permission; it is committed locally until then. Page, frame and resource access; a host boundary required beyond loopback (D4); per-site file grants; addresses reduced in extraction; proof-based cleanup; a clean-host install; two independent MCP clients and two agent hosts. All gates pass on the final code. The two-hour mixed soak is being rerun on an idle host after its first run failed the growth criterion because other work shared the host. Not merged.
+
+**Next.** Refresh the GitHub token's `workflow` permission, then push the S4c branch, open its PR, address review, merge once CI is green and verify main. Rebase S5 onto main and open its PR for review. S6 waits for S5's approval.
 
 S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was approved and merged in PR #2. S3 was provisionally approved on 2026-12-22 on three conditions: optimize the 100 ms settle, rerun the affected gates and record the measurements, and keep the benchmark tooling and earlier results with the full comparison deferred. All three are met below.
 
@@ -20,7 +22,7 @@ S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was appr
 | S2 Contracts and clients | **Passed and approved** at `983f377`, merged in PR #4 | [Gate report](evidence/s2/README.md), [D10](docs/decisions/D10-contract-and-adapters.md), [compatibility](docs/compatibility.md) |
 | S3 Reliable actions and observation | **Passed and approved** at `3dc2bb7` (settling change `fe3bdee`), PR #5. Follow-up in PR #6 | [Gate report](evidence/s3/README.md), [D11](docs/decisions/D11-observation-loop.md), [baseline](docs/comparison.md#merged-build-follow-up), [focus results](evidence/s3/focus/README.md) |
 | S4 Complete browser surfaces | **S4a passed and approved**, merged in PR #8 (`34661d0`). **S4b passed and approved**, merged through PR #9. **S4c approved, subject to PR review** (gates pass on `1c6fa25`) | [S4a progress](docs/s4a.md#progress), [S4a evidence](evidence/s4a/README.md), [S4b](docs/s4b.md), [S4b evidence](evidence/s4b/README.md), [S4c](docs/s4c.md), [S4c evidence](evidence/s4c/README.md), [evaluation plan](docs/benchmarks.md#s4-evaluation-plan) |
-| S5 Local operation and integration | Priority approved | — |
+| S5 Local operation and integration | **Implemented, awaiting review** on `t3/schlub-s5-local-operation`. Gates pass on `2d73abe`; mixed soak rerun pending | [S5](docs/s5.md), [evidence](evidence/s5/README.md), [D2](docs/decisions/D2-process-model.md), [D3](docs/decisions/D3-integration-surface.md), [D4](docs/decisions/D4-host-boundary.md) |
 | S6 Fast visual evidence | Priority approved | — |
 | S7 Layout and change evidence | Priority approved | — |
 | S8 Human intervention contract | Priority approved | — |
@@ -34,6 +36,38 @@ No release exists or is authorized. **Release prerequisite:** independent securi
 ## Historical implementation records
 
 These entries describe each stage at close. Later evidence and the current next task are summarized above. The original approvals and limits remain in force.
+
+## S5 record (2026-12-23)
+
+**Assignment.** S4c approved subject to PR review. Start the full 255-session benchmark immediately, cancel the scheduled run, keep the isolated S4b checkout, experiments and baselines, and recommend without enabling either experiment. Once the GitHub workflow permission is refreshed, push the channel-matrix change, open the S4c PR, address review, merge when green and verify main. Proceed with S5 on a dedicated branch without disturbing the benchmark. Evaluate per-origin file grants. Keep Schlub lightweight, local and harness-agnostic. Run the gates, review, document and push; stop before merging S5 or starting S6.
+
+**Tested revision.** Code final at `2d73abe` on `t3/schlub-s5-local-operation` (from `ba2be6e` on the S4c branch). Later commits add evidence, test-only tools and documentation. Ubuntu 24.04.5, kernel 7.0.0-44, x86-64, packaged Google Chrome 159.0.8154.112 (headless), Rust 1.95.0.
+
+**Work completed** ([S5](docs/s5.md), [interface](docs/interface.md#s5-implemented-subset), [security](docs/security.md)).
+
+- **Origin access in three kinds:** page, frame and resource (`--allow-frame-origin`, `--allow-resource-origin`, `--policy FILE`). Requests are classified by what they would become. Refusals go to a bounded review report (`--blocked-report`), which only a person can turn into a wider policy.
+- **Host boundary** ([D4](docs/decisions/D4-host-boundary.md)): loopback needs nothing; any other origin needs a root-prepared network namespace whose firewall admits only TCP to recorded sites, checked by Schlub at launch (`--boundary`). Names are pinned, QUIC and network prediction are off.
+- **File grants per site** (`--transfer-origin`; automatic with one site). Uploads, downloads and printing are judged by the document involved, including framed documents.
+- **Output policy:** extracted links are reduced to origin and path like every other address.
+- **Lifetime:** owner records, `schlub cleanup`, clean exits on every ordinary path, a dropped client no longer leaves roots, the queue bound fixed, workers run under the policy, the HTTP cache capped at 64 MiB.
+- **Install candidate** checked in a fresh container with the network off. **Two independent MCP clients** (TypeScript and Python SDKs). **Host smokes:** Claude Code 2.1.353 and Codex 0.179.0 pass; T3 Code and OpenClaw unverified.
+- **Decisions:** D2 (one disposable tree per controller), D3 (held-open subprocess, no service), D4 (host boundary) closed pending review; D12 updated with the benchmark.
+- **Benchmark-driven fix:** a `changedSince` refusal on pages too large to read whole now names remedies that work (`c6e9f40`).
+
+**Checks** ([evidence](evidence/s5/README.md)).
+
+- fmt and clippy clean. Workspace 295/295 inside the S3 and S2 gates.
+- Final gates on `2d73abe`, from a separate checkout: **S3 pass** 8/8 (mutation run 0 wrong-node actions, deltas 160/160); **S1 pass** 8/8 (1,064 packets, 0 non-fixture); **S2 pass** 9/9 on its second attempt (the first lacked the reference clients' installed dependencies in the fresh checkout); **host boundary pass**; **clean-host install pass**.
+- **Four processes × 40 minutes: pass.** 14,804 tasks, each write exactly once, 12 clean lifetime restarts, no drift.
+- **Two-hour mixed soak: first run failed one criterion.** 63,647 tasks, writes exactly once, 44 clean restarts, no orphans; but one lane's browser-tree PSS rose 26.5 MB per hour against a 26.0 MB limit. The host was shared with other browser work for its first hour, and PSS of an identical idle tree measured 441 MB alone against 223 MB beside eight browsers. The criterion was not changed; the soak is being rerun on an idle host.
+
+**Review.** An independent read-only review found eighteen issues. Fixed in `c9db0b0`: framed documents could download and be printed through a granted page; unregistered top-level documents were classified as frames; several `boundary.sh` defects (octal addresses, port range, firewall ordering, cleanup on failure, `run` without a finished boundary, a hidden address clash); grant hosts with `,` or `*`; unbounded origin length in the blocked log; IPv6 in boundary records; cleanup matching a reused browser pid; a queue count not released on drop; `--blocked-report` following links; an untrimmed tab record. Documented: WebSockets bypass request interception in local mode (only the boundary stops them); paths are reported; only the HTTP cache is capped on disk; `--egress` turns on global forwarding ([dispositions](docs/s5.md#found-and-fixed)).
+
+**Per-origin file grants (assignment item 4).** Implemented at the site level with one optional flag ([decision](docs/s5.md#file-grants-per-site)). Per-file binding was deferred: no current task needs different sites for different files.
+
+**Not pushed.** The branch contains S4c's channel-matrix commit, which changes `.github/workflows/compat.yml`, so GitHub refuses the push without the `workflow` permission. Dropping that commit would rewrite every S5 commit that the records cite, including the gate-tested `2d73abe`, so the branch waits for the permission.
+
+**Remaining risks and limits.** WebSockets are not policed in local mode. The boundary is IPv4 only with addresses pinned at setup, and the VM exercise was not run (no hypervisor). T3 Code and OpenClaw are unverified. S5 sits on the unmerged S4c branch, which is blocked on the token permission. Issue #3 remains a release prerequisite.
 
 ## S4c record (2026-12-23)
 
