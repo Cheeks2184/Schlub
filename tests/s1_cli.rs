@@ -323,7 +323,9 @@ async fn cancellation_before_dispatch_has_no_effect() {
         ]),
     );
     let mut s = spec(&fx, j);
-    s.disturbance = Disturbance::SignalController { after: Duration::from_millis(2000), signal: libc_sigterm() };
+    // Signal once the form page has been served and the wait for "Never" is
+    // under way, so the click can never have been sent.
+    s.disturbance = Disturbance::SignalControllerAfterServe { path: "/form", after: Duration::from_millis(1000), signal: libc_sigterm() };
     let o = runner::run(&fx, s).await;
     let st = fx.snapshot();
     assert_pass(grader::grade_refused(&observed(&o, &st), "cancelled"), &o);

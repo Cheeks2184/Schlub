@@ -431,7 +431,11 @@ async fn run_case(ctx: &mut Ctx, c: Case) -> CaseRecord {
     };
     // A case signalled on an event has its deadline at the signal.
     let bound_ms = c.deadline_ms
-        + o.signalled_ms.filter(|_| matches!(c.disturbance, Disturbance::SignalControllerAfterCommit { .. })).unwrap_or(0.0)
+        + o.signalled_ms
+            .filter(|_| {
+                matches!(c.disturbance, Disturbance::SignalControllerAfterCommit { .. } | Disturbance::SignalControllerAfterServe { .. })
+            })
+            .unwrap_or(0.0)
         + CLEANUP_GRACE_MS;
     if o.wall_ms > bound_ms {
         g.failures.push(format!("returned after {:.0} ms, bound {bound_ms:.0} ms", o.wall_ms));
@@ -593,10 +597,18 @@ async fn negative_cases(ctx: &mut Ctx) -> Vec<CaseRecord> {
                     {"op": "act", "args": {"kind": "click", "target": {"role": "button", "name": "Save"}}}
                 ]),
             ),
-            disturbance: Disturbance::SignalController { after: Duration::from_millis(2000), signal: libc::SIGTERM },
+            // Signalled 1 s after the form page is served, while the wait for
+            // "Never" is under way, so the click is never sent on any host speed.
+            disturbance: Disturbance::SignalControllerAfterServe {
+                path: "/form",
+                after: Duration::from_millis(1000),
+                signal: libc::SIGTERM,
+            },
             engine: None,
             expect: Expect::Refused("cancelled"),
-            deadline_ms: 2000.0,
+            // The bound runs from the signal (`signalled_ms`), as it did when
+            // the signal was at 2 s from spawn.
+            deadline_ms: 0.0,
             probe_first: false,
         },
         Case {
