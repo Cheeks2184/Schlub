@@ -484,7 +484,9 @@ async fn a_busy_page_bounds_every_settle() {
         // A verified fill owes its settle to the next operation.
         let o = h.call("act", json!({"kind": "fill", "target": {"label": "City"}, "text": "York"})).await;
         assert!(o.ok && o.effect == Effect::Verified, "{}", show(&o));
-        let o = h.call_within("observe", json!({"view": "text", "scope": {"role": "region", "name": "Billing"}}), 600).await;
+        // 1.5 s: without the cap the owed settle alone would take nearly all
+        // of it; with the cap the read keeps half, enough on a debug build.
+        let o = h.call_within("observe", json!({"view": "text", "scope": {"role": "region", "name": "Billing"}}), 1500).await;
         assert!(o.ok, "the owed settle left the read its time: {}", show(&o));
     }
     // An unconfirmed click waits for the page, at most its bound, and says

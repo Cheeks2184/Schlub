@@ -211,11 +211,14 @@ async fn scoped_reads_match_the_default_and_show_their_trade_off() {
         )
         .await;
     assert!(o.ok && o.effect == Effect::Verified, "{}", show(&o));
-    // The trade-off: a whole-page read gives City another identity context,
-    // so the part's ref is replaced and refuses safely.
+    // A whole-page read gives City another identity context and its own ref.
+    // Until the pre-S6 branch that replaced the part's ref, which then refused
+    // with `stale_ref` (this experiment's recorded trade-off). Refs are now
+    // kept per reading context, so the part's ref still works: it is resolved
+    // in its part and checked against the fingerprint it was issued with.
     h.ok("observe", json!({"view": "semantic", "scope": {"css": "body"}})).await;
     let o = h.call("act", json!({"kind": "fill", "target": {"ref": city}, "text": "Hull"})).await;
-    assert_eq!((code(&o), o.effect), ("stale_ref", Effect::None), "{}", show(&o));
+    assert!(o.ok && o.effect == Effect::Verified, "the part's ref survives a whole-page read: {}", show(&o));
     let entries: Vec<String> = h.fx.snapshot().s3.iter().map(|e| format!("{} {}", e.action, e.item)).collect();
     assert_eq!(entries, vec!["save York"]);
     h.close().await;
