@@ -527,7 +527,7 @@ impl Controller {
         let (mut o, tab) = match &req.op {
             Op::Tab(a) => tab_op(live, &req, a, deadline, &mut cancel, started).await,
             Op::Dialog(a) => dialog_op(live, &req, a, deadline, started).await,
-            Op::File(a) => file_op(live, &req, a, deadline, started).await,
+            Op::File(a) => file_op(live, &req, a, deadline, &mut cancel, started).await,
             _ => match live.tabs.resolve(req.tab.as_deref()) {
                 Ok((handle, page)) => (run_on(&page, &req, deadline, &mut cancel, started).await, Some(handle)),
                 Err(e) => (fail(&req.id, e.phase("validate").into_body(), started), None),
@@ -928,7 +928,22 @@ async fn dialog_op(live: &Live, req: &Request, a: &DialogArgs, deadline: Instant
 /// `file` (S4c). Transfers belong to the session; uploads and printing act
 /// on one tab. What may be touched on the host is fixed by the operator's
 /// grants (`crate::transfer`); a request only names grants and handles.
-async fn file_op(live: &Live, req: &Request, a: &FileArgs, deadline: Instant, started: Instant) -> (Outcome, Option<String>) {
+///
+/// Every kind observes the request's deadline and
+/// cancellation, like page steps: an upload cancelled before
+/// `DOM.setFileInputFiles` sends nothing, and one interrupted after it is
+/// `unknown`. Collection is not simply abandoned: its copy runs on a blocking
+/// thread, so it is told to stop and awaited, and it checks before
+/// publishing, so no file appears in the operator's folder after the request
+/// has been answered.
+async fn file_op(
+    live: &Live,
+    req: &Request,
+    a: &FileArgs,
+    deadline: Instant,
+    cancel: &mut watch::Receiver<bool>,
+    started: Instant,
+) -> (Outcome, Option<String>) {
     let transfers = live.tabs.transfers();
     if !transfers.grants().any() {
         let body =
@@ -956,37 +971,64 @@ async fn file_op(live: &Live, req: &Request, a: &FileArgs, deadline: Instant, st
         None
     };
     let mark = crate::browser::DispatchMark::default();
-    let r: Result<(Value, Effect), crate::browser::BrowserError> = match a {
-        FileArgs::Downloads => Ok((transfers.list(), Effect::None)),
-        // Verified only when the browser confirmed the stop; a download that
-        // had already ended is left alone (no effect).
-        FileArgs::Cancel { handle } => transfers.cancel(handle, &mark, deadline).await.map(|(d, sent)| {
-            let effect = match (sent, d["state"].as_str()) {
-                (false, _) => Effect::None,
-                (true, Some("cancelled")) => Effect::Verified,
-                (true, _) => Effect::Dispatched,
-            };
-            (d, effect)
-        }),
-        FileArgs::Collect { handle, name } => transfers.collect(handle, name.as_deref()).await.map(|d| (d, Effect::Verified)),
-        FileArgs::ReadPdf { .. } => Err(crate::browser::BrowserError::new(
-            ErrorCode::Unsupported,
-            "Reading PDF text is not available: this browser does not provide a PDF's page text, and Schlub does not parse PDFs itself. Collect the file for the operator instead.",
-        )
-        .detail(json!({"coverage": "docs/s4c.md#pdf-coverage"}))),
-        FileArgs::PrintPdf { pages, paper, landscape, background } => {
-            let (_, p) = page.as_ref().expect("resolved above");
-            let o = crate::browser::files::PrintOptions { pages: pages.clone(), paper: *paper, landscape: *landscape, background: *background };
-            p.print_pdf(&o, deadline).await.map(|d| (d, Effect::None))
+    let work = async {
+        match a {
+            FileArgs::Downloads => Ok((transfers.list(), Effect::None)),
+            // Verified only when the browser confirmed the stop; a download that
+            // had already ended is left alone (no effect).
+            FileArgs::Cancel { handle } => transfers.cancel(handle, &mark, deadline).await.map(|(d, sent)| {
+                let effect = match (sent, d["state"].as_str()) {
+                    (false, _) => Effect::None,
+                    (true, Some("cancelled")) => Effect::Verified,
+                    (true, _) => Effect::Dispatched,
+                };
+                (d, effect)
+            }),
+            FileArgs::Collect { .. } => unreachable!("collection is handled below"),
+            FileArgs::ReadPdf { .. } => Err(crate::browser::BrowserError::new(
+                ErrorCode::Unsupported,
+                "Reading PDF text is not available: this browser does not provide a PDF's page text, and Schlub does not parse PDFs itself. Collect the file for the operator instead.",
+            )
+            .detail(json!({"coverage": "docs/s4c.md#pdf-coverage"}))),
+            FileArgs::PrintPdf { pages, paper, landscape, background } => {
+                let (_, p) = page.as_ref().expect("resolved above");
+                let o = crate::browser::files::PrintOptions { pages: pages.clone(), paper: *paper, landscape: *landscape, background: *background };
+                p.print_pdf(&o, deadline).await.map(|d| (d, Effect::None))
+            }
+            FileArgs::Upload { target, files } => {
+                let (_, p) = page.as_ref().expect("resolved above");
+                p.upload(target, files, &mark, deadline)
+                    .await
+                    .map(|(d, verified)| (d, if verified { Effect::Verified } else { Effect::Dispatched }))
+            }
         }
-        FileArgs::Upload { target, files } => {
-            let (_, p) = page.as_ref().expect("resolved above");
-            p.upload(target, files, &mark, deadline).await.map(|(d, verified)| (d, if verified { Effect::Verified } else { Effect::Dispatched }))
+    };
+    let r: Result<(Value, Effect), crate::browser::BrowserError> = if let FileArgs::Collect { handle, name } = a {
+        drop(work); // never polled: collection manages its own stop (above)
+        transfers.collect(handle, name.as_deref(), deadline, cancel).await.map(|d| (d, Effect::Verified))
+    } else {
+        // Dropping the work on cancellation or at the deadline is safe: a
+        // print in progress gives back its quarantine reservation and removes
+        // its partial file (`PrintReservation`), and an upload not yet sent
+        // never will be.
+        tokio::select! {
+            r = tokio::time::timeout_at(deadline + exec::STEP_SLACK, work) => r.unwrap_or_else(|_| {
+                Err(crate::browser::BrowserError::deadline("The file operation did not finish in time."))
+            }),
+            _ = cancelled(cancel) => Err(crate::browser::BrowserError::new(ErrorCode::Cancelled, "The request was cancelled.")),
         }
     };
     let o = match r {
         Ok((d, effect)) => Outcome::success(Some(req.id.clone()), effect, Some(d), ms(started.elapsed())),
-        Err(e) => {
+        Err(mut e) => {
+            // Interrupted after something was sent: an uncertain outcome, never
+            // a plain timeout or cancellation (nothing is retried).
+            if mark.dispatched() && matches!(e.code, ErrorCode::Deadline | ErrorCode::Cancelled) {
+                e = crate::browser::BrowserError::new(
+                    ErrorCode::OutcomeUnknown,
+                    "The file operation was sent but was interrupted before it was confirmed. Check the site before trying again.",
+                );
+            }
             let mut o = fail(&req.id, e.phase("file").into_body(), started);
             if mark.dispatched() {
                 o.effect = Effect::Unknown;

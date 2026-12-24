@@ -174,6 +174,10 @@ struct Store {
     /// Copies written into the operator's folder, and their bytes.
     collected_count: u64,
     collected_bytes: u64,
+    /// Bytes set aside for the print in progress, if any. A print holds a
+    /// record slot and this allowance from the moment it starts, so
+    /// downloads admitted meanwhile cannot take quarantine past its limits.
+    print_reserved: Option<u64>,
 }
 
 /// The session's transfer store (module comment).
@@ -369,7 +373,8 @@ impl Transfers {
             None
         };
         let over = self.with(|s| {
-            if s.items.len() >= limits::MAX_TRANSFERS {
+            // A print in progress already holds one record slot.
+            if s.items.len() + usize::from(s.print_reserved.is_some()) >= limits::MAX_TRANSFERS {
                 s.over_limit += 1;
                 return true;
             }
@@ -429,7 +434,9 @@ impl Transfers {
             Clean(PathBuf),
         }
         let next = self.with(|s| {
-            let held_by_others: u64 = s.items.iter().filter(|i| i.guid.as_deref() != Some(guid.as_str())).map(held_bytes).sum();
+            // Includes what a print in progress has set aside.
+            let held_by_others: u64 = s.items.iter().filter(|i| i.guid.as_deref() != Some(guid.as_str())).map(held_bytes).sum::<u64>()
+                + s.print_reserved.unwrap_or(0);
             let Some(i) = s.items.iter_mut().find(|i| i.guid.as_deref() == Some(guid.as_str())) else { return Next::Nothing };
             i.received = received;
             i.total = total.filter(|t| *t > 0);
@@ -587,7 +594,20 @@ impl Transfers {
     }
 
     /// `file collect`: copy a completed transfer into the operator's folder.
-    pub async fn collect(self: &Arc<Self>, handle: &str, name: Option<&str>) -> Res<Value> {
+    ///
+    /// The copy runs on a blocking thread that cannot be aborted, so the
+    /// request's deadline and cancellation reach it through a stop flag that
+    /// the copy checks between chunks and immediately before the file takes a
+    /// name. On cancellation the flag is set and the copy is still awaited, so
+    /// the answer always says truthfully whether a file was written; nothing
+    /// appears in the folder after a refusal has been returned.
+    pub async fn collect(
+        self: &Arc<Self>,
+        handle: &str,
+        name: Option<&str>,
+        deadline: Instant,
+        cancel: &mut watch::Receiver<bool>,
+    ) -> Res<Value> {
         if self.grants.destination.is_none() {
             return Err(BrowserError::new(ErrorCode::Denied, "No download folder was granted, so nothing can be kept.")
                 .detail(json!({"reason": "not_granted"})));
@@ -641,12 +661,29 @@ impl Transfers {
             };
             return Err(BrowserError::new(code, msg).detail(json!({"content": kind, "name": wanted})));
         }
+        if *cancel.borrow() {
+            return Err(BrowserError::new(ErrorCode::Cancelled, "The request was cancelled. Nothing was written."));
+        }
         let grants = self.grants.clone();
         let w = wanted.clone();
         let sha2 = sha.clone();
-        let r = tokio::task::spawn_blocking(move || grants.destination.as_ref().expect("checked above").collect(&path, bytes, &sha2, &w))
-            .await
-            .map_err(|_| BrowserError::internal("the copy did not finish"))?;
+        let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let stop2 = stop.clone();
+        let until = deadline.into_std();
+        let mut job = tokio::task::spawn_blocking(move || {
+            let stopped = || stop2.load(std::sync::atomic::Ordering::SeqCst) || std::time::Instant::now() >= until;
+            grants.destination.as_ref().expect("checked above").collect(&path, bytes, &sha2, &w, &stopped)
+        });
+        let mut was_cancelled = false;
+        let joined = tokio::select! {
+            r = &mut job => r,
+            () = crate::exec::cancelled(cancel) => {
+                was_cancelled = true;
+                stop.store(true, std::sync::atomic::Ordering::SeqCst);
+                job.await
+            }
+        };
+        let r = joined.map_err(|_| BrowserError::internal("the copy did not finish"))?;
         match r {
             Ok(final_name) => {
                 self.with(|s| {
@@ -670,6 +707,10 @@ impl Transfers {
                 ErrorCode::TransferFailed,
                 format!("`{wanted}` and its numbered variants already exist in the folder; nothing was written. Choose another `name`."),
             )),
+            Err(CollectError::Stopped) if was_cancelled => {
+                Err(BrowserError::new(ErrorCode::Cancelled, "The request was cancelled. Nothing was written."))
+            }
+            Err(CollectError::Stopped) => Err(BrowserError::deadline("The copy did not finish in time. Nothing was written.")),
             Err(CollectError::Io(e)) => Err(BrowserError::new(ErrorCode::TransferFailed, format!("Nothing was kept: {e}."))),
         }
     }
@@ -730,9 +771,14 @@ impl Transfers {
         }
     }
 
-    /// Record a finished print (already written to `path`).
-    fn add_print(&self, path: PathBuf, bytes: u64, sha256: String, pages: Option<u64>, tab: &str) -> Value {
+    /// Record a finished print (already written to the reservation's path).
+    /// The reservation is released in the same step that adds the record, so
+    /// there is no moment where neither holds the space.
+    fn add_print(&self, mut res: PrintReservation, bytes: u64, sha256: String, pages: Option<u64>, tab: &str) -> Value {
+        res.committed = true;
+        let path = res.path.clone();
         self.with(|s| {
+            s.print_reserved = None;
             s.seq += 1;
             s.next_print += 1;
             let handle = format!("p{}", s.next_print);
@@ -762,9 +808,18 @@ impl Transfers {
         })
     }
 
-    /// Where the next print goes, and how many bytes quarantine has left for it.
-    fn print_slot(&self) -> Res<(PathBuf, u64)> {
-        self.read(|s| {
+    /// Set aside a record slot and quarantine space for a print, before
+    /// anything is printed. The allowance is the per-file limit, capped by
+    /// what quarantine has left; downloads that start while the print runs
+    /// see it as held. One print at a time per session.
+    fn reserve_print(self: &Arc<Self>) -> Res<PrintReservation> {
+        let (path, bytes) = self.with(|s| {
+            if s.print_reserved.is_some() {
+                return Err(BrowserError::new(
+                    ErrorCode::Busy,
+                    "Another print in this session is still in progress; wait for it to finish.",
+                ));
+            }
             let held: u64 = s.items.iter().map(held_bytes).sum();
             if s.items.len() >= limits::MAX_TRANSFERS {
                 return Err(BrowserError::new(
@@ -775,8 +830,35 @@ impl Transfers {
             if held >= limits::MAX_QUARANTINE_BYTES {
                 return Err(BrowserError::new(ErrorCode::BudgetExceeded, "Quarantine is full; close the session to start fresh."));
             }
-            Ok((self.dir.join("pdf").join(format!("{}.pdf", s.next_print + 1)), limits::MAX_QUARANTINE_BYTES - held))
-        })
+            let bytes = self.grants.max_bytes.min(limits::MAX_QUARANTINE_BYTES - held);
+            s.print_reserved = Some(bytes);
+            Ok((self.dir.join("pdf").join(format!("{}.pdf", s.next_print + 1)), bytes))
+        })?;
+        Ok(PrintReservation { transfers: self.clone(), path, bytes, committed: false })
+    }
+}
+
+/// A print's hold on quarantine (see [`Transfers::reserve_print`]). If the
+/// print fails, misses its deadline or is cancelled (its future dropped),
+/// dropping this removes the partial file and gives the space back.
+pub(crate) struct PrintReservation {
+    transfers: Arc<Transfers>,
+    path: PathBuf,
+    bytes: u64,
+    committed: bool,
+}
+
+impl Drop for PrintReservation {
+    fn drop(&mut self) {
+        if self.committed {
+            return;
+        }
+        let _ = std::fs::remove_file(&self.path);
+        // Never panic in drop: a poisoned store is left as it is.
+        if let Ok(mut s) = self.transfers.store.lock() {
+            s.print_reserved = None;
+        }
+        self.transfers.version.send_modify(|v| *v += 1);
     }
 }
 
@@ -1111,7 +1193,7 @@ impl Session {
         // Refuse before printing when the page shows a protected value: the
         // PDF would carry what views never show (docs/security.md).
         self.check_no_protected_values(deadline).await?;
-        let (path, room) = transfers.print_slot()?;
+        let res = transfers.reserve_print()?;
         let (w, h) = o.paper.inches();
         let mut params = json!({
             "transferMode": "ReturnAsStream",
@@ -1133,18 +1215,13 @@ impl Session {
             }
         })?;
         let stream = r["stream"].as_str().ok_or_else(|| BrowserError::internal("the browser returned no print stream"))?.to_string();
-        // The per-file limit, and never past the quarantine total.
-        let max = transfers.grants().max_bytes.min(room);
-        let read = self.read_stream(&stream, &path, max, deadline).await;
+        // The per-file limit, and never past the quarantine total (both are
+        // already in the reservation). On any failure below, dropping `res`
+        // removes the partial file and releases the space.
+        let read = self.read_stream(&stream, &res.path, res.bytes, deadline).await;
         let _ = self.page("IO.close", json!({"handle": stream}), deadline).await;
-        let (bytes, sha, pages) = match read {
-            Ok(x) => x,
-            Err(e) => {
-                let _ = std::fs::remove_file(&path);
-                return Err(e);
-            }
-        };
-        Ok(transfers.add_print(path, bytes, sha, pages, &self.handle))
+        let (bytes, sha, pages) = read?;
+        Ok(transfers.add_print(res, bytes, sha, pages, &self.handle))
     }
 
     /// Read a protocol stream into a new file, at most `max` bytes. Returns
@@ -1560,5 +1637,104 @@ mod tests {
         let n = damaged.len();
         damaged[n - 12] = b'9';
         assert_eq!(pdf_page_count(&damaged), None);
+    }
+
+    // ---- print reservations (PR #11 review) ----
+
+    /// A store with a download folder, over a connection that is already
+    /// closed (calls fail at once), in a fresh folder under the temp dir.
+    fn store(tag: &str) -> (Arc<Transfers>, PathBuf) {
+        let d = std::env::temp_dir().join(format!("schlub-files-test-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("out")).unwrap();
+        let mut g = Grants::from_flags(&crate::transfer::GrantFlags {
+            download_dir: Some(d.join("out").display().to_string()),
+            ..Default::default()
+        })
+        .unwrap();
+        // File grants are per site (S5): the test downloads start on this one.
+        g.sites = vec![crate::policy::origin_of("https://example.test/")];
+        let (conn, _) = Connection::start(tokio::io::empty(), tokio::io::sink());
+        (Transfers::new(Arc::new(g), &d, conn).unwrap(), d)
+    }
+
+    fn held(t: &Transfers, bytes: u64) {
+        t.with(|s| {
+            s.seq += 1;
+            s.items.push(Item {
+                handle: format!("x{}", s.seq),
+                guid: None,
+                name: "x.bin".into(),
+                url: None,
+                tab: None,
+                tab_state: None,
+                state: State::Completed,
+                received: bytes,
+                total: Some(bytes),
+                bytes: Some(bytes),
+                sha256: Some(String::new()),
+                content: Some("binary"),
+                pages: None,
+                reason: None,
+                seq: s.seq,
+                path: PathBuf::new(),
+                cancel_asked: false,
+                collected: Vec::new(),
+            })
+        });
+    }
+
+    fn begin(t: &Arc<Transfers>, guid: &str, total: u64) -> Option<State> {
+        // Started by the main frame of a tab on the granted site.
+        let tab = StateHandle::new("F".into(), None, "https://example.test/page".into());
+        t.on_begin(&json!({"guid": guid, "url": "https://example.test/f", "suggestedFilename": "f.bin", "frameId": "F"}), |_| {
+            Some(("t1".to_string(), tab.clone()))
+        });
+        t.on_progress(&json!({"guid": guid, "receivedBytes": 0, "totalBytes": total, "state": "inProgress"}));
+        t.read(|s| s.items.iter().find(|i| i.guid.as_deref() == Some(guid)).map(|i| i.state))
+    }
+
+    #[tokio::test]
+    async fn a_print_in_progress_holds_its_record_slot() {
+        let (t, d) = store("slot");
+        for _ in 0..limits::MAX_TRANSFERS - 1 {
+            held(&t, 0);
+        }
+        let res = t.reserve_print().unwrap();
+        // The last slot belongs to the print: a download starting now is refused.
+        assert_eq!(begin(&t, "g1", 1), None);
+        assert!(matches!(t.reserve_print(), Err(e) if e.code == ErrorCode::Busy));
+        drop(res);
+        assert_eq!(begin(&t, "g2", 1), Some(State::InProgress));
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_print_in_progress_holds_its_space_and_gives_it_back() {
+        const MIB: u64 = 1024 * 1024;
+        let (t, d) = store("space");
+        held(&t, 200 * MIB);
+        let res = t.reserve_print().unwrap();
+        // The per-file limit (64 MiB) capped by what quarantine has left.
+        assert_eq!(res.bytes, limits::MAX_QUARANTINE_BYTES - 200 * MIB);
+        std::fs::write(&res.path, b"partial").unwrap();
+        let path = res.path.clone();
+        // 200 MiB held + 56 MiB set aside leaves no room for 10 MiB more.
+        assert_eq!(begin(&t, "g1", 10 * MIB), Some(State::TooLarge));
+        // A failed, timed-out or cancelled print drops its reservation:
+        // the partial file goes and the space returns.
+        drop(res);
+        assert!(!path.exists());
+        assert_eq!(t.read(|s| s.print_reserved), None);
+        assert_eq!(begin(&t, "g2", 10 * MIB), Some(State::InProgress));
+        // A committed print hands its space to its record in one step.
+        let res = t.reserve_print().unwrap();
+        let path = res.path.clone();
+        std::fs::write(&path, b"%PDF").unwrap();
+        let v = t.add_print(res, 4, String::new(), Some(1), "t1");
+        assert_eq!(v["state"], "completed");
+        assert!(path.exists());
+        assert_eq!(t.read(|s| s.print_reserved), None);
+        std::fs::remove_dir_all(&d).unwrap();
     }
 }

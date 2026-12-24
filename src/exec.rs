@@ -21,7 +21,7 @@ use crate::protocol::request::{Predicate, ReturnMode, Step, StepKind};
 
 /// Extra time past a step deadline before the executor abandons the step future.
 /// Internal waits honour the deadline themselves; this only catches a stuck call.
-const STEP_SLACK: Duration = Duration::from_millis(250);
+pub(crate) const STEP_SLACK: Duration = Duration::from_millis(250);
 
 pub fn ms(d: Duration) -> u64 {
     d.as_millis().min(u128::from(u64::MAX)) as u64
