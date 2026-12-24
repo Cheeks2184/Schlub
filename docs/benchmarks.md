@@ -86,6 +86,8 @@ Keep deterministic recovery regressions mandatory. For a separately authorized m
 
 ## S4 evaluation plan
 
+**Run on 2026-12-23** against the merged S4b build `0ef8047`: 255 sessions, all valid ([analysis and recommendations](../evidence/s4b/bench/analysis-0ef8047.md), [D12](decisions/D12-whole-task-comparison.md)).
+
 Prepared after S4a was approved, before S4b. The plan is independently executable and resumable (`bench/overnight.sh`, [overnight plan](../bench/README.md#overnight-plan)) and needs a separate authorization for its model usage. It runs at the commit to be measured; for the S4a default configuration that is the merged S4a code plus this harness.
 
 1. **Complete comparative run, default configuration.** `agent`, `agent-visible` and `agent-scale` with all three tools, three seeds. The `agent` job is the original eight tasks with the same seeds, prompts, budgets and tool isolation as the S3 pilot, so it extends the longitudinal record. The S3 runs and evidence stay where they are.
