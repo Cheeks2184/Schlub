@@ -1,0 +1,975 @@
+{
+  "tool": "bench/s5/resources.mjs",
+  "startedAt": "2026-12-24T01:01:30.678Z",
+  "config": {
+    "tasks": 20,
+    "cpuPolicy": "taskset -c 6-11 nice -n 10 (set by the caller)",
+    "base": "/tmp/sb5-z3o6my0uvzqu",
+    "allowedOrigin": "http://127.0.0.1:41661",
+    "formUrl": "http://127.0.0.1:41661/form"
+  },
+  "host": {
+    "node": "v24.19.0",
+    "kernel": "7.0.0-44-generic",
+    "cpus": 12,
+    "affinity": "0-5",
+    "clkTck": 100,
+    "pageKb": 4,
+    "schlubVersion": "schlub 0.2.0",
+    "schlubSha256": "a5f4331ed975ab70527e32c0d3a9c0eb86c648292ed70755a339d03542c1066d",
+    "fixtureSha256": "ebd62107e983f1ce2ea9885c66650676506f266e23c8478061257a1d2d6713b4",
+    "chrome": "/usr/bin/google-chrome",
+    "chromeVersion": "Google Chrome 159.0.8154.112"
+  },
+  "error": null,
+  "coldWarm": {
+    "oneShot": {
+      "description": "one run --json per task: every task is cold (fresh browser)",
+      "tasks": [
+        {
+          "k": 1,
+          "ok": true,
+          "wallMs": 455.2,
+          "launchMs": 197,
+          "rootsLeftAfterExit": 0,
+          "error": null
+        },
+        {
+          "k": 2,
+          "ok": true,
+          "wallMs": 498.2,
+          "launchMs": 236,
+          "rootsLeftAfterExit": 0,
+          "error": null
+        },
+        {
+          "k": 3,
+          "ok": true,
+          "wallMs": 446.7,
+          "launchMs": 185,
+          "rootsLeftAfterExit": 0,
+          "error": null
+        },
+        {
+          "k": 4,
+          "ok": true,
+          "wallMs": 598.7,
+          "launchMs": 270,
+          "rootsLeftAfterExit": 0,
+          "error": null
+        },
+        {
+          "k": 5,
+          "ok": true,
+          "wallMs": 345.2,
+          "launchMs": 127,
+          "rootsLeftAfterExit": 0,
+          "error": null
+        },
+        {
+          "k": 6,
+          "ok": true,
+          "wallMs": 405.1,
+          "launchMs": 177,
+          "rootsLeftAfterExit": 0,
+          "error": null
+        },
+        {
+          "k": 7,
+          "ok": true,
+          "wallMs": 479.9,
+          "launchMs": 236,
+          "rootsLeftAfterExit": 0,
+          "error": null
+        },
+        {
+          "k": 8,
+          "ok": true,
+          "wallMs": 476,
+          "launchMs": 198,
+          "rootsLeftAfterExit": 0,
+          "error": null
+        },
+        {
+          "k": 9,
+          "ok": true,
+          "wallMs": 480.6,
+          "launchMs": 210,
+          "rootsLeftAfterExit": 0,
+          "error": null
+        },
+        {
+          "k": 10,
+          "ok": true,
+          "wallMs": 555.5,
+          "launchMs": 252,
+          "rootsLeftAfterExit": 0,
+          "error": null
+        },
+        {
+          "k": 11,
+          "ok": true,
+          "wallMs": 433.1,
+          "launchMs": 283,
+          "rootsLeftAfterExit": 0,
+          "error": null
+        },
+        {
+          "k": 12,
+          "ok": true,
+          "wallMs": 535.2,
+          "launchMs": 217,
+          "rootsLeftAfterExit": 0,
+          "error": null
+        },
+        {
+          "k": 13,
+          "ok": true,
+          "wallMs": 471.7,
+          "launchMs": 243,
+          "rootsLeftAfterExit": 0,
+          "error": null
+        },
+        {
+          "k": 14,
+          "ok": true,
+          "wallMs": 539.7,
+          "launchMs": 248,
+          "rootsLeftAfterExit": 0,
+          "error": null
+        },
+        {
+          "k": 15,
+          "ok": true,
+          "wallMs": 433.4,
+          "launchMs": 154,
+          "rootsLeftAfterExit": 0,
+          "error": null
+        },
+        {
+          "k": 16,
+          "ok": true,
+          "wallMs": 526.4,
+          "launchMs": 240,
+          "rootsLeftAfterExit": 0,
+          "error": null
+        },
+        {
+          "k": 17,
+          "ok": true,
+          "wallMs": 380.6,
+          "launchMs": 162,
+          "rootsLeftAfterExit": 0,
+          "error": null
+        },
+        {
+          "k": 18,
+          "ok": true,
+          "wallMs": 477.5,
+          "launchMs": 201,
+          "rootsLeftAfterExit": 0,
+          "error": null
+        },
+        {
+          "k": 19,
+          "ok": true,
+          "wallMs": 469.7,
+          "launchMs": 251,
+          "rootsLeftAfterExit": 0,
+          "error": null
+        },
+        {
+          "k": 20,
+          "ok": true,
+          "wallMs": 431.2,
+          "launchMs": 139,
+          "rootsLeftAfterExit": 0,
+          "error": null
+        }
+      ],
+      "taskMs": {
+        "n": 20,
+        "min": 345.2,
+        "p50": 471.7,
+        "p90": 539.7,
+        "p99": 598.7,
+        "max": 598.7,
+        "mean": 472
+      },
+      "launchMs": {
+        "n": 20,
+        "min": 127,
+        "p50": 210,
+        "p90": 252,
+        "p99": 283,
+        "max": 283,
+        "mean": 211.3
+      }
+    },
+    "heldOpen": {
+      "description": "one stdio controller: task 1 starts the browser (cold), tasks 2..N are warm",
+      "tasks": [
+        {
+          "k": 1,
+          "ok": true,
+          "taskMs": 210.2,
+          "navigateMs": 206.8,
+          "observeMs": 3.5,
+          "launchMs": 139
+        },
+        {
+          "k": 2,
+          "ok": true,
+          "taskMs": 18.5,
+          "navigateMs": 17.4,
+          "observeMs": 1.1,
+          "launchMs": null
+        },
+        {
+          "k": 3,
+          "ok": true,
+          "taskMs": 18.4,
+          "navigateMs": 17.4,
+          "observeMs": 1,
+          "launchMs": null
+        },
+        {
+          "k": 4,
+          "ok": true,
+          "taskMs": 16.2,
+          "navigateMs": 15.5,
+          "observeMs": 0.7,
+          "launchMs": null
+        },
+        {
+          "k": 5,
+          "ok": true,
+          "taskMs": 16.7,
+          "navigateMs": 16.1,
+          "observeMs": 0.6,
+          "launchMs": null
+        },
+        {
+          "k": 6,
+          "ok": true,
+          "taskMs": 14.2,
+          "navigateMs": 13.3,
+          "observeMs": 0.8,
+          "launchMs": null
+        },
+        {
+          "k": 7,
+          "ok": true,
+          "taskMs": 12.6,
+          "navigateMs": 11.7,
+          "observeMs": 0.9,
+          "launchMs": null
+        },
+        {
+          "k": 8,
+          "ok": true,
+          "taskMs": 15,
+          "navigateMs": 14.3,
+          "observeMs": 0.8,
+          "launchMs": null
+        },
+        {
+          "k": 9,
+          "ok": true,
+          "taskMs": 17.3,
+          "navigateMs": 16.7,
+          "observeMs": 0.6,
+          "launchMs": null
+        },
+        {
+          "k": 10,
+          "ok": true,
+          "taskMs": 15.7,
+          "navigateMs": 14.7,
+          "observeMs": 0.9,
+          "launchMs": null
+        },
+        {
+          "k": 11,
+          "ok": true,
+          "taskMs": 16,
+          "navigateMs": 15.2,
+          "observeMs": 0.8,
+          "launchMs": null
+        },
+        {
+          "k": 12,
+          "ok": true,
+          "taskMs": 14.7,
+          "navigateMs": 14.2,
+          "observeMs": 0.6,
+          "launchMs": null
+        },
+        {
+          "k": 13,
+          "ok": true,
+          "taskMs": 14.8,
+          "navigateMs": 14.3,
+          "observeMs": 0.5,
+          "launchMs": null
+        },
+        {
+          "k": 14,
+          "ok": true,
+          "taskMs": 14.9,
+          "navigateMs": 14.3,
+          "observeMs": 0.7,
+          "launchMs": null
+        },
+        {
+          "k": 15,
+          "ok": true,
+          "taskMs": 14.9,
+          "navigateMs": 14.2,
+          "observeMs": 0.7,
+          "launchMs": null
+        },
+        {
+          "k": 16,
+          "ok": true,
+          "taskMs": 14.7,
+          "navigateMs": 13.9,
+          "observeMs": 0.8,
+          "launchMs": null
+        },
+        {
+          "k": 17,
+          "ok": true,
+          "taskMs": 15.3,
+          "navigateMs": 14.4,
+          "observeMs": 0.8,
+          "launchMs": null
+        },
+        {
+          "k": 18,
+          "ok": true,
+          "taskMs": 15.6,
+          "navigateMs": 12.5,
+          "observeMs": 3,
+          "launchMs": null
+        },
+        {
+          "k": 19,
+          "ok": true,
+          "taskMs": 12.9,
+          "navigateMs": 12.2,
+          "observeMs": 0.8,
+          "launchMs": null
+        },
+        {
+          "k": 20,
+          "ok": true,
+          "taskMs": 15,
+          "navigateMs": 14.2,
+          "observeMs": 0.7,
+          "launchMs": null
+        }
+      ],
+      "coldTaskMs": 210.2,
+      "warmTaskMs": {
+        "n": 19,
+        "min": 12.6,
+        "p50": 15,
+        "p90": 18.4,
+        "p99": 18.5,
+        "max": 18.5,
+        "mean": 15.4
+      },
+      "close": {
+        "how": "eof",
+        "code": 0,
+        "signal": null,
+        "ms": 65.55317699999978
+      },
+      "rootsLeftAfterClose": 0
+    }
+  },
+  "batchComparison": {
+    "task": "navigate, fill City, click Save (expect Saved), wait for Saved, observe text on the S1 form",
+    "modes": {
+      "oneShotBatch": {
+        "mode": "oneShotBatch",
+        "tasks": 20,
+        "callsPerTask": 1,
+        "allTasksOk": true,
+        "wallMs": {
+          "n": 20,
+          "min": 945,
+          "p50": 1087.3,
+          "p90": 1133.7,
+          "p99": 1244.7,
+          "max": 1244.7,
+          "mean": 1086.3
+        },
+        "browserTree": {
+          "samples": 108,
+          "intervalMs": 200,
+          "durationMs": 21647,
+          "cpuSec": 12.07,
+          "cpuSecPerTask": 0.6,
+          "peakPssKb": 266025,
+          "peakPssAtMs": 11650,
+          "meanPssKbOverSamples": 206394,
+          "peakPids": 19,
+          "diskBytesAtPeakPss": 2293760,
+          "diskBytesMax": 2371584,
+          "browserSessionsSeen": 20
+        },
+        "writes": {
+          "expected": 20,
+          "exactlyOnce": 20,
+          "missing": 0,
+          "unexpectedWrites": 0
+        },
+        "closeInfo": {
+          "how": "each run --json exits after its batch"
+        },
+        "rootsLeftAfterClose": 0,
+        "leftoversAfterClose": 0,
+        "leftoverSample": [],
+        "leftoverWaitMs": 8.3,
+        "perTask": [
+          {
+            "k": 1,
+            "ok": true,
+            "wallMs": 1003.3,
+            "exitCode": 0,
+            "rootsLeftAfterExit": 0,
+            "stepsOk": true,
+            "error": null
+          },
+          {
+            "k": 2,
+            "ok": true,
+            "wallMs": 1066.8,
+            "exitCode": 0,
+            "rootsLeftAfterExit": 0,
+            "stepsOk": true,
+            "error": null
+          },
+          {
+            "k": 3,
+            "ok": true,
+            "wallMs": 972.2,
+            "exitCode": 0,
+            "rootsLeftAfterExit": 0,
+            "stepsOk": true,
+            "error": null
+          },
+          {
+            "k": 4,
+            "ok": true,
+            "wallMs": 1087.3,
+            "exitCode": 0,
+            "rootsLeftAfterExit": 0,
+            "stepsOk": true,
+            "error": null
+          },
+          {
+            "k": 5,
+            "ok": true,
+            "wallMs": 1113.1,
+            "exitCode": 0,
+            "rootsLeftAfterExit": 0,
+            "stepsOk": true,
+            "error": null
+          },
+          {
+            "k": 6,
+            "ok": true,
+            "wallMs": 1111,
+            "exitCode": 0,
+            "rootsLeftAfterExit": 0,
+            "stepsOk": true,
+            "error": null
+          },
+          {
+            "k": 7,
+            "ok": true,
+            "wallMs": 1129.6,
+            "exitCode": 0,
+            "rootsLeftAfterExit": 0,
+            "stepsOk": true,
+            "error": null
+          },
+          {
+            "k": 8,
+            "ok": true,
+            "wallMs": 1088.6,
+            "exitCode": 0,
+            "rootsLeftAfterExit": 0,
+            "stepsOk": true,
+            "error": null
+          },
+          {
+            "k": 9,
+            "ok": true,
+            "wallMs": 1133.7,
+            "exitCode": 0,
+            "rootsLeftAfterExit": 0,
+            "stepsOk": true,
+            "error": null
+          },
+          {
+            "k": 10,
+            "ok": true,
+            "wallMs": 1244.7,
+            "exitCode": 0,
+            "rootsLeftAfterExit": 0,
+            "stepsOk": true,
+            "error": null
+          },
+          {
+            "k": 11,
+            "ok": true,
+            "wallMs": 1083.4,
+            "exitCode": 0,
+            "rootsLeftAfterExit": 0,
+            "stepsOk": true,
+            "error": null
+          },
+          {
+            "k": 12,
+            "ok": true,
+            "wallMs": 945,
+            "exitCode": 0,
+            "rootsLeftAfterExit": 0,
+            "stepsOk": true,
+            "error": null
+          },
+          {
+            "k": 13,
+            "ok": true,
+            "wallMs": 1040,
+            "exitCode": 0,
+            "rootsLeftAfterExit": 0,
+            "stepsOk": true,
+            "error": null
+          },
+          {
+            "k": 14,
+            "ok": true,
+            "wallMs": 1078.7,
+            "exitCode": 0,
+            "rootsLeftAfterExit": 0,
+            "stepsOk": true,
+            "error": null
+          },
+          {
+            "k": 15,
+            "ok": true,
+            "wallMs": 1054.8,
+            "exitCode": 0,
+            "rootsLeftAfterExit": 0,
+            "stepsOk": true,
+            "error": null
+          },
+          {
+            "k": 16,
+            "ok": true,
+            "wallMs": 1099.7,
+            "exitCode": 0,
+            "rootsLeftAfterExit": 0,
+            "stepsOk": true,
+            "error": null
+          },
+          {
+            "k": 17,
+            "ok": true,
+            "wallMs": 1045.2,
+            "exitCode": 0,
+            "rootsLeftAfterExit": 0,
+            "stepsOk": true,
+            "error": null
+          },
+          {
+            "k": 18,
+            "ok": true,
+            "wallMs": 1126.3,
+            "exitCode": 0,
+            "rootsLeftAfterExit": 0,
+            "stepsOk": true,
+            "error": null
+          },
+          {
+            "k": 19,
+            "ok": true,
+            "wallMs": 1191,
+            "exitCode": 0,
+            "rootsLeftAfterExit": 0,
+            "stepsOk": true,
+            "error": null
+          },
+          {
+            "k": 20,
+            "ok": true,
+            "wallMs": 1111.1,
+            "exitCode": 0,
+            "rootsLeftAfterExit": 0,
+            "stepsOk": true,
+            "error": null
+          }
+        ]
+      },
+      "heldOpenBatch": {
+        "mode": "heldOpenBatch",
+        "tasks": 20,
+        "callsPerTask": 1,
+        "allTasksOk": true,
+        "wallMs": {
+          "n": 20,
+          "min": 580.8,
+          "p50": 649.7,
+          "p90": 650.6,
+          "p99": 913.6,
+          "max": 913.6,
+          "mean": 659
+        },
+        "browserTree": {
+          "samples": 66,
+          "intervalMs": 200,
+          "durationMs": 13172,
+          "cpuSec": 2.4,
+          "cpuSecPerTask": 0.1,
+          "peakPssKb": 290776,
+          "peakPssAtMs": 12659,
+          "meanPssKbOverSamples": 279077,
+          "peakPids": 19,
+          "diskBytesAtPeakPss": 2539520,
+          "diskBytesMax": 2539520,
+          "browserSessionsSeen": 1
+        },
+        "writes": {
+          "expected": 20,
+          "exactlyOnce": 20,
+          "missing": 0,
+          "unexpectedWrites": 0
+        },
+        "closeInfo": {
+          "how": "eof",
+          "code": 0,
+          "signal": null,
+          "ms": 131.58886400000483
+        },
+        "rootsLeftAfterClose": 0,
+        "leftoversAfterClose": 0,
+        "leftoverSample": [],
+        "leftoverWaitMs": 8.6,
+        "perTask": [
+          {
+            "k": 1,
+            "ok": true,
+            "wallMs": 913.6,
+            "stepsOk": true
+          },
+          {
+            "k": 2,
+            "ok": true,
+            "wallMs": 649.6,
+            "stepsOk": true
+          },
+          {
+            "k": 3,
+            "ok": true,
+            "wallMs": 650.7,
+            "stepsOk": true
+          },
+          {
+            "k": 4,
+            "ok": true,
+            "wallMs": 649.2,
+            "stepsOk": true
+          },
+          {
+            "k": 5,
+            "ok": true,
+            "wallMs": 650.3,
+            "stepsOk": true
+          },
+          {
+            "k": 6,
+            "ok": true,
+            "wallMs": 649.5,
+            "stepsOk": true
+          },
+          {
+            "k": 7,
+            "ok": true,
+            "wallMs": 650.6,
+            "stepsOk": true
+          },
+          {
+            "k": 8,
+            "ok": true,
+            "wallMs": 650.4,
+            "stepsOk": true
+          },
+          {
+            "k": 9,
+            "ok": true,
+            "wallMs": 649.4,
+            "stepsOk": true
+          },
+          {
+            "k": 10,
+            "ok": true,
+            "wallMs": 649.7,
+            "stepsOk": true
+          },
+          {
+            "k": 11,
+            "ok": true,
+            "wallMs": 649.7,
+            "stepsOk": true
+          },
+          {
+            "k": 12,
+            "ok": true,
+            "wallMs": 650.3,
+            "stepsOk": true
+          },
+          {
+            "k": 13,
+            "ok": true,
+            "wallMs": 649.5,
+            "stepsOk": true
+          },
+          {
+            "k": 14,
+            "ok": true,
+            "wallMs": 580.8,
+            "stepsOk": true
+          },
+          {
+            "k": 15,
+            "ok": true,
+            "wallMs": 643.2,
+            "stepsOk": true
+          },
+          {
+            "k": 16,
+            "ok": true,
+            "wallMs": 643.4,
+            "stepsOk": true
+          },
+          {
+            "k": 17,
+            "ok": true,
+            "wallMs": 649.1,
+            "stepsOk": true
+          },
+          {
+            "k": 18,
+            "ok": true,
+            "wallMs": 650,
+            "stepsOk": true
+          },
+          {
+            "k": 19,
+            "ok": true,
+            "wallMs": 650.3,
+            "stepsOk": true
+          },
+          {
+            "k": 20,
+            "ok": true,
+            "wallMs": 650.4,
+            "stepsOk": true
+          }
+        ]
+      },
+      "heldOpenSteps": {
+        "mode": "heldOpenSteps",
+        "tasks": 20,
+        "callsPerTask": 5,
+        "allTasksOk": true,
+        "wallMs": {
+          "n": 20,
+          "min": 579.4,
+          "p50": 649.8,
+          "p90": 650.8,
+          "p99": 944.2,
+          "max": 944.2,
+          "mean": 660.6
+        },
+        "browserTree": {
+          "samples": 66,
+          "intervalMs": 200,
+          "durationMs": 13206,
+          "cpuSec": 2.36,
+          "cpuSecPerTask": 0.1,
+          "peakPssKb": 288607,
+          "peakPssAtMs": 12860,
+          "meanPssKbOverSamples": 276969,
+          "peakPids": 19,
+          "diskBytesAtPeakPss": 2539520,
+          "diskBytesMax": 2539520,
+          "browserSessionsSeen": 1
+        },
+        "writes": {
+          "expected": 20,
+          "exactlyOnce": 20,
+          "missing": 0,
+          "unexpectedWrites": 0
+        },
+        "closeInfo": {
+          "how": "eof",
+          "code": 0,
+          "signal": null,
+          "ms": 123.48376599999756
+        },
+        "rootsLeftAfterClose": 0,
+        "leftoversAfterClose": 0,
+        "leftoverSample": [],
+        "leftoverWaitMs": 6.4,
+        "perTask": [
+          {
+            "k": 1,
+            "ok": true,
+            "wallMs": 944.2
+          },
+          {
+            "k": 2,
+            "ok": true,
+            "wallMs": 650
+          },
+          {
+            "k": 3,
+            "ok": true,
+            "wallMs": 651.1
+          },
+          {
+            "k": 4,
+            "ok": true,
+            "wallMs": 648.8
+          },
+          {
+            "k": 5,
+            "ok": true,
+            "wallMs": 650.8
+          },
+          {
+            "k": 6,
+            "ok": true,
+            "wallMs": 649.6
+          },
+          {
+            "k": 7,
+            "ok": true,
+            "wallMs": 650.4
+          },
+          {
+            "k": 8,
+            "ok": true,
+            "wallMs": 650.2
+          },
+          {
+            "k": 9,
+            "ok": true,
+            "wallMs": 649.6
+          },
+          {
+            "k": 10,
+            "ok": true,
+            "wallMs": 649.8
+          },
+          {
+            "k": 11,
+            "ok": true,
+            "wallMs": 650.3
+          },
+          {
+            "k": 12,
+            "ok": true,
+            "wallMs": 649.2
+          },
+          {
+            "k": 13,
+            "ok": true,
+            "wallMs": 650.1
+          },
+          {
+            "k": 14,
+            "ok": true,
+            "wallMs": 650.3
+          },
+          {
+            "k": 15,
+            "ok": true,
+            "wallMs": 649.5
+          },
+          {
+            "k": 16,
+            "ok": true,
+            "wallMs": 650
+          },
+          {
+            "k": 17,
+            "ok": true,
+            "wallMs": 649.8
+          },
+          {
+            "k": 18,
+            "ok": true,
+            "wallMs": 579.4
+          },
+          {
+            "k": 19,
+            "ok": true,
+            "wallMs": 643.4
+          },
+          {
+            "k": 20,
+            "ok": true,
+            "wallMs": 644.6
+          }
+        ],
+        "queueBurst": {
+          "concurrent": 8,
+          "outcomes": {
+            "ok": 8
+          },
+          "latencyMs": {
+            "n": 8,
+            "min": 1.5,
+            "p50": 2.3,
+            "p90": 3.8,
+            "p99": 3.8,
+            "max": 3.8,
+            "mean": 2.6
+          }
+        }
+      }
+    },
+    "queueBurst": {
+      "concurrent": 8,
+      "outcomes": {
+        "ok": 8
+      },
+      "latencyMs": {
+        "n": 8,
+        "min": 1.5,
+        "p50": 2.3,
+        "p90": 3.8,
+        "p99": 3.8,
+        "max": 3.8,
+        "mean": 2.6
+      }
+    }
+  },
+  "checks": {
+    "coldWarmAllTasksOk": true,
+    "coldWarmNoRootsLeft": true,
+    "batchTasksOk": true,
+    "batchWritesExactlyOnce": true,
+    "batchNoRootsLeft": true,
+    "batchNoLeftovers": true
+  },
+  "finishedAt": "2026-12-24T01:02:29.257Z",
+  "clkTck": 100
+}
