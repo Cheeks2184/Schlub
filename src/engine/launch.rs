@@ -116,19 +116,15 @@ impl DataRoot {
         if self.removed {
             return true;
         }
+        // The owner record goes last (`cleanup::remove_root_tree`), so an
+        // interrupted removal still leaves a provable leftover.
         for _ in 0..3 {
-            match std::fs::remove_dir_all(&self.path) {
-                Ok(()) => {
-                    self.removed = true;
-                    return true;
-                }
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                    self.removed = true;
-                    return true;
-                }
-                // A dying helper may still be writing; retry briefly.
-                Err(_) => std::thread::sleep(std::time::Duration::from_millis(30)),
+            if crate::cleanup::remove_root_tree(&self.path) {
+                self.removed = true;
+                return true;
             }
+            // A dying helper may still be writing; retry briefly.
+            std::thread::sleep(std::time::Duration::from_millis(30));
         }
         false
     }

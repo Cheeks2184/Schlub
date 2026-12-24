@@ -30,6 +30,13 @@ pub enum Disturbance {
     KillBrowserOnCommit,
     /// Send a signal to the controller after a delay (cancellation tests).
     SignalController { after: Duration, signal: i32 },
+    /// Send a signal to the controller `after` the fixture commits a write
+    /// (`stall` and `crash` variants). For "cancelled after dispatch": the
+    /// signal follows the server-side effect itself, however slow the host,
+    /// instead of a fixed time from spawn that a slow launch can outrun (a CI
+    /// runner once took 1.2 s to launch and was still filling the form when a
+    /// 2.5 s signal arrived).
+    SignalControllerAfterCommit { after: Duration, signal: i32 },
 }
 
 /// How the request reaches the controller.
@@ -141,6 +148,9 @@ pub struct RunOutcome {
     pub unexpected_listeners: usize,
     /// Whether the controller held its connection relay's listener (0 or 1).
     pub relay_listeners: usize,
+    /// When the runner signalled the controller (a `SignalController*`
+    /// disturbance), in ms from spawn.
+    pub signalled_ms: Option<f64>,
     pub peak_tree_pss_kib: u64,
     pub peak_controller_pss_kib: u64,
     pub controller_peak_rss_kib: u64,
@@ -335,15 +345,19 @@ pub async fn run(fixture: &Fixture, spec: RunSpec) -> RunOutcome {
         b
     });
 
+    // The commit receiver is lent for this run and handed back at the end,
+    // so later runs on the same fixture can use it too.
     let mut commits = match spec.disturbance {
-        Disturbance::KillBrowserOnCommit => fixture.take_commit_notifications(),
+        Disturbance::KillBrowserOnCommit | Disturbance::SignalControllerAfterCommit { .. } => fixture.take_commit_notifications(),
         _ => None,
     };
-    let signal_at = match spec.disturbance {
+    let mut armed = commits.is_some();
+    let mut signal_at = match spec.disturbance {
         Disturbance::SignalController { after, signal } => Some((started + after, signal)),
         _ => None,
     };
     let mut signalled = false;
+    let mut signalled_ms = None;
 
     let mut watch = TreeWatch::default();
     let mut peak_tree = 0u64;
@@ -372,6 +386,7 @@ pub async fn run(fixture: &Fixture, spec: RunSpec) -> RunOutcome {
             // SAFETY: plain syscall on our own unreaped child.
             unsafe { libc::kill(pid, sig) };
             signalled = true;
+            signalled_ms = Some(started.elapsed().as_secs_f64() * 1000.0);
         }
         tokio::select! {
             st = child.wait() => break st.ok(),
@@ -379,14 +394,20 @@ pub async fn run(fixture: &Fixture, spec: RunSpec) -> RunOutcome {
                 // Response received: end the lifetime.
                 held_stdin = None;
             }
-            Some(_) = async { match commits.as_mut() { Some(rx) => rx.recv().await, None => std::future::pending().await } } => {
-                // The write is committed server-side. Kill the browser before the
-                // confirmation can render: the controller must report an unknown effect.
-                if let Some(b) = browser_main(pid) {
-                    // SAFETY: plain syscall; `b` is a live child of our live child.
-                    unsafe { libc::kill(b, libc::SIGKILL) };
+            Some(_) = async { match commits.as_mut() { Some(rx) if armed => rx.recv().await, _ => std::future::pending().await } } => {
+                armed = false;
+                match spec.disturbance {
+                    // The write is committed server-side. Kill the browser before the
+                    // confirmation can render: the controller must report an unknown effect.
+                    Disturbance::KillBrowserOnCommit => {
+                        if let Some(b) = browser_main(pid) {
+                            // SAFETY: plain syscall; `b` is a live child of our live child.
+                            unsafe { libc::kill(b, libc::SIGKILL) };
+                        }
+                    }
+                    Disturbance::SignalControllerAfterCommit { after, signal } => signal_at = Some((Instant::now() + after, signal)),
+                    _ => {}
                 }
-                commits = None;
             }
             _ = tokio::time::sleep(interval) => {}
         }
@@ -397,6 +418,9 @@ pub async fn run(fixture: &Fixture, spec: RunSpec) -> RunOutcome {
         }
     };
     let wall_ms = started.elapsed().as_secs_f64() * 1000.0;
+    if let Some(rx) = commits {
+        fixture.return_commit_notifications(rx);
+    }
     let out = out_task.await.unwrap_or_default();
     let err = err_task.await.unwrap_or_default();
 
@@ -440,6 +464,7 @@ pub async fn run(fixture: &Fixture, spec: RunSpec) -> RunOutcome {
         leftover_temp_entries: leftover,
         unexpected_listeners: listeners,
         relay_listeners,
+        signalled_ms,
         peak_tree_pss_kib: peak_tree,
         peak_controller_pss_kib: peak_ctrl,
         controller_peak_rss_kib: ctrl_hwm,

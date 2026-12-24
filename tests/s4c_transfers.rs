@@ -73,7 +73,16 @@ impl TempDir {
 
 impl Drop for TempDir {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        // A folder used as a session's TMPDIR can still hold its data root for
+        // a moment after the session is dropped: the controller removes it as
+        // it exits, which can race this removal and leave the folder behind.
+        // Retry briefly instead of leaking it into the system temp directory.
+        for _ in 0..50 {
+            match std::fs::remove_dir_all(&self.0) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => std::thread::sleep(Duration::from_millis(100)),
+                _ => return,
+            }
+        }
     }
 }
 

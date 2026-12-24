@@ -265,24 +265,85 @@ pub fn remove(root: &Path) -> Removed {
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
     for _ in 0..3 {
-        match std::fs::remove_dir_all(root) {
-            Ok(()) => {
-                r.removed = true;
-                break;
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                r.removed = true;
-                break;
-            }
-            Err(_) => std::thread::sleep(std::time::Duration::from_millis(50)),
+        if remove_root_tree(root) {
+            r.removed = true;
+            break;
         }
+        std::thread::sleep(std::time::Duration::from_millis(50));
     }
     r
+}
+
+/// Remove a data root with its owner record last, so a removal that fails
+/// or is interrupted part-way (a dying helper still writing, a host that
+/// kills the controller while it cleans up) leaves a root that can still be
+/// proven a leftover and finished by [`remove`]. `std::fs::remove_dir_all`
+/// deletes entries in directory order, which could drop the record first and
+/// leave the rest unprovable for ever. Entries are never followed through
+/// symbolic links. True when the root is gone.
+pub fn remove_root_tree(root: &Path) -> bool {
+    let entries = match std::fs::read_dir(root) {
+        Ok(e) => e,
+        Err(e) => return e.kind() == std::io::ErrorKind::NotFound,
+    };
+    let mut ok = true;
+    for e in entries {
+        let Ok(e) = e else {
+            ok = false;
+            continue;
+        };
+        if e.file_name() == OWNER_FILE {
+            continue;
+        }
+        let p = e.path();
+        let real_dir = std::fs::symlink_metadata(&p).map(|m| m.is_dir()).unwrap_or(false);
+        let r = if real_dir { std::fs::remove_dir_all(&p) } else { std::fs::remove_file(&p) };
+        if let Err(e) = r
+            && e.kind() != std::io::ErrorKind::NotFound
+        {
+            ok = false;
+        }
+    }
+    if !ok {
+        return false;
+    }
+    let gone = |r: std::io::Result<()>| r.is_ok() || r.is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
+    gone(std::fs::remove_file(root.join(OWNER_FILE))) && gone(std::fs::remove_dir(root))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_root_keeps_its_owner_record_until_everything_else_is_gone() {
+        let base = std::env::temp_dir().join(format!("schlub-rmtest-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let root = base.join("root");
+        std::fs::create_dir_all(root.join("profile/a/b")).unwrap();
+        std::fs::write(root.join("profile/a/b/f"), b"x").unwrap();
+        std::fs::write(root.join(OWNER_FILE), b"record").unwrap();
+        // A link out of the root: removed as a link, never followed.
+        let outside = base.join("outside");
+        std::fs::create_dir_all(&outside).unwrap();
+        std::fs::write(outside.join("keep"), b"k").unwrap();
+        std::os::unix::fs::symlink(&outside, root.join("link")).unwrap();
+        // A part that cannot be removed: the record must survive.
+        let stuck = root.join("stuck");
+        std::fs::create_dir_all(stuck.join("inner")).unwrap();
+        std::fs::set_permissions(&stuck, std::os::unix::fs::PermissionsExt::from_mode(0o500)).unwrap();
+        let removable = std::fs::remove_dir(stuck.join("inner")).is_ok();
+        if !removable {
+            assert!(!remove_root_tree(&root));
+            assert!(root.join(OWNER_FILE).exists(), "the record outlives a failed removal");
+        }
+        std::fs::set_permissions(&stuck, std::os::unix::fs::PermissionsExt::from_mode(0o700)).unwrap();
+        assert!(remove_root_tree(&root));
+        assert!(!root.exists());
+        assert!(outside.join("keep").exists(), "nothing outside the root was touched");
+        assert!(remove_root_tree(&root), "an absent root counts as removed");
+        let _ = std::fs::remove_dir_all(&base);
+    }
 
     #[test]
     fn owner_records_round_trip_and_are_strict() {

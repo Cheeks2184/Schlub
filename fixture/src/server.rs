@@ -174,9 +174,17 @@ impl Fixture {
         *self.state.lock().expect("fixture state poisoned") = FixtureState::default();
     }
 
-    /// Take the receiver for `crash`-variant commit notifications (once).
+    /// Take the receiver for `stall` and `crash` commit notifications, with
+    /// any left from earlier runs drained. `None` while another run holds it.
     pub fn take_commit_notifications(&self) -> Option<mpsc::Receiver<WriteCommitted>> {
-        self.commits.lock().expect("fixture state poisoned").take()
+        let mut rx = self.commits.lock().expect("fixture state poisoned").take()?;
+        while rx.try_recv().is_ok() {}
+        Some(rx)
+    }
+
+    /// Hand the receiver back after a run.
+    pub fn return_commit_notifications(&self, rx: mpsc::Receiver<WriteCommitted>) {
+        *self.commits.lock().expect("fixture state poisoned") = Some(rx);
     }
 
     /// Prove the denied listener is reachable from the grader (outside the browser's
@@ -428,9 +436,8 @@ async fn handle(mut stream: TcpStream, ctx: Arc<Ctx>, mut shutdown: watch::Recei
             ctx.state.lock().expect("fixture state poisoned").writes.push(city.clone());
             match variant {
                 Variant::Stall | Variant::Crash => {
-                    if variant == Variant::Crash {
-                        let _ = ctx.commit_tx.try_send(WriteCommitted { city });
-                    }
+                    // Tells a runner waiting on the effect (`Disturbance::*Commit`).
+                    let _ = ctx.commit_tx.try_send(WriteCommitted { city });
                     tokio::select! {
                         _ = tokio::time::sleep(STALL_FOR) => {}
                         _ = shutdown.changed() => {}

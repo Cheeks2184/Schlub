@@ -301,9 +301,10 @@ async fn engine_that_hangs_at_launch_respects_the_job_deadline() {
 async fn cancellation_after_dispatch_reports_unknown_and_cleans_up() {
     let fx = fixture().await;
     let mut s = spec(&fx, fixture_job("cancel1", &fx.form_url(Variant::Stall), "Leeds"));
-    // SIGTERM the controller well after the click was dispatched (the stalled
-    // response keeps the step waiting for confirmation).
-    s.disturbance = Disturbance::SignalController { after: Duration::from_millis(2500), signal: libc_sigterm() };
+    // SIGTERM the controller after the click's write reached the server (the
+    // stalled response keeps the step waiting for confirmation). Tied to the
+    // write, not to a time from spawn: a slow launch once outran a fixed 2.5 s.
+    s.disturbance = Disturbance::SignalControllerAfterCommit { after: Duration::from_millis(300), signal: libc_sigterm() };
     let o = runner::run(&fx, s).await;
     let st = fx.snapshot();
     assert_pass(grader::grade_uncertain(&observed(&o, &st), "cancelled", "Leeds"), &o);

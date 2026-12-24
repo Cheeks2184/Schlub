@@ -429,7 +429,10 @@ async fn run_case(ctx: &mut Ctx, c: Case) -> CaseRecord {
             ("dispatched+expectation_already_met".into(), Grade { pass: f.is_empty(), failures: f })
         }
     };
-    let bound_ms = c.deadline_ms + CLEANUP_GRACE_MS;
+    // A case signalled on an event has its deadline at the signal.
+    let bound_ms = c.deadline_ms
+        + o.signalled_ms.filter(|_| matches!(c.disturbance, Disturbance::SignalControllerAfterCommit { .. })).unwrap_or(0.0)
+        + CLEANUP_GRACE_MS;
     if o.wall_ms > bound_ms {
         g.failures.push(format!("returned after {:.0} ms, bound {bound_ms:.0} ms", o.wall_ms));
     }
@@ -570,11 +573,14 @@ async fn negative_cases(ctx: &mut Ctx) -> Vec<CaseRecord> {
         Case {
             name: "cancel_after_dispatch",
             job: timed_fixture("cancel-after", Variant::Stall),
-            disturbance: Disturbance::SignalController { after: Duration::from_millis(2500), signal: libc::SIGTERM },
+            // Signalled 300 ms after the write reaches the server, so the
+            // case tests cancellation after dispatch on any host speed.
+            disturbance: Disturbance::SignalControllerAfterCommit { after: Duration::from_millis(300), signal: libc::SIGTERM },
             engine: None,
             expect: Expect::Uncertain("cancelled"),
-            // Cancellation is the deadline here: the signal is sent at 2.5 s.
-            deadline_ms: 2500.0,
+            // Cancellation is the deadline here: the bound runs from the
+            // signal (`signalled_ms`), as it did when the signal was at 2.5 s.
+            deadline_ms: 0.0,
             probe_first: false,
         },
         Case {
