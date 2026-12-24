@@ -35,7 +35,7 @@ A request names grants and handles only. It never carries a host path, and a res
 
 ### Quarantine first, then an explicit copy
 
-Nothing a page sends reaches the operator's folder until the agent collects it, and only after Schlub checked it. Quarantine is bounded: 256 MiB in total and 32 records per session, printed PDFs included (a print is cut off at whatever room is left). A completed download keeps its place after it is collected, so it can be collected again; quarantine is deleted with the session. A download that grows past the per-file limit or the total is cancelled and its partial file deleted (`tooLarge`). At the record limit the browser is told to refuse further downloads, which are still counted (`refusedOverLimit`); at most eight cancel requests are in flight at once. Download names, addresses and events are marked `source: "untrusted_page"`, like other page text.
+Nothing a page sends reaches the operator's folder until the agent collects it, and only after Schlub checked it. Quarantine is bounded: 256 MiB in total and 32 records per session, printed PDFs included. A print reserves a record and its allowance (the per-file limit, capped by the room left) before it starts, so downloads that begin while it runs see that space as taken; one print runs at a time (`busy`), and a print that fails, misses its deadline or is cancelled removes its partial file and releases the reservation. A completed download keeps its place after it is collected, so it can be collected again; quarantine is deleted with the session. A download that grows past the per-file limit or the total is cancelled and its partial file deleted (`tooLarge`). At the record limit the browser is told to refuse further downloads, which are still counted (`refusedOverLimit`); at most eight cancel requests are in flight at once. Download names, addresses and events are marked `source: "untrusted_page"`, like other page text.
 
 **Content and name must agree.** Schlub sniffs the first bytes of each finished file (PDF, PNG, JPEG, GIF, ZIP, gzip, programs, scripts). A name whose extension promises another kind is refused: `denied` when the page chose the name, `invalid_request` when the agent did. The fixture's Linux program called `invoice.pdf` can be kept only under an honest name such as `invoice.bin`. Names are made safe: no `/`, `\`, control characters, bidirectional or zero-width characters (so `payroll\u202Efdp.exe` cannot pose as a PDF), leading dots or trailing dots and spaces, and at most 200 bytes.
 
@@ -144,6 +144,16 @@ An independent read-only review of `f13ee51` found no high-severity issue and fi
 | `tab` silently ignored on session kinds | Refused |
 | Chooser refusal message hid the click | Message names it; effect stays `unknown` |
 | Tests did not look at quarantine on disk | The failure test lists the session's quarantine directory (MCP, private `TMPDIR`) |
+
+### Pull-request review
+
+Automated review of PR #11 found three issues, all fixed with regression tests:
+
+| Finding | Disposition |
+| --- | --- |
+| `collect` ignored the request deadline: the copy ran to completion on a blocking thread | The copy checks a stop flag between 64 KiB chunks and immediately before the file takes a name; the flag fires at the deadline or on cancellation. The copy stays unnamed until then, so a refused request leaves nothing in the folder. `a_stopped_collect_leaves_nothing` |
+| `file` requests ignored cancellation | Every kind races the request's cancellation and deadline. An upload stopped before `DOM.setFileInputFiles` sends nothing; one interrupted after it is `outcome_unknown` with effect `unknown`. Collection is told to stop and then awaited, so its answer says truthfully whether a file was written |
+| A print did not reserve quarantine: downloads admitted meanwhile could pass the 256 MiB or 32-record limits | `reserve_print` holds a record and the byte allowance until the print is recorded or dropped. `a_print_in_progress_holds_its_record_slot`, `a_print_in_progress_holds_its_space_and_gives_it_back` |
 
 ## Found by the regression gates
 

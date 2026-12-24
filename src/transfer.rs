@@ -205,13 +205,13 @@ impl UploadGrant {
             .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC)
             .open(to)
             .map_err(|e| StageError::Io(e.to_string()))?;
-        let r = copy_hashing(&src, &out, self.bytes);
+        let r = copy_hashing(&src, &out, self.bytes, &|| false);
         let ok = matches!(&r, Ok((n, h)) if *n == self.bytes && *h == self.sha256);
         if !ok {
             drop(out);
             let _ = std::fs::remove_file(to);
             return Err(match r {
-                Err(e) => StageError::Io(e),
+                Err(e) => StageError::Io(e.into()),
                 Ok(_) => StageError::Changed("its content changed"),
             });
         }
@@ -306,19 +306,29 @@ impl Destination {
     /// Copy `src` (a quarantined file of `bytes` bytes with digest `sha256`)
     /// into the destination as `name`, or as `name (1)` ... when that exists.
     /// The copy is checked before it gets a name. Returns the name used.
-    pub fn collect(&self, src: &Path, bytes: u64, sha256: &str, name: &str) -> Result<String, CollectError> {
+    ///
+    /// `stop` is polled between chunks and once more immediately before the
+    /// file is given a name: the caller sets it when the request's deadline
+    /// passes or the request is cancelled. The copy is an unnamed file until
+    /// it is published, so stopping at any point before that leaves nothing
+    /// in the folder; once a name is taken the copy is complete and kept.
+    pub fn collect(&self, src: &Path, bytes: u64, sha256: &str, name: &str, stop: &dyn Fn() -> bool) -> Result<String, CollectError> {
         let input = open_regular(src).map_err(|_| CollectError::Changed)?;
         let out = self.unnamed().map_err(|e| CollectError::Io(e.to_string()))?;
-        match copy_hashing(&input, &out, bytes) {
+        match copy_hashing(&input, &out, bytes, stop) {
             Ok((n, h)) if n == bytes && h == sha256 => {}
             Ok(_) => return Err(CollectError::Changed),
-            Err(e) => return Err(CollectError::Io(e)),
+            Err(CopyError::Stopped) => return Err(CollectError::Stopped),
+            Err(CopyError::Other(e)) => return Err(CollectError::Io(e)),
         }
         out.sync_all().map_err(|e| CollectError::Io(e.to_string()))?;
         // The name itself, then "name (1).ext" ... like the browser's own
         // download shelf, so the numbering looks familiar to the operator.
         for n in 0..=limits::MAX_NAME_SUFFIX {
             let candidate = if n == 0 { name.to_string() } else { numbered(name, n) };
+            if stop() {
+                return Err(CollectError::Stopped);
+            }
             match self.publish(&out, &candidate) {
                 Ok(()) => return Ok(candidate),
                 Err(e) if e.raw_os_error() == Some(libc::EEXIST) => continue,
@@ -336,6 +346,8 @@ pub enum CollectError {
     Changed,
     /// Every numbered variant of the name is taken.
     NameTaken,
+    /// The caller's stop signal (deadline or cancellation) fired first.
+    Stopped,
     Io(String),
 }
 
@@ -381,21 +393,40 @@ fn digest_reader(mut r: impl Read, max: u64) -> Result<(u64, String), String> {
     Ok((n, hex(&h.finalize())))
 }
 
+/// Why `copy_hashing` stopped early.
+enum CopyError {
+    Stopped,
+    Other(String),
+}
+
+impl From<CopyError> for String {
+    fn from(e: CopyError) -> String {
+        match e {
+            CopyError::Stopped => "stopped".to_string(),
+            CopyError::Other(s) => s,
+        }
+    }
+}
+
 /// Copy at most `max + 1` bytes from `src` to `dst`, hashing what was written.
-fn copy_hashing(mut src: &File, mut dst: &File, max: u64) -> Result<(u64, String), String> {
+/// `stop` is checked before each 64 KiB chunk so a long copy can be abandoned.
+fn copy_hashing(mut src: &File, mut dst: &File, max: u64, stop: &dyn Fn() -> bool) -> Result<(u64, String), CopyError> {
     let mut h = Sha256::new();
     let mut buf = vec![0u8; 64 * 1024];
     let mut n: u64 = 0;
     loop {
-        let k = src.read(&mut buf).map_err(|e| e.to_string())?;
+        if stop() {
+            return Err(CopyError::Stopped);
+        }
+        let k = src.read(&mut buf).map_err(|e| CopyError::Other(e.to_string()))?;
         if k == 0 {
             break;
         }
         n += k as u64;
         if n > max {
-            return Err(format!("more than {max} bytes"));
+            return Err(CopyError::Other(format!("more than {max} bytes")));
         }
-        dst.write_all(&buf[..k]).map_err(|e| e.to_string())?;
+        dst.write_all(&buf[..k]).map_err(|e| CopyError::Other(e.to_string()))?;
         h.update(&buf[..k]);
     }
     Ok((n, hex(&h.finalize())))
@@ -627,23 +658,49 @@ mod tests {
         let g = Grants::from_flags(&GrantFlags { download_dir: Some(dest.display().to_string()), ..Default::default() }).unwrap();
         let dst = g.destination.as_ref().unwrap();
         let sha = digest_bytes(b"hello");
-        assert_eq!(dst.collect(&d.join("q"), 5, &sha, "r.txt").unwrap(), "r.txt");
-        assert_eq!(dst.collect(&d.join("q"), 5, &sha, "r.txt").unwrap(), "r (1).txt");
+        assert_eq!(dst.collect(&d.join("q"), 5, &sha, "r.txt", &|| false).unwrap(), "r.txt");
+        assert_eq!(dst.collect(&d.join("q"), 5, &sha, "r.txt", &|| false).unwrap(), "r (1).txt");
         // A symlink planted at the next name is not followed or replaced.
         std::os::unix::fs::symlink("/etc/passwd", dest.join("r (2).txt")).unwrap();
-        assert_eq!(dst.collect(&d.join("q"), 5, &sha, "r.txt").unwrap(), "r (3).txt");
+        assert_eq!(dst.collect(&d.join("q"), 5, &sha, "r.txt", &|| false).unwrap(), "r (3).txt");
         assert_eq!(std::fs::read(dest.join("r (3).txt")).unwrap(), b"hello");
         // A digest mismatch writes nothing.
-        assert!(matches!(dst.collect(&d.join("q"), 5, &digest_bytes(b"other"), "x.txt"), Err(CollectError::Changed)));
+        assert!(matches!(dst.collect(&d.join("q"), 5, &digest_bytes(b"other"), "x.txt", &|| false), Err(CollectError::Changed)));
         // Renaming the folder after launch does not redirect writes.
         std::fs::rename(&dest, d.join("moved")).unwrap();
         std::fs::create_dir(&dest).unwrap();
-        assert_eq!(dst.collect(&d.join("q"), 5, &sha, "y.txt").unwrap(), "y.txt");
+        assert_eq!(dst.collect(&d.join("q"), 5, &sha, "y.txt", &|| false).unwrap(), "y.txt");
         assert!(d.join("moved/y.txt").exists() && !dest.join("y.txt").exists());
         let mut names: Vec<String> =
             std::fs::read_dir(d.join("moved")).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
         names.sort();
         assert_eq!(names, ["r (1).txt", "r (2).txt", "r (3).txt", "r.txt", "y.txt"]);
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn a_stopped_collect_leaves_nothing() {
+        let d = temp_dir("collect-stop");
+        let dest = d.join("out");
+        std::fs::create_dir(&dest).unwrap();
+        // Several chunks, so the copy loop checks the stop more than once.
+        let body = vec![7u8; 300 * 1024];
+        std::fs::write(d.join("q"), &body).unwrap();
+        let g = Grants::from_flags(&GrantFlags { download_dir: Some(dest.display().to_string()), ..Default::default() }).unwrap();
+        let dst = g.destination.as_ref().unwrap();
+        let sha = digest_bytes(&body);
+        let len = body.len() as u64;
+        // Stopped before the first chunk, part way, and just before naming.
+        for stop_after in [0, 2, 6] {
+            let calls = std::cell::Cell::new(0);
+            let stop = || {
+                calls.set(calls.get() + 1);
+                calls.get() > stop_after
+            };
+            assert!(matches!(dst.collect(&d.join("q"), len, &sha, "s.bin", &stop), Err(CollectError::Stopped)), "{stop_after}");
+            assert!(std::fs::read_dir(&dest).unwrap().next().is_none(), "nothing left after stop at {stop_after}");
+        }
+        assert_eq!(dst.collect(&d.join("q"), len, &sha, "s.bin", &|| false).unwrap(), "s.bin");
         std::fs::remove_dir_all(&d).unwrap();
     }
 }
