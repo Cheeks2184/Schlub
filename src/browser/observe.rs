@@ -375,7 +375,25 @@ impl Session {
                 let Ok((idx, loader)) = self.subtree_index(b, "ref".into(), deadline).await else { continue };
                 let Some(pos) = idx.subtree.as_ref().map(|s| s.root) else { continue };
                 let t = self.target_for(&idx, &loader, Hit::Node(pos));
-                listed.push(json!({"ref": t.r#ref, "role": t.role, "name": truncate(&t.name, 80), "scroll": dirs}));
+                let mut panel = json!({"ref": t.r#ref, "role": t.role, "name": truncate(&t.name, 80), "scroll": dirs});
+                // A ready action that scrolls this panel until an item holding
+                // the text is drawn (`scroll` with `to`, one step per screen,
+                // bounded by its deadline and step cap). Run 2 of the pre-S6
+                // benchmark (49ce804): with only the panel named, agents
+                // scrolled it by guessed distances and read after each step,
+                // 17.8 requests on T1 against 6.8 for a plain read. Offered
+                // only where the container's role says what its items are
+                // (ARIA required owned elements); `hasText` is the caller's
+                // text as written, so a match that differs only in case or
+                // spacing answers `not_found` rather than another item.
+                if let Some(item) = item_role(&t.role) {
+                    panel["scrollTo"] = json!({
+                        "kind": "scroll",
+                        "target": {"ref": t.r#ref},
+                        "to": {"role": item, "hasText": needle},
+                    });
+                }
+                listed.push(panel);
             }
             if !listed.is_empty() {
                 out.insert("scrollable".into(), Value::Array(listed));
@@ -631,6 +649,24 @@ pub fn cut_utf8(s: &str, max: usize) -> &str {
         end -= 1;
     }
     &s[..end]
+}
+
+/// The role of the items a scrolling container holds, for the ready
+/// `scrollTo` of an empty find: the ARIA required owned elements of the
+/// common item containers. Other panels (a region, a generic box) hold no
+/// one item role, so they are named without a suggestion.
+fn item_role(container: &str) -> Option<&'static str> {
+    Some(match container {
+        "list" => "listitem",
+        "table" | "grid" | "treegrid" | "rowgroup" => "row",
+        "listbox" => "option",
+        "tree" => "treeitem",
+        "feed" => "article",
+        "menu" | "menubar" => "menuitem",
+        "tablist" => "tab",
+        "radiogroup" => "radio",
+        _ => return None,
+    })
 }
 
 #[cfg(test)]

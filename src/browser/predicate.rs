@@ -566,9 +566,14 @@ impl Session {
                 RefState::Live(t) => Found::One(t),
                 RefState::Gone => Found::Absent,
                 // A ref never comes back to its element once it changed meaning:
-                // waiting cannot decide the condition.
+                // waiting cannot decide the condition. The common case is an
+                // expectation that an item goes away, on a list that reuses the
+                // item's element for the next one (benchmark run 2, T1 s2:
+                // `hidden` on the deleted row's ref answered outcome_unknown),
+                // so the reason names the form that can decide it.
                 RefState::Changed | RefState::Retired => Found::Never(format!(
-                    "Ref {r} no longer points at the element it was issued for, so the condition cannot be checked. Observe again and use the new ref."
+                    "Ref {r} no longer points at the element it was issued for, so the condition cannot be checked. Observe again and use the new ref. \
+                     To expect that an item goes away, name it by role and text, such as {{\"role\":\"row\",\"hasText\":\"…\"}}: a list may reuse its element for the next item."
                 )),
                 RefState::Unknown => Found::Never(format!("Ref {r} was never issued in this session.")),
             });

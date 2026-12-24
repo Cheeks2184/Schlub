@@ -387,8 +387,24 @@ async fn an_empty_find_names_the_panels_that_scroll() {
     assert_eq!(d["total"], 0, "not drawn yet: {d}");
     let panel = d["scrollable"][0].clone();
     assert_eq!(panel["scroll"], json!(["down"]), "{d}");
+    // The panel is a list, so the answer offers the action that scrolls it
+    // until an item holding the text is drawn: sent as is, it brings the
+    // row into view in one request, and a find then sees it.
+    let to = panel["scrollTo"].clone();
+    assert_eq!(to["to"], json!({"role": "listitem", "hasText": "Item 0047"}), "{d}");
+    assert_eq!(to["target"]["ref"], panel["ref"], "{d}");
+    let o = h.call("act", to).await;
+    assert!(o.ok, "the offered scroll finds the row: {}", show(&o));
+    assert_eq!(o.data.as_ref().unwrap()["target"]["role"], "listitem", "{}", show(&o));
+    let d = h.ok("observe", json!({"find": "Item 0047"})).await;
+    assert_eq!(d["total"], 1, "drawn now: {d}");
     let o = h.call("act", json!({"kind": "scroll", "target": {"ref": panel["ref"]}, "dy": 2000})).await;
     assert!(o.ok, "the panel's ref scrolls it: {}", show(&o));
+    // Text that no item holds: the offered scroll searches the whole list
+    // and answers not_found, having sent only scrolling.
+    let d = h.ok("observe", json!({"find": "Item 9999"})).await;
+    let o = h.call("act", d["scrollable"][0]["scrollTo"].clone()).await;
+    assert_eq!(code(&o), "not_found", "{}", show(&o));
     // A find that matches lists no panels.
     let d = h.ok("observe", json!({"find": "Results"})).await;
     assert!(d["total"].as_u64().unwrap() >= 1 && d.get("scrollable").is_none(), "{d}");
