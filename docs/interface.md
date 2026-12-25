@@ -418,6 +418,26 @@ The [pre-S6 pass](optimization.md) adds one observe argument and no operation. S
 | Undecidable expectations | An `act` whose `expect` can never be decided before the input (a revision never issued or gone, a retired ref, a failed download) is refused before any input with that condition's code, `effect: none` and `detail.permanent: true`. It used to be sent and answered `outcome_unknown`. A revision that was never issued is `stale_view` at any page size. |
 | Instructions | Name `find`, `check`, and request status for an answer that never arrived (1,005 bytes, budget 1 KiB). The tool list with the file group is 16,382 bytes (budget 16 KiB). |
 
+## Planned by D17 (not implemented)
+
+[D17](decisions/D17-replacement-readiness.md) approved these as a plan on 2026-12-25. **None exists in the build, the schema or discovery.** Each is added only when its stage passes, and each agent-facing change must meet the [discoverability requirements](roadmap.md#requirements-for-every-agent-facing-change): a default in an existing answer before an option, an option before a new tool. Names below are working names.
+
+| Stage | Planned change | Notes |
+| --- | --- | --- |
+| [S13](roadmap.md#s13--turn-economy) | Every `next` value the code can return is listed in the result schema | Fixes a present defect: `resolve_dialog`, `list_tabs`, `focus_tab` and `list_downloads` are returned and not listed. No model needed |
+| S13 | `navigate` answers with an orientation: title, address, counts, heading outline and the first part of the semantic view, within a budget, with a cursor | Adopted only if the forced second read goes away in paired runs |
+| S13 | Sequences as `steps` in `act`, a wait condition as `until` in `observe`, dialog resolution in `act`, and a smaller default tool list over the same registry | Hypotheses. The full list stays as a preset. `batch` and `wait` keep working there. The list never changes during a session |
+| S13 | Server-chosen action answers. An early `outcome_unknown` on a quiet page | Experiments, off by default |
+| [S14](roadmap.md#s14--public-web-and-blockers) | Blocker reports by kind in navigation and observation answers. A consent banner is reported with the refs of its controls and is never activated by Schlub | Structural and heuristic signals marked apart |
+| S14 | A reader view: main content with headings, lists, tables and links, paged by cursor. `find` enters frames | |
+| S14 | Session mode and public-web limits in `describe`. Whole link and page addresses in a public session with no sign-in | Only after the [security review](security.md#public-web-mode-planned). Absent from discovery until then |
+| [S15](roadmap.md#s15--forms-collections-and-page-data) | `extract` with an explicit `across` for one named list, with caps, a stop reason and stated coverage | Amends the rule in the [S3 subset](#s3-implemented-subset) to "no implicit pagination, explicit bounded traversal". Honors `robots.txt` and site restrictions |
+| S15 | Field constraints, validation feedback and submit controls in field records. `select` on ARIA comboboxes. Plain values for native date, time, colour and range inputs | |
+| S15 | A page-data view of what the page declares, with typed extraction by path | Labelled as page-declared, never verified |
+| [S7a](roadmap.md#s7--layout-diagnostics-and-change-evidence) | Console messages, uncaught errors and failed requests on operator-designated developer sites | Untrusted text. Counts only elsewhere |
+
+Effect states, refusals, typed requests, strict targets and the request ledger do not change in any of these.
+
 ## Adapter conformance
 
 - **CLI** emits one result on stdout for `run --json`. Human help and redacted diagnostics use stderr during machine operation. Exit 0 success, 2 invalid input, 3 policy or handoff required, 4 browser/session failure, 5 timeout, cancellation or uncertain effect, 1 other failure (including refused targets such as `not_found` or `stale_ref`). Trust the structured effect field for recovery.

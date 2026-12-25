@@ -6,7 +6,7 @@ A Linux-native web browser for AI agents. Written in Rust, powered by Chromium, 
 
 A good browser turn should let an agent ask “Which size options are available?”, select one, and learn what changed. The browser can handle scrolling, synchronization, target validation and checking the selection. The agent decides which size to choose. A user retains control of identity, secrets and consequential decisions.
 
-Run Schlub locally beside the agent. When a harness places an agent on a VM, it can launch the same command there. Schlub provides no remote endpoint. Use one JSON job for a known sequence or keep stdio open for an interactive session. The harness chooses tasks and manages machines and communication. Schlub handles browser operations, limits and evidence. The [v1 roadmap](docs/roadmap.md) plans broader surfaces, bounded visual evidence and a trusted intervention path. It requires no shared service, phone app or credential store. [Authenticated research](docs/decisions/D16-authenticated-browsing.md) is an approved conditional S9 objective. Current builds are for controlled sites with synthetic data only.
+Run Schlub locally beside the agent. When a harness places an agent on a VM, it can launch the same command there. Schlub provides no remote endpoint. Use one JSON job for a known sequence or keep stdio open for an interactive session. The harness chooses tasks and manages machines and communication. Schlub handles browser operations, limits and evidence. The [v1 roadmap](docs/roadmap.md) plans fewer model turns, operator-enabled public browsing, forms and collections, bounded visual evidence and a trusted intervention path, in that order. None of these exists yet. It requires no shared service, phone app or credential store. [Authenticated research](docs/decisions/D16-authenticated-browsing.md) is an approved conditional S9 objective. Current builds are for controlled sites with synthetic data only.
 
 ## Design record
 
@@ -28,7 +28,7 @@ Run Schlub locally beside the agent. When a harness places an agent on a VM, it 
 | Which browsers and agent hosts work, and how that is kept current | [Compatibility](docs/compatibility.md) |
 | How Schlub compares with the closest existing tools | [Comparison](docs/comparison.md) |
 | What competing tools actually do, and where Schlub stands | [Competitive analysis](docs/competitive-analysis.md) |
-| Whether Schlub can replace an agent's browser tools, and what is proposed | [Agent-native review](docs/agent-native-review.md) |
+| Whether Schlub can replace an agent's browser tools, and the plan approved from it | [Agent-native review](docs/agent-native-review.md), [D17](docs/decisions/D17-replacement-readiness.md) |
 | Ordered delivery and evidence required to advance | [Roadmap](docs/roadmap.md) |
 | Decisions that still need evidence | [Open questions](docs/decisions.md) |
 

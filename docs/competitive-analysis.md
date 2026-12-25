@@ -1,6 +1,6 @@
 # Competitive analysis: browser tools for agents (2026-12-24)
 
-[Review and recommendations](agent-native-review.md) · [Measured comparisons](comparison.md) · [Earlier scope review](research.md) · [Proposed decision](decisions/D17-replacement-readiness.md)
+[Review and recommendations](agent-native-review.md) · [Measured comparisons](comparison.md) · [Earlier scope review](research.md) · [Decision D17](decisions/D17-replacement-readiness.md)
 
 This page records what competing and complementary tools actually do as of 2026-12-24. It supports the [agent-native review](agent-native-review.md) and replaces nothing in the [measured comparison](comparison.md).
 
@@ -40,9 +40,9 @@ Versions move weekly. Playwright MCP published 33 releases in twelve months and 
 | Console, network, traces | No. S7 plans counts only | Console, requests with bodies, routes, traces, video | Console, HAR, trace, profiler, React tree, axe | Console, network, traces, Lighthouse, heap, throttling | Network capture in CLI | Raw CDP |
 | Page script execution by the agent | No | Yes, on by default, including code in the server process the README calls "RCE-equivalent" | Yes | Yes (`--javascriptEvaluation false` to disable) | Yes | Yes, that is the interface |
 | Network containment | Exact origin grants. Connection relay or host firewall. Launch refused without it | `--allowed-origins` routes. README: "not a security boundary" | Opt-in `--allowed-domains`. "Not an operating-system firewall" | URL patterns. "Not a sandbox" | None locally. DevTools port opened with `--remote-allow-origins=*` (**Source**) | Main-frame guard "for an aligned model, not a sandbox" |
-| Measured by this project | 40/40, 5.33 requests, 52.3k tokens, 14.2 s (run 5, main) | 33/40, 5.03 requests, 53.8k tokens, 10.2 s, 3 repeated writes (run 1) | 19/24, 10.16 requests, 121k tokens (`0ef8047`) | Not run | Not run | Not run |
+| Measured by this project, per success | 40/40, 5.33 requests, 52.3k tokens, 14.2 s (run 5, main) | 33/40, 6.10 requests, 65.2k tokens, 12.4 s, 3 repeated writes (run 1) | 19/24, 10.16 requests, 121k tokens (`0ef8047`) | Not run | Not run | Not run |
 
-The measured row uses the ordinary-page tasks only. The two Schlub figures and the Playwright figure come from different runs of the [pre-S6 record](../evidence/pre-s6/README.md), so read them as a pilot. Large pages are in the [review](agent-native-review.md#what-the-evidence-says).
+The measured row uses the ordinary-page tasks only and gives cost per successful outcome: every session's cost, failed ones included, divided by the sessions that passed. Per session, Playwright MCP used 5.03 requests, 53.8k tokens and 10.2 s. The Schlub and Playwright figures come from different runs of the [pre-S6 record](../evidence/pre-s6/README.md) and the agent-browser figure from an earlier build, so read them as a pilot and not as a matched comparison. Large pages and both tables are in the [review](agent-native-review.md#what-the-evidence-says). The first version of this row mixed per-session and per-success figures. It was corrected on 2026-12-25.
 
 ## Playwright MCP and CLI
 
@@ -59,7 +59,7 @@ Sources: [MCP README](https://github.com/microsoft/playwright-mcp/blob/main/READ
 - **CLI (Docs).** One command per action through a per-session daemon on a Unix socket, installable skills and a live dashboard where a human can take over input. Microsoft recommends the CLI for coding agents with a shell because it avoids loading schemas and snapshots.
 - **Token claims.** Microsoft's 114K against 26.8K comparison is a **Claim** from one task. [Checkly](https://www.checklyhq.com/blog/mcp-vs-cli-token-efficiency/) measured three runs of one task and found MCP and CLI roughly equal (**Docs**, third party, older version). No independent multi-task study was found.
 
-**What Schlub measured.** In the pre-S6 run, Playwright MCP agents called `browser_evaluate` 23 times and `browser_run_code_unsafe` 5 times in 40 ordinary-page sessions, and wrote the same effect twice in 3 ordinary and 20 large-page sessions (counted from the unpublished run transcripts and the [evidence summary](../evidence/pre-s6/README.md)). Its wall time was lower: 10.2 s against 14.2 s.
+**What Schlub measured.** In the pre-S6 run, Playwright MCP agents called `browser_evaluate` 23 times and `browser_run_code_unsafe` 5 times in 40 ordinary-page sessions, and made 3 repeated writes in 40 ordinary sessions and 20 in 60 large-page sessions (counted from the unpublished run transcripts and the [evidence summary](../evidence/pre-s6/README.md)). Its wall time per session was lower: 10.2 s against 14.2 s. Per success it was 12.4 s against 14.2 s.
 
 ## agent-browser
 
@@ -152,7 +152,7 @@ The one active frontier here is **recorded replay and site-API learning**. It re
 | [Markdown for Agents](https://developers.cloudflare.com/fundamentals/reference/markdown-for-agents/) | Cloudflare, opt-in per zone | One request with `Accept: text/markdown` | Bot-only content can differ from what people see |
 | [llms.txt](https://llmstxt.org/) | No standards body. Adoption 9–25% of sampled sites in third-party surveys (**Unverified**) | One extra request | Site-authored summary |
 | [Global Privacy Control](https://www.w3.org/TR/gpc/) | W3C Working Draft | A header and a property | None found |
-| Consent rule lists | [DuckDuckGo autoconsent](https://github.com/duckduckgo/autoconsent) (MPL-2.0, over 1,000 rule files), [Consent-O-Matic](https://github.com/cavi-au/Consent-O-Matic) (MIT) | Bundled rules | File-level copyleft for autoconsent. Coverage figure not published |
+| Consent rule lists | [DuckDuckGo autoconsent](https://github.com/duckduckgo/autoconsent) (MPL-2.0, over 1,000 rule files), [Consent-O-Matic](https://github.com/cavi-au/Consent-O-Matic) (MIT) | Bundled rules | File-level copyleft for autoconsent. Coverage figure not published. Not planned: [D17](decisions/D17-replacement-readiness.md) has Schlub identify consent controls and leave the decision to the agent |
 | [Web Bot Auth](https://datatracker.ietf.org/doc/draft-ietf-webbotauth-httpsig-protocol/), AIPREF, pay-per-crawl | IETF drafts and private betas | Not applicable locally | A signature proves a key, not permission. Paying is authority |
 
 Not researched in these passes, and noted as open in the review: feeds, `rel=next` and `rel=prev`, embedded application state, constraint-validation attributes and JSON behind lists. They are browser facts Schlub can verify on fixtures without a source.
@@ -160,6 +160,8 @@ Not researched in these passes, and noted as open in the review: feeds, `rel=nex
 **Bot detection.** Default Chromium over CDP is commonly detected by fingerprint, network and behavior signals (**Unverified**, vendor research). Vendors sell evasion as a tier. The honest options for a local tool are a truthful identity, site-offered surfaces where they exist, and treating a challenge as a stop that hands off to a person.
 
 ## Where each side leads
+
+Capability entries come from documentation and source. Measured entries are pilots on this project's fixtures, and only the `0ef8047` run compared tools under matched conditions. Stagehand, browser-use and Chrome DevTools MCP were never run here.
 
 **Others lead.**
 
@@ -169,22 +171,23 @@ Not researched in these passes, and noted as open in the review: feeds, `rel=nex
 4. An escape hatch: arbitrary script when the fixed tools do not fit.
 5. Navigation and action replies already contain the page, which removes a read.
 6. Readable Markdown with links, and site-offered Markdown where available.
-7. Wall time on ordinary pages.
+7. Wall time on ordinary pages, per session and per success.
 
 **Schlub leads.**
 
 1. A result an agent can trust: a named effect state with evidence, and zero false verification in every recorded run.
-2. No repeated writes: a request ledger, replay by ID and a rule never to resend an uncertain write. Playwright MCP repeated writes in 3 of 40 and 20 of 60 sessions.
+2. No repeated writes: a request ledger, replay by ID and a rule never to resend an uncertain write. Playwright MCP, in a different run, made 3 repeated writes in 40 ordinary sessions and 20 in 60 large-page sessions.
 3. Strict identity: an ambiguous or changed target is refused, never guessed.
 4. Enforced containment: exact grants, a connection relay or a host firewall, and a launch that fails without them. Every competitor describes its controls as not a boundary.
 5. No agent-supplied script, no raw protocol, no telemetry, no account and no model inside.
-6. A 1.6 MiB controller with six direct dependencies.
+6. A small controller (5.6–8.1 MB of memory in the S5 soak) with six direct dependencies.
 7. Large pages after the pre-S6 work: 60/60 against 40/60, in different runs and on tasks it was tuned on.
+8. Cost per success on ordinary pages, by a small margin that no matched run has confirmed at the gate's size: 5.33–5.78 requests against 6.10.
 
 **Nobody has.**
 
 1. Deterministic pagination and virtual-list traversal with stated coverage.
-2. Deterministic obstruction classification and privacy-preserving consent handling.
+2. Deterministic obstruction classification, with consent controls named for the agent.
 3. Form constraints and validation feedback as structured data.
 4. A local browser that is both contained and able to browse the public web.
 5. Whole-task efficiency numbers from a benchmark the vendor did not write for itself.

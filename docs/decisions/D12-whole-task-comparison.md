@@ -1,6 +1,6 @@
 # D12: Whole-task comparison against existing tools
 
-**Status:** recorded at S5 (2026-12-23), pending maintainer review with the S5 PR. Open through S12: each stage that changes agent-facing behavior adds a dated entry. Owner stages: S4–S12.
+**Status:** recorded at S5 (2026-12-23), approved with S5 and merged in PR #12 (2026-12-24). Open through S12: each stage that changes agent-facing behavior adds a dated entry. Owner stages: S4–S12.
 
 ## Question
 
@@ -32,6 +32,10 @@ The same tasks, prompt, model (Claude Haiku 5.5 through Claude Code 2.1.353), Ch
 ## Current decision
 
 Keep building Schlub's own action and observation layer. On ordinary pages, the whole-task evidence now favors it on requests, tokens, repeated writes and verification honesty. The adapter, policy and evidence guarantees that existing tools lack are kept. Narrow nothing yet. Large pages are the area where an existing tool does materially better, and closing that gap ranks ahead of further token optimization. No comparative claim is published from pilots. The [efficiency target](../benchmarks.md) governs public claims at S12.
+
+## Primary measure (D17, 2026-12-25)
+
+The [replacement benchmark](../benchmarks.md#replacement-benchmark) is the approved primary measure of the product claim ([D17](D17-replacement-readiness.md)). Results lead with successful task completion, then blockers and workarounds, then total inference per successful outcome with failed attempts included. Per-session figures are reported separately. The planned arms are Claude Code with Claude Haiku, Claude Code with Claude Opus, and Codex with a GPT model, with native browser integrations where a repeatable run is practical. No run is authorized by this entry. Comparisons from different runs are context, and no claim of superiority is made without matched evidence. Every entry above already reports per success where it compares tools.
 
 ## Revisit when
 
