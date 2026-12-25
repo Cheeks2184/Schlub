@@ -455,6 +455,10 @@ async fn an_empty_find_names_the_panels_that_scroll() {
     let nodes = found["nodes"].as_array().expect("the found item's nodes");
     assert!(nodes.iter().any(|n| n["ref"].is_string() && n["role"] == "button"), "its controls, with refs: {found}");
     assert!(found.to_string().contains("Item 0047"), "{found}");
+    // It is Schlub's own read: never the page's reported revision or the
+    // default base of a later delta.
+    let e = h.ok("events", json!({"after": 0})).await;
+    assert_ne!(e["revision"], found["revision"], "{e}");
     let d = h.ok("observe", json!({"find": "Item 0047"})).await;
     assert_eq!(d["total"], 1, "drawn now: {d}");
     let o = h.call("act", json!({"kind": "scroll", "target": {"ref": panel["ref"]}, "dy": 2000})).await;

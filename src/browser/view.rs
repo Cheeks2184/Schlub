@@ -166,6 +166,13 @@ pub struct Snapshot {
     pub records: Vec<Value>,
     /// False when the view was larger than [`MAX_SNAPSHOT_RECORDS`].
     pub complete: bool,
+    /// Stored by Schlub on its own (the view of what a scroll-to-find found,
+    /// usability pass), not asked for by the caller. Such a view never becomes
+    /// the default base of a delta or the revision `events` reports
+    /// ([`ViewCache::latest`]), and is evicted before the caller's own views,
+    /// so an answer the caller did not ask for never changes what its later
+    /// requests compare against.
+    pub implicit: bool,
 }
 
 /// Decide whether node `i` is a record of `spec`, and with which role label.
@@ -701,17 +708,38 @@ impl ViewCache {
     /// document and spec as the newest such revision reuses that revision, so an
     /// unchanged page keeps its revision.
     pub fn store(&mut self, loader: &str, spec: &ViewSpec, records: Vec<Value>, complete: bool) -> u64 {
-        if let Some(s) = self.snaps.iter().rev().find(|s| s.loader == loader && s.spec == *spec)
+        self.store_as(loader, spec, records, complete, false)
+    }
+
+    /// [`ViewCache::store`] for a view Schlub reads on its own (see
+    /// [`Snapshot::implicit`]).
+    pub fn store_implicit(&mut self, loader: &str, spec: &ViewSpec, records: Vec<Value>, complete: bool) -> u64 {
+        self.store_as(loader, spec, records, complete, true)
+    }
+
+    fn store_as(&mut self, loader: &str, spec: &ViewSpec, records: Vec<Value>, complete: bool, implicit: bool) -> u64 {
+        if let Some(s) = self.snaps.iter_mut().rev().find(|s| s.loader == loader && s.spec == *spec)
             && s.complete == complete
             && s.records == records
         {
+            // The caller asking for a view Schlub already stored makes it theirs.
+            s.implicit &= implicit;
             return s.rev;
         }
         self.last_rev += 1;
         if self.snaps.len() >= MAX_REVISIONS {
-            self.snaps.pop_front();
+            // The oldest view Schlub stored on its own goes first, so its own
+            // reads never push out a revision the caller holds.
+            match self.snaps.iter().position(|s| s.implicit) {
+                Some(i) => {
+                    self.snaps.remove(i);
+                }
+                None => {
+                    self.snaps.pop_front();
+                }
+            }
         }
-        self.snaps.push_back(Snapshot { rev: self.last_rev, loader: loader.to_string(), spec: spec.clone(), records, complete });
+        self.snaps.push_back(Snapshot { rev: self.last_rev, loader: loader.to_string(), spec: spec.clone(), records, complete, implicit });
         self.last_rev
     }
 
@@ -740,12 +768,12 @@ impl ViewCache {
     /// The newest revision of the current document (any spec), used as the
     /// default base of `act return=delta`.
     pub fn latest(&self, loader: &str) -> Option<&Snapshot> {
-        self.snaps.iter().rev().find(|s| s.loader == loader)
+        self.snaps.iter().rev().find(|s| s.loader == loader && !s.implicit)
     }
 
     /// The newest complete whole-page revision of document `loader`.
     pub fn newest_whole(&self, loader: &str) -> Option<&Snapshot> {
-        self.snaps.iter().rev().find(|s| s.loader == loader && s.spec.scope.is_none() && s.complete)
+        self.snaps.iter().rev().find(|s| s.loader == loader && s.spec.scope.is_none() && s.complete && !s.implicit)
     }
 }
 
@@ -945,6 +973,31 @@ mod tests {
             c.store("L1", &s, vec![rec("e1", &format!("x{i}"))], true);
         }
         assert_eq!(c.base(r1, "L1").unwrap_err(), Unusable::Unknown);
+    }
+
+    /// Views Schlub stores on its own (usability pass, `data.found`) are
+    /// usable when named but never the default base, and never push out the
+    /// caller's revisions.
+    #[test]
+    fn implicit_views_never_become_the_default_base() {
+        let mut c = ViewCache::default();
+        let s = spec();
+        let mine = c.store("L1", &s, vec![rec("e1", "A")], true);
+        let scoped = ViewSpec { scope: Some("e9".into()), ..spec() };
+        let found = c.store_implicit("L1", &scoped, vec![rec("e2", "B")], true);
+        assert!(c.base(found, "L1").is_ok(), "usable when named");
+        assert_eq!(c.latest("L1").map(|v| v.rev), Some(mine), "the caller's view stays the default base");
+        assert!(c.issued(found) && !c.issued(found + 1) && !c.issued(0));
+        // Many implicit views evict each other, not the caller's revision.
+        for i in 0..2 * MAX_REVISIONS {
+            c.store_implicit("L1", &scoped, vec![rec("e2", &format!("x{i}"))], true);
+        }
+        assert!(c.base(mine, "L1").is_ok(), "the caller's revision is kept");
+        assert_eq!(c.latest("L1").map(|v| v.rev), Some(mine));
+        // Asking for a view Schlub already stored makes it the caller's.
+        let last = c.store_implicit("L1", &scoped, vec![rec("e2", "same")], true);
+        assert_eq!(c.store("L1", &scoped, vec![rec("e2", "same")], true), last);
+        assert_eq!(c.latest("L1").map(|v| v.rev), Some(last));
     }
 
     #[test]

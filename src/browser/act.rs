@@ -1049,7 +1049,9 @@ impl Session {
                 cursor: None,
                 find: None,
             };
-            if let Ok(v) = self.observe(&a, deadline).await {
+            // Stored as implicit: it never becomes the default base of a
+            // later delta (`return: "delta"`) or the page's reported revision.
+            if let Ok(v) = self.observe_implicit(&a, deadline).await {
                 data["found"] = v;
             }
         }
