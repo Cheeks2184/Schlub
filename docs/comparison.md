@@ -1,6 +1,6 @@
-# Comparison with the closest existing tools (S2, S3)
+# Comparison with the closest existing tools (S2 to S13)
 
-This is the S2 inventory the [research page](research.md) asks for, followed by the [S3 task benchmarks](#s3-task-benchmarks). It states only what was measured or read from pinned upstream releases on 2026-12-22. The inventory measures discovery cost. S3 measures tasks under the [benchmark protocol](benchmarks.md) with the deviations below. Treat each row as true for the named version only. Later model-driven runs are in [D12](decisions/D12-whole-task-comparison.md) and the [pre-S6 evidence](../evidence/pre-s6/README.md); a capability survey of the wider field is in the [competitive analysis](competitive-analysis.md).
+This is the S2 inventory the [research page](research.md) asks for, followed by the [S3 task benchmarks](#s3-task-benchmarks) and the [model-driven results since S4a](#model-driven-results-since-s4a), per successful outcome first. It states only what was measured or read from pinned upstream releases on 2026-12-22. The inventory measures discovery cost. S3 measures tasks under the [benchmark protocol](benchmarks.md) with the deviations below. Treat each row as true for the named version only. Later model-driven runs are in [D12](decisions/D12-whole-task-comparison.md) and the [pre-S6 evidence](../evidence/pre-s6/README.md); a capability survey of the wider field is in the [competitive analysis](competitive-analysis.md).
 
 ## Tool-list cost
 
@@ -8,13 +8,15 @@ A host that includes every tool definition on every turn incurs repeated context
 
 | Server | Options | Tools | Bytes | ≈ Tokens | Largest tools (bytes) | Median time to tool list |
 | --- | --- | ---: | ---: | ---: | --- | ---: |
-| Schlub 0.2.0 | `mcp --allow-origin …` | 8 | 8,714 | 2,178 | act 2,385 · wait 1,392 · batch 1,027 | 2 ms |
+| Schlub 0.2.0 at S13 start (`941eb71`, 2026-12-25) | `mcp --allow-origin …` | 12 | 14,914 | 3,728 | act 3,459 · extract 2,233 · observe 1,844 | 2 ms |
+| Schlub 0.2.0 at S13 start, with a file grant | the same plus `--upload NAME=PATH` | 13 | 16,319 | 4,080 | (adds `schlub_file`) | — |
+| Schlub 0.2.0 at S2 (historical) | `mcp --allow-origin …` | 8 | 8,714 | 2,178 | act 2,385 · wait 1,392 · batch 1,027 | 2 ms |
 | @playwright/mcp 0.0.88 | default | 25 | 21,857 | 5,464 | take_screenshot 1,981 · find 1,345 · evaluate 1,254 | 184 ms |
 | @playwright/mcp 0.0.88 | `--caps=vision,pdf,devtools,config,network,storage,testing` | 72 | 48,807 | 12,202 | route 2,209 · take_screenshot 1,981 · video_show_actions 1,682 | 184 ms |
 | chrome-devtools-mcp 1.17.0 | `--no-usage-statistics --no-performance-crux` | 38 | 38,292 | 9,573 | emulate 2,482 · set_logpoints 2,196 · get_css_styles 2,169 | 134 ms |
 | chrome-devtools-mcp 1.17.0 | the same plus `--slim` | 3 | 1,201 | 300 | screenshot 459 · evaluate 397 · navigate 341 | 128 ms |
 
-Schlub's list is about 40% of Playwright MCP's default and 23% of chrome-devtools-mcp's default. chrome-devtools-mcp's `--slim` mode is far smaller, at the price of three generic tools (screenshot, script evaluation, navigation) with no observation contract or effect reporting. The startup gap is mostly Node start-up against a native binary; it is paid once per session.
+The S13-start rows were measured on 2026-12-25 with the same script, on the same pinned competitor versions, which returned the same bytes as at S2. The with-files row came from a `tools/list` on a server holding one upload grant. Both match the figures the 16 KiB ceiling test in `src/adapter/mcp.rs` serializes from the same `tools()` list the server sends. At S2, Schlub's list was about 40% of Playwright MCP's default and 23% of chrome-devtools-mcp's default. At S13 start it is 68% and 39%. chrome-devtools-mcp's `--slim` mode is far smaller, at the price of three generic tools (screenshot, script evaluation, navigation) with no observation contract or effect reporting. The startup gap is mostly Node start-up against a native binary; it is paid once per session.
 
 Caveats: experimental tool groups that are off by default, and tools a page registers at run time, were not counted. No real tokenizer was used. Summary data: [`evidence/s2/comparison/tool-list-cost.json`](../evidence/s2/comparison/tool-list-cost.json). Reproduce with [`scripts/measure-tool-cost.py`](../scripts/measure-tool-cost.py); its header gives the setup.
 
@@ -128,3 +130,41 @@ S4a added a matched post-focus control at `bae7415` (the merged build with D14) 
 | S4a | 40/40 | 2.9 | 1,715 | 656 / 1,222 | 723 |
 
 Playwright MCP and agent-browser are unchanged (40/40; 3.7 and 4.0 calls). The visible-result variants T6-, T7- and T8-visible pass 15/15 for every tool. Scripted cost was not the target: the fixed scripts already make the cheapest correct calls. S4a changes what an agent sees when something goes wrong (unmet expectations with observed values, early stops, field values, large-page refusals with parts to read), which only a model-driven run can price. Until then, no agent saving is claimed.
+
+## Model-driven results since S4a
+
+Claude Haiku 5.5 through Claude Code, on this project's loopback fixtures, graded by the fixture server's ledger. **Per successful outcome** is the total over every session, failed ones included, divided by the sessions that passed. It is the measure the [replacement benchmark](benchmarks.md#replacement-benchmark) leads with. Per-session means are in a separate table and never stand in for it. A row pair is **matched** only when both rows come from the same run, with the same tasks, seeds, prompts and budgets.
+
+### Per successful outcome
+
+| Run | Tool | Matched? | Passed | Requests per success | Input tokens per success | Wall per success | Repeated writes |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| S4b `0ef8047`, headline T1–T8, 3 seeds ([D12](decisions/D12-whole-task-comparison.md)) | Schlub | Matched within the run | 24/24 | 5.42 | 53,168 | p50 8.6 s | 0 |
+| | Playwright MCP 0.0.88 | Matched within the run | 21/24 | 5.76 | 60,159 | — | — |
+| | agent-browser 0.45.1 | Matched within the run | 19/24 | 10.16 | 120,973 | — | — |
+| Pre-S6 run 5, headline, 5 seeds ([evidence](../evidence/pre-s6/README.md)) | Schlub main `ddb3013` | Matched with the next row only | 40/40 | 5.33 | 52,346 | 14.2 s | 0 |
+| | Schlub with the pre-S6 changes | Matched with the row above only | 40/40 | 5.78 | 56,685 | 17.2 s | 0 |
+| Pre-S6 run 1, headline | Playwright MCP 0.0.88 | **Unmatched** (different run) | 33/40 | 6.10 | 65,216 | 12.4 s | 3 |
+| Pre-S6 run 5, large pages, 10 seeds | Schlub main | Matched with the next row only | 55/60 | 14.07 | 171,148 | 33.9 s | 0 |
+| | Schlub with the pre-S6 changes | Matched with the row above only | 60/60 | 7.83 | 81,039 | 21.8 s | 0 |
+| Pre-S6 run 1, large pages | Playwright MCP 0.0.88 | **Unmatched** (different run) | 40/60 | 11.15 | 141,947 | 32.7 s | 20 |
+
+The S4b requests and tokens per success are from its [analysis](../evidence/s4b/bench/analysis-0ef8047.md). The pre-S6 rows are derived from the published per-session means and pass counts, as the [agent-native review](agent-native-review.md#what-the-evidence-says) did. The pre-S6 changes were tuned on these tasks and seeds.
+
+### Per session, reported separately
+
+| Run | Tool | Requests per session | Input tokens per session | Wall per session |
+| --- | --- | ---: | ---: | ---: |
+| Pre-S6 run 5, headline | Schlub main `ddb3013` | 5.33 | 52,346 | 14.2 s |
+| | Schlub with the pre-S6 changes | 5.78 | 56,685 | 17.2 s |
+| Pre-S6 run 1, headline (unmatched) | Playwright MCP 0.0.88 | 5.03 | 53,803 | 10.2 s |
+| Pre-S6 run 5, large pages | Schlub main | 12.90 | 156,886 | 31.1 s |
+| | Schlub with the pre-S6 changes | 7.83 | 81,039 | 21.8 s |
+| Pre-S6 run 1, large pages (unmatched) | Playwright MCP 0.0.88 | 7.43 | 94,631 | 21.8 s |
+
+Per session, Playwright MCP used fewer requests and less wall time than Schlub on the headline tasks. Schlub's per-success lead comes from failing less. The paired pre-S6 intervals (branch minus main) are in the [pre-S6 evidence](../evidence/pre-s6/README.md). From S13 on, `bench/compare.mjs --cross-build` reproduces them from the recorded runs.
+
+### Held-out evaluation (now development evidence)
+
+The usability pass ran a sealed suite of 18 tasks × 5 seeds once, on Claude Haiku 5.5, all arms in one session block ([usability](usability.md#held-out-evaluation)). Exact effects, then correct reports, out of 90 sessions: Schlub usability build 67 / 64, Schlub main 66 / 65, Playwright MCP 82 / 82, agent-browser 72 / 72. Repeated writes: 0, 0, 2 and 5. Per-task results then informed three fixes, so on 2026-12-25 the maintainer directed that this suite be treated as development evidence for every later claim ([held-out integrity](benchmarks.md#held-out-integrity)). After the fixes, Schlub scored 72 / 73 with no false verification. That figure is post-evaluation and not held-out. No claim of superiority follows from any row on this page. S13's replacement benchmark is the measure that can support one.
+
