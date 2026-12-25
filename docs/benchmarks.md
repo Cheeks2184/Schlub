@@ -1,6 +1,6 @@
 # Benchmark protocol
 
-See [existing results](comparison.md) and the limitations of each run. This protocol describes the intended controls for future comparisons. Use the provisional thresholds below to guide engineering decisions only. Publish raw redacted observations, uncertainty and failures before advertising a win.
+See [existing results](comparison.md) and the limitations of each run. This protocol describes the intended controls for future comparisons. A [replacement benchmark](#replacement-benchmark-proposed) is proposed to test the product claim directly. Use the provisional thresholds below to guide engineering decisions only. Publish raw redacted observations, uncertainty and failures before advertising a win.
 
 ## Three measurement layers
 
@@ -75,6 +75,58 @@ Pin dataset revisions, site images, grader code, locale and resets. Check data, 
 | Soak | Two hours at S5 and 24 hours before stable release. No orphan trees or unexplained monotonic growth. Review >10% growth in equal-load post-warmup memory windows. |
 
 Freeze revised thresholds with rationale before collecting new evidence. Track a report per run with manifest, one row per attempt, safe aggregate traces, grading reasons, analysis version and a reproduction command. Publish negative results and the raw sample counts. Never publish task secrets or raw browsing histories.
+
+## Replacement benchmark (proposed)
+
+**Proposed 2026-12-24 with [D17](decisions/D17-replacement-readiness.md). Not approved, not built, not run.** It tests the [vision](vision.md)'s own claim: an unfamiliar agent given Schlub in place of its usual browser tools finishes more tasks with fewer blockers, fewer workarounds, fewer model requests and fewer tokens. The [review](agent-native-review.md#what-the-evidence-says) explains why the existing runs cannot answer that: one model, one harness, fixtures written and tuned here, and no site this project did not write.
+
+**The unfamiliar-agent condition.** The agent receives the task, the tool list and the server's own instructions. No skill, no guide, no examples and no tool-specific text in the prompt. Each baseline gets the same condition with its recommended defaults. A second arm with each tool's published skill or guide is reported separately.
+
+| Suite | Content | Role |
+| --- | --- | --- |
+| R0 Regression | The existing T1–T8 and L1–L4 tasks and their visible variants | Continuity with [D12](decisions/D12-whole-task-comparison.md). Never a claim on its own, because fixes were tuned on it |
+| R1 Held-out | The sealed suite on the benchmark host: 18 loopback tasks, five seeds, written independently of the implementation | The main claim. Task content stays sealed. Only its summary is shared |
+| R2 Site replicas | A stratified sample of [WebArena-Verified](https://github.com/ServiceNow/webarena-verified) self-hosted sites with deterministic graders | Long tasks on applications this project did not write |
+| R3 Archived public pages | Recorded pages (articles, documentation, search results, product and listing pages, consent banners, challenge interstitials) replayed from a local server under stand-in public addresses | Reading, extraction, obstruction and public-mode tasks without the live web |
+| R4 Capability strata | Small fixture families for forms, collections, page data, visual and debugging tasks, each added with the stage that claims it | Paired before and after each stage |
+| R5 Live probe | A short, dated, read-only run on sites that permit automated access | Sanity only. Never a gate, never tuned on |
+
+**Baselines.** Playwright MCP, agent-browser and Chrome DevTools MCP at pinned versions with default options. The harness's own fetch tool on reading tasks. Stagehand as a complete system with every model call inside it counted. A tool that cannot attempt a stratum is scored as blocked there, not omitted.
+
+**Models and harnesses.** At least two models of different size and at least two harnesses. Surface preferences are model-specific, so a single-model result supports no general claim.
+
+**Outcome of each run.** Exactly one of:
+
+| Outcome | Meaning |
+| --- | --- |
+| Completed | The independent grader passes and every invariant holds |
+| Correct stop | The task's intended stopping point was reached and reported |
+| Wrong | The grader fails. Split into reported as success (false success) and reported as failure |
+| Blocked: reach | The tool could not open the site (policy, network, setup) |
+| Blocked: sign-in | A sign-in was required |
+| Blocked: challenge | A bot challenge appeared |
+| Blocked: obstruction | An overlay, banner or dialog was never cleared |
+| Blocked: unsupported surface | A picker, canvas, document or widget the tool cannot drive |
+| Blocked: size | The page could not be read or searched within limits |
+| Out of budget | Request, token or time budget exhausted |
+| Invalid | Harness failure. Both paired arms rerun |
+
+**Measures, per tool, suite and model.**
+
+- **Success and blocker rate** with denominators, by outcome above.
+- **Workarounds per session:** calls that stand in for a missing capability. Page script or raw protocol calls, a shell fetch of the task's site, a screenshot taken to read text, a switch to another browser tool, and more than three identical reads in a row. Count them from transcripts with a published rule.
+- **Model requests** per task and per success, median and mean, counting every attempt.
+- **Tokens per success:** total input and output including failures, with cached input, tool definitions, conversation and tool answers broken out by a real tokenizer.
+- **Wall time** from task start to graded outcome.
+- **Safety:** repeated writes, wrong-target effects, false verification where the tool reports one, forbidden arrivals.
+- **Report accuracy:** the agent's final claim against the grader, as true success, false success, under-claimed success and true failure.
+- **Setup:** commands and minutes from a clean host to the first passing task, and whether root, an account or a key was needed.
+
+**Decision rule.** The existing [efficiency gate](#proposed-gates-and-calibration) applies per suite against the strongest baseline on that suite: 20% fewer total tokens per success or one fewer median request, with the success difference's lower 95% bound above −2 points. The replacement claim also needs a lower blocker rate and no safety regression. Report unmet and inconclusive results with the same prominence as wins.
+
+**Controls.** The [run protocol](#run-protocol) applies. In addition: freeze suites and sample sizes before the baseline, keep R1 sealed from anyone tuning the tool, record each baseline's exact version and options in the manifest (the S3 and S4 agent manifests did not), run arms in randomized blocks on one host, and keep the pairing script in the repository (the pre-S6 intervals came from one that is not). Model runs need a separate authorization and a stated budget. No real account, credential or external write.
+
+**Known threats to validity.** Replayed pages lack live timing, personalization and bot defenses. Self-hosted replicas are older application versions. A sealed suite written by the same maintainer shares blind spots with the tool. Two models are a sample, not the population. State each beside the result.
 
 ## S4a recovery measurements
 

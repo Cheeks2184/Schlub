@@ -1,6 +1,6 @@
 # Pre-S6 optimization pass
 
-Assigned with the S5 approval (2026-12-24, item 5): a dedicated pass on its own branch, `t3/schlub-pre-s6-optimization`, before S6. It is **not merged**: the branch is pushed for the owner's review, and S6 has not started. Interface changes are listed in the [interface](interface.md#pre-s6-optimization-branch-not-merged); the [agent guide](agent-guide.md#pages-too-large-to-read-whole) shows them in use.
+Assigned with the S5 approval (2026-12-24, item 5): a dedicated pass on its own branch, `t3/schlub-pre-s6-optimization`, before S6. It merged in PR #14 (`62a94b5`) after the owner's review, and S6 has not started. Interface changes are listed in the [interface](interface.md#pre-s6-optimization-merged-in-pr-14); the [agent guide](agent-guide.md#pages-too-large-to-read-whole) shows them in use.
 
 ## What the evidence showed
 

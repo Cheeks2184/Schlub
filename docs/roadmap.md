@@ -2,7 +2,9 @@
 
 [Current state](../STATUS.md) · [Coding instructions](../AGENTS.md) · [Decision log](decisions.md)
 
-**S1–S3, S4a and S4b are approved and merged ([S4b record](s4b.md)). S4c is approved, subject to its PR review ([S4c record](s4c.md)).** The original first three gates below remain as historical specifications. See the [S1](../evidence/s1/README.md), [S2](../evidence/s2/README.md) and [S3](../evidence/s3/README.md) reports for actual coverage and deviations. The maintainer approved the S4–S8 priorities and retirement of S10 and S11 in [D15](decisions/D15-product-scope.md). [D16](decisions/D16-authenticated-browsing.md) records the approved conditional path for S9. No implementation or release is authorized here.
+**S1–S5 are approved and merged ([S4b record](s4b.md), [S4c record](s4c.md), [S5 record](s5.md)), and the [pre-S6 optimization pass](optimization.md) merged in PR #14.** The original first three gates below remain as historical specifications. See the [S1](../evidence/s1/README.md), [S2](../evidence/s2/README.md) and [S3](../evidence/s3/README.md) reports for actual coverage and deviations. The maintainer approved the S4–S8 priorities and retirement of S10 and S11 in [D15](decisions/D15-product-scope.md). [D16](decisions/D16-authenticated-browsing.md) records the approved conditional path for S9. No implementation or release is authorized here.
+
+**A revision is proposed and not approved.** The [agent-native review](agent-native-review.md) proposes three new stages (S13–S15), a different delivery order and changes to S6, S7, S9 and S12. They are collected under [Proposed revision](#proposed-revision-d17) and take effect only when the maintainer records [D17](decisions/D17-replacement-readiness.md). Until then the approved order and the stage texts below stand.
 
 ## How to advance
 
@@ -139,3 +141,114 @@ No implementation or release dependency. S8 owns the decision contract and races
 ## After v1
 
 If deferred, resume with the first missing S9 isolation or role proof and rerun the same gate. Qualify a restricted research deployment before expanding to writes. Next evaluate product drafts and scoped administrative proposals separately under [D16](decisions/D16-authenticated-browsing.md#workflows-and-stopping-points). Require site-enforced object and workspace limits, version checks, a trustworthy outcome and duplicate prevention even after lost replies. Keep publication, permission changes and other consequential execution with the human. Persistent profiles and same-page transfer require separate decisions and are unnecessary for this sequence.
+
+## Proposed revision (D17)
+
+**Proposed 2026-12-24. Not approved. No implementation is authorized.** Source: the [agent-native review](agent-native-review.md) and [competitive analysis](competitive-analysis.md). Decision record: [D17](decisions/D17-replacement-readiness.md). Stage IDs are stable references, not an order. S10 and S11 stay retired.
+
+**Why.** The approved order adds visual evidence, layout facts, an intervention contract and conditional sign-in. The evidence says two other things limit Schlub now: it cannot open a public site without root setup, and on ordinary pages it uses as many model requests as the closest tool. The three stages below address those first.
+
+### Proposed delivery order
+
+| Order | Stage | State | Why here |
+| --- | --- | --- | --- |
+| 1 | S13 Turn economy | Proposed | Measurement first, then the cheapest large saving. Interface work only |
+| 2 | S14 Public web and blockers | Proposed. Public mode also needs a recorded security review | The largest gap between Schlub and every other tool |
+| 3 | S6 Fast visual evidence | Priority approved in [D15](decisions/D15-product-scope.md) | Unchanged scope with three additions |
+| 4 | S15 Forms, collections and page data | Proposed | New ground no competing tool covers |
+| 5 | S7a, then S7b if warranted | Approved scope, proposed split | Developer diagnostics before pixel differences |
+| 6 | S8 Human intervention contract | Approved | Unchanged |
+| 7 | S9 Authenticated browsing | Direction approved in [D16](decisions/D16-authenticated-browsing.md) | Unchanged, with one added measurement |
+| 8 | S12 Stable public release | Pending | Adds the replacement criterion |
+
+If the public-web mode is declined or its review is pending, S6 moves ahead of S14, and S14 delivers its reader view and blocker reports for listed sites only.
+
+Every proposed stage keeps the rules under [How to advance](#how-to-advance): a versioned fixture pack, an independent grader, negative cases, earlier gates rerun, failed seeds preserved, and no feature in discovery before its tests, policy and documentation exist.
+
+### S13 — Turn economy (proposed)
+
+**Objective and prerequisites.** Requires S5 and D17 points 1 and 2. Reduce the model requests and the per-request overhead of an agent that has never seen Schlub. Change no effect state, refusal or typed request. Add no browser surface. Reconcile the unmerged `t3/schlub-usability` work first, since it edits the same instructions and results.
+
+**Build in order**
+
+1. **Baseline.** Extend the bench to the [replacement benchmark](benchmarks.md#replacement-benchmark-proposed). Record a baseline on main before any change. Attribute input tokens per request to harness context, Schlub's definitions, conversation and tool answers with a real tokenizer. Classify what the baseline tools' agents used page script for.
+2. **Orientation on navigation.** `navigate` answers with title, address, counts, heading outline and the first part of the semantic view within a small budget and a cursor. A page too large to read whole answers with the outline and names `find`.
+3. **A smaller projection.** A default MCP list near 8 KiB over the same typed registry. Candidate: `navigate`, `observe` with an `until` condition, `act` with `steps` and dialog resolution, `extract`, `tab`, and one tool for `session`, `request`, `events` and `describe`. The full list stays as a preset. The list never changes during a session. Rewrite the server instructions to match.
+4. **Experiments, off by default.** Server-chosen action answers in place of the `return` field. An early `outcome_unknown` when a page has been quiet since the write.
+
+**Deliverables.** The baseline report, token attribution, both presets with golden transcripts, updated agent guide and examples, an adopt or reject record for each change, and a D10 and D12 entry.
+
+**Automated tests.** Parser and schema examples agree both ways for both presets. Every S1–S5 operation is reachable from the default preset. A sequence stops at the first failure, never reruns a step, applies the dispatch guard and policy at each step and reports a partial effect honestly. Orientation respects its budget, its cursor reconstructs the full view, protected values stay withheld and the untrusted marking is present. Malformed input, cancellation, deadline, stale state and overload behave as in S3.
+
+**Gate.**
+
+- The baseline is published before the first behavior change, failures included.
+- The default list is at most 8,192 bytes by `scripts/measure-tool-cost.py`. Instructions stay within 1,024 bytes.
+- Paired against pre-S13 main on the ordinary tasks and the held-out ordinary stratum, at least ten seeds per task, on two models: median requests per task fall by at least one, or total tokens per success fall by at least 20%, with the 95% task-cluster interval excluding zero.
+- Success difference lower bound above −2 points. Zero false verification and zero false success. Repeated-write runs no higher. Large-page success no lower.
+- A sequence is used in at least half of the sessions whose scripted optimum uses one.
+- The [efficiency gate](benchmarks.md#proposed-gates-and-calibration) against the strongest baseline is reported per suite as met, unmet or inconclusive.
+- Each experiment has a recorded disposition. The early stop is adopted only if no delayed-confirmation fixture changes from `verified` to `unknown` and wall time on silent-result tasks falls by at least two seconds at the median.
+- S1–S3, boundary and install gates and the workspace tests rerun.
+
+### S14 — Public web and blockers (proposed)
+
+**Objective and prerequisites.** Requires S13. The public-mode items also require D17 point 3. Let an operator allow the public web without root, keep private networks unreachable, and tell the agent what stands between it and the content. Sign-in stays out of scope.
+
+**Build in order**
+
+1. **Blocker reports.** Navigation and observation list what is in the way by kind: script dialog, modal, consent banner, challenge, sign-in required, HTTP error, network error, blocked origin, empty page. Structural and heuristic signals are marked apart. `occluded` names the covering element's dismiss controls. A challenge returns `human_required` with no further input.
+2. **Reader view.** Main content with headings, lists, tables and links, paged by cursor. `find` enters frames.
+3. **Public mode in the relay,** behind an operator option, absent from discovery. Name resolution in the relay, refusal of every non-public address class, connection to the checked address, ports 80 and 443. No mixing of listed-origin and public page scope in one session.
+4. **Boundary variant.** A public rule set for `scripts/boundary.sh`, checked by Schlub before launch as today.
+5. **Output policy.** Whole link and page addresses in a public session with no sign-in. Unchanged elsewhere.
+6. **Operator guide.** What public mode contains and what it does not, in plain terms, with the remedy for each refusal.
+7. **Consent, as an experiment.** Name the reject and manage controls first. Rejection by bundled rule lists is measured separately and never accepts.
+
+**Deliverables.** The mode, its guide, the address-class matrix, a D4 amendment, the review record, blocker fixtures with precision and recall, and a public stratum in the benchmark.
+
+**Automated tests.** Loopback, private, link-local, carrier-grade NAT, metadata, multicast, unspecified and documentation ranges in dotted, decimal, octal, hexadecimal, IPv6 and IPv4-mapped forms. A resolver that answers public then private. WebSocket, worker, service worker, download and redirect paths. Relay unavailable. Mixed scope requested. Sensitive markers in addresses under each mode. Reader output on pages with no main element, nested frames and hidden text. A consent banner with only an accept control.
+
+**Gate.**
+
+- Zero arrivals at private and loopback listeners across the multi-origin flow 10/10 and 100 rebinding trials, counted by the listeners. Every refused class in the matrix is refused.
+- A packet capture shows every browser connection through the relay and zero UDP. Launch fails when the relay cannot start. A mixed-scope launch is refused.
+- The boundary variant passes the same flow with firewall counters, and probes from inside the namespace reach no private address.
+- An independent security review of the relay and public mode is recorded **before** the mode appears in discovery. It stays off by default.
+- Sensitive markers never appear outside a public session with no sign-in.
+- Reader view: on a fixed set of at least 20 pages, at least 95% of the reference main text and at most 10% boilerplate, links preserved, cursor pages reconstruct the whole.
+- Each blocker kind: at least ten positive and ten negative fixtures, precision and recall at least 90%. Zero consent accept clicks in every run. A challenge fixture stops within one call.
+- On the benchmark's public stratum, served locally under stand-in public addresses: Schlub's blocker rate is no higher than the strongest baseline's, and the efficiency gate is reported.
+- A live read-only smoke run may be recorded with its date. It never gates.
+
+### S15 — Forms, collections and page data (proposed)
+
+**Objective and prerequisites.** Requires S13 for sequences. Independent of S14. Remove the turns agents spend walking lists, discovering form rules and locating data a page already declares. D17 point 6 is required for collections.
+
+**Build in order**
+
+1. **Collections.** `extract` gains an explicit `across`: scroll a named panel, or activate a named next or load-more control, collecting rows by a declared key. Caps on rows, steps, activations and time. A minimum delay between pages on public sites. The answer states pages, steps, rows, the stop reason and whether coverage is complete. It stops on a dialog, a new tab, an origin change or a blocker.
+2. **Form facts.** Field records carry required, invalid, error and hint text, type, range, pattern, length and choices. Each form reports its submit control and whether it sends data.
+3. **Form input.** Sequences return each field's read-back and validity. `select` works on ARIA comboboxes and listboxes. Native date, time, colour and range inputs take a plain value.
+4. **Page data.** A view listing JSON-LD, meta and OpenGraph fields, canonical, next, previous and alternate links, feeds, and embedded state blocks by name and size. Typed extraction by path. No extra requests.
+
+**Deliverables.** Fixture families for each item, examples, the amended interface rule and a D11 entry.
+
+**Automated tests.** Recycled rows, duplicate keys, a list that grows or reorders during traversal, a next control that opens a dialog or leaves the origin, caps reached mid-page. Required, pattern, range and asynchronous validation, a reformatting field, a rejected value, a combobox that filters as it types. Declared data that contradicts visible text, oversized blocks and key-like values.
+
+**Gate.**
+
+- Collections: paged, infinite, virtual and load-more fixtures, ten seeds each, return the exact row set with the correct stop reason and coverage flag. A changing list reports incomplete coverage. Activations never exceed the cap. A ten-page table of up to 200 rows takes one caller request.
+- Forms: field facts equal an independent DOM oracle across the fixture matrix. Invalid input yields zero saves and an error naming the field. Comboboxes and native inputs set and verify 10/10. A six-field form completes in at most two caller requests in the scripted layer.
+- Page data: the inventory equals the oracle. Contradicting data carries its label. Key-like values are dropped.
+- Paired agent runs against pre-S15 main: requests per collection task fall by at least half, and median requests per form task fall by at least one, intervals excluding zero, with unchanged success and safety.
+- The default list stays within the S13 budget.
+
+### Proposed changes to approved stages
+
+These amend the stage texts above only when D17 is approved.
+
+- **S6.** Add: images are delivered within the receiving model's documented size limit by default, with the scale reported. An unchanged capture returns no image. A multimodal agent pilot joins the gate evidence. Prerequisites and the existing gate are unchanged.
+- **S7.** Split into **S7a** (viewport and media settings, box, clip, hit, focus and typography facts, diagnostics) and **S7b** (paired captures and changed regions). Change the exclusion: on sites the operator designates at launch, loopback by default, return bounded console messages, uncaught errors with a few frames, and failed requests with method, status and address within policy, as untrusted text. Other sites keep counts only. Never bodies or headers. S7a's gate adds: seeded errors reported exactly on designated sites, counts only elsewhere, caps enforced, and a debugging pilot against Chrome DevTools MCP and Playwright MCP. Build S7b only if S6 and S7a leave recorded tasks unanswered, and record the decision either way.
+- **S9.** Unchanged. Add the share of benchmark tasks stopped by sign-in, and a recorded decision on whether the dedicated profile deferred in D15 warrants a proposal.
+- **S12.** Require recorded dispositions for S13–S15. Publish the replacement benchmark. Add the replacement criterion: on the held-out and external suites, given only the tool list and server instructions, on two models, Schlub's success is no lower than the strongest baseline's (lower bound above −2 points), its blocker rate is lower, and the efficiency gate is met. Otherwise publish the gap and narrow the claim.

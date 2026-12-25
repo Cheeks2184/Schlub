@@ -12,7 +12,7 @@ This is an MIT-licensed, Linux-first Rust browser project for software agents. S
 
 ## Scope checks
 
-Read [D15](docs/decisions/D15-product-scope.md) and the [intervention contract](docs/intervention.md) for the approved v1 boundary. Earlier plans and unavailable registry hints are historical context. Preserve S1–S3 records, stage IDs and evidence. S10 and S11 are retired. Do not infer implementation approval from a roadmap edit.
+Read [D15](docs/decisions/D15-product-scope.md) and the [intervention contract](docs/intervention.md) for the approved v1 boundary. Earlier plans and unavailable registry hints are historical context. Preserve S1–S3 records, stage IDs and evidence. S10 and S11 are retired. Do not infer implementation approval from a roadmap edit. [D17](docs/decisions/D17-replacement-readiness.md) and stages S13–S15 are proposals from the [agent-native review](docs/agent-native-review.md): treat them as unapproved until the decision log says otherwise.
 
 For S9 read [D16](docs/decisions/D16-authenticated-browsing.md) and the [qualification matrix](docs/validation.md#authenticated-workflows). Separate private sign-in, live browser state, delegated work and data release. Require independent site restrictions and a fresh human decision. Missing evidence means disabled access. Preserve the post-v1 objective. Never treat synthetic success as permission for a real account.
 

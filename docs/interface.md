@@ -399,7 +399,7 @@ S5 adds operator controls and changes no tool's arguments ([S5](s5.md)).
 - `file` kinds refused for a site outside the bound transfer sites answer `denied` with `detail.reason: "site_not_granted"` and `detail.site` (an origin). A download such a site starts, from a page or a framed page, is `refused`. `printPdf` is also refused while the page holds a framed document from such a site.
 - `describe` adds `grants.frameOrigins` and `grants.resourceOrigins` when granted, and `grants.files.sites`.
 
-## Pre-S6 optimization (branch, not merged)
+## Pre-S6 optimization (merged in PR #14)
 
 The [pre-S6 pass](optimization.md) adds one observe argument and no operation. Schema revision `2026-12-24.pre-s6`.
 

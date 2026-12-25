@@ -1,6 +1,6 @@
 # Comparison with the closest existing tools (S2, S3)
 
-This is the S2 inventory the [research page](research.md) asks for, followed by the [S3 task benchmarks](#s3-task-benchmarks). It states only what was measured or read from pinned upstream releases on 2026-12-22. The inventory measures discovery cost. S3 measures tasks under the [benchmark protocol](benchmarks.md) with the deviations below. Treat each row as true for the named version only.
+This is the S2 inventory the [research page](research.md) asks for, followed by the [S3 task benchmarks](#s3-task-benchmarks). It states only what was measured or read from pinned upstream releases on 2026-12-22. The inventory measures discovery cost. S3 measures tasks under the [benchmark protocol](benchmarks.md) with the deviations below. Treat each row as true for the named version only. Later model-driven runs are in [D12](decisions/D12-whole-task-comparison.md) and the [pre-S6 evidence](../evidence/pre-s6/README.md); a capability survey of the wider field is in the [competitive analysis](competitive-analysis.md).
 
 ## Tool-list cost
 

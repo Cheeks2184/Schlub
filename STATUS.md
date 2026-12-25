@@ -19,14 +19,23 @@
 **Follow-up work done, for the maintainer's review.**
 
 - The targeted `write-delta` benchmark: no benefit as built, so it is not adopted ([report](evidence/s5/bench/write-delta-87b32d2/README.md)).
-- The pre-S6 optimization branch `t3/schlub-pre-s6-optimization` is pushed and **not merged** ([record](#pre-s6-optimization-item-5), [design](docs/optimization.md), [evidence](evidence/pre-s6/README.md)).
+- The pre-S6 optimization pass **merged** in [PR #14](https://github.com/Cheeks2184/Schlub/pull/14) (`62a94b5`, 2026-12-25 UTC), and CI passed on main after the merge (run 51724196743) ([record](#pre-s6-optimization-item-5), [design](docs/optimization.md), [evidence](evidence/pre-s6/README.md)).
   - On large pages, against S5 main in the final matched run: 60/60 against 55/60, 7.83 against 12.90 requests and 81k against 157k tokens per session.
   - On ordinary pages it costs slightly more: 5.78 against 5.33 requests.
   - It also fixes an S3 defect: page activity reports never reached Schlub.
 
 S6 has not started.
 
-**Next.** The maintainer reviews the optimization branch and decides whether to merge it. Stop before S6.
+**Agent-native review (2026-12-24, research and planning only).** Branch `t3/agent-native-browser-review`, documentation only: no change under `src/`, no build, gate or benchmark run, browser tests inapplicable. It asks whether Schlub can replace an agent's usual browser tools ([review](docs/agent-native-review.md), [competitive analysis](docs/competitive-analysis.md), [proposed D17](docs/decisions/D17-replacement-readiness.md), [proposed roadmap revision](docs/roadmap.md#proposed-revision-d17), [replacement benchmark](docs/benchmarks.md#replacement-benchmark-proposed)).
+
+- **Verdict: not yet.** Correctness and containment are ahead of every tool surveyed. Two things limit usefulness: Schlub cannot open a public site without a root-prepared boundary listing every origin, and on ordinary pages it uses as many model requests as Playwright MCP (5.33–5.78 against 5.03) and more wall time.
+- **Agents use four of twelve tools.** `batch` and `extract` were never called on ordinary pages. The tool list is an estimated 38% of an ordinary session's input tokens.
+- **Proposed, not approved:** three stages ahead of S6–S9. S13 turn economy and a replacement benchmark, S14 an operator-selected public-web mode with blocker reports and a reader view, S15 forms, collections and page data. S7 is split and gains diagnostic text for a developer's own site. S12 gains a replacement criterion.
+- **Rejected or deferred** with reasons: stealth, challenge solving, an embedded model, agent-supplied script, borrowing the everyday browser, crawling, performance tooling, workflow replay.
+- **Found and not changed:** four `next` values the result schema does not list (`src/protocol/outcome.rs`, `src/protocol/registry.rs`), the comparison page stopping at S4a, and unrecorded current tool-list bytes ([details](docs/agent-native-review.md#findings-outside-the-assignment)).
+- **Concurrent work not touched:** the unmerged local branch `t3/schlub-usability`, and the sealed held-out suite on the benchmark host (only its summary and the opening of its README were read).
+
+**Next.** The maintainer reviews this branch and records a decision on each of [D17](docs/decisions/D17-replacement-readiness.md)'s six points. Nothing in it is authorized until then. If D17 is declined, the approved order stands and S6 is next. Stop before any implementation.
 
 S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was approved and merged in PR #2. S3 was provisionally approved on 2026-12-22 on three conditions: optimize the 100 ms settle, rerun the affected gates and record the measurements, and keep the benchmark tooling and earlier results with the full comparison deferred. All three are met below.
 
@@ -44,6 +53,9 @@ S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was appr
 | S10 Remote deployment | Retired, host responsibility | [D15](docs/decisions/D15-product-scope.md) |
 | S11 Paired phone | Retired, notification external | [D15](docs/decisions/D15-product-scope.md) |
 | S12 Stable public release | Pending S4–S8 and both S9 dispositions. Release also blocked by issue #3 | — |
+| S13 Turn economy | **Proposed, not approved** | [D17](docs/decisions/D17-replacement-readiness.md), [roadmap](docs/roadmap.md#s13--turn-economy-proposed) |
+| S14 Public web and blockers | **Proposed, not approved.** Public mode also needs a recorded security review | [D17](docs/decisions/D17-replacement-readiness.md), [roadmap](docs/roadmap.md#s14--public-web-and-blockers-proposed) |
+| S15 Forms, collections and page data | **Proposed, not approved** | [D17](docs/decisions/D17-replacement-readiness.md), [roadmap](docs/roadmap.md#s15--forms-collections-and-page-data-proposed) |
 
 No release exists or is authorized. **Release prerequisites:**
 
@@ -112,7 +124,7 @@ Stop before S6.
 
 ### Pre-S6 optimization (item 5)
 
-The branch is `t3/schlub-pre-s6-optimization`, at S5 main plus PR #13. It is pushed for review and **not merged** ([design and decisions](docs/optimization.md), [evidence](evidence/pre-s6/README.md), [interface changes](docs/interface.md#pre-s6-optimization-branch-not-merged)). The work started from a turn-by-turn review of the S4 benchmark's Schlub transcripts ([review](evidence/pre-s6/transcript-review-0ef8047.md)).
+The branch is `t3/schlub-pre-s6-optimization`, at S5 main plus PR #13. It is pushed for review and **not merged** ([design and decisions](docs/optimization.md), [evidence](evidence/pre-s6/README.md), [interface changes](docs/interface.md#pre-s6-optimization-merged-in-pr-14)). *Resolved 2026-12-25 UTC: merged in PR #14 at `62a94b5`.* The work started from a turn-by-turn review of the S4 benchmark's Schlub transcripts ([review](evidence/pre-s6/transcript-review-0ef8047.md)).
 
 **What it adds.**
 - `observe {find}`: a search of the whole document at any page size. Each place comes back as its row or item with refs, and matches are judged on readable text only.
