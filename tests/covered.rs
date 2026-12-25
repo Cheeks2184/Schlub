@@ -166,6 +166,12 @@ async fn behind_a_dialog(query: &str, covers: bool) {
             )
             .await;
         assert!(w.ok, "an absence inside the open dialog was not decided: {}", show(&w));
+        // A css target is matched in the DOM, which the dialog hides nothing
+        // from, so its count is complete without a scope (PR #17 review).
+        let w = h
+            .call_within("wait", json!({"until": {"kind": "count", "target": {"css": "dialog[open] button"}, "min": 2, "max": 2}}), 2000)
+            .await;
+        assert!(w.ok, "a css count was not decided behind the dialog: {}", show(&w));
     }
     assert!(h.ledger(0).await.is_empty(), "nothing was confirmed");
 

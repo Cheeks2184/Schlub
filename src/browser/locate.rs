@@ -700,11 +700,18 @@ impl Session {
     /// "both buttons in the dialog" could otherwise never be confirmed while
     /// the dialog is open). Without a `within`, or with one that does not
     /// resolve inside a modal dialog, the answer stays yes while covered.
+    ///
+    /// A `css` target is matched in the DOM (`css_matches`), which a modal
+    /// dialog hides nothing from: its matches are complete wherever its scope
+    /// resolves (PR #17 review: `{"css": "dialog[open] button"}` with `max`
+    /// could otherwise never be confirmed). Only its `within`, resolved in the
+    /// accessibility tree, can be missing behind the dialog.
     pub async fn behind_modal(&self, idx: &PageIndex, loader: &str, sel: &Selector, deadline: Instant) -> bool {
         if !idx.covered {
             return false;
         }
-        let Some(w) = sel.within.as_deref() else { return true };
+        let css = matches!(sel.kind, SelectorKind::Css(_));
+        let Some(w) = sel.within.as_deref() else { return !css };
         // The scope `matches` would search: the part read for this `within`,
         // or the `within` resolved in the target's document.
         let scope = match &idx.subtree {
@@ -715,7 +722,12 @@ impl Session {
                 Box::pin(self.resolve_in(idx, loader, &w, deadline)).await.ok().and_then(|t| t.node)
             }
         };
-        !scope.is_some_and(|s| idx.modal_roots.iter().any(|&r| idx.within(s, r)))
+        match scope {
+            // A scope that cannot be resolved may be behind the dialog.
+            None => true,
+            Some(_) if css => false,
+            Some(s) => !idx.modal_roots.iter().any(|&r| idx.within(s, r)),
+        }
     }
 
     /// Every element a non-ref selector matches in `idx`, in document order.
