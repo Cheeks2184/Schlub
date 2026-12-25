@@ -251,9 +251,18 @@ function hasWithin(t) {
   return !!t && typeof t === "object" && (t.within != null || hasWithin(t.within));
 }
 
-/** The capabilities (CAPABILITIES keys) used at least once in a run. Schlub runs only. */
+/**
+ * The capabilities (CAPABILITIES keys) used at least once in a run. Schlub runs only. A batch
+ * counts as itself and as each of its typed steps ({op, args}, run as schlub_<op>), so an agent
+ * that folds an expectation, a scoped target or a scroll into one batch is credited with it.
+ */
 export function capabilitiesOf(calls) {
-  return Object.keys(CAPABILITIES).filter((k) => calls.some((c) => CAPABILITIES[k](c)));
+  const all = calls.flatMap((c) => [c, ...batchSteps(c)]);
+  return Object.keys(CAPABILITIES).filter((k) => all.some((c) => CAPABILITIES[k](c)));
+}
+function batchSteps(c) {
+  if (c.tool !== "schlub_batch" || !Array.isArray(c.args?.steps)) return [];
+  return c.args.steps.filter((s) => s && typeof s.op === "string").map((s) => ({ tool: `schlub_${s.op}`, args: s.args ?? null }));
 }
 
 /** Schlub error codes that name a blocker, when a failed run's last error is one of them. */

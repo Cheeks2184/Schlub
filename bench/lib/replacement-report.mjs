@@ -24,6 +24,8 @@ const sumOrNull = (rows, f) => {
   return v.length ? v.reduce((s, x) => s + x, 0) : null;
 };
 const rate = (n, d) => (d ? +(n / d).toFixed(3) : null);
+/** The row fields summed per success. */
+const PER_SUCCESS = ["modelRequests", "totalInputTokens", "outputTokens", "wallMs", "costUsd"];
 const per = (total, d, digits = 2) => (total === null || !d ? null : +(total / d).toFixed(digits));
 
 /** The arm of a row: harness and model. Rows from before S13 are Claude Code. */
@@ -64,7 +66,11 @@ export function summarizeGroup(rows) {
       perSession: per(sumOrNull(withWork, (r) => r.workarounds.total), withWork.length),
       byKind: Object.fromEntries(workKinds.map((k) => [k, sumOrNull(withWork, (r) => r.workarounds[k]) ?? 0])),
     },
-    // Every session's cost, failures included, over verified successes.
+    // Every session's cost, failures included, over verified successes. A session without the
+    // measure (a Codex session stopped before its usage arrived, a Claude Code session killed
+    // before its result) cannot be summed: perSuccessMissing counts them, and the report shows
+    // such a figure as a lower bound rather than as the whole-task total.
+    perSuccessMissing: Object.fromEntries(PER_SUCCESS.map((k) => [k, valid.filter((r) => !isNum(r[k])).length])),
     perSuccess: {
       modelRequests: per(sumOrNull(valid, (r) => r.modelRequests), successes),
       totalInputTokens: per(sumOrNull(valid, (r) => r.totalInputTokens), successes, 0),
@@ -184,11 +190,20 @@ export function replacementMarkdown(s, { title = "Replacement benchmark" } = {})
     );
   }
   L.push("", "## 3. Inference per successful outcome", "");
+  let partial = false;
   L.push("| Arm | Tool | Successes | Requests per success | Input tokens per success | Output tokens per success | Wall per success (s) | Estimated cost per success (USD, list price; not billed on a subscription) |", "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |");
   for (const g of s.groups) {
     const p = g.perSuccess;
-    L.push(`| ${g.arm} | ${g.label} | ${g.successes} | ${fmt(p.modelRequests, 2)} | ${fmt(p.totalInputTokens)} | ${fmt(p.outputTokens)} | ${p.wallMs === null ? "—" : fmt(p.wallMs / 1000, 1)} | ${fmt(p.costUsd, 4)} |`);
+    const miss = g.perSuccessMissing ?? {};
+    // "≥": some sessions lack the measure, so the sum is a lower bound (footnote below).
+    const lb = (k, text) => {
+      if (text === "—" || !(miss[k] > 0)) return text;
+      partial = true;
+      return `≥ ${text}`;
+    };
+    L.push(`| ${g.arm} | ${g.label} | ${g.successes} | ${lb("modelRequests", fmt(p.modelRequests, 2))} | ${lb("totalInputTokens", fmt(p.totalInputTokens))} | ${lb("outputTokens", fmt(p.outputTokens))} | ${lb("wallMs", p.wallMs === null ? "—" : fmt(p.wallMs / 1000, 1))} | ${lb("costUsd", fmt(p.costUsd, 4))} |`);
   }
+  if (partial) L.push("", "≥: at least one session of the group has no figure for that measure (for example a Codex session stopped before its usage was reported), so the value is a lower bound; `perSuccessMissing` in replacement.json counts them. —: no session has it.");
   L.push("", "Token split (estimates; see method):", "");
   L.push("| Arm | Tool | Method | Tool definitions | Instructions | Task prompt | Conversation | Output | Tool-definition share of input |", "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |");
   for (const g of s.groups) {

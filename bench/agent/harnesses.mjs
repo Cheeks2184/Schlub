@@ -28,7 +28,7 @@ import { homedir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { measure } from "../lib/transcript.mjs";
 import { callsFromClaude } from "../lib/calls.mjs";
-import { parseEnvelope } from "../lib/measures.mjs";
+import { parseEnvelope, callRoleOf } from "../lib/measures.mjs";
 import { codexCheck } from "./codex-check.mjs";
 import { claudeLimits } from "./usage.mjs";
 
@@ -196,14 +196,19 @@ export function parseCodex(lines) {
           reason = null;
         }
       }
+      const tool = it.server === "browser" ? it.tool : `${it.server}.${it.tool}`;
       calls.push({
-        tool: it.server === "browser" ? it.tool : `${it.server}.${it.tool}`,
+        tool,
         server: it.server ?? null,
         args,
         isError: it.status === "failed" || !!it.error || it.result?.is_error === true || it.result?.isError === true || env.ok === false,
         code: env.code,
         reason: typeof reason === "string" ? reason : null,
         text: text.slice(0, TEXT_CAP),
+        // The verification evidence the recovery measures read, as the Claude Code reader
+        // keeps it (lib/transcript.mjs): the envelope's effect and waitedMs, and the call's
+        // role (commit or prep) from its arguments. Not stored in rows.
+        evidence: { tool, code: env.code, waitedMs: env.waitedMs, ms: typeof it.duration_ms === "number" ? it.duration_ms : null, effect: env.effect, role: callRoleOf(tool, args) },
       });
     }
     if (it.type === "command_execution") {
@@ -239,7 +244,7 @@ export function parseCodex(lines) {
       resultSubtype: failed ? "error" : usage ? "success" : null,
       hasResult: usage !== null || failed !== null,
       finalText: finalText.slice(-2000),
-      toolResults: calls.map((c) => ({ tool: c.tool, code: c.code, waitedMs: null, ms: null, effect: null, role: null })),
+      toolResults: calls.map((c) => c.evidence ?? { tool: c.tool, code: c.code, waitedMs: null, ms: null, effect: null, role: null }),
     },
     unmeasured: { modelRequests: "codex exec reports usage per turn and no model request count" },
   };

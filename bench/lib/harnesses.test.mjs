@@ -190,3 +190,24 @@ test("Claude Code stops one turn after the shared limit and carries its estimate
     rmSync(work, { recursive: true, force: true });
   }
 });
+
+test("Codex tool results keep the verification evidence the recovery measures read", async () => {
+  const { recoveryFields } = await import("./measures.mjs");
+  const verified = JSON.stringify({ v: 1, ok: true, effect: "verified", data: {} });
+  const timeout = JSON.stringify({ v: 1, ok: false, error: { code: "outcome_unknown", detail: { waitedMs: 2500 } } });
+  const lines = [
+    { type: "thread.started", thread_id: "t" },
+    { type: "item.completed", item: { id: "1", type: "mcp_tool_call", server: "browser", tool: "schlub_act", arguments: '{"kind":"fill","target":{"ref":"e1"},"text":"x"}', result: { content: [{ type: "text", text: verified }] }, status: "completed" } },
+    { type: "item.completed", item: { id: "2", type: "mcp_tool_call", server: "browser", tool: "schlub_act", arguments: { kind: "click", target: { ref: "e2" } }, result: { content: [{ type: "text", text: timeout }] }, status: "completed" } },
+    { type: "item.completed", item: { id: "3", type: "mcp_tool_call", server: "browser", tool: "schlub_act", arguments: { kind: "click", target: { ref: "e2" } }, result: { content: [{ type: "text", text: verified }] }, status: "completed" } },
+    { type: "turn.completed", usage: { input_tokens: 10, cached_input_tokens: 0, output_tokens: 1 } },
+  ].map((o) => JSON.stringify(o));
+  const r = parseCodex(lines).metrics.toolResults;
+  assert.deepEqual(r.map((x) => [x.effect, x.role]), [["verified", "prep"], [null, "commit"], ["verified", "commit"]]);
+  assert.equal(r[1].waitedMs, 2500);
+  // The committing click answered verified, but the server recorded nothing: detected.
+  const f = recoveryFields({ pass: false, ledger: [], expected: [["edit", "Gamma"]], finalFailed: false, results: r, structured: true });
+  assert.equal(f.falseVerification, true);
+  assert.equal(f.verificationTimeouts, 1);
+  assert.equal(f.verificationTimeoutMs, 2500);
+});

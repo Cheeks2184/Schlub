@@ -230,3 +230,32 @@ test("each per-session limit is named in the out-of-budget detail", async () => 
   assert.equal(d({ resultSubtype: "error_max_turns" }).detail, "turn limit");
   assert.equal(d({ timedOut: true, budgetExhausted: true }).detail, "time limit");
 });
+
+test("capabilities used inside batch steps are credited, with the batch itself", () => {
+  const calls = [
+    {
+      tool: "schlub_batch",
+      args: {
+        steps: [
+          { op: "act", args: { kind: "click", target: { role: "button", name: "Save", within: { role: "dialog" } }, expect: { url: "/done" } } },
+          { op: "act", args: { kind: "scroll", to: { text: "Footer" } } },
+          { op: "observe", args: { find: "Total" } },
+        ],
+      },
+    },
+  ];
+  assert.deepEqual(capabilitiesOf(calls).sort(), ["batch", "expect", "find", "scrollTo", "within"]);
+  assert.deepEqual(capabilitiesOf([{ tool: "schlub_batch", args: { steps: "bad" } }]), ["batch"]);
+});
+
+test("a per-success total with sessions lacking usage is marked as a lower bound", () => {
+  const rows = [row({}), row({ seed: 2, pass: false, outcome: "out_of_budget", modelRequests: null, totalInputTokens: null, outputTokens: null })];
+  const g = summarizeReplacement(rows).groups[0];
+  assert.equal(g.perSuccess.totalInputTokens, 40000);
+  assert.equal(g.perSuccessMissing.totalInputTokens, 1);
+  assert.equal(g.perSuccessMissing.wallMs, 0);
+  const md = replacementMarkdown(summarizeReplacement(rows));
+  assert.match(md, /≥ 40,000/);
+  assert.match(md, /lower bound/);
+  assert.doesNotMatch(replacementMarkdown(summarizeReplacement([row({})])), /≥/);
+});
