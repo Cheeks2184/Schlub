@@ -43,3 +43,15 @@ test("a resume that changes the Codex sandbox, credentials or features is refuse
   assert.match(resumeConflict(codex, { ...codex, codex: { ...codex.codex, auth: "none" } }), /Codex credentials/);
   assert.match(resumeConflict(codex, { ...codex, codex: { ...codex.codex, featuresOff: [] } }), /Codex features off/);
 });
+
+test("a resume with an upgraded tool is refused even when its tool list is unchanged", () => {
+  const pin = { version: "0.0.88", entrySha256: "e1", command: "node", args: ["cli.js", "--headless"], env: {}, toolList: { toolListSha256: "t" } };
+  const m = manifest({ toolPins: { playwright: pin } });
+  assert.equal(resumeConflict(m, m), null);
+  assert.match(resumeConflict(m, manifest({ toolPins: { playwright: { ...pin, version: "0.0.89", entrySha256: "e2" } } })), /playwright version was "0.0.88"/);
+  assert.match(resumeConflict(m, manifest({ toolPins: { playwright: { ...pin, entrySha256: "e2" } } })), /playwright entry hash/);
+  assert.match(resumeConflict(m, manifest({ toolPins: { playwright: { ...pin, args: ["cli.js"] } } })), /playwright arguments/);
+  assert.match(resumeConflict(m, manifest({ toolPins: { playwright: pin, schlub: pin } })), /tools was/);
+  // An older pin with a version only still resumes into a fuller one.
+  assert.equal(resumeConflict(manifest({ toolPins: { playwright: { version: "0.0.88" } } }), m), null);
+});

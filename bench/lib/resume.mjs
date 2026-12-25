@@ -5,14 +5,33 @@
 // conflict. The job-level stops (limits.stopAtAllowanceUse, limits.maxInvalidStreak) may change
 // on a resume: they decide when the job stops, not how a session runs.
 
-const pinsOf = (pins) => pins && Object.fromEntries(Object.entries(pins).map(([k, v]) => [k, v.toolList?.toolListSha256 ?? v.version]));
+/**
+ * Per-tool pin checks: the tool set, then each tool's tool list, package version, entry-file hash,
+ * command, arguments and environment. An upgraded server with the same tool descriptions is
+ * still another implementation. A field the first manifest's pin lacks is skipped.
+ */
+function pinChecks(first, next) {
+  if (!first) return [];
+  const checks = [["tools", Object.keys(first).sort(), Object.keys(next ?? {}).sort()]];
+  for (const [tool, a] of Object.entries(first)) {
+    const b = next?.[tool] ?? {};
+    checks.push(
+      [`${tool} tool list`, a.toolList?.toolListSha256, b.toolList?.toolListSha256],
+      [`${tool} version`, a.version, b.version],
+      [`${tool} entry hash`, a.entrySha256, b.entrySha256],
+      [`${tool} command`, a.command, b.command],
+      [`${tool} arguments`, a.args, b.args],
+      [`${tool} environment`, a.env, b.env],
+    );
+  }
+  return checks;
+}
 
 /** The first conflict between a job's first manifest and a resume's, as a message, or null. */
 export function resumeConflict(first, next) {
   const checks = [
     ["model", first.model, next.model],
     ["harness", first.harness, next.harness],
-    ["tool pins", pinsOf(first.toolPins), pinsOf(next.toolPins)],
     ["Schlub experiments", first.schlubExperiments, next.schlubExperiments],
     ["suite", first.suite, next.suite],
     ["seed values", first.seedValues, next.seedValues],
@@ -30,6 +49,7 @@ export function resumeConflict(first, next) {
     ["Codex credentials", first.codex?.auth, next.codex?.auth],
     ["Codex features off", first.codex?.featuresOff, next.codex?.featuresOff],
   ];
+  checks.push(...pinChecks(first.toolPins, next.toolPins));
   for (const [k, x, y] of checks) {
     if (x !== undefined && JSON.stringify(x) !== JSON.stringify(y)) return `its ${k} was ${JSON.stringify(x)}, this run's is ${JSON.stringify(y)}`;
   }
