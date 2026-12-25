@@ -305,7 +305,7 @@ The gate scripts create a loopback-only network namespace and capture its packet
 
 ### The S1 gate
 
-`scripts/s1-gate.sh` writes `evidence/s1/gate.json` by default. To rerun it on a newer build without touching the approved S1 record, set `OUT`, as S2 did: `OUT=evidence/s2/s1-regression scripts/s1-gate.sh`. It also runs the Playwright reference unless `REFERENCE=0`.
+`scripts/s1-gate.sh` writes `evidence/s1/gate.json` by default. To rerun it on a newer build without touching the approved S1 record, set `OUT`, as S2 did: `OUT=evidence/s2/s1-regression scripts/s1-gate.sh`. It also runs the Playwright reference unless `REFERENCE=0`. The workspace tests it runs inside the namespace are a gate criterion, `workspace_tests`, as in S2 and S3: a failing suite fails the gate, and `TESTS=0` leaves it blocked.
 
 ### The S2 gate
 
@@ -324,6 +324,24 @@ Benchmarks against Playwright MCP and agent-browser are separate from the gates 
 ### The S5 checks
 
 `scripts/s5-gate.sh` writes `evidence/s5/boundary/gate.json`. It builds the release binary, sets up a host boundary named `s5gate` for the S5 fixture on a non-loopback address, runs the multi-origin flow through it ten times, probes the firewall from inside without the browser, counts arrivals at the denied listener and checks the three launch refusals. It removes the boundary afterwards. `scripts/s5-install-check.sh` builds the tarball, installs it in a fresh `ubuntu:24.04` container with Chrome and the network off, and writes `evidence/s5/install/check.json`. `tests/s5_policy.rs` and `tests/s5_lifetime.rs` are part of the workspace tests ([S5](s5.md#tests)).
+
+### Gate audit (2026-12-24)
+
+An audit of every gate for ways to report a pass while a step failed, did not run or checked nothing ([findings](../evidence/gate-audit/README.md)). The acceptance criteria are unchanged. Every gate now holds to these rules:
+
+- **A step that fails fails the gate**, including the S1 workspace tests.
+- **A step that did not run blocks it.** That covers a skipped suite (`TESTS=0`), a missing report and fewer runs than documented.
+- **A step that checks nothing proves nothing:**
+  - a test suite must run some tests;
+  - a mutation run must land at least one intended delete;
+  - a delta page whose first read fails counts as a failure.
+- **Nothing is reported from an earlier run.** Each wrapper deletes its previous report before it starts.
+- **The packet capture must cover the run.** tcpdump must be listening first, the kernel must drop no packets, and tcpdump must exit 0.
+- **Refusals and probes must fail for the stated reason:**
+  - a denied-listener probe that gets no answer fails its case;
+  - a firewall probe that cannot run at all is an error, not a refusal;
+  - each launch refusal must give its own message.
+- **The install check grades each first-task run on its own writes**, with the S1 rule: verified, and exactly one save.
 
 ### The compatibility lab
 

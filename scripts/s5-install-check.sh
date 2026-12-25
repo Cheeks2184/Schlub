@@ -25,6 +25,7 @@ out=${OUT:-evidence/s5/install}
 runs=${RUNS:-10}
 image=${IMAGE:-schlub-cleanhost:ubuntu24.04}
 mkdir -p "$out"
+rm -f "$out/check.json"
 
 if ! sudo -n docker info >/dev/null 2>&1; then
   echo "BLOCKED: this check needs Docker (through passwordless sudo)." >&2
@@ -70,11 +71,14 @@ exec 7>/tmp/fx-in
 for _ in $(seq 50); do [ -s /tmp/fx.json ] && break; sleep 0.1; done
 admin=$(sed 's/.*"admin":"\([^"]*\)".*/\1/' /tmp/fx.json)
 
+# Each run is graded on its own writes, as in the S1 gate: the ledger is read
+# and cleared after every run (gate audit: one run's double save could hide
+# another run's missing save in a total).
 for i in $(seq "$runs"); do
   schlub run --json --allow-origin http://127.0.0.1:8400 <"$ex/job.json" >"$res/first-$i.json"; echo $? >"$res/first-$i.exit"
+  curl -sS "$admin/state" >"$res/state-first-$i.json"
+  curl -sS -X POST "$admin/reset" >/dev/null
 done
-curl -sS "$admin/state" >"$res/state-first.json"
-curl -sS -X POST "$admin/reset" >/dev/null
 
 cat >/tmp/flow.json <<'J'
 {"v":1,"id":"flow","op":"batch","args":{"steps":[
@@ -114,9 +118,14 @@ js = lambda n: json.loads(rd(n))
 doctor = js("doctor.json")
 first = [js(f"first-{i}.json") for i in range(1, runs + 1)]
 flow = [js(f"flow-{i}.json") for i in range(1, runs + 1)]
-st1, st2 = js("state-first.json"), js("state-flow.json")
-first_ok = sum(1 for o in first if o.get("ok") and "City saved: Lisbon" in o["data"]["last"]["text"])
-flow_ok = sum(1 for o in flow if o.get("ok") and all(s.get("ok") for s in o["data"]["steps"]))
+first_states = [js(f"state-first-{i}.json") for i in range(1, runs + 1)]
+st2 = js("state-flow.json")
+# A first-task run passes with the S1 grader's rule: verified, the expected
+# text, and exactly one save of the expected city in that run.
+first_ok = sum(1 for o, st in zip(first, first_states)
+               if o.get("ok") and o.get("effect") == "verified" and "City saved: Lisbon" in o["data"]["last"]["text"]
+               and st.get("writes") == ["Lisbon"])
+flow_ok = sum(1 for o in flow if o.get("ok") and len(o["data"]["steps"]) == 4 and all(s.get("ok") for s in o["data"]["steps"]))
 stdio = [json.loads(l) for l in rd("stdio.jsonl").splitlines() if l.strip()]
 mcp = [json.loads(l) for l in rd("mcp.jsonl").splitlines() if l.strip()]
 tools = next((m["result"]["tools"] for m in mcp if m.get("id") == 2 and "result" in m), [])
@@ -127,14 +136,15 @@ check = {
     "chrome": chrome.strip(),
     "tarball_sha256": sha,
     "doctor": {"status": doctor.get("status"), "exit": int(rd("doctor.exit"))},
-    "first_task": {"passed": first_ok, "runs": runs, "saves_recorded": len(st1.get("writes", []))},
+    "first_task": {"passed": first_ok, "runs": runs, "saves_recorded": sum(len(st.get("writes", [])) for st in first_states)},
     "multi_origin_flow": {"passed": flow_ok, "runs": runs, "resource_origin_documents": third_docs},
-    "denied_listener_arrivals": st1["denied_arrivals"] + st2["denied_arrivals"],
+    "denied_listener_arrivals": sum(st["denied_arrivals"] for st in first_states) + st2["denied_arrivals"],
     "stdio_example": {"replies": len(stdio), "all_ok": len(stdio) == 4 and all(r.get("result", {}).get("ok") for r in stdio)},
     "mcp_example": {"tools": len(tools)},
     "leftover_roots": int(rd("leftover-roots")),
 }
-check["pass"] = (check["doctor"]["exit"] == 0 and first_ok == runs and flow_ok == runs and not third_docs
+# At least 10 runs, as documented; RUNS=0 used to pass with 0 of 0.
+check["pass"] = (runs >= 10 and check["doctor"]["exit"] == 0 and first_ok == runs and flow_ok == runs and not third_docs
                  and check["first_task"]["saves_recorded"] == runs and check["denied_listener_arrivals"] == 0
                  and check["stdio_example"]["all_ok"] and len(tools) >= 12 and check["leftover_roots"] == 0)
 json.dump(check, open(dest, "w"), indent=2)

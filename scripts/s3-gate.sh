@@ -28,6 +28,8 @@ repo=$PWD
 out=${OUT:-evidence/s3}
 raw=$out/raw
 mkdir -p "$raw"
+# Never report an earlier run's result as this one's (gate audit, 2026-12-25).
+rm -f "$out/gate.json"
 
 cargo build --release --locked -p schlub-fixture
 cargo build --release --locked -p schlub
@@ -56,6 +58,9 @@ as_user() {
     env -i PATH="$PATHV" HOME="$HOMEV" LANG=C.UTF-8 "$@"
 }
 record() { as_user ./target/release/s3-gate record --report "$OUT/gate.json" --id "$1" --pass "$2" --detail "$3"; }
+# A suite passes only when cargo exits 0, some tests ran and none failed.
+suite_ok() { [ "$(tail -1 "$1")" = "exit 0" ] && ! grep -q '^test result: FAILED' "$1" \
+  && [ "$(grep -E '^test result' "$1" | awk '{p+=$4} END {print p+0}')" -gt 0 ]; }
 rc=0
 as_user ./target/release/s3-gate run --exe target/release/schlub --out "$OUT" \
   --seeds "$SEEDS" --reps "$REPS" "$@" 2>"$RAW/gate.log" || rc=$?
@@ -64,12 +69,16 @@ cat "$RAW/gate.log" >&2
 if [ "$TESTS" != 0 ]; then
   as_user bash -c 'cargo test --locked --offline --test s3_loop >"$1" 2>&1; echo "exit $?" >>"$1"' _ "$RAW/s3_loop.log"
   g=$(grep -E '^test result' "$RAW/s3_loop.log" | tail -1)
-  if [ "$(tail -1 "$RAW/s3_loop.log")" = "exit 0" ]; then record browser_suite true "tests/s3_loop.rs: $g"
+  if suite_ok "$RAW/s3_loop.log"; then record browser_suite true "tests/s3_loop.rs: $g" || rc=1
   else record browser_suite false "tests/s3_loop.rs failed: $g (see raw/s3_loop.log)"; rc=1; fi
   as_user bash -c 'cargo test --workspace --locked --offline >"$1" 2>&1; echo "exit $?" >>"$1"' _ "$RAW/tests.log"
   n=$(grep -E '^test result' "$RAW/tests.log" | awk '{p+=$4; f+=$6} END {print p" passed, "f" failed"}')
-  if [ "$(tail -1 "$RAW/tests.log")" = "exit 0" ]; then record workspace_tests true "cargo test --workspace: $n"
+  if suite_ok "$RAW/tests.log"; then record workspace_tests true "cargo test --workspace: $n" || rc=1
   else record workspace_tests false "cargo test --workspace: $n (see raw/tests.log)"; rc=1; fi
+else
+  # Skipped suites stay "not run", so the gate is blocked rather than passed.
+  rc=3
 fi
+[ -f "$OUT/gate.json" ] || { echo "no gate report was written; the gate is blocked" >&2; rc=3; }
 exit "$rc"
 INNER

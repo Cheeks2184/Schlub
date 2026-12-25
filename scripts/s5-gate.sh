@@ -33,6 +33,8 @@ runs=${RUNS:-10}
 name=${NAME:-s5gate}
 ports=${PORTS:-18401,18404,18402,18403}
 mkdir -p "$raw"
+# Never report an earlier run's result as this one's (gate audit, 2026-12-25).
+rm -f "$out/gate.json"
 
 if ! sudo -n true 2>/dev/null; then
   echo "BLOCKED: passwordless sudo is needed to set up the host boundary." >&2
@@ -98,7 +100,7 @@ paths = {}
 for site, p in st["site_paths"]:
     paths.setdefault(site, []).append(p)
 checks = {
-    "flow_ok": flow.get("ok") is True and all(s.get("ok") for s in flow["data"]["steps"]),
+    "flow_ok": flow.get("ok") is True and len(flow["data"]["steps"]) == 5 and all(s.get("ok") for s in flow["data"]["steps"]),
     "clean_teardown": flow.get("cleanup", {}).get("remaining") == 0 and flow.get("cleanup", {}).get("dataRemoved") is True,
     "resource_origin_refused_as_page": third.get("ok") is False and third["error"]["code"] == "denied" and third.get("effect") == "none",
     "denied_listener_untouched": st["denied_arrivals"] == 0 and st["denied_paths"] == [],
@@ -113,7 +115,7 @@ done
 
 # 2. Network denial outside Chromium: probes as the invoking user, inside.
 inside bash -c "
-probe() { local label=\$1; shift; if \"\$@\" >/dev/null 2>&1; then echo \"\$label reached\"; else echo \"\$label refused\"; fi; }
+probe() { local label=\$1; shift; \"\$@\" >/dev/null 2>&1; local c=\$?; if [ \$c = 0 ]; then echo \"\$label reached 0\"; elif [ \$c -ge 125 ] && [ \$c -ne 137 ]; then echo \"\$label error \$c\"; else echo \"\$label refused \$c\"; fi; }
 probe denied_port curl -sS -m 3 -o /dev/null $denied/
 probe public_https curl -sS -m 3 -o /dev/null https://1.1.1.1/
 probe host_ssh curl -sS -m 3 -o /dev/null http://$host:22/
@@ -144,21 +146,34 @@ python3 - "$out/gate.json" "$raw/runs.jsonl" "$raw/probes.txt" "$raw/refusals.ts
 import json, sys
 dest, runs_p, probes_p, ref_p, counters_p, st_p, want = sys.argv[1:]
 runs = [json.loads(l) for l in open(runs_p)]
-probes = dict(l.split() for l in open(probes_p) if l.strip())
+# Each probe line is "label state exit": a probe that could not run at all (a
+# missing command, 126/127; timeout's own failure, 125) is an error, never a
+# refusal (gate audit: any failure used to read as "refused").
+probe_lines = [l.split() for l in open(probes_p) if l.strip()]
+probes = {l[0]: l[1] for l in probe_lines}
+probe_exits = {l[0]: int(l[2]) for l in probe_lines}
+labels = {"denied_port", "public_https", "host_ssh", "dns", "udp", "ipv6", "allowed_site"}
 refusals = [l.rstrip("\n").split("\t") for l in open(ref_p) if l.strip()]
 counters = {c["counter"]["name"]: c["counter"]["packets"] for c in json.load(open(counters_p))["nftables"] if "counter" in c}
 st = json.load(open(st_p))
-probe_ok = all(v == "refused" for k, v in probes.items() if k != "allowed_site") and probes.get("allowed_site") == "reached"
-refusal_ok = len(refusals) == 3 and all(r[1] == "2" for r in refusals)
+probe_ok = (set(probes) == labels and all(v == "refused" for k, v in probes.items() if k != "allowed_site")
+            and probes.get("allowed_site") == "reached")
+# Each refusal must be the boundary refusal it names, not another exit 2.
+causes = {"outside_namespace": "not running inside the host boundary", "no_boundary_flag": "need a host boundary",
+          "origin_not_in_record": "does not allow"}
+refusal_ok = (len(refusals) == 3 and all(r[1] == "2" for r in refusals)
+              and all(causes.get(r[0], "\0") in r[2] for r in refusals))
 gate = {
     "gate": "S5 host boundary",
     "multi_origin_flow": {"passed": sum(r["pass"] for r in runs), "runs": len(runs), "required": int(want)},
     "outside_chromium_probes": probes,
+    "probe_exit_codes": probe_exits,
     "denied_listener_after_probes": st["denied_arrivals"],
     "unavailable_boundary_refusals": [{"case": r[0], "exit": int(r[1]), "message": r[2]} for r in refusals],
     "firewall_counters": counters,
 }
-gate["pass"] = (gate["multi_origin_flow"]["passed"] == int(want) == len(runs) and probe_ok and st["denied_arrivals"] == 0
+# At least the documented 10 runs; RUNS=0 used to pass with 0 of 0.
+gate["pass"] = (int(want) >= 10 and gate["multi_origin_flow"]["passed"] == int(want) == len(runs) and probe_ok and st["denied_arrivals"] == 0
                 and refusal_ok and counters.get("allowed", 0) > 0 and counters.get("denied", 0) > 0)
 json.dump(gate, open(dest, "w"), indent=2)
 print(json.dumps(gate, indent=2))
