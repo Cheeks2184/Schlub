@@ -169,6 +169,7 @@ The sealed suite is only useful while nobody tunes against it.
 - **Aggregates only for implementers.** Whoever changes Schlub may see held-out results per tool, arm and tag. Per-task rows, transcripts and failure analyses stay with the evaluator and the maintainer.
 - **Once per stage.** Develop and tune on R0 and R4. Run R1 once as confirmation at a stage's close and record the result as it falls. A disappointing result is not a reason to rerun after changes.
 - **Consumption is recorded.** Once per-task held-out results have informed a change, that suite is a development suite from then on, and the record says so. A fresh sealed suite, written by an agent that has not read Schlub's source or plans, replaces it before the next claim.
+- **Consumption so far.** The usability pass ran the suite once and then read per-task transcripts to find three fixes (`240da6c` on `t3/schlub-usability`: modal dialogs, closed sections, number fields). Once that commit is on main, the present suite is a development suite for claims touching those behaviors. S13's confirmation run needs fresh sealed tasks, unless the maintainer records a different disposition.
 - **New strata need new sealed tasks.** The current suite covers ordinary, dynamic, multi-step, large and ambiguous pages. Reading, public-mode, collection, form and page-data claims need independently written additions before their stages close.
 - **Same condition for baselines.** Baselines run on the sealed suite in the same session block, so a held-out comparison is matched.
 

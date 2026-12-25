@@ -58,13 +58,14 @@ Claude Code with Claude Haiku, Claude Code with Claude Opus, and Codex with a GP
 
 ### 6. Reconciliation with work in progress
 
-The plan was checked on 2026-12-25 against main `f854fd0` and the local branch `t3/schlub-usability` at `1dee3ac`.
+The plan was checked on 2026-12-25 against main `f854fd0` and the local branch `t3/schlub-usability`, first at `1dee3ac` and again at `240da6c` before this plan merged.
 
 | Work | State | Effect on this plan |
 | --- | --- | --- |
 | Gate audit (PR #15, merged) | Gates fail on failed, skipped or empty checks. A pending check is `blocked` | Every new gate follows the same rules. Model-driven criteria are `blocked` until their run is authorized |
 | Usability pass (`t3/schlub-usability`, not merged, evaluation in progress) | Collision-free request IDs, `id_conflict` wording, revision guidance, re-purposed ref detail, `data.found` on scroll-to-find, "sent but unconfirmed, not failed", `request` description. Tool list 14,914 bytes, 16,319 with files | S13 starts after its merge or recorded disposition, redoes none of it and keeps its wording and tests. With files the list is 65 bytes under the ceiling, which S13's surface work relieves |
 | Usability pass, declined items | An early stop on quiet pages (no tracking of requests in flight), a compact envelope, a resend guard, network hints by default | S13 keeps the early stop as an experiment that must add that tracking first. The other three stay declined here too |
+| Usability pass, post-evaluation fixes (`240da6c`) | Targets behind an open modal dialog are undecided instead of verified hidden. A closed disclosure section is a button with `expanded`. Number fields no longer show float widening | S13 and S15 build on these and redo none. The commit says the three were found by reading held-out transcripts after its held-out run. Under the [integrity rules](../benchmarks.md#held-out-integrity) that consumption is recorded: the present suite counts as a development suite for claims that touch those behaviors, and S13's confirmation run needs fresh sealed tasks unless the maintainer records otherwise |
 | Held-out suite and harness (same branch) | A sealed 18-task suite, a `--heldout` loader that checks its manifest, three final reports and two separate grades | The replacement benchmark uses this path and its report vocabulary and adds nothing parallel. [Integrity rules](../benchmarks.md#held-out-integrity) govern its reuse |
 | Schema drift | Four `next` values are emitted and not listed in the result schema. The usability pass does not touch them | First build item of S13, with a regression test |
 
@@ -124,7 +125,7 @@ A capability an unfamiliar agent does not find or use is not delivered. Every ag
 2. The GPT model for the Codex arm, and the Opus version, pinned when a run is authorized.
 3. Whether Stagehand and the native integrations can be run repeatably on the bench host.
 4. Whether S7b is built, decided at S7a's close.
-5. Who writes the next sealed tasks for reading, public-mode, collection, form and page-data claims.
+5. Who writes the next sealed tasks: for S13's confirmation run, now that per-task results of the present suite have informed fixes, and for reading, public-mode, collection, form and page-data claims.
 
 ## Revisit when
 

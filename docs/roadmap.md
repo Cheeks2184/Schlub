@@ -176,7 +176,7 @@ No implementation or release dependency. S8 owns the decision contract and races
 
 **Objective and prerequisites.** Requires S5 and [D17](decisions/D17-replacement-readiness.md). Start from main after the usability pass (`t3/schlub-usability`) is merged or its disposition is recorded, because both edit the server instructions, results and tool descriptions. Reduce the model requests and the per-request overhead of an agent that has never seen Schlub. Change no effect state, refusal or typed request. Add no browser surface. Start with the [S13 handoff](s13.md).
 
-**Already done by the usability pass. Do not redo:** made-up request IDs that never collide, the `id_conflict` wording, where revisions come from, what a re-purposed ref holds, `data.found` on scroll-to-find, "sent but unconfirmed, not failed", and the three-way final report in the held-out harness. S13 keeps their wording and tests.
+**Already done by the usability pass. Do not redo:** made-up request IDs that never collide, the `id_conflict` wording, where revisions come from, what a re-purposed ref holds, `data.found` on scroll-to-find, "sent but unconfirmed, not failed", the three-way final report in the held-out harness, and its post-evaluation fixes: targets behind an open modal dialog stay undecided, a closed disclosure section is a button with its `expanded` state, and number fields show their written precision. S13 keeps their wording and tests.
 
 **Build in order**
 
