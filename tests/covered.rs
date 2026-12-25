@@ -146,6 +146,27 @@ async fn behind_a_dialog(query: &str, covers: bool) {
     let w =
         h.call_within("wait", json!({"until": {"kind": "count", "target": {"role": "button", "name": "Cancel"}, "min": 1}}), 2000).await;
     assert!(w.ok, "{}", show(&w));
+    // A count scoped inside the open dialog sees all of it (PR #17 review):
+    // the dialog holds exactly two buttons, which an upper bound may decide.
+    if covers {
+        let w = h
+            .call_within(
+                "wait",
+                json!({"until": {"kind": "count", "target": {"role": "button", "within": {"role": "dialog"}}, "min": 2, "max": 2}}),
+                2000,
+            )
+            .await;
+        assert!(w.ok, "a count inside the open dialog was not decided: {}", show(&w));
+        // And an absence there decides too.
+        let w = h
+            .call_within(
+                "wait",
+                json!({"until": {"kind": "hidden", "target": {"role": "button", "name": "Delete", "within": {"role": "dialog"}}}}),
+                2000,
+            )
+            .await;
+        assert!(w.ok, "an absence inside the open dialog was not decided: {}", show(&w));
+    }
     assert!(h.ledger(0).await.is_empty(), "nothing was confirmed");
 
     // Cancel. The refs read before the dialog opened still name their buttons.

@@ -167,6 +167,11 @@ pub struct PageIndex {
     /// `aria-hidden` or `inert` (the way script dialog libraries hide the
     /// page behind them).
     pub covered: bool,
+    /// The open modal dialogs (`dialog` or `alertdialog` with Chrome's
+    /// `modal` flag), by index position. A search scoped inside one of them
+    /// sees all of its scope even while the dialog covers the rest of the page
+    /// (`Session::behind_modal`).
+    pub modal_roots: Vec<usize>,
     by_backend: HashMap<i64, usize>,
     /// The tree had more than [`MAX_INDEX_NODES`] nodes.
     pub incomplete: bool,
@@ -258,7 +263,13 @@ impl PageIndex {
             }
         }
         idx.compute_text();
-        let modal_open = idx.nodes.iter().any(|n| !n.ignored && matches!(n.role.as_str(), "dialog" | "alertdialog") && n.flag("modal"));
+        idx.modal_roots = (0..idx.nodes.len())
+            .filter(|&i| {
+                let n = &idx.nodes[i];
+                !n.ignored && matches!(n.role.as_str(), "dialog" | "alertdialog") && n.flag("modal")
+            })
+            .collect();
+        let modal_open = !idx.modal_roots.is_empty();
         idx.covered = idx.nodes.iter().any(|n| n.held == Held::Modal || (modal_open && n.held == Held::Hidden));
         Some(idx)
     }
@@ -578,17 +589,34 @@ pub fn index_name(raw: &str) -> String {
     cap(&normalize_ws(raw), MAX_NAME)
 }
 
-fn node_from(n: &Value, parent: Option<usize>, depth: usize) -> AxNode {
-    let role = match n["role"]["value"].as_str().unwrap_or_default() {
-        // A `<summary>` (the label that opens and closes a `<details>`
-        // section) is Chrome's internal `DisclosureTriangle`, which no view
-        // listed: collapsed sections looked like plain headings with nothing
-        // under them (held-out evaluation, H04: 4 of 5 sessions never opened
-        // one). It is a button that toggles, and says so with `expanded`.
+/// The role Schlub reports for a role Chrome names. Every reader of a raw
+/// accessibility node goes through this (the whole-page index, a partial
+/// read's ancestor chain in `find.rs`), so a selector means the same on a
+/// page read whole and on one read in parts.
+///
+/// A `<summary>` (the label that opens and closes a `<details>` section) is
+/// Chrome's internal `DisclosureTriangle`, which no view listed: collapsed
+/// sections looked like plain headings with nothing under them (held-out
+/// evaluation, H04: 4 of 5 sessions never opened one). It is a button that
+/// toggles, and says so with `expanded`.
+pub fn ax_role(raw: &str) -> &str {
+    match raw {
         "DisclosureTriangle" => "button",
         r => r,
     }
-    .to_string();
+}
+
+/// The roles Chrome's `Accessibility.queryAXTree` must be asked for to find
+/// every element Schlub reports as `role` (the inverse of [`ax_role`]).
+pub fn chrome_roles(role: &str) -> Vec<&str> {
+    match role {
+        "button" => vec!["button", "DisclosureTriangle"],
+        r => vec![r],
+    }
+}
+
+fn node_from(n: &Value, parent: Option<usize>, depth: usize) -> AxNode {
+    let role = ax_role(n["role"]["value"].as_str().unwrap_or_default()).to_string();
     let reasons = n["ignoredReasons"].as_array();
     let held_for = |names: &[&str]| reasons.is_some_and(|rs| rs.iter().any(|r| r["name"].as_str().is_some_and(|x| names.contains(&x))));
     let held = if n["ignored"] != true {

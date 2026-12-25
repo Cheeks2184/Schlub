@@ -1565,6 +1565,10 @@ wireBilling();
 /// space, which Chrome keeps in the raw accessible name), so a `Billing` scope
 /// is ambiguous. Without these the page is unchanged.
 ///
+/// `details=1` adds a closed `<details>` section after Billing (summary
+/// `Older orders`, holding an `Include older orders` checkbox): on a page too
+/// large to read whole its `<summary>` must still be a button (PR #17 review).
+///
 /// For the benchmark's large-page tasks: `rebuild=1` makes `Load all` and
 /// `Show recent` re-render the rows and the Billing form as new elements (refs
 /// read before go stale), and `result=` (as on `spa`) shows each recorded
@@ -1578,6 +1582,7 @@ fn huge_page(query: &str, seed: u32) -> Result<String, PageError> {
     // `busy=1`: a counter that changes every 30 ms, so the page never goes
     // quiet and every settle reaches its bound (pre-S6 settling tests).
     let busy = param_u32(query, "busy", 0, 1)? == 1;
+    let details = param_u32(query, "details", 0, 1)? == 1;
     let result = ResultMode::from_query(query)?;
     let body = r##"<h1>Orders archive</h1>
 <table aria-label="Orders"><tbody id="rows"></tbody></table>
@@ -1594,7 +1599,12 @@ fn huge_page(query: &str, seed: u32) -> Result<String, PageError> {
     };
     let twin = if twin { "\n<section aria-label=\"Billing \"><h2>Old billing</h2></section>" } else { "" };
     let ticker = if busy { "\n<p id=\"ticker\">0</p>" } else { "" };
-    let body = format!("{body}{controls}{twin}{ticker}");
+    let details = if details {
+        "\n<details><summary>Older orders</summary><label><input type=\"checkbox\" id=\"older\"> Include older orders</label></details>"
+    } else {
+        ""
+    };
+    let body = format!("{body}{controls}{twin}{ticker}{details}");
     let body = match result.status_html() {
         "" => body,
         status => body.replacen("</h1>\n", &format!("</h1>\n{status}\n"), 1),

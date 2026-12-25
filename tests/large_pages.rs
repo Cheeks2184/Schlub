@@ -579,3 +579,26 @@ async fn a_busy_page_bounds_every_settle() {
     assert_eq!(o.data.as_ref().unwrap()["changed"], true, "the counter kept changing: {}", show(&o));
     h.close().await;
 }
+
+/// PR #17 review: a `<summary>` is a button on a page too large to read
+/// whole, as on one read whole. Chrome calls it `DisclosureTriangle`, so both
+/// whole-document lookups (by role and name, and by role and text) must ask
+/// for that role too; before the fix neither found it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_closed_section_is_a_button_on_a_huge_page() {
+    let h = H::start().await;
+    h.open(&format!("rows={HUGE}&details=1")).await;
+    let o = h
+        .call("act", json!({"kind": "click", "target": {"role": "button", "name": "Older orders"}, "expect": {"kind": "visible", "target": {"role": "checkbox", "name": "Include older orders"}}}))
+        .await;
+    assert!(o.ok && o.effect == Effect::Verified, "{}", show(&o));
+    let w = h
+        .call_within(
+            "wait",
+            json!({"until": {"kind": "count", "target": {"role": "button", "hasText": "Older orders"}, "min": 1, "max": 1}}),
+            10_000,
+        )
+        .await;
+    assert!(w.ok, "{}", show(&w));
+    h.close().await;
+}

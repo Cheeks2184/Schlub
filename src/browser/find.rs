@@ -309,7 +309,8 @@ impl Session {
         while let Some(n) = cur {
             out.push(AxLink {
                 backend: n["backendDOMNodeId"].as_i64(),
-                role: n["role"]["value"].as_str().unwrap_or_default().to_string(),
+                // The role Schlub reports, as in a whole-page read.
+                role: super::index::ax_role(n["role"]["value"].as_str().unwrap_or_default()).to_string(),
                 name: super::index::index_name(n["name"]["value"].as_str().unwrap_or_default()),
                 ignored: n["ignored"] == true,
             });

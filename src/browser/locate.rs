@@ -490,28 +490,38 @@ impl Session {
                 // keep a leading or trailing space or an NBSP, so it could miss a
                 // duplicate that a whole-page read would see (S4a review F5).
                 // When even the role's elements are too many to list, refuse.
-                let r = self
-                    .page("Accessibility.queryAXTree", json!({"backendNodeId": doc_backend, "role": role}), deadline)
-                    .await
-                    .map_err(|e| match e {
-                        CdpError::TooLarge => BrowserError::new(
-                            ErrorCode::BudgetExceeded,
-                            format!(
-                                "There are too many elements with role {role} on this page to tell whether {} is unique. Name a part with another role (a region, form, table or list) or by css.",
-                                Self::describe(sel)
-                            ),
-                        )
-                        .detail(json!({"reason": "page_too_large"})),
-                        e => e.into(),
-                    })?;
+                // Chrome may name the role differently (a `<summary>` is its
+                // `DisclosureTriangle`, which Schlub reports as a button), so
+                // each of its names is asked for. The matches of a second name
+                // follow those of the first: the count, which decides
+                // uniqueness, is exact; only candidate order is per name.
                 let wanted = super::index::index_name(name);
-                let nodes = r["nodes"].as_array().cloned().unwrap_or_default();
-                nodes
-                    .iter()
-                    .filter(|n| n["ignored"] != true)
-                    .filter(|n| super::index::index_name(n["name"]["value"].as_str().unwrap_or_default()) == wanted)
-                    .filter_map(|n| n["backendDOMNodeId"].as_i64())
-                    .collect()
+                let mut found = Vec::new();
+                for chrome in super::index::chrome_roles(role) {
+                    let r = self
+                        .page("Accessibility.queryAXTree", json!({"backendNodeId": doc_backend, "role": chrome}), deadline)
+                        .await
+                        .map_err(|e| match e {
+                            CdpError::TooLarge => BrowserError::new(
+                                ErrorCode::BudgetExceeded,
+                                format!(
+                                    "There are too many elements with role {role} on this page to tell whether {} is unique. Name a part with another role (a region, form, table or list) or by css.",
+                                    Self::describe(sel)
+                                ),
+                            )
+                            .detail(json!({"reason": "page_too_large"})),
+                            e => e.into(),
+                        })?;
+                    let nodes = r["nodes"].as_array().cloned().unwrap_or_default();
+                    found.extend(
+                        nodes
+                            .iter()
+                            .filter(|n| n["ignored"] != true)
+                            .filter(|n| super::index::index_name(n["name"]["value"].as_str().unwrap_or_default()) == wanted)
+                            .filter_map(|n| n["backendDOMNodeId"].as_i64()),
+                    );
+                }
+                found
             }
             (SelectorKind::Css(css), None) => {
                 let root = doc["root"]["nodeId"].as_i64().ok_or_else(|| BrowserError::internal("no document node"))?;
@@ -680,6 +690,32 @@ impl Session {
             Some(w) => format!("{base} inside the {}", Self::describe(w)),
             None => base,
         }
+    }
+
+    /// Could matches of non-ref `sel` be missing from `idx` because a modal
+    /// dialog covers the page ([`PageIndex::covered`])? Not when the search
+    /// is scoped (`within`) to a container inside an open modal dialog: Chrome
+    /// leaves out only what lies outside the dialog, so that scope is read in
+    /// full and a count or an absence there decides as usual (PR #17 review:
+    /// "both buttons in the dialog" could otherwise never be confirmed while
+    /// the dialog is open). Without a `within`, or with one that does not
+    /// resolve inside a modal dialog, the answer stays yes while covered.
+    pub async fn behind_modal(&self, idx: &PageIndex, loader: &str, sel: &Selector, deadline: Instant) -> bool {
+        if !idx.covered {
+            return false;
+        }
+        let Some(w) = sel.within.as_deref() else { return true };
+        // The scope `matches` would search: the part read for this `within`,
+        // or the `within` resolved in the target's document.
+        let scope = match &idx.subtree {
+            Some(sub) if anchor_key(w) == sub.anchor => Some(sub.root),
+            _ => {
+                let mut w = w.clone();
+                w.frame = sel.frame.clone();
+                Box::pin(self.resolve_in(idx, loader, &w, deadline)).await.ok().and_then(|t| t.node)
+            }
+        };
+        !scope.is_some_and(|s| idx.modal_roots.iter().any(|&r| idx.within(s, r)))
     }
 
     /// Every element a non-ref selector matches in `idx`, in document order.

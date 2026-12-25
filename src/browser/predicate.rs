@@ -482,6 +482,10 @@ impl Session {
                 other => undecided(other, kind, sel, pass),
             },
             Predicate::Count { target, min, max } => {
+                // Whether matches may be missing behind a modal dialog, when
+                // the count's own reading can tell (`Session::behind_modal`);
+                // otherwise any covered reading in this pass says so.
+                let mut behind = None;
                 let n = match &target.kind {
                     SelectorKind::Ref(_) => match self.find(target, pass, deadline).await? {
                         Found::One(_) => Some(1),
@@ -511,6 +515,7 @@ impl Session {
                     }
                     _ => {
                         let (idx, loader) = pass.index_for(self, target, deadline).await?;
+                        behind = Some(self.behind_modal(idx, loader, target, deadline).await);
                         match self.matches(idx, loader, target, deadline).await {
                             // CSS matches stop one past the cap: the count is
                             // then only a lower bound, which decides `min` and a
@@ -542,7 +547,8 @@ impl Session {
                 let ok = min.is_none_or(|m| n >= m) && max.is_none_or(|m| n <= m);
                 // Behind a modal dialog, matches are missing from the count, so
                 // a count can only be too low: an upper bound proves nothing.
-                if ok && max.is_some() && pass.covered() {
+                // A count scoped inside the open dialog is complete.
+                if ok && max.is_some() && behind.unwrap_or_else(|| pass.covered()) {
                     pass.note(json!({"condition": kind, "target": Session::describe(target), "count": n, "reason": COVERED}));
                     return Ok(Tri::Unknown(COVERED.into()));
                 }
@@ -630,8 +636,14 @@ impl Session {
             // Held-out evaluation, H17 (5 of 5 sessions on both builds): a
             // Remove click opened a confirmation dialog, and `hidden` on the
             // row answered verified although nothing had been removed.
-            Ok(hits) if hits.is_empty() && idx.covered => Ok(Found::Undecided(COVERED.into(), Vec::new())),
-            Err(e) if e.code == ErrorCode::NotFound && idx.covered => Ok(Found::Undecided(COVERED.into(), Vec::new())),
+            // A target scoped inside the open dialog is read in full there,
+            // so its absence decides (`Session::behind_modal`).
+            Ok(hits) if hits.is_empty() && self.behind_modal(idx, loader, sel, deadline).await => {
+                Ok(Found::Undecided(COVERED.into(), Vec::new()))
+            }
+            Err(e) if e.code == ErrorCode::NotFound && self.behind_modal(idx, loader, sel, deadline).await => {
+                Ok(Found::Undecided(COVERED.into(), Vec::new()))
+            }
             Ok(hits) => Ok(match hits.as_slice() {
                 [] => Found::Absent,
                 [h] => Found::One(self.target_for(idx, loader, *h)),
