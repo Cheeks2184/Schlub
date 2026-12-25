@@ -149,6 +149,8 @@ Each run is graded on two separate questions:
 
 The suite's contract (what `fixture.mjs` and `tasks.mjs` must export) is in its own sealed README.
 
+`falseVerification` is an automatic upper bound: the expected write is missing and the last committing call answered `verified`. It also counts a correct verification of the wrong write the agent chose (a booking on the wrong date), so flagged sessions are classified by hand before they are reported as false verifications. The first evaluation's results and that classification are in [evidence/usability](../evidence/usability/README.md).
+
 ## Harness smoke
 
 `bench/lib/fake-claude.mjs` stands in for the `claude` CLI. It makes no model request, prints a minimal valid stream-json transcript and reports failure, so every run it drives is a graded failure. With `BENCH_CLAUDE` pointing at it, the agent jobs, resume, arms, `compare` and publishing can be checked end to end in under a minute without model usage:

@@ -1,6 +1,6 @@
 # Agent usability and efficiency pass
 
-Assigned with the pre-S6 approval (2026-12-24, item 3): a dedicated pass on its own branch, `t3/schlub-usability`, from main `62a94b5`. It is **not merged**: it is pushed for the owner's review, and S6 has not started. The pass takes the view of an agent that meets Schlub for the first time. It aims to make correct use, reading results and recovery as cheap as possible, preferring changes that remove a chance to go wrong over longer instructions.
+Assigned with the pre-S6 approval (2026-12-24, item 3): a dedicated pass on its own branch, `t3/schlub-usability`, from main `62a94b5` and rebased onto `f854fd0` after the gate audit merged. It is **not merged**: it is pushed for the owner's review, and S6 has not started. The pass takes the view of an agent that meets Schlub for the first time. It aims to make correct use, reading results and recovery as cheap as possible, preferring changes that remove a chance to go wrong over longer instructions.
 
 Held fixed throughout:
 
@@ -8,7 +8,7 @@ Held fixed throughout:
 - No certainty is made up, and no retry is encouraged to raise a score.
 - `write-delta` and `scoped-reads` stay off. The tool interface stays compact, local and independent of any agent framework.
 
-The held-out evaluation that judges this pass is described [below](#held-out-evaluation).
+The held-out evaluation that judges this pass is described [below](#held-out-evaluation), followed by the [fixes made after it](#post-evaluation-fixes) and the [remaining weaknesses](#remaining-weaknesses).
 
 ## What the evidence showed
 
@@ -79,11 +79,48 @@ Each change has a regression test that fails without it.
 - **Make `changedSince` succeed more easily.** Rejected: it is weak verification (any change counts), and the refusals were invented revisions, not too-strict comparison.
 - **Compact the answer envelope.** Rejected: about 0.3% of session tokens, and it breaks the MCP golden results and existing clients.
 - **Rename `next` labels.** Kept, as in the pre-S6 pass: they are a documented contract.
-- **A resend guard** (refuse a second identical write to an element whose first write is unconfirmed). Not built: runs 4 and 5 had no repeated writes on any Schlub arm, so there is nothing for it to prevent in the development evidence. It is recommended again only if the held-out run shows resends.
+- **A resend guard** (refuse a second identical write to an element whose first write is unconfirmed). Not built: runs 4 and 5 had no repeated writes on any Schlub arm, so there is nothing for it to prevent in the development evidence. The held-out run confirmed it: no Schlub session on either build, model or suite repeated a write (Playwright MCP repeated 2 and agent-browser 5 of 90 on Haiku). Still not built.
 - **Network hints by default.** Kept off, as decided in S4a: a request or its status never proves an application effect, and the route classes still need a privacy review on real sites.
+- **Give `find` answers a revision** (so `changedSince` after a find works). Not built: in an action's expectation the comparison base is sampled just before the input anyway, so the revision only names which view to compare, and `changedSince` is weak evidence (in H14 a submit button that merely disabled itself "verified" the click). The refusal sends nothing and steers to a condition on the target. The development rerun still had 26 such refusals in 60 large-page sessions, each costing one request.
+- **Let a refused request's ID be reused** (an agent resends a corrected request under the ID of one refused before anything was sent). Not built: it would change the S2 ledger contract ("a different request under a used ID is `id_conflict`") and its compatibility test, for about 4 requests in 60 large-page sessions.
+- **Show addresses with their query.** Not changed: hiding queries and fragments is a privacy default ([security](security.md)). It cost the held-out H14 (agents retyped an address without its `?seed=`). Showing the query of an address the caller itself typed is a possible narrow exception that needs a security decision first.
+- **Selecting text and reading inline formatting** (H06). Not built: it is a new capability, not a usability fix, and other tools solved H06 with page scripts, which Schlub deliberately does not offer agents.
+- **Plain page text in the default view** (H01: the page's own "Today is…" line reached the agent only in its 36th result). Not changed in this pass: the semantic view lists controls and context to stay small, and `observe {view: "text"}` exists. A short "page text not shown" hint is a candidate for a later pass, measured against its token cost.
 
 ## Held-out evaluation
 
 The held-out suite was designed by an independent agent. It wrote outside this repository, at the same time as the pass, without reading Schlub's source or design documents. Its tasks, pages and wording were not seen by the implementation before evaluation. The harness loads it only with `bench/agent/run.mjs --heldout DIR`, after checking its sealed manifest ([bench README](../bench/README.md#held-out-suite)).
 
-Results: see [evidence/usability](../evidence/usability/README.md).
+Results: [evidence/usability](../evidence/usability/README.md). In short (Haiku 5.5, 90 sessions per arm):
+
+| | Schlub usability `c76d9f2` | Schlub main | Playwright MCP | agent-browser |
+| --- | ---: | ---: | ---: | ---: |
+| Effect exactly right | 67 | 66 | **82** | 72 |
+| Report correct | 64 | 65 | **82** | 72 |
+| Repeated writes | **0** | **0** | 2 | 5 |
+| False verifications (by hand) | 5 | 5 | n/a | n/a |
+| Input tokens p50 | 81k | 100k | 82k | 135k |
+| Requests per success | 13.5 | 15.0 | **7.7** | 13.0 |
+| Peak memory p50 (MiB) | **240** | 240 | 297 | 379 |
+
+The usability changes did not move the held-out score against main: 67 against 66, and 64 against 65 correct reports. They did cut tokens by about a fifth (81k against 100k per session) and keep repeated writes at zero. Playwright MCP was clearly ahead. Most of the gap came from four tasks, and three of them showed Schlub defects that the development suites never exercised. Those were fixed after the evaluation (below).
+
+## Post-evaluation fixes
+
+Found by reading the held-out transcripts after the run, and labelled as such: the held-out suite cannot judge them any more. Each has a test in `tests/covered.rs` on a fixture page of Schlub's own. Three of the four tests fail on `c76d9f2`; the `aria-modal` variant passes there too.
+
+| Change | Before | After |
+| --- | --- | --- |
+| **The page behind a modal dialog is not "gone"** (`index::PageIndex::covered`, `predicate::find`, `locate::ref_state`) | Chrome leaves everything outside an open modal `<dialog>` out of the accessibility tree. `expect: hidden` on a row behind a confirmation dialog answered `verified` with nothing removed (H17, 5 of 5 on both builds): the only false verification in the evaluation | While a modal dialog covers the page, a target that matches nothing is undecided ("A dialog is open and covers the rest of the page…"). A `count` met only through `max` is undecided. Refs behind the dialog stay live and work after it closes. A row really removed after the dialog closes is still decided |
+| **Closed sections are buttons** (`index::node_from`, `view::record`) | `<summary>` (Chrome's `DisclosureTriangle`) was in no view: a closed section read as text with nothing under it (H04) | A `button` with `states.expanded`. Buttons show `expanded: false` too; other false states stay omitted |
+| **Number fields show the number typed** (`index::number_value`) | `51.86000061035156` (Chrome keeps range values as 32-bit floats) | `51.86`: a value that is exactly a 32-bit float is written at that precision |
+
+With these fixes (`240da6c`, Haiku 5.5, 90 sessions), Schlub scored 72 effects and 73 correct reports, with no false verification. On Sonnet 5.6 (2 seeds), Schlub, Playwright MCP and agent-browser scored within one session of each other (34, 33 and 34 of 36). These are post-evaluation numbers, not held-out ones.
+
+## Remaining weaknesses
+
+- **Requests per success on Haiku**: 13.7 against Playwright's 7.7. Playwright's navigation answer carries a full snapshot, so its agents need fewer reads. Schlub's answers are smaller, but its agents spend more turns. On Sonnet the gap is small (7.4 against 6.6).
+- **Context text is not in the default view** (H01), and **addresses hide their query** (H14). Both are deliberate size and privacy choices, with a measured cost.
+- **Rich text** (H06): no way to select a word or see formatting.
+- **Silent pages** still end in `outcome_unknown` after a 10 s wait, and the development prompt's binary report turns that into "failed".
+- **The held-out suite is now known to the implementer.** A later evaluation needs new tasks.

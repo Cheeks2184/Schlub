@@ -420,7 +420,7 @@ The [pre-S6 pass](optimization.md) adds one observe argument and no operation. S
 
 ## Usability pass (branch, not merged)
 
-The [usability pass](usability.md) changes answers and wording only: no operation, argument or error code is added or removed.
+The [usability pass](usability.md) changes answers and wording only: no operation, argument or error code is added or removed. Rows marked post-evaluation were made after the held-out run, from its transcripts.
 
 | Change | Behavior |
 | --- | --- |
@@ -431,6 +431,9 @@ The [usability pass](usability.md) changes answers and wording only: no operatio
 | `act` scroll-to-find | `data.found`: a semantic observe (with text records) scoped to the found element, at most 24 records and 4 KiB, with its own revision. Left out if it cannot be read. |
 | Unconfirmed wording | `outcome_unknown` after delivered input says to read `detail.observed`, send the observe in `detail.check`, and report a result nothing confirms as sent but unconfirmed, not as failed. The MCP instructions say the same. |
 | `request` description | "Check or cancel a request whose answer never arrived (timeout, lost connection), or list recent ones." The tool list with the file group is 16,319 bytes. |
+| Page behind a modal dialog (post-evaluation) | While a modal dialog covers the page (an open `<dialog>` from `showModal`, or an `aria-modal` dialog while page content is `aria-hidden` or `inert`), a condition target that matches nothing is undecided, not absent: Chrome leaves everything outside the dialog out of the tree. `hidden` is then `outcome_unknown` after input (or `expectation_unchecked` when sampled before it), with the reason "A dialog is open and covers the rest of the page…". A `count` that is met only through `max` is undecided. Refs behind the dialog stay live and work again once it closes. Before, `hidden` on a row behind a confirmation dialog answered `verified` with nothing removed. |
+| `<summary>` sections (post-evaluation) | A `<details>` section's `<summary>` is a `button` (Chrome reports `DisclosureTriangle`, which no view listed). Buttons show `states.expanded` when it is `false` as well as `true`; other false states stay omitted. |
+| Number values (post-evaluation) | A field value that Chrome reports as a number and that is exactly a 32-bit float is written at that precision: `51.86`, not `51.86000061035156`. |
 
 ## Adapter conformance
 

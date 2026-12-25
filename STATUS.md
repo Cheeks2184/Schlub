@@ -25,11 +25,20 @@
   - It also fixes an S3 defect: page activity reports never reached Schlub.
 
 - **Gate audit** (2026-12-24, [record](evidence/gate-audit/README.md), [rules](docs/guide.md#gate-audit-2026-12-24)). The S1 gate now fails when the workspace tests it runs in the namespace fail (criterion `workspace_tests`). The other gates were audited for passes that a failed, skipped or empty step could produce, and 16 such conditions were fixed without changing an acceptance criterion. S1, S2, S3, the S5 boundary gate and the install check all pass on the branch.
-- The agent-usability pass and the held-out benchmark are on their own branch, `t3/schlub-usability` (design in `docs/usability.md` there).
+- The gate audit is **merged** in [PR #15](https://github.com/Cheeks2184/Schlub/pull/15) (`f854fd0`). CI passed on the PR and on main.
+- **Agent-usability pass and held-out benchmark** (2026-12-25, branch `t3/schlub-usability`, not merged; [design](docs/usability.md), [evidence](evidence/usability/README.md)).
+  - An independent agent built a sealed held-out suite: 18 unfamiliar tasks × 5 seeds, covering ordinary, large, dynamic, multi-step and ambiguous cases.
+  - On it (Haiku 5.5, 90 sessions per arm) the usability build matched main (67 against 66 exact effects, 64 against 65 correct reports) with a fifth fewer tokens. Playwright MCP scored 82 and agent-browser 72. Schlub had no repeated writes, against 2 and 5.
+  - The transcripts showed three Schlub defects, fixed after the evaluation in `240da6c` and labelled post-evaluation:
+    - a row behind a modal dialog was verified as hidden, the evaluation's only false verification (H17);
+    - closed `<summary>` sections were missing from views (H04);
+    - number fields showed float noise.
+  - With them, Haiku scored 72 effects and 73 correct reports with no false verification. On Sonnet 5.6 (2 seeds) the three tools were within one session (34, 33 and 34 of 36).
+  - Remaining weaknesses: Haiku needs more requests per success than with Playwright (13.7 against 7.7); context text is not in the default view; addresses hide their query; there is no rich-text selection.
 
 S6 has not started.
 
-**Next.** Review and merge the gate audit. The usability branch is pushed for the maintainer's review. Stop before S6.
+**Next.** The maintainer reviews the usability branch (pushed, not merged). S6 starts only after that decision. A later held-out evaluation needs new tasks: this suite is now known to the implementer.
 
 S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was approved and merged in PR #2. S3 was provisionally approved on 2026-12-22 on three conditions: optimize the 100 ms settle, rerun the affected gates and record the measurements, and keep the benchmark tooling and earlier results with the full comparison deferred. All three are met below.
 

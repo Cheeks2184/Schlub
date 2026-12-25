@@ -109,6 +109,10 @@ Use a semantic target, or observe again. The same happens when a virtual list re
 
 Decide what to do with the dialog (accept, reject, close), then retry the action. Sticky headers and footers, elements that shift while loading and covers that go away by themselves within the deadline are handled automatically.
 
+**Confirmation dialogs inside the page.** A click that opens a modal confirmation (for example "Remove Ada Byron?") has not removed anything yet. While the dialog is open the rest of the page cannot be checked, so an expectation such as `hidden` on the row answers `outcome_unknown` with "A dialog is open and covers the rest of the page". Read the dialog: check that it names what you meant, then confirm or cancel it. Refs from before the dialog still work after it closes.
+
+**Closed sections.** A collapsible section's label is a `button` with `states.expanded: false` while closed; its controls are not listed until you click it.
+
 **Fields that reformat input.** Fill reads the value back and tells you what the page made of it:
 
 ```json
