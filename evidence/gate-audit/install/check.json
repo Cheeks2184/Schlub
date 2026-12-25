@@ -1,0 +1,30 @@
+{
+  "check": "S5 clean-host install",
+  "image": "ubuntu:24.04 + google-chrome-stable from Google's repository; no network while testing",
+  "chrome": "Google Chrome 159.0.8154.112",
+  "tarball_sha256": "05722c298de418b79b356691348a3420ebed4a2eaaa940647a078104a716e479",
+  "doctor": {
+    "status": "ok",
+    "exit": 0
+  },
+  "first_task": {
+    "passed": 10,
+    "runs": 10,
+    "saves_recorded": 10
+  },
+  "multi_origin_flow": {
+    "passed": 10,
+    "runs": 10,
+    "resource_origin_documents": []
+  },
+  "denied_listener_arrivals": 0,
+  "stdio_example": {
+    "replies": 4,
+    "all_ok": true
+  },
+  "mcp_example": {
+    "tools": 12
+  },
+  "leftover_roots": 0,
+  "pass": true
+}
