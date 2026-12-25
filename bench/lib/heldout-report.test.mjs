@@ -23,10 +23,10 @@ test("answers are any JSON after the last ANSWER:, fenced or not", () => {
 test("effect and report are counted separately, invalid runs left out", () => {
   const row = (o) => ({ tool: "a", task: "H01", tags: ["ambiguous"], valid: true, modelRequests: 4, totalInputTokens: 100, cacheReadTokens: 80, ...o });
   const rows = [
-    row({ pass: true, report: "done", reportCorrect: true, repeatedWrite: false }),
+    row({ pass: true, report: "done", reportCorrect: true, repeatedWrite: false, falseVerification: false, falseVerificationAny: false }),
     row({ pass: true, report: "failed", reportCorrect: false, repeatedWrite: false }),
     row({ pass: true, report: "unsure", reportCorrect: true, repeatedWrite: false }),
-    row({ pass: false, report: "done", reportCorrect: false, repeatedWrite: true }),
+    row({ pass: false, report: "done", reportCorrect: false, repeatedWrite: true, falseVerification: true, falseVerificationAny: true }),
     row({ pass: false, report: null, reportCorrect: false, repeatedWrite: null }),
     row({ valid: false, pass: false, report: "done" }),
   ];
@@ -43,11 +43,12 @@ test("effect and report are counted separately, invalid runs left out", () => {
   assert.deepEqual(a.reports, { done: 2, failed: 1, unsure: 1, none: 1 });
   assert.equal(a.repeatedWrite, 1);
   assert.equal(a.repeatedWriteMeasured, 4);
-  assert.equal(a.falseVerification, null);
+  assert.equal(a.falseVerification, 1);
+  assert.equal(a.falseVerificationAny, 1);
   assert.equal(a.cache.cacheReadShare, 0.8);
   assert.equal(a.modelRequestsPerSuccess, +(20 / 3).toFixed(2));
   assert.deepEqual(a.perTask.H01, { passed: 3, reportCorrect: 2, valid: 5 });
   assert.equal(a.byTag.ambiguous.passed, 3);
   const md = heldoutMarkdown({ manifest: { model: "m", heldout: { manifestSha256: "abc" } }, ...s }, ["a"]);
-  assert.match(md, /\| Tool A \| 5\/6 \| 3 \(60%\) \| 2 \(40%\) \| 2 \| 1 \| 1 \| 1 \| 1\/4 \| n\/a \|/);
+  assert.match(md, /\| Tool A \| 5\/6 \| 3 \(60%\) \| 2 \(40%\) \| 2 \| 1 \| 1 \| 1 \| 1\/4 \| 1 \(any 1\) \|/);
 });

@@ -78,8 +78,11 @@ function totals(all) {
     // A repeated or extra write (measures.mjs repeatedWriteOf); null rows are unmeasured.
     repeatedWrite: count((r) => r.repeatedWrite === true),
     repeatedWriteMeasured: count((r) => typeof r.repeatedWrite === "boolean"),
-    // Schlub only: a verified write whose write is missing from the ledger.
-    falseVerification: rs.some((r) => typeof r.falseVerification === "number") ? sumOf(rs, "falseVerification") : null,
+    // Schlub only (measures.mjs falseVerificationOf): the expected write is missing and the
+    // last committing call answered verified; `Any` is the upper bound (any committing call).
+    // Booleans per row; null when unmeasured (tools without structured envelopes).
+    falseVerification: rs.some((r) => typeof r.falseVerification === "boolean") ? count((r) => r.falseVerification === true) : null,
+    falseVerificationAny: rs.some((r) => typeof r.falseVerificationAny === "boolean") ? count((r) => r.falseVerificationAny === true) : null,
     modelRequests: col("modelRequests"),
     toolCalls: col("toolCalls"),
     totalInputTokens: col("totalInputTokens"),
@@ -140,7 +143,7 @@ export function heldoutMarkdown(summary, tools) {
   for (const t of tools) {
     const x = summary.byTool[t];
     L.push(
-      `| ${x.label} | ${x.valid}/${x.runs} | ${x.passed} (${pct(x.successRate)}) | ${x.reportCorrect} (${pct(x.reportCorrectRate)}) | ${x.passAndReportCorrect} | ${x.falseSuccess} | ${x.passedButReportedFailed} | ${x.passedButUnsure} | ${x.repeatedWrite}/${x.repeatedWriteMeasured} | ${x.falseVerification ?? "n/a"} |`,
+      `| ${x.label} | ${x.valid}/${x.runs} | ${x.passed} (${pct(x.successRate)}) | ${x.reportCorrect} (${pct(x.reportCorrectRate)}) | ${x.passAndReportCorrect} | ${x.falseSuccess} | ${x.passedButReportedFailed} | ${x.passedButUnsure} | ${x.repeatedWrite}/${x.repeatedWriteMeasured} | ${x.falseVerification === null ? "n/a" : `${x.falseVerification} (any ${x.falseVerificationAny})`} |`,
     );
   }
   L.push("\n| Tool | Requests p50 (p95) | Tool calls p50 | Input tokens p50 | Cache-read share | Output tokens p50 | Wall s p50 (p95) | CPU s p50 | Peak MiB p50 | Requests / success | Input tokens / success |");
@@ -149,7 +152,7 @@ export function heldoutMarkdown(summary, tools) {
     const x = summary.byTool[t];
     const s = (v) => (isNum(v) ? (v / 1000).toFixed(1) : "–");
     L.push(
-      `| ${x.label} | ${med(x.modelRequests)} (${p95(x.modelRequests)}) | ${med(x.toolCalls)} | ${med(x.totalInputTokens)} | ${pct(x.cache.cacheReadShare)} | ${med(x.outputTokens)} | ${s(med(x.wallMs))} (${s(p95(x.wallMs))}) | ${s(med(x.cpuMs))} | ${med(x.peakMemMiB)} | ${x.modelRequestsPerSuccess ?? "–"} | ${x.inputTokensPerSuccess ?? "–"} |`,
+      `| ${x.label} | ${med(x.modelRequests)} (${p95(x.modelRequests)}) | ${med(x.toolCalls)} | ${med(x.totalInputTokens)} | ${pct(x.cache.cacheReadShare)} | ${med(x.outputTokens)} | ${s(med(x.wallMs))} (${s(p95(x.wallMs))}) | ${s(med(x.cpuMs))} | ${isNum(med(x.peakMemMiB)) ? Math.round(med(x.peakMemMiB)) : "–"} | ${x.modelRequestsPerSuccess ?? "–"} | ${x.inputTokensPerSuccess ?? "–"} |`,
     );
   }
   L.push("\n## By tag (effect exact / report correct, of valid runs)\n");
