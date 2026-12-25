@@ -35,6 +35,7 @@
     - number fields showed float noise.
   - With them, Haiku scored 72 effects and 73 correct reports with no false verification. On Sonnet 5.6 (2 seeds) the three tools were within one session (34, 33 and 34 of 36).
   - Remaining weaknesses: Haiku needs more requests per success than with Playwright (13.7 against 7.7); context text is not in the default view; addresses hide their query; there is no rich-text selection.
+  - S1, S2, S3 and the S5 boundary gate pass on `ec18890` ([results](evidence/usability/README.md#regression-gates-on-the-final-branch)). The install check was not rerun.
 
 S6 has not started.
 

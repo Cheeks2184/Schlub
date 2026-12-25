@@ -138,6 +138,19 @@ Same tasks and seeds as pre-S6 runs 4 and 5 ([dev](dev/)), `c76d9f2` against mai
 - **Request status** was never called: no session lost its transport.
 - Ordinary pages (headline) cost the same as main within noise. Large pages used slightly fewer tokens. The 5.6-finds-per-session pattern cannot be measured on these suites, because `data.found` appears only after a scroll-to-find, which appeared twice in the headline suite.
 
+## Regression gates on the final branch
+
+Run one after another on `ec18890` (code identical to `240da6c`), with the gate scripts as fixed in PR #15 and nothing else running on the machine. Raw logs are under each directory's ignored `raw/`.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| S1 | `OUT=evidence/usability/gates/s1 REFERENCE=0 scripts/s1-gate.sh` | **pass**, 9/9: 30/30 fresh runs, 14 negative cases, capture verified, workspace tests 333 passed, 0 failed inside the namespace ([gate.json](gates/s1/gate.json)) |
+| S2 | `OUT=evidence/usability/gates/s2 scripts/s2-gate.sh` | **pass**, 9/9, including both reference MCP clients ([gate.json](gates/s2/gate.json)) |
+| S3 | `OUT=evidence/usability/gates/s3 scripts/s3-gate.sh` | **pass**, 8/8: 16 workflows × 10, mutation run 100 seeds with 0 wrong-node actions (89 deletes landed, 11 `stale_ref`), 160/160 exact deltas, `s3_loop` 25 passed ([gate.json](gates/s3/gate.json)) |
+| S5 boundary | `OUT=evidence/usability/gates/boundary scripts/s5-gate.sh` | **pass**: 10/10 flows through the boundary, 0 arrivals at the denied listener, 3 refusals ([gate.json](gates/boundary/gate.json)) |
+
+The S5 install check (Docker, `scripts/s5-install-check.sh`) was not rerun: this branch changes no packaging or install path, and it passed on the gate-audit branch.
+
 ## Reproducing
 
 The runner scripts used are kept with the bench checkouts, outside the repository. The commands are:
