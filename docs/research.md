@@ -1,6 +1,6 @@
 # Evidence and competitive position
 
-Scope review, 2026-12-22. Sources below describe upstream behavior and design. They may change as upstream projects evolve. This review used existing [pinned measurements](comparison.md) plus upstream documentation. No new binary comparisons were run. Before comparing, record immutable revisions, configuration and the license files of each component used. Treat advertised speedups and success rates as hypotheses.
+Scope review, 2026-12-22. A fuller survey dated 2026-12-24 is in the [competitive analysis](competitive-analysis.md), with recommendations in the [agent-native review](agent-native-review.md). Sources below describe upstream behavior and design. They may change as upstream projects evolve. This review used existing [pinned measurements](comparison.md) plus upstream documentation. No new binary comparisons were run. Before comparing, record immutable revisions, configuration and the license files of each component used. Treat advertised speedups and success rates as hypotheses.
 
 ## Where existing tools already win
 

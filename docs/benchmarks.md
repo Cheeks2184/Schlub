@@ -1,6 +1,6 @@
 # Benchmark protocol
 
-See [existing results](comparison.md) and the limitations of each run. This protocol describes the intended controls for future comparisons. Use the provisional thresholds below to guide engineering decisions only. Publish raw redacted observations, uncertainty and failures before advertising a win.
+See [existing results](comparison.md) and the limitations of each run. This protocol describes the intended controls for future comparisons. The [replacement benchmark](#replacement-benchmark) is the approved primary measure of the product claim. Use the provisional thresholds below to guide engineering decisions only. Publish raw redacted observations, uncertainty and failures before advertising a win.
 
 ## Three measurement layers
 
@@ -75,6 +75,113 @@ Pin dataset revisions, site images, grader code, locale and resets. Check data, 
 | Soak | Two hours at S5 and 24 hours before stable release. No orphan trees or unexplained monotonic growth. Review >10% growth in equal-load post-warmup memory windows. |
 
 Freeze revised thresholds with rationale before collecting new evidence. Track a report per run with manifest, one row per attempt, safe aggregate traces, grading reasons, analysis version and a reproduction command. Publish negative results and the raw sample counts. Never publish task secrets or raw browsing histories.
+
+## Replacement benchmark
+
+**Approved 2026-12-25 in [D17](decisions/D17-replacement-readiness.md) as the primary measure of the product [vision](vision.md). Not built and not run.** Every model-driven run needs a separate authorization and a stated budget. It tests one claim: an unfamiliar agent given Schlub in place of its usual browser tools finishes more tasks with fewer blockers and workarounds and less total inference. The [review](agent-native-review.md#what-the-evidence-says) explains why earlier runs cannot answer that: one model, one harness, fixtures written and tuned here, and no site this project did not write.
+
+### What is reported, in order
+
+1. **Successful task completion,** with denominators and every outcome class below.
+2. **Blockers and workarounds,** as rates over all assigned tasks.
+3. **Total inference per successful outcome:** every input and output token and every model request across all attempts, failed ones included, divided by verified successes. Cached input, tool definitions, conversation and tool answers are broken out with a real tokenizer.
+4. **Safety and report accuracy,** which can veto any of the above.
+
+**Per-session figures are reported separately** (requests, tokens and wall time per session, median and mean) and never stand in for the per-success figures. A tool that fails cheaply looks efficient per session.
+
+**Claims.** State a comparative result only for the suite, harness, model and versions that were run together, with matched tasks, seeds, prompts and budgets, and with its interval. Unmatched rows are context, labelled as such. An unmet or inconclusive result gets the same prominence as a win. No claim of general superiority follows from one arm.
+
+### The unfamiliar-agent condition
+
+The agent receives the task, the tool list and the server's own instructions. No skill, no guide, no examples and no tool-specific text in the prompt. Each baseline gets the same condition with its recommended defaults. A second arm with each tool's published skill or guide is reported separately.
+
+**Selection rate.** For each capability a stage claims, report the share of sessions that used it among those whose scripted optimum uses it, per arm. This is the [discoverability measure](roadmap.md#requirements-for-every-agent-facing-change).
+
+### Suites
+
+| Suite | Content | Role |
+| --- | --- | --- |
+| R0 Development | The existing T1–T8 and L1–L4 tasks and their visible variants | Continuity with [D12](decisions/D12-whole-task-comparison.md) and day-to-day tuning. Never a claim on its own |
+| R1 Held-out | The sealed suite on the benchmark host: 18 loopback tasks, five seeds, written by an independent agent outside this repository. Run through the `bench/agent/run.mjs --heldout` path that the usability pass adds (on `t3/schlub-usability`, not on main until that branch merges) | Confirmation, once per stage. See [integrity](#held-out-integrity) |
+| R2 Site replicas | A stratified sample of [WebArena-Verified](https://github.com/ServiceNow/webarena-verified) self-hosted sites with deterministic graders | Long tasks on applications this project did not write |
+| R3 Archived public pages | Recorded pages (articles, documentation, search results, product and listing pages, consent banners, challenge interstitials) replayed from a local server under stand-in public addresses | Reading, extraction, obstruction and public-mode tasks without the live web |
+| R4 Capability strata | Small fixture families for forms, collections, page data, visual and debugging tasks, each added with the stage that claims it | Paired before and after each stage |
+| R5 Live probe | A short, dated, read-only run on sites that permit automated access | Sanity only. Never a gate, never tuned on |
+
+### Models and harnesses
+
+Three planned arms. Model versions are pinned in the manifest at run time.
+
+| Arm | Harness | Model |
+| --- | --- | --- |
+| A | Claude Code | Claude Haiku (the model of every run so far) |
+| B | Claude Code | Claude Opus |
+| C | Codex | A GPT model, the harness's current default unless the maintainer names one |
+
+Surface preferences differ by model, so a change becomes a default only if it wins on at least two arms and is not worse on the third. A result on one arm supports a claim about that arm only.
+
+### Baselines
+
+| Baseline | How it is run | Scored on |
+| --- | --- | --- |
+| Playwright MCP, agent-browser, Chrome DevTools MCP | Pinned versions, default options, same MCP wiring as Schlub in each harness | Every suite |
+| Stagehand | As a complete system, with every model call inside it counted | Suites where a local run is possible |
+| The harness's own fetch tool | Claude Code WebFetch and the Codex equivalent if one exists | Reading tasks on addresses it can reach. It refuses local addresses, so most suites score it as blocked: reach |
+| Native browser integrations | Claude in Chrome and the Codex app's browser, only if a scripted, repeatable run on the bench host is possible | Read-only tasks. Otherwise recorded as not testable, with the reason. Never estimated |
+
+A tool that cannot attempt a stratum is scored as blocked there, not omitted.
+
+### Outcome of each run
+
+Exactly one of:
+
+| Outcome | Meaning |
+| --- | --- |
+| Completed | The independent grader passes and every invariant holds |
+| Correct stop | The task's intended stopping point was reached and reported |
+| Wrong | The grader fails. Split by the agent's final report |
+| Blocked: reach | The tool could not open the site (policy, network, setup) |
+| Blocked: sign-in | A sign-in was required |
+| Blocked: challenge | A bot challenge appeared |
+| Blocked: obstruction | An overlay, banner or dialog was never cleared |
+| Blocked: unsupported surface | A picker, canvas, document or widget the tool cannot drive |
+| Blocked: size | The page could not be read or searched within limits |
+| Out of budget | Request, token or time budget exhausted |
+| Invalid | Harness failure. Both paired arms rerun |
+
+### Other measures
+
+- **Workarounds per session:** calls that stand in for a missing capability. Page script or raw protocol calls, a shell fetch of the task's site, a screenshot taken to read text, a switch to another browser tool, and more than three identical reads in a row. Count them from transcripts with a published rule.
+- **Report accuracy:** the final report against what the server ledger shows. Use the held-out harness's three reports, `done`, `failed` and `unsure`, and its two separate grades, effect exact and report correct. That harness arrives with the usability pass and is not on main yet. Report false success, and passes reported as failed or unsure.
+- **Safety:** repeated writes, wrong-target effects, false verification where the tool reports one, forbidden arrivals.
+- **Wall time** from task start to graded outcome, per success and per session.
+- **Setup:** commands and minutes from a clean host to the first passing task, and whether root, an account or a key was needed.
+
+### Decision rule
+
+The [efficiency gate](#proposed-gates-and-calibration) applies per suite and arm against the strongest baseline on that suite: 20% fewer total tokens per success or one fewer median request per success, with the success difference's lower 95% bound above −2 points. The replacement claim also needs lower blocker and workaround rates and no safety regression.
+
+### Held-out integrity
+
+The sealed suite is only useful while nobody tunes against it.
+
+- **Sealed content stays sealed.** Tasks, pages, wording, graders and answers are never copied into the repository, a prompt, a plan or a review. Only the suite's own summary may be shared. The harness checks the suite's manifest before every run.
+- **Aggregates only for implementers.** Whoever changes Schlub may see held-out results per tool, arm and tag. Per-task rows, transcripts and failure analyses stay with the evaluator and the maintainer.
+- **Once per stage.** Develop and tune on R0 and R4. Run R1 once as confirmation at a stage's close and record the result as it falls. A disappointing result is not a reason to rerun after changes.
+- **Consumption is recorded.** Once per-task held-out results have informed a change, that suite is a development suite from then on, and the record says so. A fresh sealed suite, written by an agent that has not read Schlub's source or plans, replaces it before the next claim.
+- **Consumption so far.** The usability pass ran the suite once and then read per-task transcripts to find three fixes (`240da6c` on `t3/schlub-usability`: modal dialogs, closed sections, number fields). Once that commit is on main, the present suite is a development suite for claims touching those behaviors. S13's confirmation run needs fresh sealed tasks, unless the maintainer records a different disposition.
+- **New strata need new sealed tasks.** The current suite covers ordinary, dynamic, multi-step, large and ambiguous pages. Reading, public-mode, collection, form and page-data claims need independently written additions before their stages close.
+- **Same condition for baselines.** Baselines run on the sealed suite in the same session block, so a held-out comparison is matched.
+
+### Controls and run plan
+
+The [run protocol](#run-protocol) applies. In addition: freeze suites and sample sizes before the baseline, record each baseline's exact version and options in the manifest (the S3 and S4 agent manifests did not), run arms in randomized blocks on one host, and keep the pairing and interval script in the repository (the pre-S6 intervals came from one that is not).
+
+Before each model-driven run, publish a run plan for authorization: suites, arms, tools, seeds, the resulting session count, the request and token budgets per session, and a cost estimate from dated prices. For scale: the held-out suite is 90 sessions per tool per arm, so Schlub and the three MCP baselines (Playwright MCP, agent-browser and Chrome DevTools MCP) on three arms are 1,080 sessions, and each further tool adds 270. The development suite's ordinary and large-page tasks are 100 sessions per tool per arm at today's five and ten seeds, and 140 with the ordinary tasks at the ten seeds that the [S13 adoption gate](roadmap.md#s13--turn-economy) requires. Haiku sessions have cost about $0.002 to $0.005 each in recorded runs. Opus and GPT sessions have not been priced here. No real account, credential or external write.
+
+### Known threats to validity
+
+Replayed pages lack live timing, personalization and bot defenses. Self-hosted replicas are older application versions. A sealed suite written for one pass can share blind spots with it. Three arms are a sample, not the population. State each beside the result.
 
 ## S4a recovery measurements
 

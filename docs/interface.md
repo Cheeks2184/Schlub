@@ -399,7 +399,7 @@ S5 adds operator controls and changes no tool's arguments ([S5](s5.md)).
 - `file` kinds refused for a site outside the bound transfer sites answer `denied` with `detail.reason: "site_not_granted"` and `detail.site` (an origin). A download such a site starts, from a page or a framed page, is `refused`. `printPdf` is also refused while the page holds a framed document from such a site.
 - `describe` adds `grants.frameOrigins` and `grants.resourceOrigins` when granted, and `grants.files.sites`.
 
-## Pre-S6 optimization (branch, not merged)
+## Pre-S6 optimization (merged in PR #14)
 
 The [pre-S6 pass](optimization.md) adds one observe argument and no operation. Schema revision `2026-12-24.pre-s6`.
 
@@ -426,3 +426,23 @@ The [pre-S6 pass](optimization.md) adds one observe argument and no operation. S
 - **JSON-RPC stdio** keeps one subprocess open for a language-neutral interactive session. Hosts can run it wherever the agent executes. No gateway protocol. Use an explicit operation ID for consequential calls. Losing a response after send requires reconciliation even if the host restarts the tool automatically.
 
 Maintain golden requests, results and the [agent guide](agent-guide.md) with each change. Test date-pinned MCP revisions against real clients before promising compatibility. Count tool definitions, repeated text and image representations in benchmarks. Keep discovery deterministic for a given preset. Report how to request an omitted group without suggesting a policy bypass.
+
+## Planned by D17 (not implemented)
+
+[D17](decisions/D17-replacement-readiness.md) approved these as a plan on 2026-12-25. **None exists in the build, the schema or discovery.** Each is added only when its stage passes, and each agent-facing change must meet the [discoverability requirements](roadmap.md#requirements-for-every-agent-facing-change): a default in an existing answer before an option, an option before a new tool. Names below are working names.
+
+| Stage | Planned change | Notes |
+| --- | --- | --- |
+| [S13](roadmap.md#s13--turn-economy) | Every `next` value the code can return is listed in the result schema | Fixes a present defect: `resolve_dialog`, `list_tabs`, `focus_tab` and `list_downloads` are returned and not listed. No model needed |
+| S13 | `navigate` answers with an orientation: title, address, counts, heading outline and the first part of the semantic view, within a budget, with a cursor | Adopted only if the forced second read goes away in paired runs |
+| S13 | Sequences as `steps` in `act`, a wait condition as `until` in `observe`, dialog resolution in `act`, and a smaller default tool list over the same registry | Hypotheses. The full list stays as a preset. `batch` and `wait` keep working there. The list never changes during a session |
+| S13 | Server-chosen action answers. An early `outcome_unknown` on a quiet page | Experiments, off by default |
+| [S14](roadmap.md#s14--public-web-and-blockers) | Blocker reports by kind in navigation and observation answers. A consent banner is reported with the refs of its controls and is never activated by Schlub | Structural and heuristic signals marked apart |
+| S14 | A reader view: main content with headings, lists, tables and links, paged by cursor. `find` enters frames | |
+| S14 | Session mode and public-web limits in `describe`. Whole link and page addresses in a public session with no sign-in | Only after the [security review](security.md#public-web-mode-planned). Absent from discovery until then |
+| [S15](roadmap.md#s15--forms-collections-and-page-data) | `extract` with an explicit `across` for one named list, with caps, a stop reason and stated coverage | Amends the rule in the [S3 subset](#s3-implemented-subset) to "no implicit pagination, explicit bounded traversal". Honors `robots.txt` and site restrictions |
+| S15 | Field constraints, validation feedback and submit controls in field records. `select` on ARIA comboboxes. Plain values for native date, time, colour and range inputs | |
+| S15 | A page-data view of what the page declares, with typed extraction by path | Labelled as page-declared, never verified |
+| [S7a](roadmap.md#s7--layout-diagnostics-and-change-evidence) | Console messages, uncaught errors and failed requests on operator-designated developer sites | Untrusted text. Counts only elsewhere |
+
+Effect states, refusals, typed requests, strict targets and the request ledger do not change in any of these.

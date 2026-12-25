@@ -1,6 +1,6 @@
 # D4: The host supplies the network boundary; Schlub checks it
 
-**Status:** closed 2026-12-23 at S5; point 6 added 2026-12-24. Pending maintainer review with the S5 PR. Owner stage: S5.
+**Status:** closed 2026-12-23 at S5; point 6 added 2026-12-24. Approved with S5 and merged in PR #12 (2026-12-24). Owner stage: S5.
 
 ## Context
 
@@ -71,6 +71,10 @@ For point 6, on the same platform ([S5: WebSocket gap closed](../s5.md#websocket
 - `--egress` turns on host IPv4 forwarding globally while any boundary needs it, and restores the previous value on `down`. A host firewall (for example Docker's `FORWARD` policy) may still block forwarded traffic. `status` shows the counters for diagnosis.
 - Schlub cannot read the namespace's firewall without privileges, so it trusts root's record for what the firewall allows. The gate probes the real firewall.
 - The roadmap's VM exercise was not run, because no hypervisor was available. The clean-host check ran in a container with the network off.
+
+## Planned amendment (D17, not in effect)
+
+[D17](D17-replacement-readiness.md) approved a plan on 2026-12-25 for an operator-selected public-web mode enforced by the connection relay, with this boundary kept as the stronger option ([design](../security.md#public-web-mode-planned), [S14](../roadmap.md#s14--public-web-and-blockers)). Nothing here changes until S14 passes its gate, an independent security review is recorded and the maintainer accepts it. Until then every origin beyond loopback needs the boundary, as decided above. The review must say whether relay enforcement is adequate without root. If it is not, public browsing uses a public rule set in this boundary.
 
 ## Revisit when
 

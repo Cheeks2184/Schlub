@@ -27,9 +27,29 @@
 - **Gate audit** (2026-12-24, [record](evidence/gate-audit/README.md), [rules](docs/guide.md#gate-audit-2026-12-24)). The S1 gate now fails when the workspace tests it runs in the namespace fail (criterion `workspace_tests`). The other gates were audited for passes that a failed, skipped or empty step could produce, and 16 such conditions were fixed without changing an acceptance criterion. S1, S2, S3, the S5 boundary gate and the install check all pass on the branch.
 - The agent-usability pass and the held-out benchmark are on their own branch, `t3/schlub-usability` (design in `docs/usability.md` there).
 
-S6 has not started.
+S6 has not started. By [D17](docs/decisions/D17-replacement-readiness.md) it now follows S13, S14 and S15.
 
-**Next.** Review and merge the gate audit. The usability branch is pushed for the maintainer's review. Stop before S6.
+**Agent-native review and D17 (2026-12-24 and 2026-12-25, planning only).** Branch `t3/agent-native-browser-review`, documentation only: no change under `src/`, no build, gate or benchmark run, browser tests inapplicable. The review asked whether Schlub can replace an agent's usual browser tools ([review](docs/agent-native-review.md), [competitive analysis](docs/competitive-analysis.md)). The maintainer approved its direction on 2026-12-25 with seven decisions, recorded in [D17](docs/decisions/D17-replacement-readiness.md). The plan is approved. **No implementation, model-driven run or release is authorized by it.**
+
+- **Verdict: not yet.** Schlub had no false verification in any recorded run, and no surveyed tool documents effect verification or an enforced boundary. Most of those tools were never run here. Two things limit usefulness: Schlub cannot open a public site without a root-prepared boundary listing every origin, and the efficiency gate is not established on ordinary pages.
+- **Figures corrected on 2026-12-25.** The first version of the review compared per-session means and called Schlub level with Playwright MCP on tokens and behind on requests. Per successful outcome, which the benchmark protocol and D17 require, Schlub used 5.33–5.78 requests and 52,346–56,685 tokens against 6.10 and 65,216, in runs that were not matched. That is a modest lead short of the gate, and no claim follows from it. Per session Playwright MCP used fewer requests (5.03) and less wall time (10.2 s against 14.2–17.2 s).
+- **Agents use four of twelve tools.** `batch` and `extract` were never called on ordinary pages. The tool list is an estimated 38% of an ordinary session's input tokens.
+- **Approved order:** S13, S14, S15, S6, S7, S8, S9, S12 ([delivery order](docs/roadmap.md#delivery-order)). Stage identifiers are unchanged.
+- **Primary measure:** the [replacement benchmark](docs/benchmarks.md#replacement-benchmark). Success first, then blockers and workarounds, then inference per successful outcome. Planned arms: Claude Code with Haiku and with Opus, Codex with a GPT model, native integrations where testable.
+- **Public-web mode:** one operator option without root if isolation is independently shown, the root-prepared boundary kept, and not enabled before an independent security review ([design](docs/security.md#public-web-mode-planned)). Public resource loading for local development is a separate explicit option.
+- **Approved capabilities:** bounded traversal that honors `robots.txt` and site restrictions, structured form support, reader views, declared page data and developer-site diagnostics. Consent controls are identified and never activated.
+- **Discoverability** is an acceptance requirement for every agent-facing change. Tool count and description size are hypotheses under the existing 16 KiB ceiling ([requirements](docs/roadmap.md#requirements-for-every-agent-facing-change)).
+- **Reconciled** with the gate audit (merged, PR #15) and the usability pass and held-out benchmark (`t3/schlub-usability`, not merged). S13 redoes nothing from that pass and reuses its held-out harness. That branch's last commit (`240da6c`) records three fixes found by reading held-out transcripts, so the suite's consumption is recorded and S13's confirmation run needs fresh sealed tasks ([rule](docs/benchmarks.md#held-out-integrity)). The four `next` values missing from the result schema are the first build item of S13. Only the held-out suite's public summary was read.
+- **Rejected or deferred** with reasons: stealth, challenge solving, automatic consent handling, an embedded model, agent-supplied script, borrowing the everyday browser, crawling, performance tooling, workflow replay.
+
+**Next.**
+
+1. The maintainer reviews and merges this planning branch. Nothing is implemented on it.
+2. The usability pass finishes its held-out evaluation and is merged or declined by the maintainer.
+3. When S13 is assigned: [increment 1](docs/s13.md#increment-1-contract-hygiene), contract hygiene with no model, then [increment 2](docs/s13.md#increment-2-measurement), the bench extensions and run plan.
+4. Stop and request authorization for the baseline run. No default changes before paired evidence.
+
+Still open in [D17](docs/decisions/D17-replacement-readiness.md#still-open): who performs the security review, the models pinned for the Opus and GPT arms, whether Stagehand and the native integrations can be run repeatably, whether S7b is built, and who writes the next sealed tasks.
 
 S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was approved and merged in PR #2. S3 was provisionally approved on 2026-12-22 on three conditions: optimize the 100 ms settle, rerun the affected gates and record the measurements, and keep the benchmark tooling and earlier results with the full comparison deferred. All three are met below.
 
@@ -40,13 +60,16 @@ S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was appr
 | S3 Reliable actions and observation | **Passed and approved** at `3dc2bb7` (settling change `fe3bdee`), PR #5. Follow-up in PR #6 | [Gate report](evidence/s3/README.md), [D11](docs/decisions/D11-observation-loop.md), [baseline](docs/comparison.md#merged-build-follow-up), [focus results](evidence/s3/focus/README.md) |
 | S4 Complete browser surfaces | **S4a passed and approved**, merged in PR #8 (`34661d0`). **S4b passed and approved**, merged through PR #9. **S4c approved and merged** in PR #11 (`1c6faf0`; gates on `1c6fa25`, review fixes `0a30d85`) | [S4a progress](docs/s4a.md#progress), [S4a evidence](evidence/s4a/README.md), [S4b](docs/s4b.md), [S4b evidence](evidence/s4b/README.md), [S4c](docs/s4c.md), [S4c evidence](evidence/s4c/README.md), [evaluation plan](docs/benchmarks.md#s4-evaluation-plan) |
 | S5 Local operation and integration | **Approved and merged** in PR #12 (`ddb3013`). Gates pass on `a0aba5c` and again on `0344af2` after the relay; soaks pass on `a0aba5c`'s build | [S5](docs/s5.md), [evidence](evidence/s5/README.md), [D2](docs/decisions/D2-process-model.md), [D3](docs/decisions/D3-integration-surface.md), [D4](docs/decisions/D4-host-boundary.md) |
-| S6 Fast visual evidence | Priority approved | — |
-| S7 Layout and change evidence | Priority approved | — |
+| S6 Fast visual evidence | Priority approved. Follows S15 ([D17](docs/decisions/D17-replacement-readiness.md)) | [roadmap](docs/roadmap.md#delivery-order) |
+| S7 Layout, diagnostics and change evidence | Priority approved. Split into S7a and S7b by D17. S7b needs a recorded decision | [roadmap](docs/roadmap.md#s7--layout-diagnostics-and-change-evidence) |
 | S8 Human intervention contract | Priority approved | — |
 | S9 Authenticated browsing | Direction approved. Separate S9a and S9b gates pending | [D16](docs/decisions/D16-authenticated-browsing.md) |
 | S10 Remote deployment | Retired, host responsibility | [D15](docs/decisions/D15-product-scope.md) |
 | S11 Paired phone | Retired, notification external | [D15](docs/decisions/D15-product-scope.md) |
-| S12 Stable public release | Pending S4–S8 and both S9 dispositions. Release also blocked by issue #3 | — |
+| S12 Stable public release | Pending S6–S8, S13–S15 and both S9 dispositions. Release also blocked by issue #3 | — |
+| S13 Turn economy | **Approved in D17, next in order. Not assigned, not started** | [D17](docs/decisions/D17-replacement-readiness.md), [roadmap](docs/roadmap.md#s13--turn-economy), [handoff](docs/s13.md) |
+| S14 Public web and blockers | **Approved in D17, not started.** Public mode is not enabled before a recorded independent security review | [D17](docs/decisions/D17-replacement-readiness.md), [roadmap](docs/roadmap.md#s14--public-web-and-blockers), [design](docs/security.md#public-web-mode-planned) |
+| S15 Forms, collections and page data | **Approved in D17, not started** | [D17](docs/decisions/D17-replacement-readiness.md), [roadmap](docs/roadmap.md#s15--forms-collections-and-page-data) |
 
 No release exists or is authorized. **Release prerequisites:**
 
@@ -115,7 +138,7 @@ Stop before S6.
 
 ### Pre-S6 optimization (item 5)
 
-The branch is `t3/schlub-pre-s6-optimization`, at S5 main plus PR #13. It is pushed for review and **not merged** ([design and decisions](docs/optimization.md), [evidence](evidence/pre-s6/README.md), [interface changes](docs/interface.md#pre-s6-optimization-branch-not-merged)). The work started from a turn-by-turn review of the S4 benchmark's Schlub transcripts ([review](evidence/pre-s6/transcript-review-0ef8047.md)).
+The branch is `t3/schlub-pre-s6-optimization`, at S5 main plus PR #13. It is pushed for review and **not merged** ([design and decisions](docs/optimization.md), [evidence](evidence/pre-s6/README.md), [interface changes](docs/interface.md#pre-s6-optimization-merged-in-pr-14)). *Resolved 2026-12-25 UTC: merged in PR #14 at `62a94b5`.* The work started from a turn-by-turn review of the S4 benchmark's Schlub transcripts ([review](evidence/pre-s6/transcript-review-0ef8047.md)).
 
 **What it adds.**
 - `observe {find}`: a search of the whole document at any page size. Each place comes back as its row or item with refs, and matches are judged on readable text only.

@@ -1,6 +1,6 @@
 # D3: Sessions live in a held-open subprocess; no service or profile store in v1
 
-**Status:** closed 2026-12-23 at S5, pending maintainer review with the S5 PR. Owner stage: S5. See [D15](D15-product-scope.md) for the triggers that would reopen a service.
+**Status:** closed 2026-12-23 at S5, approved with S5 and merged in PR #12 (2026-12-24). Owner stage: S5. See [D15](D15-product-scope.md) for the triggers that would reopen a service.
 
 ## Context
 
