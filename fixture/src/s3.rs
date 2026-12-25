@@ -309,7 +309,7 @@ pub fn page_html(name: &str, query: &str) -> Result<String, PageError> {
         "focus" => focus_page(seed),
         "protected" => protected_page(query, seed)?,
         "huge" => huge_page(query, seed)?,
-        "findedge" => findedge_page(seed),
+        "findedge" => findedge_page(query, seed)?,
         _ => return Err(PageError::NotFound),
     };
     Ok(html)
@@ -1371,7 +1371,14 @@ fn protected_page(query: &str, seed: u32) -> Result<String, PageError> {
 /// must never match; and a list item holds a group "Details" whose text a
 /// scoped find must show without the item's Edit button. Visible text
 /// ("Order #2", "Visible ZQX-1") is the positive control.
-fn findedge_page(seed: u32) -> String {
+///
+/// From the PR #14 review: two "Ticket #7" buttons, one with hidden text
+/// between its visible words (raw `textContent` is "Ticket noise#7"), and a
+/// "Hello" that is a text node of a button ("Hello world") as well as a whole
+/// span. `pad=N` (at most 40000) appends a table of N filler rows, so the page
+/// is too large to read whole and selectors go through the text search.
+fn findedge_page(query: &str, seed: u32) -> Result<String, PageError> {
+    let pad = param_u32(query, "pad", 0, 40_000)?;
     let body = r##"<h1>Edges</h1>
 <table aria-label="Orders"><thead><tr><th>Order</th><th>State</th></tr></thead><tbody>
 <tr><td>Order #1</td><td>Shipped</td></tr>
@@ -1388,8 +1395,22 @@ fn findedge_page(seed: u32) -> String {
 <ul aria-label="Shipments">
 <li><span>Shipping</span><div role="group" aria-label="Details"><p>Parcel PX-4097 is packed</p></div><button type="button">Edit</button></li>
 <li><span>Other</span></li>
-</ul>"##;
-    document("findedge", "Edges", seed, "", body, "")
+</ul>
+<section aria-label="Tickets">
+<button type="button">Ticket <span hidden>noise</span>#7</button>
+<button type="button">Ticket #7 copy</button>
+<button type="button">Hello <b>world</b></button>
+<span>Hello</span>
+</section>"##;
+    let mut body = body.to_string();
+    if pad > 0 {
+        body.push_str("\n<table aria-label=\"Filler\"><tbody>");
+        for k in 0..pad {
+            body.push_str(&format!("<tr><td>Filler {k}</td></tr>"));
+        }
+        body.push_str("</tbody></table>");
+    }
+    Ok(document("findedge", "Edges", seed, "", &body, ""))
 }
 
 // ---------------------------------------------------------------------------------------

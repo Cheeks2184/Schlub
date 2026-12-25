@@ -338,12 +338,32 @@ impl Session {
             if omitted > 0 {
                 m["omitted"] = json!(omitted);
             }
-            let size = serde_json::to_string(&m).map_or(usize::MAX, |s| s.len() + 1);
-            if used + size > max_bytes && !matches.is_empty() {
-                break;
+            let size_of = |m: &Value| serde_json::to_string(m).map_or(usize::MAX, |s| s.len() + 1);
+            let mut size = size_of(&m);
+            let mut kept = records.len();
+            if used + size > max_bytes {
+                if !matches.is_empty() {
+                    break;
+                }
+                // The first match must fit too (PR #14 review: it was let
+                // through whole, past `maxBytes`). Its records go first, as
+                // `omitted`; a match that does not fit even then is refused,
+                // as a read whose first record does not fit is.
+                if let Some(obj) = m.as_object_mut() {
+                    obj.remove("nodes");
+                    obj.insert("omitted".into(), json!(omitted + records.len()));
+                }
+                kept = 0;
+                size = size_of(&m);
+                if size > max_bytes {
+                    return Err(BrowserError::new(
+                        ErrorCode::BudgetExceeded,
+                        "Not even one match fits in maxBytes. Ask for a larger maxBytes.",
+                    ));
+                }
             }
             used += size;
-            records_left = records_left.saturating_sub(records.len());
+            records_left = records_left.saturating_sub(kept);
             matches.push(m);
         }
         let mut out = self.header("find", &loader);

@@ -376,6 +376,52 @@ async fn find_matches_only_readable_text() {
     h.close().await;
 }
 
+/// PR #14 review. Hidden text between visible words does not hide a match,
+/// and a `text` target matches a text node inside a larger element, as on a
+/// page that reads whole. On a page too large to read whole, both decide
+/// whether a target is unique, so missing one would act on the other.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn hidden_text_and_text_nodes_do_not_hide_matches() {
+    let h = H::start().await;
+    h.ok("navigate", json!({"kind": "go", "url": h.fx.s3_url("findedge")})).await;
+    // "Ticket <span hidden>noise</span>#7" reads "Ticket #7".
+    let d = h.ok("observe", json!({"find": "Ticket #7"})).await;
+    assert_eq!(d["total"], 2, "{d}");
+    h.ok("navigate", json!({"kind": "go", "url": h.fx.s3_url("findedge?pad=20000")})).await;
+    let o = h.call("observe", json!({"view": "semantic"})).await;
+    assert_eq!(code(&o), "budget_exceeded", "the padded page must not read whole: {}", show(&o));
+    let o = h.call("act", json!({"kind": "click", "target": {"role": "button", "hasText": "Ticket #7"}})).await;
+    assert_eq!((code(&o), o.effect), ("ambiguous", Effect::None), "{}", show(&o));
+    // "Hello" is a text node of the "Hello world" button and a whole span.
+    let o = h.call("act", json!({"kind": "click", "target": {"text": "Hello"}})).await;
+    assert_eq!((code(&o), o.effect), ("ambiguous", Effect::None), "{}", show(&o));
+    let d = h.ok("observe", json!({"find": "Ticket #7"})).await;
+    assert_eq!(d["total"], 2, "{d}");
+    h.close().await;
+}
+
+/// PR #14 review: the first `find` match keeps to `maxBytes`. Its records go
+/// first (counted as omitted); a match that does not fit even then is refused.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_find_match_keeps_to_its_byte_budget() {
+    let h = H::start().await;
+    h.ok("navigate", json!({"kind": "go", "url": h.fx.s3_url("findedge")})).await;
+    let d = h.ok("observe", json!({"find": "PX-4097"})).await;
+    let mut bare = d["matches"][0].clone();
+    assert!(bare["nodes"].is_array(), "the match has records: {d}");
+    let records = bare["nodes"].as_array().unwrap().len();
+    bare.as_object_mut().unwrap().remove("nodes");
+    bare["omitted"] = json!(records);
+    let budget = serde_json::to_string(&bare).unwrap().len() + 1;
+    let d = h.ok("observe", json!({"find": "PX-4097", "maxBytes": budget})).await;
+    let m = &d["matches"][0];
+    assert!(m.get("nodes").is_none() && m["omitted"] == json!(records), "{d}");
+    assert!(serde_json::to_string(m).unwrap().len() < budget, "{d}");
+    let o = h.call("observe", json!({"find": "PX-4097", "maxBytes": 64})).await;
+    assert_eq!(code(&o), "budget_exceeded", "{}", show(&o));
+    h.close().await;
+}
+
 /// A list that draws only the rows in view has not drawn a far row's text, so
 /// `find` cannot see it. The empty answer names the panel that scrolls, with
 /// a ref that scrolls it, so the agent can scroll and search again directly.
@@ -479,7 +525,10 @@ async fn a_find_keeps_refs_from_an_earlier_view_working() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_busy_page_bounds_every_settle() {
     let h = H::start().await;
-    h.open("rows=1000&busy=1").await;
+    // A small table: the test is about the settle's share of the budget, so
+    // the read itself must be cheap even on a slow debug runner (PR #14 CI:
+    // a 1,000-row read took more than its 750 ms half there).
+    h.open("rows=20&busy=1").await;
     for _ in 0..3 {
         // A verified fill owes its settle to the next operation.
         let o = h.call("act", json!({"kind": "fill", "target": {"label": "City"}, "text": "York"})).await;

@@ -10,13 +10,14 @@
 //! page that reads whole:
 //!
 //! 1. **Candidates** (`FIND_FN`, in the isolated world): one walk of the DOM
-//!    (and open shadow roots) that descends only into elements whose text
-//!    contains the needle, and returns the *smallest* such elements, in
-//!    document order, that are rendered. Text is compared with all whitespace
-//!    removed and case folded, which is looser than every selector form, so the
-//!    candidates are a superset of the exact answer. Script, style, template
-//!    and textarea text is never searched. At most `max` are returned, with the
-//!    total count (counting stops at [`MAX_COUNTED`]).
+//!    (and open shadow roots) that builds the readable text, then returns the
+//!    *smallest* rendered elements, in document order, whose readable text
+//!    holds the needle (for `text`, also those with a text node equal to it).
+//!    Text is compared with all whitespace removed and case folded, which is
+//!    looser than every selector form, so the candidates are a superset of the
+//!    exact answer. Script, style, template, textarea, hidden and editable
+//!    text is never searched. At most `max` are returned, with the total count
+//!    (counting stops at [`MAX_COUNTED`]).
 //! 2. **Confirmation** (Rust): each candidate's chain of accessibility
 //!    ancestors (`Accessibility.getPartialAXTree`), then, for a selector, the
 //!    subtree of every element the selector could name there, read on its own
@@ -46,119 +47,131 @@ pub const MAX_FIND_CANDIDATES: usize = 64;
 pub const MAX_COUNTED: usize = 10_000;
 
 /// Candidate search, called on the root element (`this`). Returns
-/// `{els, total}`: up to `max` smallest rendered elements whose text contains
-/// `needle` (whitespace removed, case folded), and how many there are (up to
-/// `countMax`). With `exact`, only those whose rendered text (`innerText`) or
-/// whole text equals it. Candidates are judged on readable text (`ownKey`):
-/// hidden content and editable content never match. Both walks use explicit
-/// stacks, so a deep document cannot exhaust the stack.
+/// `{els, total}`: up to `max` smallest rendered elements whose readable text
+/// contains `needle` (whitespace removed, case folded), and how many there are
+/// (up to `countMax`). With `exact`, the elements whose readable text, rendered
+/// text (`innerText`) or one of whose own text nodes equals it.
+///
+/// Readable text (as before, the text a person could read): text nodes through
+/// open shadow roots, without script, style, template, noscript or textarea
+/// content, without subtrees that do not render, without text whose element is
+/// visibility:hidden (a child may be visible again), and without editable
+/// content. Editable text is a field value: views show it only as a value, and
+/// protected ones never, so matching it would let `find` count, and so reveal,
+/// a protected value.
+///
+/// One walk builds the readable text of the whole search root and records
+/// where each element's own readable text starts and ends in it, so an
+/// element holds the needle when an occurrence lies inside its range. The
+/// first version pruned the walk with `textContent`, which is not a superset
+/// of readable text: hidden text between two visible fragments
+/// (`Order <span hidden>x</span>#7`) hid a readable match, so `find` missed it
+/// and a selector could prove a second occurrence unique (PR #14 review).
+/// `exact` also accepts an element one of whose own text nodes equals the
+/// needle, because the whole-page `text` matcher matches a text node and maps
+/// it to its element (`<button>Hello <b>world</b></button>` is a match for
+/// "Hello"); the Rust confirmation decides exactly. The walk uses an explicit
+/// stack, so a deep document cannot exhaust it.
 const FIND_FN: &str = r#"function(needle, max, countMax, exact) {
   const key = (s) => (s || '').replace(/\s+/g, '').toLowerCase();
   const want = key(needle);
   const els = [];
-  let total = 0;
-  if (!want || !this.isConnected) return {els, total};
+  if (!want || !this.isConnected || this.isContentEditable) return {els, total: 0};
   const skip = { SCRIPT: 1, STYLE: 1, TEMPLATE: 1, NOSCRIPT: 1, TEXTAREA: 1 };
-  // Shadow content is not part of a host's textContent, so every ancestor of
-  // an open shadow root is descended whatever its own text holds.
-  const hosts = new Set();
-  const scan = (start) => {
-    const w = document.createTreeWalker(start, NodeFilter.SHOW_ELEMENT);
-    for (let e = w.currentNode; e; e = w.nextNode()) {
-      if (e.nodeType === 1 && e.shadowRoot) {
-        for (let a = e; a && !hosts.has(a); a = a.parentNode && a.parentNode.host ? a.parentNode.host : a.parentElement) hosts.add(a);
-        scan(e.shadowRoot);
-      }
-    }
-  };
-  scan(this);
-  const kids = (e) => {
-    const out = Array.from(e.children);
-    if (e.shadowRoot) out.push(...e.shadowRoot.children);
-    return out;
-  };
-  const shown = (e) => typeof e.checkVisibility !== 'function' || e.checkVisibility({ visibilityProperty: true });
   // Rendered at all (not display:none, `hidden`, or inside a closed
   // <details> or other content-visibility:hidden box). Children of such an
   // element cannot render either, so its subtree is left out.
   const renders = (e) => typeof e.checkVisibility !== 'function' || e.checkVisibility();
-  // The text a person could read in an element (review of the pre-S6
-  // branch): its text nodes through open shadow roots, without script,
-  // style, template, noscript or textarea content (which `textContent`
-  // includes), without subtrees that do not render, without text whose
-  // element is visibility:hidden (a child may be visible again), and without
-  // editable content. Editable text is a field value: views show it only as
-  // a value, and protected ones never, so matching it would let `find`
-  // count, and so reveal, a protected value. Iterative (explicit stack), so a
-  // deep subtree cannot exhaust the stack.
-  const ownKey = (root) => {
-    let t = '';
-    if (root.isContentEditable) return t;
-    const todo = [root];
-    while (todo.length) {
-      const n = todo.pop();
-      const kids = [];
-      for (let c = n.firstChild; c; c = c.nextSibling) kids.push(c);
-      if (n.nodeType === 1 && n.shadowRoot) for (let c = n.shadowRoot.firstChild; c; c = c.nextSibling) kids.push(c);
-      for (let k = kids.length - 1; k >= 0; k--) {
-        const c = kids[k];
-        if (c.nodeType === 3) {
-          const el = c.parentElement;
-          if (!el || getComputedStyle(el).visibility === 'visible') todo.push(c);
-        } else if (c.nodeType === 1 && !skip[c.tagName] && !c.isContentEditable && renders(c)) {
-          todo.push(c);
-        }
-      }
-      if (n.nodeType === 3) t += n.data;
-    }
-    return key(t);
-  };
-  // Pre-order with an explicit stack: every element whose text holds the
-  // needle (`textContent` is a quick, loose test), with its nearest such
-  // ancestor. Elements that cannot hold it are not descended, except shadow
-  // hosts and their ancestors.
-  const stack = [[this, null]];
-  const order = [];
+  const visible = (e) => getComputedStyle(e).visibility === 'visible';
+  // Pre-order: each element gets a span {start, end} in the readable text,
+  // its parent span, whether it is shown (rendered and visible), and whether
+  // one of its own text nodes equals the needle. A number on the stack closes
+  // the span it names. Text directly in a shadow root has no parent element,
+  // so (as in the earlier per-candidate reading) its visibility is not tested.
+  const parts = [];
+  let len = 0;
+  const spans = [];
+  const stack = [[this, -1, true]];
   while (stack.length) {
-    const [e, parent] = stack.pop();
-    if (skip[e.tagName]) continue;
-    const has = key(e.textContent).includes(want);
-    if (!has && !hosts.has(e)) continue;
-    const entry = { e, parent, covered: false };
-    if (has) order.push(entry);
-    const c = kids(e);
-    for (let k = c.length - 1; k >= 0; k--) stack.push([c[k], has ? entry : parent]);
+    const top = stack.pop();
+    if (typeof top === 'number') {
+      spans[top].end = len;
+      continue;
+    }
+    const [n, parent, parentVisible] = top;
+    if (n.nodeType === 3) {
+      if (!parentVisible) continue;
+      const k = key(n.data);
+      if (!k) continue;
+      if (k === want && parent >= 0) spans[parent].direct = true;
+      parts.push(k);
+      len += k.length;
+      continue;
+    }
+    if (n.nodeType !== 1) continue;
+    const root = n === this;
+    if (!root && (skip[n.tagName] || n.isContentEditable || !renders(n))) continue;
+    const vis = visible(n);
+    const i = spans.length;
+    spans.push({ e: n, start: len, end: len, parent, shown: vis && (!root || renders(n)), direct: false, covered: false });
+    stack.push(i);
+    const kids = [];
+    for (let c = n.firstChild; c; c = c.nextSibling) kids.push([c, i, vis]);
+    if (n.shadowRoot) for (let c = n.shadowRoot.firstChild; c; c = c.nextSibling) kids.push([c, i, true]);
+    for (let k = kids.length - 1; k >= 0; k--) stack.push(kids[k]);
   }
+  const text = parts.join('');
+  // Every occurrence (overlapping ones too), ascending.
+  const at = [];
+  for (let p = text.indexOf(want); p >= 0; p = text.indexOf(want, p + 1)) at.push(p);
+  if (!at.length) return {els, total: 0};
+  // Whether an occurrence lies wholly inside span `s` (binary search).
+  const holds = (s) => {
+    let lo = 0, hi = at.length;
+    while (lo < hi) {
+      const m = (lo + hi) >> 1;
+      if (at[m] < s.start) lo = m + 1;
+      else hi = m;
+    }
+    return lo < at.length && at[lo] + want.length <= s.end;
+  };
   // Smallest first (reverse pre-order visits every element before its
-  // ancestors): an element is a match when no rendered element inside it is
-  // one, it is rendered, and its readable text holds the needle (or, with
-  // `exact`, is the needle). A match covers its ancestors. A hidden element,
-  // or one that only seemed to hold the needle through script text, covers
-  // nothing, so a rendered ancestor is judged on its own.
+  // ancestors): an element is a match when it is shown, holds the needle
+  // (or, with `exact`, equals it) and no shown element inside it is a match.
+  // A match covers its ancestors. A hidden element covers nothing, so a
+  // shown ancestor is judged on its own. With `exact`, an element whose own
+  // text node equals the needle is a match even when covered: the matcher
+  // finds that text node as well as the deeper one.
   const found = [];
-  for (let k = order.length - 1; k >= 0; k--) {
-    const entry = order[k];
-    if (entry.covered || !shown(entry.e)) continue;
-    const own = ownKey(entry.e);
-    // `innerText` follows rendering (generated text, text-transform), so it
-    // is a second way to equal the needle exactly; never for an element that
-    // is or holds editable content, whose text is a field value.
-    const editable = entry.e.isContentEditable || !!entry.e.querySelector('[contenteditable]:not([contenteditable="false"])');
-    const ok = exact ? (own === want || (!editable && key(entry.e.innerText) === want)) : own.includes(want);
+  for (let k = spans.length - 1; k >= 0; k--) {
+    const s = spans[k];
+    if (!s.shown) continue;
+    let ok = false;
+    if (exact) {
+      if (s.direct) ok = true;
+      else if (!s.covered && holds(s)) {
+        // `innerText` follows rendering (generated text, text-transform), so
+        // it is a second way to equal the needle; never for an element that
+        // is or holds editable content, whose text is a field value. Read
+        // only when the readable text is no longer than the needle, since
+        // longer readable text cannot render as the needle alone.
+        if (s.end - s.start === want.length) ok = true;
+        else if (s.end - s.start <= want.length && !s.e.querySelector('[contenteditable]:not([contenteditable="false"])')) ok = key(s.e.innerText) === want;
+      }
+    } else ok = !s.covered && holds(s);
     if (!ok) continue;
-    found.push(entry.e);
-    for (let p = entry.parent; p && !p.covered; p = p.parent) p.covered = true;
+    found.push(s.e);
+    for (let p = s.parent; p >= 0 && !spans[p].covered; p = spans[p].parent) spans[p].covered = true;
     if (found.length >= countMax) break;
   }
   // Document order. Past `countMax`, the first ones in document order are
   // not known, so the last found are kept as the sample (`total` says so).
   found.reverse();
-  total = found.length;
   for (const e of found) {
     if (els.length >= max) break;
     els.push(e);
   }
-  return {els, total};
+  return {els, total: found.length};
 }"#;
 
 /// The text matches of one search.
@@ -328,13 +341,17 @@ impl Session {
         'candidates: for b in found.backends {
             // The elements the selector could name around this text: for a
             // role, every ancestor with that role (nested ones too, as on a
-            // whole page); for `text`, the smallest element itself.
+            // whole page); for `text`, the nearest element with an
+            // accessibility node of its own. A plain `<span>` has none, and a
+            // whole-page read maps its text to the element around it, so
+            // reading the span itself found nothing and made every such
+            // search look cut short (PR #14 review follow-up).
+            let chain = self.ax_chain(b, deadline).await?;
             let roots: Vec<i64> = match &sel.kind {
                 SelectorKind::Role { role, .. } => {
-                    let chain = self.ax_chain(b, deadline).await?;
                     chain.iter().filter(|l| !l.ignored && l.role == *role).filter_map(|l| l.backend).collect()
                 }
-                _ => vec![b],
+                _ => vec![chain.iter().find(|l| !l.ignored && l.role != "StaticText").and_then(|l| l.backend).unwrap_or(b)],
             };
             for root in roots {
                 if !tried.insert(root) {
