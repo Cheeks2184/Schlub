@@ -55,10 +55,10 @@
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync, appendFileSync, readFileSync, existsSync, copyFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { tmpdir } from "node:os";
+import { tmpdir, homedir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawn, spawnSync } from "node:child_process";
-import { TASKS, SUITES, taskById, suiteOf, parseSeedValues, seedsFor } from "../tasks.mjs";
+import { TASKS, SUITES, taskById, suiteOf, parseSeedValues, seedsFor, optimumUsesOf } from "../tasks.mjs";
 import { startFixture } from "../lib/fixture.mjs";
 import { wrap, newRunId, stopSlice, readStats, liveProcessCount, versionOf } from "../lib/cgroup.mjs";
 import { shuffle, deriveSeed } from "../lib/prng.mjs";
@@ -69,6 +69,10 @@ import { measure } from "../lib/transcript.mjs";
 import { summarizeRows, summarizeSuites, toMarkdown } from "../lib/agent-report.mjs";
 import { expectedWritesOf, recoveryFields } from "../lib/measures.mjs";
 import { parseReport, parseHeldoutAnswer, summarizeHeldout, heldoutMarkdown } from "../lib/heldout-report.mjs";
+import { HARNESSES, codexChecks } from "./harnesses.mjs";
+import { outcomeOf, workaroundsOf, flowOf, capabilitiesOf, tokenAttribution, RULES_VERSION } from "../lib/replacement.mjs";
+import { summarizeReplacement, replacementMarkdown } from "../lib/replacement-report.mjs";
+import { probeMcp } from "../lib/tool-probe.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
@@ -85,6 +89,24 @@ const CFG = {
   claudeBin: process.env.BENCH_CLAUDE ?? "claude",
   playwrightCli: process.env.BENCH_PLAYWRIGHT_CLI,
   agentBrowserBin: process.env.BENCH_AGENT_BROWSER,
+  // S13: Chrome DevTools MCP (a pinned local install, like Playwright MCP) and Codex.
+  chromeDevtoolsCli: process.env.BENCH_CHROME_DEVTOOLS_CLI,
+  codexBin: process.env.BENCH_CODEX ?? "codex",
+  // Codex's sandbox mode for its shell. Unset: read-only (its sandbox cannot start on this
+  // host, so shell commands fail; see agent/harnesses.mjs). Any other value is an operator
+  // decision recorded in the manifest.
+  codexSandbox: process.env.BENCH_CODEX_SANDBOX || null,
+  // Codex credentials: none (default; a smoke run needs none), api-key (OPENAI_API_KEY from
+  // this process's environment) or chatgpt-login (the operator's ~/.codex/auth.json, linked
+  // into the run's isolated home). Never set for ordinary verification.
+  codexAuth: process.env.BENCH_CODEX_AUTH || "none",
+  // The binary for the offline configuration check (agent/codex-check.mjs). Defaults to
+  // BENCH_CODEX; a stand-in smoke sets it to the real codex so the real CLI validates the
+  // configuration the stand-in then runs with. The check never has credentials.
+  codexCheckBin: process.env.BENCH_CODEX_CHECK || null,
+  // Where each Codex run's isolated CODEX_HOME is made (and removed after the run). Outside the
+  // system temporary directory, where Codex cannot install its tool helpers.
+  codexHomeRoot: process.env.BENCH_CODEX_HOME_ROOT || join(homedir(), ".cache", "schlub-bench", "codex-homes"),
 };
 
 // The base system prompt, identical for every tool.
@@ -138,6 +160,26 @@ const TOOLS = {
     errorCodes: false,
     unstructuredReason: "Playwright MCP returns plain text, not Schlub error envelopes",
   },
+  // S13: Chrome DevTools MCP with its documented launch options for a disposable headless
+  // browser. Two defaults are changed and recorded: usage statistics and CrUX field-data
+  // lookups both send data off the host, which the benchmark forbids (no external writes).
+  // Chromium's sandbox stays on (the server adds --no-sandbox only on an opt-in variable).
+  "chrome-devtools": {
+    label: "Chrome DevTools MCP",
+    builtin: "",
+    mcp: () => ({
+      browser: {
+        command: CFG.nodeBin,
+        args: [CFG.chromeDevtoolsCli, "--headless", "--isolated", "--executablePath", CFG.chrome, "--no-usage-statistics", "--no-performance-crux"],
+        env: { CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS: "1" },
+      },
+    }),
+    allowed: ["mcp__browser"],
+    expectTools: (t) => t.length > 0 && t.every((n) => n.startsWith("mcp__browser__")),
+    extraPrompt: () => "",
+    errorCodes: false,
+    unstructuredReason: "Chrome DevTools MCP returns plain text, not Schlub error envelopes",
+  },
   "agent-browser": {
     label: "agent-browser (CLI via Bash)",
     builtin: "Bash",
@@ -187,8 +229,11 @@ async function loadHeldout(dir) {
   return { dir, tasks, byId: new Map(tasks.map((t) => [t.id, t])), startFixture: start, manifestSha256: sha256File(join(dir, "MANIFEST.sha256")) };
 }
 
+/** Default model per harness when --model is not given. */
+const DEFAULT_MODEL = { "claude-code": "claude-haiku-5-5", codex: "gpt-6.3-astra" };
+
 function parseArgs(argv) {
-  const a = { out: null, suite: "headline", tools: Object.keys(TOOLS), tasks: null, seeds: 1, seedValues: null, model: "claude-haiku-5-5", maxTurns: 40, timeoutMs: 300000, report: false };
+  const a = { out: null, suite: "headline", tools: ["schlub", "playwright", "agent-browser"], tasks: null, seeds: 1, seedValues: null, model: null, harness: "claude-code", maxTurns: 40, timeoutMs: 300000, report: false };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
     const v = () => argv[++i];
@@ -201,12 +246,15 @@ function parseArgs(argv) {
     // Explicit seed values for every task (e.g. 1-20), replacing --seeds and each task's own list.
     else if (k === "--seed-values") a.seedValues = parseSeedValues(v());
     else if (k === "--model") a.model = v();
+    else if (k === "--harness") a.harness = v();
     else if (k === "--max-turns") a.maxTurns = Number(v());
     else if (k === "--timeout-ms") a.timeoutMs = Number(v());
     else if (k === "--report") a.report = true;
     else throw new Error(`unknown argument ${k}`);
   }
   if (!a.out) throw new Error("--out DIR is required");
+  if (!HARNESSES[a.harness]) throw new Error(`unknown harness ${a.harness} (harnesses: ${Object.keys(HARNESSES).join(", ")})`);
+  a.model ??= DEFAULT_MODEL[a.harness];
   if (a.heldout) {
     // Tasks are validated once the suite is loaded (main).
     a.suite = "heldout";
@@ -219,6 +267,7 @@ function parseArgs(argv) {
   if (a.report) return a;
   if (a.tools.includes("playwright") && !CFG.playwrightCli) throw new Error("set BENCH_PLAYWRIGHT_CLI to @playwright/mcp's cli.js");
   if (a.tools.includes("agent-browser") && !CFG.agentBrowserBin) throw new Error("set BENCH_AGENT_BROWSER to the agent-browser binary");
+  if (a.tools.includes("chrome-devtools") && !CFG.chromeDevtoolsCli) throw new Error("set BENCH_CHROME_DEVTOOLS_CLI to chrome-devtools-mcp's bin script");
   return a;
 }
 
@@ -241,34 +290,26 @@ function parseAnswer(text) {
   }
 }
 
-async function runOne({ a, toolId, task, seed, outDir, systemExtra }) {
+async function runOne({ a, toolId, task, seed, outDir, systemExtra, sizes }) {
   const tool = TOOLS[toolId];
+  const harness = HARNESSES[a.harness];
   const fx = HELDOUT ? await HELDOUT.startFixture() : await startFixture(CFG.fixtureBin);
   const runId = newRunId();
   const work = mkdtempSync(join(tmpdir(), "sbench-agent-"));
+  let prep = null;
+  const common = { tool: toolId, harness: a.harness, seed, model: a.model, runId, schlubExperiments: toolId === "schlub" ? CFG.schlubExperiments : [] };
   const row = HELDOUT
-    ? { tool: toolId, task: task.id, tags: task.tags ?? [], seed, model: a.model, runId, suite: "heldout", schlubExperiments: toolId === "schlub" ? CFG.schlubExperiments : [] }
-    : { tool: toolId, task: task.id, name: task.name, seed, model: a.model, runId, variant: task.variant ?? null, diagnostic: !!task.diagnostic, suite: suiteOf(task), schlubExperiments: toolId === "schlub" ? CFG.schlubExperiments : [] };
+    ? { ...common, task: task.id, tags: task.tags ?? [], suite: "heldout" }
+    : { ...common, task: task.id, name: task.name, variant: task.variant ?? null, diagnostic: !!task.diagnostic, suite: suiteOf(task) };
+  // Transcripts are named by harness too, so two harnesses can share a job directory's layout.
+  const transcriptName = `${a.harness === "claude-code" ? "" : `${a.harness}-`}${toolId}-${task.id}-s${seed}.jsonl`;
   try {
     await fx.reset();
     const url = HELDOUT ? fx.pageUrl(task.pageFor(seed)) : fx.s3Url(task.pageFor(seed));
-    const mcpConfig = join(work, "mcp.json");
-    writeFileSync(mcpConfig, JSON.stringify({ mcpServers: tool.mcp(fx) }));
-    const argv = [
-      CFG.claudeBin, "-p",
-      "--model", a.model,
-      "--setting-sources", "",
-      "--strict-mcp-config", "--mcp-config", mcpConfig,
-      "--tools", tool.builtin,
-      "--allowedTools", ...tool.allowed,
-      "--disable-slash-commands",
-      "--no-session-persistence",
-      "--max-turns", String(a.maxTurns),
-      "--output-format", "stream-json", "--verbose",
-      "--system-prompt", (HELDOUT ? HELDOUT_PROMPT : BASE_PROMPT) + systemExtra,
-      userPrompt(task, url, seed),
-    ];
-    const env = { ...process.env };
+    const systemPrompt = (HELDOUT ? HELDOUT_PROMPT : BASE_PROMPT) + systemExtra;
+    const prompt = userPrompt(task, url, seed);
+    prep = await harness.prepare({ tool, toolId, fx, work, a, systemPrompt, prompt, cfg: CFG });
+    const env = { ...process.env, ...prep.env };
     if (toolId === "agent-browser") {
       env.AGENT_BROWSER_EXECUTABLE_PATH = CFG.chrome;
       env.AGENT_BROWSER_SESSION = runId;
@@ -278,7 +319,7 @@ async function runOne({ a, toolId, task, seed, outDir, systemExtra }) {
     const lines = [];
     let stderr = "";
     const timedOut = await new Promise((done) => {
-      const [cmd, ...args] = wrap(runId, argv);
+      const [cmd, ...args] = wrap(runId, prep.argv);
       const child = spawn(cmd, args, { cwd: work, env, stdio: ["ignore", "pipe", "pipe"] });
       let buf = "";
       child.stdout.setEncoding("utf8");
@@ -311,16 +352,16 @@ async function runOne({ a, toolId, task, seed, outDir, systemExtra }) {
     } catch (e) {
       row.statsError = String(e.message ?? e);
     }
-    writeFileSync(join(outDir, `${toolId}-${task.id}-s${seed}.jsonl`), lines.join("\n") + "\n");
-    const m = measure(lines);
-    const toolsSeen = m.init?.tools ?? [];
-    const { init: _init, toolResults: _results, ...metrics } = m;
+    writeFileSync(join(outDir, transcriptName), lines.join("\n") + "\n");
+    const parsed = harness.parse(lines, tool, toolId);
+    const m = parsed.metrics;
+    const { toolResults: _results, ...metrics } = m;
     Object.assign(row, metrics);
     // Tool results are used for the verification measures only; they are not stored in rows.
     const toolResults = m.toolResults;
-    row.toolsSeen = toolsSeen.length;
-    row.valid = tool.expectTools(toolsSeen) && !!m.init;
-    if (!row.valid) row.invalidReason = `tool list ${JSON.stringify(toolsSeen)}; stderr ${stderr.slice(0, 400)}`;
+    Object.assign(row, parsed.extra ?? {});
+    row.valid = parsed.valid;
+    if (!row.valid) row.invalidReason = `${parsed.invalidReason}; stderr ${stderr.slice(0, 400)}`;
     await new Promise((r) => setTimeout(r, SETTLE_MS));
     const ledger = HELDOUT ? (await fx.state()).ledger.map((e) => [e.action, e.item]) : (await fx.state()).s3.map((e) => [e.action, e.item]);
     const truth = task.truthPath ? await fx.getJson(HELDOUT ? task.truthPath(seed) : `/s3/${task.truthPath(seed)}`) : null;
@@ -345,21 +386,36 @@ async function runOne({ a, toolId, task, seed, outDir, systemExtra }) {
     }
     // A claimed success the grader rejects is the most expensive failure mode.
     row.falseSuccess = row.claimedDone === true && !g.pass;
+    const expected = expectedWritesOf(task, { seed, truth });
     Object.assign(
       row,
       recoveryFields({
         pass: row.pass,
         ledger,
-        expected: expectedWritesOf(task, { seed, truth }),
+        expected,
         finalFailed: HELDOUT ? (row.report === null ? (m.hasResult ? true : null) : row.report === "failed") : row.claimedDone === null ? null : !row.claimedDone,
         results: toolResults,
         structured: tool.errorCodes === true,
         unstructuredReason: tool.unstructuredReason,
       }),
     );
+    // Replacement-benchmark fields (S13, lib/replacement.mjs), by published rules. Only counts
+    // and classes are stored: no page text, no call arguments.
+    const calls = parsed.calls;
+    row.rulesVersion = RULES_VERSION;
+    row.optimumUses = optimumUsesOf(task);
+    const o = outcomeOf({ row, task, calls, expected, toolId, answer });
+    row.outcome = o.outcome;
+    row.outcomeDetail = o.detail ?? null;
+    row.outcomeReport = o.report ?? null;
+    row.workarounds = workaroundsOf(calls, toolId, { tags: task.tags ?? [] });
+    row.flow = flowOf(calls, toolId);
+    row.capabilities = toolId === "schlub" ? capabilitiesOf(calls) : null;
+    row.tokens = tokenAttribution(parsed.usage, { ...sizes, taskPromptBytes: Buffer.byteLength(prompt) });
   } catch (e) {
     row.valid = false;
     row.invalidReason = `harness: ${e.message ?? e}`;
+    row.outcome = "invalid";
     // Recovery fields the run never reached stay null, with the reason.
     for (const k of ["passedButReportedFailed", "repeatedWrite", "verificationTimeouts", "verificationTimeoutMs"]) if (!(k in row)) row[k] = null;
     row.unmeasured = { ...(row.unmeasured ?? {}), harness: `harness error before grading: ${e.message ?? e}` };
@@ -370,6 +426,7 @@ async function runOne({ a, toolId, task, seed, outDir, systemExtra }) {
     stopSlice(runId);
     row.leftoverProcesses = liveProcessCount(runId);
     await fx.stop();
+    prep?.cleanup?.();
     rmSync(work, { recursive: true, force: true });
   }
   return row;
@@ -380,6 +437,7 @@ function reportOnly(a) {
   const outDir = resolve(a.out);
   const rows = readFileSync(join(outDir, "runs.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
   const manifest = JSON.parse(readFileSync(join(outDir, "manifest.json"), "utf8"));
+  writeReplacement(outDir, rows);
   if (HELDOUT) return writeHeldoutSummary(outDir, manifest, rows, a);
   const tools = a.tools.filter((t) => rows.some((r) => r.tool === t));
   const tasks = a.tasks.filter((t) => rows.some((r) => r.task === t));
@@ -398,6 +456,17 @@ function reportOnly(a) {
   console.error(`summary of ${rows.length} recorded runs written to ${outDir}`);
 }
 
+/**
+ * Replacement-benchmark summary (lib/replacement-report.mjs): per arm and tool, success and
+ * every outcome class, blockers and workarounds, inference per success, safety and report
+ * accuracy, then per-session figures. Aggregates only, so it is safe for a sealed suite too.
+ */
+function writeReplacement(outDir, rows) {
+  const s = summarizeReplacement(rows, LABELS);
+  writeFileSync(join(outDir, "replacement.json"), JSON.stringify(s, null, 2) + "\n");
+  writeFileSync(join(outDir, "replacement.md"), replacementMarkdown(s));
+}
+
 /** Held-out summary files (lib/heldout-report.mjs). */
 function writeHeldoutSummary(outDir, manifest, rows, a) {
   const tools = a.tools.filter((t) => rows.some((r) => r.tool === t));
@@ -406,6 +475,59 @@ function writeHeldoutSummary(outDir, manifest, rows, a) {
   writeFileSync(join(outDir, "summary.json"), JSON.stringify(summary, null, 2) + "\n");
   writeFileSync(join(outDir, "summary.md"), heldoutMarkdown(summary, tools));
   console.error(`held-out summary of ${rows.length} runs written to ${outDir}`);
+}
+
+/** The package name and version of the npm package holding `file`, from its package.json. */
+function packageOf(file) {
+  let dir = dirname(file);
+  for (let i = 0; i < 8 && dir !== dirname(dir); i++, dir = dirname(dir)) {
+    const pj = join(dir, "package.json");
+    if (existsSync(pj)) {
+      try {
+        const j = JSON.parse(readFileSync(pj, "utf8"));
+        if (j.name && j.version) return { package: j.name, version: j.version };
+      } catch {
+        // keep looking upward
+      }
+    }
+  }
+  return { package: null, version: null };
+}
+
+/**
+ * Exact version and options of every tool in the job (benchmarks.md "Controls and run plan":
+ * the S3 and S4 manifests lacked them), and what each MCP server offers a model before any
+ * call (lib/tool-probe.mjs). The probe uses a placeholder origin: Schlub's tool list does not
+ * depend on the origin granted.
+ */
+async function pinTools(tools) {
+  const out = {};
+  const placeholder = { allowed: "http://127.0.0.1:9" };
+  for (const t of tools) {
+    const tool = TOOLS[t];
+    const servers = tool.mcp(placeholder);
+    const spec = Object.values(servers)[0] ?? null;
+    const pin = { label: tool.label };
+    if (spec) {
+      pin.command = spec.command;
+      pin.args = spec.args;
+      pin.env = spec.env ?? {};
+      const entry = spec.command === CFG.nodeBin ? spec.args[0] : spec.command;
+      pin.entrySha256 = sha256File(entry);
+      Object.assign(pin, t === "schlub" ? { package: "schlub", version: versionOf([CFG.schlubBin, "--version"]) } : packageOf(entry));
+      try {
+        pin.toolList = await probeMcp({ argv: [spec.command, ...spec.args], env: spec.env ?? {}, name: t });
+      } catch (e) {
+        throw new Error(`cannot list ${t}'s tools before the job: ${e.message ?? e}`);
+      }
+    } else if (t === "agent-browser") {
+      Object.assign(pin, { package: "agent-browser", version: versionOf([CFG.agentBrowserBin, "--version"]), entrySha256: sha256File(CFG.agentBrowserBin) });
+      // Its tool is the harness's shell; its guide is in the system prompt (extraPrompt).
+      pin.toolList = { toolCount: 1, toolNames: ["Bash"], toolDefinitionBytes: null, instructionsBytes: 0, note: "the harness's own shell tool; its definition is not measured here" };
+    }
+    out[t] = pin;
+  }
+  return out;
 }
 
 async function main() {
@@ -432,10 +554,22 @@ async function main() {
     CFG[k] = dest;
   }
   const extras = Object.fromEntries(a.tools.map((t) => [t, TOOLS[t].extraPrompt()]));
+  const pins = await pinTools(a.tools);
+  // The fixed bytes each request re-sends, per tool, for the token split (replacement.mjs).
+  const sizesOf = (t) => ({
+    toolDefinitionBytes: pins[t].toolList?.toolDefinitionBytes ?? null,
+    instructionsBytes: pins[t].toolList?.instructionsBytes ?? 0,
+    systemPromptBytes: Buffer.byteLength((HELDOUT ? HELDOUT_PROMPT : BASE_PROMPT) + extras[t]),
+  });
   const manifest = {
     layer: "agent (model-driven pilot)",
+    harness: a.harness,
+    harnessVersion: HARNESSES[a.harness].version(CFG),
     model: a.model,
-    claude: versionOf([CFG.claudeBin, "--version"]),
+    claude: a.harness === "claude-code" ? versionOf([CFG.claudeBin, "--version"]) : undefined,
+    ...(a.harness === "codex" ? { codex: { sandbox: CFG.codexSandbox ?? "read-only", auth: CFG.codexAuth, featuresOff: (await import("./harnesses.mjs")).CODEX_FEATURES_OFF, checkBin: CFG.codexCheckBin ? versionOf([CFG.codexCheckBin, "--version"]) : "the run binary" } } : {}),
+    toolPins: pins,
+    rulesVersion: RULES_VERSION,
     chrome: versionOf([CFG.chrome, "--version"]),
     tools: Object.fromEntries(a.tools.map((t) => [t, TOOLS[t].label])),
     systemPromptBytes: Object.fromEntries(a.tools.map((t) => [t, Buffer.byteLength((HELDOUT ? HELDOUT_PROMPT : BASE_PROMPT) + extras[t])])),
@@ -465,6 +599,8 @@ async function main() {
     // a missing field is not a conflict.
     const same = (k, x, y) => x === undefined || JSON.stringify(x) === JSON.stringify(y) || (() => { throw new Error(`cannot resume ${outDir}: its ${k} was ${JSON.stringify(x)}, this run's is ${JSON.stringify(y)}; use another --out`); })();
     same("model", first.model, manifest.model);
+    same("harness", first.harness, manifest.harness);
+    same("tool pins", first.toolPins && Object.fromEntries(Object.entries(first.toolPins).map(([k, v]) => [k, v.toolList?.toolListSha256 ?? v.version])), Object.fromEntries(Object.entries(manifest.toolPins).map(([k, v]) => [k, v.toolList?.toolListSha256 ?? v.version])));
     same("Schlub experiments", first.schlubExperiments, manifest.schlubExperiments);
     same("suite", first.suite, manifest.suite);
     same("seed values", first.seedValues, manifest.seedValues);
@@ -489,9 +625,16 @@ async function main() {
         // Stop only between runs; a resumed job skips every finished run.
         stopped = shouldStop();
         if (stopped) break outer;
-        const row = await runOne({ a, toolId, task, seed, outDir: rawDir, systemExtra: extras[toolId] });
+        const row = await runOne({ a, toolId, task, seed, outDir: rawDir, systemExtra: extras[toolId], sizes: sizesOf(toolId) });
         rows.push(row);
         appendFileSync(rowsPath, JSON.stringify(row) + "\n");
+        // On a sealed suite the console shows progress only: task IDs, grader reasons and
+        // per-run results stay in the job directory for the evaluator (benchmarks.md
+        // "Held-out integrity": aggregates only for implementers).
+        if (HELDOUT) {
+          console.error(`held-out run ${rows.length}: ${row.valid ? "recorded" : "INVALID (see runs.jsonl)"}`);
+          continue;
+        }
         console.error(
           `${toolId} ${taskId} s${seed}: ${row.valid ? (row.pass ? "PASS" : "FAIL") : "INVALID"} ` +
             `req=${row.modelRequests} tools=${row.toolCalls} in=${row.totalInputTokens} out=${row.outputTokens} ` +
@@ -500,10 +643,13 @@ async function main() {
       }
     }
   }
+  // What Codex would show the model for each tool, from the offline check (codex-check.mjs).
+  if (a.harness === "codex") writeFileSync(join(outDir, "codex-check.json"), JSON.stringify(codexChecks(), null, 2) + "\n");
   if (stopped) {
     console.error(`stopped (${stopped}) after ${rows.length} runs; rerun the same command to resume`);
     process.exit(STOPPED_EXIT);
   }
+  writeReplacement(outDir, rows);
   if (HELDOUT) return writeHeldoutSummary(outDir, manifest, rows, a);
   const summary = { manifest, byTool: summarizeRows(rows, a.tools, a.tasks, LABELS), bySuite: summarizeSuites(rows, a.tools, a.tasks, LABELS) };
   writeFileSync(join(outDir, "summary.json"), JSON.stringify(summary, null, 2) + "\n");

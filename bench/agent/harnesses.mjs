@@ -1,0 +1,371 @@
+// Agent harnesses for the model-driven benchmark (S13 increment 2; test-only, never shipped).
+//
+// One harness = one agent CLI driven headless: Claude Code (`claude -p`, the harness of every
+// run before S13) or Codex (`codex exec --json`). agent/run.mjs gives each the same task text,
+// base prompt, browser tool, fixture, grader and limits, and reads its transcript back into the
+// same row through `parse`. What differs is only how the tool is wired in and how the
+// transcript is read.
+//
+// Both are isolated from the user's own setup:
+//   Claude Code  --setting-sources "", --strict-mcp-config, --tools, --disable-slash-commands,
+//                --system-prompt, an empty working directory (agent/run.mjs header)
+//   Codex        a fresh CODEX_HOME per run holding only the config written here (no user
+//                config, plugins, memories or credentials unless the operator opts in),
+//                `--strict-config` so an unknown key fails instead of being ignored, every
+//                built-in browser, computer-use, web-search, image and plugin feature off, and
+//                the one MCP server under test named `browser`
+//
+// Codex keeps one tool that cannot be turned off: `exec_command`, its shell (S13 discovery,
+// codex-cli 0.180.0). Its calls are recorded and counted as workarounds by the published rules
+// (lib/replacement.mjs), never hidden. On this bench host Codex's own sandbox cannot start
+// (unprivileged user namespaces are restricted), so a sandboxed shell command fails; that is
+// recorded in the manifest. Arms that need a working shell (agent-browser) are refused on
+// Codex unless the operator names a sandbox mode explicitly (BENCH_CODEX_SANDBOX).
+
+import { mkdirSync, mkdtempSync, writeFileSync, symlinkSync, existsSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { homedir } from "node:os";
+import { spawnSync } from "node:child_process";
+import { measure } from "../lib/transcript.mjs";
+import { callsFromClaude } from "../lib/calls.mjs";
+import { parseEnvelope } from "../lib/measures.mjs";
+import { codexCheck } from "./codex-check.mjs";
+
+/** Offline configuration checks already made in this job, by tool: one per tool (codex-check.mjs). */
+const CODEX_CHECKS = new Map();
+/** The checks made so far, for the job's manifest. */
+export const codexChecks = () => Object.fromEntries(CODEX_CHECKS);
+
+const TEXT_CAP = 300;
+
+/** A TOML string literal (basic string with escapes). */
+const tomlStr = (s) => JSON.stringify(String(s));
+const tomlArr = (a) => `[${a.map(tomlStr).join(", ")}]`;
+
+/**
+ * Codex features turned off for every run: anything that would give the agent a browser or a
+ * page source other than the tool under test, or carry state between runs. Each key was
+ * checked against `codex --strict-config` and `codex features list` (S13 discovery).
+ */
+export const CODEX_FEATURES_OFF = Object.freeze([
+  "shell_tool",
+  "view_image",
+  "browser_use",
+  "browser_use_external",
+  "browser_use_full_cdp_access",
+  "in_app_browser",
+  "computer_use",
+  "image_generation",
+  "plugins",
+  "apps",
+  "memories",
+  // Without this a refused connection is retried forever instead of failing the turn.
+  "unbounded_connection_retries",
+  // Both default on in 0.180.0: one imports memories from other agents installed on the host,
+  // the other offers to install MCP servers a skill depends on.
+  "external_agent_memory_import",
+  "skill_mcp_dependency_install",
+]);
+
+/**
+ * The config.toml for one Codex run. `server` is { command, args, env } or null (a tool with
+ * no MCP server, such as the agent-browser CLI through the shell).
+ */
+export function codexConfig({ model, systemPrompt, server, sandbox }) {
+  const L = [];
+  L.push(`model = ${tomlStr(model)}`);
+  L.push(`approval_policy = "never"`);
+  L.push(`sandbox_mode = ${tomlStr(sandbox)}`);
+  L.push(`web_search = "disabled"`);
+  // The base prompt, as Claude Code receives it through --system-prompt.
+  L.push(`developer_instructions = ${tomlStr(systemPrompt)}`);
+  L.push("", "[features]");
+  for (const f of CODEX_FEATURES_OFF) L.push(`${f} = false`);
+  if (server) {
+    L.push("", "[mcp_servers.browser]");
+    L.push(`command = ${tomlStr(server.command)}`);
+    L.push(`args = ${tomlArr(server.args ?? [])}`);
+    L.push("startup_timeout_sec = 60", "tool_timeout_sec = 180");
+    const env = Object.entries(server.env ?? {});
+    if (env.length) {
+      L.push("", "[mcp_servers.browser.env]");
+      for (const [k, v] of env) L.push(`${k} = ${tomlStr(v)}`);
+    }
+  }
+  // Sub-agent tools (spawn_agent and the rest) come with the model in 0.180.0 and ignore
+  // `[features].multi_agent`; this is the switch Codex names for them. A sub-agent's requests
+  // would not appear in the run's transcript.
+  L.push("", "[agents]", "enabled = false");
+  return L.join("\n") + "\n";
+}
+
+/**
+ * Parse the subset of TOML codexConfig writes (for fake-codex and the tests; the real CLI uses
+ * its own parser): `[table]` headers and `key = value` lines whose
+ * values are JSON-compatible strings, arrays of strings, numbers or booleans.
+ */
+export function parseCodexConfig(text) {
+  const root = {};
+  let cur = root;
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    const h = /^\[([^\]]+)\]$/.exec(line);
+    if (h) {
+      cur = root;
+      for (const k of h[1].split(".")) cur = cur[k] ??= {};
+      continue;
+    }
+    const kv = /^([A-Za-z0-9_]+)\s*=\s*(.+)$/.exec(line);
+    if (!kv) throw new Error(`unparsed config line: ${line}`);
+    cur[kv[1]] = JSON.parse(kv[2]);
+  }
+  return root;
+}
+
+/** A tool_result-like text from a Codex MCP result: its text content items joined. */
+function codexResultText(result) {
+  if (!result) return "";
+  if (typeof result === "string") return result;
+  const content = Array.isArray(result.content) ? result.content : [];
+  return content.filter((c) => c && c.type === "text" && typeof c.text === "string").map((c) => c.text).join("");
+}
+
+/** Item types the parser understands. Anything else is counted, so a live run shows a gap. */
+const CODEX_KNOWN_ITEMS = new Set(["agent_message", "reasoning", "mcp_tool_call", "command_execution", "web_search", "error", "todo_list", "file_change"]);
+
+/**
+ * Read a `codex exec --json` stream into the same measures as a Claude Code transcript.
+ * Events: thread.started, turn.started, item.started/updated/completed, turn.completed (with
+ * usage), turn.failed, error. Only completed items are counted, once each by item id.
+ *
+ * Codex reports usage per turn, not per model request, and reports no request count: the
+ * row's modelRequests is null with that reason, and the token split falls back to bytes/4.
+ * OpenAI usage counts cached input inside input_tokens, and reasoning inside output_tokens.
+ */
+export function parseCodex(lines) {
+  const calls = [];
+  const seen = new Set();
+  let started = false;
+  let usage = null;
+  let failed = null;
+  let finalText = "";
+  let unknownItems = 0;
+  let toolResultBytes = 0;
+  const unknownTypes = new Set();
+  for (const line of lines) {
+    let d;
+    try {
+      d = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (d.type === "thread.started") started = true;
+    if (d.type === "turn.completed") usage = d.usage ?? usage;
+    if (d.type === "turn.failed") failed = d.error?.message ?? "turn failed";
+    if (d.type !== "item.completed" || !d.item) continue;
+    const it = d.item;
+    if (it.id && seen.has(it.id)) continue;
+    if (it.id) seen.add(it.id);
+    if (!CODEX_KNOWN_ITEMS.has(it.type)) {
+      unknownItems++;
+      unknownTypes.add(String(it.type));
+      continue;
+    }
+    if (it.type === "agent_message" && typeof it.text === "string") finalText = it.text;
+    if (it.type === "mcp_tool_call") {
+      let args = it.arguments ?? null;
+      if (typeof args === "string") {
+        try {
+          args = JSON.parse(args);
+        } catch {
+          args = { raw: args };
+        }
+      }
+      const text = codexResultText(it.result);
+      toolResultBytes += Buffer.byteLength(text);
+      const env = parseEnvelope(text);
+      let reason = null;
+      if (env.envelope) {
+        try {
+          reason = JSON.parse(text)?.error?.detail?.reason ?? null;
+        } catch {
+          reason = null;
+        }
+      }
+      calls.push({
+        tool: it.server === "browser" ? it.tool : `${it.server}.${it.tool}`,
+        server: it.server ?? null,
+        args,
+        isError: it.status === "failed" || !!it.error || it.result?.is_error === true || it.result?.isError === true || env.ok === false,
+        code: env.code,
+        reason: typeof reason === "string" ? reason : null,
+        text: text.slice(0, TEXT_CAP),
+      });
+    }
+    if (it.type === "command_execution") {
+      const out = String(it.aggregated_output ?? "");
+      toolResultBytes += Buffer.byteLength(out);
+      const command = Array.isArray(it.command) ? it.command.join(" ") : String(it.command ?? "");
+      calls.push({ tool: "shell", args: { command }, isError: it.status === "failed" || (typeof it.exit_code === "number" && it.exit_code !== 0), code: null, reason: null, text: out.slice(0, TEXT_CAP) });
+    }
+    if (it.type === "web_search") calls.push({ tool: "web_search", args: { query: it.query ?? null }, isError: false, code: null, reason: null, text: "" });
+  }
+  const input = usage?.input_tokens ?? null;
+  const cached = usage?.cached_input_tokens ?? 0;
+  return {
+    started,
+    calls,
+    unknownItems,
+    unknownItemTypes: [...unknownTypes].sort(),
+    usage: { requests: null, totalInput: input, output: usage?.output_tokens ?? null, modelRequests: null, requestsUnmeasured: "codex exec reports usage per turn and no model request count" },
+    metrics: {
+      modelRequests: null,
+      toolCalls: calls.length,
+      toolResultBytes,
+      inputTokens: input === null ? null : input - cached,
+      cacheWriteTokens: null,
+      cacheReadTokens: input === null ? null : cached,
+      outputTokens: usage?.output_tokens ?? null,
+      reasoningTokens: usage?.reasoning_output_tokens ?? null,
+      totalInputTokens: input,
+      costUsd: null,
+      numTurns: null,
+      durationMs: null,
+      apiMs: null,
+      resultSubtype: failed ? "error" : usage ? "success" : null,
+      hasResult: usage !== null || failed !== null,
+      finalText: finalText.slice(-2000),
+      toolResults: calls.map((c) => ({ tool: c.tool, code: c.code, waitedMs: null, ms: null, effect: null, role: null })),
+    },
+    unmeasured: { modelRequests: "codex exec reports usage per turn and no model request count" },
+  };
+}
+
+/**
+ * The harnesses. Each has:
+ *   label, version(cfg)
+ *   prepare({ tool, toolId, fx, work, a, systemPrompt, prompt, cfg }) -> { argv, env, cleanup? }
+ *   parse(lines, tool) -> { metrics, calls, usage, valid, invalidReason, extra }
+ */
+export const HARNESSES = {
+  "claude-code": {
+    label: "Claude Code",
+    version: (cfg) => versionLine([cfg.claudeBin, "--version"]),
+    prepare({ tool, fx, work, a, systemPrompt, prompt, cfg }) {
+      const mcpConfig = join(work, "mcp.json");
+      writeFileSync(mcpConfig, JSON.stringify({ mcpServers: tool.mcp(fx) }));
+      const argv = [
+        cfg.claudeBin, "-p",
+        "--model", a.model,
+        "--setting-sources", "",
+        "--strict-mcp-config", "--mcp-config", mcpConfig,
+        "--tools", tool.builtin,
+        "--allowedTools", ...tool.allowed,
+        "--disable-slash-commands",
+        "--no-session-persistence",
+        "--max-turns", String(a.maxTurns),
+        "--output-format", "stream-json", "--verbose",
+        "--system-prompt", systemPrompt,
+        prompt,
+      ];
+      return { argv, env: {} };
+    },
+    parse(lines, tool) {
+      const m = measure(lines);
+      const { calls, usage } = callsFromClaude(lines);
+      const toolsSeen = m.init?.tools ?? [];
+      const { init: _init, ...metrics } = m;
+      const valid = tool.expectTools(toolsSeen) && !!m.init;
+      return {
+        metrics,
+        calls,
+        usage: { ...usage, totalInput: m.totalInputTokens, output: m.outputTokens },
+        valid,
+        invalidReason: valid ? null : `tool list ${JSON.stringify(toolsSeen)}`,
+        extra: { toolsSeen: toolsSeen.length },
+      };
+    },
+  },
+  codex: {
+    label: "Codex",
+    version: (cfg) => versionLine([cfg.codexBin, "--version"]),
+    async prepare({ tool, toolId, fx, work, a, systemPrompt, prompt, cfg }) {
+      const servers = tool.mcp(fx);
+      const names = Object.keys(servers);
+      if (names.length > 1) throw new Error(`${toolId}: a Codex run takes one MCP server, got ${names.join(", ")}`);
+      const server = names.length ? servers[names[0]] : null;
+      if (!server && !cfg.codexSandbox) {
+        // A CLI arm needs Codex's shell, which cannot run sandboxed on this host.
+        throw new Error(`${toolId} on Codex needs a working shell: set BENCH_CODEX_SANDBOX (an operator decision; docs/benchmarks.md#controls-and-run-plan)`);
+      }
+      // A fresh CODEX_HOME per run, outside the system temporary directory: under /tmp Codex
+      // cannot create the helper binaries its tools use, and warns. HOME is an empty
+      // directory inside it, so nothing under the user's own home (~/.agents/skills,
+      // ~/.codex) is read.
+      mkdirSync(cfg.codexHomeRoot, { recursive: true });
+      const home = mkdtempSync(join(cfg.codexHomeRoot, "run-"));
+      const userHome = join(home, "home");
+      mkdirSync(userHome);
+      writeFileSync(join(home, "config.toml"), codexConfig({ model: a.model, systemPrompt, server, sandbox: cfg.codexSandbox ?? "read-only" }));
+      const env = { CODEX_HOME: home, HOME: userHome };
+      if (cfg.codexAuth !== "api-key") {
+        env.OPENAI_API_KEY = "";
+        env.CODEX_API_KEY = "";
+      }
+      // Ask the real binary, offline, whether it accepts this configuration and what the model
+      // would see, once per tool (codex-check.mjs). The check never has credentials. A failed
+      // check fails the run before any model request.
+      if (!CODEX_CHECKS.has(toolId)) {
+        const checkEnv = { ...env, OPENAI_API_KEY: "", CODEX_API_KEY: "" };
+        const result = await codexCheck({ codexBin: cfg.codexCheckBin ?? cfg.codexBin, env: checkEnv, cwd: work, systemPrompt, expectServer: !!server, codexHome: home });
+        CODEX_CHECKS.set(toolId, result);
+      }
+      const check = CODEX_CHECKS.get(toolId);
+      if (!check.ok) {
+        rmSync(home, { recursive: true, force: true });
+        throw new Error(`${toolId} on Codex: configuration check failed: ${check.problems.join("; ")}`);
+      }
+      // Credentials only on the operator's explicit choice, never for a smoke run or the check.
+      if (cfg.codexAuth === "chatgpt-login") {
+        const src = join(homedir(), ".codex", "auth.json");
+        if (!existsSync(src)) {
+          rmSync(home, { recursive: true, force: true });
+          throw new Error(`BENCH_CODEX_AUTH=chatgpt-login but ${src} does not exist`);
+        }
+        symlinkSync(src, join(home, "auth.json"));
+      }
+      const argv = [
+        cfg.codexBin, "--strict-config", "exec",
+        "--json",
+        "--ephemeral",
+        "--skip-git-repo-check",
+        "-C", work,
+        "-m", a.model,
+        prompt,
+      ];
+      return { argv, env, stdin: "ignore", cleanup: () => rmSync(home, { recursive: true, force: true }) };
+    },
+    parse(lines) {
+      const p = parseCodex(lines);
+      // Valid: the thread started, and every MCP call went to the server under test. Codex
+      // has no event listing the model's tools; the job's manifest records what Codex loaded
+      // (agent/codex-check.mjs, codexChecks() in the manifest), and shell calls are counted, not invalidating.
+      const foreign = p.calls.filter((c) => c.server && c.server !== "browser");
+      const valid = p.started && foreign.length === 0;
+      return {
+        metrics: p.metrics,
+        calls: p.calls,
+        usage: p.usage,
+        valid,
+        invalidReason: valid ? null : !p.started ? "codex did not start a thread" : `calls to other MCP servers: ${[...new Set(foreign.map((c) => c.server))].join(", ")}`,
+        extra: { unknownItems: p.unknownItems, unknownItemTypes: p.unknownItemTypes, unmeasured: p.unmeasured },
+      };
+    },
+  },
+};
+
+function versionLine(argv) {
+  const r = spawnSync(argv[0], argv.slice(1), { encoding: "utf8", timeout: 30000 });
+  return r.status === 0 ? r.stdout.trim().split("\n")[0] : `unavailable (${(r.stderr || r.error?.message || "").trim().slice(0, 200)})`;
+}

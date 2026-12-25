@@ -109,6 +109,19 @@ An arm (`EXPERIMENTS=scoped-reads`, `write-delta`, ...) runs Schlub only. The ot
 
 Adoption as a default needs more than a saving: no new safety failure, unchanged correctness and an improvement outside run-to-run variance ([benchmarks](../docs/benchmarks.md#experiments-that-guide-v1)).
 
+### Cross-build comparison
+
+`node compare.mjs --cross-build --base DIR --arm DIR --out DIR` compares two builds of Schlub instead of an arm with its default: the commits and Schlub binaries may differ, the model, tasks, seeds and suite may not. Only Schlub rows are paired, by task and seed. The difference is always **arm minus base**. The summary opens with a "Cross-build comparison" table that names both commits and the Schlub and fixture binary hashes, and the JSON has the same under `crossBuild`.
+
+- **Still refused.** A model, suite, seed-value, task-set or held-out-suite mismatch refuses the pair, as in default mode. A different fixture binary also refuses it by default, because the test site changed and the tasks may not be the same environment. Pass `--allow-fixture-change` to accept it on purpose: the JSON and Markdown then carry a "Fixture changed between builds" notice with both fixture hashes and both commits. The flag relaxes only that check. Also refused: a different set of Schlub experiments on the two builds (a build comparison has none), a base that is itself an arm, and a build with no recorded commit or Schlub binary hash, or one built from a dirty tree, since its binary cannot be tied to one commit. The arm needs no experiment in this mode.
+- **Bootstrap options.** `--resamples N` (1 to 1,000,000) and `--bootstrap-seed S` (0 to 4294967295) set the task-cluster bootstrap. Defaults: 2,000 resamples, seed 20261223. The values in use are written to the output in cross-build mode. Given without `--cross-build`, they change the output only by recording themselves; without them, default output is unchanged. The statistic is the pair-weighted mean of each resampled draw, and the interval is the 2.5th and 97.5th percentiles of the resampled means (nearest rank).
+- **Reproducing the pre-S6 numbers.** `node lib/reproduce-pre-s6.mjs --runs-root DIR --published evidence/pre-s6/numbers.json --out DIR` reruns the cross-build comparison for the ten pre-S6 pairs (main `ddb3013` against each run's branch, headline and large-page suites) with 10,000 resamples and seed 20261224. It matches each job by the commit, suite and start time in its manifest. Runs 2 to 5 pass `--allow-fixture-change`, exactly where `numbers.json` records a different fixture binary than main's; the report says so for each pair. The verdict has two levels:
+  - **Means and success counts** must each match `numbers.json` exactly or within its published precision. A mismatch, a refused pair or a failed input check exits 1.
+  - **Interval bounds** are reported, not failed. Each published bound is shown beside its republished value from the in-repo method. The script that produced the published bounds is gone, and the in-repo method draws a different bootstrap sample, so the run prints a line saying the bounds differ and why. With every mean and success count matching, the exit status is 0.
+  - **`--seed-sweep N`** (1 to 1,000; off by default) also computes the in-repo bounds for seeds 1 to N and reports whether each published bound lies inside that range.
+
+It writes `reproduction.md` and `reproduction.json` (all ten pairs: means, bounds, seed-range placement and success counts) to `DIR`, and one comparison summary per pair in a subdirectory of `DIR`.
+
 ## Large-page suite
 
 `tasks.mjs` `SCALE_TASKS` uses the fixture's `huge` page ([fixtures](../docs/fixtures-s3.md#huge-a-document-too-large-to-read-whole)) at 6,000 rows, past the size where a whole read is refused (about 5,000). The suite runs as its own jobs (`controller-scale`, `agent-scale`) and never enters the headline totals.
