@@ -30,6 +30,7 @@ import { measure } from "../lib/transcript.mjs";
 import { callsFromClaude } from "../lib/calls.mjs";
 import { parseEnvelope } from "../lib/measures.mjs";
 import { codexCheck } from "./codex-check.mjs";
+import { claudeLimits } from "./usage.mjs";
 
 /** Offline configuration checks already made in this job, by tool: one per tool (codex-check.mjs). */
 const CODEX_CHECKS = new Map();
@@ -71,9 +72,11 @@ export const CODEX_FEATURES_OFF = Object.freeze([
  * The config.toml for one Codex run. `server` is { command, args, env } or null (a tool with
  * no MCP server, such as the agent-browser CLI through the shell).
  */
-export function codexConfig({ model, systemPrompt, server, sandbox }) {
+export function codexConfig({ model, systemPrompt, server, sandbox, effort = "medium" }) {
   const L = [];
   L.push(`model = ${tomlStr(model)}`);
+  // Pinned, not left to the model catalog's default (which a later catalog may change).
+  L.push(`model_reasoning_effort = ${tomlStr(effort)}`);
   L.push(`approval_policy = "never"`);
   L.push(`sandbox_mode = ${tomlStr(sandbox)}`);
   L.push(`web_search = "disabled"`);
@@ -243,6 +246,48 @@ export function parseCodex(lines) {
 }
 
 /**
+ * The per-session tool-call limit, enforced the same way on both harnesses (S13, before the
+ * development baseline). Claude Code's `--max-turns` counts model requests; Codex has no turn,
+ * request or token limit at all (codex-cli 0.180.0: none in `codex exec --help` or its
+ * configuration keys). The one quantity both transcripts show as it happens is a tool call
+ * starting, so the runner stops a session at the first call past the limit, and both
+ * harnesses are held to the same number. `--max-turns` stays on Claude Code as a backstop: a
+ * Claude Code request without a tool call ends the session, so it cannot bind first.
+ *
+ * Counted, once each by ID:
+ *   Claude Code  every `tool_use` block of an assistant message
+ *   Codex        every item that is a tool call (MCP call, shell command, web search, file
+ *                change) or of a type this parser does not know; messages, reasoning, plans
+ *                and errors are not calls
+ * Unavoidable difference: a Codex model in code mode (gpt-6-luna) writes a script that may make
+ * several tool calls in one request. Each call it surfaces is counted, so one request can spend
+ * several calls; on Claude Code several calls in one request are counted the same way.
+ *
+ * Returns a function given each transcript line; it returns true once the limit is passed.
+ */
+export function toolCallLimiter(harness, maxCalls) {
+  const seen = new Set();
+  const NOT_CALLS = new Set(["agent_message", "reasoning", "error", "todo_list"]);
+  return (line) => {
+    if (seen.size > maxCalls) return true;
+    if (!line.includes(harness === "codex" ? '"item.' : '"tool_use"')) return false;
+    let d;
+    try {
+      d = JSON.parse(line);
+    } catch {
+      return false;
+    }
+    if (harness === "codex") {
+      const it = d.item;
+      if ((d.type === "item.started" || d.type === "item.completed") && it && !NOT_CALLS.has(it.type)) seen.add(it.id ?? `${d.type}:${seen.size}`);
+    } else if (d.type === "assistant") {
+      for (const c of d.message?.content ?? []) if (c?.type === "tool_use") seen.add(c.id ?? `anon:${seen.size}`);
+    }
+    return seen.size > maxCalls;
+  };
+}
+
+/**
  * The harnesses. Each has:
  *   label, version(cfg)
  *   prepare({ tool, toolId, fx, work, a, systemPrompt, prompt, cfg }) -> { argv, env, cleanup? }
@@ -264,7 +309,12 @@ export const HARNESSES = {
         "--allowedTools", ...tool.allowed,
         "--disable-slash-commands",
         "--no-session-persistence",
-        "--max-turns", String(a.maxTurns),
+        // One more than the shared tool-call limit, so that limit binds first on both harnesses.
+        "--max-turns", String(a.maxTurns + 1),
+        // Claude Code's own stop on its estimated cost (list API prices; nothing is billed per
+        // token on a subscription). A backstop against a runaway session; the tool-call limit
+        // (toolCallLimiter) is the limit shared with Codex.
+        ...(a.maxBudgetUsd ? ["--max-budget-usd", String(a.maxBudgetUsd)] : []),
         "--output-format", "stream-json", "--verbose",
         "--system-prompt", systemPrompt,
         prompt,
@@ -283,7 +333,8 @@ export const HARNESSES = {
         usage: { ...usage, totalInput: m.totalInputTokens, output: m.outputTokens },
         valid,
         invalidReason: valid ? null : `tool list ${JSON.stringify(toolsSeen)}`,
-        extra: { toolsSeen: toolsSeen.length },
+        // The subscription allowance as reported during the session (agent/usage.mjs).
+        extra: { toolsSeen: toolsSeen.length, subscription: claudeLimits(lines) },
       };
     },
   },
@@ -307,7 +358,7 @@ export const HARNESSES = {
       const home = mkdtempSync(join(cfg.codexHomeRoot, "run-"));
       const userHome = join(home, "home");
       mkdirSync(userHome);
-      writeFileSync(join(home, "config.toml"), codexConfig({ model: a.model, systemPrompt, server, sandbox: cfg.codexSandbox ?? "read-only" }));
+      writeFileSync(join(home, "config.toml"), codexConfig({ model: a.model, systemPrompt, server, sandbox: cfg.codexSandbox ?? "read-only", effort: cfg.codexEffort }));
       const env = { CODEX_HOME: home, HOME: userHome };
       if (cfg.codexAuth !== "api-key") {
         env.OPENAI_API_KEY = "";

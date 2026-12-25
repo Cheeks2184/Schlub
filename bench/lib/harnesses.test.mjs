@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { codexConfig, parseCodexConfig, parseCodex, CODEX_FEATURES_OFF, HARNESSES } from "../agent/harnesses.mjs";
+import { codexConfig, parseCodexConfig, parseCodex, CODEX_FEATURES_OFF, HARNESSES, toolCallLimiter } from "../agent/harnesses.mjs";
 import { readPromptInput, promptProblems } from "../agent/codex-check.mjs";
 import { planFor, selectedPageId, taskUrl } from "./standin.mjs";
 import { tokenAttribution } from "./replacement.mjs";
@@ -17,9 +17,10 @@ import { TASKS, VISIBLE_TASKS, optimumUsesOf, taskById } from "../tasks.mjs";
 const PROMPT = 'Line one with "quotes" and a back\\slash.\nEnd with RESULT: done or RESULT: failed.';
 
 test("the Codex config round-trips and turns every extra off", () => {
-  const text = codexConfig({ model: "gpt-6.3-astra", systemPrompt: PROMPT, server: { command: "/opt/x", args: ["mcp", "--allow", "http://127.0.0.1:1"], env: { A: "1" } }, sandbox: "read-only" });
+  const text = codexConfig({ model: "gpt-6-luna", systemPrompt: PROMPT, server: { command: "/opt/x", args: ["mcp", "--allow", "http://127.0.0.1:1"], env: { A: "1" } }, sandbox: "read-only" });
   const c = parseCodexConfig(text);
-  assert.equal(c.model, "gpt-6.3-astra");
+  assert.equal(c.model, "gpt-6-luna");
+  assert.equal(c.model_reasoning_effort, "medium");
   assert.equal(c.approval_policy, "never");
   assert.equal(c.web_search, "disabled");
   assert.equal(c.developer_instructions, PROMPT);
@@ -150,4 +151,42 @@ test("every task names its optimum operations, and status-text variants add expe
   assert.deepEqual(optimumUsesOf(taskById("T8")), []);
   for (const v of VISIBLE_TASKS) assert.ok(optimumUsesOf(v).includes("expect"), v.id);
   assert.deepEqual(optimumUsesOf({ id: "X", optimumUses: ["find"] }), ["find"]);
+});
+
+test("the tool-call limit counts calls the same way on both harnesses", () => {
+  const J = (o) => JSON.stringify(o);
+  // Claude Code: tool_use blocks of assistant messages, once each by ID (a message can be
+  // streamed more than once), two calls in one message count two.
+  const claude = toolCallLimiter("claude-code", 2);
+  assert.equal(claude(J({ type: "system", subtype: "init", tools: ["mcp__browser__read"] })), false);
+  assert.equal(claude(J({ type: "assistant", message: { id: "m1", content: [{ type: "text", text: "tool_use" }, { type: "tool_use", id: "a" }] } })), false);
+  assert.equal(claude(J({ type: "assistant", message: { id: "m1", content: [{ type: "tool_use", id: "a" }] } })), false, "a repeated block is one call");
+  assert.equal(claude(J({ type: "assistant", message: { id: "m2", content: [{ type: "tool_use", id: "b" }] } })), false, "at the limit, not past it");
+  assert.equal(claude(J({ type: "assistant", message: { id: "m3", content: [{ type: "tool_use", id: "c" }, { type: "tool_use", id: "d" }] } })), true);
+  assert.equal(claude("not json"), true, "stays over once passed");
+  // Codex: tool items (started or completed, once by ID), unknown item types too; messages,
+  // reasoning, plans and errors are not calls.
+  const codex = toolCallLimiter("codex", 2);
+  assert.equal(codex(J({ type: "item.completed", item: { id: "r", type: "reasoning", text: "" } })), false);
+  assert.equal(codex(J({ type: "item.completed", item: { id: "m", type: "agent_message", text: "" } })), false);
+  assert.equal(codex(J({ type: "item.started", item: { id: "1", type: "mcp_tool_call" } })), false);
+  assert.equal(codex(J({ type: "item.completed", item: { id: "1", type: "mcp_tool_call" } })), false, "started then completed is one call");
+  assert.equal(codex(J({ type: "item.started", item: { id: "2", type: "command_execution" } })), false);
+  assert.equal(codex(J({ type: "item.started", item: { id: "3", type: "something_new" } })), true, "an unknown item type counts");
+});
+
+test("Claude Code stops one turn after the shared limit and carries its estimated-cost stop", () => {
+  const work = mkdtempSync(join(tmpdir(), "harness-test-"));
+  try {
+    const tool = { mcp: () => ({}), builtin: "", allowed: ["mcp__browser"] };
+    const cfg = { claudeBin: "claude" };
+    const { argv } = HARNESSES["claude-code"].prepare({ tool, fx: {}, work, a: { model: "claude-haiku-5-5", maxTurns: 40, maxBudgetUsd: 2 }, systemPrompt: "p", prompt: "q", cfg });
+    assert.equal(argv[argv.indexOf("--max-turns") + 1], "41");
+    assert.equal(argv[argv.indexOf("--max-budget-usd") + 1], "2");
+    assert.ok(!argv.includes("--bare"), "--bare would force API-key billing");
+    const off = HARNESSES["claude-code"].prepare({ tool, fx: {}, work, a: { model: "m", maxTurns: 5, maxBudgetUsd: 0 }, systemPrompt: "p", prompt: "q", cfg }).argv;
+    assert.ok(!off.includes("--max-budget-usd"));
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
 });

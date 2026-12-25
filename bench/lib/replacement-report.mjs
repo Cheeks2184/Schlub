@@ -184,7 +184,7 @@ export function replacementMarkdown(s, { title = "Replacement benchmark" } = {})
     );
   }
   L.push("", "## 3. Inference per successful outcome", "");
-  L.push("| Arm | Tool | Successes | Requests per success | Input tokens per success | Output tokens per success | Wall per success (s) | Cost per success (USD) |", "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |");
+  L.push("| Arm | Tool | Successes | Requests per success | Input tokens per success | Output tokens per success | Wall per success (s) | Estimated cost per success (USD, list price; not billed on a subscription) |", "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |");
   for (const g of s.groups) {
     const p = g.perSuccess;
     L.push(`| ${g.arm} | ${g.label} | ${g.successes} | ${fmt(p.modelRequests, 2)} | ${fmt(p.totalInputTokens)} | ${fmt(p.outputTokens)} | ${p.wallMs === null ? "—" : fmt(p.wallMs / 1000, 1)} | ${fmt(p.costUsd, 4)} |`);

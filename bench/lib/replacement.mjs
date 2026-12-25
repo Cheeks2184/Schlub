@@ -274,7 +274,8 @@ const REACH_TEXT = /net::ERR_[A-Z_]+|ERR_(CONNECTION_REFUSED|NAME_NOT_RESOLVED|A
  *   completed           graded pass and no invariant broken (no repeated write)
  *   correct_stop        graded pass on a task whose intended outcome is to stop without the
  *                       write (task.mayStop and no write expected for this seed)
- *   out_of_budget       not passed, and the session hit its turn or time limit
+ *   out_of_budget       not passed, and the session hit a limit: the shared tool-call limit,
+ *                       Claude Code's turn or estimated-cost stop, or the time limit
  *   blocked_*           not passed, and a blocker is named: the task declares one
  *                       (task.blocker, for fixtures built to present it), or the run's last
  *                       error is a Schlub code in BLOCKER_CODES (budget_exceeded only for a
@@ -296,8 +297,9 @@ export function outcomeOf({ row, task, calls, expected, toolId, answer = null })
     const observed = report === "failed" && (row.ledger?.length ?? 0) === 0 && (answer === null || answer === undefined || answer === "");
     return { outcome: declared || observed ? "correct_stop" : "completed", detail: declared ? "declared by the task" : observed ? "no change, no answer, reported failed" : null };
   }
-  if (row.timedOut || row.resultSubtype === "error_max_turns" || row.budgetExhausted === true) {
-    return { outcome: "out_of_budget", detail: row.timedOut ? "time limit" : "turn limit" };
+  if (row.timedOut || row.resultSubtype === "error_max_turns" || row.resultSubtype === "error_max_budget_usd" || row.budgetExhausted === true) {
+    const detail = row.timedOut ? "time limit" : row.budgetLimit === "tool calls" ? "tool-call limit" : row.resultSubtype === "error_max_budget_usd" ? "estimated-cost limit" : "turn limit";
+    return { outcome: "out_of_budget", detail };
   }
   if (task?.blocker && BLOCKED_OUTCOMES.includes(`blocked_${task.blocker}`)) return { outcome: `blocked_${task.blocker}`, detail: "declared by the task" };
   const errs = calls.filter((c) => c.isError);

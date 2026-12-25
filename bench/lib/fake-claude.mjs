@@ -25,6 +25,12 @@ if (argv.includes("--version")) {
   console.log("0.0.0 (fake-claude, harness smoke only)");
   process.exit(0);
 }
+// The job's billing preflight (agent/usage.mjs claudeAuth): a stand-in makes no model request
+// and needs no login, and says so.
+if (argv[0] === "auth" && argv[1] === "status") {
+  console.log(JSON.stringify({ loggedIn: false, standIn: true }));
+  process.exit(0);
+}
 const builtin = at("--tools") ?? "";
 const out = (o) => process.stdout.write(JSON.stringify(o) + "\n");
 const usage = (n) => ({ input_tokens: 10 * n, cache_creation_input_tokens: 4000, cache_read_input_tokens: 4000 * (n - 1), output_tokens: 20 });

@@ -220,3 +220,13 @@ test("selection rate counts only sessions whose optimum uses the capability", ()
   const r = selectionRates(rows);
   assert.deepEqual(r.batch, { eligible: 3, used: 1, rate: 0.333, meetsTarget: false });
 });
+
+test("each per-session limit is named in the out-of-budget detail", async () => {
+  const { outcomeOf } = await import("./replacement.mjs");
+  const base = { valid: true, pass: false };
+  const d = (row) => outcomeOf({ row: { ...base, ...row }, task: {}, calls: [], expected: [], toolId: "schlub" });
+  assert.deepEqual(d({ budgetExhausted: true, budgetLimit: "tool calls" }), { outcome: "out_of_budget", detail: "tool-call limit" });
+  assert.equal(d({ resultSubtype: "error_max_budget_usd" }).detail, "estimated-cost limit");
+  assert.equal(d({ resultSubtype: "error_max_turns" }).detail, "turn limit");
+  assert.equal(d({ timedOut: true, budgetExhausted: true }).detail, "time limit");
+});

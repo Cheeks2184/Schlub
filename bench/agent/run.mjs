@@ -51,7 +51,11 @@
 //
 // Usage: node agent/run.mjs --out DIR [--suite headline|visible|scale | --heldout DIR] [--tools a,b]
 //          [--tasks T1,T2] [--seeds N | --seed-values 1-20] [--model claude-haiku-5-5] [--max-turns 40]
-//          [--timeout-ms 300000] [--report]
+//          [--timeout-ms 300000] [--max-budget-usd 2] [--stop-at-use 0.8] [--max-invalid-streak 3] [--report]
+//
+// --max-turns is the per-session tool-call limit, enforced identically on both harnesses
+// (harnesses.mjs toolCallLimiter). Consumption controls and what is measured versus estimated:
+// agent/usage.mjs.
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync, appendFileSync, readFileSync, existsSync, copyFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -69,7 +73,8 @@ import { measure } from "../lib/transcript.mjs";
 import { summarizeRows, summarizeSuites, toMarkdown } from "../lib/agent-report.mjs";
 import { expectedWritesOf, recoveryFields } from "../lib/measures.mjs";
 import { parseReport, parseHeldoutAnswer, summarizeHeldout, heldoutMarkdown } from "../lib/heldout-report.mjs";
-import { HARNESSES, codexChecks } from "./harnesses.mjs";
+import { HARNESSES, codexChecks, toolCallLimiter } from "./harnesses.mjs";
+import { UsageGuard, billingVarsSet, claudeAuth, codexAccount } from "./usage.mjs";
 import { outcomeOf, workaroundsOf, flowOf, capabilitiesOf, tokenAttribution, RULES_VERSION } from "../lib/replacement.mjs";
 import { summarizeReplacement, replacementMarkdown } from "../lib/replacement-report.mjs";
 import { probeMcp } from "../lib/tool-probe.mjs";
@@ -107,6 +112,8 @@ const CFG = {
   // Where each Codex run's isolated CODEX_HOME is made (and removed after the run). Outside the
   // system temporary directory, where Codex cannot install its tool helpers.
   codexHomeRoot: process.env.BENCH_CODEX_HOME_ROOT || join(homedir(), ".cache", "schlub-bench", "codex-homes"),
+  // Codex reasoning effort, pinned in each run's config (gpt-6-luna's catalog default is medium).
+  codexEffort: process.env.BENCH_CODEX_EFFORT || "medium",
 };
 
 // The base system prompt, identical for every tool.
@@ -230,10 +237,10 @@ async function loadHeldout(dir) {
 }
 
 /** Default model per harness when --model is not given. */
-const DEFAULT_MODEL = { "claude-code": "claude-haiku-5-5", codex: "gpt-6.3-astra" };
+const DEFAULT_MODEL = { "claude-code": "claude-haiku-5-5", codex: "gpt-6-luna" };
 
 function parseArgs(argv) {
-  const a = { out: null, suite: "headline", tools: ["schlub", "playwright", "agent-browser"], tasks: null, seeds: 1, seedValues: null, model: null, harness: "claude-code", maxTurns: 40, timeoutMs: 300000, report: false };
+  const a = { out: null, suite: "headline", tools: ["schlub", "playwright", "agent-browser"], tasks: null, seeds: 1, seedValues: null, model: null, harness: "claude-code", maxTurns: 40, timeoutMs: 300000, maxBudgetUsd: 2, stopAtUse: 0.8, maxInvalidStreak: 3, report: false };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
     const v = () => argv[++i];
@@ -249,10 +256,18 @@ function parseArgs(argv) {
     else if (k === "--harness") a.harness = v();
     else if (k === "--max-turns") a.maxTurns = Number(v());
     else if (k === "--timeout-ms") a.timeoutMs = Number(v());
+    // Consumption controls (agent/usage.mjs). --max-budget-usd 0 turns Claude Code's own cost
+    // stop off; the other two are job-level stops between sessions.
+    else if (k === "--max-budget-usd") a.maxBudgetUsd = Number(v());
+    else if (k === "--stop-at-use") a.stopAtUse = Number(v());
+    else if (k === "--max-invalid-streak") a.maxInvalidStreak = Number(v());
     else if (k === "--report") a.report = true;
     else throw new Error(`unknown argument ${k}`);
   }
   if (!a.out) throw new Error("--out DIR is required");
+  for (const [k, x, lo, hi] of [["--max-turns", a.maxTurns, 1, 1000], ["--max-budget-usd", a.maxBudgetUsd, 0, 100], ["--stop-at-use", a.stopAtUse, 0.01, 1], ["--max-invalid-streak", a.maxInvalidStreak, 1, 1000]]) {
+    if (!Number.isFinite(x) || x < lo || x > hi) throw new Error(`${k} must be a number from ${lo} to ${hi}`);
+  }
   if (!HARNESSES[a.harness]) throw new Error(`unknown harness ${a.harness} (harnesses: ${Object.keys(HARNESSES).join(", ")})`);
   a.model ??= DEFAULT_MODEL[a.harness];
   if (a.heldout) {
@@ -290,7 +305,7 @@ function parseAnswer(text) {
   }
 }
 
-async function runOne({ a, toolId, task, seed, outDir, systemExtra, sizes }) {
+async function runOne({ a, toolId, task, seed, outDir, systemExtra, sizes, allowance = null }) {
   const tool = TOOLS[toolId];
   const harness = HARNESSES[a.harness];
   const fx = HELDOUT ? await HELDOUT.startFixture() : await startFixture(CFG.fixtureBin);
@@ -318,6 +333,11 @@ async function runOne({ a, toolId, task, seed, outDir, systemExtra, sizes }) {
     const t0 = performance.now();
     const lines = [];
     let stderr = "";
+    // The tool-call limit shared by both harnesses (toolCallLimiter in harnesses.mjs): the
+    // session is stopped at the first call past it, like a timeout. The call that crossed it
+    // may already be running; its effect, if any, is in the ledger the grader reads.
+    const overLimit = toolCallLimiter(a.harness, a.maxTurns);
+    let limitHit = false;
     const timedOut = await new Promise((done) => {
       const [cmd, ...args] = wrap(runId, prep.argv);
       const child = spawn(cmd, args, { cwd: work, env, stdio: ["ignore", "pipe", "pipe"] });
@@ -327,8 +347,13 @@ async function runOne({ a, toolId, task, seed, outDir, systemExtra, sizes }) {
         buf += c;
         let n;
         while ((n = buf.indexOf("\n")) >= 0) {
-          lines.push(buf.slice(0, n));
+          const line = buf.slice(0, n);
+          lines.push(line);
           buf = buf.slice(n + 1);
+          if (!limitHit && overLimit(line)) {
+            limitHit = true;
+            child.kill("SIGTERM");
+          }
         }
       });
       child.stderr.setEncoding("utf8");
@@ -347,6 +372,11 @@ async function runOne({ a, toolId, task, seed, outDir, systemExtra, sizes }) {
     });
     row.wallMs = Math.round(performance.now() - t0);
     row.timedOut = timedOut;
+    row.toolCallLimit = a.maxTurns;
+    if (limitHit) {
+      row.budgetExhausted = true;
+      row.budgetLimit = "tool calls";
+    }
     try {
       Object.assign(row, readStats(runId));
     } catch (e) {
@@ -360,6 +390,13 @@ async function runOne({ a, toolId, task, seed, outDir, systemExtra, sizes }) {
     // Tool results are used for the verification measures only; they are not stored in rows.
     const toolResults = m.toolResults;
     Object.assign(row, parsed.extra ?? {});
+    // Consumption, labelled (agent/usage.mjs): tokens and requests above are measured; the
+    // cost Claude Code reports is an estimate at list API prices, not a charge, on a
+    // subscription. The allowance snapshot is measured by the provider: Claude Code's own
+    // report during the session, or the Codex account read just before it.
+    row.billing = "subscription";
+    row.costIsEstimate = row.costUsd !== null && row.costUsd !== undefined;
+    if (a.harness === "codex") row.subscription = allowance;
     row.valid = parsed.valid;
     if (!row.valid) row.invalidReason = `${parsed.invalidReason}; stderr ${stderr.slice(0, 400)}`;
     await new Promise((r) => setTimeout(r, SETTLE_MS));
@@ -538,6 +575,26 @@ async function main() {
     for (const t of a.tasks) findTask(t);
   }
   if (a.report) return reportOnly(a);
+  // Subscriptions only (agent/usage.mjs): refuse a job that could bill per token.
+  const billingVars = billingVarsSet(a.harness, process.env);
+  if (billingVars.length && process.env.BENCH_ALLOW_API_BILLING !== "1") {
+    throw new Error(`${billingVars.join(", ")} set: ${HARNESSES[a.harness].label} would bill per token instead of using the subscription login; unset ${billingVars.length > 1 ? "them" : "it"}`);
+  }
+  if (a.harness === "codex" && CFG.codexAuth === "api-key" && process.env.BENCH_ALLOW_API_BILLING !== "1") {
+    throw new Error("BENCH_CODEX_AUTH=api-key bills per token; use chatgpt-login (the subscription)");
+  }
+  let billing;
+  if (a.harness === "claude-code") {
+    billing = claudeAuth(CFG.claudeBin);
+    if (!billing.ok) throw new Error(`Claude Code: ${billing.problem}`);
+  } else billing = { codexAuth: CFG.codexAuth };
+  // Codex sessions with a login re-read the account's allowance before each session, so a
+  // job never starts one that would draw on paid credits. Without a login (the stand-in
+  // smoke) no model request is possible and there is nothing to read.
+  const readCodex = a.harness === "codex" && CFG.codexAuth === "chatgpt-login" ? () => codexAccount({ codexBin: CFG.codexBin, homeRoot: CFG.codexHomeRoot }) : null;
+  const guard = new UsageGuard({ harness: a.harness, stopAt: a.stopAtUse, maxInvalidStreak: a.maxInvalidStreak, readCodex });
+  const preflight = await guard.before();
+  if (preflight.stop) throw new Error(`not starting: ${preflight.stop}`);
   const outDir = resolve(a.out);
   const rawDir = join(outDir, "transcripts");
   mkdirSync(rawDir, { recursive: true });
@@ -579,6 +636,17 @@ async function main() {
     tasks: a.tasks,
     maxTurns: a.maxTurns,
     timeoutMs: a.timeoutMs,
+    // Per-session limits and job-level stops (agent/usage.mjs, toolCallLimiter).
+    limits: {
+      toolCalls: a.maxTurns,
+      claudeMaxTurns: a.harness === "claude-code" ? a.maxTurns + 1 : null,
+      claudeMaxBudgetUsdEstimate: a.harness === "claude-code" ? a.maxBudgetUsd || null : null,
+      timeoutMs: a.timeoutMs,
+      stopAtAllowanceUse: a.stopAtUse,
+      maxInvalidStreak: a.maxInvalidStreak,
+    },
+    billing: { mode: "subscription", ...billing },
+    ...(a.harness === "codex" ? { codexEffort: CFG.codexEffort } : {}),
     masterSeed: MASTER_SEED,
     // Present only when --seed-values replaced the tasks' own seed lists.
     ...(a.seedValues ? { seedValues: a.seedValues } : {}),
@@ -625,7 +693,13 @@ async function main() {
         // Stop only between runs; a resumed job skips every finished run.
         stopped = shouldStop();
         if (stopped) break outer;
-        const row = await runOne({ a, toolId, task, seed, outDir: rawDir, systemExtra: extras[toolId], sizes: sizesOf(toolId) });
+        const g = await guard.before();
+        if (g.stop) {
+          stopped = `consumption guard: ${g.stop}`;
+          break outer;
+        }
+        const row = await runOne({ a, toolId, task, seed, outDir: rawDir, systemExtra: extras[toolId], sizes: sizesOf(toolId), allowance: g.snapshot });
+        guard.after(row);
         rows.push(row);
         appendFileSync(rowsPath, JSON.stringify(row) + "\n");
         // On a sealed suite the console shows progress only: task IDs, grader reasons and
@@ -645,6 +719,9 @@ async function main() {
   }
   // What Codex would show the model for each tool, from the offline check (codex-check.mjs).
   if (a.harness === "codex") writeFileSync(join(outDir, "codex-check.json"), JSON.stringify(codexChecks(), null, 2) + "\n");
+  // The allowance at the start and end of this invocation (measured by the provider), appended
+  // per invocation so a resumed job keeps every segment.
+  appendFileSync(join(outDir, "usage.jsonl"), JSON.stringify({ at: new Date().toISOString(), harness: a.harness, model: a.model, sessions: rows.length, stopped, ...guard.summary() }) + "\n");
   if (stopped) {
     console.error(`stopped (${stopped}) after ${rows.length} runs; rerun the same command to resume`);
     process.exit(STOPPED_EXIT);

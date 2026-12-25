@@ -1,0 +1,79 @@
+// Tests for the consumption controls (agent/usage.mjs): billing refusal, the allowance readers
+// and the job guard. Synthetic inputs of the shapes observed with Claude Code 2.1.358 and
+// codex-cli 0.180.0; no CLI, no login, no model request.
+
+import test from "node:test";
+import assert from "node:assert/strict";
+import { billingVarsSet, claudeLimits, highestUse, codexAllowance, allowanceStop, UsageGuard } from "../agent/usage.mjs";
+
+const rateEvent = (utilization, extra = {}) =>
+  JSON.stringify({
+    type: "rate_limit_event",
+    rate_limit_info: {
+      status: "allowed",
+      rateLimitType: "seven_day",
+      overageStatus: "rejected",
+      isUsingOverage: false,
+      unifiedWindows: { seven_day: { utilization, resetsAt: 1798538400, status: "allowed" } },
+      usageScopes: { others: { "264d05e766ec": { utilization: 0.08, resets_at: 1798538400, at_limit: false } } },
+      ...extra,
+    },
+  });
+
+test("a billing variable refuses the job; empty or unrelated ones do not", () => {
+  assert.deepEqual(billingVarsSet("claude-code", { ANTHROPIC_API_KEY: "x", OPENAI_API_KEY: "y" }), ["ANTHROPIC_API_KEY"]);
+  assert.deepEqual(billingVarsSet("claude-code", { ANTHROPIC_API_KEY: "", CLAUDE_CODE_USE_BEDROCK: "1" }), ["CLAUDE_CODE_USE_BEDROCK"]);
+  assert.deepEqual(billingVarsSet("codex", { CODEX_API_KEY: "k", ANTHROPIC_API_KEY: "x" }), ["CODEX_API_KEY"]);
+  assert.deepEqual(billingVarsSet("codex", {}), []);
+});
+
+test("Claude Code's allowance comes from the last rate_limit_event, figures only", () => {
+  const s = claudeLimits(["{}", rateEvent(0.19), "not json", rateEvent(0.21)]);
+  assert.equal(s.windows.seven_day.utilization, 0.21);
+  assert.deepEqual(s.scopes, [{ utilization: 0.08, atLimit: false }]);
+  assert.ok(!JSON.stringify(s).includes("264d05e766ec"), "opaque scope IDs are dropped");
+  assert.equal(highestUse(s), 0.21);
+  assert.equal(claudeLimits(['{"type":"result"}']), null);
+});
+
+test("the Codex allowance keeps figures, never balances or IDs", () => {
+  const r = {
+    ordinaryUsageAllowed: false,
+    rateLimitsByLimitId: { codex: { primary: { usedPercent: 100, windowDurationMins: 10080, resetsAt: 1798322027 }, secondary: null, credits: { hasCredits: true, balance: "123.4" }, spendControlReached: false, planType: "prolite", rateLimitReachedType: "rate_limit_reached" } },
+    accountId: "acct-1",
+  };
+  const a = codexAllowance({ type: "chatgpt", email: "x@example.com" }, r);
+  assert.equal(a.usedPercent, 100);
+  assert.equal(a.ordinaryUsageAllowed, false);
+  assert.equal(a.hasCredits, true);
+  const text = JSON.stringify(a);
+  for (const leak of ["123.4", "acct-1", "example.com"]) assert.ok(!text.includes(leak), leak);
+  assert.match(allowanceStop(a, 0.8), /used up.*paid credits.*resets 2026-12-26/);
+});
+
+test("the guard stops on a high allowance, a limit, overage, or a run of invalid sessions", async () => {
+  assert.equal(allowanceStop(claudeLimits([rateEvent(0.5)]), 0.8), null);
+  assert.match(allowanceStop(claudeLimits([rateEvent(0.8)]), 0.8), /80% used/);
+  assert.match(allowanceStop(claudeLimits([rateEvent(0.1, { isUsingOverage: true })]), 0.8), /overage/);
+  assert.match(allowanceStop(claudeLimits([rateEvent(0.1, { status: "rejected" })]), 0.8), /status is rejected/);
+  const codexOk = codexAllowance({ type: "chatgpt" }, { ordinaryUsageAllowed: true, rateLimits: { primary: { usedPercent: 79 } } });
+  assert.equal(allowanceStop(codexOk, 0.8), null);
+  assert.match(allowanceStop({ ...codexOk, usedPercent: 85 }, 0.8), /85% used/);
+  assert.match(allowanceStop({ ...codexOk, authType: "apiKey" }, 0.8), /not a ChatGPT subscription/);
+
+  const g = new UsageGuard({ harness: "claude-code", stopAt: 0.8, maxInvalidStreak: 2 });
+  assert.equal((await g.before()).stop, null, "no snapshot yet: the first session runs");
+  g.after({ valid: true, subscription: claudeLimits([rateEvent(0.3)]) });
+  g.after({ valid: false });
+  assert.equal((await g.before()).stop, null);
+  g.after({ valid: false });
+  assert.match((await g.before()).stop, /2 invalid sessions in a row/);
+  g.after({ valid: true, subscription: claudeLimits([rateEvent(0.9)]) });
+  assert.match((await g.before()).stop, /90% used/);
+  assert.equal(g.summary().highestUseChange, 0.6);
+
+  let reads = 0;
+  const cg = new UsageGuard({ harness: "codex", readCodex: async () => (++reads === 1 ? { ok: true, ...codexOk } : { ok: false, problem: "deadline" }) });
+  assert.equal((await cg.before()).stop, null);
+  assert.match((await cg.before()).stop, /cannot read the Codex allowance: deadline/, "an unreadable allowance fails closed");
+});

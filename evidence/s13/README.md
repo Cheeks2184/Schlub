@@ -90,6 +90,29 @@ A stand-in pass checked that the suite loads through `bench/agent/run.mjs --held
 
 [Benchmarks](../../docs/benchmarks.md#outcome-of-each-run) states the outcome, workaround, flow, selection-rate and token rules; `bench/lib/replacement.mjs` implements them (rules version 1), and `bench/lib/replacement.test.mjs` covers each class.
 
+## Before the baseline
+
+Prepared on 2026-12-25 after the maintainer approved increments 1 and 2, named the benchmark models and authorized the pilot ([plan](../../docs/benchmarks.md#controls-and-run-plan)). Bench code only.
+
+**The Codex model.** The maintainer named GPT Luna and excluded Astra. The account's own model list, which Codex fetched from the service on 2026-12-25, offers `gpt-6-luna` ("GPT-6-Luna", listed) and an older `gpt-5.6-luna`. The arm uses `gpt-6-luna`. Its catalog entry is code mode only, with reasoning effort `medium` by default and a 272,000-token context window. The effort is pinned at `medium` in every run's configuration. The offline check passed for all three tools with it. Codex accepted the configuration under `--strict-config`, loaded only the `browser` server (Schlub 12 tools, Playwright MCP 25, Chrome DevTools MCP 38) and showed no leak. The model sees 19,262 to 19,514 bytes of developer text and 11,062 bytes of tool definitions: `exec`, `wait`, `request_user_input_async` and `clock.sleep`. The first pilot session confirms that the service accepts the identifier.
+
+**Equal turn limits.** Codex has no turn, request or token limit: `codex exec --help` and the 0.180.0 configuration keys offer none. Claude Code's `--max-turns` counts model requests, which Codex does not report. Both streams show each tool call as it starts, so the runner now holds both harnesses to one tool-call limit (40). The session stops at the first call past the limit, and the row is out of budget with the detail `tool-call limit`. Claude Code keeps `--max-turns` at 41 as a backstop. The remaining differences are in the [benchmark rules](../../docs/benchmarks.md#harnesses-as-run). Checked with a stand-in run at a limit of 1: two calls, stopped, `out_of_budget`, no leftover process.
+
+**Consumption.** Both harnesses run on the maintainer's subscriptions:
+
+- Claude Code is signed in with claude.ai on the Max plan, and no API key is set.
+- Codex has a ChatGPT login whose `auth.json` holds no API key.
+
+A job now refuses to start if a billing variable is set, which was checked with `ANTHROPIC_API_KEY`, or if Claude Code is not on a subscription login. Rows mark measured and estimated figures apart:
+
+- **Claude Code** reports its cost with `costBasis: "list"`. It is an estimate at list prices, and the report columns now say so.
+- **Subscription allowances:**
+  - Claude Code reports a `rate_limit_event` during each session. All 90 transcripts of the usability pass carry one.
+  - Codex's allowance is read through `account/rateLimits/read` before each Codex session, with no model request.
+- **Claude Code's `--max-budget-usd`** works on the subscription. With a cap of $0.0001, one Haiku request ended with `error_max_budget_usd` and `terminal_reason: budget_exhausted`, at an estimated $0.00097.
+
+**Blocker found: the Codex allowance is used up.** On 2026-12-25 at 17:46 UTC, the Codex account reported its weekly window 100% used, with `ordinaryUsageAllowed: false` and `rate_limit_reached`. It resets on 2026-12-26 at 21:53 UTC. The account also holds paid credits, so a Codex session before the reset would draw on them. That is separately paid usage, which the assignment excludes. The consumption guard therefore refuses to start a Codex session while ordinary usage is not allowed, and it rereads the allowance before every session. Arm C waits for the reset. Arms A and B are not affected.
+
 ## Checks
 
 On `987bcbc` (the branch with main at `f9f4725` merged in), Ubuntu 24.04, Chrome 159.0.8154.112, release build with `--locked`.
@@ -118,7 +141,7 @@ The only production change against main is `src/protocol/outcome.rs` and `src/pr
 
 ## Not done
 
-- **No model-driven run.** The baseline needs the maintainer's authorization ([run plan](../../docs/benchmarks.md#controls-and-run-plan)). The model-driven gate stays blocked.
-- **Codex nested calls are not observed.** With `gpt-6.3-astra`, Codex calls tools through a JavaScript `exec` tool. Whether `codex exec --json` reports the browser calls made inside it as separate items needs a model run; the pilot checks it first.
-- **agent-browser on Codex** waits for the maintainer's sandbox decision.
+- **No model-driven run on this branch.** The pilot and baseline were authorized on 2026-12-25 and run against main after this branch merges ([run plan](../../docs/benchmarks.md#controls-and-run-plan)).
+- **Codex nested calls are not observed.** With `gpt-6.3-astra` and `gpt-6-luna`, Codex calls tools through a JavaScript `exec` tool. Whether `codex exec --json` reports the browser calls made inside it as separate items needs a model run; the pilot checks it first.
+- **agent-browser on Codex** is dropped by the maintainer's decision (2026-12-25): its shell cannot run sandboxed on this host, and the host's sandbox restrictions stay as they are.
 - **Native integrations** (Claude in Chrome, the Codex app browser) are not testable on this host; reasons in the [probe record](../../docs/benchmarks.md#baselines).

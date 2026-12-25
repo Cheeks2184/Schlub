@@ -22,8 +22,8 @@
 //   - every skill root must sit inside the run's CODEX_HOME: Codex also reads the user's
 //     `~/.agents/skills`, which an isolated HOME removes.
 //
-// Facts this rests on were observed with codex-cli 0.180.0 and gpt-6.3-astra (S13
-// discovery, docs/benchmarks.md#codex-harness). A later CLI may render differently; the
+// Facts this rests on were observed with codex-cli 0.180.0, first with gpt-6.3-astra and then
+// with gpt-6-luna, the benchmark's Codex model (S13, docs/benchmarks.md#harnesses-as-run). A later CLI may render differently; the
 // check then fails closed and names what it could not find.
 
 import { spawn, spawnSync } from "node:child_process";

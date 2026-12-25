@@ -62,11 +62,12 @@ S6 has not started. By [D17](docs/decisions/D17-replacement-readiness.md) it now
 - **Stand-ins** drive every tool on both harnesses end to end without a model. The Codex check found and closed three leaks of the operator's setup (personal skills, sub-agent tools, memory import).
 - Write-delta and scoped-reads stay off. Rich-text editing is recorded as a [capability gap](docs/agent-native-review.md#rejected-and-deferred).
 - **Checks** on `987bcbc` (main merged): workspace 337 passed, `npm test` 130 passed, fmt and clippy clean, S1, S2 and S3 gates pass. One intermittent test failure on the way is recorded in the [evidence](evidence/s13/README.md#checks).
+- **Before the baseline** (approved and authorized 2026-12-25, [evidence](evidence/s13/README.md#before-the-baseline)). Arm C is GPT-6 Luna (`gpt-6-luna`, effort `medium`), in place of Astra. One tool-call limit holds on both harnesses. Jobs run only on subscription logins, report the allowance used apart from Claude Code's estimated cost, and stop on their own before a limit, overage or paid credits. The Codex allowance was used up on 2026-12-25, so arm C waits for its reset (2026-12-26 21:53 UTC). `npm test` 137 passed.
 
 **Next.**
 
-1. The maintainer reviews `t3/s13-turn-economy` and decides on the [run plan](docs/benchmarks.md#controls-and-run-plan): the pilot (36 sessions), then the R0 baseline on main (1,680 sessions on three arms). Also open: the sandbox setting for agent-browser on Codex, and Codex credentials for model runs.
-2. After the baseline is recorded, increments 3 to 5, one hypothesis at a time.
+1. Merge `t3/s13-turn-economy`, then run the authorized [pilot](docs/benchmarks.md#controls-and-run-plan) (33 sessions) against main. If it is clean, run the R0 baseline (1,540 sessions on three arms, arm C after its allowance resets) and publish it for the maintainer's review.
+2. Increments 3 to 5, the sealed confirmation run, default changes and S14 wait for the maintainer's review of the baseline.
 
 Still open in [D17](docs/decisions/D17-replacement-readiness.md#still-open): who performs the security review, whether S7b is built, and who writes the sealed tasks for later strata. The Opus and GPT arms were named on 2026-12-25, the native integrations probed and S13's sealed suite written.
 
