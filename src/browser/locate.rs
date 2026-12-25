@@ -16,7 +16,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use tokio::time::Instant;
 
-use super::index::{PageIndex, Subtree};
+use super::index::{Held, PageIndex, Subtree};
 use super::refs::{Lookup, Retirement};
 use super::session::Session;
 use super::{BrowserError, Res};
@@ -1020,6 +1020,14 @@ impl Session {
         match idx.by_backend(entry.backend) {
             Some(i) => {
                 let n = &idx.nodes[i];
+                // Behind a modal dialog Chrome blanks the element's role and
+                // name. It is still the same element on the page, so the ref
+                // stays live (unresolved in the tree, like a hidden element)
+                // instead of being retired as changed: it works again once
+                // the dialog closes (held-out evaluation, H17).
+                if n.ignored && n.held != Held::No && idx.covered {
+                    return Ok(live(None));
+                }
                 if n.role != entry.role || n.name != entry.name || idx.context(i) != entry.ctx {
                     return retire(RefState::Changed);
                 }

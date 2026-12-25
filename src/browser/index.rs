@@ -89,6 +89,12 @@ pub struct AxNode {
     /// Whitespace-normalized accessible name, at most [`MAX_NAME`] bytes.
     pub name: String,
     pub ignored: bool,
+    /// Why an ignored node is ignored, when the reason is one that keeps the
+    /// element on the page (a modal dialog, `inert`, `aria-hidden`), as
+    /// opposed to being uninteresting or presentational. Chrome blanks such a
+    /// node's role and name, so its ref must not be read as having changed
+    /// meaning while a dialog covers it (see [`PageIndex::covered`]).
+    pub held: Held,
     pub parent: Option<usize>,
     /// Depth in the full tree (root is 0).
     pub depth: usize,
@@ -134,10 +140,33 @@ impl AxNode {
     }
 }
 
+/// Ignore reasons that leave the element on the page ([`AxNode::held`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Held {
+    #[default]
+    No,
+    /// Outside an open modal `<dialog>` (`activeModalDialog`).
+    Modal,
+    /// Under `aria-hidden="true"` or `inert`. Pages use both for content they
+    /// keep off screen (carousels, closed menus), so this alone does not mean
+    /// a dialog covers the page.
+    Hidden,
+}
+
 /// An indexed tree.
 #[derive(Debug, Clone, Default)]
 pub struct PageIndex {
     pub nodes: Vec<AxNode>,
+    /// A modal dialog covers the rest of the page (held-out evaluation,
+    /// usability pass): Chrome then leaves everything outside the dialog out
+    /// of the tree, so a target that matches nothing may still be on the page.
+    /// Absence is then no evidence that something went away, and conditions
+    /// that absence would decide stay undecided (`predicate::find`). Set when
+    /// some node is held back by an open modal `<dialog>` (`showModal`), or
+    /// when a modal dialog (`aria-modal`) is open while content is
+    /// `aria-hidden` or `inert` (the way script dialog libraries hide the
+    /// page behind them).
+    pub covered: bool,
     by_backend: HashMap<i64, usize>,
     /// The tree had more than [`MAX_INDEX_NODES`] nodes.
     pub incomplete: bool,
@@ -229,6 +258,8 @@ impl PageIndex {
             }
         }
         idx.compute_text();
+        let modal_open = idx.nodes.iter().any(|n| !n.ignored && matches!(n.role.as_str(), "dialog" | "alertdialog") && n.flag("modal"));
+        idx.covered = idx.nodes.iter().any(|n| n.held == Held::Modal || (modal_open && n.held == Held::Hidden));
         Some(idx)
     }
 
@@ -548,7 +579,27 @@ pub fn index_name(raw: &str) -> String {
 }
 
 fn node_from(n: &Value, parent: Option<usize>, depth: usize) -> AxNode {
-    let role = n["role"]["value"].as_str().unwrap_or_default().to_string();
+    let role = match n["role"]["value"].as_str().unwrap_or_default() {
+        // A `<summary>` (the label that opens and closes a `<details>`
+        // section) is Chrome's internal `DisclosureTriangle`, which no view
+        // listed: collapsed sections looked like plain headings with nothing
+        // under them (held-out evaluation, H04: 4 of 5 sessions never opened
+        // one). It is a button that toggles, and says so with `expanded`.
+        "DisclosureTriangle" => "button",
+        r => r,
+    }
+    .to_string();
+    let reasons = n["ignoredReasons"].as_array();
+    let held_for = |names: &[&str]| reasons.is_some_and(|rs| rs.iter().any(|r| r["name"].as_str().is_some_and(|x| names.contains(&x))));
+    let held = if n["ignored"] != true {
+        Held::No
+    } else if held_for(&["activeModalDialog"]) {
+        Held::Modal
+    } else if held_for(&["ariaHiddenElement", "ariaHiddenSubtree", "inertElement", "inertSubtree"]) {
+        Held::Hidden
+    } else {
+        Held::No
+    };
     let name = index_name(n["name"]["value"].as_str().unwrap_or_default());
     let props = n["properties"]
         .as_array()
@@ -559,6 +610,7 @@ fn node_from(n: &Value, parent: Option<usize>, depth: usize) -> AxNode {
         role,
         name,
         ignored: n["ignored"] == true,
+        held,
         parent,
         depth,
         end: 0,
@@ -569,9 +621,22 @@ fn node_from(n: &Value, parent: Option<usize>, depth: usize) -> AxNode {
         doc: n["schlubDoc"].as_u64().unwrap_or(0) as usize,
         value: match &n["value"]["value"] {
             Value::String(v) => cap(&normalize_ws(v), MAX_VALUE),
-            Value::Number(v) => v.to_string(),
+            Value::Number(v) => number_value(v),
             _ => String::new(),
         },
+    }
+}
+
+/// A numeric value as a person reads it. Chrome keeps a range control's value
+/// (`<input type=number>`, sliders) as a 32-bit float and reports it widened,
+/// so a typed 51.86 arrived as 51.86000061035156 (held-out evaluation, H14:
+/// agents doubted the amount they had typed). A value that is exactly a 32-bit
+/// float is written at that precision, which is all Chrome kept; any other
+/// number is written as reported.
+fn number_value(v: &serde_json::Number) -> String {
+    match v.as_f64() {
+        Some(f) if f.is_finite() && f64::from(f as f32) == f => (f as f32).to_string(),
+        _ => v.to_string(),
     }
 }
 

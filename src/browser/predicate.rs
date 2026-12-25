@@ -159,6 +159,12 @@ impl Pass {
             self.notes.push(v);
         }
     }
+
+    /// Some reading in this pass found a modal dialog covering the page
+    /// ([`PageIndex::covered`]).
+    fn covered(&self) -> bool {
+        self.index.as_ref().is_some_and(|(i, _)| i.covered) || self.parts.iter().any(|(_, (i, _))| i.covered)
+    }
 }
 
 impl Pass {
@@ -220,6 +226,11 @@ impl Pass {
         Ok(&self.parts.last().expect("just pushed").1)
     }
 }
+
+/// Why a target that matches nothing is not taken as gone while a modal
+/// dialog is open ([`PageIndex::covered`]).
+const COVERED: &str = "A dialog is open and covers the rest of the page, so whether the target is still there cannot be checked until it closes. \
+Read the dialog first: it may be asking you to confirm.";
 
 /// How a target resolved for a condition.
 enum Found {
@@ -529,6 +540,12 @@ impl Session {
                 };
                 let n = n.unwrap_or(0);
                 let ok = min.is_none_or(|m| n >= m) && max.is_none_or(|m| n <= m);
+                // Behind a modal dialog, matches are missing from the count, so
+                // a count can only be too low: an upper bound proves nothing.
+                if ok && max.is_some() && pass.covered() {
+                    pass.note(json!({"condition": kind, "target": Session::describe(target), "count": n, "reason": COVERED}));
+                    return Ok(Tri::Unknown(COVERED.into()));
+                }
                 if !ok {
                     pass.note(json!({"condition": kind, "target": Session::describe(target), "count": n}));
                 }
@@ -552,14 +569,19 @@ impl Session {
         // On a page read in parts, the part is chosen by counting the target
         // (or its `within`) over the whole document: what that count says
         // means here what a whole-page match would mean (pre-S6).
-        let (idx, loader) = match pass.index_for(self, sel, deadline).await {
-            Ok(v) => v,
-            Err(e) if e.code == ErrorCode::NotFound => return Ok(Found::Absent),
+        let read = match pass.index_for(self, sel, deadline).await {
+            Ok(v) => Some(v),
+            Err(e) if e.code == ErrorCode::NotFound => None,
             Err(e) if is_undecided(&e) => return Ok(Found::Undecided(e.message, e.candidates)),
             Err(e) if e.detail.as_ref().is_some_and(|d| d["reason"] == "text_too_common") => {
                 return Ok(Found::Undecided(e.message, Vec::new()));
             }
             Err(e) => return Err(e),
+        };
+        // A `within` that matches nothing: undecided too while a dialog covers
+        // the page (see below).
+        let Some((idx, loader)) = read else {
+            return Ok(if pass.covered() { Found::Undecided(COVERED.into(), Vec::new()) } else { Found::Absent });
         };
         if let SelectorKind::Ref(r) = &sel.kind {
             // The element the ref was issued for, looked up before `ref_state`
@@ -603,6 +625,13 @@ impl Session {
             });
         }
         match self.matches(idx, loader, sel, deadline).await {
+            // Nothing matches while a modal dialog covers the page: the target
+            // may be behind the dialog, which Chrome leaves out of the tree.
+            // Held-out evaluation, H17 (5 of 5 sessions on both builds): a
+            // Remove click opened a confirmation dialog, and `hidden` on the
+            // row answered verified although nothing had been removed.
+            Ok(hits) if hits.is_empty() && idx.covered => Ok(Found::Undecided(COVERED.into(), Vec::new())),
+            Err(e) if e.code == ErrorCode::NotFound && idx.covered => Ok(Found::Undecided(COVERED.into(), Vec::new())),
             Ok(hits) => Ok(match hits.as_slice() {
                 [] => Found::Absent,
                 [h] => Found::One(self.target_for(idx, loader, *h)),

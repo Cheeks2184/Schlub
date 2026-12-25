@@ -310,6 +310,7 @@ pub fn page_html(name: &str, query: &str) -> Result<String, PageError> {
         "protected" => protected_page(query, seed)?,
         "huge" => huge_page(query, seed)?,
         "findedge" => findedge_page(query, seed)?,
+        "covered" => covered_page(query, seed)?,
         _ => return Err(PageError::NotFound),
     };
     Ok(html)
@@ -1411,6 +1412,68 @@ fn findedge_page(query: &str, seed: u32) -> Result<String, PageError> {
         body.push_str("</tbody></table>");
     }
     Ok(document("findedge", "Edges", seed, "", &body, ""))
+}
+
+// ---------------------------------------------------------------------------------------
+// covered: what a dialog hides, closed sections and number fields (usability pass,
+// defects found by the held-out evaluation)
+// ---------------------------------------------------------------------------------------
+
+/// Contacts whose Remove buttons ask first, in a modal dialog. While the dialog
+/// is open Chrome leaves the rest of the page out of the accessibility tree, so
+/// a row that is only behind the dialog must never read as removed. `kind=aria`
+/// builds the dialog the way script libraries do (`role=dialog aria-modal` plus
+/// `aria-hidden` on the page) instead of `<dialog>.showModal()`. Also: a closed
+/// and an open `<details>` section (its `<summary>` is a button) and a number
+/// field (Chrome keeps its value as a 32-bit float).
+fn covered_page(query: &str, seed: u32) -> Result<String, PageError> {
+    let aria = match query_param(query, "kind") {
+        None => false,
+        Some("aria") => true,
+        Some(_) => return Err(PageError::BadRequest),
+    };
+    let dialog = if aria {
+        r##"<div id="confirm" role="dialog" aria-modal="true" aria-labelledby="confirm-text" hidden><p id="confirm-text"></p><button type="button" id="yes">Remove</button><button type="button" id="no">Cancel</button></div>"##
+    } else {
+        r##"<dialog id="confirm" aria-labelledby="confirm-text"><p id="confirm-text"></p><button type="button" id="yes">Remove</button><button type="button" id="no">Cancel</button></dialog>"##
+    };
+    let body = format!(
+        r##"<main id="page">
+<h1>Contacts</h1>
+<table aria-label="Contacts"><thead><tr><th>Name</th><th></th></tr></thead><tbody>
+<tr><td>Ada Byron</td><td><button type="button" class="remove" data-name="Ada Byron">Remove</button></td></tr>
+<tr><td>Grace Hopper</td><td><button type="button" class="remove" data-name="Grace Hopper">Remove</button></td></tr>
+<tr><td>Alan Turing</td><td><button type="button" class="remove" data-name="Alan Turing">Remove</button></td></tr>
+</tbody></table>
+<section aria-label="Storage">
+<details><summary><strong>Archive</strong></summary><label><input type="checkbox" id="compress" checked> Compress backups</label></details>
+<details open><summary>Backups</summary><p>Daily at noon</p></details>
+<label for="amount">Amount</label> <input id="amount" type="number" step="0.01">
+</section>
+</main>
+{dialog}"##
+    );
+    let script = format!(
+        r##"const ARIA = {aria};
+const dlg = document.getElementById('confirm');
+const page = document.getElementById('page');
+let row = null;
+const open = () => {{ if (ARIA) {{ page.setAttribute('aria-hidden', 'true'); dlg.hidden = false; }} else dlg.showModal(); }};
+const close = () => {{ if (ARIA) {{ page.removeAttribute('aria-hidden'); dlg.hidden = true; }} else dlg.close(); }};
+document.querySelectorAll('button.remove').forEach((b) => b.addEventListener('click', () => {{
+  row = b.closest('tr');
+  document.getElementById('confirm-text').textContent = 'Remove ' + b.dataset.name + '?';
+  open();
+}}));
+document.getElementById('no').addEventListener('click', close);
+document.getElementById('yes').addEventListener('click', () => {{
+  ledger('remove', row.cells[0].textContent);
+  row.remove();
+  close();
+}});
+"##
+    );
+    Ok(document("covered", "Contacts", seed, "", &body, &script))
 }
 
 // ---------------------------------------------------------------------------------------

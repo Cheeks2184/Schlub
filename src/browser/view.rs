@@ -374,6 +374,13 @@ fn record(idx: &PageIndex, i: usize, role: &str, r: &str, depth: Option<u32>) ->
             rec.insert("level".into(), pval.clone());
         } else if STATES.contains(&pname.as_str()) && !(pval == &Value::Bool(false) || pval == "false") {
             states.insert(pname.clone(), pval.clone());
+        } else if pname == "expanded" && role == "button" {
+            // A button that opens a section or menu says when it is closed:
+            // what it controls is not in the view until it is opened
+            // (held-out evaluation, H04: a closed section read as an empty
+            // heading). Chrome sets `expanded` only on controls that expand.
+            // Other false states stay omitted to keep views short.
+            states.insert(pname.clone(), json!(false));
         }
     }
     if !states.is_empty() {
