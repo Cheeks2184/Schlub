@@ -706,8 +706,11 @@ impl Session {
     /// resolves (PR #17 review: `{"css": "dialog[open] button"}` with `max`
     /// could otherwise never be confirmed). Only its `within`, resolved in the
     /// accessibility tree, can be missing behind the dialog.
+    ///
+    /// Only the target's own document counts: a modal dialog in a frame
+    /// hides nothing in the top document (PR #17 review).
     pub async fn behind_modal(&self, idx: &PageIndex, loader: &str, sel: &Selector, deadline: Instant) -> bool {
-        if !idx.covered {
+        if !idx.covers_frame(sel.frame.as_deref()) {
             return false;
         }
         let css = matches!(sel.kind, SelectorKind::Css(_));
@@ -1073,7 +1076,7 @@ impl Session {
                 // stays live (unresolved in the tree, like a hidden element)
                 // instead of being retired as changed: it works again once
                 // the dialog closes (held-out evaluation, H17).
-                if n.ignored && n.held != Held::No && idx.covered {
+                if n.ignored && n.held != Held::No && idx.covers(n.doc) {
                     return Ok(live(None));
                 }
                 if n.role != entry.role || n.name != entry.name || idx.context(i) != entry.ctx {
