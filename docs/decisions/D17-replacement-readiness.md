@@ -122,10 +122,10 @@ A capability an unfamiliar agent does not find or use is not delivered. Every ag
 ## Still open
 
 1. Who performs the independent security review, and when.
-2. The GPT model for the Codex arm, and the Opus version, pinned when a run is authorized.
-3. Whether Stagehand and the native integrations can be run repeatably on the bench host.
+2. The GPT model for the Codex arm, and the Opus version, pinned when a run is authorized. *Named 2026-12-25: Opus 5.5 (`claude-opus-5-5`) and GPT-6.3 Astra (`gpt-6.3-astra`); pinned in each run's manifest.*
+3. Whether Stagehand and the native integrations can be run repeatably on the bench host. *Probed in S13 ([record](../benchmarks.md#baselines)): Claude in Chrome and the Codex app browser are not testable here; Stagehand makes its own model calls and needs a separate budget.*
 4. Whether S7b is built, decided at S7a's close.
-5. Who writes the next sealed tasks: for S13's confirmation run, now that per-task results of the present suite have informed fixes, and for reading, public-mode, collection, form and page-data claims.
+5. Who writes the next sealed tasks: for S13's confirmation run, now that per-task results of the present suite have informed fixes, and for reading, public-mode, collection, form and page-data claims. *S13's suite is done: suite 2, written on 2026-12-25 by an independent agent (20 tasks × 5 seeds, [record](../../evidence/s13/README.md#sealed-suite-2)). The later strata remain open.*
 
 ## Revisit when
 

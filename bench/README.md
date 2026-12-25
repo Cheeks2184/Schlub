@@ -175,6 +175,26 @@ ALLOW_DIRTY=1 bench/overnight.sh run
 
 `jobs.sh` refuses to publish a smoke run under `evidence/`.
 
+**Driving the real tool (S13).** With `BENCH_STANDIN_DRIVE=1`, the stand-in starts the browser tool exactly as the harness configured it (the MCP server from `--mcp-config`, or the agent-browser CLI), opens the task page, reads it once and prints a transcript with those real calls and synthetic usage marked `standin: true`. That checks tool wiring, the transcript parser, the grader and the replacement report against every tool, still without a model:
+
+```sh
+cd bench
+BENCH_CLAUDE=$PWD/lib/fake-claude.mjs BENCH_STANDIN_DRIVE=1 \
+  BENCH_PLAYWRIGHT_CLI=... BENCH_CHROME_DEVTOOLS_CLI=... BENCH_AGENT_BROWSER=.../node_modules/.bin/agent-browser \
+  node agent/run.mjs --out OUT --tools schlub,playwright,chrome-devtools,agent-browser --tasks T7 --seeds 1
+```
+
+**Codex.** `--harness codex` runs the same tasks through `codex exec --json` ([harnesses](../docs/benchmarks.md#harnesses-as-run)). `bench/lib/fake-codex.mjs` is its stand-in: it checks the configuration the harness wrote and exits non-zero if a required setting is missing. Point `BENCH_CODEX_CHECK` at the real `codex` so the real CLI validates the configuration offline before the first run of each tool, with no credentials and no model request:
+
+```sh
+BENCH_CODEX=$PWD/lib/fake-codex.mjs BENCH_CODEX_CHECK=$(command -v codex) BENCH_STANDIN_DRIVE=1 \
+  node agent/run.mjs --harness codex --out OUT --tools schlub,playwright,chrome-devtools --tasks T7 --seeds 1
+```
+
+The check's findings go to `OUT/codex-check.json`. Each Codex run gets its own `CODEX_HOME` under `BENCH_CODEX_HOME_ROOT` (default `~/.cache/schlub-bench/codex-homes`, removed after the run). A CLI tool (agent-browser) is refused on Codex unless `BENCH_CODEX_SANDBOX` names a sandbox mode, and credentials are passed only with `BENCH_CODEX_AUTH=api-key` or `chatgpt-login`.
+
+**Replacement report.** Every agent job also writes `replacement.json` and `replacement.md` ([rules](../docs/benchmarks.md#outcome-of-each-run)): success with every outcome class, blockers and workarounds, inference per successful outcome with the token split, safety and reports, per-session figures with the worst case, the selection rate and the model gap. `--report` rewrites it from `runs.jsonl` without running anything. The existing `summary.md` is unchanged.
+
 The commands below run one layer directly, without the job wrapper.
 
 ## Layout
