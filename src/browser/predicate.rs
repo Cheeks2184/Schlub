@@ -562,6 +562,13 @@ impl Session {
             Err(e) => return Err(e),
         };
         if let SelectorKind::Ref(r) = &sel.kind {
+            // The element the ref was issued for, looked up before `ref_state`
+            // retires it, so a change of meaning can say what the element
+            // holds now.
+            let before = match self.refs.lock().expect("refs poisoned").lookup(r) {
+                super::refs::Lookup::Live(e) => Some(e.backend),
+                _ => None,
+            };
             return Ok(match self.ref_state(idx, loader, r, deadline).await? {
                 RefState::Live(t) => Found::One(t),
                 RefState::Gone => Found::Absent,
@@ -571,10 +578,27 @@ impl Session {
                 // item's element for the next one (benchmark run 2, T1 s2:
                 // `hidden` on the deleted row's ref answered outcome_unknown),
                 // so the reason names the form that can decide it.
-                RefState::Changed | RefState::Retired => Found::Never(format!(
-                    "Ref {r} no longer points at the element it was issued for, so the condition cannot be checked. Observe again and use the new ref. \
+                // The condition stays undecided: the element now holding
+                // something else does not show that the item went away (a row
+                // whose status text changed changes meaning too, while still
+                // shown). What the element holds now is kept as an
+                // observation (page content), so the caller can read the
+                // likely outcome without another request (usability pass: T1
+                // sessions spent a read on exactly this).
+                RefState::Changed | RefState::Retired => {
+                    if let Some(i) = before.and_then(|b| idx.by_backend(b)) {
+                        let n = &idx.nodes[i];
+                        let mut now = json!({"role": n.role, "name": super::locate::truncate(&n.name, MAX_OBSERVED_VALUE)});
+                        if let Some(c) = idx.place(i, 80) {
+                            now["item"] = json!(c);
+                        }
+                        pass.note(json!({"ref": r, "nowHolds": now, "source": "untrusted_page"}));
+                    }
+                    Found::Never(format!(
+                        "Ref {r} no longer points at the element it was issued for, so the condition cannot be checked. Observe again and use the new ref. \
                      To expect that an item goes away, name it by role and text, such as {{\"role\":\"row\",\"hasText\":\"…\"}}: a list may reuse its element for the next item."
-                )),
+                    ))
+                }
                 RefState::Unknown => Found::Never(format!("Ref {r} was never issued in this session.")),
             });
         }
@@ -618,11 +642,11 @@ impl Session {
         // and call it "a view of the whole page" (benchmark: L2 s8 expected
         // changedSince on an r1 it had invented after a find, which makes no
         // revision).
-        if self.views.lock().expect("views poisoned").get(rev).is_none() {
-            return Ok(Tri::Never(
-                ErrorCode::StaleView,
-                format!("Revision r{rev} is not available (never issued or too old). Observe again and use the new revision."),
-            ));
+        {
+            let views = self.views.lock().expect("views poisoned");
+            if views.get(rev).is_none() {
+                return Ok(Tri::Never(ErrorCode::StaleView, super::view::unknown_revision(rev, views.issued(rev))));
+            }
         }
         let part = self.part_of_revision(rev);
         let read = match &part {
@@ -660,10 +684,8 @@ impl Session {
             Ok(b) => b,
             Err(Unusable::OtherDocument) => return Ok(Tri::True),
             Err(Unusable::Unknown) => {
-                return Ok(Tri::Never(
-                    ErrorCode::StaleView,
-                    format!("Revision r{rev} is not available (never issued or too old). Observe again and use the new revision."),
-                ));
+                let issued = self.views.lock().expect("views poisoned").issued(rev);
+                return Ok(Tri::Never(ErrorCode::StaleView, super::view::unknown_revision(rev, issued)));
             }
             Err(Unusable::Incomplete) => {
                 return Ok(Tri::Never(

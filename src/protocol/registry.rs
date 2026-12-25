@@ -99,7 +99,7 @@ pub const OPS: &[OpSpec] = &[
     OpSpec {
         name: "request",
         available: true,
-        summary: "Check or cancel an earlier request by its ID, or list recent requests and their effects.",
+        summary: "Check or cancel a request whose answer never arrived (timeout, lost connection), or list recent ones.",
         planned_for: None,
         persistent_only: true,
         mcp: Some(Hints { read_only: false, destructive: false, idempotent: false, open_world: false }),
@@ -263,7 +263,8 @@ fn compact_predicate() -> Value {
             "kind": {"type": "string", "enum": PREDICATE_KINDS},
             "target": {"type": "object"},
             "value": {"type": "boolean"}, "text": s, "equals": n, "min": n, "max": n,
-            "origin": s, "pathPrefix": s, "state": s, "revision": s,
+            "origin": s, "pathPrefix": s, "state": s,
+            "revision": {"type": "string", "description": "From an observe answer; find has none."},
             "of": {"type": "array", "items": {"type": "object"}}
         },
         "required": ["kind"],
@@ -308,7 +309,7 @@ fn predicate_at(levels: usize, d: Detail) -> Value {
         "origin": {"type": "string", "description": "urlMatches: exact origin, e.g. https://example.test."},
         "pathPrefix": {"type": "string", "pattern": "^/", "description": "urlMatches: the path starts with this."},
         "state": {"type": "string", "enum": ["domContentLoaded", "load"], "description": "documentReady. Default domContentLoaded."},
-        "revision": {"type": "string", "pattern": "^r[0-9]{1,20}$", "description": "changedSince: true when that view of the page has changed (focus moves alone do not count)."}
+        "revision": {"type": "string", "pattern": "^r[0-9]{1,20}$", "description": "changedSince: true when that view of the page has changed (focus moves alone do not count). Use a revision from an earlier observe answer; find answers have none."}
     });
     if levels > 0 {
         props["of"] = json!({"type": "array", "minItems": 1, "maxItems": limits::MAX_PREDICATE_LEAVES, "items": predicate_at(levels - 1, d), "description": "all, any: the conditions to combine."});

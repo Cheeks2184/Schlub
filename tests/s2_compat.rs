@@ -240,3 +240,60 @@ fn a_browser_running_without_its_sandbox_is_refused() {
     assert_eq!(o["effect"], "none");
     assert_eq!(code, 4);
 }
+
+/// A tool call without an `id` gets one made up by the server, and that ID
+/// never collides with one the caller already chose (usability pass: agents
+/// copied the generated `mcp-N` pattern, and the server's next made-up ID
+/// then collided with theirs and was refused). A clash a caller causes is
+/// refused with nothing sent, naming the earlier request.
+///
+/// The fake browser fails the compatibility check, so every call is admitted
+/// to the request ledger and answered without a real browser.
+#[test]
+fn made_up_ids_never_collide_with_chosen_ones() {
+    use std::io::{BufRead, BufReader};
+    let f = Fakes::new("ids");
+    let old = f.browser("chrome", "Google Chrome 120.0.6099.109");
+    let mut child = Command::new(exe())
+        .args(["mcp", "--engine", old.to_str().unwrap()])
+        .env_remove("SCHLUB_ENGINE")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut input = child.stdin.take().unwrap();
+    let mut output = BufReader::new(child.stdout.take().unwrap());
+    // One call at a time: each answer is read before the next call is sent,
+    // so admission order is the order below.
+    let mut call = |n: u64, args: Value| -> Value {
+        let tool = json!({"jsonrpc": "2.0", "id": n, "method": "tools/call", "params": {
+            "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28"},
+            "name": "schlub_navigate", "arguments": args}});
+        writeln!(input, "{tool}").unwrap();
+        let mut line = String::new();
+        output.read_line(&mut line).unwrap();
+        serde_json::from_str::<Value>(&line).unwrap()["result"]["structuredContent"].clone()
+    };
+    let go = json!({"kind": "go", "url": "http://127.0.0.1:9/"});
+    let mut chosen = go.clone();
+    chosen["id"] = json!("mcp-1");
+    let first = call(1, chosen);
+    assert_eq!(first["id"], "mcp-1", "{first}");
+    assert_eq!(first["error"]["code"], "engine_incompatible", "{first}");
+    // No ID: the made-up one skips `mcp-1`, which the caller already used.
+    let second = call(2, go.clone());
+    assert_eq!(second["error"]["code"], "engine_incompatible", "{second}");
+    assert_ne!(second["id"], "mcp-1", "{second}");
+    // A caller that reuses an ID for a different request is refused with
+    // nothing sent, and told what the ID was used for.
+    let mut clash = json!({"kind": "go", "url": "http://127.0.0.1:9/other"});
+    clash["id"] = json!("mcp-1");
+    let third = call(3, clash);
+    assert_eq!(third["error"]["code"], "id_conflict", "{third}");
+    assert_eq!(third["effect"], "none", "{third}");
+    let msg = third["error"]["message"].as_str().unwrap();
+    assert!(msg.contains("earlier navigate request") && msg.contains("Nothing was sent"), "{msg}");
+    drop(input);
+    assert!(child.wait().unwrap().success());
+}

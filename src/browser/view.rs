@@ -661,6 +661,24 @@ pub fn apply(base: &[Value], d: &Delta) -> Option<Vec<Value>> {
 // Revision cache and paging
 // ---------------------------------------------------------------------------
 
+/// The `stale_view` message for a revision this tab does not hold.
+///
+/// The usability pass found most such refusals (112 of 119 in the pre-S6
+/// benchmark) were revisions an agent made up, usually `r1`, after reading
+/// the page only with `find`, which issues none. Saying where revisions come
+/// from, and what to expect instead, removes the guess rather than inviting
+/// another one; no revision number is suggested.
+pub fn unknown_revision(rev: u64, issued: bool) -> String {
+    if issued {
+        format!("Revision r{rev} is too old to compare: this tab keeps only its recent revisions. Observe again and use the new revision.")
+    } else {
+        format!(
+            "Revision r{rev} was never issued on this tab. Revisions come only from observe answers (semantic or structure view); find answers have none. \
+             To check what an action did, expect what should change instead, such as textEquals, visible or hidden on a target."
+        )
+    }
+}
+
 /// Why a stored view cannot be used.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Unusable {
@@ -695,6 +713,12 @@ impl ViewCache {
         }
         self.snaps.push_back(Snapshot { rev: self.last_rev, loader: loader.to_string(), spec: spec.clone(), records, complete });
         self.last_rev
+    }
+
+    /// Whether `rev` was ever issued on this tab (it may since have been
+    /// evicted). Tells an invented revision from an old one.
+    pub fn issued(&self, rev: u64) -> bool {
+        rev >= 1 && rev <= self.last_rev
     }
 
     pub fn get(&self, rev: u64) -> Option<&Snapshot> {

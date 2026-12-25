@@ -418,6 +418,20 @@ The [pre-S6 pass](optimization.md) adds one observe argument and no operation. S
 | Undecidable expectations | An `act` whose `expect` can never be decided before the input (a revision never issued or gone, a retired ref, a failed download) is refused before any input with that condition's code, `effect: none` and `detail.permanent: true`. It used to be sent and answered `outcome_unknown`. A revision that was never issued is `stale_view` at any page size. |
 | Instructions | Name `find`, `check`, and request status for an answer that never arrived (1,005 bytes, budget 1 KiB). The tool list with the file group is 16,382 bytes (budget 16 KiB). |
 
+## Usability pass (branch, not merged)
+
+The [usability pass](usability.md) changes answers and wording only: no operation, argument or error code is added or removed.
+
+| Change | Behavior |
+| --- | --- |
+| Made-up request IDs | A tool call without an `id` gets a made-up one that is never an ID already used in the session. Before, the made-up `mcp-N` could equal one the caller had chosen: the new request was refused as `id_conflict`, or, when identical, answered with the earlier result and never run. |
+| `id_conflict` | The message names the earlier request's operation and whether it is still running, says nothing was sent, and says to send it again with a new ID. `next` stays `inspect_receipt`. |
+| `stale_view` for an unknown revision | A revision never issued on the tab says so, and where revisions come from (semantic and structure observe answers; `find` has none). For an expectation it suggests expecting what should change instead. An evicted revision says it is too old. The compact schema describes `revision`. |
+| Re-purposed refs in conditions | Still undecidable (`outcome_unknown` after input, with `detail.permanent`). `detail.observed` adds `{ref, nowHolds: {role, name, item?}, source: "untrusted_page"}`: what the element holds now. |
+| `act` scroll-to-find | `data.found`: a semantic observe (with text records) scoped to the found element, at most 24 records and 4 KiB, with its own revision. Left out if it cannot be read. |
+| Unconfirmed wording | `outcome_unknown` after delivered input says to read `detail.observed`, send the observe in `detail.check`, and report a result nothing confirms as sent but unconfirmed, not as failed. The MCP instructions say the same. |
+| `request` description | "Check or cancel a request whose answer never arrived (timeout, lost connection), or list recent ones." The tool list with the file group is 16,319 bytes. |
+
 ## Adapter conformance
 
 - **CLI** emits one result on stdout for `run --json`. Human help and redacted diagnostics use stderr during machine operation. Exit 0 success, 2 invalid input, 3 policy or handoff required, 4 browser/session failure, 5 timeout, cancellation or uncertain effect, 1 other failure (including refused targets such as `not_found` or `stale_ref`). Trust the structured effect field for recovery.

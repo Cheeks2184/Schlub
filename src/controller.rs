@@ -180,11 +180,25 @@ impl Controller {
                             .phase("admit"),
                         started,
                     ),
-                    Admit::Conflict => fail(
+                    // Nothing of this request ran. The message names what the
+                    // ID was used for, so a caller that reused an ID by
+                    // accident (the usability pass found agents copying the
+                    // generated `mcp-N` pattern) sees at once that this is a
+                    // naming clash, not a problem with the page, and that
+                    // sending it again under a new ID is safe.
+                    Admit::Conflict { op, done } => fail(
                         &id,
                         ErrorBody::new(
                             ErrorCode::IdConflict,
-                            "This ID was already used for a different request in this session. Use a new ID; check the earlier one with `request status`.",
+                            if done {
+                                format!(
+                                    "The ID {id:?} was already used for an earlier {op} request in this session. Nothing was sent for this one. Send it again with a new ID."
+                                )
+                            } else {
+                                format!(
+                                    "The ID {id:?} belongs to an earlier {op} request that is still running. Nothing was sent for this one. Send it again with a new ID, and check the earlier one with `request status`."
+                                )
+                            },
                         )
                         .phase("admit"),
                         started,
@@ -222,6 +236,13 @@ impl Controller {
             }
         };
         outcome.bounded(limits::MAX_RESULT_BYTES)
+    }
+
+    /// Whether a request with this ID was admitted in this lifetime (persistent
+    /// mode). Adapters that make up IDs use it to never pick one a caller
+    /// already chose.
+    pub fn id_used(&self, id: &str) -> bool {
+        self.ledger.lock().expect("ledger poisoned").contains(id)
     }
 
     /// Ask a running request to stop (persistent mode). Returns false if unknown.

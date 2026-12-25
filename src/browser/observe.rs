@@ -203,12 +203,11 @@ impl Session {
         let snap = {
             let views = self.views.lock().expect("views poisoned");
             match views.get(rev) {
-                None => Err(Unusable::Unknown),
-                Some(s) if s.loader != loader => Err(Unusable::OtherDocument),
+                None => Err(stale_view(rev, Unusable::Unknown, views.issued(rev))),
+                Some(s) if s.loader != loader => Err(stale_view(rev, Unusable::OtherDocument, true)),
                 Some(s) => Ok(s.clone()),
             }
-        }
-        .map_err(|u| stale_view(rev, u))?;
+        }?;
         if offset > snap.records.len() {
             return Err(BrowserError::new(ErrorCode::InvalidRequest, "The cursor is past the end of its view."));
         }
@@ -230,9 +229,8 @@ impl Session {
         };
         let base = {
             let views = self.views.lock().expect("views poisoned");
-            views.base(since, &loader).cloned()
-        }
-        .map_err(|u| stale_view(since, u))?;
+            views.base(since, &loader).cloned().map_err(|u| stale_view(since, u, views.issued(since)))
+        }?;
         let scope = match &base.spec.scope {
             None => None,
             Some(r) => match self.ref_state(&idx, &loader, r, deadline).await? {
@@ -664,9 +662,15 @@ impl Session {
 }
 
 /// `stale_view` for a base that cannot give an exact answer.
-pub fn stale_view(rev: u64, why: Unusable) -> BrowserError {
+pub fn stale_view(rev: u64, why: Unusable, issued: bool) -> BrowserError {
     let msg = match why {
-        Unusable::Unknown => format!("Revision r{rev} is not available (never issued in this session, or too old). Observe again."),
+        Unusable::Unknown if issued => {
+            format!("Revision r{rev} is too old: this tab keeps only its recent revisions. Observe again and use the new revision.")
+        }
+        // Made up (see `view::unknown_revision`): say where revisions come from.
+        Unusable::Unknown => format!(
+            "Revision r{rev} was never issued on this tab. Revisions and cursors come only from observe answers (semantic or structure view); find answers have none. Observe again."
+        ),
         Unusable::OtherDocument => format!("Revision r{rev} belongs to a page that has since been replaced. Observe again."),
         Unusable::Incomplete => {
             format!("Revision r{rev} was too large to store completely, so changes cannot be computed from it. Observe with a `scope`.")

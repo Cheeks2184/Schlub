@@ -1027,6 +1027,32 @@ impl Session {
         if let Some(n) = self.network_note(gate.marked_at()) {
             evidence["network"] = n;
         }
+        // Scroll-to-find: the element it found, as a scoped semantic view
+        // with refs and a revision, so acting on what is inside it needs no
+        // second find. The usability pass counted 5.6 finds per large-page
+        // session on the branch: find, scrollTo, find again for the refs
+        // inside the item, act. Bounded like a small observe; left out when
+        // it cannot be read (the action itself already happened).
+        if done.evidence["kind"] == "scrolledTo"
+            && let Some(r) = done.target.as_ref().and_then(|t| t.r#ref.clone())
+        {
+            let a = crate::protocol::request::ObserveArgs {
+                view: crate::protocol::request::View::Semantic,
+                // The item's own text too: its controls alone ("Delete",
+                // "Open") do not say which item was found.
+                include_text: true,
+                max_bytes: FOUND_VIEW_BYTES,
+                max_nodes: FOUND_VIEW_NODES,
+                scope: Some(Selector::new(crate::protocol::request::SelectorKind::Ref(r))),
+                depth: None,
+                since: None,
+                cursor: None,
+                find: None,
+            };
+            if let Ok(v) = self.observe(&a, deadline).await {
+                data["found"] = v;
+            }
+        }
         // Sent but not proven: the one read that would show the result. The S4
         // benchmark's unconfirmed writes were followed by reads that the page
         // refused (too large to read whole) in 8 of 135 cases, and request
@@ -2754,6 +2780,11 @@ fn protected_entry(t: Target, delivered: bool) -> Done {
     }
 }
 
+/// Size of the view of the element a scroll-to-find found (`data.found`):
+/// an item and its controls, not a page.
+const FOUND_VIEW_BYTES: usize = 4096;
+const FOUND_VIEW_NODES: usize = 24;
+
 /// Same-origin requests listed by the `network-hints` experiment.
 const MAX_NETWORK_NOTES: usize = 4;
 
@@ -2850,7 +2881,7 @@ fn unmet(e: BrowserError, done: &Done, expect: &Predicate, loading: bool) -> Bro
         )
     } else if done.delivered {
         format!(
-            "The input reached its target, but the expected result {what}. Do not repeat the action: the site may already have acted on it. Read detail.observed, observe the page, and report the result as unconfirmed if nothing on the page shows it."
+            "The input reached its target, but the expected result {what}. Do not repeat the action: the site may already have acted on it. Read detail.observed and send the observe in detail.check. If nothing there shows the result, report the action as sent but unconfirmed, not as failed."
         )
     } else {
         format!(

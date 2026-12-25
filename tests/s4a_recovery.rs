@@ -181,6 +181,13 @@ async fn preparation_never_verifies_an_action() {
     assert_eq!((code(&o), o.effect), ("outcome_unknown", Effect::Unknown), "{}", show(&o));
     let d = detail(&o);
     assert_eq!(d["delivered"], true, "{d}");
+    // Unconfirmed is not failed (usability pass: agents with only "done" or
+    // "failed" to report said "failed" for writes that had landed). The
+    // message names the read to send and how to report it, and never
+    // suggests sending the click again.
+    let msg = &o.error.as_ref().unwrap().message;
+    assert!(msg.contains("Do not repeat the action") && msg.contains("detail.check") && msg.contains("not as failed"), "{msg}");
+    assert!(d["check"].is_object(), "the read it names is there: {d}");
     let note = d["observed"].as_array().and_then(|a| a.iter().find(|n| n["condition"] == "changedSince")).cloned();
     let note = note.unwrap_or_else(|| panic!("the error says what the condition saw: {d}"));
     assert_eq!((note["changedAfterInput"].clone(), note["changedBeforeInput"].clone()), (json!(false), json!(true)), "{d}");
