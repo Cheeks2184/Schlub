@@ -61,9 +61,23 @@ record() { as_user ./target/release/s3-gate record --report "$OUT/gate.json" --i
 # A suite passes only when cargo exits 0, some tests ran and none failed.
 suite_ok() { [ "$(tail -1 "$1")" = "exit 0" ] && ! grep -q '^test result: FAILED' "$1" \
   && [ "$(grep -E '^test result' "$1" | awk '{p+=$4} END {print p+0}')" -gt 0 ]; }
+# The exit code is the report's final status, after every recorded check, never an
+# intermediate one: pass 0, fail 1, blocked or partial 3. A recording step that
+# failed (rc already 1) still fails the run.
+final_rc() {
+  local f=$1 s
+  [ -f "$f" ] || { echo "no gate report was written; the gate is blocked" >&2; return 3; }
+  python3 -c 'import json,sys; s=json.load(open(sys.argv[1])).get("status"); sys.exit({"pass": 0, "fail": 1}.get(s, 3))' "$f"
+  s=$?
+  if [ "$s" = 0 ]; then return "$rc"; fi
+  [ "$rc" = 1 ] && return 1
+  return "$s"
+}
 rc=0
+# The run's own exit code is its status before the suites below are recorded
+# (blocked while they are pending), so it decides nothing; final_rc does.
 as_user ./target/release/s3-gate run --exe target/release/schlub --out "$OUT" \
-  --seeds "$SEEDS" --reps "$REPS" "$@" 2>"$RAW/gate.log" || rc=$?
+  --seeds "$SEEDS" --reps "$REPS" "$@" 2>"$RAW/gate.log" || echo "gate run status before recording: exit $?" >&2
 cat "$RAW/gate.log" >&2
 
 if [ "$TESTS" != 0 ]; then
@@ -75,10 +89,8 @@ if [ "$TESTS" != 0 ]; then
   n=$(grep -E '^test result' "$RAW/tests.log" | awk '{p+=$4; f+=$6} END {print p" passed, "f" failed"}')
   if suite_ok "$RAW/tests.log"; then record workspace_tests true "cargo test --workspace: $n" || rc=1
   else record workspace_tests false "cargo test --workspace: $n (see raw/tests.log)"; rc=1; fi
-else
-  # Skipped suites stay "not run", so the gate is blocked rather than passed.
-  rc=3
 fi
-[ -f "$OUT/gate.json" ] || { echo "no gate report was written; the gate is blocked" >&2; rc=3; }
-exit "$rc"
+# Skipped suites (TESTS=0) stay "not run", so the report is blocked rather than passed.
+final_rc "$OUT/gate.json"
+exit $?
 INNER
