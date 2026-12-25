@@ -105,20 +105,48 @@ Not fixed:
   - a small page;
   - script-only text.
 - `tests/s4a_scale.rs` now asserts the refusals that remain. Request parsing and the MCP budgets are unit-tested.
-- The [gates](guide.md#checks) are recorded in the [evidence](../evidence/pre-s6/README.md).
+- The [gates](guide.md#checks) on the final commit are recorded in the [evidence](../evidence/pre-s6/README.md#gates).
 - `7543921` fixed two defects found in review after the first benchmark build (`d446b1c`) was pinned:
   - text held only by an inline script made `<body>` a find match;
   - a hidden matching child could hide its rendered parent.
 
-  Neither occurs on the benchmark's pages. The fixes in the table above came later. The second matched run measures the final code.
+  Neither occurs on the benchmark's pages.
+- Each fix found by a benchmark run or a review has a test that fails without it (checked by reverting the fix).
 
 ## Benchmark
 
-See the [evidence](../evidence/pre-s6/README.md). Both runs use Haiku 5.5 with matched tasks and seeds, and Schlub at S5 main (`ddb3013`) runs at the same time as the branch build in each:
+Five matched runs, all with Haiku 5.5 on the same tasks and seeds: the headline suite (T1 to T8, seeds 1 to 5) and the large-page suite (L1 to L4 and the visible-result L2 and L4, seeds 1 to 10). In each run Schlub at S5 main (`ddb3013`) ran at the same time as the branch build, on separate cores, so the five main arms also measure run-to-run noise. Full tables, paired intervals and tool usage are in the [evidence](../evidence/pre-s6/README.md).
 
-- **Run 1:** the branch at `d446b1c`, with Playwright MCP 0.0.88 on the same tasks.
-- **Run 2:** the final code.
+| Run | Branch build | What it measured |
+| --- | --- | --- |
+| 1 | `d446b1c` | The first build, with Playwright MCP 0.0.88 on the same tasks |
+| 2 | `49ce804` | Fixes for run 1's defects and the first review |
+| 3 | `49f2cec` | `scrollTo` on empty finds |
+| 4 | `279b16e` | Activity reports reaching Schlub; part and whole-page refs side by side |
+| 5 | `44fa913` | Find named only for huge pages; the review fixes. The final code |
+
+Run 5, branch against main (means per session):
+
+| Suite | Arm | Success | Requests | Input tokens | Wall | Repeated writes |
+| --- | --- | --- | --- | --- | --- | --- |
+| Large page | main | 55/60 | 12.90 | 157k | 31.1 s | 0 |
+| Large page | branch | **60/60** | **7.83** | **81k** | **21.8 s** | 0 |
+| Headline | main | 40/40 | 5.33 | 52k | 14.2 s | 0 |
+| Headline | branch | 40/40 | 5.78 | 57k | 17.2 s | 0 |
+
+No arm in any run had a false verification or a false success.
+
+- **Large pages.** The branch completed every large-page session in runs 4 and 5, and main 51 to 58 of 60 across the five runs. L2, deleting one row of a 6,000-row table, fell from about 20 requests to 5 to 7. In run 1 Playwright MCP completed 40/60 with 20 repeated writes.
+- **Ordinary pages.** The branch is still slightly more expensive: 0.45 more requests and about 4,300 more input tokens per task in run 5 (paired), down from 1.8 more in run 2. T1 (a virtual list) went from 17.8 requests in run 2 to 9.4, against 8.2 for main in the same run. Wall time is about 3 s higher per headline task. Part of that is settling that now really waits for the page to go quiet, which main does not do.
+- **Repeated writes.** The branch had 1, 1 and 3 in runs 1 to 3, all on the L4 task (one in its visible-result variant). It had none in runs 4 and 5, once unconfirmed answers reported the page's change again. Main had 1 in five runs.
+- **Not held out.** Most fixes came from transcripts of these same tasks, so run 5 measures the tuned tasks. A run on tasks not used for tuning is still needed.
 
 ## Remaining limits and next steps
 
-See the [evidence](../evidence/pre-s6/README.md#conclusions).
+See the [evidence](../evidence/pre-s6/README.md#conclusions) and the "Not fixed" list above. In brief:
+
+- Labels still need a whole-page read, and `find` searches neither frames nor text drawn by stylesheets. A column in a huge table is `no_column` when its row is read on its own.
+- A search keeps at most 64 candidates. Its cost is bounded by the deadline and the read limits, not by a separate budget.
+- A `check` can still name a read that the action has made too large.
+- An unconfirmed `changed` reports any page activity, not only the action's.
+- Recommended next: a resend guard as a disabled experiment, measured on the visible-result tasks. Write-delta should not be adopted as built.

@@ -16,9 +16,17 @@
 - **CI failures traced and fixed at their causes**, together with a cleanup defect. CI on the merge commit then failed once more in a test of the same kind (a cancellation signal at a fixed time from spawn), fixed the same way ([details](docs/s5.md#intermittent-test-failures-after-the-s4c-merge)).
 - **Every gate passes** on `0344af2`. The automated security review of the PR found nothing.
 
-Still to come: the targeted `write-delta` benchmark report and the separate pre-S6 optimization branch, both for the maintainer's review. S6 has not started.
+**Follow-up work done, for the maintainer's review.**
 
-**Next.** Report the targeted benchmark and the optimization branch for review. Stop before S6.
+- The targeted `write-delta` benchmark: no benefit as built, so it is not adopted ([report](evidence/s5/bench/write-delta-87b32d2/README.md)).
+- The pre-S6 optimization branch `t3/schlub-pre-s6-optimization` is pushed and **not merged** ([record](#pre-s6-optimization-item-5), [design](docs/optimization.md), [evidence](evidence/pre-s6/README.md)).
+  - On large pages, against S5 main in the final matched run: 60/60 against 55/60, 7.83 against 12.90 requests and 81k against 157k tokens per session.
+  - On ordinary pages it costs slightly more: 5.78 against 5.33 requests.
+  - It also fixes an S3 defect: page activity reports never reached Schlub.
+
+S6 has not started.
+
+**Next.** The maintainer reviews the optimization branch and decides whether to merge it. Stop before S6.
 
 S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was approved and merged in PR #2. S3 was provisionally approved on 2026-12-22 on three conditions: optimize the 100 ms settle, rerun the affected gates and record the measurements, and keep the benchmark tooling and earlier results with the full comparison deferred. All three are met below.
 
@@ -91,6 +99,53 @@ Stop before S6.
 - No soak was rerun after the relay.
 
 **Benchmark tooling.** Agent runs now record writing acts, deltas delivered and observes right after a write. A recount of the 0ef8047 runs found that the headline `write-delta` arm delivered a delta on 25 of 25 writes made without `return`, and the default arm on none. T7's writes mostly asked for `return: "summary"`, so the experiment did not touch them.
+
+**Pull request (item 2).** [PR #12](https://github.com/Cheeks2184/Schlub/pull/12) merged at `ddb3013` after CI passed on its head (`4770c2a`) and the automated security review found nothing. CI on the merge commit then failed `cancellation_before_dispatch_has_no_effect`, another fixed-time signal. [PR #13](https://github.com/Cheeks2184/Schlub/pull/13) ties that signal to the served page. It also makes eleven more fixed waits found in an audit of every test wait for their event ([details](docs/s5.md#intermittent-test-failures-after-the-s4c-merge)). Its automated review found one more window, which was fixed. It merged at `7db16d2`, and CI passed on main (run 51646016396).
+
+**Targeted `write-delta` benchmark (item 4)** ([report](evidence/s5/bench/write-delta-87b32d2/README.md)). Haiku 5.5 on the S5 code (`87b32d2`): T6–T8, L2 and L4, 20 seeds each, matched default and experimental arms, 200 sessions, all valid.
+- **Success unchanged:** headline 60/60 in both arms; large page 38/40 default, 37/40 write-delta.
+- **It rarely applied.** 6 deltas in 201 writing acts: 71% of acts named their own `return`, and most of the rest ended `outcome_unknown` or were refused.
+- **Re-reads did not fall:** observes right after a write 80 against 80 (headline), 53 against 51 (large page).
+- **Safety:** no false verification or false success; one repeated write, in the write-delta L2 arm.
+- **Requests:** the headline saved 0.20 per task (interval excludes zero, three tasks only); the large-page measures are inconclusive.
+- Both experiments stay off. Write-delta as built is not worth adopting: agents ask for their own return form, and silent-result tasks give a delta nothing to show.
+
+### Pre-S6 optimization (item 5)
+
+The branch is `t3/schlub-pre-s6-optimization`, at S5 main plus PR #13. It is pushed for review and **not merged** ([design and decisions](docs/optimization.md), [evidence](evidence/pre-s6/README.md), [interface changes](docs/interface.md#pre-s6-optimization-branch-not-merged)). The work started from a turn-by-turn review of the S4 benchmark's Schlub transcripts ([review](evidence/pre-s6/transcript-review-0ef8047.md)).
+
+**What it adds.**
+- `observe {find}`: a search of the whole document at any page size. Each place comes back as its row or item with refs, and matches are judged on readable text only.
+- Text selectors (`hasText`, `text`, a role with a name) work on pages too large to read whole.
+- Counts cover the whole document.
+- Part revisions are compared in their part.
+- A `check` read is attached to unconfirmed writes.
+- Budgets are clamped instead of refused.
+- An empty find names the panels that scroll and offers a ready `scrollTo`.
+- An expectation that can never be decided is refused before any input.
+
+**Defects fixed along the way.**
+- **Page activity reports never reached Schlub, since S3.** Chrome exposes a name-scoped binding only to worlds that exist when it is added. As a result:
+  - unconfirmed answers always said `changed: false`;
+  - `events` never listed activity;
+  - settling waited only its 100 ms quiet period.
+- Refs from a find retired an earlier view's refs.
+- Find matched hidden or editable text, which could recover a protected value.
+
+Each fix found by a benchmark run or a review has a test that fails without it.
+
+**Measurements.** Five matched Haiku 5.5 runs against S5 main (`ddb3013`), run side by side. In the final run (`44fa913`):
+- **Large-page suite:** 60/60 against 55/60, with 7.83 against 12.90 requests, 81k against 157k tokens and 21.8 against 31.1 s.
+- **Headline suite:** 40/40 in both arms, with 5.78 against 5.33 requests, 57k against 52k tokens and 17.2 against 14.2 s.
+- **Safety:** no repeated write, false verification or false success in either arm.
+
+In run 1, Playwright MCP 0.0.88 completed 40/60 large-page sessions (20 repeated writes) and 33/40 headline sessions.
+
+**Not settled.**
+- The small extra cost on ordinary pages remains. T1, a virtual list, still takes about one request more than main.
+- Wall time rose about 3 s per headline task. That is partly because settling now really waits.
+
+**Gates** on `ae53cf2` ([evidence](evidence/pre-s6/README.md#gates)): **S1, S2, S3 and host boundary pass**, and the clean-host install check passes. The workspace tests passed 323/323 inside each gate and in a release build; fmt and clippy are clean. The first run, on `44fa913`, found two tests that had not followed the branch (one expected the old ref behaviour, one had a release-only time budget). Both were updated in `ae53cf2` without being weakened. In that run S1 reported `pass` although its test step failed, because S1 does not count that step; this predates the branch and is left for a separate change.
 
 ## S5 record (2026-12-23)
 

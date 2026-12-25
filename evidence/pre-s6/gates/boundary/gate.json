@@ -1,0 +1,40 @@
+{
+  "gate": "S5 host boundary",
+  "multi_origin_flow": {
+    "passed": 10,
+    "runs": 10,
+    "required": 10
+  },
+  "outside_chromium_probes": {
+    "denied_port": "refused",
+    "public_https": "refused",
+    "host_ssh": "refused",
+    "dns": "refused",
+    "udp": "refused",
+    "ipv6": "refused",
+    "allowed_site": "reached"
+  },
+  "denied_listener_after_probes": 0,
+  "unavailable_boundary_refusals": [
+    {
+      "case": "outside_namespace",
+      "exit": 2,
+      "message": "schlub: Schlub is not running inside the host boundary \"s5gate\". Start it with `sudo scripts/boundary.sh run s5gate -- schlub ...`."
+    },
+    {
+      "case": "no_boundary_flag",
+      "exit": 2,
+      "message": "schlub: http://10.231.102.157:18401 is not on this machine, and sites beyond this machine need a host boundary: run Schlub inside one set up with scripts/boundary.sh and name it with --boundary NAME (docs/s5.md#host-boundary). Without one, only loopback origins such as http://127.0.0.1:8400 can be allowed."
+    },
+    {
+      "case": "origin_not_in_record",
+      "exit": 2,
+      "message": "schlub: The host boundary \"s5gate\" does not allow http://10.231.102.157:18404. Add it with scripts/boundary.sh (as root), then relaunch."
+    }
+  ],
+  "firewall_counters": {
+    "allowed": 101,
+    "denied": 5
+  },
+  "pass": true
+}
