@@ -211,3 +211,35 @@ test("Codex tool results keep the verification evidence the recovery measures re
   assert.equal(f.verificationTimeouts, 1);
   assert.equal(f.verificationTimeoutMs, 2500);
 });
+
+test("a Codex call that starts and never completes is kept, with an unknown result", () => {
+  const ok = JSON.stringify({ v: 1, ok: true, effect: "none", data: {} });
+  const lines = [
+    { type: "thread.started", thread_id: "t" },
+    { type: "item.started", item: { id: "1", type: "mcp_tool_call", server: "browser", tool: "schlub_observe", arguments: "{}", status: "in_progress" } },
+    { type: "item.started", item: { id: "2", type: "mcp_tool_call", server: "browser", tool: "schlub_act", arguments: '{"kind":"click","target":{"ref":"e1"}}', status: "in_progress" } },
+    // The first call completes after the second starts: it stays first, replaced in place.
+    { type: "item.completed", item: { id: "1", type: "mcp_tool_call", server: "browser", tool: "schlub_observe", arguments: "{}", result: { content: [{ type: "text", text: ok }] }, status: "completed" } },
+    { type: "item.started", item: { id: "3", type: "command_execution", command: "curl -s http://x", status: "in_progress" } },
+  ].map((o) => JSON.stringify(o));
+  const p = parseCodex(lines);
+  assert.deepEqual(p.calls.map((c) => [c.tool, c.unfinished === true]), [["schlub_observe", false], ["schlub_act", true], ["shell", true]]);
+  assert.equal(p.metrics.toolCalls, 3);
+  assert.equal(p.unfinishedCalls, 2);
+  assert.equal(p.calls[1].isError, null, "unknown, not a failure");
+  assert.deepEqual(p.calls[1].args, { kind: "click", target: { ref: "e1" } });
+  assert.equal(p.metrics.toolResults[1].role, "commit");
+  assert.equal(p.metrics.toolResults[1].effect, null);
+});
+
+test("a failed Codex turn is an invalid session unless the runner stopped it", () => {
+  const lines = [{ type: "thread.started", thread_id: "t" }, { type: "turn.started" }, { type: "turn.failed", error: { message: "401 Unauthorized" } }].map((o) => JSON.stringify(o));
+  const tool = {};
+  const failed = HARNESSES.codex.parse(lines, tool, "schlub");
+  assert.equal(failed.valid, false);
+  assert.match(failed.invalidReason, /codex turn failed: 401 Unauthorized/);
+  const stopped = HARNESSES.codex.parse(lines, tool, "schlub", { stoppedByRunner: true });
+  assert.equal(stopped.valid, true, "a time or tool-call limit keeps its out-of-budget outcome");
+  const fine = HARNESSES.codex.parse(lines.slice(0, 2), tool, "schlub");
+  assert.equal(fine.valid, true);
+});

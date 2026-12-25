@@ -384,7 +384,7 @@ async function runOne({ a, toolId, task, seed, outDir, systemExtra, sizes, allow
       row.statsError = String(e.message ?? e);
     }
     writeFileSync(join(outDir, transcriptName), lines.join("\n") + "\n");
-    const parsed = harness.parse(lines, tool, toolId);
+    const parsed = harness.parse(lines, tool, toolId, { stoppedByRunner: timedOut || limitHit });
     const m = parsed.metrics;
     const { toolResults: _results, ...metrics } = m;
     Object.assign(row, metrics);

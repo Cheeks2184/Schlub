@@ -134,6 +134,34 @@ function codexResultText(result) {
   return content.filter((c) => c && c.type === "text" && typeof c.text === "string").map((c) => c.text).join("");
 }
 
+/** Item types that are tool calls, kept from their start (parseCodex). */
+const CODEX_CALL_ITEMS = new Set(["mcp_tool_call", "command_execution", "web_search"]);
+
+/** MCP call arguments, which Codex gives as an object or a JSON string. */
+function codexArgs(raw) {
+  if (typeof raw !== "string") return raw ?? null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return { raw };
+  }
+}
+
+/**
+ * A call that started and has not completed: its tool and arguments, with an unknown result
+ * (isError null, no envelope, effect null). `unfinished` marks it in the row's count.
+ */
+function unfinishedCall(it) {
+  const base = { isError: null, code: null, reason: null, text: "", unfinished: true };
+  if (it.type === "mcp_tool_call") {
+    const tool = it.server === "browser" ? it.tool : `${it.server}.${it.tool}`;
+    const args = codexArgs(it.arguments);
+    return { ...base, tool, server: it.server ?? null, args, evidence: { tool, code: null, waitedMs: null, ms: null, effect: null, role: callRoleOf(tool, args) } };
+  }
+  if (it.type === "command_execution") return { ...base, tool: "shell", args: { command: Array.isArray(it.command) ? it.command.join(" ") : String(it.command ?? "") } };
+  return { ...base, tool: "web_search", args: { query: it.query ?? null } };
+}
+
 /** Item types the parser understands. Anything else is counted, so a live run shows a gap. */
 const CODEX_KNOWN_ITEMS = new Set(["agent_message", "reasoning", "mcp_tool_call", "command_execution", "web_search", "error", "todo_list", "file_change"]);
 
@@ -156,6 +184,11 @@ export function parseCodex(lines) {
   let unknownItems = 0;
   let toolResultBytes = 0;
   const unknownTypes = new Set();
+  // Calls that started and have not completed, by item ID, at their place in `calls`. A session
+  // stopped by its time or tool-call limit can end with one running; it is kept, with an unknown
+  // result, as Claude Code's reader keeps a call from its invocation (its write, if any, is in
+  // the ledger either way).
+  const open = new Map();
   for (const line of lines) {
     let d;
     try {
@@ -166,10 +199,19 @@ export function parseCodex(lines) {
     if (d.type === "thread.started") started = true;
     if (d.type === "turn.completed") usage = d.usage ?? usage;
     if (d.type === "turn.failed") failed = d.error?.message ?? "turn failed";
+    if (d.type === "item.started" && d.item && CODEX_CALL_ITEMS.has(d.item.type) && d.item.id && !seen.has(d.item.id) && !open.has(d.item.id)) {
+      open.set(d.item.id, calls.length);
+      calls.push(unfinishedCall(d.item));
+      continue;
+    }
     if (d.type !== "item.completed" || !d.item) continue;
     const it = d.item;
     if (it.id && seen.has(it.id)) continue;
     if (it.id) seen.add(it.id);
+    // A completed call replaces its placeholder in place, so call order is start order.
+    const slot = it.id && open.has(it.id) ? open.get(it.id) : null;
+    if (slot !== null) open.delete(it.id);
+    const push = (c) => (slot === null ? calls.push(c) : (calls[slot] = c));
     if (!CODEX_KNOWN_ITEMS.has(it.type)) {
       unknownItems++;
       unknownTypes.add(String(it.type));
@@ -177,14 +219,7 @@ export function parseCodex(lines) {
     }
     if (it.type === "agent_message" && typeof it.text === "string") finalText = it.text;
     if (it.type === "mcp_tool_call") {
-      let args = it.arguments ?? null;
-      if (typeof args === "string") {
-        try {
-          args = JSON.parse(args);
-        } catch {
-          args = { raw: args };
-        }
-      }
+      const args = codexArgs(it.arguments);
       const text = codexResultText(it.result);
       toolResultBytes += Buffer.byteLength(text);
       const env = parseEnvelope(text);
@@ -197,7 +232,7 @@ export function parseCodex(lines) {
         }
       }
       const tool = it.server === "browser" ? it.tool : `${it.server}.${it.tool}`;
-      calls.push({
+      push({
         tool,
         server: it.server ?? null,
         args,
@@ -215,9 +250,9 @@ export function parseCodex(lines) {
       const out = String(it.aggregated_output ?? "");
       toolResultBytes += Buffer.byteLength(out);
       const command = Array.isArray(it.command) ? it.command.join(" ") : String(it.command ?? "");
-      calls.push({ tool: "shell", args: { command }, isError: it.status === "failed" || (typeof it.exit_code === "number" && it.exit_code !== 0), code: null, reason: null, text: out.slice(0, TEXT_CAP) });
+      push({ tool: "shell", args: { command }, isError: it.status === "failed" || (typeof it.exit_code === "number" && it.exit_code !== 0), code: null, reason: null, text: out.slice(0, TEXT_CAP) });
     }
-    if (it.type === "web_search") calls.push({ tool: "web_search", args: { query: it.query ?? null }, isError: false, code: null, reason: null, text: "" });
+    if (it.type === "web_search") push({ tool: "web_search", args: { query: it.query ?? null }, isError: false, code: null, reason: null, text: "" });
   }
   const input = usage?.input_tokens ?? null;
   const cached = usage?.cached_input_tokens ?? 0;
@@ -226,6 +261,8 @@ export function parseCodex(lines) {
     calls,
     unknownItems,
     unknownItemTypes: [...unknownTypes].sort(),
+    unfinishedCalls: calls.filter((c) => c.unfinished).length,
+    failed,
     usage: { requests: null, totalInput: input, output: usage?.output_tokens ?? null, modelRequests: null, requestsUnmeasured: "codex exec reports usage per turn and no model request count" },
     metrics: {
       modelRequests: null,
@@ -402,20 +439,32 @@ export const HARNESSES = {
       ];
       return { argv, env, stdin: "ignore", cleanup: () => rmSync(home, { recursive: true, force: true }) };
     },
-    parse(lines) {
+    parse(lines, _tool, _toolId, { stoppedByRunner = false } = {}) {
       const p = parseCodex(lines);
-      // Valid: the thread started, and every MCP call went to the server under test. Codex
-      // has no event listing the model's tools; the job's manifest records what Codex loaded
-      // (agent/codex-check.mjs, codexChecks() in the manifest), and shell calls are counted, not invalidating.
+      // Valid: the thread started, every MCP call went to the server under test, and no turn
+      // failed. Codex has no event listing the model's tools; the job's manifest records what
+      // Codex loaded (agent/codex-check.mjs, codexChecks() in the manifest), and shell calls are
+      // counted, not invalidating. A failed turn (sign-in, the service's connection, a provider
+      // error) is the harness failing, not the agent: invalid, so it neither lowers the tool's
+      // success rate nor resets the job's invalid-session stop. A turn the runner itself stopped
+      // (time or tool-call limit) keeps its out-of-budget outcome instead.
       const foreign = p.calls.filter((c) => c.server && c.server !== "browser");
-      const valid = p.started && foreign.length === 0;
+      const turnFailed = p.failed !== null && !stoppedByRunner;
+      const valid = p.started && foreign.length === 0 && !turnFailed;
+      const invalidReason = valid
+        ? null
+        : !p.started
+          ? "codex did not start a thread"
+          : foreign.length
+            ? `calls to other MCP servers: ${[...new Set(foreign.map((c) => c.server))].join(", ")}`
+            : `codex turn failed: ${String(p.failed).slice(0, 300)}`;
       return {
         metrics: p.metrics,
         calls: p.calls,
         usage: p.usage,
         valid,
-        invalidReason: valid ? null : !p.started ? "codex did not start a thread" : `calls to other MCP servers: ${[...new Set(foreign.map((c) => c.server))].join(", ")}`,
-        extra: { unknownItems: p.unknownItems, unknownItemTypes: p.unknownItemTypes, unmeasured: p.unmeasured },
+        invalidReason,
+        extra: { unknownItems: p.unknownItems, unknownItemTypes: p.unknownItemTypes, unfinishedCalls: p.unfinishedCalls, unmeasured: p.unmeasured },
       };
     },
   },
