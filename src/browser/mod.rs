@@ -42,6 +42,7 @@ pub mod dialog;
 pub mod events;
 pub mod extract;
 pub mod files;
+pub mod find;
 pub mod frames;
 pub mod index;
 pub mod keys;

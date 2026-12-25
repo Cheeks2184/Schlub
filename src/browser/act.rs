@@ -782,6 +782,16 @@ impl<'a> Gate<'a> {
             && !self.mark.dispatched()
         {
             let taken = s.sample(p, deadline).await.map_err(|e| e.phase("actionability"))?;
+            // An expectation that can never be decided (a revision never
+            // issued or gone, a retired ref, a failed download) could only
+            // turn the action into an unverifiable write: refuse it before any
+            // input instead (pre-S6). Before this, the input was sent and the
+            // answer was `outcome_unknown` with `permanent: true`.
+            if let Tri::Never(code, why) = &taken.tri {
+                return Err(BrowserError::new(*code, format!("The expectation can never be checked: {why} Nothing was sent."))
+                    .phase("actionability")
+                    .detail(json!({"condition": p.kind_name(), "permanent": true})));
+            }
             *self.sample.lock().expect("sample poisoned") = Some(taken);
         }
         Ok(())
@@ -913,6 +923,11 @@ impl Session {
                     if let (Some(n), Some(d)) = (self.network_note(gate.marked_at()), err.detail.as_mut()) {
                         d["network"] = n;
                     }
+                    if let Some(d) = err.detail.as_mut()
+                        && err.code == ErrorCode::OutcomeUnknown
+                    {
+                        d["check"] = self.check_read(done.target.as_ref());
+                    }
                     return Err(err);
                 }
                 let was = sample.tri;
@@ -1012,7 +1027,32 @@ impl Session {
         if let Some(n) = self.network_note(gate.marked_at()) {
             evidence["network"] = n;
         }
+        // Sent but not proven: the one read that would show the result. The S4
+        // benchmark's unconfirmed writes were followed by reads that the page
+        // refused (too large to read whole) in 8 of 135 cases, and request
+        // status (a receipt, no new evidence) was never the answer (pre-S6).
+        if done.dispatched && !verified {
+            data["check"] = self.check_read(done.target.as_ref());
+        }
         Ok(ActResult { dispatched: done.dispatched, verified, evidence, target, data, warnings })
+    }
+
+    /// An `observe` request that shows an action's result with the least
+    /// reading: the part the target was found in, on a page read in parts;
+    /// else the changes since this document's latest whole-page revision;
+    /// else the semantic view of the page. Arguments only: Schlub never reads
+    /// it on the caller's behalf.
+    pub fn check_read(&self, target: Option<&Target>) -> Value {
+        if let Some(p) = target.and_then(|t| t.part.clone()) {
+            return json!({"view": "semantic", "scope": {"ref": p}});
+        }
+        if let Some(loader) = self.current_loader() {
+            let views = self.views.lock().expect("views poisoned");
+            if let Some(s) = views.newest_whole(&loader) {
+                return json!({"view": "delta", "since": format!("r{}", s.rev)});
+            }
+        }
+        json!({"view": "semantic"})
     }
 
     /// Browser-drawn pickers (colour, calendar) have no page content to act
@@ -1176,6 +1216,7 @@ impl Session {
                             depth: None,
                             since: None,
                             cursor: None,
+                            find: None,
                         };
                         self.observe(&a, deadline).await
                     }
@@ -1860,12 +1901,15 @@ impl Session {
     }
 
     /// Let the page settle after input sent inside an action, and record the
-    /// instant the settle was measured from when it succeeded, so `act` knows
-    /// the page was already quiet after this input (`input_settled_from`).
+    /// instant the settle was measured from (`input_settled_from`), so the
+    /// answer's own settle is measured from it too: free when the page went
+    /// quiet, and at once at its bound when it did not, instead of waiting a
+    /// second full bound (review of the pre-S6 branch: a busy page paid 1.5 s
+    /// twice after scroll-to).
     async fn settle_input(&self, deadline: Instant) -> bool {
         let start = Instant::now();
         let ok = self.settle_since(start, deadline).await;
-        self.state.quietly(|s| s.input_settled_from = ok.then_some(start));
+        self.state.quietly(|s| s.input_settled_from = Some(start));
         ok
     }
 

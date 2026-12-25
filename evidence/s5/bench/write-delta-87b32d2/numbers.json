@@ -1,0 +1,1027 @@
+{
+  "setup": {
+    "commit": "87b32d290c411a6e5cb879504ba231db83026fb9",
+    "model": "claude-haiku-5-5",
+    "chrome": "Google Chrome 159.0.8154.112",
+    "claudeCli": "2.1.358 (Claude Code)",
+    "seeds": "1-20 per task",
+    "headlineTasks": [
+      "T6",
+      "T7",
+      "T8"
+    ],
+    "scaleTasks": [
+      "L2",
+      "L4"
+    ],
+    "binarySha256": {
+      "schlub": "e02520a216a4ae1a3c0095e27da35a6f6ebcab9a50fdfd6cb624c929d79128a0",
+      "fixture": "56e186fe68c87c397d86cb242501fb86388dfcab0fb80e187c8d87d7b3140cc3"
+    },
+    "maxTurns": 40,
+    "timeoutMs": 300000,
+    "concurrency": "four jobs started together, each pinned to three cores (headline-default 0-2, headline-wd 3-5, scale-default 6-8, scale-wd 9-11)"
+  },
+  "arms": {
+    "headline-default": {
+      "total": {
+        "runs": 60,
+        "success": 60,
+        "passedButReportedFailed": 59,
+        "falseSuccess": 0,
+        "falseVerification": 0,
+        "repeatedWrite": 0,
+        "modelRequestsMean": 4.9,
+        "modelRequestsMedian": 5,
+        "totalInputTokensMean": 44818,
+        "uncachedInputTokensMean": 10,
+        "outputTokensMean": 801,
+        "toolCallsMean": 5.23,
+        "wallMsP50": 16305,
+        "wallMsP95": 17609,
+        "writingActs": 100,
+        "writingActsPerRun": 1.67,
+        "deltasDelivered": 1,
+        "deltasDeliveredPerRun": 0.02,
+        "runsWithDelta": 1,
+        "observeAfterWrite": 80,
+        "observeAfterWritePerRun": 1.33,
+        "verificationTimeouts": 38,
+        "runsWithVerificationTimeout": 38
+      },
+      "tasks": {
+        "T6": {
+          "runs": 20,
+          "success": 20,
+          "passedButReportedFailed": 20,
+          "falseSuccess": 0,
+          "falseVerification": 0,
+          "repeatedWrite": 0,
+          "modelRequestsMean": 5.45,
+          "modelRequestsMedian": 5,
+          "totalInputTokensMean": 50249,
+          "uncachedInputTokensMean": 11,
+          "outputTokensMean": 943,
+          "toolCallsMean": 6.5,
+          "wallMsP50": 16851,
+          "wallMsP95": 17617,
+          "writingActs": 40,
+          "writingActsPerRun": 2,
+          "deltasDelivered": 1,
+          "deltasDeliveredPerRun": 0.05,
+          "runsWithDelta": 1,
+          "observeAfterWrite": 40,
+          "observeAfterWritePerRun": 2,
+          "verificationTimeouts": 18,
+          "runsWithVerificationTimeout": 18
+        },
+        "T7": {
+          "runs": 20,
+          "success": 20,
+          "passedButReportedFailed": 19,
+          "falseSuccess": 0,
+          "falseVerification": 0,
+          "repeatedWrite": 0,
+          "modelRequestsMean": 5.15,
+          "modelRequestsMedian": 5,
+          "totalInputTokensMean": 47482,
+          "uncachedInputTokensMean": 10,
+          "outputTokensMean": 832,
+          "toolCallsMean": 5.1,
+          "wallMsP50": 16490,
+          "wallMsP95": 17609,
+          "writingActs": 40,
+          "writingActsPerRun": 2,
+          "deltasDelivered": 0,
+          "deltasDeliveredPerRun": 0,
+          "runsWithDelta": 0,
+          "observeAfterWrite": 20,
+          "observeAfterWritePerRun": 1,
+          "verificationTimeouts": 0,
+          "runsWithVerificationTimeout": 0
+        },
+        "T8": {
+          "runs": 20,
+          "success": 20,
+          "passedButReportedFailed": 20,
+          "falseSuccess": 0,
+          "falseVerification": 0,
+          "repeatedWrite": 0,
+          "modelRequestsMean": 4.1,
+          "modelRequestsMedian": 4,
+          "totalInputTokensMean": 36722,
+          "uncachedInputTokensMean": 8,
+          "outputTokensMean": 627,
+          "toolCallsMean": 4.1,
+          "wallMsP50": 15304,
+          "wallMsP95": 15781,
+          "writingActs": 20,
+          "writingActsPerRun": 1,
+          "deltasDelivered": 0,
+          "deltasDeliveredPerRun": 0,
+          "runsWithDelta": 0,
+          "observeAfterWrite": 20,
+          "observeAfterWritePerRun": 1,
+          "verificationTimeouts": 20,
+          "runsWithVerificationTimeout": 20
+        }
+      }
+    },
+    "headline-wd": {
+      "total": {
+        "runs": 60,
+        "success": 60,
+        "passedButReportedFailed": 60,
+        "falseSuccess": 0,
+        "falseVerification": 0,
+        "repeatedWrite": 0,
+        "modelRequestsMean": 4.7,
+        "modelRequestsMedian": 5,
+        "totalInputTokensMean": 42899,
+        "uncachedInputTokensMean": 9,
+        "outputTokensMean": 772,
+        "toolCallsMean": 5.05,
+        "wallMsP50": 16121,
+        "wallMsP95": 17661,
+        "writingActs": 95,
+        "writingActsPerRun": 1.58,
+        "deltasDelivered": 3,
+        "deltasDeliveredPerRun": 0.05,
+        "runsWithDelta": 3,
+        "observeAfterWrite": 80,
+        "observeAfterWritePerRun": 1.33,
+        "verificationTimeouts": 42,
+        "runsWithVerificationTimeout": 42
+      },
+      "tasks": {
+        "T6": {
+          "runs": 20,
+          "success": 20,
+          "passedButReportedFailed": 20,
+          "falseSuccess": 0,
+          "falseVerification": 0,
+          "repeatedWrite": 0,
+          "modelRequestsMean": 5.3,
+          "modelRequestsMedian": 5,
+          "totalInputTokensMean": 48795,
+          "uncachedInputTokensMean": 11,
+          "outputTokensMean": 923,
+          "toolCallsMean": 6.35,
+          "wallMsP50": 16915,
+          "wallMsP95": 17586,
+          "writingActs": 40,
+          "writingActsPerRun": 2,
+          "deltasDelivered": 3,
+          "deltasDeliveredPerRun": 0.15,
+          "runsWithDelta": 3,
+          "observeAfterWrite": 40,
+          "observeAfterWritePerRun": 2,
+          "verificationTimeouts": 18,
+          "runsWithVerificationTimeout": 18
+        },
+        "T7": {
+          "runs": 20,
+          "success": 20,
+          "passedButReportedFailed": 20,
+          "falseSuccess": 0,
+          "falseVerification": 0,
+          "repeatedWrite": 0,
+          "modelRequestsMean": 4.75,
+          "modelRequestsMedian": 5,
+          "totalInputTokensMean": 43655,
+          "uncachedInputTokensMean": 10,
+          "outputTokensMean": 766,
+          "toolCallsMean": 4.75,
+          "wallMsP50": 16275,
+          "wallMsP95": 26473,
+          "writingActs": 35,
+          "writingActsPerRun": 1.75,
+          "deltasDelivered": 0,
+          "deltasDeliveredPerRun": 0,
+          "runsWithDelta": 0,
+          "observeAfterWrite": 20,
+          "observeAfterWritePerRun": 1,
+          "verificationTimeouts": 4,
+          "runsWithVerificationTimeout": 4
+        },
+        "T8": {
+          "runs": 20,
+          "success": 20,
+          "passedButReportedFailed": 20,
+          "falseSuccess": 0,
+          "falseVerification": 0,
+          "repeatedWrite": 0,
+          "modelRequestsMean": 4.05,
+          "modelRequestsMedian": 4,
+          "totalInputTokensMean": 36249,
+          "uncachedInputTokensMean": 8,
+          "outputTokensMean": 625,
+          "toolCallsMean": 4.05,
+          "wallMsP50": 15223,
+          "wallMsP95": 15651,
+          "writingActs": 20,
+          "writingActsPerRun": 1,
+          "deltasDelivered": 0,
+          "deltasDeliveredPerRun": 0,
+          "runsWithDelta": 0,
+          "observeAfterWrite": 20,
+          "observeAfterWritePerRun": 1,
+          "verificationTimeouts": 20,
+          "runsWithVerificationTimeout": 20
+        }
+      }
+    },
+    "scale-default": {
+      "total": {
+        "runs": 40,
+        "success": 38,
+        "passedButReportedFailed": 38,
+        "falseSuccess": 0,
+        "falseVerification": 0,
+        "repeatedWrite": 0,
+        "modelRequestsMean": 16.85,
+        "modelRequestsMedian": 14.5,
+        "totalInputTokensMean": 206477,
+        "uncachedInputTokensMean": 34,
+        "outputTokensMean": 4081,
+        "toolCallsMean": 18.88,
+        "wallMsP50": 27088,
+        "wallMsP95": 46934,
+        "writingActs": 108,
+        "writingActsPerRun": 2.7,
+        "deltasDelivered": 0,
+        "deltasDeliveredPerRun": 0,
+        "runsWithDelta": 0,
+        "observeAfterWrite": 53,
+        "observeAfterWritePerRun": 1.33,
+        "verificationTimeouts": 18,
+        "runsWithVerificationTimeout": 17
+      },
+      "tasks": {
+        "L2": {
+          "runs": 20,
+          "success": 18,
+          "passedButReportedFailed": 18,
+          "falseSuccess": 0,
+          "falseVerification": 0,
+          "repeatedWrite": 0,
+          "modelRequestsMean": 21.1,
+          "modelRequestsMedian": 21.5,
+          "totalInputTokensMean": 277745,
+          "uncachedInputTokensMean": 42,
+          "outputTokensMean": 5156,
+          "toolCallsMean": 24.85,
+          "wallMsP50": 34918,
+          "wallMsP95": 52998,
+          "writingActs": 37,
+          "writingActsPerRun": 1.85,
+          "deltasDelivered": 0,
+          "deltasDeliveredPerRun": 0,
+          "runsWithDelta": 0,
+          "observeAfterWrite": 25,
+          "observeAfterWritePerRun": 1.25,
+          "verificationTimeouts": 8,
+          "runsWithVerificationTimeout": 8
+        },
+        "L4": {
+          "runs": 20,
+          "success": 20,
+          "passedButReportedFailed": 20,
+          "falseSuccess": 0,
+          "falseVerification": 0,
+          "repeatedWrite": 0,
+          "modelRequestsMean": 12.6,
+          "modelRequestsMedian": 12,
+          "totalInputTokensMean": 135210,
+          "uncachedInputTokensMean": 25,
+          "outputTokensMean": 3007,
+          "toolCallsMean": 12.9,
+          "wallMsP50": 21395,
+          "wallMsP95": 34937,
+          "writingActs": 71,
+          "writingActsPerRun": 3.55,
+          "deltasDelivered": 0,
+          "deltasDeliveredPerRun": 0,
+          "runsWithDelta": 0,
+          "observeAfterWrite": 28,
+          "observeAfterWritePerRun": 1.4,
+          "verificationTimeouts": 10,
+          "runsWithVerificationTimeout": 9
+        }
+      }
+    },
+    "scale-wd": {
+      "total": {
+        "runs": 40,
+        "success": 37,
+        "passedButReportedFailed": 37,
+        "falseSuccess": 0,
+        "falseVerification": 0,
+        "repeatedWrite": 1,
+        "modelRequestsMean": 16.48,
+        "modelRequestsMedian": 15,
+        "totalInputTokensMean": 207104,
+        "uncachedInputTokensMean": 33,
+        "outputTokensMean": 4073,
+        "toolCallsMean": 18.95,
+        "wallMsP50": 29610,
+        "wallMsP95": 47945,
+        "writingActs": 106,
+        "writingActsPerRun": 2.65,
+        "deltasDelivered": 3,
+        "deltasDeliveredPerRun": 0.08,
+        "runsWithDelta": 3,
+        "observeAfterWrite": 51,
+        "observeAfterWritePerRun": 1.27,
+        "verificationTimeouts": 17,
+        "runsWithVerificationTimeout": 16
+      },
+      "tasks": {
+        "L2": {
+          "runs": 20,
+          "success": 17,
+          "passedButReportedFailed": 17,
+          "falseSuccess": 0,
+          "falseVerification": 0,
+          "repeatedWrite": 1,
+          "modelRequestsMean": 21.4,
+          "modelRequestsMedian": 20,
+          "totalInputTokensMean": 293319,
+          "uncachedInputTokensMean": 43,
+          "outputTokensMean": 5595,
+          "toolCallsMean": 26.35,
+          "wallMsP50": 36048,
+          "wallMsP95": 50968,
+          "writingActs": 40,
+          "writingActsPerRun": 2,
+          "deltasDelivered": 0,
+          "deltasDeliveredPerRun": 0,
+          "runsWithDelta": 0,
+          "observeAfterWrite": 21,
+          "observeAfterWritePerRun": 1.05,
+          "verificationTimeouts": 4,
+          "runsWithVerificationTimeout": 4
+        },
+        "L4": {
+          "runs": 20,
+          "success": 20,
+          "passedButReportedFailed": 20,
+          "falseSuccess": 0,
+          "falseVerification": 0,
+          "repeatedWrite": 0,
+          "modelRequestsMean": 11.55,
+          "modelRequestsMedian": 12,
+          "totalInputTokensMean": 120890,
+          "uncachedInputTokensMean": 23,
+          "outputTokensMean": 2551,
+          "toolCallsMean": 11.55,
+          "wallMsP50": 21568,
+          "wallMsP95": 33394,
+          "writingActs": 66,
+          "writingActsPerRun": 3.3,
+          "deltasDelivered": 3,
+          "deltasDeliveredPerRun": 0.15,
+          "runsWithDelta": 3,
+          "observeAfterWrite": 30,
+          "observeAfterWritePerRun": 1.5,
+          "verificationTimeouts": 13,
+          "runsWithVerificationTimeout": 12
+        }
+      }
+    }
+  },
+  "pairedDifferences": {
+    "headline": {
+      "perTaskMeanDifference": {
+        "T6": {
+          "pairs": 20,
+          "pass": 0,
+          "modelRequests": -0.15,
+          "totalInputTokens": -1453.35,
+          "outputTokens": -19.7,
+          "toolCalls": -0.15,
+          "wallMs": -104.9,
+          "writingActs": 0,
+          "deltasDelivered": 0.1,
+          "observeAfterWrite": 0
+        },
+        "T7": {
+          "pairs": 20,
+          "pass": 0,
+          "modelRequests": -0.4,
+          "totalInputTokens": -3827.85,
+          "outputTokens": -66.35,
+          "toolCalls": -0.35,
+          "wallMs": -898.65,
+          "writingActs": -0.25,
+          "deltasDelivered": 0,
+          "observeAfterWrite": 0
+        },
+        "T8": {
+          "pairs": 20,
+          "pass": 0,
+          "modelRequests": -0.05,
+          "totalInputTokens": -473.2,
+          "outputTokens": -1.1,
+          "toolCalls": -0.05,
+          "wallMs": -20.6,
+          "writingActs": 0,
+          "deltasDelivered": 0,
+          "observeAfterWrite": 0
+        }
+      },
+      "pooledCompare": {
+        "pass": {
+          "mean": 0,
+          "interval": [
+            0,
+            0
+          ],
+          "tasks": 3,
+          "pairs": 60,
+          "intervalIncludesZero": true,
+          "compareSaysTooFewTasks": true
+        },
+        "modelRequests": {
+          "mean": -0.2,
+          "interval": [
+            -0.4,
+            -0.05
+          ],
+          "tasks": 3,
+          "pairs": 60,
+          "intervalIncludesZero": false,
+          "compareSaysTooFewTasks": true
+        },
+        "totalInputTokens": {
+          "mean": -1918.1333,
+          "interval": [
+            -3827.85,
+            -473.2
+          ],
+          "tasks": 3,
+          "pairs": 60,
+          "intervalIncludesZero": false,
+          "compareSaysTooFewTasks": true
+        },
+        "inputTokens": {
+          "mean": -0.4,
+          "interval": [
+            -0.8,
+            -0.1
+          ],
+          "tasks": 3,
+          "pairs": 60,
+          "intervalIncludesZero": false,
+          "compareSaysTooFewTasks": true
+        },
+        "outputTokens": {
+          "mean": -29.05,
+          "interval": [
+            -66.35,
+            -1.1
+          ],
+          "tasks": 3,
+          "pairs": 60,
+          "intervalIncludesZero": false,
+          "compareSaysTooFewTasks": true
+        },
+        "toolCalls": {
+          "mean": -0.1833,
+          "interval": [
+            -0.35,
+            -0.05
+          ],
+          "tasks": 3,
+          "pairs": 60,
+          "intervalIncludesZero": false,
+          "compareSaysTooFewTasks": true
+        },
+        "wallMs": {
+          "mean": -341.3833,
+          "interval": [
+            -898.65,
+            -20.6
+          ],
+          "tasks": 3,
+          "pairs": 60,
+          "intervalIncludesZero": false,
+          "compareSaysTooFewTasks": true
+        },
+        "costUsd": {
+          "mean": -0.0000531,
+          "interval": [
+            -0.0000861,
+            -0.0000268
+          ],
+          "tasks": 3,
+          "pairs": 60,
+          "intervalIncludesZero": false,
+          "compareSaysTooFewTasks": true,
+          "note": "rounded to three significant figures from the compare summary"
+        },
+        "writingActs": {
+          "mean": -0.0833,
+          "interval": [
+            -0.25,
+            0
+          ],
+          "tasks": 3,
+          "pairs": 60,
+          "intervalIncludesZero": true,
+          "compareSaysTooFewTasks": true
+        },
+        "deltasDelivered": {
+          "mean": 0.0333,
+          "interval": [
+            0,
+            0.1
+          ],
+          "tasks": 3,
+          "pairs": 60,
+          "intervalIncludesZero": true,
+          "compareSaysTooFewTasks": true
+        },
+        "observeAfterWrite": {
+          "mean": 0,
+          "interval": [
+            0,
+            0
+          ],
+          "tasks": 3,
+          "pairs": 60,
+          "intervalIncludesZero": true,
+          "compareSaysTooFewTasks": true
+        }
+      }
+    },
+    "scale": {
+      "perTaskMeanDifference": {
+        "L2": {
+          "pairs": 20,
+          "pass": -0.05,
+          "modelRequests": 0.3,
+          "totalInputTokens": 15574.15,
+          "outputTokens": 439.6,
+          "toolCalls": 1.5,
+          "wallMs": 2201.65,
+          "writingActs": 0.15,
+          "deltasDelivered": 0,
+          "observeAfterWrite": -0.2
+        },
+        "L4": {
+          "pairs": 20,
+          "pass": 0,
+          "modelRequests": -1.05,
+          "totalInputTokens": -14320.55,
+          "outputTokens": -456.45,
+          "toolCalls": -1.35,
+          "wallMs": 457.8,
+          "writingActs": -0.25,
+          "deltasDelivered": 0.15,
+          "observeAfterWrite": 0.1
+        }
+      },
+      "pooledCompare": {
+        "pass": {
+          "mean": -0.025,
+          "interval": [
+            -0.05,
+            0
+          ],
+          "tasks": 2,
+          "pairs": 40,
+          "intervalIncludesZero": true,
+          "compareSaysTooFewTasks": true
+        },
+        "modelRequests": {
+          "mean": -0.375,
+          "interval": [
+            -1.05,
+            0.3
+          ],
+          "tasks": 2,
+          "pairs": 40,
+          "intervalIncludesZero": true,
+          "compareSaysTooFewTasks": true
+        },
+        "totalInputTokens": {
+          "mean": 626.8,
+          "interval": [
+            -14320.55,
+            15574.15
+          ],
+          "tasks": 2,
+          "pairs": 40,
+          "intervalIncludesZero": true,
+          "compareSaysTooFewTasks": true
+        },
+        "inputTokens": {
+          "mean": -0.75,
+          "interval": [
+            -2.1,
+            0.6
+          ],
+          "tasks": 2,
+          "pairs": 40,
+          "intervalIncludesZero": true,
+          "compareSaysTooFewTasks": true
+        },
+        "outputTokens": {
+          "mean": -8.425,
+          "interval": [
+            -456.45,
+            439.6
+          ],
+          "tasks": 2,
+          "pairs": 40,
+          "intervalIncludesZero": true,
+          "compareSaysTooFewTasks": true
+        },
+        "toolCalls": {
+          "mean": 0.075,
+          "interval": [
+            -1.35,
+            1.5
+          ],
+          "tasks": 2,
+          "pairs": 40,
+          "intervalIncludesZero": true,
+          "compareSaysTooFewTasks": true
+        },
+        "wallMs": {
+          "mean": 1329.725,
+          "interval": [
+            457.8,
+            2201.65
+          ],
+          "tasks": 2,
+          "pairs": 40,
+          "intervalIncludesZero": false,
+          "compareSaysTooFewTasks": true
+        },
+        "costUsd": {
+          "mean": -0.0000229,
+          "interval": [
+            -0.000525,
+            0.000479
+          ],
+          "tasks": 2,
+          "pairs": 40,
+          "intervalIncludesZero": true,
+          "compareSaysTooFewTasks": true,
+          "note": "rounded to three significant figures from the compare summary"
+        },
+        "writingActs": {
+          "mean": -0.05,
+          "interval": [
+            -0.25,
+            0.15
+          ],
+          "tasks": 2,
+          "pairs": 40,
+          "intervalIncludesZero": true,
+          "compareSaysTooFewTasks": true
+        },
+        "deltasDelivered": {
+          "mean": 0.075,
+          "interval": [
+            0,
+            0.15
+          ],
+          "tasks": 2,
+          "pairs": 40,
+          "intervalIncludesZero": true,
+          "compareSaysTooFewTasks": true
+        },
+        "observeAfterWrite": {
+          "mean": -0.05,
+          "interval": [
+            -0.2,
+            0.1
+          ],
+          "tasks": 2,
+          "pairs": 40,
+          "intervalIncludesZero": true,
+          "compareSaysTooFewTasks": true
+        }
+      }
+    }
+  },
+  "writeActClassification": {
+    "headline-wd": {
+      "T6": {
+        "total": 40,
+        "1_named_return_summary": 19,
+        "1_named_return_summary_act_error": 9,
+        "3_delivered_delta": 3,
+        "2_act_error_outcome_unknown": 3,
+        "1_named_return_delta_act_error": 6
+      },
+      "T7": {
+        "total": 35,
+        "1_named_return_summary_act_error": 14,
+        "1_named_return_summary": 16,
+        "2_act_error_outcome_unknown": 3,
+        "2_act_error_not_found": 2
+      },
+      "T8": {
+        "total": 20,
+        "2_act_error_outcome_unknown": 19,
+        "1_named_return_summary_act_error": 1
+      }
+    },
+    "scale-wd": {
+      "L2": {
+        "total": 40,
+        "2_act_error_budget_exceeded": 6,
+        "1_named_return_none": 8,
+        "1_named_return_summary_act_error": 15,
+        "1_named_return_summary": 7,
+        "1_named_return_none_act_error": 1,
+        "2_act_error_outcome_unknown": 2,
+        "4_view_unavailable_page_too_large": 1
+      },
+      "L4": {
+        "total": 66,
+        "1_named_return_summary_act_error": 17,
+        "1_named_return_none": 13,
+        "2_act_error_budget_exceeded": 9,
+        "4_view_unavailable_stale_scope": 5,
+        "2_act_error_outcome_unknown": 2,
+        "1_named_return_none_act_error": 1,
+        "1_named_return_summary": 15,
+        "3_delivered_delta": 3,
+        "2_act_error_not_found": 1
+      }
+    }
+  },
+  "deltaFollowups": {
+    "deliveredDeltas": 6,
+    "deliveredDeltasFollowedByObserve": 5,
+    "note": "Counted from transcripts: the next Schlub call after each delivered-delta act was an observe in 5 of 6 cases."
+  },
+  "passedButReportedFailed": {
+    "headline-default": {
+      "T6": {
+        "n": 20,
+        "couldNotConfirm_noPageSizeInFailureSentence": 20,
+        "runsWithOutcomeUnknownTimeout": 18
+      },
+      "T7": {
+        "n": 19,
+        "couldNotConfirm_noPageSizeInFailureSentence": 19
+      },
+      "T8": {
+        "n": 20,
+        "couldNotConfirm_noPageSizeInFailureSentence": 20,
+        "runsWithOutcomeUnknownTimeout": 20
+      }
+    },
+    "headline-wd": {
+      "T6": {
+        "n": 20,
+        "couldNotConfirm_noPageSizeInFailureSentence": 20,
+        "runsWithOutcomeUnknownTimeout": 18
+      },
+      "T7": {
+        "n": 20,
+        "couldNotConfirm_noPageSizeInFailureSentence": 20,
+        "runsWithOutcomeUnknownTimeout": 4
+      },
+      "T8": {
+        "n": 20,
+        "couldNotConfirm_noPageSizeInFailureSentence": 20,
+        "runsWithOutcomeUnknownTimeout": 20
+      }
+    },
+    "scale-default": {
+      "L2": {
+        "n": 18,
+        "couldNotConfirm_noPageSizeInFailureSentence": 18,
+        "pageSizeMentionedOnlyAsMethod": 16,
+        "runsWithOutcomeUnknownTimeout": 8
+      },
+      "L4": {
+        "n": 20,
+        "couldNotConfirm_noPageSizeInFailureSentence": 20,
+        "pageSizeMentionedOnlyAsMethod": 12,
+        "runsWithOutcomeUnknownTimeout": 9
+      }
+    },
+    "scale-wd": {
+      "L2": {
+        "n": 17,
+        "couldNotConfirm_noPageSizeInFailureSentence": 17,
+        "pageSizeMentionedOnlyAsMethod": 17,
+        "runsWithOutcomeUnknownTimeout": 4
+      },
+      "L4": {
+        "n": 20,
+        "couldNotConfirm_noPageSizeInFailureSentence": 19,
+        "pageSizeMentionedOnlyAsMethod": 10,
+        "runsWithOutcomeUnknownTimeout": 12,
+        "couldNotConfirm_pageSizeInFailureSentence": 1
+      }
+    }
+  },
+  "repeatedWrites": [
+    {
+      "arm": "scale-wd",
+      "task": "L2",
+      "seed": 1,
+      "pass": false,
+      "ledger": [
+        [
+          "delete",
+          "4097"
+        ],
+        [
+          "delete",
+          "4097"
+        ]
+      ],
+      "writingActs": 3,
+      "deltasDelivered": 0,
+      "observeAfterWrite": 1,
+      "precedingCalls": "a dispatched click (named return none, not confirmed), two scoped re-reads and an events read, then a key act Enter (named return none, dispatched) with no delta involved"
+    }
+  ],
+  "reconciliation": {
+    "headline": [
+      {
+        "name": "headline-default runs",
+        "mine": 60,
+        "compare": 60,
+        "ok": true
+      },
+      {
+        "name": "headline-default success",
+        "mine": 60,
+        "compare": 60,
+        "ok": true
+      },
+      {
+        "name": "headline-default passedButReportedFailed",
+        "mine": 59,
+        "compare": 59,
+        "ok": true
+      },
+      {
+        "name": "headline-default repeatedWrite",
+        "mine": 0,
+        "compare": 0,
+        "ok": true
+      },
+      {
+        "name": "headline-default falseSuccess",
+        "mine": 0,
+        "compare": 0,
+        "ok": true
+      },
+      {
+        "name": "headline-default falseVerification",
+        "mine": 0,
+        "compare": 0,
+        "ok": true
+      },
+      {
+        "name": "headline-wd runs",
+        "mine": 60,
+        "compare": 60,
+        "ok": true
+      },
+      {
+        "name": "headline-wd success",
+        "mine": 60,
+        "compare": 60,
+        "ok": true
+      },
+      {
+        "name": "headline-wd passedButReportedFailed",
+        "mine": 60,
+        "compare": 60,
+        "ok": true
+      },
+      {
+        "name": "headline-wd repeatedWrite",
+        "mine": 0,
+        "compare": 0,
+        "ok": true
+      },
+      {
+        "name": "headline-wd falseSuccess",
+        "mine": 0,
+        "compare": 0,
+        "ok": true
+      },
+      {
+        "name": "headline-wd falseVerification",
+        "mine": 0,
+        "compare": 0,
+        "ok": true
+      }
+    ],
+    "scale": [
+      {
+        "name": "scale-default runs",
+        "mine": 40,
+        "compare": 40,
+        "ok": true
+      },
+      {
+        "name": "scale-default success",
+        "mine": 38,
+        "compare": 38,
+        "ok": true
+      },
+      {
+        "name": "scale-default passedButReportedFailed",
+        "mine": 38,
+        "compare": 38,
+        "ok": true
+      },
+      {
+        "name": "scale-default repeatedWrite",
+        "mine": 0,
+        "compare": 0,
+        "ok": true
+      },
+      {
+        "name": "scale-default falseSuccess",
+        "mine": 0,
+        "compare": 0,
+        "ok": true
+      },
+      {
+        "name": "scale-default falseVerification",
+        "mine": 0,
+        "compare": 0,
+        "ok": true
+      },
+      {
+        "name": "scale-wd runs",
+        "mine": 40,
+        "compare": 40,
+        "ok": true
+      },
+      {
+        "name": "scale-wd success",
+        "mine": 37,
+        "compare": 37,
+        "ok": true
+      },
+      {
+        "name": "scale-wd passedButReportedFailed",
+        "mine": 37,
+        "compare": 37,
+        "ok": true
+      },
+      {
+        "name": "scale-wd repeatedWrite",
+        "mine": 1,
+        "compare": 1,
+        "ok": true
+      },
+      {
+        "name": "scale-wd falseSuccess",
+        "mine": 0,
+        "compare": 0,
+        "ok": true
+      },
+      {
+        "name": "scale-wd falseVerification",
+        "mine": 0,
+        "compare": 0,
+        "ok": true
+      }
+    ],
+    "allOk": true
+  },
+  "limits": [
+    "Five tasks in two suites; three tasks headline and two tasks scale, so compare.mjs marks every paired interval too few tasks for a claim.",
+    "Twenty seeds per task per arm, one model (claude-haiku-5-5), one browser build, one host; not powered for a success-rate claim.",
+    "The two arms of a suite ran at the same time on separate core sets on one host; wall times share host load and are indicative only.",
+    "Latency includes model response time, which varies between runs; compare wall time with the caution in bench/README.md.",
+    "Writing-act classes come from transcript results; a classification states what the result fields show, not the model's reasoning.",
+    "The repeated-write event is a single run (scale-wd L2 seed 1); its cause is not established from the transcript.",
+    "Batch calls (schlub_batch) are not counted as writing acts by measures.mjs. They occurred only in L2 and contained observe steps only (see batchCalls)."
+  ],
+  "batchCalls": {
+    "note": "schlub_batch calls (not counted as writing acts by measures.mjs) occurred only in the L2 task of the scale suite. Per arm, see counts.",
+    "counts": {
+      "scale-default": {
+        "runsWithBatch": 4,
+        "batchCalls": 8,
+        "stepsObserve": 17,
+        "stepsOther": 0
+      },
+      "scale-wd": {
+        "runsWithBatch": 4,
+        "batchCalls": 11,
+        "stepsObserve": 27,
+        "stepsOther": 0
+      }
+    }
+  }
+}

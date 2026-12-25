@@ -179,9 +179,20 @@ impl Pass {
             (_, Some(w)) => s.countable(w),
             _ => false,
         };
-        if s.experiments.scoped_reads && confined {
+        // A ref issued in a part is always read there (`Session::index_for`).
+        let rooted = s.rooted_ref(sel) || sel.within.as_ref().is_some_and(|w| s.rooted_ref(w));
+        if rooted || (s.experiments.scoped_reads && confined) {
             return self.part(s, sel, deadline).await;
         }
+        if !self.too_large(s, deadline).await? {
+            return Ok(self.index.as_ref().expect("read above"));
+        }
+        self.part(s, sel, deadline).await
+    }
+
+    /// Whether the page is too large to read whole. The whole-page read is
+    /// tried once per pass and kept when it fits.
+    async fn too_large(&mut self, s: &Session, deadline: Instant) -> Res<bool> {
         if !self.too_large && self.index.is_none() {
             match fresh_index(s, deadline).await {
                 Ok(v) => self.index = Some(v),
@@ -189,10 +200,7 @@ impl Pass {
                 Err(e) => return Err(e),
             }
         }
-        if !self.too_large {
-            return Ok(self.index.as_ref().expect("read above"));
-        }
-        self.part(s, sel, deadline).await
+        Ok(self.too_large)
     }
 
     /// The part `sel` is confined to, read once per pass.
@@ -200,6 +208,8 @@ impl Pass {
         let key = match (&sel.kind, &sel.within) {
             (SelectorKind::Ref(r), _) => format!("ref {r}"),
             (_, Some(w)) => anchor_key(w),
+            // The target read as its own part (counted over the document).
+            (_, None) if s.countable(sel) => anchor_key(sel),
             (_, None) => String::new(),
         };
         if let Some(i) = self.parts.iter().position(|(k, _)| *k == key && !key.is_empty()) {
@@ -467,6 +477,27 @@ impl Session {
                         Found::Absent => Some(0),
                         other => return Ok(undecided(other, kind, target, pass)),
                     },
+                    // On a page too large to read whole, a countable target
+                    // with no `within` is counted over the whole document, with
+                    // the same rules as a whole-page read (css includes
+                    // unrendered matches there too). Reading it as its own part
+                    // would demand one match and answer `ambiguous`, which is
+                    // wrong for a count (benchmark: L3 waited for 200 rows).
+                    // A count that stopped early is a lower bound.
+                    _ if target.within.is_none() && self.countable(target) && pass.too_large(self, deadline).await? => {
+                        let (n, cut) = self.document_count(target, limits::MAX_EXTRACT_MATCHES + 1, deadline).await?;
+                        if cut {
+                            let unsure =
+                                || Tri::Unknown(format!("At least {n} elements match, and no more are counted on a page this large."));
+                            return Ok(match (min, max) {
+                                (_, Some(m)) if n > *m => Tri::False,
+                                (Some(m), _) if n < *m => unsure(),
+                                (_, None) => Tri::True,
+                                _ => unsure(),
+                            });
+                        }
+                        Some(n)
+                    }
                     _ => {
                         let (idx, loader) = pass.index_for(self, target, deadline).await?;
                         match self.matches(idx, loader, target, deadline).await {
@@ -518,15 +549,31 @@ impl Session {
     /// Resolve a condition's target strictly, mapping failures to absent or
     /// undecided. Only transport-level failures are errors.
     async fn find(&self, sel: &Selector, pass: &mut Pass, deadline: Instant) -> Res<Found> {
-        let (idx, loader) = pass.index_for(self, sel, deadline).await?;
+        // On a page read in parts, the part is chosen by counting the target
+        // (or its `within`) over the whole document: what that count says
+        // means here what a whole-page match would mean (pre-S6).
+        let (idx, loader) = match pass.index_for(self, sel, deadline).await {
+            Ok(v) => v,
+            Err(e) if e.code == ErrorCode::NotFound => return Ok(Found::Absent),
+            Err(e) if is_undecided(&e) => return Ok(Found::Undecided(e.message, e.candidates)),
+            Err(e) if e.detail.as_ref().is_some_and(|d| d["reason"] == "text_too_common") => {
+                return Ok(Found::Undecided(e.message, Vec::new()));
+            }
+            Err(e) => return Err(e),
+        };
         if let SelectorKind::Ref(r) = &sel.kind {
             return Ok(match self.ref_state(idx, loader, r, deadline).await? {
                 RefState::Live(t) => Found::One(t),
                 RefState::Gone => Found::Absent,
                 // A ref never comes back to its element once it changed meaning:
-                // waiting cannot decide the condition.
+                // waiting cannot decide the condition. The common case is an
+                // expectation that an item goes away, on a list that reuses the
+                // item's element for the next one (benchmark run 2, T1 s2:
+                // `hidden` on the deleted row's ref answered outcome_unknown),
+                // so the reason names the form that can decide it.
                 RefState::Changed | RefState::Retired => Found::Never(format!(
-                    "Ref {r} no longer points at the element it was issued for, so the condition cannot be checked. Observe again and use the new ref."
+                    "Ref {r} no longer points at the element it was issued for, so the condition cannot be checked. Observe again and use the new ref. \
+                     To expect that an item goes away, name it by role and text, such as {{\"role\":\"row\",\"hasText\":\"…\"}}: a list may reuse its element for the next item."
                 )),
                 RefState::Unknown => Found::Never(format!("Ref {r} was never issued in this session.")),
             });
@@ -561,17 +608,43 @@ impl Session {
     /// a view that differs from `rev` only by the action's preparation (Schlub
     /// scrolling the target into view) is reported as such in the notes.
     async fn changed_since(&self, rev: u64, pass: &mut Pass, deadline: Instant) -> Res<Tri> {
-        let (idx, loader) = match pass.index(self, deadline).await {
+        // A revision scoped to a part that was read on its own (its scope ref
+        // came from a partial read, as on a page too large to read whole) is
+        // compared in that part again, at any page size (pre-S6). The S4
+        // benchmark refused 88 such actions because this compared the whole
+        // page. Whole-page revisions still need the whole page.
+        // A revision never issued (or long gone) is stale at any page size.
+        // Checked first: on a huge page the whole-page read below would fail
+        // and call it "a view of the whole page" (benchmark: L2 s8 expected
+        // changedSince on an r1 it had invented after a find, which makes no
+        // revision).
+        if self.views.lock().expect("views poisoned").get(rev).is_none() {
+            return Ok(Tri::Never(
+                ErrorCode::StaleView,
+                format!("Revision r{rev} is not available (never issued or too old). Observe again and use the new revision."),
+            ));
+        }
+        let part = self.part_of_revision(rev);
+        let read = match &part {
+            Some(sel) => pass.part(self, sel, deadline).await,
+            None => pass.index(self, deadline).await,
+        };
+        let (idx, loader) = match read {
             Ok(v) => v,
+            // The part itself is gone or replaced: its view changed, as on
+            // the whole-page path below (review of the pre-S6 branch: this
+            // answered not_found after a write that replaced its row).
+            Err(e) if part.is_some() && matches!(e.code, ErrorCode::NotFound | ErrorCode::StaleRef) => return Ok(Tri::True),
             // Comparing a view needs a whole-page read, and a `within` cannot
             // narrow it: the generic page-too-large advice does not apply. The
             // S4 benchmark saw 88 such refusals whose models kept following
             // that advice (docs/s5.md#benchmark-findings), so name what works.
             Err(mut e) if e.code == ErrorCode::BudgetExceeded && e.detail.as_ref().is_some_and(|d| d["reason"] == "page_too_large") => {
-                e.message = "This page is too large to read whole, and changedSince compares the whole page, so it cannot be \
-                             checked here. Expect a condition on a target `within` one part (textEquals, \
-                             visible or count), or send the action without an expectation and then observe that part with a `scope`."
-                    .into();
+                e.message = format!(
+                    "This page is too large to read whole, and r{rev} is a view of the whole page, so changedSince cannot compare it. \
+                     Observe the part that will change with a `scope` and expect changedSince on that revision, or expect a \
+                     condition on a target `within` that part (textEquals, visible or count)."
+                );
                 return Err(e);
             }
             Err(e) => return Err(e),

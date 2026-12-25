@@ -155,31 +155,21 @@ async fn a_page_too_large_to_read_whole_is_read_in_parts() {
     let l: Vec<(String, String)> = h.fx.snapshot().s3.iter().map(|e| (e.action.clone(), e.item.clone())).collect();
     assert_eq!(l, vec![("save".to_string(), "York".to_string())]);
 
-    // An expectation on the whole page cannot be checked here, so it is
-    // refused before any input is sent.
-    let o = h
-        .call(
-            "act",
-            json!({"kind": "click", "target": {"ref": save},
-                   "expect": {"kind": "visible", "target": {"role": "heading", "name": "Done"}}}),
-        )
-        .await;
+    // An expectation that needs the whole page to resolve (a label is
+    // matched only in a whole-page read) cannot be checked here, so it is
+    // refused before any input is sent. (A role and name, `hasText` or `text`
+    // is counted over the whole document instead since the pre-S6 pass, and a
+    // part's revision is compared in its part: `tests/large_pages.rs`.)
+    let o =
+        h.call("act", json!({"kind": "click", "target": {"ref": save}, "expect": {"kind": "visible", "target": {"label": "Done"}}})).await;
     assert_eq!((code(&o), o.effect), ("budget_exceeded", Effect::None), "{}", show(&o));
-    assert_eq!(h.fx.snapshot().s3.len(), 1, "nothing was sent");
-    // So is `changedSince`, even on a revision of a part: comparing needs the
-    // whole page. The advice names what works here instead of `within`, which
-    // cannot narrow it (S5, from the S4 benchmark transcripts).
-    let rev = d["revision"].as_str().expect("the part's read has a revision").to_string();
-    let o = h.call("act", json!({"kind": "click", "target": {"ref": save}, "expect": {"kind": "changedSince", "revision": rev}})).await;
-    assert_eq!((code(&o), o.effect), ("budget_exceeded", Effect::None), "{}", show(&o));
-    let m = &o.error.as_ref().unwrap().message;
-    assert!(m.contains("changedSince compares the whole page") && m.contains("observe that part with a `scope`"), "{m}");
     assert_eq!(h.fx.snapshot().s3.len(), 1, "nothing was sent");
 
-    // Duplicate names: 12,000 Delete buttons. Without a part to search, no
-    // target is guessed, not even one that a partial read would find once.
+    // Duplicate names: 12,000 Delete buttons. No target is guessed, not even
+    // one that a partial read would find once: the count over the whole
+    // document makes it ambiguous, and nothing is sent.
     let o = h.call("act", json!({"kind": "click", "target": {"role": "button", "name": "Delete"}})).await;
-    assert_eq!((code(&o), o.effect), ("budget_exceeded", Effect::None), "{}", show(&o));
+    assert_eq!((code(&o), o.effect), ("ambiguous", Effect::None), "{}", show(&o));
     // A scope that matches many elements is counted over the whole document.
     let o = h.call("observe", json!({"view": "semantic", "scope": {"role": "button", "name": "Delete"}})).await;
     assert_eq!(code(&o), "ambiguous", "{}", show(&o));
@@ -249,14 +239,17 @@ async fn duplicates_and_cursors_beyond_the_cutoffs() {
 async fn page_size_changes_keep_refusals_honest() {
     let h = H::start().await;
     let display = json!({"role": "region", "name": "Display"});
-    // Fits at first; `Load all` grows it to 12,000 rows.
+    // Fits at first; `Load all` grows it to 12,000 rows. The expectation names
+    // a label, which only a whole-page read can resolve. (An exact `text` is
+    // found over the whole document since the pre-S6 pass and verifies here:
+    // `tests/large_pages.rs`.)
     h.ok("navigate", json!({"kind": "go", "url": h.fx.s3_url("huge?rows=2000&grow=12000")})).await;
     h.ok("observe", json!({"view": "semantic", "maxNodes": 5})).await;
     let o = h
         .call(
             "act",
             json!({"kind": "click", "target": {"role": "button", "name": "Load all", "within": display},
-                   "expect": {"kind": "visible", "target": {"text": "Order #12000"}}}),
+                   "expect": {"kind": "visible", "target": {"label": "Order #12000"}}}),
         )
         .await;
     assert_eq!((code(&o), o.effect), ("outcome_unknown", Effect::Unknown), "{}", show(&o));

@@ -7,6 +7,9 @@
 //!   each with its nesting `depth`, so an agent can see which row a button is in.
 //! * `text`: visible rendered text (`innerText`) of the page or of one element.
 //! * `delta`: only what changed since an earlier revision of a record view.
+//! * `find` (pre-S6): the places that hold a text, each as its row or item
+//!   with refs, found by a whole-document text search (`find.rs`), so it works
+//!   on pages too large to read whole.
 //!
 //! Every record view is stored as a revision (`r<n>`, see `view.rs`). A view too
 //! large for one answer returns its first page plus a `cursor`; later pages come
@@ -20,6 +23,7 @@
 use serde_json::{Map, Value, json};
 use tokio::time::Instant;
 
+use super::find::{MAX_COUNTED, MAX_FIND_PANELS, MAX_FIND_SHOWN, search_key};
 use super::index::PageIndex;
 use super::locate::{Hit, RefState, Target, anchor_key, fresh_index, truncate};
 use super::session::Session;
@@ -27,15 +31,71 @@ use super::view::{self, PageMarks, Scrollers, Snapshot, Unusable, ViewKind, View
 use super::{BrowserError, Res};
 use crate::policy::redact_url;
 use crate::protocol::outcome::ErrorCode;
-use crate::protocol::request::{ObserveArgs, Selector, View};
+use crate::protocol::request::{ObserveArgs, Selector, SelectorKind, View};
 
 /// Longest title included.
 const MAX_TITLE: usize = 200;
+/// Records shown per find match (its controls and context).
+const MAX_FIND_RECORDS: usize = 8;
+/// Longest text shown per find match (bytes).
+const MAX_SNIPPET: usize = 200;
+
+/// At most `max` bytes of `text` around the first place it holds `key` (a
+/// [`search_key`]), on character boundaries, marked with "…" where cut.
+fn snippet(text: &str, key: &str, max: usize) -> String {
+    if text.len() <= max {
+        return text.to_string();
+    }
+    // Byte offset in `text` of the first character of the match: walk the
+    // characters, comparing their folded, whitespace-free form with the key.
+    let chars: Vec<(usize, char)> = text.char_indices().collect();
+    let mut at = 0;
+    'outer: for s in 0..chars.len() {
+        if chars[s].1.is_whitespace() {
+            continue;
+        }
+        let mut k = String::new();
+        for &(_, c) in &chars[s..] {
+            if c.is_whitespace() {
+                continue;
+            }
+            k.extend(c.to_lowercase());
+            if k.len() >= key.len() {
+                if k.starts_with(key) {
+                    at = chars[s].0;
+                    break 'outer;
+                }
+                break;
+            }
+            if !key.starts_with(&k) {
+                break;
+            }
+        }
+    }
+    let mut start = at.saturating_sub(max / 3);
+    while !text.is_char_boundary(start) {
+        start -= 1;
+    }
+    let body = cut_utf8(&text[start..], max);
+    let mut out = String::new();
+    if start > 0 {
+        out.push('…');
+    }
+    out.push_str(body);
+    if start + body.len() < text.len() {
+        out.push('…');
+    }
+    out
+}
 
 impl Session {
     pub async fn observe(&self, a: &ObserveArgs, deadline: Instant) -> Res<Value> {
         self.check_alive()?;
         match (a.view, a.cursor) {
+            (View::Find, _) => {
+                let needle = a.find.as_deref().expect("validated: find has text");
+                self.observe_find(needle, a.scope.as_ref(), a.max_bytes, a.max_nodes, deadline).await
+            }
             (View::Text, _) => self.observe_text(a.scope.as_ref(), a.max_bytes, deadline).await,
             (View::Delta, _) => {
                 let since = a.since.expect("validated: delta has since");
@@ -159,7 +219,15 @@ impl Session {
     /// the new revision. An oversized delta is refused with `budget_exceeded`
     /// and the new revision's cursor, so nothing is lost.
     pub async fn observe_delta(&self, since: u64, max_bytes: usize, max_nodes: usize, deadline: Instant) -> Res<Value> {
-        let (idx, loader) = fresh_index(self, deadline).await?;
+        // A base scoped to a part read on its own (its scope ref came from a
+        // partial read) is compared in that part again, so a delta works on a
+        // page too large to read whole (pre-S6). Its records are built the
+        // same way as the base's were.
+        let part = self.part_of_revision(since);
+        let (idx, loader) = match &part {
+            Some(sel) => self.index_for(sel, deadline).await?,
+            None => fresh_index(self, deadline).await?,
+        };
         let base = {
             let views = self.views.lock().expect("views poisoned");
             views.base(since, &loader).cloned()
@@ -208,6 +276,183 @@ impl Session {
             out.extend(m);
         }
         Ok(Value::Object(out))
+    }
+
+    /// The selector of the part revision `rev` was read in, when its scope ref
+    /// came from a partial read; `None` for whole-page views.
+    pub fn part_of_revision(&self, rev: u64) -> Option<Selector> {
+        let scope = self.views.lock().expect("views poisoned").get(rev).and_then(|s| s.spec.scope.clone())?;
+        self.ref_root(&scope)?;
+        Some(Selector::new(SelectorKind::Ref(scope)))
+    }
+
+    /// `observe {find}`: the places that hold `needle` (whitespace and case
+    /// ignored), in document order, each read on its own as its row or item
+    /// (see `find.rs`), with the named containers it sits in, its text and its
+    /// controls with refs. Works at any page size. With a `scope`, only that
+    /// part is searched. Answers at most [`MAX_FIND_SHOWN`] places within the
+    /// budgets; `total` counts every text match (to [`MAX_COUNTED`]).
+    pub async fn observe_find(
+        &self,
+        needle: &str,
+        scope: Option<&Selector>,
+        max_bytes: usize,
+        max_nodes: usize,
+        deadline: Instant,
+    ) -> Res<Value> {
+        let loader = self.current_loader().ok_or_else(|| BrowserError::new(ErrorCode::NotFound, "No page is loaded yet."))?;
+        let root = match scope {
+            None => None,
+            Some(sel) => Some(self.scope_backend(sel, deadline).await?),
+        };
+        let (parts, found, more) = self.find_parts(needle, root, MAX_FIND_SHOWN, deadline).await?;
+        let marks = self.page_marks(deadline).await?;
+        let key = search_key(needle);
+        let mut matches = Vec::new();
+        let mut used = 0usize;
+        let mut records_left = max_nodes;
+        for p in &parts {
+            let Some(pos) = p.index.subtree.as_ref().map(|s| s.root) else { continue };
+            let unit = self.target_for(&p.index, &p.loader, Hit::Node(pos));
+            let spec = ViewSpec { kind: ViewKind::Semantic, include_text: false, scope: unit.r#ref.clone(), depth: None };
+            let (mut records, _) = {
+                let mut refs = self.refs.lock().expect("refs poisoned");
+                view::build(&p.index, &spec, Some(pos), &p.loader, &marks, &mut refs)
+            };
+            // The unit itself is the match's own entry, not one of its records.
+            records.retain(|r| r["ref"] != json!(unit.r#ref));
+            let omitted = records.len().saturating_sub(MAX_FIND_RECORDS.min(records_left));
+            records.truncate(MAX_FIND_RECORDS.min(records_left));
+            let mut m = json!({
+                "ref": unit.r#ref,
+                "role": unit.role,
+                "name": truncate(&unit.name, 80),
+                "text": snippet(&p.index.nodes[pos].text, &key, MAX_SNIPPET),
+            });
+            if !p.inside.is_empty() {
+                m["in"] = Value::Array(p.inside.iter().map(|(r, n)| json!({"role": r, "name": n})).collect());
+            }
+            if !records.is_empty() {
+                m["nodes"] = Value::Array(records.clone());
+            }
+            if omitted > 0 {
+                m["omitted"] = json!(omitted);
+            }
+            let size_of = |m: &Value| serde_json::to_string(m).map_or(usize::MAX, |s| s.len() + 1);
+            let mut size = size_of(&m);
+            let mut kept = records.len();
+            if used + size > max_bytes {
+                if !matches.is_empty() {
+                    break;
+                }
+                // The first match must fit too (PR #14 review: it was let
+                // through whole, past `maxBytes`). Its records go first, as
+                // `omitted`; a match that does not fit even then is refused,
+                // as a read whose first record does not fit is.
+                if let Some(obj) = m.as_object_mut() {
+                    obj.remove("nodes");
+                    obj.insert("omitted".into(), json!(omitted + records.len()));
+                }
+                kept = 0;
+                size = size_of(&m);
+                if size > max_bytes {
+                    return Err(BrowserError::new(
+                        ErrorCode::BudgetExceeded,
+                        "Not even one match fits in maxBytes. Ask for a larger maxBytes.",
+                    ));
+                }
+            }
+            used += size;
+            records_left = records_left.saturating_sub(kept);
+            matches.push(m);
+        }
+        let mut out = self.header("find", &loader);
+        out.insert("find".into(), json!(needle));
+        out.insert("total".into(), json!(found.total));
+        if found.total >= MAX_COUNTED {
+            out.insert("totalAtLeast".into(), json!(true));
+        }
+        let shown = matches.len();
+        out.insert("matches".into(), Value::Array(matches));
+        // More places may hold the text than are shown: the search kept only
+        // its first candidates, places were left unread at the cap, or the
+        // budget ran out. Narrow with a longer text or a `scope`. (Several
+        // matches in one row are one place.)
+        out.insert("truncated".into(), json!(found.cut() || more || shown < parts.len()));
+        // Nothing found, but panels hold more than they show: a list that
+        // draws only the rows in view (virtualized) has not drawn the text
+        // yet, so it cannot be searched. Name up to three such panels (only
+        // the scope itself when one was given), with refs to scroll, so the
+        // next step needs no other read (benchmark T1, d446b1c: agents
+        // alternated find and a semantic read after every scroll).
+        if found.total == 0 {
+            let mut panels: Vec<(i64, &Vec<&'static str>)> =
+                marks.scrollers.iter().filter(|(b, _)| root.is_none_or(|r| r == **b)).map(|(b, d)| (*b, d)).collect();
+            panels.sort_by_key(|p| p.0);
+            let mut listed = Vec::new();
+            // A panel too large to read on its own is left out and the next
+            // one tried, with at most twice the shown number of reads.
+            for (b, dirs) in panels.into_iter().take(2 * MAX_FIND_PANELS) {
+                if listed.len() >= MAX_FIND_PANELS {
+                    break;
+                }
+                let Ok((idx, loader)) = self.subtree_index(b, "ref".into(), deadline).await else { continue };
+                let Some(pos) = idx.subtree.as_ref().map(|s| s.root) else { continue };
+                let t = self.target_for(&idx, &loader, Hit::Node(pos));
+                let mut panel = json!({"ref": t.r#ref, "role": t.role, "name": truncate(&t.name, 80), "scroll": dirs});
+                // A ready action that scrolls this panel until an item holding
+                // the text is drawn (`scroll` with `to`, one step per screen,
+                // bounded by its deadline and step cap). Run 2 of the pre-S6
+                // benchmark (49ce804): with only the panel named, agents
+                // scrolled it by guessed distances and read after each step,
+                // 17.8 requests on T1 against 6.8 for a plain read. Offered
+                // only where the container's role says what its items are
+                // (ARIA required owned elements); `hasText` is the caller's
+                // text as written, so a match that differs only in case or
+                // spacing answers `not_found` rather than another item. The
+                // item must be inside this panel (`within`), so an item with
+                // the same text elsewhere, outside the find's scope, is never
+                // the answer (review of the pre-S6 branch).
+                if let Some(item) = item_role(&t.role) {
+                    panel["scrollTo"] = json!({
+                        "kind": "scroll",
+                        "target": {"ref": t.r#ref},
+                        "to": {"role": item, "hasText": needle, "within": {"ref": t.r#ref}},
+                    });
+                }
+                listed.push(panel);
+            }
+            if !listed.is_empty() {
+                // A top-level line, because agents in run 4 (279b16e) never
+                // sent the nested `scrollTo` and kept scrolling by guessed
+                // distances, a find after each step.
+                if listed.iter().any(|p| p.get("scrollTo").is_some()) {
+                    out.insert(
+                        "next".into(),
+                        json!("Not drawn yet. Send a panel's scrollTo as the act: it scrolls until an item with this text is drawn."),
+                    );
+                }
+                out.insert("scrollable".into(), Value::Array(listed));
+            }
+        }
+        Ok(Value::Object(out))
+    }
+
+    /// The DOM node of a search scope, without reading its tree when it can be
+    /// counted over the document (a large table can be searched although it
+    /// is too large to read).
+    async fn scope_backend(&self, sel: &Selector, deadline: Instant) -> Res<i64> {
+        // A ref is checked against the page in the part it came from (or the
+        // whole page) before it is used.
+        if sel.is_ref() {
+            let (idx, loader) = self.index_for(sel, deadline).await?;
+            return Ok(self.resolve_in(&idx, &loader, sel, deadline).await?.backend);
+        }
+        if sel.within.is_none() && self.countable(sel) {
+            return self.one_in_document_pub(sel, deadline).await;
+        }
+        let (t, _) = self.resolve(sel, deadline).await?;
+        Ok(t.backend)
     }
 
     /// Visible text of the page, or of one element.
@@ -442,9 +687,38 @@ pub fn cut_utf8(s: &str, max: usize) -> &str {
     &s[..end]
 }
 
+/// The role of the items a scrolling container holds, for the ready
+/// `scrollTo` of an empty find: the ARIA required owned elements of the
+/// common item containers. Other panels (a region, a generic box) hold no
+/// one item role, so they are named without a suggestion.
+fn item_role(container: &str) -> Option<&'static str> {
+    Some(match container {
+        "list" => "listitem",
+        "table" | "grid" | "treegrid" | "rowgroup" => "row",
+        "listbox" => "option",
+        "tree" => "treeitem",
+        "feed" => "article",
+        "menu" | "menubar" => "menuitem",
+        "tablist" => "tab",
+        "radiogroup" => "radio",
+        _ => return None,
+    })
+}
+
 #[cfg(test)]
 mod tests {
-    use super::cut_utf8;
+    use super::{cut_utf8, snippet};
+
+    #[test]
+    fn snippets_center_on_the_match() {
+        assert_eq!(snippet("short", "x", 200), "short");
+        let long = format!("{} Order #4097 {}", "a".repeat(300), "b".repeat(300));
+        let s = snippet(&long, "order#4097", 60);
+        assert!(s.contains("Order #4097") && s.starts_with('…') && s.ends_with('…'), "{s}");
+        // No match: the start of the text.
+        let s = snippet(&long, "zzz", 60);
+        assert!(s.starts_with("aaa") && s.ends_with('…'), "{s}");
+    }
 
     #[test]
     fn cuts_on_char_boundaries() {

@@ -424,6 +424,10 @@ impl Session {
         // Activity reports from our isolated world. Scoped to contexts named like
         // ours, so the page's own world never has the function. Runtime.enable is
         // not needed for `Runtime.bindingCalled` (checked against Chrome 159).
+        // This call alone does not reach worlds created later, though: Chrome
+        // exposes a name-scoped binding only to the matching contexts that exist
+        // when it is added, so every world Schlub creates adds it again
+        // (`Session::expose_notify`, pre-S6).
         queued.push(
             conn.enqueue("Runtime.addBinding", json!({"name": NOTIFY_BINDING, "executionContextName": WORLD_NAME}), s, deadline).await?,
         );
@@ -591,11 +595,30 @@ impl Session {
         let ctx = r["executionContextId"].as_i64().ok_or_else(|| BrowserError::internal("no isolated world"))?;
         // Best effort: a page whose world cannot be instrumented still works; it
         // only loses activity reports (settling then relies on its time bound).
+        self.expose_notify(&self.sid, deadline).await;
         let _ = self.page("Runtime.evaluate", json!({"expression": WATCH_SCRIPT, "contextId": ctx, "returnByValue": true}), deadline).await;
         if let Some(l) = loader {
             self.state.update(|s| s.world = Some((l, ctx)));
         }
         Ok(ctx)
+    }
+
+    /// Expose the activity-report binding to the isolated worlds that exist now
+    /// on CDP session `sid`, for a world just created. Chrome exposes a binding
+    /// scoped by `executionContextName` only to the matching contexts present
+    /// when `Runtime.addBinding` runs, not to worlds created afterwards (checked
+    /// on Chrome 159: `typeof __schlubNotify` was "undefined" in every world
+    /// until it was added again). Before the pre-S6 branch it was added only at
+    /// tab setup, so no activity report ever arrived: an unverified action
+    /// answered `changed: false` after any change, `events` never listed page
+    /// activity, and settling waited only its quiet period from the input
+    /// (benchmark run 3, L4: agents read `changed: false` after a click that
+    /// replaced 6,000 rows, and clicked again). Adding it again is idempotent,
+    /// and the name still keeps it out of the page's own world. Best effort: a
+    /// failure leaves the world working without reports, as before.
+    pub(super) async fn expose_notify(&self, sid: &str, deadline: Instant) {
+        let _ =
+            self.page_in(sid, "Runtime.addBinding", json!({"name": NOTIFY_BINDING, "executionContextName": WORLD_NAME}), deadline).await;
     }
 
     /// Total DOM activity seen by the page-side counter, read directly (not from
@@ -663,9 +686,16 @@ impl Session {
     /// Returns at once when nothing is owed or the page has been quiet since
     /// that input. Settling is a precondition here, not a promise: a page that
     /// stays busy past the bound is read as it is.
+    ///
+    /// It takes at most half the operation's remaining time, so a short
+    /// timeout after an unconfirmed action on a busy page still leaves time
+    /// for the operation itself (review of the pre-S6 branch: with activity
+    /// reports working, an owed settle could use a 500 ms observe's budget).
     pub async fn settle_owed(&self, deadline: Instant) {
         if let Some(at) = self.state.quietly(|s| s.owed_settle.take()) {
-            self.settle_since(at, deadline).await;
+            let now = Instant::now();
+            let cap = now + deadline.saturating_duration_since(now) / 2;
+            self.settle_since(at, deadline.min(cap)).await;
         }
     }
 
@@ -976,26 +1006,7 @@ pub(crate) fn handle_event(ev: &Event, state: &StateHandle) {
                 s.same_doc_navs += 1;
             });
         }
-        "Runtime.bindingCalled" => {
-            if ev.params["name"] != NOTIFY_BINDING {
-                return;
-            }
-            // Bounded parse of a tiny report; anything malformed counts as one change.
-            let payload = ev.params["payload"].as_str().unwrap_or_default();
-            let (m, focus) = if payload.len() <= 256 {
-                serde_json::from_str::<Value>(payload).map(|v| (v["m"].as_u64().unwrap_or(1), v["f"] == true)).unwrap_or((1, false))
-            } else {
-                (1, false)
-            };
-            state.update(|s| {
-                s.changes += m.max(1);
-                s.last_change = Some(Instant::now());
-                s.events.activity(m.max(1));
-                if focus {
-                    s.events.push("focus", json!({}));
-                }
-            });
-        }
+        "Runtime.bindingCalled" => note_activity(state, &ev.params),
         "Input.dragIntercepted" => {
             let data = ev.params["data"].clone();
             state.update(|s| s.drag = Some(data));
@@ -1046,6 +1057,31 @@ pub async fn wait_state(state: &StateHandle, deadline: Instant, cond: impl Fn(&P
             Err(_) => return Err(BrowserError::deadline("The page did not reach the requested state in time.")),
         }
     }
+}
+
+/// A report from the activity counter in one of Schlub's isolated worlds
+/// (`WATCH_SCRIPT`), from the tab's own session or one of its out-of-process
+/// frames: both feed the tab's change count, settling and event log. The
+/// binding is name-scoped to Schlub's world, so page scripts cannot call it.
+/// Bounded parse of a tiny report; anything malformed counts as one change.
+pub(crate) fn note_activity(state: &StateHandle, params: &Value) {
+    if params["name"] != NOTIFY_BINDING {
+        return;
+    }
+    let payload = params["payload"].as_str().unwrap_or_default();
+    let (m, focus) = if payload.len() <= 256 {
+        serde_json::from_str::<Value>(payload).map(|v| (v["m"].as_u64().unwrap_or(1), v["f"] == true)).unwrap_or((1, false))
+    } else {
+        (1, false)
+    };
+    state.update(|s| {
+        s.changes += m.max(1);
+        s.last_change = Some(Instant::now());
+        s.events.activity(m.max(1));
+        if focus {
+            s.events.push("focus", json!({}));
+        }
+    });
 }
 
 #[cfg(test)]

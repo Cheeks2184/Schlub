@@ -316,7 +316,10 @@ impl Session {
             )
             .await?;
         let ctx = r["executionContextId"].as_i64().ok_or_else(|| BrowserError::internal("no isolated world"))?;
-        // Activity instrumentation, as in the top document (best effort).
+        // Activity instrumentation, as in the top document (best effort): the
+        // report binding first, since it never reaches a world created after
+        // it was added (`Session::expose_notify`).
+        self.expose_notify(&sid, deadline).await;
         let _ = self
             .page_in(
                 &sid,
@@ -928,8 +931,10 @@ pub(crate) fn site_url(frame: &Value) -> String {
 }
 
 /// One event of an out-of-process frame session `sid` of the tab whose state
-/// is `state`. Only frame bookkeeping and file choosers: the frame's dialogs
-/// arrive on the tab's session, and its lifecycle is not the tab's.
+/// is `state`. Only frame bookkeeping, file choosers and activity reports
+/// from Schlub's world in the frame (they count toward the tab's settling and
+/// `changed`, as same-process frames do): the frame's dialogs arrive on the
+/// tab's session, and its lifecycle is not the tab's.
 pub(crate) fn handle_child_event(ev: &Event, state: &StateHandle, sid: &str) {
     match ev.method.as_str() {
         "Page.frameNavigated" => {
@@ -947,6 +952,7 @@ pub(crate) fn handle_child_event(ev: &Event, state: &StateHandle, sid: &str) {
             state.update(|s| s.frames.detached(&id));
         }
         "Page.fileChooserOpened" => super::session::note_chooser(state, sid, &ev.params),
+        "Runtime.bindingCalled" => super::session::note_activity(state, &ev.params),
         "Inspector.detached" | "Inspector.targetCrashed" => state.update(|s| s.frames.child_gone(sid)),
         _ => {}
     }

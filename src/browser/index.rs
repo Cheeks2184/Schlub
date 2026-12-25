@@ -67,6 +67,19 @@ const BOUNDARY_ROLES: &[&str] = &[
     "application",
 ];
 
+/// Whether a node with `role`, under a parent with `parent`, is an item in the
+/// sense of [`PageIndex::item_of`]: a list item, row, tree item or option, or
+/// any child of a collection. Shared with the text search (`find`), which sees
+/// only a chain of ancestors.
+pub fn is_item(role: &str, parent: Option<&str>) -> bool {
+    ITEM_ROLES.contains(&role) || parent.is_some_and(|p| COLLECTION_ROLES.contains(&p))
+}
+
+/// Whether `role` ends an identity-context walk ([`BOUNDARY_ROLES`]).
+pub fn is_boundary_role(role: &str) -> bool {
+    BOUNDARY_ROLES.contains(&role)
+}
+
 /// One accessibility node.
 #[derive(Debug, Clone)]
 pub struct AxNode {
