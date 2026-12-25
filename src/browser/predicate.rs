@@ -488,11 +488,18 @@ impl Session {
                 // otherwise any covered reading in this pass says so.
                 let mut behind = None;
                 let n = match &target.kind {
-                    SelectorKind::Ref(_) => match self.find(target, pass, deadline).await? {
-                        Found::One(_) => Some(1),
-                        Found::Absent => Some(0),
-                        other => return Ok(undecided(other, kind, target, pass)),
-                    },
+                    // A ref names one element, found by identity rather than by
+                    // searching the tree, so a modal dialog cannot hide further
+                    // matches: its count (one if live, none if gone) is complete
+                    // (PR #17 review).
+                    SelectorKind::Ref(_) => {
+                        behind = Some(false);
+                        match self.find(target, pass, deadline).await? {
+                            Found::One(_) => Some(1),
+                            Found::Absent => Some(0),
+                            other => return Ok(undecided(other, kind, target, pass)),
+                        }
+                    }
                     // On a page too large to read whole, a countable target
                     // with no `within` is counted over the whole document, with
                     // the same rules as a whole-page read (css includes
