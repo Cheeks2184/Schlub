@@ -19,10 +19,13 @@
 **Follow-up work done, for the maintainer's review.**
 
 - The targeted `write-delta` benchmark: no benefit as built, so it is not adopted ([report](evidence/s5/bench/write-delta-87b32d2/README.md)).
-- The pre-S6 optimization pass **merged** in [PR #14](https://github.com/Cheeks2184/Schlub/pull/14) (`62a94b5`, 2026-12-25 UTC), and CI passed on main after the merge (run 51724196743) ([record](#pre-s6-optimization-item-5), [design](docs/optimization.md), [evidence](evidence/pre-s6/README.md)).
+- The pre-S6 optimization branch was approved subject to review and **merged** in [PR #14](https://github.com/Cheeks2184/Schlub/pull/14) (`62a94b5`, 2026-12-24) after three review fixes (`adfc9ce`: readable-text search, text-node targets, find budgets). CI passed on the PR and on main ([record](#pre-s6-optimization-item-5), [design](docs/optimization.md), [evidence](evidence/pre-s6/README.md)).
   - On large pages, against S5 main in the final matched run: 60/60 against 55/60, 7.83 against 12.90 requests and 81k against 157k tokens per session.
   - On ordinary pages it costs slightly more: 5.78 against 5.33 requests.
   - It also fixes an S3 defect: page activity reports never reached Schlub.
+
+- **Gate audit** (2026-12-24, [record](evidence/gate-audit/README.md), [rules](docs/guide.md#gate-audit-2026-12-24)). The S1 gate now fails when the workspace tests it runs in the namespace fail (criterion `workspace_tests`). The other gates were audited for passes that a failed, skipped or empty step could produce, and 16 such conditions were fixed without changing an acceptance criterion. S1, S2, S3, the S5 boundary gate and the install check all pass on the branch.
+- The agent-usability pass and the held-out benchmark are on their own branch, `t3/schlub-usability` (design in `docs/usability.md` there).
 
 S6 has not started.
 

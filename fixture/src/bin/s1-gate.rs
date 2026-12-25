@@ -39,9 +39,11 @@ fn main() {
     let code = match args.first().map(String::as_str) {
         Some("run") => run_cmd(&args[1..]),
         Some("verify-capture") => verify_capture_cmd(&args[1..]),
+        Some("record") => record_cmd(&args[1..]),
         _ => {
             eprintln!("usage: s1-gate run --exe PATH --out DIR [--runs N] [--warmups N] [--reference PATH] [--engine PATH]");
-            eprintln!("       s1-gate verify-capture --pcap FILE --report FILE");
+            eprintln!("       s1-gate verify-capture --pcap FILE --report FILE [--tcpdump-log FILE]");
+            eprintln!("       s1-gate record --report FILE --id ID --pass true|false --detail TEXT");
             2
         }
     };
@@ -388,7 +390,10 @@ enum Expect {
 }
 
 async fn run_case(ctx: &mut Ctx, c: Case) -> CaseRecord {
-    if c.probe_first && !ctx.probe().await {
+    // Zero arrivals at the denied listener mean nothing unless the listener
+    // answers, so a failed probe fails the case (gate audit: it was only logged).
+    let probe_failed = c.probe_first && !ctx.probe().await;
+    if probe_failed {
         eprintln!("[case] {}: denied listener probe FAILED", c.name);
     }
     ctx.fx.reset();
@@ -445,6 +450,9 @@ async fn run_case(ctx: &mut Ctx, c: Case) -> CaseRecord {
     }
     if o.hard_timeout_hit {
         g.failures.push("hit the runner's hard timeout".into());
+    }
+    if probe_failed {
+        g.failures.push("the denied listener did not answer the grader's probe, so zero arrivals prove nothing".into());
     }
     let pass = g.failures.is_empty();
     eprintln!(
@@ -747,16 +755,49 @@ fn crit(id: &str, pass: bool, detail: String) -> Criterion {
 }
 
 /// Overall status. `blocked` means the environment could not enforce or observe the
-/// network boundary; it is never reported as a pass.
+/// network boundary, or a check recorded outside this binary (the workspace tests,
+/// detail "not run: …") has not run; it is never reported as a pass. A check that ran
+/// and failed is `fail`. The S2 gate's report goes through the same rule
+/// (`verify-capture`), so its pending checks are `blocked` here too, as in s2-gate.
 fn status(criteria: &[Criterion]) -> &'static str {
     let get = |id: &str| criteria.iter().find(|c| c.id == id).map(|c| c.pass);
-    if criteria.iter().any(|c| !c.pass && c.id != "network_isolated" && c.id != "capture_verified") {
+    let pending = |c: &Criterion| c.detail.starts_with("not run");
+    if criteria.iter().any(|c| !c.pass && !pending(c) && c.id != "network_isolated" && c.id != "capture_verified") {
         "fail"
-    } else if get("network_isolated") != Some(true) || get("capture_verified") != Some(true) {
+    } else if get("network_isolated") != Some(true) || get("capture_verified") != Some(true) || criteria.iter().any(|c| !c.pass) {
         "blocked"
     } else {
         "pass"
     }
+}
+
+/// Add or replace one criterion in an existing report and recompute the status
+/// (used by scripts/s1-gate.sh for the workspace tests, which run in the
+/// namespace after this binary). Before this existed the tests were only logged,
+/// so a failing workspace suite left the gate at `pass` (gate audit, 2026-12-25).
+fn record_cmd(args: &[String]) -> i32 {
+    let (Some(path), Some(id), Some(pass)) = (flag(args, "--report"), flag(args, "--id"), flag(args, "--pass")) else {
+        eprintln!("usage: s1-gate record --report FILE --id ID --pass true|false --detail TEXT");
+        return 2;
+    };
+    let detail = flag(args, "--detail").unwrap_or_default();
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        eprintln!("no report at {path}: the gate run wrote none");
+        return 2;
+    };
+    let mut report: Value = serde_json::from_str(&text).expect("parse report");
+    let mut criteria: Vec<Criterion> = serde_json::from_value(report["criteria"].clone()).expect("criteria");
+    match criteria.iter_mut().find(|c| c.id == id) {
+        Some(c) => {
+            c.pass = pass == "true";
+            c.detail = detail;
+        }
+        None => criteria.push(Criterion { id, pass: pass == "true", detail }),
+    }
+    report["status"] = json!(status(&criteria));
+    report["criteria"] = serde_json::to_value(&criteria).unwrap();
+    std::fs::write(&path, serde_json::to_string_pretty(&report).unwrap() + "\n").expect("write report");
+    0
 }
 
 fn run_cmd(args: &[String]) -> i32 {
@@ -852,6 +893,7 @@ fn run_cmd(args: &[String]) -> i32 {
             format!("{survivors} surviving process(es), leftover temporary entr(ies) or listening port(s) across all Schlub runs"),
         ),
         crit("capture_verified", false, "pending: run `s1-gate verify-capture` on the namespace's packet capture".into()),
+        crit("workspace_tests", false, "not run: recorded by scripts/s1-gate.sh after this run".into()),
     ];
     let st = status(&criteria);
     let report = json!({
@@ -1009,8 +1051,16 @@ fn verify_capture_cmd(args: &[String]) -> i32 {
         eprintln!("usage: s1-gate verify-capture --pcap FILE --report FILE");
         return 2;
     };
-    let raw = std::fs::read_to_string(&report_path).expect("read gate report");
+    // A gate run that crashed writes no report (the wrappers delete the old one
+    // first), so there is nothing to verify and the gate is blocked.
+    let Ok(raw) = std::fs::read_to_string(&report_path) else {
+        eprintln!("no gate report at {report_path}: the gate run did not finish; gate status: blocked");
+        return 3;
+    };
     let mut report: Value = serde_json::from_str(&raw).expect("parse gate report");
+    // The capture covers the run only if tcpdump was listening before it,
+    // dropped nothing and stopped cleanly (gate audit: none of this was read).
+    let coverage = flag(args, "--tcpdump-log").map(|p| capture_coverage(&std::fs::read_to_string(&p).unwrap_or_default()));
     let allowed = report["fixture"]["allowedPort"].as_u64().unwrap_or(0) as u16;
     let denied = report["fixture"]["deniedPort"].as_u64().unwrap_or(0) as u16;
     let probes = report["fixture"]["graderDeniedProbes"].as_u64().unwrap_or(0);
@@ -1026,6 +1076,10 @@ fn verify_capture_cmd(args: &[String]) -> i32 {
             (pass, detail, serde_json::to_value(&s).unwrap())
         }
         Err(e) => (false, format!("capture unreadable: {e}"), Value::Null),
+    };
+    let (pass, detail) = match coverage {
+        Some(Err(why)) => (false, format!("{detail}; capture incomplete: {why}")),
+        _ => (pass, detail),
     };
     let mut criteria: Vec<Criterion> = serde_json::from_value(report["criteria"].clone()).expect("criteria");
     for c in criteria.iter_mut().filter(|c| c.id == "capture_verified") {
@@ -1046,9 +1100,54 @@ fn verify_capture_cmd(args: &[String]) -> i32 {
     }
 }
 
+/// Whether tcpdump's log shows a complete capture: it started listening, the
+/// kernel dropped no packets, and it exited 0 (the wrappers append
+/// "tcpdump exit N" after waiting for it).
+fn capture_coverage(log: &str) -> Result<(), String> {
+    if !log.contains("listening on") {
+        return Err("tcpdump never reported listening".into());
+    }
+    let dropped = log
+        .lines()
+        .find_map(|l| l.strip_suffix(" packets dropped by kernel").or_else(|| l.strip_suffix(" packet dropped by kernel")))
+        .and_then(|n| n.trim().parse::<u64>().ok());
+    match dropped {
+        Some(0) => {}
+        Some(n) => return Err(format!("the kernel dropped {n} packets")),
+        None => return Err("tcpdump printed no drop count (it did not stop cleanly)".into()),
+    }
+    match log.lines().rev().find_map(|l| l.strip_prefix("tcpdump exit ")) {
+        Some("0") => Ok(()),
+        Some(n) => Err(format!("tcpdump exited {n}")),
+        None => Err("tcpdump's exit status was not recorded".into()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pending_and_failed_checks_never_pass() {
+        let ok = |id: &str| crit(id, true, "ok".into());
+        let mut c = vec![ok("network_isolated"), ok("capture_verified"), ok("fresh_runs_30_of_30")];
+        assert_eq!(status(&c), "pass");
+        c.push(crit("workspace_tests", false, "not run: recorded by scripts/s1-gate.sh after this run".into()));
+        assert_eq!(status(&c), "blocked", "tests that did not run block the gate");
+        c.last_mut().unwrap().detail = "cargo test --workspace: 300 passed, 1 failed".into();
+        assert_eq!(status(&c), "fail", "failing tests fail the gate");
+    }
+
+    #[test]
+    fn capture_coverage_needs_a_clean_complete_capture() {
+        let good = "tcpdump: listening on lo, link-type EN10MB (Ethernet), snapshot length 128 bytes\n3885 packets captured\n7904 packets received by filter\n0 packets dropped by kernel\ntcpdump exit 0\n";
+        assert_eq!(capture_coverage(good), Ok(()));
+        assert!(capture_coverage(&good.replace("listening on", "starting")).is_err());
+        assert!(capture_coverage(&good.replace("0 packets dropped", "12 packets dropped")).is_err());
+        assert!(capture_coverage(&good.replace("tcpdump exit 0", "tcpdump exit 1")).is_err());
+        assert!(capture_coverage(good.trim_end_matches("tcpdump exit 0\n")).is_err());
+        assert!(capture_coverage("tcpdump: listening on lo\n").is_err(), "no drop count: it never stopped cleanly");
+    }
 
     #[test]
     fn nearest_rank_percentiles() {

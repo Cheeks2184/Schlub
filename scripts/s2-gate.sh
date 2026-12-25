@@ -27,6 +27,8 @@ repo=$PWD
 out=${OUT:-evidence/s2}
 raw=$out/raw
 mkdir -p "$raw"
+# Never verify an earlier run's report as this one's (gate audit, 2026-12-25).
+rm -f "$out/gate.json" "$out/runs.jsonl" "$raw/tests.log" "$raw/golden.log"
 
 cargo build --release --locked -p schlub-fixture
 cargo build --release --locked -p schlub
@@ -79,17 +81,21 @@ as_user ./target/release/s2-gate run --exe target/release/schlub --client target
 sleep 0.5
 kill -INT "$td" || echo "packet capture had already stopped: $(cat "$RAW/tcpdump.log")" >&2
 wait "$td"
+echo "tcpdump exit $?" >>"$RAW/tcpdump.log"
 chown "$UIDV:$GIDV" "$RAW/tcpdump.log"
+# A suite passes only when cargo exits 0, some tests ran and none failed.
+suite_ok() { [ "$(tail -1 "$1")" = "exit 0" ] && ! grep -q '^test result: FAILED' "$1" \
+  && [ "$(grep -E '^test result' "$1" | awk '{p+=$4} END {print p+0}')" -gt 0 ]; }
 
 if [ "$TESTS" != 0 ]; then
   as_user bash -c 'cargo test --locked --offline --test s2_adapters >"$1" 2>&1; echo "exit $?" >>"$1"' _ "$RAW/golden.log"
   g=$(grep -E '^test result' "$RAW/golden.log" | tail -1)
-  if [ "$(tail -1 "$RAW/golden.log")" = "exit 0" ]; then record golden_replay true "tests/s2_adapters.rs: $g"
-  else record golden_replay false "tests/s2_adapters.rs failed: $g (see raw/golden.log)"; fi
+  if suite_ok "$RAW/golden.log"; then record golden_replay true "tests/s2_adapters.rs: $g" || rc=1
+  else record golden_replay false "tests/s2_adapters.rs failed: $g (see raw/golden.log)" || rc=1; fi
   as_user bash -c 'cargo test --workspace --locked --offline >"$1" 2>&1; echo "exit $?" >>"$1"' _ "$RAW/tests.log"
   n=$(grep -E '^test result' "$RAW/tests.log" | awk '{p+=$4; f+=$6} END {print p" passed, "f" failed"}')
-  if [ "$(tail -1 "$RAW/tests.log")" = "exit 0" ]; then record workspace_tests true "cargo test --workspace: $n"
-  else record workspace_tests false "cargo test --workspace: $n (see raw/tests.log)"; fi
+  if suite_ok "$RAW/tests.log"; then record workspace_tests true "cargo test --workspace: $n" || rc=1
+  else record workspace_tests false "cargo test --workspace: $n (see raw/tests.log)" || rc=1; fi
 fi
 
 if [ "$CLIENTS" = 1 ]; then
@@ -103,10 +109,10 @@ if [ "$CLIENTS" = 1 ]; then
   py=$(grep -l '"pass": *true' "$RAW"/mcp-python-*.json 2>/dev/null | wc -l)
   nd=$(grep -l '"pass": *true' "$RAW"/mcp-node-*.json 2>/dev/null | wc -l)
   detail="python mcp SDK $py/3, node @modelcontextprotocol/sdk $nd/3 (discovery, task, cancellation)"
-  if [ "$ok" = 1 ] && [ "$py" = 3 ] && [ "$nd" = 3 ]; then record independent_mcp_clients true "$detail"
-  else record independent_mcp_clients false "$detail (see raw/mcp-*.json)"; fi
+  if [ "$ok" = 1 ] && [ "$py" = 3 ] && [ "$nd" = 3 ]; then record independent_mcp_clients true "$detail" || rc=1
+  else record independent_mcp_clients false "$detail (see raw/mcp-*.json)" || rc=1; fi
 fi
 exit "$rc"
 INNER
 mv "$cap_dir/lo.pcap" "$pcap" || echo "no packet capture was written; the gate stays blocked" >&2
-./target/release/s1-gate verify-capture --pcap "$pcap" --report "$out/gate.json"
+./target/release/s1-gate verify-capture --pcap "$pcap" --report "$out/gate.json" --tcpdump-log "$raw/tcpdump.log"
