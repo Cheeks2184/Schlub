@@ -69,6 +69,7 @@ import { shuffle, deriveSeed } from "../lib/prng.mjs";
 import { repoFacts, sha256File } from "../lib/manifest.mjs";
 import { parseExperiments, experimentArgs } from "../lib/experiments.mjs";
 import { stopper, STOPPED_EXIT } from "../lib/stop.mjs";
+import { resumeConflict } from "../lib/resume.mjs";
 import { measure } from "../lib/transcript.mjs";
 import { summarizeRows, summarizeSuites, toMarkdown } from "../lib/agent-report.mjs";
 import { expectedWritesOf, recoveryFields } from "../lib/measures.mjs";
@@ -662,19 +663,9 @@ async function main() {
   const manifestPath = join(outDir, "manifest.json");
   if (existsSync(manifestPath)) {
     const first = JSON.parse(readFileSync(manifestPath, "utf8"));
-    // A resume must continue the same experiment: refuse to mix rows from another model,
-    // experiment arm, suite or binary into one runs.jsonl. Older manifests lack some fields;
-    // a missing field is not a conflict.
-    const same = (k, x, y) => x === undefined || JSON.stringify(x) === JSON.stringify(y) || (() => { throw new Error(`cannot resume ${outDir}: its ${k} was ${JSON.stringify(x)}, this run's is ${JSON.stringify(y)}; use another --out`); })();
-    same("model", first.model, manifest.model);
-    same("harness", first.harness, manifest.harness);
-    same("tool pins", first.toolPins && Object.fromEntries(Object.entries(first.toolPins).map(([k, v]) => [k, v.toolList?.toolListSha256 ?? v.version])), Object.fromEntries(Object.entries(manifest.toolPins).map(([k, v]) => [k, v.toolList?.toolListSha256 ?? v.version])));
-    same("Schlub experiments", first.schlubExperiments, manifest.schlubExperiments);
-    same("suite", first.suite, manifest.suite);
-    same("seed values", first.seedValues, manifest.seedValues);
-    same("Schlub binary", first.binaries?.schlub?.sha256, manifest.binaries.schlub.sha256);
-    same("fixture binary", first.binaries?.fixture?.sha256, manifest.binaries.fixture?.sha256);
-    same("held-out suite", first.heldout?.manifestSha256, manifest.heldout?.manifestSha256);
+    // A resume must continue the same experiment and session conditions (lib/resume.mjs).
+    const conflict = resumeConflict(first, manifest);
+    if (conflict) throw new Error(`cannot resume ${outDir}: ${conflict}; use another --out`);
     manifest.startedAt = first.startedAt;
     manifest.resumedAt = [...(first.resumedAt ?? []), new Date().toISOString()];
   }
