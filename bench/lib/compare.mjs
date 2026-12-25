@@ -151,7 +151,7 @@ function armTotals(rows) {
  * With { crossBuild: true } the rules are those of a build comparison (see the header): the
  * commit and Schlub binary may differ, the arm needs no experiment, and the other checks are
  * stricter (seed values, task set, held-out suite, clean recorded commits). Default mode is
- * the original check below, unchanged.
+ * the original check below, plus the equal-limits check both modes share (limitProblems).
  */
 export function compatibility(baseManifest, armManifest, { crossBuild = false, allowFixtureChange = false } = {}) {
   if (crossBuild) return crossBuildCompatibility(baseManifest, armManifest, { allowFixtureChange });
@@ -164,6 +164,8 @@ export function compatibility(baseManifest, armManifest, { crossBuild = false, a
   if (b.schlub?.sha256 && a.schlub?.sha256 && b.schlub.sha256 !== a.schlub.sha256) problems.push("the Schlub binaries differ (another commit or build): compare arms of one build only");
   if (b.fixture?.sha256 && a.fixture?.sha256 && b.fixture.sha256 !== a.fixture.sha256) problems.push("the fixture binaries differ");
   if ((baseManifest.suite ?? "headline") !== (armManifest.suite ?? "headline")) problems.push(`suite ${armManifest.suite} differs from the base's ${baseManifest.suite}`);
+  // Added in S13: equal session limits (refuses only pairs whose limits differ).
+  problems.push(...limitProblems(baseManifest, armManifest));
   return problems;
 }
 
@@ -201,11 +203,37 @@ function crossBuildCompatibility(b, a, { allowFixtureChange = false } = {}) {
   if (experiments(b) !== experiments(a)) problems.push(`the arm's Schlub experiments (${experiments(a)}) differ from the base's (${experiments(b)}): a build comparison needs the same experiments on both builds`);
   // The fixture is the test site. A different fixture binary may serve different pages, so the
   // tasks would not be the same environment. This check is the same as in default mode.
+  // A sealed suite brings its own in-process fixture and records no fixture binary
+  // (agent/run.mjs); its manifest hash, already required to match above, is the fixture's
+  // identity. Development suites need the binary hash.
   const fb = b.binaries?.fixture?.sha256;
   const fa = a.binaries?.fixture?.sha256;
-  if (!fb || !fa) problems.push("a fixture binary hash is not recorded");
+  const sealed = !!b.heldout?.manifestSha256 && b.heldout.manifestSha256 === a.heldout?.manifestSha256;
+  if (sealed && !fb && !fa) {
+    // the sealed suite's manifest identifies the test site
+  } else if (!fb || !fa) problems.push("a fixture binary hash is not recorded");
   else if (fb !== fa && !allowFixtureChange) problems.push("the fixture binaries differ (the test site changed between the builds)");
+  problems.push(...limitProblems(b, a));
   return problems;
+}
+
+/**
+ * The session limits two jobs ran under must be the same, or a difference in success or cost
+ * could come from the limits rather than the build or experiment. A field a manifest predates
+ * reads as null, so two older jobs still pair, but an older job does not pair with one that ran
+ * under a limit it lacked.
+ */
+export function limitProblems(b, a) {
+  const of = (m) => ({
+    harness: m.harness ?? "claude-code",
+    "tool-call or turn limit": m.limits?.toolCalls ?? m.maxTurns ?? null,
+    "time limit": m.limits?.timeoutMs ?? m.timeoutMs ?? null,
+    "estimated-cost limit": m.limits?.claudeMaxBudgetUsdEstimate ?? null,
+    "Codex reasoning effort": m.codexEffort ?? null,
+  });
+  const x = of(b);
+  const y = of(a);
+  return Object.keys(x).filter((k) => x[k] !== y[k]).map((k) => `the ${k} differs (${JSON.stringify(y[k])} against the base's ${JSON.stringify(x[k])})`);
 }
 
 /**

@@ -172,6 +172,28 @@ describe("cross-build mode", () => {
     assert.match(compatibility(base, armWith({ binaries: { schlub: { sha256: SHA_ARM }, fixture: { sha256: "g" } } }), { crossBuild: true }).join(), /fixture binaries differ/);
   });
 
+  test("a sealed suite's matching manifest stands for the fixture binary it does not have", () => {
+    const sealed = { heldout: { manifestSha256: "m1", tasks: 20 }, suite: "heldout", seedValues: [1, 2] };
+    const noFixture = (commit, sha) => build(commit, sha, { ...sealed, binaries: { schlub: { sha256: sha } } });
+    assert.deepEqual(compatibility(noFixture(COMMIT_BASE, SHA_BASE), noFixture(COMMIT_ARM, SHA_ARM), { crossBuild: true }), []);
+    // A different sealed suite, or a development job without a fixture hash, still refuses.
+    const other = build(COMMIT_ARM, SHA_ARM, { ...sealed, heldout: { manifestSha256: "m2", tasks: 20 }, binaries: { schlub: { sha256: SHA_ARM } } });
+    assert.match(compatibility(noFixture(COMMIT_BASE, SHA_BASE), other, { crossBuild: true }).join(), /held-out suite differs.*fixture binary hash is not recorded/);
+    assert.match(compatibility(build(COMMIT_BASE, SHA_BASE), build(COMMIT_ARM, SHA_ARM, { binaries: { schlub: { sha256: SHA_ARM } } }), { crossBuild: true }).join(), /fixture binary hash is not recorded/);
+  });
+
+  test("jobs run under different session limits do not pair, in either mode", () => {
+    const base = build(COMMIT_BASE, SHA_BASE, { maxTurns: 40, timeoutMs: 300000 });
+    const armWith = (over) => build(COMMIT_ARM, SHA_ARM, { maxTurns: 40, timeoutMs: 300000, ...over });
+    assert.deepEqual(compatibility(base, armWith({}), { crossBuild: true }), []);
+    assert.match(compatibility(base, armWith({ maxTurns: 1, timeoutMs: 1000 }), { crossBuild: true }).join(), /tool-call or turn limit differs.*time limit differs/);
+    assert.match(compatibility(base, armWith({ limits: { toolCalls: 40, timeoutMs: 300000, claudeMaxBudgetUsdEstimate: 2 } }), { crossBuild: true }).join(), /estimated-cost limit differs/);
+    assert.match(compatibility(base, armWith({ harness: "codex", codexEffort: "medium" }), { crossBuild: true }).join(), /harness differs/);
+    const sameBuild = (over) => ({ model: "m", suite: "headline", maxTurns: 40, timeoutMs: 300000, binaries: {}, ...over });
+    assert.deepEqual(compatibility(sameBuild({}), sameBuild({ schlubExperiments: ["scoped-reads"] })), []);
+    assert.match(compatibility(sameBuild({}), sameBuild({ schlubExperiments: ["scoped-reads"], timeoutMs: 60000 })).join(), /time limit differs/);
+  });
+
   test("cross-build needs the same experiments on both builds, and a clean recorded commit and binary hash", () => {
     const base = build(COMMIT_BASE, SHA_BASE);
     assert.match(compatibility(base, build(COMMIT_ARM, SHA_ARM, { schlubExperiments: ["scoped-reads"] }), { crossBuild: true }).join(), /experiments \(scoped-reads\) differ/);
