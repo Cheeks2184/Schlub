@@ -35,3 +35,11 @@ test("a field the first manifest predates is not a conflict", () => {
   const { limits: _l, codexEffort: _e, maxTurns: _m, ...old } = manifest();
   assert.equal(resumeConflict(old, manifest()), null);
 });
+
+test("a resume that changes the Codex sandbox, credentials or features is refused", () => {
+  const codex = manifest({ codex: { sandbox: "read-only", auth: "chatgpt-login", featuresOff: ["shell_tool"] } });
+  assert.equal(resumeConflict(codex, codex), null);
+  assert.match(resumeConflict(codex, { ...codex, codex: { ...codex.codex, sandbox: "workspace-write" } }), /Codex sandbox was "read-only"/);
+  assert.match(resumeConflict(codex, { ...codex, codex: { ...codex.codex, auth: "none" } }), /Codex credentials/);
+  assert.match(resumeConflict(codex, { ...codex, codex: { ...codex.codex, featuresOff: [] } }), /Codex features off/);
+});

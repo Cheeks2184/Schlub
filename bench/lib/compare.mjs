@@ -230,6 +230,7 @@ export function limitProblems(b, a) {
     "time limit": m.limits?.timeoutMs ?? m.timeoutMs ?? null,
     "estimated-cost limit": m.limits?.claudeMaxBudgetUsdEstimate ?? null,
     "Codex reasoning effort": m.codexEffort ?? null,
+    "Codex sandbox": m.codex?.sandbox ?? null,
   });
   const x = of(b);
   const y = of(a);

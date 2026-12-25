@@ -259,3 +259,11 @@ test("a per-success total with sessions lacking usage is marked as a lower bound
   assert.match(md, /lower bound/);
   assert.doesNotMatch(replacementMarkdown(summarizeReplacement([row({})])), /≥/);
 });
+
+test("an effect recorded by a session stopped at the tool-call limit is not a completion", async () => {
+  const { outcomeOf } = await import("./replacement.mjs");
+  const o = outcomeOf({ row: { valid: true, pass: true, budgetExhausted: true, budgetLimit: "tool calls", ledger: [["edit", "Gamma"]] }, task: {}, calls: [], expected: [["edit", "Gamma"]], toolId: "schlub" });
+  assert.equal(o.outcome, "out_of_budget");
+  assert.match(o.detail, /tool-call limit; the requested effect was recorded/);
+  assert.equal(outcomeOf({ row: { valid: true, pass: true, ledger: [["edit", "Gamma"]] }, task: {}, calls: [], expected: [["edit", "Gamma"]], toolId: "schlub" }).outcome, "completed");
+});

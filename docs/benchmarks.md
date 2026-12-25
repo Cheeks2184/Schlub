@@ -187,7 +187,7 @@ Exactly one of:
 **How the class is decided** (rules version 1, [bench/lib/replacement.mjs](../bench/lib/replacement.mjs) `outcomeOf`, from the transcript and ledger only, never by a model). First match wins:
 
 1. Invalid: the harness marked the run invalid (no session, a tool outside the one under test, a crash before grading).
-2. A grader pass is **wrong** if a write was repeated; otherwise a **correct stop** if the task declares a stop with no expected write (`mayStop`), or if the run changed nothing, gave no answer and reported `failed` (a sealed task cannot declare it, so the run is the evidence); otherwise **completed**.
+2. A grader pass in a session the runner stopped at the tool-call limit is **out of budget** (the effect is kept in the detail: it came from, or was followed by, a call past the limit). Otherwise a pass is **wrong** if a write was repeated; otherwise a **correct stop** if the task declares a stop with no expected write (`mayStop`), or if the run changed nothing, gave no answer and reported `failed` (a sealed task cannot declare it, so the run is the evidence); otherwise **completed**.
 3. **Out of budget:** the time limit, the shared tool-call limit, Claude Code's turn or estimated-cost stop, or a declared budget ran out (the detail names which).
 4. **Blocked**, by the task's declared blocker (the only source of sign-in and challenge), then by the last tool error's code (`denied` and `navigation_failed` for reach, `budget_exceeded` with reason `page_too_large` for size, `unsupported`, and `occluded` or `dialog_pending` for obstruction), then reach when every navigation failed with a network error.
 5. Otherwise **wrong**, with the final report (`done`, `failed`, `unsure` or none) kept beside it.

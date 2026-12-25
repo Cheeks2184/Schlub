@@ -297,6 +297,10 @@ export function outcomeOf({ row, task, calls, expected, toolId, answer = null })
   if (!row.valid) return { outcome: "invalid", detail: row.invalidReason ?? null };
   const report = row.report ?? (row.claimedDone === true ? "done" : row.claimedDone === false ? "failed" : null);
   if (row.pass) {
+    // Stopped at the shared tool-call limit: the call that crossed it (or work after the
+    // effect) ran outside the session's budget, so the effect does not count as a completion
+    // within budget. The grader's pass is kept on the row; the class says what limited it.
+    if (row.budgetExhausted === true && row.budgetLimit === "tool calls") return { outcome: "out_of_budget", detail: "tool-call limit; the requested effect was recorded", report };
     if (row.repeatedWrite === true) return { outcome: "wrong", detail: "passed but repeated a write", report };
     // A correct stop: the grader accepts a run that changed nothing, gave no answer and ended
     // by reporting that it could not finish. A development task says so up front (mayStop with

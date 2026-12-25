@@ -24,6 +24,11 @@ export function resumeConflict(first, next) {
     ["time limit", first.timeoutMs, next.timeoutMs],
     ["estimated-cost limit", first.limits?.claudeMaxBudgetUsdEstimate, next.limits?.claudeMaxBudgetUsdEstimate ?? null],
     ["Codex reasoning effort", first.codexEffort, next.codexEffort],
+    // What a Codex session may do and as whom: its shell's sandbox, its credentials and the
+    // features turned off.
+    ["Codex sandbox", first.codex?.sandbox, next.codex?.sandbox],
+    ["Codex credentials", first.codex?.auth, next.codex?.auth],
+    ["Codex features off", first.codex?.featuresOff, next.codex?.featuresOff],
   ];
   for (const [k, x, y] of checks) {
     if (x !== undefined && JSON.stringify(x) !== JSON.stringify(y)) return `its ${k} was ${JSON.stringify(x)}, this run's is ${JSON.stringify(y)}`;
