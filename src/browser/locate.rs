@@ -16,7 +16,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use tokio::time::Instant;
 
-use super::index::{PageIndex, Subtree};
+use super::index::{Held, PageIndex, Subtree};
 use super::refs::{Lookup, Retirement};
 use super::session::Session;
 use super::{BrowserError, Res};
@@ -490,28 +490,38 @@ impl Session {
                 // keep a leading or trailing space or an NBSP, so it could miss a
                 // duplicate that a whole-page read would see (S4a review F5).
                 // When even the role's elements are too many to list, refuse.
-                let r = self
-                    .page("Accessibility.queryAXTree", json!({"backendNodeId": doc_backend, "role": role}), deadline)
-                    .await
-                    .map_err(|e| match e {
-                        CdpError::TooLarge => BrowserError::new(
-                            ErrorCode::BudgetExceeded,
-                            format!(
-                                "There are too many elements with role {role} on this page to tell whether {} is unique. Name a part with another role (a region, form, table or list) or by css.",
-                                Self::describe(sel)
-                            ),
-                        )
-                        .detail(json!({"reason": "page_too_large"})),
-                        e => e.into(),
-                    })?;
+                // Chrome may name the role differently (a `<summary>` is its
+                // `DisclosureTriangle`, which Schlub reports as a button), so
+                // each of its names is asked for. The matches of a second name
+                // follow those of the first: the count, which decides
+                // uniqueness, is exact; only candidate order is per name.
                 let wanted = super::index::index_name(name);
-                let nodes = r["nodes"].as_array().cloned().unwrap_or_default();
-                nodes
-                    .iter()
-                    .filter(|n| n["ignored"] != true)
-                    .filter(|n| super::index::index_name(n["name"]["value"].as_str().unwrap_or_default()) == wanted)
-                    .filter_map(|n| n["backendDOMNodeId"].as_i64())
-                    .collect()
+                let mut found = Vec::new();
+                for chrome in super::index::chrome_roles(role) {
+                    let r = self
+                        .page("Accessibility.queryAXTree", json!({"backendNodeId": doc_backend, "role": chrome}), deadline)
+                        .await
+                        .map_err(|e| match e {
+                            CdpError::TooLarge => BrowserError::new(
+                                ErrorCode::BudgetExceeded,
+                                format!(
+                                    "There are too many elements with role {role} on this page to tell whether {} is unique. Name a part with another role (a region, form, table or list) or by css.",
+                                    Self::describe(sel)
+                                ),
+                            )
+                            .detail(json!({"reason": "page_too_large"})),
+                            e => e.into(),
+                        })?;
+                    let nodes = r["nodes"].as_array().cloned().unwrap_or_default();
+                    found.extend(
+                        nodes
+                            .iter()
+                            .filter(|n| n["ignored"] != true)
+                            .filter(|n| super::index::index_name(n["name"]["value"].as_str().unwrap_or_default()) == wanted)
+                            .filter_map(|n| n["backendDOMNodeId"].as_i64()),
+                    );
+                }
+                found
             }
             (SelectorKind::Css(css), None) => {
                 let root = doc["root"]["nodeId"].as_i64().ok_or_else(|| BrowserError::internal("no document node"))?;
@@ -679,6 +689,47 @@ impl Session {
         match &sel.within {
             Some(w) => format!("{base} inside the {}", Self::describe(w)),
             None => base,
+        }
+    }
+
+    /// Could matches of non-ref `sel` be missing from `idx` because a modal
+    /// dialog covers the page ([`PageIndex::covered`])? Not when the search
+    /// is scoped (`within`) to a container inside an open modal dialog: Chrome
+    /// leaves out only what lies outside the dialog, so that scope is read in
+    /// full and a count or an absence there decides as usual (PR #17 review:
+    /// "both buttons in the dialog" could otherwise never be confirmed while
+    /// the dialog is open). Without a `within`, or with one that does not
+    /// resolve inside a modal dialog, the answer stays yes while covered.
+    ///
+    /// A `css` target is matched in the DOM (`css_matches`), which a modal
+    /// dialog hides nothing from: its matches are complete wherever its scope
+    /// resolves (PR #17 review: `{"css": "dialog[open] button"}` with `max`
+    /// could otherwise never be confirmed). Only its `within`, resolved in the
+    /// accessibility tree, can be missing behind the dialog.
+    ///
+    /// Only the target's own document counts: a modal dialog in a frame
+    /// hides nothing in the top document (PR #17 review).
+    pub async fn behind_modal(&self, idx: &PageIndex, loader: &str, sel: &Selector, deadline: Instant) -> bool {
+        if !idx.covers_frame(sel.frame.as_deref()) {
+            return false;
+        }
+        let css = matches!(sel.kind, SelectorKind::Css(_));
+        let Some(w) = sel.within.as_deref() else { return !css };
+        // The scope `matches` would search: the part read for this `within`,
+        // or the `within` resolved in the target's document.
+        let scope = match &idx.subtree {
+            Some(sub) if anchor_key(w) == sub.anchor => Some(sub.root),
+            _ => {
+                let mut w = w.clone();
+                w.frame = sel.frame.clone();
+                Box::pin(self.resolve_in(idx, loader, &w, deadline)).await.ok().and_then(|t| t.node)
+            }
+        };
+        match scope {
+            // A scope that cannot be resolved may be behind the dialog.
+            None => true,
+            Some(_) if css => false,
+            Some(s) => !idx.modal_roots.iter().any(|&r| idx.within(s, r)),
         }
     }
 
@@ -1020,6 +1071,14 @@ impl Session {
         match idx.by_backend(entry.backend) {
             Some(i) => {
                 let n = &idx.nodes[i];
+                // Behind a modal dialog Chrome blanks the element's role and
+                // name. It is still the same element on the page, so the ref
+                // stays live (unresolved in the tree, like a hidden element)
+                // instead of being retired as changed: it works again once
+                // the dialog closes (held-out evaluation, H17).
+                if n.ignored && n.held != Held::No && idx.covers(n.doc) {
+                    return Ok(live(None));
+                }
                 if n.role != entry.role || n.name != entry.name || idx.context(i) != entry.ctx {
                     return retire(RefState::Changed);
                 }

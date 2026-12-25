@@ -245,6 +245,7 @@ async fn stale_bases_refs_and_scopes_fail_explicitly() {
     assert_eq!(code(&o), "stale_view", "{}", show(&o));
     let o = h.call("observe", json!({"cursor": "r999999+0"})).await;
     assert_eq!(code(&o), "stale_view", "{}", show(&o));
+    assert!(o.error.as_ref().unwrap().message.contains("never issued on this tab"), "{}", show(&o));
 
     // A scoped view whose scope element is then replaced.
     let row_b = h.ok("observe", json!({"view": "semantic", "scope": {"role": "listitem", "hasText": "Item B"}})).await;

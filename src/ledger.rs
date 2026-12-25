@@ -101,8 +101,10 @@ pub enum Admit {
     Pending,
     /// The identical request already finished: return this instead of running it.
     Replay { full: Option<Arc<Outcome>>, receipt: Receipt },
-    /// Same ID, different request.
-    Conflict,
+    /// Same ID, different request. Names the earlier request's operation and
+    /// whether it has finished, so the refusal can say what the ID was used
+    /// for and whether checking on it is worth a turn.
+    Conflict { op: &'static str, done: bool },
     /// The lifetime's ID budget is used up.
     Full,
 }
@@ -136,7 +138,7 @@ impl Ledger {
     pub fn admit(&mut self, id: &str, digest: Digest, op: &'static str) -> Admit {
         if let Some(e) = self.entries.get(id) {
             if e.digest != digest {
-                return Admit::Conflict;
+                return Admit::Conflict { op: e.op, done: matches!(e.state, State::Done { .. }) };
             }
             return match &e.state {
                 State::Pending { .. } => Admit::Pending,
@@ -223,6 +225,11 @@ impl Ledger {
         self.order.iter().rev().take(n).filter_map(|id| self.status(id)).collect()
     }
 
+    /// Whether this ID was admitted in this lifetime.
+    pub fn contains(&self, id: &str) -> bool {
+        self.entries.contains_key(id)
+    }
+
     pub fn len(&self) -> usize {
         self.entries.len()
     }
@@ -256,7 +263,7 @@ mod tests {
         let mut l = Ledger::default();
         assert!(matches!(l.admit("a", d("x"), "act"), Admit::Run(_)));
         assert!(matches!(l.admit("a", d("x"), "act"), Admit::Pending));
-        assert!(matches!(l.admit("a", d("yy"), "act"), Admit::Conflict));
+        assert!(matches!(l.admit("a", d("yy"), "act"), Admit::Conflict { .. }));
         l.finish("a", &Outcome::success(Some("a".into()), Effect::Verified, None, 5));
         match l.admit("a", d("x"), "act") {
             Admit::Replay { full: Some(o), receipt } => {
@@ -265,7 +272,7 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
-        assert!(matches!(l.admit("a", d("yy"), "act"), Admit::Conflict));
+        assert!(matches!(l.admit("a", d("yy"), "act"), Admit::Conflict { .. }));
     }
 
     #[test]
@@ -292,7 +299,7 @@ mod tests {
         assert_eq!(l.full.len(), limits::LEDGER_FULL_RESULTS);
         // The oldest ID still replays (compact receipt) and still conflicts.
         assert!(matches!(l.admit("r0", d("x"), "observe"), Admit::Replay { full: None, .. }));
-        assert!(matches!(l.admit("r0", d("zz"), "observe"), Admit::Conflict));
+        assert!(matches!(l.admit("r0", d("zz"), "observe"), Admit::Conflict { .. }));
         assert!(matches!(l.admit("new", d("x"), "observe"), Admit::Full));
         let recent = l.recent(3);
         assert_eq!(recent[0].request_id, format!("r{}", limits::MAX_LEDGER_IDS - 1));

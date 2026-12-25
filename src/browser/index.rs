@@ -89,6 +89,12 @@ pub struct AxNode {
     /// Whitespace-normalized accessible name, at most [`MAX_NAME`] bytes.
     pub name: String,
     pub ignored: bool,
+    /// Why an ignored node is ignored, when the reason is one that keeps the
+    /// element on the page (a modal dialog, `inert`, `aria-hidden`), as
+    /// opposed to being uninteresting or presentational. Chrome blanks such a
+    /// node's role and name, so its ref must not be read as having changed
+    /// meaning while a dialog covers it (see [`PageIndex::covered`]).
+    pub held: Held,
     pub parent: Option<usize>,
     /// Depth in the full tree (root is 0).
     pub depth: usize,
@@ -134,10 +140,44 @@ impl AxNode {
     }
 }
 
+/// Ignore reasons that leave the element on the page ([`AxNode::held`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Held {
+    #[default]
+    No,
+    /// Outside an open modal `<dialog>` (`activeModalDialog`).
+    Modal,
+    /// Under `aria-hidden="true"` or `inert`. Pages use both for content they
+    /// keep off screen (carousels, closed menus), so this alone does not mean
+    /// a dialog covers the page.
+    Hidden,
+}
+
 /// An indexed tree.
 #[derive(Debug, Clone, Default)]
 pub struct PageIndex {
     pub nodes: Vec<AxNode>,
+    /// A modal dialog covers the rest of the page (held-out evaluation,
+    /// usability pass): Chrome then leaves everything outside the dialog out
+    /// of the tree, so a target that matches nothing may still be on the page.
+    /// Absence is then no evidence that something went away, and conditions
+    /// that absence would decide stay undecided (`predicate::find`). Set when
+    /// some node is held back by an open modal `<dialog>` (`showModal`), or
+    /// when a modal dialog (`aria-modal`) is open while content is
+    /// `aria-hidden` or `inert` (the way script dialog libraries hide the
+    /// page behind them). True when any document is covered; which ones is
+    /// [`PageIndex::covered_docs`].
+    pub covered: bool,
+    /// The documents a modal dialog covers, by document number (0 for the
+    /// top document). A dialog hides only the rest of its own document: a
+    /// modal opened inside a frame leaves the top document complete (PR #17
+    /// review), so coverage is decided per document ([`PageIndex::covers`]).
+    pub covered_docs: Vec<usize>,
+    /// The open modal dialogs (`dialog` or `alertdialog` with Chrome's
+    /// `modal` flag), by index position. A search scoped inside one of them
+    /// sees all of its scope even while the dialog covers the rest of the page
+    /// (`Session::behind_modal`).
+    pub modal_roots: Vec<usize>,
     by_backend: HashMap<i64, usize>,
     /// The tree had more than [`MAX_INDEX_NODES`] nodes.
     pub incomplete: bool,
@@ -229,6 +269,25 @@ impl PageIndex {
             }
         }
         idx.compute_text();
+        idx.modal_roots = (0..idx.nodes.len())
+            .filter(|&i| {
+                let n = &idx.nodes[i];
+                !n.ignored && matches!(n.role.as_str(), "dialog" | "alertdialog") && n.flag("modal")
+            })
+            .collect();
+        // Per document: held back by a modal `<dialog>`, or hidden (aria-hidden,
+        // inert) while an `aria-modal` dialog is open in that same document.
+        let modal_docs: Vec<usize> = idx.modal_roots.iter().map(|&r| idx.nodes[r].doc).collect();
+        let mut covered_docs: Vec<usize> = idx
+            .nodes
+            .iter()
+            .filter(|n| n.held == Held::Modal || (n.held == Held::Hidden && modal_docs.contains(&n.doc)))
+            .map(|n| n.doc)
+            .collect();
+        covered_docs.sort_unstable();
+        covered_docs.dedup();
+        idx.covered = !covered_docs.is_empty();
+        idx.covered_docs = covered_docs;
         Some(idx)
     }
 
@@ -340,6 +399,22 @@ impl PageIndex {
     /// The frame whose `<iframe>` is node `i`, if one was read.
     pub fn frame_held_by(&self, i: usize) -> Option<&IndexFrame> {
         self.frames.iter().find(|f| f.owner == i)
+    }
+
+    /// Does a modal dialog cover document `doc` ([`PageIndex::covered_docs`])?
+    pub fn covers(&self, doc: usize) -> bool {
+        self.covered_docs.contains(&doc)
+    }
+
+    /// Could a search in the document a selector's `frame` names be missing
+    /// matches behind a modal dialog? The top document without a `frame`; a
+    /// frame this index does not hold could be any document, so then any
+    /// covered document counts.
+    pub fn covers_frame(&self, frame: Option<&str>) -> bool {
+        match frame {
+            None => self.covers(0),
+            Some(h) => self.doc_of_frame(h).map_or(self.covered, |d| self.covers(d)),
+        }
     }
 
     /// The document number of the frame with handle `h`.
@@ -547,8 +622,45 @@ pub fn index_name(raw: &str) -> String {
     cap(&normalize_ws(raw), MAX_NAME)
 }
 
+/// The role Schlub reports for a role Chrome names. Every reader of a raw
+/// accessibility node goes through this (the whole-page index, a partial
+/// read's ancestor chain in `find.rs`), so a selector means the same on a
+/// page read whole and on one read in parts.
+///
+/// A `<summary>` (the label that opens and closes a `<details>` section) is
+/// Chrome's internal `DisclosureTriangle`, which no view listed: collapsed
+/// sections looked like plain headings with nothing under them (held-out
+/// evaluation, H04: 4 of 5 sessions never opened one). It is a button that
+/// toggles, and says so with `expanded`.
+pub fn ax_role(raw: &str) -> &str {
+    match raw {
+        "DisclosureTriangle" => "button",
+        r => r,
+    }
+}
+
+/// The roles Chrome's `Accessibility.queryAXTree` must be asked for to find
+/// every element Schlub reports as `role` (the inverse of [`ax_role`]).
+pub fn chrome_roles(role: &str) -> Vec<&str> {
+    match role {
+        "button" => vec!["button", "DisclosureTriangle"],
+        r => vec![r],
+    }
+}
+
 fn node_from(n: &Value, parent: Option<usize>, depth: usize) -> AxNode {
-    let role = n["role"]["value"].as_str().unwrap_or_default().to_string();
+    let role = ax_role(n["role"]["value"].as_str().unwrap_or_default()).to_string();
+    let reasons = n["ignoredReasons"].as_array();
+    let held_for = |names: &[&str]| reasons.is_some_and(|rs| rs.iter().any(|r| r["name"].as_str().is_some_and(|x| names.contains(&x))));
+    let held = if n["ignored"] != true {
+        Held::No
+    } else if held_for(&["activeModalDialog"]) {
+        Held::Modal
+    } else if held_for(&["ariaHiddenElement", "ariaHiddenSubtree", "inertElement", "inertSubtree"]) {
+        Held::Hidden
+    } else {
+        Held::No
+    };
     let name = index_name(n["name"]["value"].as_str().unwrap_or_default());
     let props = n["properties"]
         .as_array()
@@ -559,6 +671,7 @@ fn node_from(n: &Value, parent: Option<usize>, depth: usize) -> AxNode {
         role,
         name,
         ignored: n["ignored"] == true,
+        held,
         parent,
         depth,
         end: 0,
@@ -569,9 +682,22 @@ fn node_from(n: &Value, parent: Option<usize>, depth: usize) -> AxNode {
         doc: n["schlubDoc"].as_u64().unwrap_or(0) as usize,
         value: match &n["value"]["value"] {
             Value::String(v) => cap(&normalize_ws(v), MAX_VALUE),
-            Value::Number(v) => v.to_string(),
+            Value::Number(v) => number_value(v),
             _ => String::new(),
         },
+    }
+}
+
+/// A numeric value as a person reads it. Chrome keeps a range control's value
+/// (`<input type=number>`, sliders) as a 32-bit float and reports it widened,
+/// so a typed 51.86 arrived as 51.86000061035156 (held-out evaluation, H14:
+/// agents doubted the amount they had typed). A value that is exactly a 32-bit
+/// float is written at that precision, which is all Chrome kept; any other
+/// number is written as reported.
+fn number_value(v: &serde_json::Number) -> String {
+    match v.as_f64() {
+        Some(f) if f.is_finite() && f64::from(f as f32) == f => (f as f32).to_string(),
+        _ => v.to_string(),
     }
 }
 

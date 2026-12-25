@@ -55,8 +55,14 @@ impl From<Scrollers> for PageMarks {
 /// Records kept per revision. A larger view is stored up to this many records
 /// and marked incomplete; deltas from or to it are refused.
 pub const MAX_SNAPSHOT_RECORDS: usize = 2000;
-/// Revisions kept per session.
+/// Revisions kept per session for views the caller asked for.
 pub const MAX_REVISIONS: usize = 16;
+/// Extra slots for views Schlub stores on its own ([`Snapshot::implicit`]).
+/// They may also fill slots the caller's views leave free, but never take one
+/// a caller's view holds, so at most `MAX_REVISIONS + IMPLICIT_RESERVE`
+/// revisions are kept (PR #17 review: with 16 explicit revisions stored, the
+/// first implicit one evicted the oldest of them).
+pub const IMPLICIT_RESERVE: usize = 2;
 /// Longest name included per record (bytes; cut on a character boundary).
 pub const MAX_RECORD_NAME: usize = 200;
 /// Longest field value shown per record (bytes, cut with an ellipsis). Values
@@ -166,6 +172,13 @@ pub struct Snapshot {
     pub records: Vec<Value>,
     /// False when the view was larger than [`MAX_SNAPSHOT_RECORDS`].
     pub complete: bool,
+    /// Stored by Schlub on its own (the view of what a scroll-to-find found,
+    /// usability pass), not asked for by the caller. Such a view never becomes
+    /// the default base of a delta or the revision `events` reports
+    /// ([`ViewCache::latest`]), and is evicted before the caller's own views,
+    /// so an answer the caller did not ask for never changes what its later
+    /// requests compare against.
+    pub implicit: bool,
 }
 
 /// Decide whether node `i` is a record of `spec`, and with which role label.
@@ -367,6 +380,13 @@ fn record(idx: &PageIndex, i: usize, role: &str, r: &str, depth: Option<u32>) ->
             rec.insert("level".into(), pval.clone());
         } else if STATES.contains(&pname.as_str()) && !(pval == &Value::Bool(false) || pval == "false") {
             states.insert(pname.clone(), pval.clone());
+        } else if pname == "expanded" && role == "button" {
+            // A button that opens a section or menu says when it is closed:
+            // what it controls is not in the view until it is opened
+            // (held-out evaluation, H04: a closed section read as an empty
+            // heading). Chrome sets `expanded` only on controls that expand.
+            // Other false states stay omitted to keep views short.
+            states.insert(pname.clone(), json!(false));
         }
     }
     if !states.is_empty() {
@@ -661,6 +681,24 @@ pub fn apply(base: &[Value], d: &Delta) -> Option<Vec<Value>> {
 // Revision cache and paging
 // ---------------------------------------------------------------------------
 
+/// The `stale_view` message for a revision this tab does not hold.
+///
+/// The usability pass found most such refusals (112 of 119 in the pre-S6
+/// benchmark) were revisions an agent made up, usually `r1`, after reading
+/// the page only with `find`, which issues none. Saying where revisions come
+/// from, and what to expect instead, removes the guess rather than inviting
+/// another one; no revision number is suggested.
+pub fn unknown_revision(rev: u64, issued: bool) -> String {
+    if issued {
+        format!("Revision r{rev} is too old to compare: this tab keeps only its recent revisions. Observe again and use the new revision.")
+    } else {
+        format!(
+            "Revision r{rev} was never issued on this tab. Revisions come only from observe answers (semantic or structure view); find answers have none. \
+             To check what an action did, expect what should change instead, such as textEquals, visible or hidden on a target."
+        )
+    }
+}
+
 /// Why a stored view cannot be used.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Unusable {
@@ -683,18 +721,59 @@ impl ViewCache {
     /// document and spec as the newest such revision reuses that revision, so an
     /// unchanged page keeps its revision.
     pub fn store(&mut self, loader: &str, spec: &ViewSpec, records: Vec<Value>, complete: bool) -> u64 {
-        if let Some(s) = self.snaps.iter().rev().find(|s| s.loader == loader && s.spec == *spec)
+        self.store_as(loader, spec, records, complete, false)
+    }
+
+    /// [`ViewCache::store`] for a view Schlub reads on its own (see
+    /// [`Snapshot::implicit`]).
+    pub fn store_implicit(&mut self, loader: &str, spec: &ViewSpec, records: Vec<Value>, complete: bool) -> u64 {
+        self.store_as(loader, spec, records, complete, true)
+    }
+
+    fn store_as(&mut self, loader: &str, spec: &ViewSpec, records: Vec<Value>, complete: bool, implicit: bool) -> u64 {
+        if let Some(s) = self.snaps.iter_mut().rev().find(|s| s.loader == loader && s.spec == *spec)
             && s.complete == complete
             && s.records == records
         {
-            return s.rev;
+            // The caller asking for a view Schlub already stored makes it
+            // theirs; it then counts against the caller's revisions.
+            let rev = s.rev;
+            if s.implicit && !implicit {
+                s.implicit = false;
+                self.evict_explicit(Some(rev));
+            }
+            return rev;
         }
         self.last_rev += 1;
-        if self.snaps.len() >= MAX_REVISIONS {
-            self.snaps.pop_front();
+        if !implicit {
+            self.evict_explicit(None);
         }
-        self.snaps.push_back(Snapshot { rev: self.last_rev, loader: loader.to_string(), spec: spec.clone(), records, complete });
+        // Over the total bound, the oldest view Schlub stored on its own goes:
+        // the caller's views are at most `MAX_REVISIONS`, so one exists.
+        if self.snaps.len() >= MAX_REVISIONS + IMPLICIT_RESERVE
+            && let Some(i) = self.snaps.iter().position(|s| s.implicit)
+        {
+            self.snaps.remove(i);
+        }
+        self.snaps.push_back(Snapshot { rev: self.last_rev, loader: loader.to_string(), spec: spec.clone(), records, complete, implicit });
         self.last_rev
+    }
+
+    /// Make room for one more of the caller's views: while `MAX_REVISIONS` or
+    /// more are kept besides `keep` (a view just made the caller's, which
+    /// itself takes the room), the oldest goes.
+    fn evict_explicit(&mut self, keep: Option<u64>) {
+        let theirs = |s: &Snapshot| !s.implicit && Some(s.rev) != keep;
+        while self.snaps.iter().filter(|s| theirs(s)).count() >= MAX_REVISIONS {
+            let Some(i) = self.snaps.iter().position(theirs) else { return };
+            self.snaps.remove(i);
+        }
+    }
+
+    /// Whether `rev` was ever issued on this tab (it may since have been
+    /// evicted). Tells an invented revision from an old one.
+    pub fn issued(&self, rev: u64) -> bool {
+        rev >= 1 && rev <= self.last_rev
     }
 
     pub fn get(&self, rev: u64) -> Option<&Snapshot> {
@@ -716,12 +795,12 @@ impl ViewCache {
     /// The newest revision of the current document (any spec), used as the
     /// default base of `act return=delta`.
     pub fn latest(&self, loader: &str) -> Option<&Snapshot> {
-        self.snaps.iter().rev().find(|s| s.loader == loader)
+        self.snaps.iter().rev().find(|s| s.loader == loader && !s.implicit)
     }
 
     /// The newest complete whole-page revision of document `loader`.
     pub fn newest_whole(&self, loader: &str) -> Option<&Snapshot> {
-        self.snaps.iter().rev().find(|s| s.loader == loader && s.spec.scope.is_none() && s.complete)
+        self.snaps.iter().rev().find(|s| s.loader == loader && s.spec.scope.is_none() && s.complete && !s.implicit)
     }
 }
 
@@ -921,6 +1000,61 @@ mod tests {
             c.store("L1", &s, vec![rec("e1", &format!("x{i}"))], true);
         }
         assert_eq!(c.base(r1, "L1").unwrap_err(), Unusable::Unknown);
+    }
+
+    /// Views Schlub stores on its own (usability pass, `data.found`) are
+    /// usable when named but never the default base, and never push out the
+    /// caller's revisions.
+    #[test]
+    fn implicit_views_never_become_the_default_base() {
+        let mut c = ViewCache::default();
+        let s = spec();
+        let mine = c.store("L1", &s, vec![rec("e1", "A")], true);
+        let scoped = ViewSpec { scope: Some("e9".into()), ..spec() };
+        let found = c.store_implicit("L1", &scoped, vec![rec("e2", "B")], true);
+        assert!(c.base(found, "L1").is_ok(), "usable when named");
+        assert_eq!(c.latest("L1").map(|v| v.rev), Some(mine), "the caller's view stays the default base");
+        assert!(c.issued(found) && !c.issued(found + 1) && !c.issued(0));
+        // Many implicit views evict each other, not the caller's revision.
+        for i in 0..2 * MAX_REVISIONS {
+            c.store_implicit("L1", &scoped, vec![rec("e2", &format!("x{i}"))], true);
+        }
+        assert!(c.base(mine, "L1").is_ok(), "the caller's revision is kept");
+        assert_eq!(c.latest("L1").map(|v| v.rev), Some(mine));
+        assert!(c.snaps.len() <= MAX_REVISIONS + IMPLICIT_RESERVE);
+        // Asking for a view Schlub already stored makes it the caller's.
+        let last = c.store_implicit("L1", &scoped, vec![rec("e2", "same")], true);
+        assert_eq!(c.store("L1", &scoped, vec![rec("e2", "same")], true), last);
+        assert_eq!(c.latest("L1").map(|v| v.rev), Some(last));
+    }
+
+    /// PR #17 review: with every slot held by the caller's revisions, the
+    /// first view Schlub stores on its own must not evict one of them.
+    #[test]
+    fn implicit_views_never_evict_a_full_set_of_caller_revisions() {
+        let mut c = ViewCache::default();
+        let s = spec();
+        let mine: Vec<u64> = (0..MAX_REVISIONS).map(|i| c.store("L1", &s, vec![rec("e1", &format!("v{i}"))], true)).collect();
+        let scoped = ViewSpec { scope: Some("e9".into()), ..spec() };
+        for i in 0..2 * IMPLICIT_RESERVE {
+            let found = c.store_implicit("L1", &scoped, vec![rec("e2", &format!("f{i}"))], true);
+            assert!(c.get(found).is_some(), "the newest implicit view is kept");
+        }
+        for r in &mine {
+            assert!(c.get(*r).is_some(), "caller revision {r} kept");
+        }
+        assert_eq!(c.snaps.len(), MAX_REVISIONS + IMPLICIT_RESERVE);
+        // Making an implicit view the caller's counts it against their limit:
+        // their oldest revision then goes, and no more than the limit stay.
+        let last = c.snaps.back().map(|v| v.rev).unwrap();
+        let f = format!("f{}", 2 * IMPLICIT_RESERVE - 1);
+        assert_eq!(c.store("L1", &scoped, vec![rec("e2", &f)], true), last);
+        assert!(c.get(mine[0]).is_none() && c.get(mine[1]).is_some() && c.get(last).is_some());
+        assert_eq!(c.snaps.iter().filter(|v| !v.implicit).count(), MAX_REVISIONS);
+        // A new caller view evicts the caller's oldest, never more.
+        let next = c.store("L1", &s, vec![rec("e1", "new")], true);
+        assert!(c.get(next).is_some() && c.get(mine[1]).is_none() && c.get(mine[2]).is_some());
+        assert_eq!(c.snaps.iter().filter(|v| !v.implicit).count(), MAX_REVISIONS);
     }
 
     #[test]

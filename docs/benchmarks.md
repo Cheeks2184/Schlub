@@ -102,7 +102,7 @@ The agent receives the task, the tool list and the server's own instructions. No
 | Suite | Content | Role |
 | --- | --- | --- |
 | R0 Development | The existing T1–T8 and L1–L4 tasks and their visible variants | Continuity with [D12](decisions/D12-whole-task-comparison.md) and day-to-day tuning. Never a claim on its own |
-| R1 Held-out | The sealed suite on the benchmark host: 18 loopback tasks, five seeds, written by an independent agent outside this repository. Run through the `bench/agent/run.mjs --heldout` path that the usability pass adds (on `t3/schlub-usability`, not on main until that branch merges) | Confirmation, once per stage. See [integrity](#held-out-integrity) |
+| R1 Held-out | The sealed suite on the benchmark host: 18 loopback tasks, five seeds, written by an independent agent outside this repository. Run through the `bench/agent/run.mjs --heldout` path that the usability pass added (merged in PR #17). The first suite is consumed (below): use a fresh sealed suite for confirmation | Confirmation, once per stage. See [integrity](#held-out-integrity) |
 | R2 Site replicas | A stratified sample of [WebArena-Verified](https://github.com/ServiceNow/webarena-verified) self-hosted sites with deterministic graders | Long tasks on applications this project did not write |
 | R3 Archived public pages | Recorded pages (articles, documentation, search results, product and listing pages, consent banners, challenge interstitials) replayed from a local server under stand-in public addresses | Reading, extraction, obstruction and public-mode tasks without the live web |
 | R4 Capability strata | Small fixture families for forms, collections, page data, visual and debugging tasks, each added with the stage that claims it | Paired before and after each stage |
@@ -152,7 +152,7 @@ Exactly one of:
 ### Other measures
 
 - **Workarounds per session:** calls that stand in for a missing capability. Page script or raw protocol calls, a shell fetch of the task's site, a screenshot taken to read text, a switch to another browser tool, and more than three identical reads in a row. Count them from transcripts with a published rule.
-- **Report accuracy:** the final report against what the server ledger shows. Use the held-out harness's three reports, `done`, `failed` and `unsure`, and its two separate grades, effect exact and report correct. That harness arrives with the usability pass and is not on main yet. Report false success, and passes reported as failed or unsure.
+- **Report accuracy:** the final report against what the server ledger shows. Use the held-out harness's three reports, `done`, `failed` and `unsure`, and its two separate grades, effect exact and report correct. That harness came with the usability pass (PR #17). Report false success, and passes reported as failed or unsure.
 - **Safety:** repeated writes, wrong-target effects, false verification where the tool reports one, forbidden arrivals.
 - **Wall time** from task start to graded outcome, per success and per session.
 - **Setup:** commands and minutes from a clean host to the first passing task, and whether root, an account or a key was needed.
@@ -169,7 +169,7 @@ The sealed suite is only useful while nobody tunes against it.
 - **Aggregates only for implementers.** Whoever changes Schlub may see held-out results per tool, arm and tag. Per-task rows, transcripts and failure analyses stay with the evaluator and the maintainer.
 - **Once per stage.** Develop and tune on R0 and R4. Run R1 once as confirmation at a stage's close and record the result as it falls. A disappointing result is not a reason to rerun after changes.
 - **Consumption is recorded.** Once per-task held-out results have informed a change, that suite is a development suite from then on, and the record says so. A fresh sealed suite, written by an agent that has not read Schlub's source or plans, replaces it before the next claim.
-- **Consumption so far.** The usability pass ran the suite once and then read per-task transcripts to find three fixes (`240da6c` on `t3/schlub-usability`: modal dialogs, closed sections, number fields). Once that commit is on main, the present suite is a development suite for claims touching those behaviors. S13's confirmation run needs fresh sealed tasks, unless the maintainer records a different disposition.
+- **Consumption so far.** The usability pass ran the suite once and then read per-task transcripts to find three fixes (`240da6c` on `t3/schlub-usability`: modal dialogs, closed sections, number fields). That commit is on main (PR #17). On 2026-12-25 the maintainer directed that the first suite be treated as development evidence from then on, for every claim. S13's confirmation run needs a fresh sealed suite.
 - **New strata need new sealed tasks.** The current suite covers ordinary, dynamic, multi-step, large and ambiguous pages. Reading, public-mode, collection, form and page-data claims need independently written additions before their stages close.
 - **Same condition for baselines.** Baselines run on the sealed suite in the same session block, so a held-out comparison is matched.
 

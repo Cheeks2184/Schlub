@@ -59,7 +59,7 @@ Loop: schlub_navigate, schlub_observe (semantic view: refs, field values, status
 A page too large to read whole is read in parts: observe with `find` and a text it holds (each place with its row and refs) or with a `scope`. \
 Give writes an `id` and an `expect` naming the specific result you need, such as a status text, rather than any change. \
 Read `effect`: verified = evidence seen; dispatched = sent, outcome unproven; unknown = may have happened. \
-Never resend an unconfirmed write. Send the observe in its `check` (data.check or error.detail.check) once; if nothing there confirms it, report it as unconfirmed. \
+Never resend an unconfirmed write. Send the observe in its `check` (data.check or error.detail.check) once; if nothing there confirms it, report it as sent but unconfirmed, not as failed. \
 If an answer never arrived (a timeout or a lost connection), ask schlub_request about its `id` before anything else.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -307,7 +307,17 @@ impl Server {
         let op_id = match args.remove("id") {
             Some(Value::String(s)) => s,
             Some(other) => other.to_string(),
-            None => format!("mcp-{}", self.next_id.fetch_add(1, Ordering::Relaxed)),
+            // A made-up ID must never collide with one the caller chose: a
+            // caller that copies the pattern (`mcp-7`) would otherwise have
+            // its next request refused as a conflict. Skip IDs already used.
+            // A caller that later picks an ID made up here gets the conflict
+            // answer, which says nothing ran and to use a new ID.
+            None => loop {
+                let candidate = format!("mcp-{}", self.next_id.fetch_add(1, Ordering::Relaxed));
+                if !self.controller.id_used(&candidate) {
+                    break candidate;
+                }
+            },
         };
         let mut request = json!({"v": 1, "id": op_id, "op": op.name, "args": Value::Object(Map::new())});
         if let Some(t) = args.remove("timeoutMs") {
@@ -382,11 +392,11 @@ pub fn tools_for(files: bool) -> Vec<Value> {
                 "id".into(),
                 // The parser checks the ID's form; the schema stays short (S4b
                 // kept the list under budget with two more tools).
-                json!({"type": "string", "description": "Request ID, to check this call later."}),
+                json!({"type": "string", "description": "ID to check this call later."}),
             );
             props.insert("timeoutMs".into(), json!({"type": "integer", "maximum": limits::MAX_JOB_TIMEOUT.as_millis() as u64}));
             if takes_tab(o.name) {
-                props.insert("tab".into(), json!({"type": "string", "description": "Tab handle (t1...)."}));
+                props.insert("tab".into(), json!({"type": "string", "description": "Tab (t1...)."}));
             }
             // An empty `required` says nothing; leave it out.
             if schema["required"].as_array().is_some_and(Vec::is_empty) {
@@ -472,6 +482,9 @@ mod tests {
         // an opt-in group, listed only when the operator granted files; the
         // list with it must fit the same budget. The pre-S6 `find` view and
         // its guidance take the list with the file group to 16,382 bytes.
+        // The usability pass says where revisions come from and when request
+        // status helps, paid for by shorter `id` and `tab` descriptions
+        // (repeated on every tool): 16,319 bytes with the file group, 14,914 without.
         // Budget: 16 KiB for either list.
         let core = serde_json::to_vec(&tools()).unwrap().len();
         let with_files = serde_json::to_vec(&t).unwrap().len();

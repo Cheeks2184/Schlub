@@ -159,6 +159,13 @@ impl Pass {
             self.notes.push(v);
         }
     }
+
+    /// Some reading in this pass found a modal dialog covering the document
+    /// that `frame` names ([`PageIndex::covers_frame`]): the top document
+    /// without one.
+    fn covered(&self, frame: Option<&str>) -> bool {
+        self.index.as_ref().is_some_and(|(i, _)| i.covers_frame(frame)) || self.parts.iter().any(|(_, (i, _))| i.covers_frame(frame))
+    }
 }
 
 impl Pass {
@@ -220,6 +227,11 @@ impl Pass {
         Ok(&self.parts.last().expect("just pushed").1)
     }
 }
+
+/// Why a target that matches nothing is not taken as gone while a modal
+/// dialog is open ([`PageIndex::covered`]).
+const COVERED: &str = "A dialog is open and covers the rest of the page, so whether the target is still there cannot be checked until it closes. \
+Read the dialog first: it may be asking you to confirm.";
 
 /// How a target resolved for a condition.
 enum Found {
@@ -471,12 +483,23 @@ impl Session {
                 other => undecided(other, kind, sel, pass),
             },
             Predicate::Count { target, min, max } => {
+                // Whether matches may be missing behind a modal dialog, when
+                // the count's own reading can tell (`Session::behind_modal`);
+                // otherwise any covered reading in this pass says so.
+                let mut behind = None;
                 let n = match &target.kind {
-                    SelectorKind::Ref(_) => match self.find(target, pass, deadline).await? {
-                        Found::One(_) => Some(1),
-                        Found::Absent => Some(0),
-                        other => return Ok(undecided(other, kind, target, pass)),
-                    },
+                    // A ref names one element, found by identity rather than by
+                    // searching the tree, so a modal dialog cannot hide further
+                    // matches: its count (one if live, none if gone) is complete
+                    // (PR #17 review).
+                    SelectorKind::Ref(_) => {
+                        behind = Some(false);
+                        match self.find(target, pass, deadline).await? {
+                            Found::One(_) => Some(1),
+                            Found::Absent => Some(0),
+                            other => return Ok(undecided(other, kind, target, pass)),
+                        }
+                    }
                     // On a page too large to read whole, a countable target
                     // with no `within` is counted over the whole document, with
                     // the same rules as a whole-page read (css includes
@@ -500,6 +523,7 @@ impl Session {
                     }
                     _ => {
                         let (idx, loader) = pass.index_for(self, target, deadline).await?;
+                        behind = Some(self.behind_modal(idx, loader, target, deadline).await);
                         match self.matches(idx, loader, target, deadline).await {
                             // CSS matches stop one past the cap: the count is
                             // then only a lower bound, which decides `min` and a
@@ -529,6 +553,13 @@ impl Session {
                 };
                 let n = n.unwrap_or(0);
                 let ok = min.is_none_or(|m| n >= m) && max.is_none_or(|m| n <= m);
+                // Behind a modal dialog, matches are missing from the count, so
+                // a count can only be too low: an upper bound proves nothing.
+                // A count scoped inside the open dialog is complete.
+                if ok && max.is_some() && behind.unwrap_or_else(|| pass.covered(target.frame.as_deref())) {
+                    pass.note(json!({"condition": kind, "target": Session::describe(target), "count": n, "reason": COVERED}));
+                    return Ok(Tri::Unknown(COVERED.into()));
+                }
                 if !ok {
                     pass.note(json!({"condition": kind, "target": Session::describe(target), "count": n}));
                 }
@@ -552,16 +583,28 @@ impl Session {
         // On a page read in parts, the part is chosen by counting the target
         // (or its `within`) over the whole document: what that count says
         // means here what a whole-page match would mean (pre-S6).
-        let (idx, loader) = match pass.index_for(self, sel, deadline).await {
-            Ok(v) => v,
-            Err(e) if e.code == ErrorCode::NotFound => return Ok(Found::Absent),
+        let read = match pass.index_for(self, sel, deadline).await {
+            Ok(v) => Some(v),
+            Err(e) if e.code == ErrorCode::NotFound => None,
             Err(e) if is_undecided(&e) => return Ok(Found::Undecided(e.message, e.candidates)),
             Err(e) if e.detail.as_ref().is_some_and(|d| d["reason"] == "text_too_common") => {
                 return Ok(Found::Undecided(e.message, Vec::new()));
             }
             Err(e) => return Err(e),
         };
+        // A `within` that matches nothing: undecided too while a dialog covers
+        // the page (see below).
+        let Some((idx, loader)) = read else {
+            return Ok(if pass.covered(sel.frame.as_deref()) { Found::Undecided(COVERED.into(), Vec::new()) } else { Found::Absent });
+        };
         if let SelectorKind::Ref(r) = &sel.kind {
+            // The element the ref was issued for, looked up before `ref_state`
+            // retires it, so a change of meaning can say what the element
+            // holds now.
+            let before = match self.refs.lock().expect("refs poisoned").lookup(r) {
+                super::refs::Lookup::Live(e) => Some(e.backend),
+                _ => None,
+            };
             return Ok(match self.ref_state(idx, loader, r, deadline).await? {
                 RefState::Live(t) => Found::One(t),
                 RefState::Gone => Found::Absent,
@@ -571,14 +614,44 @@ impl Session {
                 // item's element for the next one (benchmark run 2, T1 s2:
                 // `hidden` on the deleted row's ref answered outcome_unknown),
                 // so the reason names the form that can decide it.
-                RefState::Changed | RefState::Retired => Found::Never(format!(
-                    "Ref {r} no longer points at the element it was issued for, so the condition cannot be checked. Observe again and use the new ref. \
+                // The condition stays undecided: the element now holding
+                // something else does not show that the item went away (a row
+                // whose status text changed changes meaning too, while still
+                // shown). What the element holds now is kept as an
+                // observation (page content), so the caller can read the
+                // likely outcome without another request (usability pass: T1
+                // sessions spent a read on exactly this).
+                RefState::Changed | RefState::Retired => {
+                    if let Some(i) = before.and_then(|b| idx.by_backend(b)) {
+                        let n = &idx.nodes[i];
+                        let mut now = json!({"role": n.role, "name": super::locate::truncate(&n.name, MAX_OBSERVED_VALUE)});
+                        if let Some(c) = idx.place(i, 80) {
+                            now["item"] = json!(c);
+                        }
+                        pass.note(json!({"ref": r, "nowHolds": now, "source": "untrusted_page"}));
+                    }
+                    Found::Never(format!(
+                        "Ref {r} no longer points at the element it was issued for, so the condition cannot be checked. Observe again and use the new ref. \
                      To expect that an item goes away, name it by role and text, such as {{\"role\":\"row\",\"hasText\":\"…\"}}: a list may reuse its element for the next item."
-                )),
+                    ))
+                }
                 RefState::Unknown => Found::Never(format!("Ref {r} was never issued in this session.")),
             });
         }
         match self.matches(idx, loader, sel, deadline).await {
+            // Nothing matches while a modal dialog covers the page: the target
+            // may be behind the dialog, which Chrome leaves out of the tree.
+            // Held-out evaluation, H17 (5 of 5 sessions on both builds): a
+            // Remove click opened a confirmation dialog, and `hidden` on the
+            // row answered verified although nothing had been removed.
+            // A target scoped inside the open dialog is read in full there,
+            // so its absence decides (`Session::behind_modal`).
+            Ok(hits) if hits.is_empty() && self.behind_modal(idx, loader, sel, deadline).await => {
+                Ok(Found::Undecided(COVERED.into(), Vec::new()))
+            }
+            Err(e) if e.code == ErrorCode::NotFound && self.behind_modal(idx, loader, sel, deadline).await => {
+                Ok(Found::Undecided(COVERED.into(), Vec::new()))
+            }
             Ok(hits) => Ok(match hits.as_slice() {
                 [] => Found::Absent,
                 [h] => Found::One(self.target_for(idx, loader, *h)),
@@ -618,11 +691,11 @@ impl Session {
         // and call it "a view of the whole page" (benchmark: L2 s8 expected
         // changedSince on an r1 it had invented after a find, which makes no
         // revision).
-        if self.views.lock().expect("views poisoned").get(rev).is_none() {
-            return Ok(Tri::Never(
-                ErrorCode::StaleView,
-                format!("Revision r{rev} is not available (never issued or too old). Observe again and use the new revision."),
-            ));
+        {
+            let views = self.views.lock().expect("views poisoned");
+            if views.get(rev).is_none() {
+                return Ok(Tri::Never(ErrorCode::StaleView, super::view::unknown_revision(rev, views.issued(rev))));
+            }
         }
         let part = self.part_of_revision(rev);
         let read = match &part {
@@ -660,10 +733,8 @@ impl Session {
             Ok(b) => b,
             Err(Unusable::OtherDocument) => return Ok(Tri::True),
             Err(Unusable::Unknown) => {
-                return Ok(Tri::Never(
-                    ErrorCode::StaleView,
-                    format!("Revision r{rev} is not available (never issued or too old). Observe again and use the new revision."),
-                ));
+                let issued = self.views.lock().expect("views poisoned").issued(rev);
+                return Ok(Tri::Never(ErrorCode::StaleView, super::view::unknown_revision(rev, issued)));
             }
             Err(Unusable::Incomplete) => {
                 return Ok(Tri::Never(

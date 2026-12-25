@@ -2,7 +2,7 @@
   "effect": "none",
   "error": {
     "code": "id_conflict",
-    "message": "This ID was already used for a different request in this session. Use a new ID; check the earlier one with `request status`.",
+    "message": "The ID \"g-success\" was already used for an earlier batch request in this session. Nothing was sent for this one. Send it again with a new ID.",
     "next": "inspect_receipt",
     "phase": "admit",
     "retryable": false

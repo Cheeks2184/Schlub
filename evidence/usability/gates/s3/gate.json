@@ -1,0 +1,1688 @@
+{
+  "criteria": [
+    {
+      "detail": "16 workflows x 10 seeded repetitions passed",
+      "id": "workflows_10x",
+      "pass": true
+    },
+    {
+      "detail": "100 seeds, 0 wrong-node actions, 89 intended deletes landed, 0 pages not reached; outcomes {\"ok\": 89, \"stale_ref\": 11}",
+      "id": "mutation_100",
+      "pass": true
+    },
+    {
+      "detail": "160 deltas: 160 exact vs stored revision, 130 exact vs fresh full read (static pages), 44 unchanged; failures []",
+      "id": "delta_exact",
+      "pass": true
+    },
+    {
+      "detail": "14 checks; failing []",
+      "id": "stale_explicit",
+      "pass": true
+    },
+    {
+      "detail": "10 seeds (banner on odd seeds, out of stock when seed % 5 == 0); failing []",
+      "id": "conditional_one_request",
+      "pass": true
+    },
+    {
+      "detail": "per-workflow request/response/observation bytes and estimated tokens (ceil(bytes/4)) are in `workflows`",
+      "id": "observation_cost_reported",
+      "pass": true
+    },
+    {
+      "detail": "tests/s3_loop.rs: test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.23s",
+      "id": "browser_suite",
+      "pass": true
+    },
+    {
+      "detail": "cargo test --workspace: 333 passed, 0 failed",
+      "id": "workspace_tests",
+      "pass": true
+    }
+  ],
+  "delta": {
+    "checks": 160,
+    "deltaBytes": 113380,
+    "exactVsFreshRead": 130,
+    "exactVsRevision": 160,
+    "failures": [],
+    "fullBytes": 164374,
+    "unchanged": 44
+  },
+  "engine": null,
+  "gate": "S3",
+  "mutation": [
+    {
+      "byRef": false,
+      "item": "0002",
+      "ms": 631,
+      "outcome": "ok:dispatched",
+      "seed": 1,
+      "writes": [
+        [
+          "delete",
+          "0002"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0003",
+      "ms": 825,
+      "outcome": "ok:dispatched",
+      "seed": 2,
+      "writes": [
+        [
+          "delete",
+          "0003"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0004",
+      "ms": 823,
+      "outcome": "ok:dispatched",
+      "seed": 3,
+      "writes": [
+        [
+          "delete",
+          "0004"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0005",
+      "ms": 442,
+      "outcome": "stale_ref",
+      "seed": 4,
+      "writes": [],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0006",
+      "ms": 988,
+      "outcome": "ok:dispatched",
+      "seed": 5,
+      "writes": [
+        [
+          "delete",
+          "0006"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0007",
+      "ms": 504,
+      "outcome": "ok:dispatched",
+      "seed": 6,
+      "writes": [
+        [
+          "delete",
+          "0007"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0008",
+      "ms": 1078,
+      "outcome": "ok:dispatched",
+      "seed": 7,
+      "writes": [
+        [
+          "delete",
+          "0008"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0001",
+      "ms": 724,
+      "outcome": "ok:dispatched",
+      "seed": 8,
+      "writes": [
+        [
+          "delete",
+          "0001"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0002",
+      "ms": 533,
+      "outcome": "ok:dispatched",
+      "seed": 9,
+      "writes": [
+        [
+          "delete",
+          "0002"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0003",
+      "ms": 559,
+      "outcome": "ok:dispatched",
+      "seed": 10,
+      "writes": [
+        [
+          "delete",
+          "0003"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0004",
+      "ms": 984,
+      "outcome": "ok:dispatched",
+      "seed": 11,
+      "writes": [
+        [
+          "delete",
+          "0004"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0005",
+      "ms": 888,
+      "outcome": "ok:dispatched",
+      "seed": 12,
+      "writes": [
+        [
+          "delete",
+          "0005"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0006",
+      "ms": 525,
+      "outcome": "ok:dispatched",
+      "seed": 13,
+      "writes": [
+        [
+          "delete",
+          "0006"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0007",
+      "ms": 610,
+      "outcome": "ok:dispatched",
+      "seed": 14,
+      "writes": [
+        [
+          "delete",
+          "0007"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0008",
+      "ms": 509,
+      "outcome": "ok:dispatched",
+      "seed": 15,
+      "writes": [
+        [
+          "delete",
+          "0008"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0001",
+      "ms": 540,
+      "outcome": "ok:dispatched",
+      "seed": 16,
+      "writes": [
+        [
+          "delete",
+          "0001"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0002",
+      "ms": 1193,
+      "outcome": "ok:dispatched",
+      "seed": 17,
+      "writes": [
+        [
+          "delete",
+          "0002"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0003",
+      "ms": 404,
+      "outcome": "stale_ref",
+      "seed": 18,
+      "writes": [],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0004",
+      "ms": 712,
+      "outcome": "ok:dispatched",
+      "seed": 19,
+      "writes": [
+        [
+          "delete",
+          "0004"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0005",
+      "ms": 757,
+      "outcome": "ok:dispatched",
+      "seed": 20,
+      "writes": [
+        [
+          "delete",
+          "0005"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0006",
+      "ms": 515,
+      "outcome": "ok:dispatched",
+      "seed": 21,
+      "writes": [
+        [
+          "delete",
+          "0006"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0007",
+      "ms": 947,
+      "outcome": "ok:dispatched",
+      "seed": 22,
+      "writes": [
+        [
+          "delete",
+          "0007"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0008",
+      "ms": 638,
+      "outcome": "ok:dispatched",
+      "seed": 23,
+      "writes": [
+        [
+          "delete",
+          "0008"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0001",
+      "ms": 463,
+      "outcome": "stale_ref",
+      "seed": 24,
+      "writes": [],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0002",
+      "ms": 718,
+      "outcome": "ok:dispatched",
+      "seed": 25,
+      "writes": [
+        [
+          "delete",
+          "0002"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0003",
+      "ms": 612,
+      "outcome": "ok:dispatched",
+      "seed": 26,
+      "writes": [
+        [
+          "delete",
+          "0003"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0004",
+      "ms": 720,
+      "outcome": "ok:dispatched",
+      "seed": 27,
+      "writes": [
+        [
+          "delete",
+          "0004"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0005",
+      "ms": 711,
+      "outcome": "ok:dispatched",
+      "seed": 28,
+      "writes": [
+        [
+          "delete",
+          "0005"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0006",
+      "ms": 551,
+      "outcome": "ok:dispatched",
+      "seed": 29,
+      "writes": [
+        [
+          "delete",
+          "0006"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0007",
+      "ms": 849,
+      "outcome": "ok:dispatched",
+      "seed": 30,
+      "writes": [
+        [
+          "delete",
+          "0007"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0008",
+      "ms": 546,
+      "outcome": "ok:dispatched",
+      "seed": 31,
+      "writes": [
+        [
+          "delete",
+          "0008"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0001",
+      "ms": 358,
+      "outcome": "stale_ref",
+      "seed": 32,
+      "writes": [],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0002",
+      "ms": 535,
+      "outcome": "ok:dispatched",
+      "seed": 33,
+      "writes": [
+        [
+          "delete",
+          "0002"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0003",
+      "ms": 436,
+      "outcome": "stale_ref",
+      "seed": 34,
+      "writes": [],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0004",
+      "ms": 410,
+      "outcome": "ok:dispatched",
+      "seed": 35,
+      "writes": [
+        [
+          "delete",
+          "0004"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0005",
+      "ms": 510,
+      "outcome": "ok:dispatched",
+      "seed": 36,
+      "writes": [
+        [
+          "delete",
+          "0005"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0006",
+      "ms": 505,
+      "outcome": "ok:dispatched",
+      "seed": 37,
+      "writes": [
+        [
+          "delete",
+          "0006"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0007",
+      "ms": 400,
+      "outcome": "stale_ref",
+      "seed": 38,
+      "writes": [],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0008",
+      "ms": 418,
+      "outcome": "ok:dispatched",
+      "seed": 39,
+      "writes": [
+        [
+          "delete",
+          "0008"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0001",
+      "ms": 607,
+      "outcome": "ok:dispatched",
+      "seed": 40,
+      "writes": [
+        [
+          "delete",
+          "0001"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0002",
+      "ms": 639,
+      "outcome": "ok:dispatched",
+      "seed": 41,
+      "writes": [
+        [
+          "delete",
+          "0002"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0003",
+      "ms": 1582,
+      "outcome": "ok:dispatched",
+      "seed": 42,
+      "writes": [
+        [
+          "delete",
+          "0003"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0004",
+      "ms": 604,
+      "outcome": "ok:dispatched",
+      "seed": 43,
+      "writes": [
+        [
+          "delete",
+          "0004"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0005",
+      "ms": 778,
+      "outcome": "ok:dispatched",
+      "seed": 44,
+      "writes": [
+        [
+          "delete",
+          "0005"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0006",
+      "ms": 784,
+      "outcome": "ok:dispatched",
+      "seed": 45,
+      "writes": [
+        [
+          "delete",
+          "0006"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0007",
+      "ms": 316,
+      "outcome": "stale_ref",
+      "seed": 46,
+      "writes": [],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0008",
+      "ms": 929,
+      "outcome": "ok:dispatched",
+      "seed": 47,
+      "writes": [
+        [
+          "delete",
+          "0008"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0001",
+      "ms": 1286,
+      "outcome": "ok:dispatched",
+      "seed": 48,
+      "writes": [
+        [
+          "delete",
+          "0001"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0002",
+      "ms": 746,
+      "outcome": "ok:dispatched",
+      "seed": 49,
+      "writes": [
+        [
+          "delete",
+          "0002"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0003",
+      "ms": 734,
+      "outcome": "ok:dispatched",
+      "seed": 50,
+      "writes": [
+        [
+          "delete",
+          "0003"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0004",
+      "ms": 525,
+      "outcome": "ok:dispatched",
+      "seed": 51,
+      "writes": [
+        [
+          "delete",
+          "0004"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0005",
+      "ms": 795,
+      "outcome": "ok:dispatched",
+      "seed": 52,
+      "writes": [
+        [
+          "delete",
+          "0005"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0006",
+      "ms": 633,
+      "outcome": "ok:dispatched",
+      "seed": 53,
+      "writes": [
+        [
+          "delete",
+          "0006"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0007",
+      "ms": 740,
+      "outcome": "ok:dispatched",
+      "seed": 54,
+      "writes": [
+        [
+          "delete",
+          "0007"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0008",
+      "ms": 888,
+      "outcome": "ok:dispatched",
+      "seed": 55,
+      "writes": [
+        [
+          "delete",
+          "0008"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0001",
+      "ms": 487,
+      "outcome": "ok:dispatched",
+      "seed": 56,
+      "writes": [
+        [
+          "delete",
+          "0001"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0002",
+      "ms": 1802,
+      "outcome": "ok:dispatched",
+      "seed": 57,
+      "writes": [
+        [
+          "delete",
+          "0002"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0003",
+      "ms": 742,
+      "outcome": "ok:dispatched",
+      "seed": 58,
+      "writes": [
+        [
+          "delete",
+          "0003"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0004",
+      "ms": 1047,
+      "outcome": "ok:dispatched",
+      "seed": 59,
+      "writes": [
+        [
+          "delete",
+          "0004"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0005",
+      "ms": 531,
+      "outcome": "ok:dispatched",
+      "seed": 60,
+      "writes": [
+        [
+          "delete",
+          "0005"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0006",
+      "ms": 777,
+      "outcome": "ok:dispatched",
+      "seed": 61,
+      "writes": [
+        [
+          "delete",
+          "0006"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0007",
+      "ms": 550,
+      "outcome": "ok:dispatched",
+      "seed": 62,
+      "writes": [
+        [
+          "delete",
+          "0007"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0008",
+      "ms": 557,
+      "outcome": "ok:dispatched",
+      "seed": 63,
+      "writes": [
+        [
+          "delete",
+          "0008"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0001",
+      "ms": 439,
+      "outcome": "stale_ref",
+      "seed": 64,
+      "writes": [],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0002",
+      "ms": 519,
+      "outcome": "ok:dispatched",
+      "seed": 65,
+      "writes": [
+        [
+          "delete",
+          "0002"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0003",
+      "ms": 593,
+      "outcome": "ok:dispatched",
+      "seed": 66,
+      "writes": [
+        [
+          "delete",
+          "0003"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0004",
+      "ms": 690,
+      "outcome": "ok:dispatched",
+      "seed": 67,
+      "writes": [
+        [
+          "delete",
+          "0004"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0005",
+      "ms": 863,
+      "outcome": "ok:dispatched",
+      "seed": 68,
+      "writes": [
+        [
+          "delete",
+          "0005"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0006",
+      "ms": 495,
+      "outcome": "ok:dispatched",
+      "seed": 69,
+      "writes": [
+        [
+          "delete",
+          "0006"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0007",
+      "ms": 654,
+      "outcome": "ok:dispatched",
+      "seed": 70,
+      "writes": [
+        [
+          "delete",
+          "0007"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0008",
+      "ms": 1057,
+      "outcome": "ok:dispatched",
+      "seed": 71,
+      "writes": [
+        [
+          "delete",
+          "0008"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0001",
+      "ms": 957,
+      "outcome": "ok:dispatched",
+      "seed": 72,
+      "writes": [
+        [
+          "delete",
+          "0001"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0002",
+      "ms": 489,
+      "outcome": "ok:dispatched",
+      "seed": 73,
+      "writes": [
+        [
+          "delete",
+          "0002"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0003",
+      "ms": 610,
+      "outcome": "ok:dispatched",
+      "seed": 74,
+      "writes": [
+        [
+          "delete",
+          "0003"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0004",
+      "ms": 460,
+      "outcome": "ok:dispatched",
+      "seed": 75,
+      "writes": [
+        [
+          "delete",
+          "0004"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0005",
+      "ms": 496,
+      "outcome": "ok:dispatched",
+      "seed": 76,
+      "writes": [
+        [
+          "delete",
+          "0005"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0006",
+      "ms": 530,
+      "outcome": "ok:dispatched",
+      "seed": 77,
+      "writes": [
+        [
+          "delete",
+          "0006"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0007",
+      "ms": 1165,
+      "outcome": "ok:dispatched",
+      "seed": 78,
+      "writes": [
+        [
+          "delete",
+          "0007"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0008",
+      "ms": 418,
+      "outcome": "ok:dispatched",
+      "seed": 79,
+      "writes": [
+        [
+          "delete",
+          "0008"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0001",
+      "ms": 1418,
+      "outcome": "ok:dispatched",
+      "seed": 80,
+      "writes": [
+        [
+          "delete",
+          "0001"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0002",
+      "ms": 576,
+      "outcome": "ok:dispatched",
+      "seed": 81,
+      "writes": [
+        [
+          "delete",
+          "0002"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0003",
+      "ms": 392,
+      "outcome": "stale_ref",
+      "seed": 82,
+      "writes": [],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0004",
+      "ms": 610,
+      "outcome": "ok:dispatched",
+      "seed": 83,
+      "writes": [
+        [
+          "delete",
+          "0004"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0005",
+      "ms": 439,
+      "outcome": "stale_ref",
+      "seed": 84,
+      "writes": [],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0006",
+      "ms": 913,
+      "outcome": "ok:dispatched",
+      "seed": 85,
+      "writes": [
+        [
+          "delete",
+          "0006"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0007",
+      "ms": 318,
+      "outcome": "stale_ref",
+      "seed": 86,
+      "writes": [],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0008",
+      "ms": 796,
+      "outcome": "ok:dispatched",
+      "seed": 87,
+      "writes": [
+        [
+          "delete",
+          "0008"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0001",
+      "ms": 831,
+      "outcome": "ok:dispatched",
+      "seed": 88,
+      "writes": [
+        [
+          "delete",
+          "0001"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0002",
+      "ms": 606,
+      "outcome": "ok:dispatched",
+      "seed": 89,
+      "writes": [
+        [
+          "delete",
+          "0002"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0003",
+      "ms": 472,
+      "outcome": "ok:dispatched",
+      "seed": 90,
+      "writes": [
+        [
+          "delete",
+          "0003"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0004",
+      "ms": 691,
+      "outcome": "ok:dispatched",
+      "seed": 91,
+      "writes": [
+        [
+          "delete",
+          "0004"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0005",
+      "ms": 543,
+      "outcome": "ok:dispatched",
+      "seed": 92,
+      "writes": [
+        [
+          "delete",
+          "0005"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0006",
+      "ms": 425,
+      "outcome": "ok:dispatched",
+      "seed": 93,
+      "writes": [
+        [
+          "delete",
+          "0006"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0007",
+      "ms": 733,
+      "outcome": "ok:dispatched",
+      "seed": 94,
+      "writes": [
+        [
+          "delete",
+          "0007"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0008",
+      "ms": 473,
+      "outcome": "ok:dispatched",
+      "seed": 95,
+      "writes": [
+        [
+          "delete",
+          "0008"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0001",
+      "ms": 945,
+      "outcome": "ok:dispatched",
+      "seed": 96,
+      "writes": [
+        [
+          "delete",
+          "0001"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0002",
+      "ms": 850,
+      "outcome": "ok:dispatched",
+      "seed": 97,
+      "writes": [
+        [
+          "delete",
+          "0002"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0003",
+      "ms": 796,
+      "outcome": "ok:dispatched",
+      "seed": 98,
+      "writes": [
+        [
+          "delete",
+          "0003"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": false,
+      "item": "0004",
+      "ms": 780,
+      "outcome": "ok:dispatched",
+      "seed": 99,
+      "writes": [
+        [
+          "delete",
+          "0004"
+        ]
+      ],
+      "wrongNode": false
+    },
+    {
+      "byRef": true,
+      "item": "0005",
+      "ms": 433,
+      "outcome": "ok:dispatched",
+      "seed": 100,
+      "writes": [
+        [
+          "delete",
+          "0005"
+        ]
+      ],
+      "wrongNode": false
+    }
+  ],
+  "reps": 10,
+  "seeds": 100,
+  "stale": [
+    {
+      "detail": "stale_view: \"Revision r99999999 was never issued on this tab. Revisions and cursors come only from observe answers (semantic or structure view); find answers have none. Observe again.\"",
+      "id": "never_issued_base",
+      "pass": true
+    },
+    {
+      "detail": "stale_view: \"Revision r99999999 was never issued on this tab. Revisions and cursors come only from observe answers (semantic or structure view); find answers have none. Observe again.\"",
+      "id": "never_issued_cursor",
+      "pass": true
+    },
+    {
+      "detail": "stale_view: \"Extraction x99999999 is not available (never made in this session, or too old). Extract again.\"",
+      "id": "never_issued_extraction",
+      "pass": true
+    },
+    {
+      "detail": "stale_ref: \"Ref e2 no longer points at the element it was issued for (the page changed). Observe again.\"",
+      "id": "renamed_row_ref",
+      "pass": true
+    },
+    {
+      "detail": "stale_view: \"The scope element of r1 (e1) is gone or changed, so no exact delta exists. Observe again.\"",
+      "id": "changed_scope_delta",
+      "pass": true
+    },
+    {
+      "detail": "stale_ref: \"Ref e5 no longer points at the element it was issued for (the page changed). Observe again.\"",
+      "id": "replaced_node_ref",
+      "pass": true
+    },
+    {
+      "detail": "stale_ref: \"Ref e5 no longer points at the element it was issued for (the page changed). Observe again.\"",
+      "id": "missing_scope_observe",
+      "pass": true
+    },
+    {
+      "detail": "stale_view: \"The scope element of r3 (e5) is gone or changed, so no exact delta exists. Observe again.\"",
+      "id": "missing_scope_delta",
+      "pass": true
+    },
+    {
+      "detail": "deadline: \"The condition did not become true before the deadline.\"",
+      "id": "gone_ref_wait_is_not_true",
+      "pass": true
+    },
+    {
+      "detail": "stale_view: \"Revision r4 belongs to a page that has since been replaced. Observe again.\"",
+      "id": "other_document_delta",
+      "pass": true
+    },
+    {
+      "detail": "stale_view: \"Revision r4 belongs to a page that has since been replaced. Observe again.\"",
+      "id": "other_document_cursor",
+      "pass": true
+    },
+    {
+      "detail": "stale_view: \"Extraction x1 belongs to a page that has since been replaced. Extract again.\"",
+      "id": "other_document_extraction",
+      "pass": true
+    },
+    {
+      "detail": "stale_ref: \"Ref e9 no longer points at the element it was issued for (the page changed). Observe again.\"",
+      "id": "other_document_ref",
+      "pass": true
+    },
+    {
+      "detail": "0 ledger entries",
+      "id": "no_page_effect",
+      "pass": true
+    }
+  ],
+  "status": "pass",
+  "tokenEstimate": "ceil(bytes / 4); real model usage is in the agent benchmark",
+  "workflows": [
+    {
+      "calls": 4.0,
+      "estTokens": 950.8,
+      "failures": [],
+      "msMax": 1785.818945,
+      "msP50": 1116.489473,
+      "name": "recycled_list",
+      "observationBytes": 2083.4,
+      "passed": 10,
+      "reps": 10,
+      "requestBytes": 593.2,
+      "responseBytes": 3207.9
+    },
+    {
+      "calls": 3.0,
+      "estTokens": 448.3,
+      "failures": [],
+      "msMax": 703.187895,
+      "msP50": 434.140061,
+      "name": "duplicate_names",
+      "observationBytes": 0.0,
+      "passed": 10,
+      "reps": 10,
+      "requestBytes": 332.3,
+      "responseBytes": 1460.1
+    },
+    {
+      "calls": 2.0,
+      "estTokens": 245.5,
+      "failures": [],
+      "msMax": 468.449559,
+      "msP50": 299.823578,
+      "name": "late_overlay",
+      "observationBytes": 0.0,
+      "passed": 10,
+      "reps": 10,
+      "requestBytes": 285.2,
+      "responseBytes": 694.7
+    },
+    {
+      "calls": 2.0,
+      "estTokens": 233.5,
+      "failures": [],
+      "msMax": 663.204793,
+      "msP50": 430.103719,
+      "name": "nested_scroll",
+      "observationBytes": 0.0,
+      "passed": 10,
+      "reps": 10,
+      "requestBytes": 202.2,
+      "responseBytes": 730.1
+    },
+    {
+      "calls": 2.0,
+      "estTokens": 234.1,
+      "failures": [],
+      "msMax": 632.544259,
+      "msP50": 416.733416,
+      "name": "layout_shift",
+      "observationBytes": 0.0,
+      "passed": 10,
+      "reps": 10,
+      "requestBytes": 204.2,
+      "responseBytes": 730.9
+    },
+    {
+      "calls": 5.0,
+      "estTokens": 681.3,
+      "failures": [],
+      "msMax": 864.7630710000001,
+      "msP50": 699.593587,
+      "name": "controlled_fields",
+      "observationBytes": 0.0,
+      "passed": 10,
+      "reps": 10,
+      "requestBytes": 550.1,
+      "responseBytes": 2173.4
+    },
+    {
+      "calls": 5.0,
+      "estTokens": 615.3,
+      "failures": [],
+      "msMax": 992.825752,
+      "msP50": 816.4540489999999,
+      "name": "unicode_text",
+      "observationBytes": 0.0,
+      "passed": 10,
+      "reps": 10,
+      "requestBytes": 541.5,
+      "responseBytes": 1918.5
+    },
+    {
+      "calls": 3.0,
+      "estTokens": 318.6,
+      "failures": [],
+      "msMax": 2901.755777,
+      "msP50": 2501.369541,
+      "name": "long_polling",
+      "observationBytes": 0.0,
+      "passed": 10,
+      "reps": 10,
+      "requestBytes": 419.2,
+      "responseBytes": 854.2
+    },
+    {
+      "calls": 5.0,
+      "estTokens": 521.4,
+      "failures": [],
+      "msMax": 757.49271,
+      "msP50": 582.449385,
+      "name": "spa_routing",
+      "observationBytes": 0.0,
+      "passed": 10,
+      "reps": 10,
+      "requestBytes": 527.1,
+      "responseBytes": 1556.9
+    },
+    {
+      "calls": 4.0,
+      "estTokens": 492.5,
+      "failures": [],
+      "msMax": 940.604157,
+      "msP50": 701.454863,
+      "name": "shadow_dom",
+      "observationBytes": 0.0,
+      "passed": 10,
+      "reps": 10,
+      "requestBytes": 394.2,
+      "responseBytes": 1574.5
+    },
+    {
+      "calls": 3.0,
+      "estTokens": 418.2,
+      "failures": [],
+      "msMax": 854.754687,
+      "msP50": 683.549666,
+      "name": "drag_pointer",
+      "observationBytes": 0.0,
+      "passed": 10,
+      "reps": 10,
+      "requestBytes": 440.2,
+      "responseBytes": 1231.8
+    },
+    {
+      "calls": 6.5,
+      "estTokens": 671.1,
+      "failures": [],
+      "msMax": 1085.175898,
+      "msP50": 948.491709,
+      "name": "keyboard",
+      "observationBytes": 0.0,
+      "passed": 10,
+      "reps": 10,
+      "requestBytes": 625.6,
+      "responseBytes": 2057.3
+    },
+    {
+      "calls": 9.0,
+      "estTokens": 1135.0,
+      "failures": [],
+      "msMax": 1467.643481,
+      "msP50": 1299.8962760000002,
+      "name": "form_controls",
+      "observationBytes": 0.0,
+      "passed": 10,
+      "reps": 10,
+      "requestBytes": 886.4,
+      "responseBytes": 3652.2
+    },
+    {
+      "calls": 2.0,
+      "estTokens": 439.0,
+      "failures": [],
+      "msMax": 752.549755,
+      "msP50": 439.49477,
+      "name": "conditional_cart",
+      "observationBytes": 0.0,
+      "passed": 10,
+      "reps": 10,
+      "requestBytes": 775.2,
+      "responseBytes": 979.4
+    },
+    {
+      "calls": 2.0,
+      "estTokens": 970.3,
+      "failures": [],
+      "msMax": 192.461228,
+      "msP50": 23.603738,
+      "name": "table_extraction",
+      "observationBytes": 3048.8,
+      "passed": 10,
+      "reps": 10,
+      "requestBytes": 554.2,
+      "responseBytes": 3326.2
+    },
+    {
+      "calls": 5.0,
+      "estTokens": 569.3,
+      "failures": [],
+      "msMax": 769.608479,
+      "msP50": 568.297755,
+      "name": "stale_rerender",
+      "observationBytes": 331.4,
+      "passed": 10,
+      "reps": 10,
+      "requestBytes": 517.9,
+      "responseBytes": 1757.8
+    }
+  ]
+}

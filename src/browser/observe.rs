@@ -90,6 +90,18 @@ fn snippet(text: &str, key: &str, max: usize) -> String {
 
 impl Session {
     pub async fn observe(&self, a: &ObserveArgs, deadline: Instant) -> Res<Value> {
+        self.observe_as(a, false, deadline).await
+    }
+
+    /// An observe Schlub makes on its own, for an answer (`data.found` of a
+    /// scroll-to-find). Its revision is stored as implicit
+    /// ([`super::view::Snapshot::implicit`]): usable as a base when named,
+    /// never the default one.
+    pub(super) async fn observe_implicit(&self, a: &ObserveArgs, deadline: Instant) -> Res<Value> {
+        self.observe_as(a, true, deadline).await
+    }
+
+    async fn observe_as(&self, a: &ObserveArgs, implicit: bool, deadline: Instant) -> Res<Value> {
         self.check_alive()?;
         match (a.view, a.cursor) {
             (View::Find, _) => {
@@ -119,7 +131,7 @@ impl Session {
                 };
                 let spec = ViewSpec { kind, include_text: a.include_text, scope: scope_ref, depth: a.depth };
                 let marks = self.page_marks(deadline).await?;
-                let snap = self.store_view(&idx, &loader, &spec, scope, &marks);
+                let snap = self.store_view(&idx, &loader, &spec, scope, &marks, implicit);
                 let mut out = self.record_page(&snap, 0, a.max_bytes, a.max_nodes)?;
                 out.insert("title".into(), json!(truncate(idx.title(), MAX_TITLE)));
                 Ok(Value::Object(out))
@@ -147,13 +159,22 @@ impl Session {
     }
 
     /// Build the records of `spec`, store them as a revision and return it.
-    fn store_view(&self, idx: &PageIndex, loader: &str, spec: &ViewSpec, scope: Option<usize>, marks: &PageMarks) -> Snapshot {
+    fn store_view(
+        &self,
+        idx: &PageIndex,
+        loader: &str,
+        spec: &ViewSpec,
+        scope: Option<usize>,
+        marks: &PageMarks,
+        implicit: bool,
+    ) -> Snapshot {
         let (records, complete) = {
             let mut refs = self.refs.lock().expect("refs poisoned");
             view::build(idx, spec, scope, loader, marks, &mut refs)
         };
         let mut views = self.views.lock().expect("views poisoned");
-        let rev = views.store(loader, spec, records, complete);
+        let rev =
+            if implicit { views.store_implicit(loader, spec, records, complete) } else { views.store(loader, spec, records, complete) };
         views.get(rev).expect("just stored").clone()
     }
 
@@ -203,12 +224,11 @@ impl Session {
         let snap = {
             let views = self.views.lock().expect("views poisoned");
             match views.get(rev) {
-                None => Err(Unusable::Unknown),
-                Some(s) if s.loader != loader => Err(Unusable::OtherDocument),
+                None => Err(stale_view(rev, Unusable::Unknown, views.issued(rev))),
+                Some(s) if s.loader != loader => Err(stale_view(rev, Unusable::OtherDocument, true)),
                 Some(s) => Ok(s.clone()),
             }
-        }
-        .map_err(|u| stale_view(rev, u))?;
+        }?;
         if offset > snap.records.len() {
             return Err(BrowserError::new(ErrorCode::InvalidRequest, "The cursor is past the end of its view."));
         }
@@ -230,9 +250,8 @@ impl Session {
         };
         let base = {
             let views = self.views.lock().expect("views poisoned");
-            views.base(since, &loader).cloned()
-        }
-        .map_err(|u| stale_view(since, u))?;
+            views.base(since, &loader).cloned().map_err(|u| stale_view(since, u, views.issued(since)))
+        }?;
         let scope = match &base.spec.scope {
             None => None,
             Some(r) => match self.ref_state(&idx, &loader, r, deadline).await? {
@@ -246,7 +265,7 @@ impl Session {
             },
         };
         let marks = self.page_marks(deadline).await?;
-        let snap = self.store_view(&idx, &loader, &base.spec, scope, &marks);
+        let snap = self.store_view(&idx, &loader, &base.spec, scope, &marks, false);
         if !snap.complete {
             return Err(BrowserError::new(
                 ErrorCode::StaleView,
@@ -664,9 +683,15 @@ impl Session {
 }
 
 /// `stale_view` for a base that cannot give an exact answer.
-pub fn stale_view(rev: u64, why: Unusable) -> BrowserError {
+pub fn stale_view(rev: u64, why: Unusable, issued: bool) -> BrowserError {
     let msg = match why {
-        Unusable::Unknown => format!("Revision r{rev} is not available (never issued in this session, or too old). Observe again."),
+        Unusable::Unknown if issued => {
+            format!("Revision r{rev} is too old: this tab keeps only its recent revisions. Observe again and use the new revision.")
+        }
+        // Made up (see `view::unknown_revision`): say where revisions come from.
+        Unusable::Unknown => format!(
+            "Revision r{rev} was never issued on this tab. Revisions and cursors come only from observe answers (semantic or structure view); find answers have none. Observe again."
+        ),
         Unusable::OtherDocument => format!("Revision r{rev} belongs to a page that has since been replaced. Observe again."),
         Unusable::Incomplete => {
             format!("Revision r{rev} was too large to store completely, so changes cannot be computed from it. Observe with a `scope`.")

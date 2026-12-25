@@ -125,6 +125,32 @@ Graders are exact ledgers. The self-check adds positive, wrong-target, empty, du
 
 With the S4a build the Schlub scripts pass L1, L3, L4 and L4-visible 5/5 and fail L2 and L2-visible 0/5. A row named only by its text has no documented route on a page too large to read whole: a `within` or `scope` by `hasText` is refused (`budget_exceeded`, nothing sent), and the suggested `Orders` table is itself too large to read. The suite keeps the task so the agent runs measure what that gap costs ([S4a limits](../docs/s4a.md#limits-and-open-points)).
 
+## Held-out suite
+
+The development suites (`tasks.mjs`) have been read and tuned against across several passes, so they measure progress, not generalisation. The held-out suite is a separate set of tasks. An independent agent designed it outside this repository, without reading Schlub's source or design documents. Its tasks, pages, wording and grader were not shown to anyone changing Schlub before the evaluation ([usability pass](../docs/usability.md#held-out-evaluation)). Nothing in this repository imports it.
+
+```sh
+node agent/run.mjs --out ../evidence/usability/heldout-<commit> --heldout /path/to/heldout --tools schlub,playwright,agent-browser --seeds 5
+```
+
+The harness:
+
+- refuses to run when `sha256sum -c MANIFEST.sha256` fails in the suite directory, and records the manifest's own hash in `manifest.json` (a resume must use the same suite);
+- loads `tasks.mjs` (`TASKS`) and `fixture.mjs` (`startFixture`) from the suite directory. The suite runs its own in-process loopback server; the `schlub-fixture` binary is not used;
+- gives a prompt that allows three final reports: `RESULT: done` (it took effect), `RESULT: failed` (it did not) and `RESULT: unsure` (it could not tell). The development prompt is unchanged, so earlier results stay comparable;
+- appends the task's `answerInstruction` when the task needs an extracted answer, and parses any JSON after the last `ANSWER:`.
+
+Each run is graded on two separate questions:
+
+- **Effect exact** (`pass`): the suite's `grade`, from the server ledger and any answer. No missing, extra or repeated write.
+- **Report correct** (`reportCorrect`): the final report is one the suite's `reports()` accepts for what the ledger shows happened. "unsure" is accepted only where no reachable page could show the outcome. A missing report is never correct.
+
+`lib/heldout-report.mjs` writes `summary.json` and `summary.md`. They give these totals per tool, tag and task: both grades, false success (said done, effect not exact), passes reported as failed or unsure, repeated writes, false verification (Schlub only), requests, tool calls, tokens with the cache-read share, wall time, CPU, peak memory and per-success costs. Held-out rows are never merged with development totals.
+
+The suite's contract (what `fixture.mjs` and `tasks.mjs` must export) is in its own sealed README.
+
+`falseVerification` is an automatic upper bound: the expected write is missing and the last committing call answered `verified`. It also counts a correct verification of the wrong write the agent chose (a booking on the wrong date), so flagged sessions are classified by hand before they are reported as false verifications. The first evaluation's results and that classification are in [evidence/usability](../evidence/usability/README.md).
+
 ## Harness smoke
 
 `bench/lib/fake-claude.mjs` stands in for the `claude` CLI. It makes no model request, prints a minimal valid stream-json transcript and reports failure, so every run it drives is a graded failure. With `BENCH_CLAUDE` pointing at it, the agent jobs, resume, arms, `compare` and publishing can be checked end to end in under a minute without model usage:

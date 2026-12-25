@@ -310,6 +310,8 @@ pub fn page_html(name: &str, query: &str) -> Result<String, PageError> {
         "protected" => protected_page(query, seed)?,
         "huge" => huge_page(query, seed)?,
         "findedge" => findedge_page(query, seed)?,
+        "covered" => covered_page(query, seed)?,
+        "covered-help" => covered_help_page(seed),
         _ => return Err(PageError::NotFound),
     };
     Ok(html)
@@ -1414,6 +1416,90 @@ fn findedge_page(query: &str, seed: u32) -> Result<String, PageError> {
 }
 
 // ---------------------------------------------------------------------------------------
+// covered: what a dialog hides, closed sections and number fields (usability pass,
+// defects found by the held-out evaluation)
+// ---------------------------------------------------------------------------------------
+
+/// Contacts whose Remove buttons ask first, in a modal dialog. While the dialog
+/// is open Chrome leaves the rest of the page out of the accessibility tree, so
+/// a row that is only behind the dialog must never read as removed. `kind=aria`
+/// builds the dialog the way script libraries do (`role=dialog aria-modal` plus
+/// `aria-hidden` on the page) instead of `<dialog>.showModal()`. Also: a closed
+/// and an open `<details>` section (its `<summary>` is a button) and a number
+/// field (Chrome keeps its value as a 32-bit float). `frame=1` adds a frame
+/// whose own page opens a modal dialog as soon as it loads
+/// ([`covered_help_page`]): that dialog covers only the frame's document, so
+/// everything on the top page stays decidable (PR #17 review).
+fn covered_page(query: &str, seed: u32) -> Result<String, PageError> {
+    let aria = match query_param(query, "kind") {
+        None => false,
+        Some("aria") => true,
+        Some(_) => return Err(PageError::BadRequest),
+    };
+    let frame = match query_param(query, "frame") {
+        None => "",
+        Some("1") => "\n<iframe title=\"Help\" src=\"/s3/covered-help\"></iframe>",
+        Some(_) => return Err(PageError::BadRequest),
+    };
+    let dialog = if aria {
+        r##"<div id="confirm" role="dialog" aria-modal="true" aria-labelledby="confirm-text" hidden><p id="confirm-text"></p><button type="button" id="yes">Remove</button><button type="button" id="no">Cancel</button></div>"##
+    } else {
+        r##"<dialog id="confirm" aria-labelledby="confirm-text"><p id="confirm-text"></p><button type="button" id="yes">Remove</button><button type="button" id="no">Cancel</button></dialog>"##
+    };
+    let body = format!(
+        r##"<main id="page">
+<h1>Contacts</h1>
+<table aria-label="Contacts"><thead><tr><th>Name</th><th></th></tr></thead><tbody>
+<tr><td>Ada Byron</td><td><button type="button" class="remove" data-name="Ada Byron">Remove</button></td></tr>
+<tr><td>Grace Hopper</td><td><button type="button" class="remove" data-name="Grace Hopper">Remove</button></td></tr>
+<tr><td>Alan Turing</td><td><button type="button" class="remove" data-name="Alan Turing">Remove</button></td></tr>
+</tbody></table>
+<section aria-label="Storage">
+<details><summary><strong>Archive</strong></summary><label><input type="checkbox" id="compress" checked> Compress backups</label></details>
+<details open><summary>Backups</summary><p>Daily at noon</p></details>
+<label for="amount">Amount</label> <input id="amount" type="number" step="0.01">
+</section>{frame}
+</main>
+{dialog}"##
+    );
+    let script = format!(
+        r##"const ARIA = {aria};
+const dlg = document.getElementById('confirm');
+const page = document.getElementById('page');
+let row = null;
+const open = () => {{ if (ARIA) {{ page.setAttribute('aria-hidden', 'true'); dlg.hidden = false; }} else dlg.showModal(); }};
+const close = () => {{ if (ARIA) {{ page.removeAttribute('aria-hidden'); dlg.hidden = true; }} else dlg.close(); }};
+document.querySelectorAll('button.remove').forEach((b) => b.addEventListener('click', () => {{
+  row = b.closest('tr');
+  document.getElementById('confirm-text').textContent = 'Remove ' + b.dataset.name + '?';
+  open();
+}}));
+document.getElementById('no').addEventListener('click', close);
+document.getElementById('yes').addEventListener('click', () => {{
+  ledger('remove', row.cells[0].textContent);
+  row.remove();
+  close();
+}});
+"##
+    );
+    Ok(document("covered", "Contacts", seed, "", &body, &script))
+}
+
+/// The `covered?frame=1` frame: a help page that opens a modal `<dialog>`
+/// when it loads. Chrome then leaves the rest of this frame's document (the
+/// Topics list) out of the tree, and nothing in the page that embeds it.
+fn covered_help_page(seed: u32) -> String {
+    let body = r##"<h1>Help</h1>
+<ul aria-label="Topics"><li>Removing a contact</li><li>Exporting</li></ul>
+<dialog id="tip" aria-label="Tip"><p>Contacts are removed after you confirm.</p><button type="button" id="ok">Got it</button></dialog>"##;
+    let script = r##"const tip = document.getElementById('tip');
+tip.showModal();
+document.getElementById('ok').addEventListener('click', () => tip.close());
+"##;
+    document("covered-help", "Help", seed, "", body, script)
+}
+
+// ---------------------------------------------------------------------------------------
 // huge: S4a scale coverage
 // ---------------------------------------------------------------------------------------
 
@@ -1502,6 +1588,10 @@ wireBilling();
 /// space, which Chrome keeps in the raw accessible name), so a `Billing` scope
 /// is ambiguous. Without these the page is unchanged.
 ///
+/// `details=1` adds a closed `<details>` section after Billing (summary
+/// `Older orders`, holding an `Include older orders` checkbox): on a page too
+/// large to read whole its `<summary>` must still be a button (PR #17 review).
+///
 /// For the benchmark's large-page tasks: `rebuild=1` makes `Load all` and
 /// `Show recent` re-render the rows and the Billing form as new elements (refs
 /// read before go stale), and `result=` (as on `spa`) shows each recorded
@@ -1515,6 +1605,7 @@ fn huge_page(query: &str, seed: u32) -> Result<String, PageError> {
     // `busy=1`: a counter that changes every 30 ms, so the page never goes
     // quiet and every settle reaches its bound (pre-S6 settling tests).
     let busy = param_u32(query, "busy", 0, 1)? == 1;
+    let details = param_u32(query, "details", 0, 1)? == 1;
     let result = ResultMode::from_query(query)?;
     let body = r##"<h1>Orders archive</h1>
 <table aria-label="Orders"><tbody id="rows"></tbody></table>
@@ -1531,7 +1622,12 @@ fn huge_page(query: &str, seed: u32) -> Result<String, PageError> {
     };
     let twin = if twin { "\n<section aria-label=\"Billing \"><h2>Old billing</h2></section>" } else { "" };
     let ticker = if busy { "\n<p id=\"ticker\">0</p>" } else { "" };
-    let body = format!("{body}{controls}{twin}{ticker}");
+    let details = if details {
+        "\n<details><summary>Older orders</summary><label><input type=\"checkbox\" id=\"older\"> Include older orders</label></details>"
+    } else {
+        ""
+    };
+    let body = format!("{body}{controls}{twin}{ticker}{details}");
     let body = match result.status_html() {
         "" => body,
         status => body.replacen("</h1>\n", &format!("</h1>\n{status}\n"), 1),

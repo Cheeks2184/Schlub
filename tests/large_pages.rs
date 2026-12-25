@@ -287,6 +287,10 @@ async fn a_part_revision_is_compared_in_its_part() {
     // A revision never issued is stale, not "a view of the whole page".
     let o = h.call("act", json!({"kind": "click", "target": {"role": "button", "name": "Show recent", "within": display}, "expect": {"kind": "changedSince", "revision": "r999"}})).await;
     assert_eq!((code(&o), o.effect), ("stale_view", Effect::None), "{}", show(&o));
+    // It says where revisions come from, so the next try is not another guess
+    // (usability pass: agents invented `r1` after reading only with find).
+    let msg = &o.error.as_ref().unwrap().message;
+    assert!(msg.contains("never issued") && msg.contains("find answers have none"), "{msg}");
     assert_eq!(h.ledger(2).await, vec!["save Leeds", format!("grow {HUGE}").as_str()]);
     h.close().await;
 }
@@ -444,6 +448,17 @@ async fn an_empty_find_names_the_panels_that_scroll() {
     let o = h.call("act", to).await;
     assert!(o.ok, "the offered scroll finds the row: {}", show(&o));
     assert_eq!(o.data.as_ref().unwrap()["target"]["role"], "listitem", "{}", show(&o));
+    // The answer shows what it found, with refs and a revision, so the next
+    // action needs no second find (usability pass).
+    let found = &o.data.as_ref().unwrap()["found"];
+    assert!(found["revision"].as_str().is_some_and(|r| r.starts_with('r')), "{}", show(&o));
+    let nodes = found["nodes"].as_array().expect("the found item's nodes");
+    assert!(nodes.iter().any(|n| n["ref"].is_string() && n["role"] == "button"), "its controls, with refs: {found}");
+    assert!(found.to_string().contains("Item 0047"), "{found}");
+    // It is Schlub's own read: never the page's reported revision or the
+    // default base of a later delta.
+    let e = h.ok("events", json!({"after": 0})).await;
+    assert_ne!(e["revision"], found["revision"], "{e}");
     let d = h.ok("observe", json!({"find": "Item 0047"})).await;
     assert_eq!(d["total"], 1, "drawn now: {d}");
     let o = h.call("act", json!({"kind": "scroll", "target": {"ref": panel["ref"]}, "dy": 2000})).await;
@@ -466,6 +481,21 @@ async fn an_empty_find_names_the_panels_that_scroll() {
     let gone = json!({"kind": "hidden", "target": {"role": "listitem", "hasText": "Item 0003"}});
     let o = h.call("act", json!({"kind": "click", "target": {"ref": del}, "expect": gone})).await;
     assert!(o.ok && o.effect == Effect::Verified, "{}", show(&o));
+    // Expecting the deleted item's own ref to be hidden cannot be decided
+    // (its element now holds the next item, and an element holding other
+    // text is no proof the item went away). The answer stays unconfirmed,
+    // but says what the element holds now (usability pass, T1), as page
+    // content, so the next step needs no extra read.
+    let d = h.ok("observe", json!({"find": "Item 0004"})).await;
+    let item = d["matches"][0]["ref"].clone();
+    let del = d["matches"][0]["nodes"].as_array().unwrap().iter().find(|n| n["name"] == "Delete").expect("a Delete button")["ref"].clone();
+    let o = h.call("act", json!({"kind": "click", "target": {"ref": del}, "expect": {"kind": "hidden", "target": {"ref": item}}})).await;
+    assert_eq!((code(&o), o.effect), ("outcome_unknown", Effect::Unknown), "{}", show(&o));
+    let detail = o.error.as_ref().unwrap().detail.clone().unwrap();
+    let now =
+        detail["observed"].as_array().unwrap().iter().find(|v| v["nowHolds"].is_object()).expect("what the element holds now").clone();
+    assert_eq!((now["ref"].clone(), now["source"].clone()), (item, json!("untrusted_page")), "{now}");
+    assert!(!now["nowHolds"].to_string().contains("Item 0004"), "it holds another item now: {now}");
     h.close().await;
 }
 
@@ -547,5 +577,28 @@ async fn a_busy_page_bounds_every_settle() {
     assert!(t.elapsed() >= Duration::from_millis(1400), "it waited for quiet: {:?}", t.elapsed());
     assert!(o.warnings.iter().any(|w| w.code == "page_busy"), "{}", show(&o));
     assert_eq!(o.data.as_ref().unwrap()["changed"], true, "the counter kept changing: {}", show(&o));
+    h.close().await;
+}
+
+/// PR #17 review: a `<summary>` is a button on a page too large to read
+/// whole, as on one read whole. Chrome calls it `DisclosureTriangle`, so both
+/// whole-document lookups (by role and name, and by role and text) must ask
+/// for that role too; before the fix neither found it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_closed_section_is_a_button_on_a_huge_page() {
+    let h = H::start().await;
+    h.open(&format!("rows={HUGE}&details=1")).await;
+    let o = h
+        .call("act", json!({"kind": "click", "target": {"role": "button", "name": "Older orders"}, "expect": {"kind": "visible", "target": {"role": "checkbox", "name": "Include older orders"}}}))
+        .await;
+    assert!(o.ok && o.effect == Effect::Verified, "{}", show(&o));
+    let w = h
+        .call_within(
+            "wait",
+            json!({"until": {"kind": "count", "target": {"role": "button", "hasText": "Older orders"}, "min": 1, "max": 1}}),
+            10_000,
+        )
+        .await;
+    assert!(w.ok, "{}", show(&w));
     h.close().await;
 }

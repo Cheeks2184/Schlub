@@ -25,7 +25,17 @@
   - It also fixes an S3 defect: page activity reports never reached Schlub.
 
 - **Gate audit** (2026-12-24, [record](evidence/gate-audit/README.md), [rules](docs/guide.md#gate-audit-2026-12-24)). The S1 gate now fails when the workspace tests it runs in the namespace fail (criterion `workspace_tests`). The other gates were audited for passes that a failed, skipped or empty step could produce, and 16 such conditions were fixed without changing an acceptance criterion. S1, S2, S3, the S5 boundary gate and the install check all pass on the branch.
-- The agent-usability pass and the held-out benchmark are on their own branch, `t3/schlub-usability` (design in `docs/usability.md` there).
+- The gate audit is **merged** in [PR #15](https://github.com/Cheeks2184/Schlub/pull/15) (`f854fd0`). CI passed on the PR and on main.
+- **Agent-usability pass and held-out benchmark** (2026-12-25, approved on 2026-12-25 and merged through PR #17; [design](docs/usability.md), [evidence](evidence/usability/README.md)).
+  - An independent agent built a sealed held-out suite: 18 unfamiliar tasks × 5 seeds, covering ordinary, large, dynamic, multi-step and ambiguous cases.
+  - On it (Haiku 5.5, 90 sessions per arm) the usability build matched main (67 against 66 exact effects, 64 against 65 correct reports) with a fifth fewer tokens. Playwright MCP scored 82 and agent-browser 72. Schlub had no repeated writes, against 2 and 5.
+  - The transcripts showed three Schlub defects, fixed after the evaluation in `240da6c` and labelled post-evaluation:
+    - a row behind a modal dialog was verified as hidden, the evaluation's only false verification (H17);
+    - closed `<summary>` sections were missing from views (H04);
+    - number fields showed float noise.
+  - With them, Haiku scored 72 effects and 73 correct reports with no false verification. On Sonnet 5.6 (2 seeds) the three tools were within one session (34, 33 and 34 of 36).
+  - Remaining weaknesses: Haiku needs more requests per success than with Playwright (13.7 against 7.7); context text is not in the default view; addresses hide their query; there is no rich-text selection.
+  - S1, S2, S3 and the S5 boundary gate pass on `ec18890` ([results](evidence/usability/README.md#regression-gates-on-the-final-branch)). The install check was not rerun.
 
 S6 has not started. By [D17](docs/decisions/D17-replacement-readiness.md) it now follows S13, S14 and S15.
 
@@ -44,10 +54,9 @@ S6 has not started. By [D17](docs/decisions/D17-replacement-readiness.md) it now
 
 **Next.**
 
-1. The maintainer reviews and merges this planning branch. Nothing is implemented on it.
-2. The usability pass finishes its held-out evaluation and is merged or declined by the maintainer.
-3. When S13 is assigned: [increment 1](docs/s13.md#increment-1-contract-hygiene), contract hygiene with no model, then [increment 2](docs/s13.md#increment-2-measurement), the bench extensions and run plan.
-4. Stop and request authorization for the baseline run. No default changes before paired evidence.
+1. PR #16 (this planning record) is merged (`68a3b42`). The usability pass, approved on 2026-12-25, merges through PR #17 after it is reconciled with this record.
+2. S13 is assigned: [increment 1](docs/s13.md#increment-1-contract-hygiene), contract hygiene with no model, then [increment 2](docs/s13.md#increment-2-measurement), the bench extensions and run plan.
+3. Stop and request authorization for the baseline run. No default changes before paired evidence.
 
 Still open in [D17](docs/decisions/D17-replacement-readiness.md#still-open): who performs the security review, the models pinned for the Opus and GPT arms, whether Stagehand and the native integrations can be run repeatably, whether S7b is built, and who writes the next sealed tasks.
 

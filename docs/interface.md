@@ -253,7 +253,7 @@ Any of them except `ref` may add `within` (another target, one level). Matching 
 
 | Limit | Value |
 | --- | --- |
-| Stored revisions per session | 16 (older bases are `stale_view`) |
+| Stored revisions per session | 16 of the caller's (older bases are `stale_view`), plus up to 2 more for views Schlub stores on its own (`data.found`), which never evict the caller's |
 | Event ring | 1,024 events |
 | Extraction matches per request | 2,000 rows |
 | Pointer steps / select values / key chord | 32 / 32 / 64 bytes |
@@ -417,6 +417,23 @@ The [pre-S6 pass](optimization.md) adds one observe argument and no operation. S
 | Budgets | `maxBytes` and `maxNodes` above their maximum are reduced to it instead of refused. Below the minimum is still `invalid_request`. |
 | Undecidable expectations | An `act` whose `expect` can never be decided before the input (a revision never issued or gone, a retired ref, a failed download) is refused before any input with that condition's code, `effect: none` and `detail.permanent: true`. It used to be sent and answered `outcome_unknown`. A revision that was never issued is `stale_view` at any page size. |
 | Instructions | Name `find`, `check`, and request status for an answer that never arrived (1,005 bytes, budget 1 KiB). The tool list with the file group is 16,382 bytes (budget 16 KiB). |
+
+## Usability pass (approved, merged in PR #17)
+
+The [usability pass](usability.md) changes answers and wording only: no operation, argument or error code is added or removed. Rows marked post-evaluation were made after the held-out run, from its transcripts.
+
+| Change | Behavior |
+| --- | --- |
+| Made-up request IDs | A tool call without an `id` gets a made-up one that is never an ID already used in the session. Before, the made-up `mcp-N` could equal one the caller had chosen: the new request was refused as `id_conflict`, or, when identical, answered with the earlier result and never run. |
+| `id_conflict` | The message names the earlier request's operation and whether it is still running, says nothing was sent, and says to send it again with a new ID. `next` stays `inspect_receipt`. |
+| `stale_view` for an unknown revision | A revision never issued on the tab says so, and where revisions come from (semantic and structure observe answers; `find` has none). For an expectation it suggests expecting what should change instead. An evicted revision says it is too old. The compact schema describes `revision`. |
+| Re-purposed refs in conditions | Still undecidable (`outcome_unknown` after input, with `detail.permanent`). `detail.observed` adds `{ref, nowHolds: {role, name, item?}, source: "untrusted_page"}`: what the element holds now. |
+| `act` scroll-to-find | `data.found`: a semantic observe (with text records) scoped to the found element, at most 24 records and 4 KiB, with its own revision. Left out if it cannot be read. |
+| Unconfirmed wording | `outcome_unknown` after delivered input says to read `detail.observed`, send the observe in `detail.check`, and report a result nothing confirms as sent but unconfirmed, not as failed. The MCP instructions say the same. |
+| `request` description | "Check or cancel a request whose answer never arrived (timeout, lost connection), or list recent ones." The tool list with the file group is 16,319 bytes. |
+| Page behind a modal dialog (post-evaluation) | While a modal dialog covers the page (an open `<dialog>` from `showModal`, or an `aria-modal` dialog while page content is `aria-hidden` or `inert`), a condition target that matches nothing is undecided, not absent: Chrome leaves everything outside the dialog out of the tree. `hidden` is then `outcome_unknown` after input (or `expectation_unchecked` when sampled before it), with the reason "A dialog is open and covers the rest of the page…". A `count` that is met only through `max` is undecided. A target scoped `within` the open dialog is read in full, so its absence and counts decide as usual. A `css` target is matched against the document, which the dialog does not hide, so it decides as usual unless its `within` cannot be found, which may be behind the dialog. A `ref` target names one element, so its count is complete under a dialog. A dialog covers only its own document: a modal opened inside a frame leaves the page around the frame decidable, and the frame's own targets undecided until it closes. Refs behind the dialog stay live and work again once it closes. Before, `hidden` on a row behind a confirmation dialog answered `verified` with nothing removed. |
+| `<summary>` sections (post-evaluation) | A `<details>` section's `<summary>` is a `button` (Chrome reports `DisclosureTriangle`, which no view listed), on a page too large to read whole as well. Buttons show `states.expanded` when it is `false` as well as `true`; other false states stay omitted. |
+| Number values (post-evaluation) | A field value that Chrome reports as a number and that is exactly a 32-bit float is written at that precision: `51.86`, not `51.86000061035156`. |
 
 ## Adapter conformance
 
