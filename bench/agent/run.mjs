@@ -711,7 +711,9 @@ async function main() {
   // What Codex would show the model for each tool, from the offline check (codex-check.mjs).
   if (a.harness === "codex") writeFileSync(join(outDir, "codex-check.json"), JSON.stringify(codexChecks(), null, 2) + "\n");
   // The allowance at the start and end of this invocation (measured by the provider), appended
-  // per invocation so a resumed job keeps every segment.
+  // per invocation so a resumed job keeps every segment. Codex is read once more first, so the
+  // end figure includes the last session.
+  await guard.refresh();
   appendFileSync(join(outDir, "usage.jsonl"), JSON.stringify({ at: new Date().toISOString(), harness: a.harness, model: a.model, sessions: rows.length, stopped, ...guard.summary() }) + "\n");
   if (stopped) {
     console.error(`stopped (${stopped}) after ${rows.length} runs; rerun the same command to resume`);

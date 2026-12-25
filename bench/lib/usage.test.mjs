@@ -77,3 +77,20 @@ test("the guard stops on a high allowance, a limit, overage, or a run of invalid
   assert.equal((await cg.before()).stop, null);
   assert.match((await cg.before()).stop, /cannot read the Codex allowance: deadline/, "an unreadable allowance fails closed");
 });
+
+test("the job's last Codex snapshot is read after its last session", async () => {
+  const at = (usedPercent) => ({ ok: true, ...codexAllowance({ type: "chatgpt" }, { ordinaryUsageAllowed: true, rateLimits: { primary: { usedPercent } } }) });
+  const reads = [at(10), at(12)];
+  const g = new UsageGuard({ harness: "codex", readCodex: async () => reads.shift() ?? { ok: false, problem: "deadline" } });
+  await g.before();
+  g.after({ valid: true });
+  await g.refresh();
+  assert.equal(g.summary().latest.usedPercent, 12);
+  assert.equal(g.summary().highestUseChange, 0.02);
+  await g.refresh();
+  assert.equal(g.summary().latest.usedPercent, 12);
+  assert.equal(g.summary().latestIsBeforeLastSession, "deadline", "a failed final read is named, not hidden");
+  const c = new UsageGuard({ harness: "claude-code" });
+  await c.refresh();
+  assert.equal(c.summary().latest, null);
+});

@@ -236,6 +236,22 @@ export class UsageGuard {
     }
     return { stop: allowanceStop(this.latest, this.stopAt), snapshot: this.latest };
   }
+  /**
+   * Read the Codex allowance once more after the last session, so the job's latest snapshot
+   * includes that session (before() reads only ahead of a session). Claude Code's snapshot
+   * already comes from the last session's own report. A failed read is kept as the reason.
+   */
+  async refresh() {
+    if (!this.readCodex) return;
+    const s = await this.readCodex();
+    if (!s.ok) {
+      this.finalReadProblem = s.problem;
+      return;
+    }
+    const { ok: _ok, ...snap } = s;
+    this.note(snap);
+    this.finalReadProblem = null;
+  }
   after(row) {
     this.invalidStreak = row.valid ? 0 : this.invalidStreak + 1;
     if (row.subscription && row.subscription.source !== "codex account") this.note(row.subscription);
@@ -244,6 +260,12 @@ export class UsageGuard {
   summary() {
     const a = highestUse(this.first);
     const b = highestUse(this.latest);
-    return { stopAt: this.stopAt, first: this.first, latest: this.latest, highestUseChange: a === null || b === null ? null : Math.round((b - a) * 100) / 100 };
+    return {
+      stopAt: this.stopAt,
+      first: this.first,
+      latest: this.latest,
+      highestUseChange: a === null || b === null ? null : Math.round((b - a) * 100) / 100,
+      ...(this.finalReadProblem ? { latestIsBeforeLastSession: this.finalReadProblem } : {}),
+    };
   }
 }
