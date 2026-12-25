@@ -167,4 +167,3 @@ Per session, Playwright MCP used fewer requests and less wall time than Schlub o
 ### Held-out evaluation (now development evidence)
 
 The usability pass ran a sealed suite of 18 tasks × 5 seeds once, on Claude Haiku 5.5, all arms in one session block ([usability](usability.md#held-out-evaluation)). Exact effects, then correct reports, out of 90 sessions: Schlub usability build 67 / 64, Schlub main 66 / 65, Playwright MCP 82 / 82, agent-browser 72 / 72. Repeated writes: 0, 0, 2 and 5. Per-task results then informed three fixes, so on 2026-12-25 the maintainer directed that this suite be treated as development evidence for every later claim ([held-out integrity](benchmarks.md#held-out-integrity)). After the fixes, Schlub scored 72 / 73 with no false verification. That figure is post-evaluation and not held-out. No claim of superiority follows from any row on this page. S13's replacement benchmark is the measure that can support one.
-

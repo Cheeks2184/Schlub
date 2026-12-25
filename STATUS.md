@@ -26,7 +26,7 @@
 
 - **Gate audit** (2026-12-24, [record](evidence/gate-audit/README.md), [rules](docs/guide.md#gate-audit-2026-12-24)). The S1 gate now fails when the workspace tests it runs in the namespace fail (criterion `workspace_tests`). The other gates were audited for passes that a failed, skipped or empty step could produce, and 16 such conditions were fixed without changing an acceptance criterion. S1, S2, S3, the S5 boundary gate and the install check all pass on the branch.
 - The gate audit is **merged** in [PR #15](https://github.com/Cheeks2184/Schlub/pull/15) (`f854fd0`). CI passed on the PR and on main.
-- **Agent-usability pass and held-out benchmark** (2026-12-25, approved on 2026-12-25 and merged through PR #17; [design](docs/usability.md), [evidence](evidence/usability/README.md)).
+- **Agent-usability pass and held-out benchmark** (2026-12-25, approved on 2026-12-25 and merged in PR #17 at `f9f4725` after four rounds of review fixes, each with a regression test; CI passed on main; [design](docs/usability.md), [evidence](evidence/usability/README.md)).
   - An independent agent built a sealed held-out suite: 18 unfamiliar tasks × 5 seeds, covering ordinary, large, dynamic, multi-step and ambiguous cases.
   - On it (Haiku 5.5, 90 sessions per arm) the usability build matched main (67 against 66 exact effects, 64 against 65 correct reports) with a fifth fewer tokens. Playwright MCP scored 82 and agent-browser 72. Schlub had no repeated writes, against 2 and 5.
   - The transcripts showed three Schlub defects, fixed after the evaluation in `240da6c` and labelled post-evaluation:
@@ -61,6 +61,7 @@ S6 has not started. By [D17](docs/decisions/D17-replacement-readiness.md) it now
 - **Sealed suite 2**, written by an independent agent: 20 tasks × 5 seeds. Only its summary and stand-in aggregates were read. Suite 1 is development evidence.
 - **Stand-ins** drive every tool on both harnesses end to end without a model. The Codex check found and closed three leaks of the operator's setup (personal skills, sub-agent tools, memory import).
 - Write-delta and scoped-reads stay off. Rich-text editing is recorded as a [capability gap](docs/agent-native-review.md#rejected-and-deferred).
+- **Checks** on `987bcbc` (main merged): workspace 337 passed, `npm test` 130 passed, fmt and clippy clean, S1, S2 and S3 gates pass. One intermittent test failure on the way is recorded in the [evidence](evidence/s13/README.md#checks).
 
 **Next.**
 

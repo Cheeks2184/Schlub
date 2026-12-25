@@ -92,15 +92,29 @@ A stand-in pass checked that the suite loads through `bench/agent/run.mjs --held
 
 ## Checks
 
+On `987bcbc` (the branch with main at `f9f4725` merged in), Ubuntu 24.04, Chrome 159.0.8154.112, release build with `--locked`.
+
 | Check | Result |
 | --- | --- |
-| `npm test` in `bench` | 130 of 130 pass |
-| Workspace build, tests, fmt, clippy | See [Checks on the final commit](#checks-on-the-final-commit) |
-| S1, S2, S3 gates | See [Checks on the final commit](#checks-on-the-final-commit) |
+| `cargo build --release --locked` | Pass |
+| `cargo fmt --all -- --check` | Pass |
+| `cargo clippy --release --workspace --all-targets --locked -- -D warnings` | Pass |
+| `cargo test --release --workspace --locked --no-fail-fast` | 337 passed, 0 failed |
+| `npm test` in `bench` | 130 passed, 0 failed |
+| `scripts/s1-gate.sh` (`REFERENCE=0`) | Pass, 9 of 9 criteria |
+| `scripts/s2-gate.sh` | Pass, 9 of 9 criteria |
+| `scripts/s3-gate.sh` | Pass, 8 of 8 criteria |
 
-### Checks on the final commit
+Gate output: `evidence/s13/raw/gates-987bcbc/` on the bench host (not published).
 
-Recorded at the end of the pass, below.
+**Failures on the way, kept as found.**
+
+- The first full test run had one failure: `s4b_lifecycle::dialogs_in_background_tabs_do_not_unsettle_the_foreground`, where opening a new tab hit its 3-second deadline (`deadline`, phase `tab`). Because `cargo test` stops after a failing test binary, that run covered 272 tests. The same binary then passed 5 of 5 times on its own, and the full suite passed with `--no-fail-fast` (above). Nothing on this branch touches tab handling. The only production change is the schema's `next` enum. It is recorded as an intermittent failure, not fixed.
+- The first S2 gate run was `blocked`: the independent MCP client checks (`reference/mcp-clients`) were not installed in this worktree, so that criterion was not run. After `npm ci` and `uv sync --frozen` from their lockfiles, the gate passed.
+
+Not run: the S5 boundary gate and the install check (no host-boundary or install change on this branch), and every model-driven run.
+
+The only production change against main is `src/protocol/outcome.rs` and `src/protocol/registry.rs` (the `next` enum). Everything else is under `bench/`, `docs/`, `evidence/` and `STATUS.md`.
 
 ## Not done
 
