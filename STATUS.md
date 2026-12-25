@@ -19,14 +19,17 @@
 **Follow-up work done, for the maintainer's review.**
 
 - The targeted `write-delta` benchmark: no benefit as built, so it is not adopted ([report](evidence/s5/bench/write-delta-87b32d2/README.md)).
-- The pre-S6 optimization branch `t3/schlub-pre-s6-optimization` is pushed and **not merged** ([record](#pre-s6-optimization-item-5), [design](docs/optimization.md), [evidence](evidence/pre-s6/README.md)).
+- The pre-S6 optimization branch was approved subject to review and **merged** in [PR #14](https://github.com/Cheeks2184/Schlub/pull/14) (`62a94b5`, 2026-12-24) after three review fixes (`adfc9ce`: readable-text search, text-node targets, find budgets). CI passed on the PR and on main ([record](#pre-s6-optimization-item-5), [design](docs/optimization.md), [evidence](evidence/pre-s6/README.md)).
   - On large pages, against S5 main in the final matched run: 60/60 against 55/60, 7.83 against 12.90 requests and 81k against 157k tokens per session.
   - On ordinary pages it costs slightly more: 5.78 against 5.33 requests.
   - It also fixes an S3 defect: page activity reports never reached Schlub.
 
+- **Gate audit** (2026-12-24, [record](evidence/gate-audit/README.md), [rules](docs/guide.md#gate-audit-2026-12-24)). The S1 gate now fails when the workspace tests it runs in the namespace fail (criterion `workspace_tests`). The other gates were audited for passes that a failed, skipped or empty step could produce, and 16 such conditions were fixed without changing an acceptance criterion. S1, S2, S3, the S5 boundary gate and the install check all pass on the branch.
+- The agent-usability pass and the held-out benchmark are on their own branch, `t3/schlub-usability` (design in `docs/usability.md` there).
+
 S6 has not started.
 
-**Next.** The maintainer reviews the optimization branch and decides whether to merge it. Stop before S6.
+**Next.** Review and merge the gate audit. The usability branch is pushed for the maintainer's review. Stop before S6.
 
 S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was approved and merged in PR #2. S3 was provisionally approved on 2026-12-22 on three conditions: optimize the 100 ms settle, rerun the affected gates and record the measurements, and keep the benchmark tooling and earlier results with the full comparison deferred. All three are met below.
 

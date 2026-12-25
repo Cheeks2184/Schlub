@@ -294,7 +294,11 @@ fn record_cmd(args: &[String]) -> i32 {
         return 2;
     };
     let detail = flag(args, "--detail").unwrap_or_default();
-    let mut report: Value = serde_json::from_str(&std::fs::read_to_string(&path).expect("read report")).expect("parse report");
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        eprintln!("no report at {path}: the gate run wrote none");
+        return 2;
+    };
+    let mut report: Value = serde_json::from_str(&text).expect("parse report");
     let mut criteria: Vec<Criterion> = serde_json::from_value(report["criteria"].clone()).expect("criteria");
     match criteria.iter_mut().find(|c| c.id == id) {
         Some(c) => {

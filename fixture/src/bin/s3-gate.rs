@@ -61,6 +61,24 @@ fn main() {
 /// Add or replace one criterion in an existing report (used by
 /// scripts/s3-gate.sh for checks run outside this binary, such as the test
 /// suites), recomputing the overall status.
+/// Overall status, the same rule as the S1 and S2 gates: a check that ran and
+/// failed is `fail`; a check still "not run" (the test suites, which
+/// scripts/s3-gate.sh records after this binary) is `blocked`, never `pass`
+/// (gate audit, 2026-12-25: with TESTS=0 the gate used to pass). A run limited
+/// by `--only` checks a subset, so it is `partial` at best.
+fn status(criteria: &[Value], partial: bool) -> &'static str {
+    let pending = |c: &Value| c["detail"].as_str().is_some_and(|d| d.starts_with("not run"));
+    if criteria.iter().any(|c| c["pass"] != true && !pending(c)) {
+        "fail"
+    } else if criteria.iter().any(|c| c["pass"] != true) {
+        "blocked"
+    } else if partial {
+        "partial"
+    } else {
+        "pass"
+    }
+}
+
 fn record_cmd(args: &[String]) -> i32 {
     let (Some(path), Some(id), Some(pass)) = (flag(args, "--report"), flag(args, "--id"), flag(args, "--pass")) else {
         eprintln!("usage: s3-gate record --report FILE --id ID --pass true|false --detail TEXT");
@@ -78,8 +96,8 @@ fn record_cmd(args: &[String]) -> i32 {
         Some(c) => *c = entry,
         None => criteria.push(entry),
     }
-    let all = criteria.iter().all(|c| c["pass"] == true);
-    report["status"] = json!(if all { "pass" } else { "fail" });
+    let partial = report["status"] == "partial";
+    report["status"] = json!(status(&criteria, partial));
     report["criteria"] = json!(criteria);
     std::fs::write(&path, serde_json::to_string_pretty(&report).unwrap() + "\n").expect("write report");
     0
@@ -776,7 +794,15 @@ async fn delta_phase(s: &mut Session, fx: &Fixture, reps: u32) -> DeltaStats {
                 st.failures.push(e);
                 continue;
             }
-            let Ok((mut rev, mut nodes)) = read_all(s, view.clone()).await else { continue };
+            let (mut rev, mut nodes) = match read_all(s, view.clone()).await {
+                Ok(v) => v,
+                // A page whose first read fails has no deltas to check, and
+                // that is a failure, not a skip (gate audit).
+                Err(e) => {
+                    st.failures.push(format!("{page}: first read failed: {e}"));
+                    continue;
+                }
+            };
             for step in steps {
                 // Ambiguous "first Delete" style steps are allowed to fail; the
                 // delta must still be exact for whatever did happen.
@@ -788,10 +814,14 @@ async fn delta_phase(s: &mut Session, fx: &Fixture, reps: u32) -> DeltaStats {
             }
         }
         // A page that never stops changing: compare with the stored revision only.
-        if go(s, fx, &format!("list?seed={seed}&mutate=1")).await.is_ok()
-            && let Ok((mut rev, mut nodes)) =
-                read_all(s, json!({"view": "semantic", "scope": {"role": "list", "name": "Results"}, "maxNodes": 500})).await
-        {
+        let changing = match go(s, fx, &format!("list?seed={seed}&mutate=1")).await {
+            Ok(_) => read_all(s, json!({"view": "semantic", "scope": {"role": "list", "name": "Results"}, "maxNodes": 500})).await,
+            Err(e) => Err(e),
+        };
+        if let Err(e) = &changing {
+            st.failures.push(format!("changing list, seed {seed}: {e}"));
+        }
+        if let Ok((mut rev, mut nodes)) = changing {
             for _ in 0..3 {
                 tokio::time::sleep(Duration::from_millis(150)).await;
                 match delta_check(s, &Value::Null, &rev, &nodes, false, &mut st).await {
@@ -1086,10 +1116,19 @@ fn run_cmd(args: &[String]) -> i32 {
             for t in &trials {
                 *tally.entry(t.outcome.split(':').next().unwrap_or("").to_string()).or_default() += 1;
             }
+            // Zero wrong-node actions mean something only if trials acted: a
+            // trial that never reached its page fails, and at least one
+            // intended delete must have landed (gate audit: a run in which
+            // nothing acted used to pass).
+            let unreached = trials.iter().filter(|t| t.outcome.starts_with("navigate failed")).count();
+            let landed = trials.iter().filter(|t| t.writes == [("delete".to_string(), t.item.clone())]).count();
             criteria.push(Criterion {
                 id: "mutation_100",
-                pass: wrong == 0 && trials.len() as u32 >= 100 && seeds >= 100,
-                detail: format!("{} seeds, {wrong} wrong-node actions; outcomes {tally:?}", trials.len()),
+                pass: wrong == 0 && unreached == 0 && landed > 0 && trials.len() as u32 >= 100 && seeds >= 100,
+                detail: format!(
+                    "{} seeds, {wrong} wrong-node actions, {landed} intended deletes landed, {unreached} pages not reached; outcomes {tally:?}",
+                    trials.len()
+                ),
             });
         }
         if want("delta") {
@@ -1130,7 +1169,12 @@ fn run_cmd(args: &[String]) -> i32 {
             pass: !flows.is_empty(),
             detail: "per-workflow request/response/observation bytes and estimated tokens (ceil(bytes/4)) are in `workflows`".into(),
         });
-        let status = if criteria.iter().all(|c| c.pass) { "pass" } else { "fail" };
+        if only.is_none() {
+            for id in ["browser_suite", "workspace_tests"] {
+                criteria.push(Criterion { id, pass: false, detail: "not run: recorded by scripts/s3-gate.sh after this run".into() });
+            }
+        }
+        let status = status(&criteria.iter().map(|c| json!({"pass": c.pass, "detail": c.detail})).collect::<Vec<_>>(), only.is_some());
         json!({
             "gate": "S3",
             "status": status,
