@@ -172,6 +172,11 @@ async fn behind_a_dialog(query: &str, covers: bool) {
             .call_within("wait", json!({"until": {"kind": "count", "target": {"css": "dialog[open] button"}, "min": 2, "max": 2}}), 2000)
             .await;
         assert!(w.ok, "a css count was not decided behind the dialog: {}", show(&w));
+        // A ref names one element, so its count is complete too.
+        let open = h.ok("observe", json!({"view": "semantic"})).await;
+        let cancel = ref_of(&open, "button", "Cancel");
+        let w = h.call_within("wait", json!({"until": {"kind": "count", "target": {"ref": cancel}, "min": 1, "max": 1}}), 2000).await;
+        assert!(w.ok, "a ref count was not decided behind the dialog: {}", show(&w));
     }
     assert!(h.ledger(0).await.is_empty(), "nothing was confirmed");
 
