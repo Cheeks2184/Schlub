@@ -126,6 +126,32 @@ S5 implements the [policy enforcement](#policy-enforcement) rules for broader br
 - **Cleanup is operator-only.** `schlub cleanup` acts only on roots with an owner record proving that their controller is gone. It is limited to the caller's processes in that browser's session or naming that profile. No agent tool reaches it, and its output contains host paths.
 - **Limits.** IPv4 only, addresses pinned when the boundary is set up, one host namespace rather than a VM, and per-site (not per-file) transfer binding. In local mode the connection check depends on the browser honoring its proxy setting. A browser bug or renderer exploit could bypass it, so only the boundary's firewall is independent of the browser ([S5 limits](s5.md#remaining-limits)). The relay is a listening loopback socket. Processes of Schlub's own user can use it, but it reaches only destinations they could reach directly. The relay needs independent review before a public release, alongside issue #3.
 
+## Public-web mode (planned)
+
+**Approved as a plan in [D17](decisions/D17-replacement-readiness.md). Not implemented and not enabled.** Today any origin beyond loopback needs the root-prepared boundary above, and that stays true until [S14](roadmap.md#s14--public-web-and-blockers) passes its gate, an independent security review is recorded and the maintainer accepts it. Nothing in this section describes current behavior.
+
+**Purpose.** Let an operator allow ordinary public browsing with one option at launch, with no root and no list of sites, if adequate isolation can be shown without root. Keep the stronger boundary for operators who want enforcement outside the browser.
+
+**What is trusted and what is not.** Every public page, script and frame is hostile. So is every address a page or the agent supplies. The operator's launch options are trusted. The agent cannot select or widen a mode: it is never a request argument, and a model response or a page never grants it.
+
+**Rules the mode must keep**
+
+- **Every connection through the relay.** The relay in the controller carries every browser connection, as in local mode. It resolves each name itself and connects to the address it checked, so a name that changes its answer between check and connect gains nothing.
+- **Public addresses only.** The relay refuses loopback, private, link-local, carrier-grade NAT, cloud metadata, multicast, unspecified, documentation and reserved ranges, in every notation, for IPv4, IPv6 and IPv4-mapped forms. Ports 80 and 443 only.
+- **No other path out.** QUIC, WebRTC UDP outside the proxy, browser-side name resolution and network prediction stay off. The relay failing to start stops the launch. There is no direct-connection fallback.
+- **No mixing of page scope.** A session's pages are either listed origins or the public web. A public session cannot open a loopback or private page, and a listed-origin session cannot open a public one.
+- **No stored state.** A disposable profile, no cookies carried in or out, no sign-in. Sign-in remains S9 under [D16](decisions/D16-authenticated-browsing.md).
+- **No disguise.** The stock browser identity. A challenge returns `human_required`.
+- **Output.** Whole link and page addresses are returned only in a public session with no sign-in. Everywhere else addresses are reduced as today.
+
+**Public resources for local development.** A separate operator option lets pages on listed origins load subresources (scripts, styles, fonts, images) from public sites through the same relay rule. No public page or frame is opened or read. A permitted script runs with its page's authority and can send that page's data to a public host, so the option is for a developer's own sites and is never implied by another setting.
+
+**The stronger boundary.** A public rule set for the root-prepared network namespace keeps enforcement in the kernel: private ranges refused by the firewall, whatever the browser does. Root is needed once per host, not per site.
+
+**What root-free mode does not stop.** The relay depends on the browser honoring its proxy setting. A browser bug or a renderer exploit that opens a direct socket is not stopped without the boundary. Processes of Schlub's own user can use the relay, which reaches only destinations they could reach directly. A page can ask the agent to navigate to an address carrying what the agent read: the no-mixing rule keeps private pages out of that session, and nothing more.
+
+**Enabling conditions.** The mode and the resource option may be built and gated on stand-in addresses. Until the review is recorded and accepted they sit behind a non-default build option and are absent from discovery, the guide and release packages. The review answers first: is the relay's isolation adequate for ordinary public browsing without root? If not, public-web mode requires the boundary variant. The review also covers the address classifier, name resolution and connect ordering, every bypass path (WebSocket, workers, downloads, redirects, speculative connections), the output policy, and the relay review already owed with issue #3.
+
 ## Information release and retention
 
 - Suppress input values by default, including accessible names derived from sensitive fields. Minimize URLs, titles, query strings, fragments, request data, console output, errors and file metadata. A protected interval produces no screenshots, recordings, DOM exports, downloads, trace bodies, logs of page state, model prompts or network diagnostics for agents. No preview thumbnails or comparison baselines either.

@@ -1,6 +1,6 @@
 # Agent usability and efficiency pass
 
-Assigned with the pre-S6 approval (2026-12-24, item 3): a dedicated pass on its own branch, `t3/schlub-usability`, from main `62a94b5` and rebased onto `f854fd0` after the gate audit merged. It is **not merged**: it is pushed for the owner's review, and S6 has not started. The pass takes the view of an agent that meets Schlub for the first time. It aims to make correct use, reading results and recovery as cheap as possible, preferring changes that remove a chance to go wrong over longer instructions.
+Assigned with the pre-S6 approval (2026-12-24, item 3): a dedicated pass on its own branch, `t3/schlub-usability`, from main `62a94b5` and rebased onto `f854fd0` after the gate audit merged. The maintainer approved it on 2026-12-25, and it was merged through PR #17 after reconciliation with the D17 planning record (PR #16). Further work continues in [S13](s13.md), which treats this pass's held-out suite as development evidence.
 
 Held fixed throughout:
 

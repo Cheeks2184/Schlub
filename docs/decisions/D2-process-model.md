@@ -1,6 +1,6 @@
 # D2: One disposable browser tree per controller, one writer
 
-**Status:** closed 2026-12-23 at S5, pending maintainer review with the S5 PR. Owner stage: S5.
+**Status:** closed 2026-12-23 at S5, approved with S5 and merged in PR #12 (2026-12-24). Owner stage: S5.
 
 ## Context
 
