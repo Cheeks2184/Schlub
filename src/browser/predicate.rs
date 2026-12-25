@@ -160,10 +160,11 @@ impl Pass {
         }
     }
 
-    /// Some reading in this pass found a modal dialog covering the page
-    /// ([`PageIndex::covered`]).
-    fn covered(&self) -> bool {
-        self.index.as_ref().is_some_and(|(i, _)| i.covered) || self.parts.iter().any(|(_, (i, _))| i.covered)
+    /// Some reading in this pass found a modal dialog covering the document
+    /// that `frame` names ([`PageIndex::covers_frame`]): the top document
+    /// without one.
+    fn covered(&self, frame: Option<&str>) -> bool {
+        self.index.as_ref().is_some_and(|(i, _)| i.covers_frame(frame)) || self.parts.iter().any(|(_, (i, _))| i.covers_frame(frame))
     }
 }
 
@@ -548,7 +549,7 @@ impl Session {
                 // Behind a modal dialog, matches are missing from the count, so
                 // a count can only be too low: an upper bound proves nothing.
                 // A count scoped inside the open dialog is complete.
-                if ok && max.is_some() && behind.unwrap_or_else(|| pass.covered()) {
+                if ok && max.is_some() && behind.unwrap_or_else(|| pass.covered(target.frame.as_deref())) {
                     pass.note(json!({"condition": kind, "target": Session::describe(target), "count": n, "reason": COVERED}));
                     return Ok(Tri::Unknown(COVERED.into()));
                 }
@@ -587,7 +588,7 @@ impl Session {
         // A `within` that matches nothing: undecided too while a dialog covers
         // the page (see below).
         let Some((idx, loader)) = read else {
-            return Ok(if pass.covered() { Found::Undecided(COVERED.into(), Vec::new()) } else { Found::Absent });
+            return Ok(if pass.covered(sel.frame.as_deref()) { Found::Undecided(COVERED.into(), Vec::new()) } else { Found::Absent });
         };
         if let SelectorKind::Ref(r) = &sel.kind {
             // The element the ref was issued for, looked up before `ref_state`

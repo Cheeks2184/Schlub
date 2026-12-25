@@ -166,6 +166,12 @@ async fn behind_a_dialog(query: &str, covers: bool) {
             )
             .await;
         assert!(w.ok, "an absence inside the open dialog was not decided: {}", show(&w));
+        // A css target is matched in the DOM, which the dialog hides nothing
+        // from, so its count is complete without a scope (PR #17 review).
+        let w = h
+            .call_within("wait", json!({"until": {"kind": "count", "target": {"css": "dialog[open] button"}, "min": 2, "max": 2}}), 2000)
+            .await;
+        assert!(w.ok, "a css count was not decided behind the dialog: {}", show(&w));
     }
     assert!(h.ledger(0).await.is_empty(), "nothing was confirmed");
 
@@ -197,6 +203,44 @@ async fn a_row_behind_a_modal_dialog_is_never_verified_hidden() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_row_behind_a_script_dialog_is_never_verified_hidden() {
     behind_a_dialog("kind=aria", false).await;
+}
+
+/// A modal dialog inside a frame hides only that frame's document (PR #17
+/// review): on the page around the frame an exact count and an absence decide
+/// as usual, while the same questions inside the frame stay undecided until
+/// its dialog closes.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_dialog_in_a_frame_leaves_the_page_around_it_decidable() {
+    let h = H::start().await;
+    h.open("frame=1").await;
+    let v = h.ok("observe", json!({"view": "structure"})).await;
+    let f = v["nodes"]
+        .as_array()
+        .and_then(|ns| ns.iter().find(|n| n["role"] == "frame" && n["name"] == "Help"))
+        .and_then(|n| n["holds"].as_str())
+        .unwrap_or_else(|| panic!("no Help frame in {v}"))
+        .to_string();
+    h.ok("wait", json!({"until": {"kind": "visible", "target": {"role": "button", "name": "Got it", "frame": f}}})).await;
+
+    // The page around the frame: exactly three Remove buttons, and no Delete.
+    let w = h
+        .call_within("wait", json!({"until": {"kind": "count", "target": {"role": "button", "name": "Remove"}, "min": 3, "max": 3}}), 2000)
+        .await;
+    assert!(w.ok, "a count on the page around a covered frame was not decided: {}", show(&w));
+    let w = h.call_within("wait", json!({"until": {"kind": "hidden", "target": {"role": "button", "name": "Delete"}}}), 2000).await;
+    assert!(w.ok, "an absence on the page around a covered frame was not decided: {}", show(&w));
+
+    // Inside the frame the Topics list is behind the dialog.
+    let topics = json!({"role": "listitem", "frame": f});
+    let w = h.call_within("wait", json!({"until": {"kind": "count", "target": topics, "max": 2}}), 600).await;
+    assert!(!w.ok, "a count behind the frame's dialog was decided: {}", show(&w));
+    let w = h.call_within("wait", json!({"until": {"kind": "hidden", "target": {"text": "Exporting", "frame": f}}}), 600).await;
+    assert!(!w.ok, "text behind the frame's dialog read as hidden: {}", show(&w));
+
+    // Once the dialog closes, the frame decides again.
+    h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Got it", "frame": f}})).await;
+    h.ok("wait", json!({"until": {"kind": "count", "target": topics, "min": 2, "max": 2}})).await;
+    h.close().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

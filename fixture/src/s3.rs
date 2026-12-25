@@ -311,6 +311,7 @@ pub fn page_html(name: &str, query: &str) -> Result<String, PageError> {
         "huge" => huge_page(query, seed)?,
         "findedge" => findedge_page(query, seed)?,
         "covered" => covered_page(query, seed)?,
+        "covered-help" => covered_help_page(seed),
         _ => return Err(PageError::NotFound),
     };
     Ok(html)
@@ -1425,11 +1426,19 @@ fn findedge_page(query: &str, seed: u32) -> Result<String, PageError> {
 /// builds the dialog the way script libraries do (`role=dialog aria-modal` plus
 /// `aria-hidden` on the page) instead of `<dialog>.showModal()`. Also: a closed
 /// and an open `<details>` section (its `<summary>` is a button) and a number
-/// field (Chrome keeps its value as a 32-bit float).
+/// field (Chrome keeps its value as a 32-bit float). `frame=1` adds a frame
+/// whose own page opens a modal dialog as soon as it loads
+/// ([`covered_help_page`]): that dialog covers only the frame's document, so
+/// everything on the top page stays decidable (PR #17 review).
 fn covered_page(query: &str, seed: u32) -> Result<String, PageError> {
     let aria = match query_param(query, "kind") {
         None => false,
         Some("aria") => true,
+        Some(_) => return Err(PageError::BadRequest),
+    };
+    let frame = match query_param(query, "frame") {
+        None => "",
+        Some("1") => "\n<iframe title=\"Help\" src=\"/s3/covered-help\"></iframe>",
         Some(_) => return Err(PageError::BadRequest),
     };
     let dialog = if aria {
@@ -1449,7 +1458,7 @@ fn covered_page(query: &str, seed: u32) -> Result<String, PageError> {
 <details><summary><strong>Archive</strong></summary><label><input type="checkbox" id="compress" checked> Compress backups</label></details>
 <details open><summary>Backups</summary><p>Daily at noon</p></details>
 <label for="amount">Amount</label> <input id="amount" type="number" step="0.01">
-</section>
+</section>{frame}
 </main>
 {dialog}"##
     );
@@ -1474,6 +1483,20 @@ document.getElementById('yes').addEventListener('click', () => {{
 "##
     );
     Ok(document("covered", "Contacts", seed, "", &body, &script))
+}
+
+/// The `covered?frame=1` frame: a help page that opens a modal `<dialog>`
+/// when it loads. Chrome then leaves the rest of this frame's document (the
+/// Topics list) out of the tree, and nothing in the page that embeds it.
+fn covered_help_page(seed: u32) -> String {
+    let body = r##"<h1>Help</h1>
+<ul aria-label="Topics"><li>Removing a contact</li><li>Exporting</li></ul>
+<dialog id="tip" aria-label="Tip"><p>Contacts are removed after you confirm.</p><button type="button" id="ok">Got it</button></dialog>"##;
+    let script = r##"const tip = document.getElementById('tip');
+tip.showModal();
+document.getElementById('ok').addEventListener('click', () => tip.close());
+"##;
+    document("covered-help", "Help", seed, "", body, script)
 }
 
 // ---------------------------------------------------------------------------------------

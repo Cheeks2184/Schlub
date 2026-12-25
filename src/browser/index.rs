@@ -165,8 +165,14 @@ pub struct PageIndex {
     /// some node is held back by an open modal `<dialog>` (`showModal`), or
     /// when a modal dialog (`aria-modal`) is open while content is
     /// `aria-hidden` or `inert` (the way script dialog libraries hide the
-    /// page behind them).
+    /// page behind them). True when any document is covered; which ones is
+    /// [`PageIndex::covered_docs`].
     pub covered: bool,
+    /// The documents a modal dialog covers, by document number (0 for the
+    /// top document). A dialog hides only the rest of its own document: a
+    /// modal opened inside a frame leaves the top document complete (PR #17
+    /// review), so coverage is decided per document ([`PageIndex::covers`]).
+    pub covered_docs: Vec<usize>,
     /// The open modal dialogs (`dialog` or `alertdialog` with Chrome's
     /// `modal` flag), by index position. A search scoped inside one of them
     /// sees all of its scope even while the dialog covers the rest of the page
@@ -269,8 +275,19 @@ impl PageIndex {
                 !n.ignored && matches!(n.role.as_str(), "dialog" | "alertdialog") && n.flag("modal")
             })
             .collect();
-        let modal_open = !idx.modal_roots.is_empty();
-        idx.covered = idx.nodes.iter().any(|n| n.held == Held::Modal || (modal_open && n.held == Held::Hidden));
+        // Per document: held back by a modal `<dialog>`, or hidden (aria-hidden,
+        // inert) while an `aria-modal` dialog is open in that same document.
+        let modal_docs: Vec<usize> = idx.modal_roots.iter().map(|&r| idx.nodes[r].doc).collect();
+        let mut covered_docs: Vec<usize> = idx
+            .nodes
+            .iter()
+            .filter(|n| n.held == Held::Modal || (n.held == Held::Hidden && modal_docs.contains(&n.doc)))
+            .map(|n| n.doc)
+            .collect();
+        covered_docs.sort_unstable();
+        covered_docs.dedup();
+        idx.covered = !covered_docs.is_empty();
+        idx.covered_docs = covered_docs;
         Some(idx)
     }
 
@@ -382,6 +399,22 @@ impl PageIndex {
     /// The frame whose `<iframe>` is node `i`, if one was read.
     pub fn frame_held_by(&self, i: usize) -> Option<&IndexFrame> {
         self.frames.iter().find(|f| f.owner == i)
+    }
+
+    /// Does a modal dialog cover document `doc` ([`PageIndex::covered_docs`])?
+    pub fn covers(&self, doc: usize) -> bool {
+        self.covered_docs.contains(&doc)
+    }
+
+    /// Could a search in the document a selector's `frame` names be missing
+    /// matches behind a modal dialog? The top document without a `frame`; a
+    /// frame this index does not hold could be any document, so then any
+    /// covered document counts.
+    pub fn covers_frame(&self, frame: Option<&str>) -> bool {
+        match frame {
+            None => self.covers(0),
+            Some(h) => self.doc_of_frame(h).map_or(self.covered, |d| self.covers(d)),
+        }
     }
 
     /// The document number of the frame with handle `h`.
