@@ -499,6 +499,11 @@ async fn extraction_names_unknown_columns_and_skips_the_header_row() {
     }
     assert!(truth.iter().any(|t| t.paid) && truth.iter().any(|t| !t.paid), "both states occur");
     assert!(d.get("issues").is_none(), "{d}");
+    // An integer of a toggle has no meaning: the text path's answer stands.
+    let d =
+        h.ok("extract", json!({"rows": {"role": "row"}, "limit": 3, "fields": [{"key": "n", "column": "Paid", "type": "integer"}]})).await;
+    assert!(d["rows"].as_array().unwrap().iter().all(|r| r[1].is_null()), "{d}");
+    assert!(d["issues"].as_array().unwrap().iter().all(|i| i["reason"] == "not_integer"), "{d}");
     // Asking for the header rows themselves still finds them.
     let d = h.ok("extract", json!({"rows": {"role": "row", "hasText": "Customer"}, "fields": [{"key": "t"}]})).await;
     assert_eq!(d["total"], 1, "{d}");

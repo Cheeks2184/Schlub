@@ -58,7 +58,7 @@ fn cut_chars(s: &str, max: usize) -> String {
 
 const TABLE_ROLES: &[&str] = &["table", "grid", "treegrid"];
 /// Controls whose state a textless table cell reads as ([`PageIndex::lone_toggle`]).
-const TOGGLE_ROLES: &[&str] = &["checkbox", "radio", "switch", "menuitemcheckbox", "menuitemradio"];
+const TOGGLE_ROLES: &[&str] = &["checkbox", "radio", "switch"];
 const ROW_ROLES: &[&str] = &["row"];
 const CELL_ROLES: &[&str] = &["cell", "gridcell", "columnheader", "rowheader"];
 
@@ -503,8 +503,13 @@ impl PageIndex {
         if !self.nodes[cell].text.trim().is_empty() {
             return None;
         }
+        // Same document only: a framed document spliced under an iframe in
+        // the cell is not the cell's content (text and locators never cross
+        // documents either).
+        let doc = self.nodes[cell].doc;
         let mut found = (cell + 1..self.nodes[cell].end).filter(|&i| {
-            !self.nodes[i].ignored && TOGGLE_ROLES.contains(&self.nodes[i].role.as_str()) && self.nodes[i].prop("checked").is_some()
+            let n = &self.nodes[i];
+            n.doc == doc && !n.ignored && TOGGLE_ROLES.contains(&n.role.as_str()) && n.prop("checked").is_some()
         });
         match (found.next(), found.next()) {
             (Some(t), None) => Some(t),
@@ -963,9 +968,14 @@ pub mod tests {
             v["properties"] = json!([{"name": "checked", "value": {"type": "tristate", "value": on}}]);
             v
         };
+        let framed = |v: Value| {
+            let mut v = v;
+            v["schlubDoc"] = json!(1);
+            v
+        };
         let raw = vec![
             ax("1", "RootWebArea", "", &["r"], Some(1)),
-            with_parent(ax("r", "row", "", &["a", "b", "c", "d"], Some(2)), "1"),
+            with_parent(ax("r", "row", "", &["a", "b", "c", "d", "e"], Some(2)), "1"),
             with_parent(ax("a", "cell", "", &["a1"], Some(3)), "r"),
             with_parent(checked(ax("a1", "checkbox", "Paid #1", &[], Some(4)), "true"), "a"),
             with_parent(ax("b", "cell", "", &["b1", "b2"], Some(5)), "r"),
@@ -976,6 +986,11 @@ pub mod tests {
             with_parent(ax("c2", "StaticText", "paid in full", &[], Some(10)), "c"),
             with_parent(ax("d", "cell", "", &["d1"], Some(11)), "r"),
             with_parent(ax("d1", "button", "Open", &[], Some(12)), "d"),
+            // A cell holding a frame whose document has one checkbox.
+            with_parent(ax("e", "cell", "", &["e1"], Some(13)), "r"),
+            with_parent(ax("e1", "Iframe", "", &["e2"], Some(14)), "e"),
+            framed(with_parent(ax("e2", "RootWebArea", "", &["e3"], Some(15)), "e1")),
+            framed(with_parent(checked(ax("e3", "checkbox", "Agree", &[], Some(16)), "true"), "e2")),
         ];
         let idx = PageIndex::from_ax(&raw).unwrap();
         let cell = |b| idx.by_backend(b).unwrap();
@@ -983,6 +998,7 @@ pub mod tests {
         assert_eq!(idx.lone_toggle(cell(5)), None, "two toggles: which one is the cell's is a guess");
         assert_eq!(idx.lone_toggle(cell(8)), None, "a cell with text reads as text");
         assert_eq!(idx.lone_toggle(cell(11)), None, "a button has no state to read");
+        assert_eq!(idx.lone_toggle(cell(13)), None, "a framed document's checkbox is not the cell's");
     }
 
     #[test]

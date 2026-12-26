@@ -295,7 +295,11 @@ impl Session {
         // string; `mixed` for a mixed box), as `read: "checked"` on it would:
         // its text is always empty, whatever its state. The text view marks
         // the same cells `[x]`/`[ ]`.
+        // Only for boolean and string fields: an integer or URL of a toggle
+        // has no meaning, and those keep the text path's `not_integer` or
+        // `not_url` (the empty cell text) rather than a state as a string.
         if f.read == FieldRead::Text
+            && matches!(f.ty, FieldType::Boolean | FieldType::String)
             && f.column.is_some()
             && f.selector.is_none()
             && let Some(t) = idx.lone_toggle(node)
