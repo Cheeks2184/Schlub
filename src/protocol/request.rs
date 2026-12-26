@@ -644,8 +644,15 @@ impl RequestError {
         RequestError { code: ErrorCode::Unsupported, message: message.into(), id: None, step: None }
     }
 
+    /// A batch is validated whole before its first step runs, so a refusal
+    /// at one step means no step ran. Said in the message: in S13's third
+    /// matched run Luna read `"step": 3` as "only step 3 failed", sent that
+    /// step alone, and saved a form whose fills had never been made.
     fn at_step(mut self, step: usize) -> Self {
         self.step = Some(step);
+        self.message.push_str(&format!(
+            " No step ran: the batch was refused whole because of step {step} (counted from 0). Send all its steps again once that one is fixed."
+        ));
         self
     }
 }
@@ -2165,6 +2172,26 @@ mod tests {
         assert_eq!(err(&job(r#"{"op":"navigate","args":{"kind":"stop","until":"load"}}"#)).code, ErrorCode::InvalidRequest);
         // Neither is a batch step.
         assert_eq!(err(&job(r#"{"op":"tab","args":{"kind":"list"}}"#)).code, ErrorCode::InvalidRequest);
+    }
+
+    /// A refusal at one step says that no step ran (S13: Luna read
+    /// `"step": 3` as "only step 3 failed" and sent it alone).
+    #[test]
+    fn a_refused_step_says_the_whole_batch_did_not_run() {
+        let fill = r#"{"op":"act","args":{"kind":"fill","target":{"label":"A"},"text":"x"}}"#;
+        let bad = r#"{"op":"act","args":{"kind":"click","target":{"label":"Save"},"id":"save"}}"#;
+        let e = err(&job(&format!("{fill},{fill},{bad}")));
+        assert_eq!((e.code, e.step), (ErrorCode::InvalidRequest, Some(2)));
+        assert!(
+            e.message.contains("unknown field `id`") && e.message.contains("never inside its arguments or a batch step"),
+            "{}",
+            e.message
+        );
+        assert!(
+            e.message.contains("No step ran") && e.message.contains("step 2") && e.message.contains("all its steps again"),
+            "{}",
+            e.message
+        );
     }
 
     #[test]
