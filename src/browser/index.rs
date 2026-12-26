@@ -492,6 +492,12 @@ impl PageIndex {
 
     /// The header cells of the table holding `row`, if it has a header row.
     fn header_cells(&self, row: usize) -> Option<Vec<usize>> {
+        self.header_row(row).map(|h| self.cells(h))
+    }
+
+    /// The header row of the table holding `row`: the table's first row that
+    /// has a `columnheader` cell.
+    fn header_row(&self, row: usize) -> Option<usize> {
         let mut table = self.nodes[row].parent;
         while let Some(t) = table {
             if TABLE_ROLES.contains(&self.nodes[t].role.as_str()) {
@@ -500,20 +506,17 @@ impl PageIndex {
             table = self.nodes[t].parent;
         }
         let table = table?;
-        let header = (table + 1..self.nodes[table].end).find(|&i| {
+        (table + 1..self.nodes[table].end).find(|&i| {
             ROW_ROLES.contains(&self.nodes[i].role.as_str()) && self.cells(i).iter().any(|&c| self.nodes[c].role == "columnheader")
-        })?;
-        Some(self.cells(header))
+        })
     }
 
-    /// Is `i` a header row: a row whose cells are all column headers? Such a
-    /// row names the columns; extraction does not count it as a data row.
+    /// Is `i` the row that names its table's columns (the one `column`
+    /// fields are matched against)? Extraction does not count it as a data
+    /// row. Only that one row: Chrome also gives a body or footer row of `th`
+    /// cells (a subtotal, a total) column headers, and those are data.
     pub fn is_header_row(&self, i: usize) -> bool {
-        if !ROW_ROLES.contains(&self.nodes[i].role.as_str()) {
-            return false;
-        }
-        let cells = self.cells(i);
-        !cells.is_empty() && cells.iter().all(|&c| self.nodes[c].role == "columnheader")
+        ROW_ROLES.contains(&self.nodes[i].role.as_str()) && self.header_row(i) == Some(i)
     }
 
     /// Outermost cell-like descendants of a row, in document order.
@@ -874,10 +877,10 @@ pub mod tests {
 
     #[test]
     fn column_lookup_matches_header_positions() {
-        // table > [header row: Order | Qty], [row: #1 | 3 (inside a wrapper)], [short row: #2]
+        // table > [header row: Order | Qty], [row: #1 | 3 (inside a wrapper)], [short row: #2], [footer: Total | 3]
         let raw = vec![
             ax("1", "RootWebArea", "", &["t"], Some(1)),
-            with_parent(ax("t", "table", "Orders", &["h", "r1", "r2"], Some(2)), "1"),
+            with_parent(ax("t", "table", "Orders", &["h", "r1", "r2", "f"], Some(2)), "1"),
             with_parent(ax("h", "row", "", &["h1", "h2"], Some(3)), "t"),
             with_parent(ax("h1", "columnheader", "Order", &[], Some(4)), "h"),
             with_parent(ax("h2", "columnheader", "Qty", &[], Some(5)), "h"),
@@ -888,10 +891,15 @@ pub mod tests {
             with_parent(ax("c2b", "cell", "nested", &[], Some(10)), "c2"),
             with_parent(ax("r2", "row", "", &["c3"], Some(11)), "t"),
             with_parent(ax("c3", "cell", "#2", &[], Some(12)), "r2"),
+            // A footer row of `th` cells (Chrome makes them column headers too).
+            with_parent(ax("f", "row", "", &["f1", "f2"], Some(13)), "t"),
+            with_parent(ax("f1", "columnheader", "Total", &[], Some(14)), "f"),
+            with_parent(ax("f2", "columnheader", "3", &[], Some(15)), "f"),
         ];
         let idx = PageIndex::from_ax(&raw).unwrap();
         let r1 = idx.by_backend(6).unwrap();
         let r2 = idx.by_backend(11).unwrap();
+        let foot = idx.by_backend(13).unwrap();
         assert_eq!(idx.cell_in_column(r1, "Qty").ok(), idx.by_backend(9), "outermost cell, through wrappers");
         assert_eq!(idx.cell_in_column(r1, "Order").ok(), idx.by_backend(7));
         assert_eq!(idx.cell_in_column(r1, " qty ").ok(), idx.by_backend(9), "case and surrounding spaces are not significant");
@@ -903,6 +911,8 @@ pub mod tests {
         assert_eq!(idx.cell_in_column(r2, "Order"), Err(ColumnMiss::NoCell), "a row that does not line up is not guessed");
         assert!(idx.is_header_row(idx.by_backend(3).unwrap()), "a row of column headers names the columns");
         assert!(!idx.is_header_row(r1) && !idx.is_header_row(r2));
+        assert!(!idx.is_header_row(foot), "a total row of th cells is data, not the header");
+        assert_eq!(idx.cell_in_column(foot, "Qty").ok(), idx.by_backend(15), "and it reads by column");
     }
 
     #[test]

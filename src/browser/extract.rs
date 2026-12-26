@@ -51,9 +51,9 @@ pub struct Extraction {
     pub issues: Vec<(usize, String, &'static str)>,
     /// Rows missing a required field.
     pub invalid: Vec<usize>,
-    /// Fields whose `column` names no header of the table: `(field key,
-    /// column asked for, the table's header names)`, once per field rather
-    /// than one issue per row. Agents ignored a per-row `no_column` and read
+    /// Fields whose `column` names no header of the table, for every row:
+    /// `(field key, column asked for, the table's header names)`, once per
+    /// field rather than one issue per row. Agents ignored a per-row `no_column` and read
     /// the nulls as data (S13 T5); the header list lets them fix the name in
     /// one call.
     pub unmatched: Vec<(String, String, Vec<String>)>,
@@ -142,7 +142,12 @@ impl Session {
         let mut rows = Vec::new();
         let mut issues = Vec::new();
         let mut invalid = Vec::new();
-        let mut unmatched: Vec<(String, String, Vec<String>)> = Vec::new();
+        // Rows whose field named a column their table lacks, per field key,
+        // with the first such table's headers. Reported once as `unmatched`
+        // only when every row missed it (one table, a wrong name); when only
+        // some did (rows from several tables), each keeps a `no_column` issue.
+        let mut unknown: Vec<(String, String, Vec<String>, Vec<usize>)> = Vec::new();
+        let total_rows = hits.len();
         for (r, (p, hit)) in hits.into_iter().enumerate() {
             let (idx, row_loader) = &parts[p];
             let mut row = Vec::with_capacity(columns.len());
@@ -164,14 +169,19 @@ impl Session {
                     Some(i) => self.field(idx, i, f, deadline).await?,
                 };
                 match why {
-                    Some(UNKNOWN_COLUMN) => {
-                        if !unmatched.iter().any(|(k, ..)| k == &f.key)
-                            && let (Some(i), Some(c)) = (row_node, &f.column)
-                            && let Err(ColumnMiss::Unknown(heads)) = idx.cell_in_column(i, c)
-                        {
-                            unmatched.push((f.key.clone(), c.clone(), heads));
+                    Some(UNKNOWN_COLUMN) => match unknown.iter_mut().find(|(k, ..)| k == &f.key) {
+                        Some(u) => u.3.push(r),
+                        None => {
+                            let heads = match (row_node, &f.column) {
+                                (Some(i), Some(c)) => match idx.cell_in_column(i, c) {
+                                    Err(ColumnMiss::Unknown(h)) => h,
+                                    _ => Vec::new(),
+                                },
+                                _ => Vec::new(),
+                            };
+                            unknown.push((f.key.clone(), f.column.clone().unwrap_or_default(), heads, vec![r]));
                         }
-                    }
+                    },
                     Some(w) => issues.push((r, f.key.clone(), w)),
                     None => {}
                 }
@@ -185,6 +195,15 @@ impl Session {
             }
             rows.push(Value::Array(row));
         }
+        let mut unmatched = Vec::new();
+        for (key, column, heads, missed) in unknown {
+            if missed.len() == total_rows {
+                unmatched.push((key, column, heads));
+            } else {
+                issues.extend(missed.into_iter().map(|r| (r, key.clone(), "no_column")));
+            }
+        }
+        issues.sort_by_key(|(r, ..)| *r);
         let x = Extraction { n: 0, loader, columns, rows, issues, invalid, unmatched, capped };
         Ok(self.extracts.lock().expect("extracts poisoned").store(x))
     }
@@ -399,7 +418,7 @@ fn page(x: &Extraction, offset: usize, limit: usize, document: &str) -> Value {
         out["invalid"] = json!(invalid);
     }
     if !x.unmatched.is_empty() {
-        // Every page of the extraction carries it: no row has these values.
+        // Every page of the extraction carries it: no row had the column.
         out["unmatched"] =
             x.unmatched.iter().map(|(field, column, headers)| json!({"field": field, "column": column, "headers": headers})).collect();
     }

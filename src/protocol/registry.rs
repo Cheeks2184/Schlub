@@ -51,7 +51,7 @@ pub const OPS: &[OpSpec] = &[
     OpSpec {
         name: "navigate",
         available: true,
-        summary: "Open a URL on an allowed origin, or go back, forward or reload, and wait until the page is ready. The answer includes a first view of the page.",
+        summary: "Open a URL on an allowed origin, or go back, forward or reload, and wait until the page is ready.",
         planned_for: None,
         persistent_only: false,
         mcp: Some(Hints { read_only: false, destructive: false, idempotent: false, open_world: true }),

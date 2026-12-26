@@ -224,7 +224,7 @@ impl Session {
     ///
     /// Best effort and bounded: the page gets a short settle first (a script
     /// that renders after DOMContentLoaded), and any failure leaves the answer
-    /// as it would be without the experiment. Page content, marked as such.
+    /// as it would be without orientation (`no-orient`). Page content, marked as such.
     async fn orientation(&self, data: &mut Value, deadline: Instant) {
         let now = Instant::now();
         let Some(end) = deadline.checked_sub(ORIENT_RESERVE).map(|d| d.min(now + ORIENT_MAX)).filter(|e| *e > now) else {

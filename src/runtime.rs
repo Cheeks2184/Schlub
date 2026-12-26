@@ -39,9 +39,11 @@ pub struct RunConfig {
 /// Measured behaviour switches (docs/s4a.md#experiments, docs/s13.md). Each
 /// departs from the default only when the operator starts Schlub with
 /// `--experiment NAME`, so a benchmark can compare it with the default on
-/// identical tasks. Requests are the same either way, and so are tool lists and
-/// instructions except under `compact-tools`, which changes only the MCP
-/// projection of the same operations. `session info` reports every switch that
+/// identical tasks. Requests are the same either way. The MCP projection
+/// changes under `compact-tools` (its own list and instructions), `no-orient`
+/// (navigate's description loses its first-view sentence, and the pre-S13
+/// instructions are sent) and `no-outcome-evidence` (the pre-S13
+/// instructions; navigate keeps its first view and says so). `session info` reports every switch that
 /// departs from the default, so results are never mistaken for it.
 ///
 /// Since the S13 adoption (candidate A, evidence/s13/increments), four former

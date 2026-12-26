@@ -422,7 +422,25 @@ async fn text_view_shows_checkbox_states_in_table_rows() {
     h.close().await;
 }
 
-/// Extraction of a table: the header row is not a data row; a column name is
+/// The cases where a mark could land on the wrong line get no mark instead:
+/// a hidden row with the same text, and two identical lines. A footer row of
+/// `th` cells keeps its text.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn text_view_marks_only_rows_it_can_place() {
+    let h = H::start(&[]).await;
+    h.go("tables?seed=1").await;
+    let d = h.ok("observe", json!({"view": "text"})).await;
+    let text = d["text"].as_str().unwrap();
+    let lines: Vec<&str> = text.lines().collect();
+    assert!(lines.contains(&"Alice\t[ ]"), "the visible row's own state, not the hidden row's: {text:?}");
+    assert!(!text.contains("[x]\nBob") && !text.contains("Alice\t[x]"), "{text:?}");
+    assert!(lines.contains(&"Bob\t[x]"), "{text:?}");
+    assert!(lines.contains(&"Total\t1"), "{text:?}");
+    assert_eq!(lines.iter().filter(|l| **l == "Ann\t").count(), 2, "an identical line twice: neither is marked: {text:?}");
+    h.close().await;
+}
+
+/// Extraction of a table: the header row is not a data row;/// Extraction of a table: the header row is not a data row; a column name is
 /// matched ignoring letter case; a column no header has is reported once, with
 /// the table's headers, rather than as a null and an issue in every row.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -459,7 +477,38 @@ async fn extraction_names_unknown_columns_and_skips_the_header_row() {
     h.close().await;
 }
 
-/// A target that has not appeared is reported once the page has stayed quiet,
+/// Only the row that names a table's columns is skipped (a footer row of `th`
+/// cells is data); a column one table has and another lacks is a per-row
+/// issue, not an `unmatched` claim that no row has it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn extraction_keeps_footer_rows_and_reports_columns_per_table() {
+    let h = H::start(&[]).await;
+    h.go("tables?seed=1").await;
+    let d = h
+        .ok(
+            "extract",
+            json!({"rows": {"role": "row", "within": {"role": "table", "name": "Team"}}, "fields": [
+                {"key": "name", "column": "Name"},
+                {"key": "active", "column": "Active", "selector": {"role": "checkbox"}, "read": "checked", "type": "boolean"}
+            ]}),
+        )
+        .await;
+    let rows = d["rows"].as_array().unwrap();
+    let names: Vec<&Value> = rows.iter().map(|r| &r[1]).collect();
+    assert_eq!(names, [&json!("Alice"), &json!("Bob"), &json!("Total")], "header skipped, footer kept: {d}");
+    assert_eq!((rows[0][2].clone(), rows[1][2].clone()), (json!(false), json!(true)), "{d}");
+
+    let d = h.ok("extract", json!({"rows": {"role": "row"}, "fields": [{"key": "price", "column": "Price", "type": "integer"}]})).await;
+    assert!(d.get("unmatched").is_none(), "one table has the column: {d}");
+    let rows = d["rows"].as_array().unwrap();
+    assert!(rows.iter().any(|r| r[1] == 4), "the Prices row has its value: {d}");
+    let issues = d["issues"].as_array().unwrap();
+    assert_eq!(issues.len(), rows.len() - 1, "every other row has a per-row reason: {d}");
+    assert!(issues.iter().all(|i| i["reason"] == "no_column"), "{d}");
+    h.close().await;
+}
+
+/// A target that has not appeared is reported once the page has stayed quiet,/// A target that has not appeared is reported once the page has stayed quiet,
 /// with nothing sent; a target that a quiet timer adds within the quiet period
 /// is still found and acted on. (Baseline: a button sought inside a heading,
 /// which holds none, waited the full 10 s twelve times. That case now answers

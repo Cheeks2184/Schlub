@@ -515,41 +515,52 @@ impl Session {
 /// blank, so a table's "Paid" or "Done" column read as empty in every row
 /// (S13: 570 of 570 rows in one task's transcripts). Rows of HTML tables that
 /// hold such a control get its state written into the cell: `[x]` checked,
-/// `[ ]` not checked, `[-]` mixed, after any text the cell has. The page is
-/// never changed: each such row's own text is found in the element's text, in
-/// document order, as a whole line, and replaced there. A row whose text
-/// cannot be matched that way (its cells do not join to its line, or the line
-/// is not found) is left as `innerText` wrote it, so the view is never wrong,
-/// only sometimes without the marks. At most 2000 rows are marked per read.
+/// `[ ]` not checked (also a checkbox role with no state), `[-]` mixed, after
+/// any text the cell has. The page is never changed: the marks go into the
+/// text that was read. A mark must never land on the wrong line, so a row is
+/// marked only when all of these hold, and is otherwise left as `innerText`
+/// wrote it (no mark, never a wrong one):
+///
+/// * the row is rendered (a hidden row's `innerText` is its raw text, which
+///   can equal a visible row's) and has at least two cells;
+/// * its cells joined by tabs are exactly its own line;
+/// * that line occurs exactly once, as a whole line, in the text read, so
+///   an identical heading, row or line elsewhere can never take its mark.
+///
+/// Bounded: at most 2000 rows holding a control are examined, rows whose
+/// line starts past the returned slice are not, and the text is split into
+/// lines once (no repeated searches).
 const TEXT_FN: &str = r#"function(max) {
   const root = this;
   let t = (root && (typeof root.innerText === 'string' ? root.innerText : root.textContent)) || '';
+  const controls = 'input[type=checkbox], input[type=radio], [role=checkbox], [role=radio], [role=switch]';
   const mark = (c) => {
     const st = c.matches('input') ? (c.indeterminate ? 'mixed' : String(c.checked)) : c.getAttribute('aria-checked');
     return st === 'true' ? '[x]' : st === 'mixed' ? '[-]' : '[ ]';
   };
-  const controls = 'input[type=checkbox], input[type=radio], [role=checkbox], [role=radio], [role=switch]';
-  if (root && root.querySelectorAll) {
-    let out = '', pos = 0, done = 0;
+  if (root && root.querySelectorAll && t.length) {
+    const lines = t.split('\n');
+    const count = new Map(), first = new Map();
+    let at = 0;
+    lines.forEach((l, k) => { count.set(l, (count.get(l) || 0) + 1); if (!first.has(l)) first.set(l, [k, at]); at += l.length + 1; });
+    let seen = 0, done = 0;
     for (const tr of root.querySelectorAll('tr')) {
-      if (done >= 2000) break;
-      if (!tr.cells || !tr.querySelector(controls)) continue;
+      if (seen >= 2000) break;
+      if (!tr.cells || tr.cells.length < 2 || !tr.querySelector(controls)) continue;
+      seen++;
+      if (!tr.getClientRects().length) continue;
       const cells = [...tr.cells].map((c) => c.innerText);
       const line = tr.innerText;
-      if (!line.trim() || cells.join('\t') !== line) continue;
-      const marked = [...tr.cells].map((c, i) => {
+      if (!line.trim() || cells.join('\t') !== line || count.get(line) !== 1) continue;
+      const [k, off] = first.get(line);
+      if (off > max) continue;
+      lines[k] = [...tr.cells].map((c, i) => {
         const ms = [...c.querySelectorAll(controls)].map(mark).join(' ');
         return ms ? (cells[i] ? cells[i] + ' ' + ms : ms) : cells[i];
       }).join('\t');
-      // Find the row's line at or after the last one replaced.
-      let at = t.indexOf(line, pos);
-      while (at >= 0 && !((at === 0 || t[at - 1] === '\n') && (at + line.length === t.length || t[at + line.length] === '\n'))) at = t.indexOf(line, at + 1);
-      if (at < 0) continue;
-      out += t.slice(pos, at) + marked;
-      pos = at + line.length;
       done++;
     }
-    if (done) t = out + t.slice(pos);
+    if (done) t = lines.join('\n');
   }
   return {len: t.length, text: t.slice(0, max)};
 }"#;
