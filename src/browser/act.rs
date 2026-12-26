@@ -781,7 +781,25 @@ impl<'a> Gate<'a> {
         if let Some(p) = self.expect
             && !self.mark.dispatched()
         {
-            let taken = s.sample(p, deadline).await.map_err(|e| e.phase("actionability"))?;
+            let taken = s.sample(p, deadline).await.map_err(|mut e| {
+                // The general advice reads as if the action's own target were
+                // the problem. In the S13 targeted runs every one of 29 such
+                // refusals had a scoped target and an expectation naming a
+                // target with no `within` (usually the page's status line),
+                // and agents retried the target instead. Say which part needs
+                // the narrowing. Same refusal, nothing sent.
+                if super::locate::is_page_too_large(&e) && e.message == super::locate::TOO_LARGE_ADVICE {
+                    e.message = "Nothing was sent: the action's `expect` names a target with no `within`, and this page is too large \
+                                 to find it on the whole page. Give the expectation's target a `within` naming the part where the \
+                                 result will show (often the same part as the action; `detail.scopes` lists parts), or a ref from \
+                                 a read of that part."
+                        .into();
+                    if let Some(d) = e.detail.as_mut() {
+                        d["in"] = json!("expect");
+                    }
+                }
+                e.phase("actionability")
+            })?;
             // An expectation that can never be decided (a revision never
             // issued or gone, a retired ref, a failed download) could only
             // turn the action into an unverifiable write: refuse it before any

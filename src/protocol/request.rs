@@ -1500,6 +1500,12 @@ fn parse_observe(w: WireObserve) -> Result<ObserveArgs, RequestError> {
         // The stored revision decides what kind of records come back.
         (None, Some(_)) => View::Semantic,
         // S13 baseline: Opus left out `view` 19 times; name the usual choice.
+        // S13 targeted runs: 26 of 27 such refusals had a `scope` alone.
+        (None, None) if w.scope.is_some() => {
+            return Err(RequestError::invalid(
+                "A `scope` says which part to read; also give a `view` for it: \"semantic\" (controls, field values and status text, with refs) or \"text\".",
+            ));
+        }
         (None, None) => {
             return Err(RequestError::invalid(
                 "`observe` needs a `view` (usually \"semantic\": controls, field values and status text, with refs; or \"text\"), a `find` text, or a `cursor` from an earlier answer.",
@@ -1539,7 +1545,10 @@ fn parse_observe(w: WireObserve) -> Result<ObserveArgs, RequestError> {
             return Err(RequestError::invalid("`maxNodes`, `interactive` and `depth` apply only to record views."));
         }
         View::Text | View::Semantic | View::Structure if since.is_some() => {
-            return Err(RequestError::invalid("`since` applies only to the delta view."));
+            // S13 targeted runs: 8 refusals asked a semantic view `since` a revision.
+            return Err(RequestError::invalid(
+                "`since` applies only to the delta view: {\"view\": \"delta\", \"since\": \"r…\"} lists what changed since that revision. For a full read, leave out `since`.",
+            ));
         }
         View::Text if cursor.is_some() => {
             return Err(RequestError::invalid("`cursor` applies only to record views."));
@@ -1724,7 +1733,13 @@ fn parse_act(w: WireAct) -> Result<ActArgs, RequestError> {
                         "`scroll` takes `to` or `dx`/`dy`, not both. With `to`, leave out `dx` and `dy`: Schlub scrolls until the element exists.",
                     ));
                 }
-                (false, false) => return Err(RequestError::invalid("`scroll` needs `to` (scroll until found) or a non-zero `dx`/`dy`.")),
+                // S13 targeted runs: Haiku sent a target with `dy: 0` 12 times,
+                // to bring the element into view before acting on it.
+                (false, false) => {
+                    return Err(RequestError::invalid(
+                        "`scroll` needs `to` (scroll until found) or a non-zero `dx`/`dy`. Other actions bring their target into view themselves, so a click or fill needs no scroll first.",
+                    ));
+                }
                 _ => {}
             }
             Action::Scroll { dx, dy, to }
@@ -2066,6 +2081,26 @@ mod tests {
 
     fn err(input: &str) -> RequestError {
         parse_request(input.as_bytes()).expect_err("should fail")
+    }
+
+    /// The request mistakes the S13 baseline and targeted runs saw most often
+    /// are still refused (no typed request changed), with a message that
+    /// names the fix.
+    #[test]
+    fn frequent_request_mistakes_name_their_fix() {
+        let one = |op: &str, args: &str| err(&format!(r#"{{"v":1,"id":"a","op":"{op}","args":{args}}}"#)).message;
+        let m = one("observe", r#"{"scope":{"role":"region","name":"Billing"}}"#);
+        assert!(m.contains("also give a `view`") && m.contains("semantic"), "{m}");
+        let m = one("observe", "{}");
+        assert!(m.contains("needs a `view`"), "{m}");
+        let m = one("observe", r#"{"view":"semantic","since":"r2"}"#);
+        assert!(m.contains(r#""view": "delta""#) && m.contains("leave out `since`"), "{m}");
+        let m = one("act", r#"{"kind":"scroll","target":{"ref":"e1"},"dy":0}"#);
+        assert!(m.contains("no scroll first"), "{m}");
+        let m = one("act", r#"{"kind":"scroll","to":{"text":"x"},"dy":300}"#);
+        assert!(m.contains("not both"), "{m}");
+        let m = err(&job(r#"{"op":"act","args":{"id":"x","kind":"click","target":{"ref":"e1"}}}"#)).message;
+        assert!(m.contains("An `id` goes only on the request itself"), "{m}");
     }
 
     #[test]

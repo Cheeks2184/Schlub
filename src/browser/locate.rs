@@ -152,6 +152,13 @@ pub async fn fresh_index(session: &Session, deadline: Instant) -> Res<(PageIndex
     ))
 }
 
+/// The whole-page refusal's general advice; a caller that knows which part of
+/// a request needed the whole page replaces it with something more specific
+/// (`act.rs`, an expectation's target).
+pub const TOO_LARGE_ADVICE: &str = "This page is too large to read whole. To find something on it, observe with `find` and a text it holds: you get each \
+     place with refs. To read one part, observe with a `scope` (a role and name, css, a ref, or a role with `hasText`), \
+     then act on the refs it returns, or give a target `within` that part.";
+
 /// Whether an error is the whole-page refusal of [`fresh_index`].
 pub fn is_page_too_large(e: &BrowserError) -> bool {
     e.code == ErrorCode::BudgetExceeded && e.detail.as_ref().is_some_and(|d| d["reason"] == "page_too_large")
@@ -238,13 +245,8 @@ impl Session {
                 }
             }
         }
-        BrowserError::new(
-            ErrorCode::BudgetExceeded,
-            "This page is too large to read whole. To find something on it, observe with `find` and a text it holds: you get each \
-             place with refs. To read one part, observe with a `scope` (a role and name, css, a ref, or a role with `hasText`), \
-             then act on the refs it returns, or give a target `within` that part.",
-        )
-        .detail(json!({"reason": "page_too_large", "limitBytes": crate::limits::MAX_CDP_MESSAGE, "scopes": scopes}))
+        BrowserError::new(ErrorCode::BudgetExceeded, TOO_LARGE_ADVICE)
+            .detail(json!({"reason": "page_too_large", "limitBytes": crate::limits::MAX_CDP_MESSAGE, "scopes": scopes}))
     }
 
     /// An index in which `sel` can be resolved. Normally the whole page. On a

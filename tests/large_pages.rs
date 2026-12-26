@@ -295,6 +295,38 @@ async fn a_part_revision_is_compared_in_its_part() {
     h.close().await;
 }
 
+/// An expectation whose target has no `within` on a page too large to read
+/// whole is refused before input with advice about the expectation, not the
+/// action's (already scoped) target; the same expectation scoped to the part
+/// verifies (S13 targeted runs: 29 of 29 such refusals were the expectation).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_unscoped_expectation_on_a_huge_page_is_named_in_the_refusal() {
+    let h = H::start().await;
+    h.open(&format!("rows={HUGE}")).await;
+    let billing = json!({"role": "region", "name": "Billing"});
+    let save = json!({"role": "button", "name": "Save", "within": billing});
+    let o = h
+        .call(
+            "act",
+            json!({"kind": "click", "target": save, "expect": {"kind": "textEquals", "target": {"role": "status"}, "text": "Saved"}}),
+        )
+        .await;
+    assert_eq!((code(&o), o.effect), ("budget_exceeded", Effect::None), "{}", show(&o));
+    let e = o.error.as_ref().unwrap();
+    assert!(e.message.contains("`expect`") && e.message.contains("Nothing was sent"), "{}", show(&o));
+    let d = e.detail.as_ref().unwrap();
+    assert_eq!(d["in"], "expect", "{d}");
+    assert!(d["scopes"].as_array().is_some_and(|s| s.iter().any(|x| x["name"] == "Billing")), "{d}");
+    assert!(h.ledger(0).await.is_empty(), "nothing was sent");
+    // Scoped to the part, the same expectation verifies.
+    let o = h
+        .call("act", json!({"kind": "click", "target": save, "expect": {"kind": "textEquals", "target": {"role": "status", "within": billing}, "text": "Saved"}}))
+        .await;
+    assert!(o.ok && o.effect == Effect::Verified, "{}", show(&o));
+    assert_eq!(h.ledger(1).await, vec!["save Leeds"]);
+    h.close().await;
+}
+
 /// Hidden text is not found, and a page that reads whole gives the same
 /// answers through the same search.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
