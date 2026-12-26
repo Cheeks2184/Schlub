@@ -256,7 +256,7 @@ For the maintainer's approval. This is the [P2 phase](../../../docs/benchmarks.m
 
 ## Verification
 
-On the branch head, Ubuntu 24.04, Chrome 159.0.8154.112, release build with `--locked`. Gate output is on the bench host under `evidence/s13/raw/` (not published).
+On `bd2319d` and `634bf99` (the second only moves a comment and splits a line in `src/controller.rs`), Ubuntu 24.04, Chrome 159.0.8154.112, release build with `--locked`. Gate output is on the bench host under `evidence/s13/raw/` (not published).
 
 | Check | Result |
 | --- | --- |
@@ -265,10 +265,10 @@ On the branch head, Ubuntu 24.04, Chrome 159.0.8154.112, release build with `--l
 | `cargo clippy --release --workspace --all-targets --locked -- -D warnings` | Pass |
 | `cargo test --release --workspace --locked --no-fail-fast` | 354 passed, 0 failed, 2 ignored |
 | `npm test` in `bench` | 263 passed, 0 failed |
-| `scripts/s1-gate.sh` (`REFERENCE=0`) | GATE_S1 |
-| `scripts/s2-gate.sh` | GATE_S2 |
-| `scripts/s3-gate.sh` | GATE_S3 |
-| Scripted controller, candidate A flags against none (`bench/jobs.sh controller`, `VARIANTS=visible`) | CONTROLLER |
+| `scripts/s1-gate.sh` (`REFERENCE=0`) | Pass, 9 of 9 criteria (`bd2319d`) |
+| `scripts/s2-gate.sh` | Pass, 9 of 9 criteria |
+| `scripts/s3-gate.sh` | Pass, 8 of 8 criteria |
+| Scripted controller, candidate A flags against none (`bench/jobs.sh controller` with `VARIANTS=visible`, and `controller-scale`; Schlub only, 5 seeds) | 95 of 95 pass on both arms. No result went from verified to unknown, including the delayed and fast-confirmation variants (H6's condition). No false verification or repeated write. Scripted wall time +0.1–0.2 s per task under candidate A: the orientation view and the change journal cost time a script cannot save in calls |
 
 Regression tests added with the fixes after the final run:
 - `outcome_evidence_never_reads_text_in_added_fields` now covers an editable region inside a label (it fails on the previous code: the text leaked);

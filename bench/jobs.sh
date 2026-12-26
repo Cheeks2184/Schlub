@@ -48,8 +48,8 @@
 #                            (default evidence/s3/bench; an S4a run uses evidence/s4a/bench)
 #      VARIANTS              "visible" adds the visible-result variants to the controller job
 #                            (job name controller-visible); empty (default) keeps the matrix
-#      EXPERIMENTS           comma-separated Schlub experiments (write-delta, network-hints,
-#                            scoped-reads; docs/s4a.md#experiments) for the controller and agent
+#      EXPERIMENTS           comma-separated Schlub experiments (bench/lib/experiments.mjs KNOWN:
+#                            docs/s4a.md#experiments, docs/s13.md) for the controller and agent
 #                            jobs. The job gets its own name, e.g. agent+write-delta, so the
 #                            default arm for the commit is untouched. An arm runs Schlub only:
 #                            the other tools do not change with a Schlub switch, so their rows
@@ -88,8 +88,9 @@ if [ -n "$experiments" ]; then
   IFS=, read -ra names <<< "$experiments"
   for n in "${names[@]}"; do
     case "$n" in
-      write-delta|network-hints|scoped-reads) arm="$arm+$n" ;;
-      *) echo "EXPERIMENTS: unknown experiment '$n' (known: write-delta, network-hints, scoped-reads)" >&2; exit 2 ;;
+      # The same names as KNOWN in bench/lib/experiments.mjs (S4a and S13).
+      write-delta|network-hints|scoped-reads|outcome-evidence|quiet-stop|strict-expect|orient|compact-tools|single-copy) arm="$arm+$n" ;;
+      *) echo "EXPERIMENTS: unknown experiment '$n' (known: write-delta, network-hints, scoped-reads, outcome-evidence, quiet-stop, strict-expect, orient, compact-tools, single-copy)" >&2; exit 2 ;;
     esac
   done
 fi
