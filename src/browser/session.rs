@@ -125,6 +125,24 @@ pub struct PageState {
     /// (bounded, coarse; see [`RequestNote`]). Empty and unrecorded otherwise.
     pub record_requests: bool,
     pub requests: std::collections::VecDeque<RequestNote>,
+    /// `--experiment quiet-stop` only: the tab's own requests that have
+    /// started and not finished (`Network.*`), and when one last started or
+    /// ended. `net_untracked` is set when more were in flight than are kept:
+    /// the tab is then never treated as quiet.
+    pub net_inflight: std::collections::HashSet<String>,
+    pub net_last: Option<Instant>,
+    pub net_untracked: bool,
+    /// Requests the tab has started (same exclusions as `net_inflight`, no
+    /// cap), and the count when the outcome journal was last armed: the
+    /// difference is reported with an action's `changes`
+    /// (`--experiment outcome-evidence`), because a page that sends a request
+    /// after an input has visibly done something even when it shows nothing
+    /// (S13 final runs: an agent read "nothing appeared" on a silent page as
+    /// failure and sent its delete again). Counted only while `Network` is
+    /// enabled (`net_tracked`).
+    pub net_started: u64,
+    pub net_mark: u64,
+    pub net_tracked: bool,
     pub events: EventRing,
     /// The tab's frame documents and out-of-process frame sessions (S4b,
     /// `frames`).
@@ -364,7 +382,10 @@ impl PendingSetup {
             }
         });
         // Requests are noted only under `--experiment network-hints`.
-        state.quietly(|s| s.record_requests = experiments.network_hints);
+        state.quietly(|s| {
+            s.record_requests = experiments.network_hints;
+            s.net_tracked = experiments.quiet_stop || experiments.outcome_evidence;
+        });
         Ok(Session {
             conn,
             sid,
@@ -463,6 +484,16 @@ impl Session {
             )
             .await?,
         );
+        // `--experiment quiet-stop`: request start and end events, to know when
+        // nothing is in flight; `outcome-evidence`: how many requests followed
+        // an input. Bodies are not needed: the buffers are small. Before the
+        // frame tree, whose reply must come last (`finish`).
+        if experiments.quiet_stop || experiments.outcome_evidence {
+            queued.push(
+                conn.enqueue("Network.enable", json!({"maxTotalBufferSize": 1 << 20, "maxResourceBufferSize": 1 << 16}), s, deadline)
+                    .await?,
+            );
+        }
         queued.push(conn.enqueue("Page.getFrameTree", json!({}), s, deadline).await?);
         Ok(PendingSetup { queued, conn, sid, target_id, handle, state, policy, experiments, tabs })
     }
@@ -895,11 +926,43 @@ pub(crate) fn note_chooser(state: &StateHandle, sid: &str, params: &Value) {
     });
 }
 
+/// Requests in flight kept by `--experiment quiet-stop`; past this the tab is
+/// never treated as quiet.
+const MAX_INFLIGHT: usize = 256;
+
 /// One event of this tab's own CDP session (routed by `tabs::route`).
 pub(crate) fn handle_event(ev: &Event, state: &StateHandle) {
     super::frames::note_top_frame_event(ev, state);
     match ev.method.as_str() {
         "Page.windowOpen" => state.update(|s| s.window_opens += 1),
+        // `--experiment quiet-stop` (Network is enabled only then). Long-lived
+        // streams (EventSource, WebSocket) never finish, so they are not
+        // counted: a page that answers over one of them looks quiet, and its
+        // late answer can be missed by a quiet stop. Anything else keeps the
+        // page from counting as quiet until it ends.
+        "Network.requestWillBeSent" => {
+            let id = ev.params["requestId"].as_str().unwrap_or_default().to_string();
+            let long_lived = matches!(ev.params["type"].as_str(), Some("EventSource" | "WebSocket"));
+            if !id.is_empty() && !long_lived {
+                state.quietly(|s| {
+                    s.net_last = Some(Instant::now());
+                    s.net_started += 1;
+                    if s.net_inflight.len() >= MAX_INFLIGHT {
+                        s.net_untracked = true;
+                    } else {
+                        s.net_inflight.insert(id);
+                    }
+                });
+            }
+        }
+        "Network.loadingFinished" | "Network.loadingFailed" => {
+            let id = ev.params["requestId"].as_str().unwrap_or_default();
+            state.quietly(|s| {
+                if s.net_inflight.remove(id) {
+                    s.net_last = Some(Instant::now());
+                }
+            });
+        }
         "Page.fileChooserOpened" => note_chooser(state, ev.session_id.as_deref().unwrap_or_default(), &ev.params),
         "Page.lifecycleEvent" => {
             let frame = ev.params["frameId"].as_str().unwrap_or_default();
@@ -913,6 +976,14 @@ pub(crate) fn handle_event(ev: &Event, state: &StateHandle) {
                     // A new document is starting; earlier lifecycle no longer applies.
                     s.loader = Some(loader);
                     s.lifecycle.clear();
+                    // Nor does the old document's request count (quiet-stop):
+                    // Chrome need not report the end of a request the old
+                    // document left open (a beacon, a long poll), and one
+                    // never reported would keep the tab from ever counting as
+                    // quiet; a past overflow likewise (S13 review). The new
+                    // document's requests start after this event.
+                    s.net_inflight.clear();
+                    s.net_untracked = false;
                 } else if s.loader.as_deref() == Some(loader.as_str()) {
                     let first = s.lifecycle.insert(name.clone());
                     if first && (name == "DOMContentLoaded" || name == "load") {

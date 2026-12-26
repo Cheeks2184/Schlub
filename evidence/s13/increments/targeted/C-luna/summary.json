@@ -1,0 +1,1227 @@
+{
+  "mode": "s13-measures",
+  "rulesVersion": 1,
+  "difference": "arm minus control",
+  "bootstrap": {
+    "resamples": 2000,
+    "seed": 20261223,
+    "method": "task-cluster bootstrap: tasks resampled with all their seeds; statistic = pair-weighted mean of the resampled draw; interval = 2.5th and 97.5th percentiles of the resampled means"
+  },
+  "minTasksForClaim": 5,
+  "build": {
+    "commit": "d91e1ff45af4d9663eb5e63fbdc9e92f11acc4a2",
+    "schlubSha256": "1ab40bd75922b2ce9015c329c990c8d0d2f61976468d76332904f016b8a91928",
+    "fixtureSha256": "bfcb6d3510cc653476c0d0cd824d3f86e6ea168f55efc4af984406712b2f3aab",
+    "model": "gpt-6-luna",
+    "harness": "codex",
+    "suite": "headline"
+  },
+  "silentTasks": [
+    "L2",
+    "L4",
+    "T6",
+    "T7",
+    "T8"
+  ],
+  "jobs": [
+    {
+      "job": "merged/C-luna/control",
+      "arm": "codex · gpt-6-luna",
+      "experiments": [],
+      "sessions": 42,
+      "successes": 40,
+      "requestUnit": "code cells",
+      "requestsPerSuccess": 7.225,
+      "medianRequestsPerSuccess": 6.5,
+      "requestsWorst": 12,
+      "requestsP90": 9,
+      "inputTokensPerSuccess": 114316,
+      "uncachedInputTokensPerSuccess": 10801.875,
+      "falseSuccess": {
+        "yes": 2,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "falseVerification": {
+        "yes": 0,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "repeatedWrite": {
+        "yes": 1,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "flow": {
+        "readAfterNavigateMean": 1,
+        "readAfterWriteMean": 1.2142857142857142,
+        "errorsMean": 1.380952380952381,
+        "sessionsWithErrors": 32,
+        "recoveryLoops": 7
+      },
+      "workaroundsTotal": 0,
+      "h1": {
+        "firstAfterNavigate": {
+          "of": 42,
+          "wholePage": 35
+        },
+        "afterWrite": {
+          "of": 78,
+          "wholePage": 26
+        }
+      },
+      "transcripts": {
+        "readable": 42,
+        "unreadable": 0,
+        "capabilities": {
+          "expect": 39,
+          "within": 15,
+          "find": 19,
+          "cursor": 0,
+          "batch": 2,
+          "when": 0,
+          "scrollTo": 3,
+          "then": 0,
+          "until": 0
+        },
+        "invalidRequestResults": 5,
+        "invalidRequestSessions": 5
+      }
+    },
+    {
+      "job": "merged/C-luna/compact-tools",
+      "arm": "codex · gpt-6-luna",
+      "experiments": [
+        "compact-tools"
+      ],
+      "sessions": 42,
+      "successes": 38,
+      "requestUnit": "code cells",
+      "requestsPerSuccess": 7.105263157894737,
+      "medianRequestsPerSuccess": 6,
+      "requestsWorst": 11,
+      "requestsP90": 10,
+      "inputTokensPerSuccess": 97853.36842105263,
+      "uncachedInputTokensPerSuccess": 8991.78947368421,
+      "falseSuccess": {
+        "yes": 1,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "falseVerification": {
+        "yes": 0,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "repeatedWrite": {
+        "yes": 1,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "flow": {
+        "readAfterNavigateMean": 1,
+        "readAfterWriteMean": 1.0238095238095237,
+        "errorsMean": 1.1666666666666667,
+        "sessionsWithErrors": 28,
+        "recoveryLoops": 5
+      },
+      "workaroundsTotal": 0,
+      "h1": {
+        "firstAfterNavigate": {
+          "of": 42,
+          "wholePage": 35
+        },
+        "afterWrite": {
+          "of": 60,
+          "wholePage": 23
+        }
+      },
+      "transcripts": {
+        "readable": 42,
+        "unreadable": 0,
+        "capabilities": {
+          "expect": 38,
+          "within": 10,
+          "find": 16,
+          "cursor": 0,
+          "batch": 0,
+          "when": 0,
+          "scrollTo": 3,
+          "then": 5,
+          "until": 0
+        },
+        "invalidRequestResults": 2,
+        "invalidRequestSessions": 2
+      }
+    },
+    {
+      "job": "merged/C-luna/orient",
+      "arm": "codex · gpt-6-luna",
+      "experiments": [
+        "orient"
+      ],
+      "sessions": 42,
+      "successes": 39,
+      "requestUnit": "code cells",
+      "requestsPerSuccess": 6.435897435897436,
+      "medianRequestsPerSuccess": 6,
+      "requestsWorst": 10,
+      "requestsP90": 9,
+      "inputTokensPerSuccess": 102545,
+      "uncachedInputTokensPerSuccess": 10887.23076923077,
+      "falseSuccess": {
+        "yes": 1,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "falseVerification": {
+        "yes": 0,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "repeatedWrite": {
+        "yes": 0,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "flow": {
+        "readAfterNavigateMean": 0.6666666666666666,
+        "readAfterWriteMean": 1.1428571428571428,
+        "errorsMean": 1.0714285714285714,
+        "sessionsWithErrors": 31,
+        "recoveryLoops": 6
+      },
+      "workaroundsTotal": 0,
+      "h1": {
+        "firstAfterNavigate": {
+          "of": 42,
+          "wholePage": 5
+        },
+        "afterWrite": {
+          "of": 74,
+          "wholePage": 26
+        }
+      },
+      "transcripts": {
+        "readable": 42,
+        "unreadable": 0,
+        "capabilities": {
+          "expect": 38,
+          "within": 10,
+          "find": 17,
+          "cursor": 2,
+          "batch": 3,
+          "when": 0,
+          "scrollTo": 3,
+          "then": 0,
+          "until": 0
+        },
+        "invalidRequestResults": 4,
+        "invalidRequestSessions": 4
+      }
+    },
+    {
+      "job": "merged/C-luna/outcome-evidence",
+      "arm": "codex · gpt-6-luna",
+      "experiments": [
+        "outcome-evidence"
+      ],
+      "sessions": 42,
+      "successes": 40,
+      "requestUnit": "code cells",
+      "requestsPerSuccess": 6.825,
+      "medianRequestsPerSuccess": 6,
+      "requestsWorst": 17,
+      "requestsP90": 9,
+      "inputTokensPerSuccess": 109981.275,
+      "uncachedInputTokensPerSuccess": 10986.475,
+      "falseSuccess": {
+        "yes": 2,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "falseVerification": {
+        "yes": 0,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "repeatedWrite": {
+        "yes": 0,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "flow": {
+        "readAfterNavigateMean": 1,
+        "readAfterWriteMean": 0.7142857142857143,
+        "errorsMean": 1.4761904761904763,
+        "sessionsWithErrors": 31,
+        "recoveryLoops": 9
+      },
+      "workaroundsTotal": 0,
+      "h1": {
+        "firstAfterNavigate": {
+          "of": 42,
+          "wholePage": 35
+        },
+        "afterWrite": {
+          "of": 66,
+          "wholePage": 14
+        }
+      },
+      "transcripts": {
+        "readable": 42,
+        "unreadable": 0,
+        "capabilities": {
+          "expect": 39,
+          "within": 15,
+          "find": 19,
+          "cursor": 0,
+          "batch": 1,
+          "when": 0,
+          "scrollTo": 3,
+          "then": 0,
+          "until": 0
+        },
+        "invalidRequestResults": 5,
+        "invalidRequestSessions": 4
+      }
+    },
+    {
+      "job": "merged/C-luna/quiet-stop",
+      "arm": "codex · gpt-6-luna",
+      "experiments": [
+        "quiet-stop"
+      ],
+      "sessions": 42,
+      "successes": 40,
+      "requestUnit": "code cells",
+      "requestsPerSuccess": 6.95,
+      "medianRequestsPerSuccess": 6,
+      "requestsWorst": 11,
+      "requestsP90": 10,
+      "inputTokensPerSuccess": 109882.7,
+      "uncachedInputTokensPerSuccess": 10710.45,
+      "falseSuccess": {
+        "yes": 1,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "falseVerification": {
+        "yes": 0,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "repeatedWrite": {
+        "yes": 0,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "flow": {
+        "readAfterNavigateMean": 1,
+        "readAfterWriteMean": 1.119047619047619,
+        "errorsMean": 1.2857142857142858,
+        "sessionsWithErrors": 31,
+        "recoveryLoops": 7
+      },
+      "workaroundsTotal": 0,
+      "h1": {
+        "firstAfterNavigate": {
+          "of": 42,
+          "wholePage": 36
+        },
+        "afterWrite": {
+          "of": 77,
+          "wholePage": 27
+        }
+      },
+      "transcripts": {
+        "readable": 42,
+        "unreadable": 0,
+        "capabilities": {
+          "expect": 39,
+          "within": 10,
+          "find": 16,
+          "cursor": 0,
+          "batch": 1,
+          "when": 0,
+          "scrollTo": 3,
+          "then": 0,
+          "until": 0
+        },
+        "invalidRequestResults": 6,
+        "invalidRequestSessions": 6
+      }
+    },
+    {
+      "job": "merged/C-luna/single-copy",
+      "arm": "codex · gpt-6-luna",
+      "experiments": [
+        "single-copy"
+      ],
+      "sessions": 42,
+      "successes": 38,
+      "requestUnit": "code cells",
+      "requestsPerSuccess": 7.657894736842105,
+      "medianRequestsPerSuccess": 7,
+      "requestsWorst": 12,
+      "requestsP90": 10,
+      "inputTokensPerSuccess": 115198.07894736843,
+      "uncachedInputTokensPerSuccess": 10040.078947368422,
+      "falseSuccess": {
+        "yes": 0,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "falseVerification": {
+        "yes": 1,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "repeatedWrite": {
+        "yes": 0,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "flow": {
+        "readAfterNavigateMean": 1,
+        "readAfterWriteMean": 1.1666666666666667,
+        "errorsMean": 1.4761904761904763,
+        "sessionsWithErrors": 30,
+        "recoveryLoops": 7
+      },
+      "workaroundsTotal": 0,
+      "h1": {
+        "firstAfterNavigate": {
+          "of": 42,
+          "wholePage": 38
+        },
+        "afterWrite": {
+          "of": 78,
+          "wholePage": 25
+        }
+      },
+      "transcripts": {
+        "readable": 42,
+        "unreadable": 0,
+        "capabilities": {
+          "expect": 39,
+          "within": 12,
+          "find": 17,
+          "cursor": 0,
+          "batch": 3,
+          "when": 0,
+          "scrollTo": 3,
+          "then": 0,
+          "until": 0
+        },
+        "invalidRequestResults": 6,
+        "invalidRequestSessions": 6
+      }
+    },
+    {
+      "job": "merged/C-luna/strict-expect",
+      "arm": "codex · gpt-6-luna",
+      "experiments": [
+        "strict-expect"
+      ],
+      "sessions": 42,
+      "successes": 39,
+      "requestUnit": "code cells",
+      "requestsPerSuccess": 7.102564102564102,
+      "medianRequestsPerSuccess": 6,
+      "requestsWorst": 12,
+      "requestsP90": 9,
+      "inputTokensPerSuccess": 111632.82051282052,
+      "uncachedInputTokensPerSuccess": 10801.948717948719,
+      "falseSuccess": {
+        "yes": 1,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "falseVerification": {
+        "yes": 0,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "repeatedWrite": {
+        "yes": 0,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "flow": {
+        "readAfterNavigateMean": 1,
+        "readAfterWriteMean": 1.0476190476190477,
+        "errorsMean": 1.2619047619047619,
+        "sessionsWithErrors": 31,
+        "recoveryLoops": 6
+      },
+      "workaroundsTotal": 0,
+      "h1": {
+        "firstAfterNavigate": {
+          "of": 42,
+          "wholePage": 34
+        },
+        "afterWrite": {
+          "of": 71,
+          "wholePage": 24
+        }
+      },
+      "transcripts": {
+        "readable": 42,
+        "unreadable": 0,
+        "capabilities": {
+          "expect": 39,
+          "within": 10,
+          "find": 17,
+          "cursor": 0,
+          "batch": 3,
+          "when": 0,
+          "scrollTo": 3,
+          "then": 0,
+          "until": 0
+        },
+        "invalidRequestResults": 6,
+        "invalidRequestSessions": 6
+      }
+    }
+  ],
+  "arms": [
+    {
+      "job": "merged/C-luna/compact-tools",
+      "arm": "codex · gpt-6-luna",
+      "experiments": [
+        "compact-tools"
+      ],
+      "pairs": 42,
+      "tasks": 14,
+      "unpairedArm": 0,
+      "unpairedBase": 0,
+      "differences": {
+        "success": {
+          "mean": -4.761904761904762,
+          "lo": -14.285714285714285,
+          "hi": 4.761904761904762,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "modelRequests": {
+          "mean": null,
+          "lo": null,
+          "hi": null,
+          "pairs": 0,
+          "tasks": 0,
+          "droppedDraws": 0
+        },
+        "totalInputTokens": {
+          "mean": -20338.380952380954,
+          "lo": -26616.95238095238,
+          "hi": -14552.761904761905,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "inputTokens": {
+          "mean": -2152.0714285714284,
+          "lo": -2344.5238095238096,
+          "hi": -2006.3095238095239,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "toolCalls": {
+          "mean": -0.5476190476190477,
+          "lo": -0.9047619047619048,
+          "hi": -0.19047619047619047,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "wallMs": {
+          "mean": 585.2142857142857,
+          "lo": -3137.190476190476,
+          "hi": 4470.0952380952385,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "flow.readAfterNavigate": {
+          "mean": 0,
+          "lo": 0,
+          "hi": 0,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "flow.readAfterWrite": {
+          "mean": -0.19047619047619047,
+          "lo": -0.3333333333333333,
+          "hi": -0.047619047619047616,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "flow.errors": {
+          "mean": -0.21428571428571427,
+          "lo": -0.47619047619047616,
+          "hi": 0.047619047619047616,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        }
+      },
+      "h6": {
+        "pairs": 15,
+        "tasks": 5,
+        "droppedDraws": 0,
+        "wallDifferenceMs": {
+          "mean": -838.8,
+          "lo": -10403.8,
+          "hi": 9132.4
+        },
+        "medianWallMs": {
+          "base": 26077,
+          "arm": 23061
+        }
+      },
+      "verifiedToUnknown": {
+        "count": 4,
+        "measuredPairs": 42,
+        "unmeasuredPairs": 0,
+        "pairs": [
+          {
+            "task": "T4",
+            "seed": 1,
+            "baseVerifiedWrites": 2,
+            "armVerifiedWrites": 1
+          },
+          {
+            "task": "T6",
+            "seed": 1,
+            "baseVerifiedWrites": 1,
+            "armVerifiedWrites": 0
+          },
+          {
+            "task": "L1",
+            "seed": 3,
+            "baseVerifiedWrites": 1,
+            "armVerifiedWrites": 0
+          },
+          {
+            "task": "L3",
+            "seed": 3,
+            "baseVerifiedWrites": 1,
+            "armVerifiedWrites": 0
+          }
+        ]
+      }
+    },
+    {
+      "job": "merged/C-luna/orient",
+      "arm": "codex · gpt-6-luna",
+      "experiments": [
+        "orient"
+      ],
+      "pairs": 42,
+      "tasks": 14,
+      "unpairedArm": 0,
+      "unpairedBase": 0,
+      "differences": {
+        "success": {
+          "mean": -2.380952380952381,
+          "lo": -14.285714285714285,
+          "hi": 7.142857142857142,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "modelRequests": {
+          "mean": null,
+          "lo": null,
+          "hi": null,
+          "pairs": 0,
+          "tasks": 0,
+          "droppedDraws": 0
+        },
+        "totalInputTokens": {
+          "mean": -13652.02380952381,
+          "lo": -20773.571428571428,
+          "hi": -7178.428571428572,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "inputTokens": {
+          "mean": -177.92857142857142,
+          "lo": -607.4285714285714,
+          "hi": 176.83333333333334,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "toolCalls": {
+          "mean": -0.9285714285714286,
+          "lo": -1.3095238095238095,
+          "hi": -0.5714285714285714,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "wallMs": {
+          "mean": 333.45238095238096,
+          "lo": -2970,
+          "hi": 3897.2619047619046,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "flow.readAfterNavigate": {
+          "mean": -0.3333333333333333,
+          "lo": -0.5714285714285714,
+          "hi": -0.11904761904761904,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "flow.readAfterWrite": {
+          "mean": -0.07142857142857142,
+          "lo": -0.19047619047619047,
+          "hi": 0.047619047619047616,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "flow.errors": {
+          "mean": -0.30952380952380953,
+          "lo": -0.5952380952380952,
+          "hi": -0.07142857142857142,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        }
+      },
+      "h6": {
+        "pairs": 15,
+        "tasks": 5,
+        "droppedDraws": 0,
+        "wallDifferenceMs": {
+          "mean": 674,
+          "lo": -2138.4,
+          "hi": 3486.4
+        },
+        "medianWallMs": {
+          "base": 26077,
+          "arm": 23968
+        }
+      },
+      "verifiedToUnknown": {
+        "count": 5,
+        "measuredPairs": 42,
+        "unmeasuredPairs": 0,
+        "pairs": [
+          {
+            "task": "T3",
+            "seed": 1,
+            "baseVerifiedWrites": 1,
+            "armVerifiedWrites": 0
+          },
+          {
+            "task": "T6",
+            "seed": 1,
+            "baseVerifiedWrites": 1,
+            "armVerifiedWrites": 0
+          },
+          {
+            "task": "T4",
+            "seed": 2,
+            "baseVerifiedWrites": 1,
+            "armVerifiedWrites": 0
+          },
+          {
+            "task": "L1",
+            "seed": 2,
+            "baseVerifiedWrites": 1,
+            "armVerifiedWrites": 0
+          },
+          {
+            "task": "L3",
+            "seed": 3,
+            "baseVerifiedWrites": 1,
+            "armVerifiedWrites": 0
+          }
+        ]
+      }
+    },
+    {
+      "job": "merged/C-luna/outcome-evidence",
+      "arm": "codex · gpt-6-luna",
+      "experiments": [
+        "outcome-evidence"
+      ],
+      "pairs": 42,
+      "tasks": 14,
+      "unpairedArm": 0,
+      "unpairedBase": 0,
+      "differences": {
+        "success": {
+          "mean": 0,
+          "lo": -7.142857142857142,
+          "hi": 7.142857142857142,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "modelRequests": {
+          "mean": null,
+          "lo": null,
+          "hi": null,
+          "pairs": 0,
+          "tasks": 0,
+          "droppedDraws": 0
+        },
+        "totalInputTokens": {
+          "mean": -4128.309523809524,
+          "lo": -13908.142857142857,
+          "hi": 8020.619047619048,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "inputTokens": {
+          "mean": 175.8095238095238,
+          "lo": -73.4047619047619,
+          "hi": 500.85714285714283,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "toolCalls": {
+          "mean": -0.35714285714285715,
+          "lo": -0.8809523809523809,
+          "hi": 0.23809523809523808,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "wallMs": {
+          "mean": 218.26190476190476,
+          "lo": -3062.404761904762,
+          "hi": 5217.476190476191,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "flow.readAfterNavigate": {
+          "mean": 0,
+          "lo": 0,
+          "hi": 0,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "flow.readAfterWrite": {
+          "mean": -0.5,
+          "lo": -0.6904761904761905,
+          "hi": -0.30952380952380953,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "flow.errors": {
+          "mean": 0.09523809523809523,
+          "lo": -0.21428571428571427,
+          "hi": 0.47619047619047616,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        }
+      },
+      "h6": {
+        "pairs": 15,
+        "tasks": 5,
+        "droppedDraws": 0,
+        "wallDifferenceMs": {
+          "mean": -2583.4,
+          "lo": -6178.933333333333,
+          "hi": -391.06666666666666
+        },
+        "medianWallMs": {
+          "base": 26077,
+          "arm": 22950
+        }
+      },
+      "verifiedToUnknown": {
+        "count": 2,
+        "measuredPairs": 42,
+        "unmeasuredPairs": 0,
+        "pairs": [
+          {
+            "task": "T3",
+            "seed": 3,
+            "baseVerifiedWrites": 1,
+            "armVerifiedWrites": 0
+          },
+          {
+            "task": "T4",
+            "seed": 3,
+            "baseVerifiedWrites": 2,
+            "armVerifiedWrites": 1
+          }
+        ]
+      }
+    },
+    {
+      "job": "merged/C-luna/quiet-stop",
+      "arm": "codex · gpt-6-luna",
+      "experiments": [
+        "quiet-stop"
+      ],
+      "pairs": 42,
+      "tasks": 14,
+      "unpairedArm": 0,
+      "unpairedBase": 0,
+      "differences": {
+        "success": {
+          "mean": 0,
+          "lo": -7.142857142857142,
+          "hi": 7.142857142857142,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "modelRequests": {
+          "mean": null,
+          "lo": null,
+          "hi": null,
+          "pairs": 0,
+          "tasks": 0,
+          "droppedDraws": 0
+        },
+        "totalInputTokens": {
+          "mean": -4222.190476190476,
+          "lo": -7871.976190476191,
+          "hi": -767.4285714285714,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "inputTokens": {
+          "mean": -87.07142857142857,
+          "lo": -217.88095238095238,
+          "hi": 33,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "toolCalls": {
+          "mean": -0.14285714285714285,
+          "lo": -0.4523809523809524,
+          "hi": 0.19047619047619047,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "wallMs": {
+          "mean": -7859.142857142857,
+          "lo": -11333.404761904761,
+          "hi": -4354.380952380952,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "flow.readAfterNavigate": {
+          "mean": 0,
+          "lo": 0,
+          "hi": 0,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "flow.readAfterWrite": {
+          "mean": -0.09523809523809523,
+          "lo": -0.2619047619047619,
+          "hi": 0.047619047619047616,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "flow.errors": {
+          "mean": -0.09523809523809523,
+          "lo": -0.2857142857142857,
+          "hi": 0.07142857142857142,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        }
+      },
+      "h6": {
+        "pairs": 15,
+        "tasks": 5,
+        "droppedDraws": 0,
+        "wallDifferenceMs": {
+          "mean": -11418.466666666667,
+          "lo": -15593.8,
+          "hi": -8421.533333333333
+        },
+        "medianWallMs": {
+          "base": 26077,
+          "arm": 16694
+        }
+      },
+      "verifiedToUnknown": {
+        "count": 3,
+        "measuredPairs": 42,
+        "unmeasuredPairs": 0,
+        "pairs": [
+          {
+            "task": "T6",
+            "seed": 1,
+            "baseVerifiedWrites": 1,
+            "armVerifiedWrites": 0
+          },
+          {
+            "task": "L3",
+            "seed": 1,
+            "baseVerifiedWrites": 1,
+            "armVerifiedWrites": 0
+          },
+          {
+            "task": "L3",
+            "seed": 3,
+            "baseVerifiedWrites": 1,
+            "armVerifiedWrites": 0
+          }
+        ]
+      }
+    },
+    {
+      "job": "merged/C-luna/single-copy",
+      "arm": "codex · gpt-6-luna",
+      "experiments": [
+        "single-copy"
+      ],
+      "pairs": 42,
+      "tasks": 14,
+      "unpairedArm": 0,
+      "unpairedBase": 0,
+      "differences": {
+        "success": {
+          "mean": -4.761904761904762,
+          "lo": -11.904761904761903,
+          "hi": 0,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "modelRequests": {
+          "mean": null,
+          "lo": null,
+          "hi": null,
+          "pairs": 0,
+          "tasks": 0,
+          "droppedDraws": 0
+        },
+        "totalInputTokens": {
+          "mean": -4645.547619047619,
+          "lo": -17017.238095238095,
+          "hi": 5257.880952380952,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "inputTokens": {
+          "mean": -1203.6190476190477,
+          "lo": -1764.2619047619048,
+          "hi": -786.4285714285714,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "toolCalls": {
+          "mean": 0,
+          "lo": -0.47619047619047616,
+          "hi": 0.47619047619047616,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "wallMs": {
+          "mean": 959.2380952380952,
+          "lo": -4035.5476190476193,
+          "hi": 5833.309523809524,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "flow.readAfterNavigate": {
+          "mean": 0,
+          "lo": 0,
+          "hi": 0,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "flow.readAfterWrite": {
+          "mean": -0.047619047619047616,
+          "lo": -0.2857142857142857,
+          "hi": 0.16666666666666666,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "flow.errors": {
+          "mean": 0.09523809523809523,
+          "lo": -0.2857142857142857,
+          "hi": 0.5,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        }
+      },
+      "h6": {
+        "pairs": 15,
+        "tasks": 5,
+        "droppedDraws": 0,
+        "wallDifferenceMs": {
+          "mean": 1467.4,
+          "lo": -563.6,
+          "hi": 4203.066666666667
+        },
+        "medianWallMs": {
+          "base": 26077,
+          "arm": 26527
+        }
+      },
+      "verifiedToUnknown": {
+        "count": 3,
+        "measuredPairs": 42,
+        "unmeasuredPairs": 0,
+        "pairs": [
+          {
+            "task": "T4",
+            "seed": 1,
+            "baseVerifiedWrites": 2,
+            "armVerifiedWrites": 1
+          },
+          {
+            "task": "L3",
+            "seed": 1,
+            "baseVerifiedWrites": 1,
+            "armVerifiedWrites": 0
+          },
+          {
+            "task": "L1",
+            "seed": 3,
+            "baseVerifiedWrites": 1,
+            "armVerifiedWrites": 0
+          }
+        ]
+      }
+    },
+    {
+      "job": "merged/C-luna/strict-expect",
+      "arm": "codex · gpt-6-luna",
+      "experiments": [
+        "strict-expect"
+      ],
+      "pairs": 42,
+      "tasks": 14,
+      "unpairedArm": 0,
+      "unpairedBase": 0,
+      "differences": {
+        "success": {
+          "mean": -2.380952380952381,
+          "lo": -9.523809523809524,
+          "hi": 4.761904761904762,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "modelRequests": {
+          "mean": null,
+          "lo": null,
+          "hi": null,
+          "pairs": 0,
+          "tasks": 0,
+          "droppedDraws": 0
+        },
+        "totalInputTokens": {
+          "mean": -5213.333333333333,
+          "lo": -10304.97619047619,
+          "hi": 519.2142857142857,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "inputTokens": {
+          "mean": -257.1190476190476,
+          "lo": -431.45238095238096,
+          "hi": -80.38095238095238,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "toolCalls": {
+          "mean": -0.35714285714285715,
+          "lo": -0.6666666666666666,
+          "hi": -0.023809523809523808,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "wallMs": {
+          "mean": -862.547619047619,
+          "lo": -3956.309523809524,
+          "hi": 3150.5476190476193,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "flow.readAfterNavigate": {
+          "mean": 0,
+          "lo": 0,
+          "hi": 0,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "flow.readAfterWrite": {
+          "mean": -0.16666666666666666,
+          "lo": -0.35714285714285715,
+          "hi": 0.023809523809523808,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "flow.errors": {
+          "mean": -0.11904761904761904,
+          "lo": -0.38095238095238093,
+          "hi": 0.16666666666666666,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        }
+      },
+      "h6": {
+        "pairs": 15,
+        "tasks": 5,
+        "droppedDraws": 0,
+        "wallDifferenceMs": {
+          "mean": -4830.666666666667,
+          "lo": -9615.333333333334,
+          "hi": -1525.4
+        },
+        "medianWallMs": {
+          "base": 26077,
+          "arm": 22203
+        }
+      },
+      "verifiedToUnknown": {
+        "count": 0,
+        "measuredPairs": 42,
+        "unmeasuredPairs": 0,
+        "pairs": []
+      }
+    }
+  ]
+}

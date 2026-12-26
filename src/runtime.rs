@@ -38,9 +38,11 @@ pub struct RunConfig {
 
 /// S4a measured experiments (docs/s4a.md#experiments). Each changes default
 /// behaviour only when the operator starts Schlub with `--experiment NAME`, so
-/// a benchmark can compare it with the default on identical tasks. Requests,
-/// tool lists and instructions are the same either way; `session info` reports
-/// which are on so results are never mistaken for the default.
+/// a benchmark can compare it with the default on identical tasks. Requests
+/// are the same either way, and so are tool lists and instructions except
+/// under `compact-tools`, which changes only the MCP projection of the same
+/// operations; `session info` reports which are on so results are never
+/// mistaken for the default.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Experiments {
     /// #9: an action that can write and names no `return` answers with a delta
@@ -52,10 +54,47 @@ pub struct Experiments {
     /// Scale: a `scope` or `within` that can be counted over the whole document
     /// is read on its own (its subtree) even when the whole page would fit.
     pub scoped_reads: bool,
+    /// S13: an action that can write answers with a digest of what the page
+    /// showed after its input (`data.changes`, `detail.changes`), as page
+    /// content that never verifies anything (browser/outcome.rs).
+    pub outcome_evidence: bool,
+    /// S13 (H6): an expectation that has not come true stops waiting once the
+    /// page has been quiet since the input (no DOM activity, no navigation and
+    /// no request of the tab in flight) for a while, instead of waiting out
+    /// the deadline. Tracks the tab's requests (`Network.enable`) to know.
+    pub quiet_stop: bool,
+    /// S13: an expectation already true just before the input could never
+    /// show the action's effect, so the action is refused before any input
+    /// instead of being sent with an `expectation_already_met` warning.
+    pub strict_expect: bool,
+    /// S13 (H1): a navigation answers with a first look at the page: a small
+    /// semantic view with its revision and cursor, or for a page too large to
+    /// read whole its headings and named parts (`navigate::orientation`).
+    pub orient: bool,
+    /// S13 (H2–H4): MCP lists the compact preset (`adapter::mcp`, `Preset`):
+    /// fewer tools over the same operations, a sequence inside `act` and a
+    /// condition on `observe`. Other adapters are unaffected.
+    pub compact_tools: bool,
+    /// S13 (Codex finding): MCP results carry their JSON once, as text,
+    /// without the `structuredContent` copy. Codex's code mode hands a script
+    /// the whole result, so a model that prints it sends both copies, the
+    /// text one escaped (`evidence/s13/increments`). Other adapters are
+    /// unaffected.
+    pub single_copy: bool,
 }
 
 impl Experiments {
-    pub const NAMES: &'static [&'static str] = &["write-delta", "network-hints", "scoped-reads"];
+    pub const NAMES: &'static [&'static str] = &[
+        "write-delta",
+        "network-hints",
+        "scoped-reads",
+        "outcome-evidence",
+        "quiet-stop",
+        "strict-expect",
+        "orient",
+        "compact-tools",
+        "single-copy",
+    ];
 
     /// Turn one on by name. Unknown names are refused, never ignored.
     pub fn enable(&mut self, name: &str) -> Result<(), String> {
@@ -63,6 +102,12 @@ impl Experiments {
             "write-delta" => self.write_delta = true,
             "network-hints" => self.network_hints = true,
             "scoped-reads" => self.scoped_reads = true,
+            "outcome-evidence" => self.outcome_evidence = true,
+            "quiet-stop" => self.quiet_stop = true,
+            "strict-expect" => self.strict_expect = true,
+            "orient" => self.orient = true,
+            "compact-tools" => self.compact_tools = true,
+            "single-copy" => self.single_copy = true,
             other => return Err(format!("unknown experiment {other:?} (known: {})", Self::NAMES.join(", "))),
         }
         Ok(())
@@ -70,7 +115,20 @@ impl Experiments {
 
     /// The names of those that are on.
     pub fn enabled(&self) -> Vec<&'static str> {
-        let on = [self.write_delta, self.network_hints, self.scoped_reads];
+        // Sized by NAMES: a switch added to one and not the other fails to
+        // compile (S13 review: two were missing here, so `session info`
+        // left them out).
+        let on: [bool; Self::NAMES.len()] = [
+            self.write_delta,
+            self.network_hints,
+            self.scoped_reads,
+            self.outcome_evidence,
+            self.quiet_stop,
+            self.strict_expect,
+            self.orient,
+            self.compact_tools,
+            self.single_copy,
+        ];
         Self::NAMES.iter().zip(on).filter(|(_, b)| *b).map(|(n, _)| *n).collect()
     }
 }

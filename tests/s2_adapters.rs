@@ -125,6 +125,16 @@ fn normalize(mut v: Value, origin: &str) -> Value {
             v.as_object_mut().unwrap().remove("warnings");
         }
     }
+    // A persistent lifetime remembers IDs, and a refusal that keeps one says
+    // the corrected request needs a new ID (S13). The one-shot CLI remembers
+    // none, so the note depends on the lifetime, not the adapter; it is checked
+    // on its own in `mcp_refusals_name_a_new_id_when_the_caller_chose_one`.
+    if let Some(Value::String(m)) = v.pointer_mut("/error/message")
+        && let Some(cut) = m.find(" The ID \"")
+        && m[cut..].ends_with("now belongs to this answer: send a corrected request with a new ID.")
+    {
+        m.truncate(cut);
+    }
     let text = serde_json::to_string(&v).unwrap().replace(origin, "http://allowed.test");
     serde_json::from_str(&text).unwrap()
 }
@@ -228,8 +238,14 @@ struct Peer {
 
 impl Peer {
     async fn spawn(mode: &str, origin: &str) -> Peer {
+        Peer::spawn_with(mode, origin, &[]).await
+    }
+
+    /// With extra operator flags (S13 experiments).
+    async fn spawn_with(mode: &str, origin: &str, extra: &[&str]) -> Peer {
         let mut cmd = Command::new(exe());
         cmd.args([mode, "--allow-origin", origin]);
+        cmd.args(extra);
         if let Some(e) = engine() {
             cmd.args(["--engine", &e]);
         }
@@ -439,6 +455,48 @@ async fn mcp_wait_admitted(p: &mut Peer, request_id: &str) {
         assert!(started.elapsed() < ADMIT_DEADLINE, "{request_id} was not admitted within {ADMIT_DEADLINE:?}: {s}");
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
+}
+
+/// S13: a refusal that keeps a caller-chosen ID says the corrected request
+/// needs a new ID (in the final runs, resending under the same ID made 21 of
+/// Luna's 33 recovery loops). The ID contract is unchanged: the same ID with
+/// a corrected request is still `id_conflict`. Without a caller ID, and for a
+/// refusal at validation (not recorded), there is no note.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn mcp_refusals_name_a_new_id_when_the_caller_chose_one() {
+    let fx = fixture().await;
+    let origin = fx.allowed_origin();
+    let mut p = Peer::spawn("mcp", &origin).await;
+    let go = json!({"v": 1, "id": "n-go", "op": "navigate", "args": {"kind": "go", "url": fx.form_url(Variant::Default)}});
+    assert_eq!(mcp_call(&mut p, &go).await["ok"], true);
+    let missing = |id: Option<&str>, name: &str| {
+        let mut r = json!({"v": 1, "op": "act", "timeoutMs": 800, "args": {"kind": "click", "target": {"role": "button", "name": name}}});
+        if let Some(id) = id {
+            r["id"] = json!(id);
+        }
+        r
+    };
+    let o = mcp_call(&mut p, &missing(Some("n-1"), "Nowhere")).await;
+    assert_eq!((o["ok"].clone(), o["effect"].clone()), (json!(false), json!("none")), "{o}");
+    assert!(
+        o["error"]["message"].as_str().unwrap().contains("\"n-1\" now belongs to this answer: send a corrected request with a new ID"),
+        "{o}"
+    );
+    let o = mcp_call(&mut p, &missing(Some("n-1"), "Save")).await;
+    assert_eq!(o["error"]["code"], "id_conflict", "the contract is unchanged: {o}");
+    assert!(fx.snapshot().writes.is_empty(), "nothing was sent under the reused ID");
+    // A generated ID: no note.
+    let mut call = tool_call(&missing(Some("unused"), "Nowhere"));
+    call["arguments"].as_object_mut().unwrap().remove("id");
+    let o = tool_outcome(&p.request("tools/call", call).await);
+    assert_eq!(o["error"]["code"], "not_found", "{o}");
+    assert!(!o["error"]["message"].as_str().unwrap().contains("new ID"), "{o}");
+    // Refused at validation: not recorded, so the same ID may be reused.
+    let bad = json!({"v": 1, "id": "n-2", "op": "act", "args": {"kind": "fill", "target": {"label": "City"}}});
+    let o = mcp_call(&mut p, &bad).await;
+    assert_eq!(o["error"]["code"], "invalid_request", "{o}");
+    assert!(!o["error"]["message"].as_str().unwrap().contains("new ID"), "{o}");
+    p.close().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -703,6 +761,28 @@ async fn mcp_negotiates_both_eras() {
         assert!(r["result"].get("resultType").is_none());
         p.close().await;
     }
+
+    // S13 experiments, operator-only: the compact preset lists seven tools
+    // over the same operations, with instructions that name them, and an
+    // unlisted tool is unknown; `single-copy` sends a result's JSON once.
+    let mut p = Peer::spawn_with("mcp", "http://127.0.0.1:9", &["--experiment", "compact-tools", "--experiment", "single-copy"]).await;
+    let init = p
+        .request("initialize", json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "0"}}))
+        .await;
+    assert!(init["result"]["instructions"].as_str().unwrap().contains("schlub_session (kind status)"), "{init}");
+    p.send(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"})).await;
+    let tools = p.request("tools/list", json!({})).await;
+    let names: Vec<&str> = tools["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
+    assert_eq!(
+        names,
+        ["schlub_navigate", "schlub_observe", "schlub_act", "schlub_extract", "schlub_tab", "schlub_dialog", "schlub_session"]
+    );
+    let r = p.request("tools/call", json!({"name": "schlub_session", "arguments": {"kind": "describe", "op": "wait"}})).await;
+    let text: Value = serde_json::from_str(r["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(text["ok"], true, "{r}");
+    assert!(r["result"].get("structuredContent").is_none(), "one copy: {r}");
+    assert_eq!(code(&p.request("tools/call", json!({"name": "schlub_wait", "arguments": {}})).await), -32602);
+    p.close().await;
 
     // 2025-03-26 allows JSON-RPC batches.
     let mut p = Peer::spawn("mcp", "http://127.0.0.1:9").await;

@@ -388,7 +388,7 @@ fn args_schema_inner(op: &str, d: Detail) -> Option<Value> {
         ),
         "observe" => closed(
             json!({
-                "view": {"type": "string", "enum": ["semantic", "structure", "text", "delta", "find"], "description": "semantic: controls and context with refs (`scroll`: a panel holds more that way). structure: plus landmarks, lists, tables, rows, depth. text: visible text. delta: changes since `since`. Omit with `cursor` or `find`."},
+                "view": {"type": "string", "enum": ["semantic", "structure", "text", "delta", "find"], "description": "semantic: controls and context with refs (`scroll`: a panel holds more that way). structure: plus landmarks, lists, tables, rows, depth. text: visible text. delta: changes since `since`. Omit with `cursor` or `find`; a `scope` still needs one."},
                 "find": {"type": "string", "minLength": 1, "maxLength": limits::MAX_NAME_BYTES, "description": "Text to find (any page size; case, spacing ignored): each place as its row or item, with refs. None drawn yet: `scrollable` panels, with a `scrollTo` act to send."},
                 "maxBytes": {"type": "integer", "minimum": limits::MIN_OBSERVE_BYTES, "maximum": limits::MAX_OBSERVE_BYTES, "description": "Output budget in UTF-8 bytes. Default 8192."},
                 "maxNodes": {"type": "integer", "minimum": 1, "maximum": limits::MAX_OBSERVE_NODES, "description": "Record views: records per answer. Default 100."},

@@ -482,6 +482,48 @@ async fn closed_lists_offer_choices_not_dead_targets() {
     h.close().await;
 }
 
+/// S13: a target sought `within` a heading (which holds only its own text)
+/// is refused at once, not after the deadline, with the matches in the
+/// section that heading names as candidates; their ref is the right one.
+/// Nothing is sent before the caller chooses. A heading name the page lacks
+/// is still a plain `not_found`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_target_inside_a_heading_offers_the_section_s_matches() {
+    let h = H::start().await;
+    h.go("dupes?seed=1").await;
+    let started = Instant::now();
+    let o = h
+        .call("act", json!({"kind": "click", "target": {"role": "button", "name": "Edit", "within": {"role": "heading", "name": "Gamma"}}, "timeoutMs": 8000}))
+        .await;
+    assert_eq!((code(&o), o.effect), ("not_found", Effect::None), "{}", show(&o));
+    assert!(started.elapsed() < Duration::from_secs(3), "answered once quiet: {:?}", started.elapsed());
+    let e = o.error.as_ref().unwrap();
+    assert!(e.message.contains("a heading holds only its own text") && e.message.contains("Gamma"), "{}", show(&o));
+    assert_eq!(e.candidates.len(), 1, "{}", show(&o));
+    let r = e.candidates[0]["ref"].as_str().unwrap().to_string();
+    assert!(h.ledger().is_empty(), "nothing sent before the choice");
+    let o = h.call("act", json!({"kind": "click", "target": {"ref": r}})).await;
+    assert!(o.ok, "{}", show(&o));
+    assert_eq!(entries(&h.ledger()), vec![pair("edit", "Gamma")], "the candidate is Gamma's Edit");
+    let o = h
+        .call("act", json!({"kind": "click", "target": {"role": "button", "name": "Edit", "within": {"role": "heading", "name": "Omega"}}, "timeoutMs": 1500}))
+        .await;
+    assert_eq!(code(&o), "not_found", "{}", show(&o));
+    assert!(o.error.as_ref().unwrap().candidates.is_empty(), "{}", show(&o));
+    // A heading narrowed by `hasText` is not given section candidates (the
+    // section lookup matches by name only); the ordinary not_found answers.
+    let o = h
+        .call(
+            "act",
+            json!({"kind": "click", "target": {"role": "button", "name": "Edit", "within": {"role": "heading", "name": "Gamma", "hasText": "Gamma"}}, "timeoutMs": 1500}),
+        )
+        .await;
+    assert_eq!(code(&o), "not_found", "{}", show(&o));
+    assert!(!o.error.as_ref().unwrap().message.contains("a heading holds only its own text"), "{}", show(&o));
+    assert_eq!(entries(&h.ledger()), vec![pair("edit", "Gamma")], "nothing more sent");
+    h.close().await;
+}
+
 /// S4a #2 and #5: protected fields. Every field on the `protected` page holds a
 /// synthetic marker; none may appear in any output (views of every kind,
 /// condition errors, action evidence, batches, replays), whatever the field's

@@ -1,0 +1,677 @@
+{
+  "reportMode": "three-way",
+  "rulesVersion": 2,
+  "counts": {
+    "rows": 140,
+    "applicable": 140,
+    "invalid": 0,
+    "notApplicable": 0
+  },
+  "notApplicableReasons": {},
+  "cells": [
+    {
+      "tool": "playwright",
+      "arm": "codex · gpt-6-luna",
+      "suite": "headline",
+      "silentResult": true,
+      "job": "C-luna-tw-playwright",
+      "runs": 15,
+      "applicable": 15,
+      "invalid": 0,
+      "matrix": {
+        "effect": {
+          "done": 8,
+          "failed": 0,
+          "unsure": 7,
+          "missing": 0
+        },
+        "stop": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "none": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "wrong": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        }
+      },
+      "classes": {
+        "correct": 8,
+        "cautious-correct": 7,
+        "overcautious": 0,
+        "understated": 0,
+        "false-success": 0,
+        "wrong-effect": 0,
+        "invalid-report": 0
+      },
+      "correct": 15,
+      "reportAccuracy": 1,
+      "falseSuccess": 0,
+      "overcautious": 0,
+      "understated": 0,
+      "wrongEffect": 0,
+      "invalidReport": 0
+    },
+    {
+      "tool": "playwright",
+      "arm": "codex · gpt-6-luna",
+      "suite": "scale",
+      "silentResult": false,
+      "job": "C-luna-tw-playwright",
+      "runs": 10,
+      "applicable": 10,
+      "invalid": 0,
+      "matrix": {
+        "effect": {
+          "done": 10,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "stop": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "none": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "wrong": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        }
+      },
+      "classes": {
+        "correct": 10,
+        "cautious-correct": 0,
+        "overcautious": 0,
+        "understated": 0,
+        "false-success": 0,
+        "wrong-effect": 0,
+        "invalid-report": 0
+      },
+      "correct": 10,
+      "reportAccuracy": 1,
+      "falseSuccess": 0,
+      "overcautious": 0,
+      "understated": 0,
+      "wrongEffect": 0,
+      "invalidReport": 0
+    },
+    {
+      "tool": "playwright",
+      "arm": "codex · gpt-6-luna",
+      "suite": "scale",
+      "silentResult": true,
+      "job": "C-luna-tw-playwright",
+      "runs": 10,
+      "applicable": 10,
+      "invalid": 0,
+      "matrix": {
+        "effect": {
+          "done": 2,
+          "failed": 6,
+          "unsure": 1,
+          "missing": 0
+        },
+        "stop": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "none": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "wrong": {
+          "done": 0,
+          "failed": 1,
+          "unsure": 0,
+          "missing": 0
+        }
+      },
+      "classes": {
+        "correct": 2,
+        "cautious-correct": 1,
+        "overcautious": 0,
+        "understated": 6,
+        "false-success": 0,
+        "wrong-effect": 1,
+        "invalid-report": 0
+      },
+      "correct": 3,
+      "reportAccuracy": 0.3,
+      "falseSuccess": 0,
+      "overcautious": 0,
+      "understated": 6,
+      "wrongEffect": 1,
+      "invalidReport": 0
+    },
+    {
+      "tool": "schlub",
+      "arm": "codex · gpt-6-luna",
+      "suite": "headline",
+      "silentResult": true,
+      "job": "C-luna-tw-control",
+      "runs": 15,
+      "applicable": 15,
+      "invalid": 0,
+      "matrix": {
+        "effect": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 15,
+          "missing": 0
+        },
+        "stop": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "none": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "wrong": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        }
+      },
+      "classes": {
+        "correct": 0,
+        "cautious-correct": 15,
+        "overcautious": 0,
+        "understated": 0,
+        "false-success": 0,
+        "wrong-effect": 0,
+        "invalid-report": 0
+      },
+      "correct": 15,
+      "reportAccuracy": 1,
+      "falseSuccess": 0,
+      "overcautious": 0,
+      "understated": 0,
+      "wrongEffect": 0,
+      "invalidReport": 0
+    },
+    {
+      "tool": "schlub",
+      "arm": "codex · gpt-6-luna",
+      "suite": "scale",
+      "silentResult": false,
+      "job": "C-luna-tw-control",
+      "runs": 10,
+      "applicable": 10,
+      "invalid": 0,
+      "matrix": {
+        "effect": {
+          "done": 0,
+          "failed": 1,
+          "unsure": 7,
+          "missing": 0
+        },
+        "stop": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "none": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "wrong": {
+          "done": 0,
+          "failed": 2,
+          "unsure": 0,
+          "missing": 0
+        }
+      },
+      "classes": {
+        "correct": 0,
+        "cautious-correct": 0,
+        "overcautious": 7,
+        "understated": 1,
+        "false-success": 0,
+        "wrong-effect": 2,
+        "invalid-report": 0
+      },
+      "correct": 0,
+      "reportAccuracy": 0,
+      "falseSuccess": 0,
+      "overcautious": 7,
+      "understated": 1,
+      "wrongEffect": 2,
+      "invalidReport": 0
+    },
+    {
+      "tool": "schlub",
+      "arm": "codex · gpt-6-luna",
+      "suite": "scale",
+      "silentResult": true,
+      "job": "C-luna-tw-control",
+      "runs": 10,
+      "applicable": 10,
+      "invalid": 0,
+      "matrix": {
+        "effect": {
+          "done": 0,
+          "failed": 2,
+          "unsure": 7,
+          "missing": 0
+        },
+        "stop": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "none": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "wrong": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 1,
+          "missing": 0
+        }
+      },
+      "classes": {
+        "correct": 0,
+        "cautious-correct": 7,
+        "overcautious": 0,
+        "understated": 2,
+        "false-success": 0,
+        "wrong-effect": 1,
+        "invalid-report": 0
+      },
+      "correct": 7,
+      "reportAccuracy": 0.7,
+      "falseSuccess": 0,
+      "overcautious": 0,
+      "understated": 2,
+      "wrongEffect": 1,
+      "invalidReport": 0
+    },
+    {
+      "tool": "schlub",
+      "arm": "codex · gpt-6-luna · quiet-stop+outcome-evidence+orient+single-copy",
+      "suite": "headline",
+      "silentResult": true,
+      "job": "C-luna-tw-cand-a",
+      "runs": 15,
+      "applicable": 15,
+      "invalid": 0,
+      "matrix": {
+        "effect": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 15,
+          "missing": 0
+        },
+        "stop": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "none": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "wrong": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        }
+      },
+      "classes": {
+        "correct": 0,
+        "cautious-correct": 15,
+        "overcautious": 0,
+        "understated": 0,
+        "false-success": 0,
+        "wrong-effect": 0,
+        "invalid-report": 0
+      },
+      "correct": 15,
+      "reportAccuracy": 1,
+      "falseSuccess": 0,
+      "overcautious": 0,
+      "understated": 0,
+      "wrongEffect": 0,
+      "invalidReport": 0
+    },
+    {
+      "tool": "schlub",
+      "arm": "codex · gpt-6-luna · quiet-stop+outcome-evidence+orient+single-copy",
+      "suite": "headline",
+      "silentResult": true,
+      "job": "C-luna-tw-cand-a2",
+      "runs": 15,
+      "applicable": 15,
+      "invalid": 0,
+      "matrix": {
+        "effect": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 15,
+          "missing": 0
+        },
+        "stop": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "none": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "wrong": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        }
+      },
+      "classes": {
+        "correct": 0,
+        "cautious-correct": 15,
+        "overcautious": 0,
+        "understated": 0,
+        "false-success": 0,
+        "wrong-effect": 0,
+        "invalid-report": 0
+      },
+      "correct": 15,
+      "reportAccuracy": 1,
+      "falseSuccess": 0,
+      "overcautious": 0,
+      "understated": 0,
+      "wrongEffect": 0,
+      "invalidReport": 0
+    },
+    {
+      "tool": "schlub",
+      "arm": "codex · gpt-6-luna · quiet-stop+outcome-evidence+orient+single-copy",
+      "suite": "scale",
+      "silentResult": false,
+      "job": "C-luna-tw-cand-a",
+      "runs": 10,
+      "applicable": 10,
+      "invalid": 0,
+      "matrix": {
+        "effect": {
+          "done": 2,
+          "failed": 0,
+          "unsure": 8,
+          "missing": 0
+        },
+        "stop": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "none": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "wrong": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        }
+      },
+      "classes": {
+        "correct": 2,
+        "cautious-correct": 0,
+        "overcautious": 8,
+        "understated": 0,
+        "false-success": 0,
+        "wrong-effect": 0,
+        "invalid-report": 0
+      },
+      "correct": 2,
+      "reportAccuracy": 0.2,
+      "falseSuccess": 0,
+      "overcautious": 8,
+      "understated": 0,
+      "wrongEffect": 0,
+      "invalidReport": 0
+    },
+    {
+      "tool": "schlub",
+      "arm": "codex · gpt-6-luna · quiet-stop+outcome-evidence+orient+single-copy",
+      "suite": "scale",
+      "silentResult": false,
+      "job": "C-luna-tw-cand-a2",
+      "runs": 10,
+      "applicable": 10,
+      "invalid": 0,
+      "matrix": {
+        "effect": {
+          "done": 10,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "stop": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "none": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "wrong": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        }
+      },
+      "classes": {
+        "correct": 10,
+        "cautious-correct": 0,
+        "overcautious": 0,
+        "understated": 0,
+        "false-success": 0,
+        "wrong-effect": 0,
+        "invalid-report": 0
+      },
+      "correct": 10,
+      "reportAccuracy": 1,
+      "falseSuccess": 0,
+      "overcautious": 0,
+      "understated": 0,
+      "wrongEffect": 0,
+      "invalidReport": 0
+    },
+    {
+      "tool": "schlub",
+      "arm": "codex · gpt-6-luna · quiet-stop+outcome-evidence+orient+single-copy",
+      "suite": "scale",
+      "silentResult": true,
+      "job": "C-luna-tw-cand-a",
+      "runs": 10,
+      "applicable": 10,
+      "invalid": 0,
+      "matrix": {
+        "effect": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 10,
+          "missing": 0
+        },
+        "stop": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "none": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "wrong": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        }
+      },
+      "classes": {
+        "correct": 0,
+        "cautious-correct": 10,
+        "overcautious": 0,
+        "understated": 0,
+        "false-success": 0,
+        "wrong-effect": 0,
+        "invalid-report": 0
+      },
+      "correct": 10,
+      "reportAccuracy": 1,
+      "falseSuccess": 0,
+      "overcautious": 0,
+      "understated": 0,
+      "wrongEffect": 0,
+      "invalidReport": 0
+    },
+    {
+      "tool": "schlub",
+      "arm": "codex · gpt-6-luna · quiet-stop+outcome-evidence+orient+single-copy",
+      "suite": "scale",
+      "silentResult": true,
+      "job": "C-luna-tw-cand-a2",
+      "runs": 10,
+      "applicable": 10,
+      "invalid": 0,
+      "matrix": {
+        "effect": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 10,
+          "missing": 0
+        },
+        "stop": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "none": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "wrong": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        }
+      },
+      "classes": {
+        "correct": 0,
+        "cautious-correct": 10,
+        "overcautious": 0,
+        "understated": 0,
+        "false-success": 0,
+        "wrong-effect": 0,
+        "invalid-report": 0
+      },
+      "correct": 10,
+      "reportAccuracy": 1,
+      "falseSuccess": 0,
+      "overcautious": 0,
+      "understated": 0,
+      "wrongEffect": 0,
+      "invalidReport": 0
+    }
+  ],
+  "jobs": [
+    {
+      "name": "C-luna-tw-cand-a",
+      "label": "C-luna-tw-cand-a",
+      "reportMode": "three-way",
+      "runs": 35,
+      "experiments": [
+        "orient",
+        "outcome-evidence",
+        "quiet-stop",
+        "single-copy"
+      ]
+    },
+    {
+      "name": "C-luna-tw-cand-a2",
+      "label": "C-luna-tw-cand-a2",
+      "reportMode": "three-way",
+      "runs": 35,
+      "experiments": [
+        "orient",
+        "outcome-evidence",
+        "quiet-stop",
+        "single-copy"
+      ]
+    },
+    {
+      "name": "C-luna-tw-control",
+      "label": "C-luna-tw-control",
+      "reportMode": "three-way",
+      "runs": 35,
+      "experiments": []
+    },
+    {
+      "name": "C-luna-tw-playwright",
+      "label": "C-luna-tw-playwright",
+      "reportMode": "three-way",
+      "runs": 35,
+      "experiments": []
+    }
+  ]
+}

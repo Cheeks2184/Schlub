@@ -295,6 +295,38 @@ async fn a_part_revision_is_compared_in_its_part() {
     h.close().await;
 }
 
+/// An expectation whose target has no `within` on a page too large to read
+/// whole is refused before input with advice about the expectation, not the
+/// action's (already scoped) target; the same expectation scoped to the part
+/// verifies (S13 targeted runs: 29 of 29 such refusals were the expectation).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_unscoped_expectation_on_a_huge_page_is_named_in_the_refusal() {
+    let h = H::start().await;
+    h.open(&format!("rows={HUGE}")).await;
+    let billing = json!({"role": "region", "name": "Billing"});
+    let save = json!({"role": "button", "name": "Save", "within": billing});
+    let o = h
+        .call(
+            "act",
+            json!({"kind": "click", "target": save, "expect": {"kind": "textEquals", "target": {"role": "status"}, "text": "Saved"}}),
+        )
+        .await;
+    assert_eq!((code(&o), o.effect), ("budget_exceeded", Effect::None), "{}", show(&o));
+    let e = o.error.as_ref().unwrap();
+    assert!(e.message.contains("`expect`") && e.message.contains("Nothing was sent"), "{}", show(&o));
+    let d = e.detail.as_ref().unwrap();
+    assert_eq!(d["in"], "expect", "{d}");
+    assert!(d["scopes"].as_array().is_some_and(|s| s.iter().any(|x| x["name"] == "Billing")), "{d}");
+    assert!(h.ledger(0).await.is_empty(), "nothing was sent");
+    // Scoped to the part, the same expectation verifies.
+    let o = h
+        .call("act", json!({"kind": "click", "target": save, "expect": {"kind": "textEquals", "target": {"role": "status", "within": billing}, "text": "Saved"}}))
+        .await;
+    assert!(o.ok && o.effect == Effect::Verified, "{}", show(&o));
+    assert_eq!(h.ledger(1).await, vec!["save Leeds"]);
+    h.close().await;
+}
+
 /// Hidden text is not found, and a page that reads whole gives the same
 /// answers through the same search.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -544,6 +576,45 @@ async fn a_find_keeps_refs_from_an_earlier_view_working() {
     let gone = json!({"kind": "hidden", "target": {"role": "listitem", "hasText": "Item 0002"}});
     let o = h.call("act", json!({"kind": "click", "target": {"ref": del}, "expect": gone})).await;
     assert!(o.ok && o.effect == Effect::Verified, "the view's button ref still works: {}", show(&o));
+    h.close().await;
+}
+
+/// A virtual list draws its rows again once a scroll stops, so the row a
+/// scroll-to found is at once reused for another item. The answer must still
+/// name the item it found, with a found view whose refs act on that item, on
+/// every seed (S13 baseline: on T1 each scroll-to answered a stale target and
+/// no found view, because reading the found item again by its description
+/// resolved the list's ref from `find` in a whole-page read, which retired it).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_scroll_to_on_a_virtual_list_names_the_item_it_found() {
+    let h = H::start().await;
+    for (n, seed) in [1, 2, 4, 5, 6, 7].into_iter().enumerate() {
+        let item = format!("Item {:04}", 40 + 7 * seed);
+        h.ok("navigate", json!({"kind": "go", "url": h.fx.s3_url(&format!("list?seed={seed}"))})).await;
+        let d = h.ok("observe", json!({"find": item})).await;
+        assert_eq!(d["total"], 0, "seed {seed}: not drawn yet: {d}");
+        let list = d["scrollable"][0]["ref"].clone();
+        let o = h.call("act", d["scrollable"][0]["scrollTo"].clone()).await;
+        assert!(o.ok, "seed {seed}: {}", show(&o));
+        let data = o.data.clone().unwrap();
+        let found = &data["found"];
+        assert!(found.to_string().contains(&item), "seed {seed}: the found view shows the item: {}", show(&o));
+        // The answer's target is the found item as it is now: readable.
+        let v = h.ok("observe", json!({"view": "semantic", "scope": {"ref": data["target"]["ref"]}, "interactive": false})).await;
+        assert!(v.to_string().contains(&item), "seed {seed}: {v}");
+        // The list's ref from `find` survived the read inside it.
+        let o = h.call("act", json!({"kind": "scroll", "target": {"ref": list}, "dy": 1})).await;
+        assert!(code(&o) != "stale_ref", "seed {seed}: the list ref still works: {}", show(&o));
+        // The found view's Delete deletes that item and no other.
+        let del =
+            found["nodes"].as_array().unwrap().iter().find(|n| n["name"] == "Delete").expect("a Delete in the found view")["ref"].clone();
+        let gone = json!({"kind": "hidden", "target": {"role": "listitem", "hasText": item, "within": {"ref": list}}});
+        let o = h.call("act", json!({"kind": "click", "target": {"ref": del}, "expect": gone})).await;
+        assert!(o.ok && o.effect == Effect::Verified, "seed {seed}: {}", show(&o));
+        let ledger = h.ledger(n + 1).await;
+        assert_eq!(ledger.len(), n + 1, "seed {seed}: one delete per seed: {ledger:?}");
+        assert_eq!(ledger[n], format!("delete {}", &item[5..]), "seed {seed}");
+    }
     h.close().await;
 }
 

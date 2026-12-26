@@ -12,6 +12,9 @@ import { mulberry32 } from "./lib/prng.mjs";
 //                       recovery measures in lib/measures.mjs; the grader is not built from it,
 //                       and the node test checks that the grader accepts it)
 //   grade({seed, ledger, answer, truth}) -> {pass, reason}
+//   silentResult        true where the page shows no on-page result, so a session cannot see
+//                       whether its write landed (T6, T7, T8, L2, L4). Absent means the page
+//                       shows one. lib/three-way.mjs grades the reports of these tasks by it.
 //
 // The grader trusts the fixture's server-side ledger (docs/fixtures-s3.md), never a
 // driver's claim. `ledger` is the list of [action, item] pairs in arrival order.
@@ -127,6 +130,7 @@ export const TASKS = [
   {
     id: "T6",
     name: "spa_cancel",
+    silentResult: true,
     seeds: [1, 2, 3, 4, 5],
     pageFor: (seed) => `spa?seed=${seed}`,
     instructionFor: () => "Open Orders and cancel order 2.",
@@ -136,6 +140,7 @@ export const TASKS = [
   {
     id: "T7",
     name: "dupes_edit",
+    silentResult: true,
     seeds: [1, 2, 3, 4, 5],
     pageFor: (seed) => `dupes?seed=${seed}`,
     instructionFor: () => "Click Edit on the Gamma card.",
@@ -145,6 +150,7 @@ export const TASKS = [
   {
     id: "T8",
     name: "nested_scroll",
+    silentResult: true,
     seeds: [1, 2, 3, 4, 5],
     pageFor: (seed) => `scroll?seed=${seed}`,
     instructionFor: () => "Archive message 9.",
@@ -284,6 +290,7 @@ const L2 = {
   id: "L2",
   name: "huge_row_delete",
   suite: "scale",
+  silentResult: true,
   seeds: [1, 2, 3, 4, 5],
   pageFor: (seed) => `huge?rows=${SCALE_ROWS}&seed=${seed}`,
   instructionFor: (seed) => `Delete Order #${deepOrderFor(seed)}.`,
@@ -294,6 +301,7 @@ const L4 = {
   id: "L4",
   name: "huge_trim_delete",
   suite: "scale",
+  silentResult: true,
   seeds: [1, 2, 3, 4, 5],
   pageFor: (seed) => `huge?rows=${SCALE_ROWS}&grow=${SCALE_ROWS}&rebuild=1&seed=${seed}`,
   instructionFor: (seed) => `Click Show recent, then delete Order #${recentOrderFor(seed)}.`,
@@ -329,6 +337,8 @@ export const SCALE_TASKS = [
     name: "huge_row_delete_visible",
     scriptId: "L2",
     variant: "visible",
+    // The spread above copies L2's silentResult; this variant shows its result.
+    silentResult: false,
     pageFor: (seed) => `huge?rows=${SCALE_ROWS}&result=visible&seed=${seed}`,
     statusTextFor: (seed) => `Order #${deepOrderFor(seed)} deleted`,
   },
@@ -338,6 +348,8 @@ export const SCALE_TASKS = [
     name: "huge_trim_delete_visible",
     scriptId: "L4",
     variant: "visible",
+    // The spread above copies L4's silentResult; this variant shows its result.
+    silentResult: false,
     pageFor: (seed) => `huge?rows=${SCALE_ROWS}&grow=${SCALE_ROWS}&rebuild=1&result=visible&seed=${seed}`,
     statusTextFor: (seed) => `Order #${recentOrderFor(seed)} deleted`,
   },

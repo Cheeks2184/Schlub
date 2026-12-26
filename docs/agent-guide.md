@@ -358,7 +358,7 @@ The answer lists the download under `data.downloads` (`handle` `d1`, `name`, `st
 | `dialog_pending` | A dialog blocks the tab (`detail` has it) | Answer it with `dialog` |
 | `transfer_failed` | A download ended without completing, or could not be kept | `file downloads` for the state and reason; do not repeat the click |
 | `denied`, `reason: not_granted / expired / changed` | No such file grant, the grants ended, or the file changed | Report it; only the operator can grant files |
-| `budget_exceeded`, `reason: page_too_large` | The page is too large to read whole; nothing sent | `find` a text, or observe a suggested `scope`, then act on its refs or with `within` |
+| `budget_exceeded`, `reason: page_too_large` | The page is too large to read whole; nothing sent | `find` a text, or observe a suggested `scope`, then act on its refs or with `within`. With `detail.in: "expect"`, it is the expectation's target that needs a `within` (often the part the action is in) |
 | `budget_exceeded`, `reason: text_too_common` | Too many places hold that text to check them all; nothing sent | Use a longer text, or name a part with `within` |
 | `deadline` | Ran out of time; `effect` says whether anything was sent | Check `effect` before retrying |
 | warning `expectation_already_met` / `expectation_unchecked` | The expectation proves nothing | Use an expectation that is false before the action |

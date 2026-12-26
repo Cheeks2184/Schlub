@@ -15,6 +15,31 @@ use crate::policy::{Access, OriginPolicy, Refusal, redact_url};
 use crate::protocol::outcome::ErrorCode;
 use crate::protocol::request::{NavKind, NavigateArgs};
 
+/// `--experiment orient`: the first view's budget. Smaller than an observe's
+/// default (8 KiB, 100 nodes): enough for an ordinary page whole, and a cursor
+/// for the rest.
+const ORIENT_BYTES: usize = 6 * 1024;
+const ORIENT_NODES: usize = 60;
+/// The longest an orientation waits for the page to settle first.
+const ORIENT_SETTLE: std::time::Duration = std::time::Duration::from_millis(1000);
+/// The longest the whole orientation may take, and the share of the
+/// navigation's own deadline it always leaves for the answer: a first look
+/// is a convenience and must never turn a finished navigation into a timeout.
+const ORIENT_MAX: std::time::Duration = std::time::Duration::from_millis(2500);
+const ORIENT_RESERVE: std::time::Duration = std::time::Duration::from_millis(250);
+/// Visible headings, at most 12, each cut to 100 characters.
+const HEADINGS_JS: &str = r#"(() => {
+  const out = [];
+  for (const h of document.querySelectorAll('h1,h2,h3,h4,h5,h6,[role=heading]')) {
+    if (out.length >= 12) break;
+    if (!h.getClientRects().length) continue;
+    const level = Number(h.getAttribute('aria-level')) || Number((h.tagName.match(/^H(\d)$/) || [])[1]) || 2;
+    const text = (h.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 100);
+    if (text) out.push({ level, text });
+  }
+  return JSON.stringify(out);
+})()"#;
+
 #[derive(Debug)]
 pub struct Navigated {
     pub data: Value,
@@ -163,16 +188,89 @@ impl Session {
             .await
             .ok()
             .and_then(|v| v["result"]["value"].as_str().map(|t| super::locate::truncate(t, 200)));
-        Ok(Navigated {
-            data: json!({
-                "url": redact_url(&url),
-                "title": title,
-                "until": args.until.lifecycle_event(),
-                "document": loader.as_deref().map(|l| self.document_handle(l)),
-                "source": "untrusted_page",
-            }),
-            download: false,
-        })
+        let mut data = json!({
+            "url": redact_url(&url),
+            "title": title,
+            "until": args.until.lifecycle_event(),
+            "document": loader.as_deref().map(|l| self.document_handle(l)),
+            "source": "untrusted_page",
+        });
+        if self.experiments.orient {
+            self.orientation(&mut data, deadline).await;
+        }
+        Ok(Navigated { data, download: false })
+    }
+
+    /// `--experiment orient` (S13 H1): a first look at the page in the
+    /// navigation's answer, so the read that nearly every agent makes next
+    /// (the S13 baseline: most sessions' second call) is already done.
+    ///
+    /// * A page that can be read whole: `data.view`, an ordinary semantic view
+    ///   within [`ORIENT_BYTES`] and [`ORIENT_NODES`], with its revision (a
+    ///   later delta can start from it) and a cursor when the page has more.
+    ///   Its headings are records of the view; when the view is cut,
+    ///   `data.outline` lists the page's first headings too.
+    /// * A page too large to read whole: `data.orientation`, its headings and
+    ///   named parts with the advice that observe would give, so the refused
+    ///   whole-page read is never needed.
+    ///
+    /// Best effort and bounded: the page gets a short settle first (a script
+    /// that renders after DOMContentLoaded), and any failure leaves the answer
+    /// as it would be without the experiment. Page content, marked as such.
+    async fn orientation(&self, data: &mut Value, deadline: Instant) {
+        let now = Instant::now();
+        let Some(end) = deadline.checked_sub(ORIENT_RESERVE).map(|d| d.min(now + ORIENT_MAX)).filter(|e| *e > now) else {
+            return;
+        };
+        self.settle_since(now, end.min(now + ORIENT_SETTLE)).await;
+        let deadline = end;
+        let a = crate::protocol::request::ObserveArgs {
+            view: crate::protocol::request::View::Semantic,
+            include_text: false,
+            max_bytes: ORIENT_BYTES,
+            max_nodes: ORIENT_NODES,
+            scope: None,
+            depth: None,
+            since: None,
+            cursor: None,
+            find: None,
+        };
+        match self.observe(&a, deadline).await {
+            Ok(v) => {
+                // Cut at the budget: the headings past the cut, so the
+                // caller can choose a part to read instead of paging on.
+                if v["truncated"] == true
+                    && let Some(headings) = self.headings(deadline).await
+                {
+                    data["outline"] = json!({"headings": headings, "source": "untrusted_page"});
+                }
+                data["view"] = v;
+            }
+            Err(e) if super::locate::is_page_too_large(&e) => {
+                let scopes = e.detail.as_ref().map(|d| d["scopes"].clone()).unwrap_or(Value::Null);
+                let headings = self.headings(deadline).await.unwrap_or_default();
+                data["orientation"] = json!({
+                    "tooLarge": true,
+                    "headings": headings,
+                    "scopes": scopes,
+                    "advice": e.message,
+                    "source": "untrusted_page",
+                });
+            }
+            Err(_) => {}
+        }
+    }
+
+    /// The page's first headings (level and text), read in Schlub's world
+    /// without the accessibility tree, which a too-large page cannot afford.
+    async fn headings(&self, deadline: Instant) -> Option<Vec<Value>> {
+        let ctx = self.world(deadline).await.ok()?;
+        let r = self
+            .page("Runtime.evaluate", json!({"expression": HEADINGS_JS, "contextId": ctx, "returnByValue": true}), deadline)
+            .await
+            .ok()?;
+        let v: Value = serde_json::from_str(r["result"]["value"].as_str()?).ok()?;
+        v.as_array().cloned()
     }
 
     /// `stop`: what the browser's stop button does. Loading that was under way

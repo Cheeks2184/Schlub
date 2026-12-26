@@ -152,6 +152,13 @@ pub async fn fresh_index(session: &Session, deadline: Instant) -> Res<(PageIndex
     ))
 }
 
+/// The whole-page refusal's general advice; a caller that knows which part of
+/// a request needed the whole page replaces it with something more specific
+/// (`act.rs`, an expectation's target).
+pub const TOO_LARGE_ADVICE: &str = "This page is too large to read whole. To find something on it, observe with `find` and a text it holds: you get each \
+     place with refs. To read one part, observe with a `scope` (a role and name, css, a ref, or a role with `hasText`), \
+     then act on the refs it returns, or give a target `within` that part.";
+
 /// Whether an error is the whole-page refusal of [`fresh_index`].
 pub fn is_page_too_large(e: &BrowserError) -> bool {
     e.code == ErrorCode::BudgetExceeded && e.detail.as_ref().is_some_and(|d| d["reason"] == "page_too_large")
@@ -238,13 +245,8 @@ impl Session {
                 }
             }
         }
-        BrowserError::new(
-            ErrorCode::BudgetExceeded,
-            "This page is too large to read whole. To find something on it, observe with `find` and a text it holds: you get each \
-             place with refs. To read one part, observe with a `scope` (a role and name, css, a ref, or a role with `hasText`), \
-             then act on the refs it returns, or give a target `within` that part.",
-        )
-        .detail(json!({"reason": "page_too_large", "limitBytes": crate::limits::MAX_CDP_MESSAGE, "scopes": scopes}))
+        BrowserError::new(ErrorCode::BudgetExceeded, TOO_LARGE_ADVICE)
+            .detail(json!({"reason": "page_too_large", "limitBytes": crate::limits::MAX_CDP_MESSAGE, "scopes": scopes}))
     }
 
     /// An index in which `sel` can be resolved. Normally the whole page. On a
@@ -312,8 +314,22 @@ impl Session {
         if (self.experiments.scoped_reads && self.countable(sel)) || self.rooted_ref(sel) {
             return self.scope_index_partial(sel, deadline).await;
         }
+        // Likewise a scope inside such a ref (`{hasText, within: {ref}}`):
+        // resolving that ref in a whole-page read gives it another identity
+        // context and retires it (S13: the found view of a scroll-to on T1's
+        // list, whose container ref came from `find`, retired the container
+        // and answered stale_ref on every seed). `index_for` has the same rule.
+        if let Some(w) = &sel.within
+            && self.rooted_ref(w)
+        {
+            return self.scope_index_partial(w, deadline).await;
+        }
         match fresh_index(self, deadline).await {
-            Err(e) if is_page_too_large(&e) => self.scope_index_partial(sel, deadline).await,
+            Err(e) if is_page_too_large(&e) => match &sel.within {
+                // As in `index_for`: the container is the part to read.
+                Some(w) if !matches!(sel.kind, SelectorKind::Ref(_)) => self.scope_index_partial(w, deadline).await,
+                _ => self.scope_index_partial(sel, deadline).await,
+            },
             other => other,
         }
     }
@@ -936,6 +952,9 @@ impl Session {
     /// frames, so the agent can choose one by ref or name its frame.
     async fn not_found(&self, idx: &PageIndex, loader: &str, sel: &Selector, deadline: Instant) -> BrowserError {
         let plain = BrowserError::new(ErrorCode::NotFound, format!("No {} was found on the page.", Self::describe(sel)));
+        if let Some(e) = self.under_heading(idx, loader, sel, deadline).await {
+            return e;
+        }
         if sel.frame.is_some() || sel.within.is_some() || idx.frames.is_empty() || idx.subtree.is_some() {
             return plain;
         }
@@ -963,6 +982,46 @@ impl Session {
         );
         e.candidates = found.iter().take(MAX_CANDIDATES).map(|h| self.candidate(idx, loader, *h)).collect();
         e
+    }
+
+    /// A target sought `within` a heading, which holds only its own text, is
+    /// answered with the matches in the section that heading names, as
+    /// candidates with refs. Views place controls by their section heading
+    /// (`in: "Gamma"`), and agents read that as containment: the S13 runs saw
+    /// 71 `not_found` answers for a button inside a heading, most followed by
+    /// a give-up or another guess. The refusal is unchanged (`not_found`,
+    /// nothing sent) and nothing is resolved for the caller: it chooses a ref.
+    /// With candidates, an action stops waiting once the page is quiet
+    /// (`act.rs`, as for matches only inside frames).
+    async fn under_heading(&self, idx: &PageIndex, loader: &str, sel: &Selector, deadline: Instant) -> Option<BrowserError> {
+        let w = sel.within.as_deref()?;
+        // A heading narrowed by `hasText` names one of several: not handled here.
+        let SelectorKind::Role { role, name: Some(heading), has_text: None, .. } = &w.kind else { return None };
+        if role != "heading" || w.within.is_some() || sel.frame.is_some() || idx.subtree.is_some() {
+            return None;
+        }
+        let bare = Selector { kind: sel.kind.clone(), within: None, frame: None };
+        let hits = self.matches_in(idx, &bare, None, deadline).await.ok()?;
+        let wanted = crate::protocol::request::normalize_ws(heading);
+        let under: Vec<Hit> = hits
+            .into_iter()
+            .filter(|h| matches!(h, Hit::Node(i) if idx.section(*i).is_some_and(|s| idx.nodes[s].role == "heading" && idx.nodes[s].name == wanted)))
+            .collect();
+        if under.is_empty() {
+            return None;
+        }
+        let what = Self::describe(&bare);
+        let mut e = BrowserError::new(
+            ErrorCode::NotFound,
+            format!(
+                "No {} was found: a heading holds only its own text. {} {what} {} in the section under the heading named {heading:?}. Choose one by its ref from `candidates`, or give `within` the row, card or region around it.",
+                Self::describe(sel),
+                under.len(),
+                if under.len() == 1 { "is" } else { "are" },
+            ),
+        );
+        e.candidates = under.iter().take(MAX_CANDIDATES).map(|h| self.candidate(idx, loader, *h)).collect();
+        Some(e)
     }
 
     /// A target for a hit, issuing or reusing its ref.
