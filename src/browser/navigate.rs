@@ -208,6 +208,8 @@ impl Session {
     /// * A page that can be read whole: `data.view`, an ordinary semantic view
     ///   within [`ORIENT_BYTES`] and [`ORIENT_NODES`], with its revision (a
     ///   later delta can start from it) and a cursor when the page has more.
+    ///   Its headings are records of the view; when the view is cut,
+    ///   `data.outline` lists the page's first headings too.
     /// * A page too large to read whole: `data.orientation`, its headings and
     ///   named parts with the advice that observe would give, so the refused
     ///   whole-page read is never needed.
@@ -234,7 +236,16 @@ impl Session {
             find: None,
         };
         match self.observe(&a, deadline).await {
-            Ok(v) => data["view"] = v,
+            Ok(v) => {
+                // Cut at the budget: the headings past the cut, so the
+                // caller can choose a part to read instead of paging on.
+                if v["truncated"] == true
+                    && let Some(headings) = self.headings(deadline).await
+                {
+                    data["outline"] = json!({"headings": headings, "source": "untrusted_page"});
+                }
+                data["view"] = v;
+            }
             Err(e) if super::locate::is_page_too_large(&e) => {
                 let scopes = e.detail.as_ref().map(|d| d["scopes"].clone()).unwrap_or(Value::Null);
                 let headings = self.headings(deadline).await.unwrap_or_default();

@@ -257,13 +257,33 @@ async fn orient_answers_a_navigation_with_a_first_view() {
     let delta = h.call("observe", json!({"view": "delta", "since": rev})).await;
     assert!(delta.ok, "a delta starts from it: {}", show(&delta));
 
-    // More than the budget: the rest is a cursor away.
+    // More than the budget: the rest is a cursor away, and the pages put
+    // together are the whole view, the same as an observe would give.
     let d = h.ok("navigate", json!({"kind": "go", "url": h.fx.s3_url("table?seed=1")})).await;
     let v = &d["view"];
-    assert!(v["nodes"].as_array().unwrap().len() <= 60, "{d}");
-    let cursor = v["cursor"].as_str().expect("a cursor for the rest").to_string();
-    let more = h.ok("observe", json!({"cursor": cursor})).await;
-    assert!(!more["nodes"].as_array().unwrap().is_empty(), "{more}");
+    assert!(v["nodes"].as_array().unwrap().len() <= 60 && v.to_string().len() <= 6 * 1024 + 512, "within its budget: {d}");
+    assert_eq!(d["outline"]["source"], "untrusted_page", "the outline of a cut view: {d}");
+    let mut all = v["nodes"].as_array().unwrap().clone();
+    let mut cursor = v["cursor"].as_str().expect("a cursor for the rest").to_string();
+    loop {
+        let more = h.ok("observe", json!({"cursor": cursor, "maxNodes": 500, "maxBytes": 32768})).await;
+        all.extend(more["nodes"].as_array().unwrap().iter().cloned());
+        match more["cursor"].as_str() {
+            Some(c) => cursor = c.to_string(),
+            None => break,
+        }
+    }
+    let whole = h.ok("observe", json!({"view": "semantic", "maxNodes": 500, "maxBytes": 32768})).await;
+    assert_eq!(whole["truncated"], false, "{whole}");
+    assert_eq!(json!(all), whole["nodes"], "the cursor reconstructs the full view");
+
+    // Protected values stay withheld.
+    let d = h.ok("navigate", json!({"kind": "go", "url": h.fx.s3_url("protected?seed=1")})).await;
+    let text = d.to_string();
+    assert!(text.contains("\"protected\":true"), "{d}");
+    for m in ["MARKER-PW-1", "MARKER-OTP-2", "MARKER-CC-3", "MARKER-MASK-4", "MARKER-PIN-5", "MARKER-TOKEN-6"] {
+        assert!(!text.contains(m), "{m} withheld: {d}");
+    }
 
     // Too large to read whole: headings and parts, never the refused read.
     let d = h.ok("navigate", json!({"kind": "go", "url": h.fx.s3_url("huge?seed=1&rows=6000")})).await;
