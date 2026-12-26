@@ -1298,7 +1298,9 @@ impl Peer {
         }
         let p = json!({"_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28"},
                        "name": format!("schlub_{}", req["op"].as_str().unwrap()), "arguments": args});
-        self.request("tools/call", p).await["result"]["structuredContent"].clone()
+        // The text copy: the only one by default since S13 (`single-copy`).
+        let r = self.request("tools/call", p).await;
+        serde_json::from_str(r["result"]["content"][0]["text"].as_str().expect("text content")).unwrap()
     }
 }
 

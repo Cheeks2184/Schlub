@@ -36,14 +36,19 @@ pub struct RunConfig {
     pub grants: Arc<crate::transfer::Grants>,
 }
 
-/// S4a measured experiments (docs/s4a.md#experiments). Each changes default
-/// behaviour only when the operator starts Schlub with `--experiment NAME`, so
-/// a benchmark can compare it with the default on identical tasks. Requests
-/// are the same either way, and so are tool lists and instructions except
-/// under `compact-tools`, which changes only the MCP projection of the same
-/// operations; `session info` reports which are on so results are never
-/// mistaken for the default.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+/// Measured behaviour switches (docs/s4a.md#experiments, docs/s13.md). Each
+/// departs from the default only when the operator starts Schlub with
+/// `--experiment NAME`, so a benchmark can compare it with the default on
+/// identical tasks. Requests are the same either way, and so are tool lists and
+/// instructions except under `compact-tools`, which changes only the MCP
+/// projection of the same operations. `session info` reports every switch that
+/// departs from the default, so results are never mistaken for it.
+///
+/// Since the S13 adoption (candidate A, evidence/s13/increments), four former
+/// experiments are the default: `outcome_evidence`, `quiet_stop`, `orient` and
+/// `single_copy`. Each keeps an operator-only `no-…` switch that restores the
+/// earlier behaviour, for rollback and for measuring each part alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Experiments {
     /// #9: an action that can write and names no `return` answers with a delta
     /// of the newest view instead of a summary.
@@ -83,37 +88,63 @@ pub struct Experiments {
     pub single_copy: bool,
 }
 
+impl Default for Experiments {
+    /// The default build: the S13 adoptions on, every other switch off.
+    fn default() -> Self {
+        Experiments {
+            write_delta: false,
+            network_hints: false,
+            scoped_reads: false,
+            outcome_evidence: true,
+            quiet_stop: true,
+            strict_expect: false,
+            orient: true,
+            compact_tools: false,
+            single_copy: true,
+        }
+    }
+}
+
 impl Experiments {
+    /// Every switch an operator can name, in report order.
     pub const NAMES: &'static [&'static str] = &[
         "write-delta",
         "network-hints",
         "scoped-reads",
-        "outcome-evidence",
-        "quiet-stop",
+        "no-outcome-evidence",
+        "no-quiet-stop",
         "strict-expect",
-        "orient",
+        "no-orient",
         "compact-tools",
-        "single-copy",
+        "no-single-copy",
     ];
 
-    /// Turn one on by name. Unknown names are refused, never ignored.
+    /// The S13 adoptions: their old names now refer to the default.
+    const ADOPTED: &'static [&'static str] = &["outcome-evidence", "quiet-stop", "orient", "single-copy"];
+
+    /// Apply one switch by name. Unknown names are refused, never ignored. A
+    /// former experiment that is now the default is refused with a message
+    /// saying so, so an arm is never labelled with a switch that does nothing.
     pub fn enable(&mut self, name: &str) -> Result<(), String> {
         match name {
             "write-delta" => self.write_delta = true,
             "network-hints" => self.network_hints = true,
             "scoped-reads" => self.scoped_reads = true,
-            "outcome-evidence" => self.outcome_evidence = true,
-            "quiet-stop" => self.quiet_stop = true,
+            "no-outcome-evidence" => self.outcome_evidence = false,
+            "no-quiet-stop" => self.quiet_stop = false,
             "strict-expect" => self.strict_expect = true,
-            "orient" => self.orient = true,
+            "no-orient" => self.orient = false,
             "compact-tools" => self.compact_tools = true,
-            "single-copy" => self.single_copy = true,
+            "no-single-copy" => self.single_copy = false,
+            adopted if Self::ADOPTED.contains(&adopted) => {
+                return Err(format!("{adopted:?} is on by default since S13; `no-{adopted}` turns it off"));
+            }
             other => return Err(format!("unknown experiment {other:?} (known: {})", Self::NAMES.join(", "))),
         }
         Ok(())
     }
 
-    /// The names of those that are on.
+    /// The names of the switches that depart from the default.
     pub fn enabled(&self) -> Vec<&'static str> {
         // Sized by NAMES: a switch added to one and not the other fails to
         // compile (S13 review: two were missing here, so `session info`
@@ -122,12 +153,12 @@ impl Experiments {
             self.write_delta,
             self.network_hints,
             self.scoped_reads,
-            self.outcome_evidence,
-            self.quiet_stop,
+            !self.outcome_evidence,
+            !self.quiet_stop,
             self.strict_expect,
-            self.orient,
+            !self.orient,
             self.compact_tools,
-            self.single_copy,
+            !self.single_copy,
         ];
         Self::NAMES.iter().zip(on).filter(|(_, b)| *b).map(|(n, _)| *n).collect()
     }

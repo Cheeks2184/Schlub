@@ -64,9 +64,10 @@ Options:
                          chrome-canary, chromium, chromium-browser) or a path to the binary.
                          Defaults to $SCHLUB_ENGINE, then the first installed stable browser.
                          `schlub doctor` lists what is installed and compatible.
-  --experiment NAME      Operator-only measurement switch, off by default: write-delta,
-                         network-hints, scoped-reads (docs/s4a.md#experiments), outcome-evidence,
-                         quiet-stop, strict-expect, orient, compact-tools or single-copy
+  --experiment NAME      Operator-only measurement switch: write-delta, network-hints,
+                         scoped-reads (docs/s4a.md#experiments), strict-expect or compact-tools
+                         turn an experiment on; no-outcome-evidence, no-quiet-stop, no-orient or
+                         no-single-copy turn off a default adopted in S13
                          (docs/s13.md#increments-3-to-5-as-built). Repeatable.
 
 File grants (S4c; off by default, docs/file-grants.md):

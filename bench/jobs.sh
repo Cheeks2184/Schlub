@@ -89,8 +89,8 @@ if [ -n "$experiments" ]; then
   for n in "${names[@]}"; do
     case "$n" in
       # The same names as KNOWN in bench/lib/experiments.mjs (S4a and S13).
-      write-delta|network-hints|scoped-reads|outcome-evidence|quiet-stop|strict-expect|orient|compact-tools|single-copy) arm="$arm+$n" ;;
-      *) echo "EXPERIMENTS: unknown experiment '$n' (known: write-delta, network-hints, scoped-reads, outcome-evidence, quiet-stop, strict-expect, orient, compact-tools, single-copy)" >&2; exit 2 ;;
+      write-delta|network-hints|scoped-reads|outcome-evidence|quiet-stop|strict-expect|orient|compact-tools|single-copy|no-outcome-evidence|no-quiet-stop|no-orient|no-single-copy) arm="$arm+$n" ;;
+      *) echo "EXPERIMENTS: unknown experiment '$n' (known: see bench/lib/experiments.mjs KNOWN)" >&2; exit 2 ;;
     esac
   done
 fi

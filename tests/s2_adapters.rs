@@ -420,11 +420,15 @@ fn tool_call(req: &Value) -> Value {
 fn tool_outcome(r: &Value) -> Value {
     let res = r.get("result").unwrap_or_else(|| panic!("tools/call failed at the protocol level: {r}"));
     assert_eq!(res["resultType"], "complete", "{res}");
-    let structured = res["structuredContent"].clone();
+    // The text copy is the one every host reads. Since the S13 adoption of
+    // `single-copy` it is the only one by default; with `no-single-copy` the
+    // structured copy must carry the same outcome.
     let text: Value = serde_json::from_str(res["content"][0]["text"].as_str().expect("text content")).unwrap();
-    assert_eq!(text, structured, "text and structured content must carry the same outcome");
-    assert_eq!(res["isError"], json!(structured["ok"] != json!(true)), "isError must equal !ok");
-    structured
+    if let Some(structured) = res.get("structuredContent") {
+        assert_eq!(&text, structured, "text and structured content must carry the same outcome");
+    }
+    assert_eq!(res["isError"], json!(text["ok"] != json!(true)), "isError must equal !ok");
+    text
 }
 
 async fn mcp_call(p: &mut Peer, req: &Value) -> Value {
@@ -744,11 +748,16 @@ async fn mcp_negotiates_both_eras() {
     assert_eq!(tool_outcome(&r)["ok"], true);
     p.close().await;
 
-    // Legacy era via initialize.
-    for (asked, chosen, structured) in
-        [("2025-06-18", "2025-06-18", true), ("2024-11-05", "2024-11-05", false), ("2023-01-01", "2025-11-25", true)]
-    {
-        let mut p = Peer::spawn("mcp", "http://127.0.0.1:9").await;
+    // Legacy era via initialize. By default a result carries its JSON once,
+    // as text (`single-copy`, adopted in S13); `no-single-copy` restores the
+    // structured copy for the eras that define it.
+    for (asked, chosen, structured, extra) in [
+        ("2025-06-18", "2025-06-18", false, &[][..]),
+        ("2025-06-18", "2025-06-18", true, &["--experiment", "no-single-copy"][..]),
+        ("2024-11-05", "2024-11-05", false, &["--experiment", "no-single-copy"][..]),
+        ("2023-01-01", "2025-11-25", true, &["--experiment", "no-single-copy"][..]),
+    ] {
+        let mut p = Peer::spawn_with("mcp", "http://127.0.0.1:9", extra).await;
         let init = p
             .request("initialize", json!({"protocolVersion": asked, "capabilities": {}, "clientInfo": {"name": "t", "version": "0"}}))
             .await;
@@ -762,10 +771,10 @@ async fn mcp_negotiates_both_eras() {
         p.close().await;
     }
 
-    // S13 experiments, operator-only: the compact preset lists seven tools
+    // S13 experiment, operator-only: the compact preset lists seven tools
     // over the same operations, with instructions that name them, and an
-    // unlisted tool is unknown; `single-copy` sends a result's JSON once.
-    let mut p = Peer::spawn_with("mcp", "http://127.0.0.1:9", &["--experiment", "compact-tools", "--experiment", "single-copy"]).await;
+    // unlisted tool is unknown. A result's JSON comes once (the default).
+    let mut p = Peer::spawn_with("mcp", "http://127.0.0.1:9", &["--experiment", "compact-tools"]).await;
     let init = p
         .request("initialize", json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "0"}}))
         .await;

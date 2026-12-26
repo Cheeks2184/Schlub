@@ -29,7 +29,7 @@
         "op": "act",
         "target": {
           "name": "City",
-          "ref": "e1",
+          "ref": "e2",
           "role": "textbox",
           "source": "untrusted_page"
         }
@@ -46,7 +46,7 @@
         "op": "act",
         "target": {
           "name": "Save",
-          "ref": "e2",
+          "ref": "e3",
           "role": "button",
           "source": "untrusted_page"
         }

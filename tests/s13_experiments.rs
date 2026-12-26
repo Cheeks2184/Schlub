@@ -1,8 +1,11 @@
-//! S13 experiments (`docs/s13.md#experiments`): operator-only switches, off by
-//! default, measured against the S13 baseline before any becomes a default.
-//! These tests check that each is off unless asked for, does what it says, and
-//! keeps the default's safety properties: an effect is never reported as more
-//! certain than it is, nothing is sent twice, and page text stays page text.
+//! S13 behaviour (`docs/s13.md#increments-3-to-5-as-built`). Four switches were
+//! measured as experiments and adopted as the default (candidate A):
+//! `outcome-evidence`, `quiet-stop`, `orient` and `single-copy`; each keeps an
+//! operator-only `no-…` switch. `strict-expect` and `compact-tools` stay
+//! experiments, off by default. These tests check the defaults and switches,
+//! that each does what it says, and that the safety properties hold: an effect
+//! is never reported as more certain than it is, nothing is sent twice, and
+//! page text stays page text.
 //!
 //! | experiment | hypothesis | what changes |
 //! |---|---|---|
@@ -91,21 +94,40 @@ fn cancel2_expect_hidden() -> Value {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn s13_experiments_are_off_unless_named_and_reported_when_on() {
+async fn s13_adoptions_are_on_by_default_and_each_can_be_turned_off() {
+    // The default build: candidate A's four switches are on, and `session
+    // info` reports no switch, since none departs from the default.
     let h = H::start(&[]).await;
+    h.go("spa/orders?seed=1&result=visible").await;
+    let o = h.call("act", json!({"kind": "click", "target": {"role": "button", "name": "Cancel order 3"}})).await;
+    assert!(o.ok && o.data.as_ref().is_some_and(|d| d.get("changes").is_some()), "{}", show(&o));
+    let d = h.ok("navigate", json!({"kind": "go", "url": h.fx.s3_url("spa/orders?seed=1")})).await;
+    assert!(d.get("view").is_some(), "{d}");
+    let info = h.ok("session", json!({"kind": "info"})).await;
+    assert!(info.get("experiments").is_none(), "{info}");
+    h.close().await;
+
+    // The `no-` switches restore the earlier behaviour, and every switch that
+    // departs from the default is reported, in a fixed order.
+    let all = ["no-outcome-evidence", "no-quiet-stop", "strict-expect", "no-orient", "compact-tools", "no-single-copy"];
+    let h = H::start(&all).await;
     h.go("spa/orders?seed=1&result=visible").await;
     let o = h.call("act", json!({"kind": "click", "target": {"role": "button", "name": "Cancel order 3"}})).await;
     assert!(o.ok && o.data.as_ref().is_some_and(|d| d.get("changes").is_none()), "{}", show(&o));
     let d = h.ok("navigate", json!({"kind": "go", "url": h.fx.s3_url("spa/orders?seed=1")})).await;
     assert!(d.get("view").is_none() && d.get("orientation").is_none(), "{d}");
+    let info = h.ok("session", json!({"kind": "info"})).await;
+    assert_eq!(info["experiments"], json!(all), "every switch that departs from the default is reported: {info}");
     h.close().await;
 
-    let all = ["outcome-evidence", "quiet-stop", "strict-expect", "orient", "compact-tools", "single-copy"];
-    let h = H::start(&all).await;
-    h.go("spa/orders?seed=1").await;
-    let info = h.ok("session", json!({"kind": "info"})).await;
-    assert_eq!(info["experiments"], json!(all), "every S13 switch that is on is reported: {info}");
-    h.close().await;
+    // A former experiment's name is refused with a message that says it is
+    // the default now, so a benchmark arm is never labelled with a no-op.
+    for name in ["outcome-evidence", "quiet-stop", "orient", "single-copy"] {
+        let out = std::process::Command::new(exe()).args(["stdio", "--experiment", name]).output().unwrap();
+        assert!(!out.status.success(), "{name}");
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(err.contains("on by default since S13") && err.contains(&format!("no-{name}")), "{name}: {err}");
+    }
 }
 
 /// The page's own status line reaches the caller with the unconfirmed result,
@@ -115,7 +137,7 @@ async fn s13_experiments_are_off_unless_named_and_reported_when_on() {
 /// verified action carries the record too, and a non-writing one does not.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn outcome_evidence_reports_what_the_page_showed_and_verifies_nothing() {
-    let h = H::start(&["outcome-evidence"]).await;
+    let h = H::start(&[]).await;
     h.go("spa/orders?seed=1&result=visible").await;
     let o = h.call_for("act", cancel2_expect_hidden(), Duration::from_secs(3)).await;
     assert_eq!((code(&o), o.effect), ("outcome_unknown", Effect::Unknown), "{}", show(&o));
@@ -156,7 +178,7 @@ async fn outcome_evidence_reports_what_the_page_showed_and_verifies_nothing() {
 /// text, and the record reads none.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn outcome_evidence_never_reads_field_values() {
-    let h = H::start(&["outcome-evidence"]).await;
+    let h = H::start(&[]).await;
     h.ok("navigate", json!({"kind": "go", "url": h.fx.form_url(Variant::Default)})).await;
     let o = h.call("act", json!({"kind": "fill", "target": {"label": "City"}, "text": "Zanzibar-7731"})).await;
     assert!(o.ok, "{}", show(&o));
@@ -173,7 +195,7 @@ async fn outcome_evidence_never_reads_field_values() {
 /// read "no message appeared" as failure and deleted again.)
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn outcome_evidence_counts_the_requests_a_silent_page_sent() {
-    let h = H::start(&["outcome-evidence"]).await;
+    let h = H::start(&[]).await;
     let never = |name: &str| json!({"kind": "visible", "target": {"text": format!("Editing {name} now")}});
     let edit = |name: &str| json!({"role": "button", "name": "Edit", "within": {"role": "article", "name": name}});
     h.go("dupes?seed=1").await;
@@ -190,7 +212,7 @@ async fn outcome_evidence_counts_the_requests_a_silent_page_sent() {
     assert_eq!(detail(&o)["changes"]["requests"], 0, "{}", show(&o));
     let msg = &o.error.as_ref().unwrap().message;
     // A zero count is not described: some requests are not counted.
-    assert!(msg.contains("not a sign that the action failed") && !msg.contains("request"), "{msg}");
+    assert!(msg.contains("not a sign that the action failed") && !msg.contains("network request"), "{msg}");
     assert_eq!(h.ledger(), ["edit Gamma"], "noop records nothing");
     h.close().await;
 }
@@ -200,7 +222,7 @@ async fn outcome_evidence_counts_the_requests_a_silent_page_sent() {
 /// section's ordinary text does (S13 review).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn outcome_evidence_never_reads_text_in_added_fields() {
-    let h = H::start(&["outcome-evidence"]).await;
+    let h = H::start(&[]).await;
     h.go("protected?reveal=1").await;
     let o = h.call("act", json!({"kind": "click", "target": {"role": "button", "name": "Save"}})).await;
     assert!(o.ok, "{}", show(&o));
@@ -229,7 +251,7 @@ async fn outcome_evidence_never_reads_text_in_added_fields() {
 /// server holds open keeps the wait going to the deadline.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn quiet_stop_ends_early_only_on_a_quiet_page() {
-    let h = H::start(&["quiet-stop"]).await;
+    let h = H::start(&[]).await;
     h.go("spa/orders?seed=2").await;
     let t = Instant::now();
     let o = h.call_for("act", cancel2_expect_hidden(), Duration::from_secs(10)).await;
@@ -256,7 +278,7 @@ async fn quiet_stop_ends_early_only_on_a_quiet_page() {
 
     // A held-open response: the request is in flight, so the page is never
     // quiet, and the wait runs to its deadline as without the experiment.
-    let h = H::start(&["quiet-stop"]).await;
+    let h = H::start(&[]).await;
     h.ok("navigate", json!({"kind": "go", "url": h.fx.form_url(Variant::Stall)})).await;
     h.ok("act", json!({"kind": "fill", "target": {"label": "City"}, "text": "Leeds"})).await;
     let t = Instant::now();
@@ -309,7 +331,7 @@ async fn strict_expect_refuses_an_expectation_already_met() {
 /// whole, its headings and parts instead of a read that would be refused.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn orient_answers_a_navigation_with_a_first_view() {
-    let h = H::start(&["orient"]).await;
+    let h = H::start(&[]).await;
     let d = h.ok("navigate", json!({"kind": "go", "url": h.fx.s3_url("spa/orders?seed=1")})).await;
     let v = &d["view"];
     assert_eq!(v["source"], "untrusted_page", "{d}");
@@ -373,7 +395,7 @@ async fn orient_answers_a_navigation_with_a_first_view() {
 /// the page lacks stands in for it here.)
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn quiet_stop_reports_a_missing_target_early_only_on_a_quiet_page() {
-    let h = H::start(&["quiet-stop"]).await;
+    let h = H::start(&[]).await;
     h.go("dupes?seed=1").await;
     let t0 = Instant::now();
     let o = h.call("act", json!({"kind": "click", "target": {"role": "button", "name": "Archive"}})).await;
