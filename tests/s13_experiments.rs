@@ -1,0 +1,237 @@
+//! S13 experiments (`docs/s13.md#experiments`): operator-only switches, off by
+//! default, measured against the S13 baseline before any becomes a default.
+//! These tests check that each is off unless asked for, does what it says, and
+//! keeps the default's safety properties: an effect is never reported as more
+//! certain than it is, nothing is sent twice, and page text stays page text.
+//!
+//! | experiment | hypothesis | what changes |
+//! |---|---|---|
+//! | `outcome-evidence` | H5 | a writing action reports what the page showed after its input (`changes`) |
+//! | `quiet-stop` | H6 | an unmet expectation stops waiting once the page has stayed quiet |
+//! | `strict-expect` | — | an expectation already true before the input is refused, nothing sent |
+
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use schlub::client::{Call, Client};
+use schlub::protocol::outcome::{Effect, Outcome};
+use schlub_fixture::{Fixture, Variant};
+use serde_json::{Value, json};
+
+fn exe() -> PathBuf {
+    PathBuf::from(env!("CARGO_BIN_EXE_schlub"))
+}
+
+struct H {
+    fx: Fixture,
+    c: Client,
+}
+
+impl H {
+    async fn start(experiments: &[&str]) -> H {
+        let fx = Fixture::start().await.expect("fixture starts");
+        let mut b = Client::builder(exe()).allow_origin(&fx.allowed_origin());
+        if let Ok(e) = std::env::var("SCHLUB_TEST_ENGINE")
+            && !e.is_empty()
+        {
+            b = b.engine(&e);
+        }
+        for x in experiments {
+            b = b.experiment(x);
+        }
+        let c = b.spawn().await.expect("controller starts");
+        H { fx, c }
+    }
+
+    async fn call_for(&self, op: &str, args: Value, timeout: Duration) -> Outcome {
+        self.c.call(Call::new(op, args).with_timeout(timeout)).await.expect("transport works")
+    }
+
+    async fn call(&self, op: &str, args: Value) -> Outcome {
+        self.call_for(op, args, Duration::from_secs(10)).await
+    }
+
+    async fn ok(&self, op: &str, args: Value) -> Value {
+        let o = self.call(op, args.clone()).await;
+        assert!(o.ok, "{op} {args} failed: {}", show(&o));
+        o.data.unwrap_or(Value::Null)
+    }
+
+    async fn go(&self, page: &str) {
+        self.ok("navigate", json!({"kind": "go", "url": self.fx.s3_url(page)})).await;
+    }
+
+    fn ledger(&self) -> Vec<String> {
+        self.fx.snapshot().s3.iter().map(|e| format!("{} {}", e.action, e.item)).collect()
+    }
+
+    async fn close(self) {
+        self.c.close().await.expect("controller exits cleanly");
+    }
+}
+
+fn show(o: &Outcome) -> String {
+    serde_json::to_string(o).unwrap_or_default()
+}
+
+fn code(o: &Outcome) -> &str {
+    o.error.as_ref().map_or("", |e| e.code.as_str())
+}
+
+fn detail(o: &Outcome) -> Value {
+    o.error.as_ref().and_then(|e| e.detail.clone()).unwrap_or(Value::Null)
+}
+
+/// Cancel order 2 on the orders page, expecting its button to go away, which
+/// that page never does: the expectation stays false whatever the page shows.
+fn cancel2_expect_hidden() -> Value {
+    json!({"kind": "click", "target": {"role": "button", "name": "Cancel order 2"},
+           "expect": {"kind": "hidden", "target": {"role": "button", "name": "Cancel order 2"}}})
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn s13_experiments_are_off_unless_named_and_reported_when_on() {
+    let h = H::start(&[]).await;
+    h.go("spa/orders?seed=1&result=visible").await;
+    let o = h.call("act", json!({"kind": "click", "target": {"role": "button", "name": "Cancel order 3"}})).await;
+    assert!(o.ok && o.data.as_ref().is_some_and(|d| d.get("changes").is_none()), "{}", show(&o));
+    h.close().await;
+
+    let h = H::start(&["outcome-evidence", "quiet-stop", "strict-expect"]).await;
+    h.go("spa/orders?seed=1").await;
+    let info = h.ok("session", json!({"kind": "info"})).await;
+    assert_eq!(info["experiments"], json!(["outcome-evidence", "quiet-stop", "strict-expect"]), "{info}");
+    h.close().await;
+}
+
+/// The page's own status line reaches the caller with the unconfirmed result,
+/// marked as page content, and the effect stays `unknown`: a page's words are
+/// evidence, not verification. A silent page says so with an empty list. A
+/// verified action carries the record too, and a non-writing one does not.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn outcome_evidence_reports_what_the_page_showed_and_verifies_nothing() {
+    let h = H::start(&["outcome-evidence"]).await;
+    h.go("spa/orders?seed=1&result=visible").await;
+    let o = h.call_for("act", cancel2_expect_hidden(), Duration::from_secs(3)).await;
+    assert_eq!((code(&o), o.effect), ("outcome_unknown", Effect::Unknown), "{}", show(&o));
+    let changes = &detail(&o)["changes"];
+    assert_eq!(changes["source"], "untrusted_page", "{changes}");
+    assert_eq!(changes["items"][0], json!({"kind": "message", "role": "status", "text": "Order 2 cancelled"}), "{changes}");
+    assert!(o.error.as_ref().unwrap().message.contains("detail.changes"), "{}", show(&o));
+
+    // The silent page: the write happens, nothing shows, and the record says so.
+    h.go("spa/orders?seed=2").await;
+    let o = h.call_for("act", cancel2_expect_hidden(), Duration::from_secs(3)).await;
+    assert_eq!(code(&o), "outcome_unknown", "{}", show(&o));
+    assert_eq!(detail(&o)["changes"]["items"], json!([]), "{}", show(&o));
+    assert!(o.error.as_ref().unwrap().message.contains("detail.changes is empty"), "{}", show(&o));
+
+    // Verified and unexpected answers carry it as data.changes.
+    h.go("spa/orders?seed=3&result=visible").await;
+    let o = h
+        .call(
+            "act",
+            json!({"kind": "click", "target": {"role": "button", "name": "Cancel order 1"},
+                   "expect": {"kind": "visible", "target": {"role": "status", "hasText": "Order 1 cancelled"}}}),
+        )
+        .await;
+    assert!(o.ok && o.effect == Effect::Verified, "{}", show(&o));
+    assert_eq!(o.data.as_ref().unwrap()["changes"]["items"][0]["text"], "Order 1 cancelled", "{}", show(&o));
+    let o = h.call("act", json!({"kind": "hover", "target": {"role": "button", "name": "Cancel order 3"}})).await;
+    assert!(o.ok && o.data.as_ref().unwrap().get("changes").is_none(), "hover writes nothing: {}", show(&o));
+    assert_eq!(h.ledger(), vec!["cancel 2", "cancel 2", "cancel 1"]);
+    h.close().await;
+}
+
+/// A typed value is never read into the record: the field's value is not page
+/// text, and the record reads none.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn outcome_evidence_never_reads_field_values() {
+    let h = H::start(&["outcome-evidence"]).await;
+    h.ok("navigate", json!({"kind": "go", "url": h.fx.form_url(Variant::Default)})).await;
+    let o = h.call("act", json!({"kind": "fill", "target": {"label": "City"}, "text": "Zanzibar-7731"})).await;
+    assert!(o.ok, "{}", show(&o));
+    let all = show(&o);
+    let changes = serde_json::to_string(&o.data.as_ref().unwrap()["changes"]).unwrap();
+    assert!(!changes.contains("Zanzibar-7731"), "{all}");
+    h.close().await;
+}
+
+/// A silent page stops waiting once quiet, well before the deadline, and says
+/// why; a result that comes late (0.6-1.2 s) still verifies; a response the
+/// server holds open keeps the wait going to the deadline.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn quiet_stop_ends_early_only_on_a_quiet_page() {
+    let h = H::start(&["quiet-stop"]).await;
+    h.go("spa/orders?seed=2").await;
+    let t = Instant::now();
+    let o = h.call_for("act", cancel2_expect_hidden(), Duration::from_secs(10)).await;
+    let took = t.elapsed();
+    assert_eq!((code(&o), o.effect), ("outcome_unknown", Effect::Unknown), "{}", show(&o));
+    assert!(detail(&o)["quiet"]["quietMs"].as_u64() == Some(2000), "{}", show(&o));
+    assert!(took < Duration::from_secs(5), "stopped early: {took:?}");
+    assert!(o.error.as_ref().unwrap().message.contains("stopped waiting"), "{}", show(&o));
+    assert_eq!(h.ledger(), vec!["cancel 2"], "nothing resent");
+
+    // Delayed confirmations are not lost: every seed's late result verifies.
+    for seed in 1..=5 {
+        h.go(&format!("spa/orders?seed={seed}&result=delayed")).await;
+        let o = h
+            .call(
+                "act",
+                json!({"kind": "click", "target": {"role": "button", "name": "Cancel order 2"},
+                       "expect": {"kind": "visible", "target": {"role": "status", "hasText": "Order 2 cancelled"}}}),
+            )
+            .await;
+        assert!(o.ok && o.effect == Effect::Verified, "seed {seed}: {}", show(&o));
+    }
+    h.close().await;
+
+    // A held-open response: the request is in flight, so the page is never
+    // quiet, and the wait runs to its deadline as without the experiment.
+    let h = H::start(&["quiet-stop"]).await;
+    h.ok("navigate", json!({"kind": "go", "url": h.fx.form_url(Variant::Stall)})).await;
+    h.ok("act", json!({"kind": "fill", "target": {"label": "City"}, "text": "Leeds"})).await;
+    let t = Instant::now();
+    let o = h
+        .call_for(
+            "act",
+            json!({"kind": "click", "target": {"role": "button", "name": "Save"},
+                   "expect": {"kind": "visible", "target": {"role": "heading", "name": "Saved"}}}),
+            Duration::from_secs(5),
+        )
+        .await;
+    let took = t.elapsed();
+    assert_eq!(code(&o), "outcome_unknown", "{}", show(&o));
+    assert!(detail(&o).get("quiet").is_none(), "{}", show(&o));
+    assert!(took >= Duration::from_millis(4500), "waited to the deadline: {took:?}");
+    h.close().await;
+}
+
+/// An expectation already true before any input is refused with nothing sent;
+/// one that is false is sent as usual.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn strict_expect_refuses_an_expectation_already_met() {
+    let h = H::start(&["strict-expect"]).await;
+    h.go("spa/orders?seed=1&result=visible").await;
+    let o = h
+        .call(
+            "act",
+            json!({"kind": "click", "target": {"role": "button", "name": "Cancel order 2"},
+                   "expect": {"kind": "hidden", "target": {"role": "heading", "name": "No such heading"}}}),
+        )
+        .await;
+    assert_eq!((code(&o), o.effect), ("invalid_request", Effect::None), "{}", show(&o));
+    assert_eq!(detail(&o)["alreadyMet"], true, "{}", show(&o));
+    assert!(h.ledger().is_empty(), "nothing sent");
+    let o = h
+        .call(
+            "act",
+            json!({"kind": "click", "target": {"role": "button", "name": "Cancel order 2"},
+                   "expect": {"kind": "visible", "target": {"role": "status", "hasText": "Order 2 cancelled"}}}),
+        )
+        .await;
+    assert!(o.ok && o.effect == Effect::Verified, "{}", show(&o));
+    assert_eq!(h.ledger(), vec!["cancel 2"]);
+    h.close().await;
+}

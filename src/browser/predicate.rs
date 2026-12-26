@@ -56,6 +56,12 @@ const SAMPLE: Duration = Duration::from_millis(100);
 /// changes continuously cannot make a wait spin on full tree reads.
 const MIN_SPACING: Duration = Duration::from_millis(30);
 
+/// `--experiment quiet-stop`: how long a page must stay quiet after an input
+/// before an unmet expectation stops waiting. Above every delayed result in the
+/// fixtures (at most 1.2 s), and short against the 10 s default deadline that
+/// silent pages used up in the S13 baseline.
+pub const QUIET_STOP: Duration = Duration::from_millis(2000);
+
 /// Do two record lists match once the `focused` state is left out?
 fn same_ignoring_focus(a: &[Value], b: &[Value]) -> bool {
     fn strip(r: &Value) -> Value {
@@ -803,13 +809,37 @@ impl Session {
     /// On the deadline, the error says whether the condition was last false or
     /// undecidable, and why. A condition that can never be decided ends at once.
     pub async fn wait_for(&self, p: &Predicate, stable: Option<Duration>, deadline: Instant) -> Res<Value> {
-        self.wait_in(p, stable, None, None, deadline).await
+        self.wait_in(p, stable, None, None, None, deadline).await
     }
 
     /// Wait for an action's expectation after its input, judging `changedSince`
     /// against the views sampled just before the input ([`Session::sample`]).
-    pub async fn verify_after_input(&self, p: &Predicate, sample: &Sample, deadline: Instant) -> Res<Value> {
-        self.wait_in(p, None, Some(sample.bases.clone()), sample.downloads_mark, deadline).await
+    /// `input_at` is when the input was sent: with `--experiment quiet-stop`
+    /// the wait may end early from then on (`quiet_stop_due`).
+    pub async fn verify_after_input(&self, p: &Predicate, sample: &Sample, input_at: Instant, deadline: Instant) -> Res<Value> {
+        let quiet_from = self.experiments.quiet_stop.then_some(input_at);
+        self.wait_in(p, None, Some(sample.bases.clone()), sample.downloads_mark, quiet_from, deadline).await
+    }
+
+    /// `--experiment quiet-stop` (H6): when an unmet expectation may stop
+    /// waiting. The page must have been quiet for [`QUIET_STOP`] since the
+    /// later of the input, its last DOM activity report and its last request
+    /// start or end, with no navigation pending, no request of the tab in
+    /// flight and no dialog open. Returns the instant it may stop (in the
+    /// future while quiet so far) or None while the page is busy.
+    ///
+    /// What it cannot see, and so can stop too early on: a result shown after
+    /// a timer longer than [`QUIET_STOP`] with no activity before it, and
+    /// requests made by out-of-process frames or workers. The fixtures'
+    /// delayed results all come within 1.2 s; the regression tests hold that.
+    fn quiet_stop_due(&self, input_at: Instant) -> Option<Instant> {
+        self.state.with(|s| {
+            if s.nav_pending || s.dialog.is_some() || s.net_untracked || !s.net_inflight.is_empty() {
+                return None;
+            }
+            let since = [Some(input_at), s.last_change, s.net_last].into_iter().flatten().max().unwrap_or(input_at);
+            Some(since.max(input_at) + QUIET_STOP)
+        })
     }
 
     async fn wait_in(
@@ -818,6 +848,7 @@ impl Session {
         stable: Option<Duration>,
         rebase: Option<Arc<Bases>>,
         downloads_after: Option<u64>,
+        quiet_from: Option<Instant>,
         deadline: Instant,
     ) -> Res<Value> {
         let started = Instant::now();
@@ -870,6 +901,19 @@ impl Session {
                 _ => true_since = None,
             }
             let now = Instant::now();
+            // `--experiment quiet-stop`: a condition seen false (not merely
+            // undecided) on a page quiet since the input stops here, as at the
+            // deadline, with `detail.quiet` saying why it stopped early.
+            let quiet_due = quiet_from.and_then(|t| self.quiet_stop_due(t));
+            if let (Some(due), Some((Tri::False, _))) = (quiet_due, &last)
+                && now >= due
+                && now < deadline
+            {
+                let (_, notes) = last.take().expect("matched");
+                let mut d = unmet_detail("false", None, notes, started, false);
+                d["quiet"] = json!({"quietMs": QUIET_STOP.as_millis() as u64});
+                return Err(BrowserError::deadline("The condition did not become true, and the page stayed quiet.").detail(d));
+            }
             if now >= deadline {
                 let waited = started;
                 return Err(match last {
@@ -894,6 +938,9 @@ impl Session {
             // Next check: on page activity (not sooner than MIN_SPACING) or after
             // SAMPLE, or when a stable hold would complete.
             let mut wake = (now + SAMPLE).min(deadline);
+            if let Some(due) = quiet_due {
+                wake = wake.min(due.max(now + MIN_SPACING));
+            }
             if let (Some(since), Some(hold)) = (true_since, stable) {
                 wake = wake.min(since + hold);
             }

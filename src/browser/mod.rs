@@ -49,6 +49,7 @@ pub mod keys;
 pub mod locate;
 pub mod navigate;
 pub mod observe;
+pub mod outcome;
 pub mod predicate;
 pub mod refs;
 pub mod session;

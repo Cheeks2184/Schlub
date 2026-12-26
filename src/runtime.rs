@@ -52,10 +52,24 @@ pub struct Experiments {
     /// Scale: a `scope` or `within` that can be counted over the whole document
     /// is read on its own (its subtree) even when the whole page would fit.
     pub scoped_reads: bool,
+    /// S13: an action that can write answers with a digest of what the page
+    /// showed after its input (`data.changes`, `detail.changes`), as page
+    /// content that never verifies anything (browser/outcome.rs).
+    pub outcome_evidence: bool,
+    /// S13 (H6): an expectation that has not come true stops waiting once the
+    /// page has been quiet since the input (no DOM activity, no navigation and
+    /// no request of the tab in flight) for a while, instead of waiting out
+    /// the deadline. Tracks the tab's requests (`Network.enable`) to know.
+    pub quiet_stop: bool,
+    /// S13: an expectation already true just before the input could never
+    /// show the action's effect, so the action is refused before any input
+    /// instead of being sent with an `expectation_already_met` warning.
+    pub strict_expect: bool,
 }
 
 impl Experiments {
-    pub const NAMES: &'static [&'static str] = &["write-delta", "network-hints", "scoped-reads"];
+    pub const NAMES: &'static [&'static str] =
+        &["write-delta", "network-hints", "scoped-reads", "outcome-evidence", "quiet-stop", "strict-expect"];
 
     /// Turn one on by name. Unknown names are refused, never ignored.
     pub fn enable(&mut self, name: &str) -> Result<(), String> {
@@ -63,6 +77,9 @@ impl Experiments {
             "write-delta" => self.write_delta = true,
             "network-hints" => self.network_hints = true,
             "scoped-reads" => self.scoped_reads = true,
+            "outcome-evidence" => self.outcome_evidence = true,
+            "quiet-stop" => self.quiet_stop = true,
+            "strict-expect" => self.strict_expect = true,
             other => return Err(format!("unknown experiment {other:?} (known: {})", Self::NAMES.join(", "))),
         }
         Ok(())
@@ -70,7 +87,7 @@ impl Experiments {
 
     /// The names of those that are on.
     pub fn enabled(&self) -> Vec<&'static str> {
-        let on = [self.write_delta, self.network_hints, self.scoped_reads];
+        let on = [self.write_delta, self.network_hints, self.scoped_reads, self.outcome_evidence, self.quiet_stop, self.strict_expect];
         Self::NAMES.iter().zip(on).filter(|(_, b)| *b).map(|(n, _)| *n).collect()
     }
 }

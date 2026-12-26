@@ -792,6 +792,18 @@ impl<'a> Gate<'a> {
                     .phase("actionability")
                     .detail(json!({"condition": p.kind_name(), "permanent": true})));
             }
+            // `--experiment strict-expect`: a condition already true could not
+            // show the input's effect, and sending it anyway leaves a write
+            // that only looks checked (the S13 baseline's one repeated write
+            // with Schlub followed `expectation_already_met`).
+            if s.experiments.strict_expect && matches!(taken.tri, Tri::True) {
+                return Err(BrowserError::new(
+                    ErrorCode::InvalidRequest,
+                    "The expected result is already true before any input, so it could not show whether the action worked. Nothing was sent. Expect something the action changes: the page's status message, or the item's own state.",
+                )
+                .phase("actionability")
+                .detail(json!({"condition": p.kind_name(), "alreadyMet": true})));
+            }
             *self.sample.lock().expect("sample poisoned") = Some(taken);
         }
         Ok(())
@@ -831,6 +843,13 @@ impl Session {
             args
         };
         self.disarm_unread_guard(deadline).await?;
+        // `--experiment outcome-evidence`: record what the page shows from here
+        // to the answer (browser/outcome.rs). Armed before preparation, so the
+        // page's reaction to the pointer reaching the target counts too.
+        let journal = args.action.can_write();
+        if journal {
+            self.journal_arm(deadline).await;
+        }
         let pre_loader = self.current_loader();
         let pre_changes = self.state.with(|s| s.changes);
         // The page's own activity count, read directly, for a summary answered
@@ -913,7 +932,15 @@ impl Session {
                 verified = done.self_check != Some(false);
             } else {
                 let sample = gate.take_sample().expect("an action with an expectation samples it before dispatch");
-                if let Err(e) = self.verify_after_input(expect, &sample, deadline).await {
+                // With the outcome journal on, the wait stops a little before
+                // the request's deadline, so the record can still be read
+                // inside it when the result never appears.
+                let wait_until = if journal && self.experiments.outcome_evidence {
+                    deadline.checked_sub(super::outcome::READ_RESERVE).filter(|d| *d > Instant::now()).unwrap_or(deadline)
+                } else {
+                    deadline
+                };
+                if let Err(e) = self.verify_after_input(expect, &sample, input_at, wait_until).await {
                     // A new document still loading at the deadline means the
                     // site's answer is in flight (e.g. a form post the server
                     // has not answered): that stays an unknown outcome even
@@ -927,6 +954,12 @@ impl Session {
                         && err.code == ErrorCode::OutcomeUnknown
                     {
                         d["check"] = self.check_read(done.target.as_ref());
+                    }
+                    if err.code == ErrorCode::OutcomeUnknown
+                        && journal
+                        && let Some(c) = self.journal_read(deadline).await
+                    {
+                        err = with_changes(err, c);
                     }
                     return Err(err);
                 }
@@ -1061,6 +1094,15 @@ impl Session {
         // status (a receipt, no new evidence) was never the answer (pre-S6).
         if done.dispatched && !verified {
             data["check"] = self.check_read(done.target.as_ref());
+        }
+        // What the page showed after the input, verified or not: an answer
+        // that already says what changed can spare the read that usually
+        // follows a write (H5). Page content, never a verdict.
+        if done.dispatched
+            && journal
+            && let Some(c) = self.journal_read(deadline).await
+        {
+            data["changes"] = c;
         }
         Ok(ActResult { dispatched: done.dispatched, verified, evidence, target, data, warnings })
     }
@@ -2874,6 +2916,13 @@ fn unmet(e: BrowserError, done: &Done, expect: &Predicate, loading: bool) -> Bro
         "will never appear: the download ended without completing (see detail.reason)".to_string()
     } else if permanent {
         "can never be checked (see detail.reason)".to_string()
+    } else if detail.get("quiet").is_some() {
+        // `--experiment quiet-stop`: stopped before the deadline.
+        format!(
+            "did not appear, and the page showed no activity and had no request in flight for {} ms, so Schlub stopped waiting after {} ms",
+            super::predicate::QUIET_STOP.as_millis(),
+            detail["waitedMs"].as_u64().unwrap_or(0)
+        )
     } else {
         format!("did not appear within {} ms", detail["waitedMs"].as_u64().unwrap_or(0))
     };
@@ -2883,7 +2932,7 @@ fn unmet(e: BrowserError, done: &Done, expect: &Predicate, loading: bool) -> Bro
         )
     } else if done.delivered {
         format!(
-            "The input reached its target, but the expected result {what}. Do not repeat the action: the site may already have acted on it. Read detail.observed and send the observe in detail.check. If nothing there shows the result, report the action as sent but unconfirmed, not as failed."
+            "The input reached its target, but the expected result {what}. Do not repeat the action: the site may already have acted on it. {DELIVERED_ADVICE}"
         )
     } else {
         format!(
@@ -2891,6 +2940,35 @@ fn unmet(e: BrowserError, done: &Done, expect: &Predicate, loading: bool) -> Bro
         )
     };
     BrowserError::new(ErrorCode::OutcomeUnknown, message).phase("verify").detail(detail)
+}
+
+/// The closing advice of an unconfirmed, delivered input (`unmet`).
+const DELIVERED_ADVICE: &str = "Read detail.observed and send the observe in detail.check. If nothing there shows the result, report the action as sent but unconfirmed, not as failed.";
+
+/// An unconfirmed outcome with the page's record of what changed after the
+/// input (`--experiment outcome-evidence`). The message points the caller at
+/// it first: it is the cheapest evidence there is, and the S13 baseline's
+/// agents missed the page's own status line by reading only the target. The
+/// effect stays unknown: a page's words are not the site's state.
+fn with_changes(mut err: BrowserError, changes: Value) -> BrowserError {
+    let any = changes["items"].as_array().is_some_and(|i| !i.is_empty());
+    let advice = if any {
+        "detail.changes lists what the page showed after the input. If a message there reports the result (such as a status line naming it), that is the page's own report: say so, quote it, and do not repeat the action. It is page content, not proof. If nothing there or in the observe in detail.check shows the result, report the action as sent but unconfirmed, not as failed."
+    } else {
+        "No message, field error, new control or removed item appeared after the input (detail.changes is empty). If the observe in detail.check does not show the result either, report the action as sent but unconfirmed, not as failed."
+    };
+    // The delivered message names the check read; replace its closing advice.
+    // Other messages (arrival not certain, a page still loading) keep theirs.
+    if let Some(cut) = err.message.find(DELIVERED_ADVICE) {
+        err.message.truncate(cut);
+        err.message.push_str(advice);
+    } else {
+        err.message = format!("{} {advice}", err.message);
+    }
+    if let Some(d) = err.detail.as_mut() {
+        d["changes"] = changes;
+    }
+    err
 }
 
 fn not_ready(p: Pending) -> BrowserError {
