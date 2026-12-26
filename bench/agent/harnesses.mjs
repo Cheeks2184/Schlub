@@ -135,7 +135,7 @@ function codexResultText(result) {
 }
 
 /** Item types that are tool calls, kept from their start (parseCodex). */
-const CODEX_CALL_ITEMS = new Set(["mcp_tool_call", "command_execution", "web_search"]);
+const CODEX_CALL_ITEMS = new Set(["mcp_tool_call", "command_execution", "web_search", "file_change"]);
 
 /** MCP call arguments, which Codex gives as an object or a JSON string. */
 function codexArgs(raw) {
@@ -159,7 +159,14 @@ function unfinishedCall(it) {
     return { ...base, tool, server: it.server ?? null, args, evidence: { tool, code: null, waitedMs: null, ms: null, effect: null, role: callRoleOf(tool, args) } };
   }
   if (it.type === "command_execution") return { ...base, tool: "shell", args: { command: Array.isArray(it.command) ? it.command.join(" ") : String(it.command ?? "") } };
+  if (it.type === "file_change") return { ...base, tool: "file_change", args: fileChangeArgs(it) };
   return { ...base, tool: "web_search", args: { query: it.query ?? null } };
+}
+
+/** A file change's arguments: how many files and of what kinds (no paths; rows never store them). */
+function fileChangeArgs(it) {
+  const changes = Array.isArray(it.changes) ? it.changes : [];
+  return { files: changes.length, kinds: [...new Set(changes.map((c) => String(c?.kind ?? "unknown")))].sort() };
 }
 
 /** Item types the parser understands. Anything else is counted, so a live run shows a gap. */
@@ -253,6 +260,9 @@ export function parseCodex(lines) {
       push({ tool: "shell", args: { command }, isError: it.status === "failed" || (typeof it.exit_code === "number" && it.exit_code !== 0), code: null, reason: null, text: out.slice(0, TEXT_CAP) });
     }
     if (it.type === "web_search") push({ tool: "web_search", args: { query: it.query ?? null }, isError: false, code: null, reason: null, text: "" });
+    // A file change is an operation outside the browser tool, counted like a shell call (the
+    // tool-call limiter counts it too): a tool switch in the workaround measures.
+    if (it.type === "file_change") push({ tool: "file_change", args: fileChangeArgs(it), isError: it.status === "failed", code: null, reason: null, text: "" });
   }
   const input = usage?.input_tokens ?? null;
   const cached = usage?.cached_input_tokens ?? 0;

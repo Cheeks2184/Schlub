@@ -115,6 +115,12 @@ export function codexAccount({ codexBin, homeRoot, authFile = join(homedir(), ".
     let out = "";
     let account = null;
     let done = false;
+    // Cleanup finishes before the answer is returned: a caller may exit the process right
+    // after (run.mjs does on a stop), and timers left behind would never run, leaving the
+    // server and its home, with the login link, in place. The group gets SIGTERM, then SIGKILL
+    // if the leader has not exited within 3 s; SIGKILL again once it has, for helpers that
+    // outlived it; then the home is removed.
+    const exited = new Promise((r) => child.once("exit", r));
     const finish = (res) => {
       if (done) return;
       done = true;
@@ -122,15 +128,23 @@ export function codexAccount({ codexBin, homeRoot, authFile = join(homedir(), ".
       try {
         child.stdin.end();
       } catch {}
-      for (const [sig, ms] of [["SIGTERM", 0], ["SIGKILL", 3000]]) {
-        setTimeout(() => {
-          try {
-            process.kill(-child.pid, sig);
-          } catch {}
-        }, ms).unref();
-      }
-      setTimeout(() => rmSync(home, { recursive: true, force: true }), 3500).unref();
-      resolve(res);
+      const group = (sig) => {
+        try {
+          process.kill(-child.pid, sig);
+        } catch {}
+      };
+      const gone = child.pid === undefined || child.exitCode !== null || child.signalCode !== null;
+      if (!gone) group("SIGTERM");
+      const hard = setTimeout(() => group("SIGKILL"), 3000);
+      const stopped = gone ? Promise.resolve() : Promise.race([exited, new Promise((r) => setTimeout(r, 5000))]);
+      stopped.then(() => {
+        clearTimeout(hard);
+        if (child.pid !== undefined) group("SIGKILL");
+        try {
+          rmSync(home, { recursive: true, force: true });
+        } catch {}
+        resolve(res);
+      });
     };
     const timer = setTimeout(() => finish({ ok: false, problem: "codex app-server gave no allowance before the deadline" }), timeoutMs);
     const send = (o) => child.stdin.write(JSON.stringify(o) + "\n");

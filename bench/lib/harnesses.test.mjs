@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { codexConfig, parseCodexConfig, parseCodex, CODEX_FEATURES_OFF, HARNESSES, toolCallLimiter } from "../agent/harnesses.mjs";
 import { readPromptInput, promptProblems } from "../agent/codex-check.mjs";
 import { planFor, selectedPageId, taskUrl } from "./standin.mjs";
-import { tokenAttribution } from "./replacement.mjs";
+import { tokenAttribution, workaroundsOf } from "./replacement.mjs";
 import { TASKS, VISIBLE_TASKS, optimumUsesOf, taskById } from "../tasks.mjs";
 
 const PROMPT = 'Line one with "quotes" and a back\\slash.\nEnd with RESULT: done or RESULT: failed.';
@@ -230,6 +230,27 @@ test("a Codex call that starts and never completes is kept, with an unknown resu
   assert.deepEqual(p.calls[1].args, { kind: "click", target: { ref: "e1" } });
   assert.equal(p.metrics.toolResults[1].role, "commit");
   assert.equal(p.metrics.toolResults[1].effect, null);
+});
+
+test("a Codex file change is a call outside the browser tool, counted as the limiter counts it", () => {
+  const lines = [
+    { type: "thread.started", thread_id: "t" },
+    { type: "item.started", item: { id: "1", type: "file_change", changes: [{ path: "/w/a.txt", kind: "add" }], status: "in_progress" } },
+    { type: "item.completed", item: { id: "1", type: "file_change", changes: [{ path: "/w/a.txt", kind: "add" }], status: "completed" } },
+    // One that never completes is kept with an unknown result, like any other call.
+    { type: "item.started", item: { id: "2", type: "file_change", changes: [{ path: "/w/b.txt", kind: "update" }, { path: "/w/c.txt", kind: "delete" }], status: "in_progress" } },
+  ].map((o) => JSON.stringify(o));
+  const p = parseCodex(lines);
+  assert.deepEqual(p.calls.map((c) => [c.tool, c.unfinished === true, c.isError]), [["file_change", false, false], ["file_change", true, null]]);
+  assert.deepEqual(p.calls[1].args, { files: 2, kinds: ["delete", "update"] }, "counts and kinds, no paths");
+  assert.equal(p.metrics.toolCalls, 2);
+  assert.equal(p.unknownItems ?? p.metrics.unknownItems ?? 0, 0);
+  // The limiter sees the same two calls.
+  const limit = toolCallLimiter("codex", 1);
+  assert.equal(lines.map(limit).at(-1), true);
+  // A tool switch in every browser arm.
+  assert.equal(workaroundsOf(p.calls, "schlub", { tags: [] }).switchTool, 2);
+  assert.equal(workaroundsOf(p.calls, "playwright", { tags: [] }).switchTool, 2);
 });
 
 test("a failed Codex turn is an invalid session unless the runner stopped it", () => {

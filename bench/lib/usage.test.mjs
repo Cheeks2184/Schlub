@@ -4,7 +4,10 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { billingVarsSet, claudeLimits, highestUse, codexAllowance, allowanceStop, UsageGuard } from "../agent/usage.mjs";
+import { billingVarsSet, claudeLimits, highestUse, codexAllowance, allowanceStop, UsageGuard, codexAccount } from "../agent/usage.mjs";
+import { mkdtempSync, writeFileSync, chmodSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const rateEvent = (utilization, extra = {}) =>
   JSON.stringify({
@@ -93,4 +96,52 @@ test("the job's last Codex snapshot is read after its last session", async () =>
   const c = new UsageGuard({ harness: "claude-code" });
   await c.refresh();
   assert.equal(c.summary().latest, null);
+});
+
+test("the Codex allowance read has stopped its server, helpers and home before it answers", async () => {
+  // A stand-in app server: it answers the three requests, starts a helper in its own process
+  // group, and is slow to stop on SIGTERM. A caller that exits right after the answer (run.mjs
+  // on a stop) must leave nothing behind.
+  const dir = mkdtempSync(join(tmpdir(), "usage-probe-"));
+  try {
+    const pidFile = join(dir, "helper.pid");
+    const bin = join(dir, "codex");
+    writeFileSync(bin, `#!/usr/bin/env node
+const { spawn } = require("node:child_process");
+const fs = require("node:fs");
+const helper = spawn("sleep", ["60"], { stdio: "ignore" });
+fs.writeFileSync(${JSON.stringify(pidFile)}, String(helper.pid));
+process.on("SIGTERM", () => setTimeout(() => process.exit(0), 300));
+let buf = "";
+process.stdin.on("data", (c) => {
+  buf += c;
+  let i;
+  while ((i = buf.indexOf("\\n")) >= 0) {
+    const m = JSON.parse(buf.slice(0, i));
+    buf = buf.slice(i + 1);
+    const reply = (result) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: m.id, result }) + "\\n");
+    if (m.id === 1) reply({});
+    if (m.id === 2) reply({ account: { type: "chatgpt", planType: "plus" } });
+    if (m.id === 3) reply({ rateLimitsByLimitId: { codex: { primary: { usedPercent: 5, windowDurationMins: 10080, resetsAt: 1 }, ordinaryUsageAllowed: true } } });
+  }
+});
+setInterval(() => {}, 1000);
+`);
+    chmodSync(bin, 0o755);
+    const auth = join(dir, "auth.json");
+    writeFileSync(auth, "{}");
+    const homeRoot = join(dir, "homes");
+    const res = await codexAccount({ codexBin: bin, homeRoot, authFile: auth, timeoutMs: 20000 });
+    assert.equal(res.ok, true);
+    assert.deepEqual(readdirSync(homeRoot), [], "the probe home, with its login link, is removed");
+    const helper = Number(readFileSync(pidFile, "utf8"));
+    // Stopped: gone, or a zombie its new parent has not yet reaped (state Z).
+    let state = null;
+    try {
+      state = readFileSync(`/proc/${helper}/stat`, "utf8").split(") ")[1]?.[0] ?? null;
+    } catch {}
+    assert.ok(state === null || state === "Z", `the helper in the server's group is stopped (state ${state})`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
