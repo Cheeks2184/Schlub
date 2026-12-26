@@ -82,7 +82,26 @@ S6 has not started. By [D17](docs/decisions/D17-replacement-readiness.md) it now
   - stale refs in a write reply on a virtualized list.
 - No default changed. The sealed suite was neither run nor read.
 
-**Next.** Increments 3 to 5, the sealed confirmation run, default changes and S14 wait for the maintainer's review of the baseline.
+**Next (at the baseline).** Increments 3 to 5, the sealed confirmation run, default changes and S14 wait for the maintainer's review of the baseline.
+
+**S13 increments 3 to 5 (2026-12-26, branch `t3/s13-increments-3-5`, [progress](docs/s13.md#progress), [evidence](evidence/s13/increments/README.md)).** Six operator-only experiments, each off by default. Each was measured alone against a same-build control: 798 sessions, 14 tasks × seeds 1–3 on the three arms. Two combinations were then compared with the approved baseline: 1,155 sessions, seeds 1–10, plus a three-way report run. Two follow-ups (145 sessions) checked fixes the final run found. Subscriptions only; no limit reached.
+
+- **Candidate A** (`quiet-stop`, `orient`, `outcome-evidence`, `single-copy`):
+  - 20–43% less wall time per success on every arm and suite;
+  - fewer requests per success;
+  - tokens per success down in five of six cells (Luna large pages −21.5%, the one cell that meets the formal gate);
+  - no new false verification, false success or repeated write;
+  - three-way report accuracy on silent pages up (Luna 70% → 100%).
+- **Candidate B** (A plus `compact-tools`): Haiku sent two writes twice through `then`, so it is not recommended. `strict-expect` was dropped after the targeted runs.
+- **Against the strongest other tool:** Schlub still passes on Haiku (both suites) and Opus (headline). Luna's large-page tokens went from +4.0% to −18.4% against Playwright MCP, with 60 of 60 successes.
+- **Fixes on by default**, all messages: page-too-large expectations, frequent request mistakes, heading candidates, and refusals that keep a caller's ID (Luna's recovery loops 32 → 13 on the tasks they hit). There are also two defect fixes (part-read refs, virtual-list scroll-to).
+- **Remaining:**
+  - the formal efficiency gate is not met overall;
+  - Claude models stay cautious on a self-contradictory visible-result page;
+  - `extract` with a wrong column name answers null values with only an issue code.
+- The sealed suite was neither run nor read. No default changed.
+
+**Next.** The maintainer decides which experiments become defaults and whether to run the sealed confirmation proposed in the evidence. S14 waits for that decision.
 
 Still open in [D17](docs/decisions/D17-replacement-readiness.md#still-open): who performs the security review, whether S7b is built, and who writes the sealed tasks for later strata. The Opus and GPT arms were named on 2026-12-25, the native integrations probed and S13's sealed suite written.
 
@@ -102,7 +121,7 @@ S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was appr
 | S10 Remote deployment | Retired, host responsibility | [D15](docs/decisions/D15-product-scope.md) |
 | S11 Paired phone | Retired, notification external | [D15](docs/decisions/D15-product-scope.md) |
 | S12 Stable public release | Pending S6–S8, S13–S15 and both S9 dispositions. Release also blocked by issue #3 | — |
-| S13 Turn economy | **In progress.** Increments 1 and 2 merged (PRs #18, #19); the development baseline is recorded and awaits the maintainer's review. Increments 3 to 5 not started | [D17](docs/decisions/D17-replacement-readiness.md), [roadmap](docs/roadmap.md#s13--turn-economy), [handoff](docs/s13.md#progress), [evidence](evidence/s13/README.md) |
+| S13 Turn economy | **In progress.** Increments 1 and 2 merged (PRs #18, #19); baseline approved (PR #20). Increments 3 to 5 built and measured on `t3/s13-increments-3-5`: candidate A recommended, not adopted; the formal efficiency gate met in one cell of six. Sealed confirmation run awaits approval | [D17](docs/decisions/D17-replacement-readiness.md), [roadmap](docs/roadmap.md#s13--turn-economy), [handoff](docs/s13.md#progress), [evidence](evidence/s13/README.md) |
 | S14 Public web and blockers | **Approved in D17, not started.** Public mode is not enabled before a recorded independent security review | [D17](docs/decisions/D17-replacement-readiness.md), [roadmap](docs/roadmap.md#s14--public-web-and-blockers), [design](docs/security.md#public-web-mode-planned) |
 | S15 Forms, collections and page data | **Approved in D17, not started** | [D17](docs/decisions/D17-replacement-readiness.md), [roadmap](docs/roadmap.md#s15--forms-collections-and-page-data) |
 

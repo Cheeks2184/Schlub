@@ -11,6 +11,9 @@ Increments 3 to 5 of [S13](../../../docs/s13.md) after the approved [baseline](.
 - [Fixes found by the runs](#fixes-found-by-the-runs)
 - [Dispositions](#dispositions)
 - [Final development comparison](#final-development-comparison)
+- [Recommendation](#recommendation)
+- [Proposed sealed confirmation run](#proposed-sealed-confirmation-run)
+- [Verification](#verification)
 - [Consumption](#consumption)
 - [Remaining weaknesses](#remaining-weaknesses)
 
@@ -163,7 +166,7 @@ Candidate A had no false verification and no repeated write. Its one false succe
 | scale | Opus | 60/60 → 60/60 | −20.4% [−30.8%, −11.4%] | 0; 0 | **pass** |
 | scale | Luna | 58/60 → 60/60 | −34.8% [−42.7%, −26.5%] | 0; 0 | **pass** |
 
-The compact surface saves the most tokens but is unsafe for Haiku. Haiku twice sent a write twice through `then`: T4 seed 2 (two cart lines) and T3 seed 3 (two saves). It read `then` as a fallback: one sequence named the button by ref and then again by role and name, with a `when` meant to make the second a no-op. The repeat guard compares inputs literally, so it missed both. Haiku then reported done. It admitted the mistake in its report, but the effect was already wrong. Luna's T5 table answers fell to 5 of 10 (4 false successes), against 9 of 10 under A on the same binary. All 30 T5 sessions had every quantity in a result they received. So this is a reading error under the compact descriptions, not missing data ([below](#investigation-of-the-final-run-s-luna-regressions)).
+The compact surface saves the most tokens but is unsafe for Haiku. Haiku twice sent a write twice through `then`: T4 seed 2 (two cart lines) and T3 seed 3 (two saves). It read `then` as a fallback: one sequence named the button by ref and then again by role and name, with a `when` meant to make the second a no-op. The repeat guard compares inputs literally, so it missed both. Haiku then reported done. It admitted the mistake in its report, but the effect was already wrong. Luna's T5 table answers fell to 5 of 10 (4 false successes), against 9 of 10 under A on the same binary. All 30 T5 sessions had every quantity in a result they received. So this is a reading error under the compact descriptions, not missing data ([below](#investigation-of-the-final-runs-luna-regressions)).
 
 ### Against the strongest other tool
 
@@ -224,13 +227,68 @@ A worker read all 30 Luna T5 sessions and every Luna recovery loop:
 
 The note removed every `id_conflict` and brought loops back to the baseline's level. Tokens per success on these tasks fell another 10% below the final run (21% below the baseline). Follow-up 2's build also carries follow-up 1's wording.
 
+## Recommendation
+
+For the maintainer to decide. Nothing here changes a default.
+
+1. **Adopt candidate A as the default:** `quiet-stop`, `orient`, `outcome-evidence` (with the `6e61018` wording) and `single-copy`, together with the new-ID note (`b6d6ad1`, already on by default).
+   - It is faster on every arm and suite (wall time per success −20% to −43%, all intervals below zero).
+   - It needs fewer requests per success (significant on Haiku and Luna headline, and on Opus and Luna large pages).
+   - It uses fewer tokens per success in five of six cells (significant on Luna's large pages, −21.5%).
+   - It adds no false verification, false success or repeated write.
+   - On silent pages it reports more accurately (Luna 70% → 100%, wrong effects 3 → 0).
+   - By the roadmap's rule, it wins on all three arms on time, and on Haiku and Luna on requests. It is not worse on Opus in tokens or requests.
+   - It is worse in one place: on the self-contradictory visible-result page, Claude models say "unsure" more often than the control (Haiku 70% → 40%, Opus 100% → 70%, after the rewording).
+2. **Do not adopt `compact-tools`.** It saves the most tokens (Opus −12% and Luna −25% on the headline suite). But Haiku used `then` as a fallback and sent two writes twice, and Luna's table answers fell. It stays an experiment, off by default. It needs a repeat guard that compares resolved elements rather than literal inputs, and a clearer rule for what `expect` checks in a sequence, before another trial.
+3. **`strict-expect` stays dropped**, as in the targeted runs.
+4. **The formal S13 efficiency gate is not met.** The 20% token fall or one-request median fall, with an interval excluding zero, is reached only on Luna's large pages with candidate A. The default-on fixes after the final run (follow-up 2: Luna −10% more tokens per success on the tasks they target) were not measured across all 14 tasks.
+
+## Proposed sealed confirmation run
+
+For the maintainer's approval. This is the [P2 phase](../../../docs/benchmarks.md#controls-and-run-plan), unchanged in scope. It runs once, at the stage's close, under the [held-out rules](../../../docs/benchmarks.md#held-out-integrity).
+
+1. **Before the run:** the maintainer decides which experiments become defaults. That change is made in one commit, with the tool-list size test and the regression gates rerun. The run uses that exact commit with no `--experiment` flag, so it measures what would ship.
+2. **Suite:** R1 suite 2 (sealed on 2026-12-25, manifest checked by the harness before every run), five seeds, 100 task-seeds per tool and arm.
+3. **Arms and tools:** as in the baseline. Haiku 5.5 and Opus 5.5 on Claude Code, with Schlub, Playwright MCP, Chrome DevTools MCP and agent-browser. GPT-6 Luna on Codex, with Schlub, Playwright MCP and Chrome DevTools MCP. That is 11 tool and arm pairs and 1,100 sessions, in one session block, so the other tools run under the same conditions. Optional: Schlub at `9ac3c8f` as a control on the same suite (+300 sessions), which would separate S13's effect from the tools' gap on held-out tasks.
+4. **Reports:** binary grades as in the baseline plus the three-way report mode. Aggregates only for the implementer: per tool, arm and tag, with the gate report's measures and intervals. Per-task rows and transcripts stay with the maintainer.
+5. **Limits and stops:** the baseline's (40 tool calls and 300 s per session, subscription-only preflight, automatic stops on invalid rows or unexpected consumption). For scale, the baseline's 1,540 sessions moved Codex's weekly window 4% → 6% and Claude's seven-day window by about 1% per 440 sessions. This stage's runs moved Codex's weekly window 7% → 11% (targeted) and then 12% → 12% (final and follow-ups), and Claude's seven-day window 0.02 → 0.03 and then 0.04 → 0.05. [Consumption](#consumption) has the readings.
+6. **What the result settles:** the stage's claim, whatever it shows. No rerun after changes it prompts; the suite counts as consumed afterwards.
+
+## Verification
+
+On the branch head, Ubuntu 24.04, Chrome 159.0.8154.112, release build with `--locked`. Gate output is on the bench host under `evidence/s13/raw/` (not published).
+
+| Check | Result |
+| --- | --- |
+| `cargo build --release --locked -p schlub -p schlub-fixture` | Pass |
+| `cargo fmt --all -- --check` | Pass |
+| `cargo clippy --release --workspace --all-targets --locked -- -D warnings` | Pass |
+| `cargo test --release --workspace --locked --no-fail-fast` | 354 passed, 0 failed, 2 ignored |
+| `npm test` in `bench` | 263 passed, 0 failed |
+| `scripts/s1-gate.sh` (`REFERENCE=0`) | GATE_S1 |
+| `scripts/s2-gate.sh` | GATE_S2 |
+| `scripts/s3-gate.sh` | GATE_S3 |
+| Scripted controller, candidate A flags against none (`bench/jobs.sh controller`, `VARIANTS=visible`) | CONTROLLER |
+
+Regression tests added with the fixes after the final run:
+- `outcome_evidence_never_reads_text_in_added_fields` now covers an editable region inside a label (it fails on the previous code: the text leaked);
+- `a_target_inside_a_heading_offers_the_section_s_matches` covers a heading narrowed by `hasText`;
+- `mcp_refusals_name_a_new_id_when_the_caller_chose_one`;
+- the success-message wording assertion in `outcome_evidence_reports_what_the_page_showed_and_verifies_nothing`.
+
+Quiet-stop's delayed-result fixtures still verify (`quiet_stop_ends_early_only_on_a_quiet_page`: results 0.6–1.2 s after the input on five seeds, and a held-open response waits to the deadline).
+
 ## Consumption
 
 Targeted runs, measured at the start and end of the run:
 - Claude: five-hour utilization 0.15 → 0.22, seven-day 0.02 → 0.03.
 - Codex: weekly usage 7% → 11%.
 
-No limit was reached. Final run: see the section above.
+Final run and follow-ups. With the targeted runs, 2,098 sessions were analysed, plus 355 in the two stopped starts. These are the readings at the start, at the end of the final run and at the end of the follow-ups:
+- Claude: five-hour utilization 0.06 → 0.13 → 0.15, seven-day 0.04 → 0.05 → 0.05.
+- Codex: weekly usage 12% → 12% → 12%.
+
+No limit was reached, and no run stopped automatically. Only subscriptions were used: no API key, no credits, no Astra.
 
 ## Remaining weaknesses
 
@@ -241,4 +299,9 @@ No limit was reached. Final run: see the section above.
 - Luna's T5 misreading of a complete view is a model limit Schlub cannot fix.
 - The `then` repeat guard (candidate B only) compares inputs literally: the same element named two ways (a ref, then a role and name) is not caught.
 - The heading-section answer returns once the page is quiet (500 ms), so a matching control that appears later under a heading is not waited for. Name the row or card in `within` instead.
+- `extract` with a column name that is not the header (for example `Quantity` for `Qty`) answers `ok` with null values and a `no_column` issue. Agents ignore the issue. A refusal or a list of the table's headers would help, but it changes an answer, so it is left for a later stage.
+- The text view shows no state for a checkbox in a table cell, so a "Paid" column reads blank there.
+- Orientation's view is cut at 60 records, so on a page just over that size the last row needs a `cursor` read.
+- On a page that shows a success message but leaves the deleted row in place, Claude models often report "unsure". That is defensible, but the three-way grader counts it as over-caution.
+- The measured builds differ from the branch head: the final run is `58892bc`, follow-up 1 `6e61018`, follow-up 2 `b6d6ad1`. The final 14-task comparison does not include the later fixes.
 - The request count in `detail.changes.requests` covers the page and same-process frames only, and starts when the input is about to be sent. It shows activity, not success.

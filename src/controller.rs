@@ -95,7 +95,6 @@ fn session_handle(generation: u64) -> String {
     format!("s{generation}")
 }
 
-/// Request-level failure helpers. All carry `effect: none` unless stated.
 /// A refusal that ran (a target not found, a stale view, a deadline) keeps
 /// its ID, so that an identical repeat is answered from the record. A caller
 /// that resends a corrected request under the same ID gets `id_conflict`: in
@@ -112,6 +111,7 @@ fn name_a_new_id(mut o: Outcome, id: &str) -> Outcome {
     o
 }
 
+/// Request-level failure helpers. All carry `effect: none` unless stated.
 fn fail(id: &str, body: ErrorBody, started: Instant) -> Outcome {
     Outcome::failure(Some(id.to_string()), body, ms(started.elapsed()))
 }
@@ -200,7 +200,8 @@ impl Controller {
                             () = forward => unreachable!("forwarding never completes"),
                         };
                         // The note goes in before the size bound is applied.
-                        let o = if caller_id { name_a_new_id(o, &id) } else { o }.bounded(limits::MAX_RESULT_BYTES);
+                        let o = if caller_id { name_a_new_id(o, &id) } else { o };
+                        let o = o.bounded(limits::MAX_RESULT_BYTES);
                         self.ledger.lock().expect("ledger poisoned").finish(&id, &o);
                         return o;
                     }
