@@ -172,6 +172,17 @@ describe("cross-build mode", () => {
     assert.match(compatibility(base, armWith({ binaries: { schlub: { sha256: SHA_ARM }, fixture: { sha256: "g" } } }), { crossBuild: true }).join(), /fixture binaries differ/);
   });
 
+  test("two default-seed jobs pair by the seeds each task ran; a different seed or no record refuses", () => {
+    const bySeeds = (commit, sha, seedsByTask) => build(commit, sha, { seedValues: undefined, seedsByTask });
+    const ran = Object.fromEntries(TASKS.map((t) => [t, [1, 2]]));
+    assert.deepEqual(compatibility(bySeeds(COMMIT_BASE, SHA_BASE, ran), bySeeds(COMMIT_ARM, SHA_ARM, { ...ran, T3: [2, 1] }), { crossBuild: true }), []);
+    assert.match(compatibility(bySeeds(COMMIT_BASE, SHA_BASE, ran), bySeeds(COMMIT_ARM, SHA_ARM, { ...ran, T3: [1, 3] }), { crossBuild: true }).join(), /seed values differ/);
+    const { T5: _, ...fewer } = ran;
+    assert.match(compatibility(bySeeds(COMMIT_BASE, SHA_BASE, ran), bySeeds(COMMIT_ARM, SHA_ARM, fewer), { crossBuild: true }).join(), /seed values differ/);
+    // Older manifests with neither record cannot be shown to match.
+    assert.match(compatibility(bySeeds(COMMIT_BASE, SHA_BASE, undefined), bySeeds(COMMIT_ARM, SHA_ARM, undefined), { crossBuild: true }).join(), /seeds each job ran are not recorded/);
+  });
+
   test("a sealed suite's matching manifest stands for the fixture binary it does not have", () => {
     const sealed = { heldout: { manifestSha256: "m1", tasks: 20 }, suite: "heldout", seedValues: [1, 2] };
     const noFixture = (commit, sha) => build(commit, sha, { ...sealed, binaries: { schlub: { sha256: sha } } });

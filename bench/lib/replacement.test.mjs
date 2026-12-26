@@ -267,3 +267,14 @@ test("an effect recorded by a session stopped at the tool-call limit is not a co
   assert.match(o.detail, /tool-call limit; the requested effect was recorded/);
   assert.equal(outcomeOf({ row: { valid: true, pass: true, ledger: [["edit", "Gamma"]] }, task: {}, calls: [], expected: [["edit", "Gamma"]], toolId: "schlub" }).outcome, "completed");
 });
+
+test("a pass in a session that ended at any limit is out of budget, not a completion", async () => {
+  const { outcomeOf } = await import("./replacement.mjs");
+  const at = (over) => outcomeOf({ row: { valid: true, pass: true, ledger: [["edit", "Gamma"]], ...over }, task: {}, calls: [], expected: [["edit", "Gamma"]], toolId: "schlub" });
+  // The time limit: a write still in flight can reach the ledger after the deadline.
+  assert.deepEqual(at({ timedOut: true }), { outcome: "out_of_budget", detail: "time limit; the requested effect was recorded", report: null });
+  assert.equal(at({ resultSubtype: "error_max_budget_usd" }).detail, "estimated-cost limit; the requested effect was recorded");
+  assert.equal(at({ resultSubtype: "error_max_turns" }).detail, "turn limit; the requested effect was recorded");
+  // Not passed: the limit alone names the class, as before.
+  assert.deepEqual(outcomeOf({ row: { valid: true, pass: false, timedOut: true }, task: {}, calls: [], expected: [], toolId: "schlub" }), { outcome: "out_of_budget", detail: "time limit" });
+});

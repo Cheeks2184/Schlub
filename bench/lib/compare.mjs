@@ -169,6 +169,22 @@ export function compatibility(baseManifest, armManifest, { crossBuild = false, a
   return problems;
 }
 
+/**
+ * Whether two jobs ran the same seeds. Since S13 a manifest records the seeds of each task
+ * (seedsByTask), whichever option chose them; older manifests record seedValues only when
+ * --seed-values replaced the tasks' own lists. Each side is read by the best record both have.
+ * Neither record on either side means the seeds cannot be shown to match: refused, not assumed.
+ */
+function seedProblem(b, a) {
+  if (b.seedsByTask && a.seedsByTask) {
+    const tb = Object.keys(b.seedsByTask);
+    if (!sameMembers(tb, Object.keys(a.seedsByTask)) || tb.some((t) => !sameMembers(b.seedsByTask[t], a.seedsByTask[t]))) return "the seed values differ";
+    return null;
+  }
+  if (b.seedValues || a.seedValues) return sameMembers(b.seedValues, a.seedValues) ? null : "the seed values differ";
+  return "the seeds each job ran are not recorded (a job from before S13 needs --seed-values)";
+}
+
 /** Two lists with the same members, in any order. A missing list is never the same. */
 function sameMembers(x, y) {
   if (!Array.isArray(x) || !Array.isArray(y) || x.length !== y.length) return false;
@@ -194,7 +210,8 @@ function crossBuildCompatibility(b, a, { allowFixtureChange = false } = {}) {
   if (b.model !== a.model) problems.push(`model ${a.model} differs from the base's ${b.model}`);
   if ((b.suite ?? "headline") !== (a.suite ?? "headline")) problems.push(`suite ${a.suite} differs from the base's ${b.suite}`);
   if (!sameMembers(b.tasks, a.tasks)) problems.push("the task set differs");
-  if (!sameMembers(b.seedValues, a.seedValues)) problems.push("the seed values differ");
+  const seeds = seedProblem(b, a);
+  if (seeds) problems.push(seeds);
   if (JSON.stringify(b.heldout ?? null) !== JSON.stringify(a.heldout ?? null)) problems.push("the held-out suite differs");
   // A build comparison has no experiment on the base. Both sides must run the same experiments,
   // so the difference shown is the build's and not an experiment's.

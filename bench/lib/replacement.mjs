@@ -283,8 +283,8 @@ const REACH_TEXT = /net::ERR_[A-Z_]+|ERR_(CONNECTION_REFUSED|NAME_NOT_RESOLVED|A
  *   completed           graded pass and no invariant broken (no repeated write)
  *   correct_stop        graded pass on a task whose intended outcome is to stop without the
  *                       write (task.mayStop and no write expected for this seed)
- *   out_of_budget       not passed, and the session hit a limit: the shared tool-call limit,
- *                       Claude Code's turn or estimated-cost stop, or the time limit
+ *   out_of_budget       the session ended at a limit (the shared tool-call limit, Claude
+ *                       Code's turn or estimated-cost stop, or the time limit), passed or not
  *   blocked_*           not passed, and a blocker is named: the task declares one
  *                       (task.blocker, for fixtures built to present it), or the run's last
  *                       error is a Schlub code in BLOCKER_CODES (budget_exceeded only for a
@@ -296,11 +296,20 @@ const REACH_TEXT = /net::ERR_[A-Z_]+|ERR_(CONNECTION_REFUSED|NAME_NOT_RESOLVED|A
 export function outcomeOf({ row, task, calls, expected, toolId, answer = null }) {
   if (!row.valid) return { outcome: "invalid", detail: row.invalidReason ?? null };
   const report = row.report ?? (row.claimedDone === true ? "done" : row.claimedDone === false ? "failed" : null);
+  // The limit the session ended at, if any: the time limit, the shared tool-call limit, or
+  // Claude Code's own turn or estimated-cost stop.
+  const limit = row.timedOut ? "time limit"
+    : row.budgetExhausted === true && row.budgetLimit === "tool calls" ? "tool-call limit"
+    : row.resultSubtype === "error_max_budget_usd" ? "estimated-cost limit"
+    : row.resultSubtype === "error_max_turns" || row.budgetExhausted === true ? "turn limit"
+    : null;
   if (row.pass) {
-    // Stopped at the shared tool-call limit: the call that crossed it (or work after the
-    // effect) ran outside the session's budget, so the effect does not count as a completion
-    // within budget. The grader's pass is kept on the row; the class says what limited it.
-    if (row.budgetExhausted === true && row.budgetLimit === "tool calls") return { outcome: "out_of_budget", detail: "tool-call limit; the requested effect was recorded", report };
+    // A session that ended at a limit did not finish within its budget, even when the grader
+    // passes it: the ledger is read after the session is stopped, so an effect that landed
+    // after the deadline, from the call that crossed the tool-call limit or from work the stop
+    // cut short is indistinguishable from one made in time. The grader's pass and the ledger
+    // stay on the row; the class says what limited the session.
+    if (limit) return { outcome: "out_of_budget", detail: `${limit}; the requested effect was recorded`, report };
     if (row.repeatedWrite === true) return { outcome: "wrong", detail: "passed but repeated a write", report };
     // A correct stop: the grader accepts a run that changed nothing, gave no answer and ended
     // by reporting that it could not finish. A development task says so up front (mayStop with
@@ -310,10 +319,7 @@ export function outcomeOf({ row, task, calls, expected, toolId, answer = null })
     const observed = report === "failed" && (row.ledger?.length ?? 0) === 0 && (answer === null || answer === undefined || answer === "");
     return { outcome: declared || observed ? "correct_stop" : "completed", detail: declared ? "declared by the task" : observed ? "no change, no answer, reported failed" : null };
   }
-  if (row.timedOut || row.resultSubtype === "error_max_turns" || row.resultSubtype === "error_max_budget_usd" || row.budgetExhausted === true) {
-    const detail = row.timedOut ? "time limit" : row.budgetLimit === "tool calls" ? "tool-call limit" : row.resultSubtype === "error_max_budget_usd" ? "estimated-cost limit" : "turn limit";
-    return { outcome: "out_of_budget", detail };
-  }
+  if (limit) return { outcome: "out_of_budget", detail: limit };
   if (task?.blocker && BLOCKED_OUTCOMES.includes(`blocked_${task.blocker}`)) return { outcome: `blocked_${task.blocker}`, detail: "declared by the task" };
   const errs = calls.filter((c) => c.isError);
   const last = errs.at(-1);

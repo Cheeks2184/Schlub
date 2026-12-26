@@ -213,6 +213,15 @@ function runSeeds(a, task) {
   return a.seedValues ?? seedsFor(task, null).slice(0, a.seeds);
 }
 
+const bySeed = (p, q) => (typeof p === "number" && typeof q === "number" ? p - q : String(p).localeCompare(String(q)));
+
+/** Two seedsByTask records combined: every task of either, each with the union of its seeds, sorted. */
+function mergeSeeds(x = {}, y = {}) {
+  const out = {};
+  for (const [t, seeds] of [...Object.entries(x), ...Object.entries(y)]) out[t] = [...new Set([...(out[t] ?? []), ...seeds])].sort((p, q) => p - q);
+  return out;
+}
+
 /** A task by ID from the suite this run uses. */
 function findTask(id) {
   if (!HELDOUT) return taskById(id);
@@ -651,6 +660,10 @@ async function main() {
     masterSeed: MASTER_SEED,
     // Present only when --seed-values replaced the tasks' own seed lists.
     ...(a.seedValues ? { seedValues: a.seedValues } : {}),
+    // The seeds each task runs, whichever option chose them (--seeds or --seed-values), so a
+    // cross-build comparison can match two default-seed jobs (lib/compare.mjs). A resume adds
+    // its seeds to the first manifest's below, so the record covers every invocation.
+    seedsByTask: Object.fromEntries(a.tasks.map((t) => [t, runSeeds(a, findTask(t))])),
     schlubExperiments: CFG.schlubExperiments,
     startedAt: new Date().toISOString(),
     repo: repoFacts(REPO),
@@ -667,6 +680,7 @@ async function main() {
     const conflict = resumeConflict(first, manifest);
     if (conflict) throw new Error(`cannot resume ${outDir}: ${conflict}; use another --out`);
     manifest.startedAt = first.startedAt;
+    manifest.seedsByTask = mergeSeeds(first.seedsByTask, manifest.seedsByTask);
     manifest.resumedAt = [...(first.resumedAt ?? []), new Date().toISOString()];
   }
   writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
