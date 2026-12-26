@@ -76,6 +76,7 @@ import { expectedWritesOf, recoveryFields } from "../lib/measures.mjs";
 import { parseReport, parseHeldoutAnswer, summarizeHeldout, heldoutMarkdown } from "../lib/heldout-report.mjs";
 import { HARNESSES, codexChecks, toolCallLimiter } from "./harnesses.mjs";
 import { UsageGuard, billingVarsSet, claudeAuth, codexAccount } from "./usage.mjs";
+import { CredentialScan } from "./credentials.mjs";
 import { outcomeOf, workaroundsOf, flowOf, capabilitiesOf, tokenAttribution, RULES_VERSION } from "../lib/replacement.mjs";
 import { summarizeReplacement, replacementMarkdown } from "../lib/replacement-report.mjs";
 import { probeMcp } from "../lib/tool-probe.mjs";
@@ -315,6 +316,10 @@ function parseAnswer(text) {
   }
 }
 
+/** The job's credential exposure scan (agent/credentials.mjs), set in main before the first session. */
+let CRED = null;
+const EXPOSED = "credential exposure: the session's output held login material (redacted where saved)";
+
 async function runOne({ a, toolId, task, seed, outDir, systemExtra, sizes, allowance = null }) {
   const tool = TOOLS[toolId];
   const harness = HARNESSES[a.harness];
@@ -392,7 +397,13 @@ async function runOne({ a, toolId, task, seed, outDir, systemExtra, sizes, allow
     } catch (e) {
       row.statsError = String(e.message ?? e);
     }
-    writeFileSync(join(outDir, transcriptName), lines.join("\n") + "\n");
+    // Credential exposure (agent/credentials.mjs): the transcript and the CLI's error output are
+    // checked against the login files' secrets before anything is saved. A hit saves the
+    // transcript redacted and makes the session invalid; main then stops the job.
+    const transcript = lines.join("\n") + "\n";
+    const exposed = CRED ? CRED.scan(transcript + stderr) : 0;
+    if (exposed) row.credentialExposure = { transcriptHits: exposed };
+    writeFileSync(join(outDir, transcriptName), exposed ? CRED.clean(transcript) : transcript);
     const parsed = harness.parse(lines, tool, toolId, { stoppedByRunner: timedOut || limitHit });
     const m = parsed.metrics;
     const { toolResults: _results, ...metrics } = m;
@@ -409,6 +420,10 @@ async function runOne({ a, toolId, task, seed, outDir, systemExtra, sizes, allow
     if (a.harness === "codex") row.subscription = allowance;
     row.valid = parsed.valid;
     if (!row.valid) row.invalidReason = `${parsed.invalidReason}; stderr ${stderr.slice(0, 400)}`;
+    if (row.credentialExposure) {
+      row.valid = false;
+      row.invalidReason = EXPOSED;
+    }
     await new Promise((r) => setTimeout(r, SETTLE_MS));
     const ledger = HELDOUT ? (await fx.state()).ledger.map((e) => [e.action, e.item]) : (await fx.state()).s3.map((e) => [e.action, e.item]);
     const truth = task.truthPath ? await fx.getJson(HELDOUT ? task.truthPath(seed) : `/s3/${task.truthPath(seed)}`) : null;
@@ -603,6 +618,8 @@ async function main() {
   // smoke) no model request is possible and there is nothing to read.
   const readCodex = a.harness === "codex" && CFG.codexAuth === "chatgpt-login" ? () => codexAccount({ codexBin: CFG.codexBin, homeRoot: CFG.codexHomeRoot }) : null;
   const guard = new UsageGuard({ harness: a.harness, stopAt: a.stopAtUse, maxInvalidStreak: a.maxInvalidStreak, readCodex });
+  // Fails closed: a login file that exists but cannot be read refuses the job here.
+  CRED = new CredentialScan();
   const preflight = await guard.before();
   if (preflight.stop) throw new Error(`not starting: ${preflight.stop}`);
   const outDir = resolve(a.out);
@@ -656,6 +673,8 @@ async function main() {
       maxInvalidStreak: a.maxInvalidStreak,
     },
     billing: { mode: "subscription", ...billing },
+    // Which login files each session is checked against (labels only; agent/credentials.mjs).
+    credentialScan: CRED.summary(),
     ...(a.harness === "codex" ? { codexEffort: CFG.codexEffort } : {}),
     masterSeed: MASTER_SEED,
     // Present only when --seed-values replaced the tasks' own seed lists.
@@ -703,10 +722,22 @@ async function main() {
           stopped = `consumption guard: ${g.stop}`;
           break outer;
         }
-        const row = await runOne({ a, toolId, task, seed, outDir: rawDir, systemExtra: extras[toolId], sizes: sizesOf(toolId), allowance: g.snapshot });
+        let row = await runOne({ a, toolId, task, seed, outDir: rawDir, systemExtra: extras[toolId], sizes: sizesOf(toolId), allowance: g.snapshot });
+        // The row is checked too before it is saved (grader reasons and error output are copied
+        // into it); a hit is redacted and makes the session invalid.
+        const rowHits = CRED.scanValue(row);
+        if (rowHits) {
+          row = { ...CRED.cleanValue(row), valid: false, pass: false, outcome: "invalid", outcomeDetail: EXPOSED, invalidReason: EXPOSED };
+          row.credentialExposure = { ...(row.credentialExposure ?? {}), rowHits };
+        }
         guard.after(row);
         rows.push(row);
         appendFileSync(rowsPath, JSON.stringify(row) + "\n");
+        if (row.credentialExposure) {
+          stopped = EXPOSED;
+          console.error(`STOPPED: ${EXPOSED}. Sign out of Claude Code and Codex and sign back in to replace the tokens, then check the transcripts directory.`);
+          break outer;
+        }
         // On a sealed suite the console shows progress only: task IDs, grader reasons and
         // per-run results stay in the job directory for the evaluator (benchmarks.md
         // "Held-out integrity": aggregates only for implementers).

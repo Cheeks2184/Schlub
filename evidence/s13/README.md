@@ -111,7 +111,12 @@ A job now refuses to start if a billing variable is set, which was checked with 
   - Codex's allowance is read through `account/rateLimits/read` before each Codex session, with no model request.
 - **Claude Code's `--max-budget-usd`** works on the subscription. With a cap of $0.0001, one Haiku request ended with `error_max_budget_usd` and `terminal_reason: budget_exhausted`, at an estimated $0.00097.
 
-**Blocker found: the Codex allowance is used up.** On 2026-12-25 at 17:46 UTC, the Codex account reported its weekly window 100% used, with `ordinaryUsageAllowed: false` and `rate_limit_reached`. It resets on 2026-12-26 at 21:53 UTC. The account also holds paid credits, so a Codex session before the reset would draw on them. That is separately paid usage, which the assignment excludes. The consumption guard therefore refuses to start a Codex session while ordinary usage is not allowed, and it rereads the allowance before every session. Arm C waits for the reset. Arms A and B are not affected.
+**The Codex allowance ran out, then reset.** On 2026-12-25 at 17:46 UTC, the Codex account reported its weekly window 100% used, with `ordinaryUsageAllowed: false` and `rate_limit_reached`. The account also holds paid credits. The consumption guard refuses to start a Codex session while ordinary usage is not allowed, so that no session draws on credits unnoticed, and it rereads the allowance before every session. The maintainer then authorized credits for the Luna arm. One minimal Luna request ("Reply with OK": 6,439 input tokens, 5,888 of them cached, and 5 output) succeeded on credits while ordinary usage was not allowed, and cost 11.46 credits. The automated Codex reviews of this pull request draw on the same account. Before any credit-backed session ran, the window reset: at the next read it was 1% used, with ordinary usage allowed. The maintainer withdrew the need for credits, so the guard is unchanged, and arm C runs on the included allowance and stops if that runs out.
+
+**Login files.** A review of this pull request noted that the browser tools run as the operator's user, and that Playwright MCP's `browser_run_code_unsafe` could read the login files. bwrap and unprivileged user namespaces are refused on this host: `bwrap: setting up uid map: Permission denied`, with `apparmor_restrict_unprivileged_userns` = 1. The maintainer chose detection over a separate account ([rules](../../docs/benchmarks.md#replacement-benchmark), "Login files"). Two stand-in checks were run:
+
+- With a planted test secret that the stand-in prints, the first session was marked invalid, both copies in its saved transcript were redacted, and the job stopped with exit 3.
+- Against the real login files, every session on both harnesses (Claude Code with 4 tools, Codex with 3) stayed valid, with no false match.
 
 ## Checks
 
@@ -129,6 +134,8 @@ On `987bcbc` (the branch with main at `f9f4725` merged in), Ubuntu 24.04, Chrome
 | `scripts/s3-gate.sh` | Pass, 8 of 8 criteria |
 
 Gate output: `evidence/s13/raw/gates-987bcbc/` on the bench host (not published).
+
+After the review rounds on this pull request, which changed only `bench/` and the docs, `npm test` in `bench` passes 160 of 160. Each fix added a regression test, and each new test was run against the code before its fix and failed there.
 
 **Failures on the way, kept as found.**
 
