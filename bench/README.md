@@ -453,6 +453,8 @@ The recovery measures are derived from each run's transcript when it finishes, a
 row. Results from before these measures existed have them unmeasured. `--report` recomputes the
 summary from `runs.jsonl`.
 
+**Cross-arm report.** `node lib/baseline-report.mjs --out DIR JOBDIR...` combines one finished job per model arm into `baseline-report.md` and `baseline-report.json`. It covers the replacement tables, the model gap per suite, excess calls over the scripted optimum, Schlub's errors and their cost, time, resources, discovery, failures, stale references, unconfirmed results by expectation, and final reports on silent pages. It refuses jobs with different commits, binaries or rules versions, and it writes no path, credential or account field. The S13 baseline was built with it ([evidence](../evidence/s13/baseline/README.md)).
+
 This needs a logged-in `claude` CLI and costs model usage; ordinary verification never runs it. Outputs: `summary.md`, `summary.json`, `runs.jsonl` (one row per run, resumable: rerunning the command skips finished runs), `manifest.json` and `transcripts/` (full stream-json per run, kept local because it repeats page content and local paths).
 
 Limits of the agent layer:
