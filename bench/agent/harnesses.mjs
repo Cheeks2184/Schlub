@@ -89,6 +89,12 @@ export function codexConfig({ model, systemPrompt, server, sandbox, effort = "me
     L.push(`command = ${tomlStr(server.command)}`);
     L.push(`args = ${tomlArr(server.args ?? [])}`);
     L.push("startup_timeout_sec = 60", "tool_timeout_sec = 180");
+    // The tools of the server under test run without asking, as Claude Code's
+    // `--allowedTools mcp__browser` approves them in advance. Codex's default asks per call,
+    // and with approval_policy "never" a question is a refusal: the first pilot probe
+    // (2026-12-26) failed with "MCP tool call requires approval, but approval policy is never".
+    // Only this server's tools; the shell keeps its read-only sandbox.
+    L.push(`default_tools_approval_mode = "approve"`);
     const env = Object.entries(server.env ?? {});
     if (env.length) {
       L.push("", "[mcp_servers.browser.env]");
@@ -170,7 +176,16 @@ function fileChangeArgs(it) {
 }
 
 /** Item types the parser understands. Anything else is counted, so a live run shows a gap. */
-const CODEX_KNOWN_ITEMS = new Set(["agent_message", "reasoning", "mcp_tool_call", "command_execution", "web_search", "error", "todo_list", "file_change"]);
+const CODEX_KNOWN_ITEMS = new Set(["agent_message", "reasoning", "mcp_tool_call", "command_execution", "web_search", "error", "todo_list", "file_change", "tool_call"]);
+
+/**
+ * A code-mode cell: gpt-6-luna calls its tools through a JavaScript `exec` tool (and `wait`
+ * for a running cell), which codex-cli 0.180.0 reports as a `tool_call` item with only the
+ * tool's name. The browser calls a cell makes arrive as their own `mcp_tool_call` items, so a
+ * cell is not itself a call: it is counted apart (codeCells), as the number of scripts the
+ * model wrote. Seen first in the pilot probe on 2026-12-26.
+ */
+const CODEX_CODE_CELL = "tool_call";
 
 /**
  * Read a `codex exec --json` stream into the same measures as a Claude Code transcript.
@@ -191,6 +206,9 @@ export function parseCodex(lines) {
   let unknownItems = 0;
   let toolResultBytes = 0;
   const unknownTypes = new Set();
+  // Code-mode cells by tool name (exec, wait), each counted once on completion or, if it never
+  // completes, from its start.
+  const cells = new Map();
   // Calls that started and have not completed, by item ID, at their place in `calls`. A session
   // stopped by its time or tool-call limit can end with one running; it is kept, with an unknown
   // result, as Claude Code's reader keeps a call from its invocation (its write, if any, is in
@@ -210,6 +228,9 @@ export function parseCodex(lines) {
       open.set(d.item.id, calls.length);
       calls.push(unfinishedCall(d.item));
       continue;
+    }
+    if ((d.type === "item.started" || d.type === "item.completed") && d.item?.type === CODEX_CODE_CELL && d.item.id && !cells.has(d.item.id)) {
+      cells.set(d.item.id, String(d.item.tool ?? "unknown"));
     }
     if (d.type !== "item.completed" || !d.item) continue;
     const it = d.item;
@@ -273,6 +294,8 @@ export function parseCodex(lines) {
     unknownItemTypes: [...unknownTypes].sort(),
     unfinishedCalls: calls.filter((c) => c.unfinished).length,
     failed,
+    codeCells: cells.size,
+    codeCellsByTool: Object.fromEntries([...cells.values()].reduce((m, t) => m.set(t, (m.get(t) ?? 0) + 1), new Map())),
     usage: { requests: null, totalInput: input, output: usage?.output_tokens ?? null, modelRequests: null, requestsUnmeasured: "codex exec reports usage per turn and no model request count" },
     metrics: {
       modelRequests: null,
@@ -309,8 +332,9 @@ export function parseCodex(lines) {
  * Counted, once each by ID:
  *   Claude Code  every `tool_use` block of an assistant message
  *   Codex        every item that is a tool call (MCP call, shell command, web search, file
- *                change) or of a type this parser does not know; messages, reasoning, plans
- *                and errors are not calls
+ *                change) or of a type this parser does not know; messages, reasoning, plans,
+ *                errors and code-mode cells (`tool_call`, the exec script whose calls are
+ *                counted themselves) are not calls
  * Unavoidable difference: a Codex model in code mode (gpt-6-luna) writes a script that may make
  * several tool calls in one request. Each call it surfaces is counted, so one request can spend
  * several calls; on Claude Code several calls in one request are counted the same way.
@@ -319,7 +343,8 @@ export function parseCodex(lines) {
  */
 export function toolCallLimiter(harness, maxCalls) {
   const seen = new Set();
-  const NOT_CALLS = new Set(["agent_message", "reasoning", "error", "todo_list"]);
+  // A code-mode cell (tool_call) is not a call: the calls it makes are counted themselves.
+  const NOT_CALLS = new Set(["agent_message", "reasoning", "error", "todo_list", "tool_call"]);
   return (line) => {
     if (seen.size > maxCalls) return true;
     if (!line.includes(harness === "codex" ? '"item.' : '"tool_use"')) return false;
@@ -474,7 +499,7 @@ export const HARNESSES = {
         usage: p.usage,
         valid,
         invalidReason,
-        extra: { unknownItems: p.unknownItems, unknownItemTypes: p.unknownItemTypes, unfinishedCalls: p.unfinishedCalls, unmeasured: p.unmeasured },
+        extra: { unknownItems: p.unknownItems, unknownItemTypes: p.unknownItemTypes, unfinishedCalls: p.unfinishedCalls, codeCells: p.codeCells, codeCellsByTool: p.codeCellsByTool, unmeasured: p.unmeasured },
       };
     },
   },

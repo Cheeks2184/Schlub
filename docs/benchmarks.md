@@ -144,7 +144,12 @@ Automatic controls: Claude Code's own stop at an estimated cost per session (`--
 
 On a match, the runner saves the transcript and row with the secret redacted, marks the session invalid, and stops the job with a message to sign out and back in. A login file that exists but cannot be read refuses the job. The manifest records which files were checked, by label only. What remains: a secret could still reach the model provider before it is detected, and a re-encoded copy (for example, base64) is not recognized.
 
-**Checked so far without a model.** The [S13 evidence](../evidence/s13/README.md) records the stand-in runs of both harnesses against every tool, the Codex check against the real binary, and a stand-in pass over the sealed suite that read aggregates only. Whether Codex's stream reports the browser calls made inside `exec` as separate items is not yet observed; the parser counts unknown item types per row so the first pilot shows any gap.
+**Checked so far without a model.** The [S13 evidence](../evidence/s13/README.md) records the stand-in runs of both harnesses against every tool, the Codex check against the real binary, and a stand-in pass over the sealed suite that read aggregates only. **Pilot probes with a model (2026-12-26, main `9ed7ee8`).** Two problems were found and fixed before the pilot:
+
+- The first Luna probe could not call the browser at all. Codex reported "MCP tool call requires approval, but approval policy is never", because Codex asks before each MCP call by default, and with approvals off a question is a refusal. The browser server's tools are now approved in advance (`default_tools_approval_mode = "approve"`), as Claude Code's `--allowedTools mcp__browser` approves them. The shell keeps its read-only sandbox.
+- Codex reports each code-mode script as a `tool_call` item (`exec`, or `wait` for a running script). The browser calls a script makes arrive as their own `mcp_tool_call` items, started and then completed. Those are the calls, and they are counted the same way as Claude Code's `tool_use` blocks. The scripts are counted apart, as `codeCells` (by tool, `codeCellsByTool`), and are not counted against the tool-call limit.
+
+After the fix, a Luna probe on T7 passed with every Codex tool. Each session had 3 or 4 browser calls and 4 or 5 code cells, with no unknown item and no leftover process.
 
 ### Baselines
 
