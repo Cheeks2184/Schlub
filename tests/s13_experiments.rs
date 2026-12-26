@@ -110,7 +110,8 @@ async fn s13_experiments_are_off_unless_named_and_reported_when_on() {
 
 /// The page's own status line reaches the caller with the unconfirmed result,
 /// marked as page content, and the effect stays `unknown`: a page's words are
-/// evidence, not verification. A silent page says so with an empty list. A
+/// evidence, not verification. A silent page says so with an empty list and
+/// the request it started. A
 /// verified action carries the record too, and a non-writing one does not.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn outcome_evidence_reports_what_the_page_showed_and_verifies_nothing() {
@@ -128,7 +129,8 @@ async fn outcome_evidence_reports_what_the_page_showed_and_verifies_nothing() {
     let o = h.call_for("act", cancel2_expect_hidden(), Duration::from_secs(3)).await;
     assert_eq!(code(&o), "outcome_unknown", "{}", show(&o));
     assert_eq!(detail(&o)["changes"]["items"], json!([]), "{}", show(&o));
-    assert!(o.error.as_ref().unwrap().message.contains("detail.changes is empty"), "{}", show(&o));
+    assert_eq!(detail(&o)["changes"]["requests"], 1, "the page's one request to record it: {}", show(&o));
+    assert!(o.error.as_ref().unwrap().message.contains("no message or visible change"), "{}", show(&o));
 
     // Verified and unexpected answers carry it as data.changes.
     h.go("spa/orders?seed=3&result=visible").await;
@@ -158,6 +160,34 @@ async fn outcome_evidence_never_reads_field_values() {
     let all = show(&o);
     let changes = serde_json::to_string(&o.data.as_ref().unwrap()["changes"]).unwrap();
     assert!(!changes.contains("Zanzibar-7731"), "{all}");
+    h.close().await;
+}
+
+/// A page that records an action without showing it is not reported as if
+/// nothing happened: the requests it started after the input are counted,
+/// and the advice says silence is no sign of failure and not to repeat. A
+/// control that does nothing starts no request. (S13 final runs: an agent
+/// read "no message appeared" as failure and deleted again.)
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn outcome_evidence_counts_the_requests_a_silent_page_sent() {
+    let h = H::start(&["outcome-evidence"]).await;
+    let never = |name: &str| json!({"kind": "visible", "target": {"text": format!("Editing {name} now")}});
+    let edit = |name: &str| json!({"role": "button", "name": "Edit", "within": {"role": "article", "name": name}});
+    h.go("dupes?seed=1").await;
+    let o = h.call_for("act", json!({"kind": "click", "target": edit("Gamma"), "expect": never("Gamma")}), Duration::from_secs(3)).await;
+    assert_eq!((code(&o), o.effect), ("outcome_unknown", Effect::Unknown), "{}", show(&o));
+    let d = detail(&o);
+    assert!(d["changes"]["requests"].as_u64().is_some_and(|n| n >= 1), "{}", show(&o));
+    let msg = &o.error.as_ref().unwrap().message;
+    assert!(msg.contains("started 1 request") && msg.contains("do not repeat it"), "{msg}");
+    assert_eq!(h.ledger(), ["edit Gamma"]);
+    h.go("dupes?seed=1&result=noop").await;
+    let o = h.call_for("act", json!({"kind": "click", "target": edit("Gamma"), "expect": never("Gamma")}), Duration::from_secs(3)).await;
+    assert_eq!(code(&o), "outcome_unknown", "{}", show(&o));
+    assert_eq!(detail(&o)["changes"]["requests"], 0, "{}", show(&o));
+    let msg = &o.error.as_ref().unwrap().message;
+    assert!(msg.contains("started no request") && msg.contains("not a sign that the action failed"), "{msg}");
+    assert_eq!(h.ledger(), ["edit Gamma"], "noop records nothing");
     h.close().await;
 }
 

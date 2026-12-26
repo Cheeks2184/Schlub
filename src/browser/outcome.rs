@@ -215,6 +215,7 @@ impl Session {
         if !self.experiments.outcome_evidence {
             return;
         }
+        self.state.quietly(|s| s.net_mark = s.net_started);
         let Ok(ctx) = self.world(deadline).await else { return };
         let _ = self.page("Runtime.evaluate", json!({"expression": JOURNAL_ARM, "contextId": ctx, "returnByValue": true}), deadline).await;
     }
@@ -232,7 +233,13 @@ impl Session {
             .await
             .ok()?;
         let raw: Value = serde_json::from_str(r["result"]["value"].as_str()?).ok()?;
-        Some(digest(&raw))
+        let mut d = digest(&raw);
+        // Requests the page started since the journal was armed (page
+        // activity, not proof of an effect; the URLs are not given).
+        if let Some(n) = self.state.with(|s| s.net_tracked.then(|| s.net_started.saturating_sub(s.net_mark))) {
+            d["requests"] = json!(n);
+        }
+        Some(d)
     }
 }
 

@@ -132,6 +132,17 @@ pub struct PageState {
     pub net_inflight: std::collections::HashSet<String>,
     pub net_last: Option<Instant>,
     pub net_untracked: bool,
+    /// Requests the tab has started (same exclusions as `net_inflight`, no
+    /// cap), and the count when the outcome journal was last armed: the
+    /// difference is reported with an action's `changes`
+    /// (`--experiment outcome-evidence`), because a page that sends a request
+    /// after an input has visibly done something even when it shows nothing
+    /// (S13 final runs: an agent read "nothing appeared" on a silent page as
+    /// failure and sent its delete again). Counted only while `Network` is
+    /// enabled (`net_tracked`).
+    pub net_started: u64,
+    pub net_mark: u64,
+    pub net_tracked: bool,
     pub events: EventRing,
     /// The tab's frame documents and out-of-process frame sessions (S4b,
     /// `frames`).
@@ -371,7 +382,10 @@ impl PendingSetup {
             }
         });
         // Requests are noted only under `--experiment network-hints`.
-        state.quietly(|s| s.record_requests = experiments.network_hints);
+        state.quietly(|s| {
+            s.record_requests = experiments.network_hints;
+            s.net_tracked = experiments.quiet_stop || experiments.outcome_evidence;
+        });
         Ok(Session {
             conn,
             sid,
@@ -471,9 +485,10 @@ impl Session {
             .await?,
         );
         // `--experiment quiet-stop`: request start and end events, to know when
-        // nothing is in flight. Bodies are not needed: the buffers are small.
-        // Before the frame tree, whose reply must come last (`finish`).
-        if experiments.quiet_stop {
+        // nothing is in flight; `outcome-evidence`: how many requests followed
+        // an input. Bodies are not needed: the buffers are small. Before the
+        // frame tree, whose reply must come last (`finish`).
+        if experiments.quiet_stop || experiments.outcome_evidence {
             queued.push(
                 conn.enqueue("Network.enable", json!({"maxTotalBufferSize": 1 << 20, "maxResourceBufferSize": 1 << 16}), s, deadline)
                     .await?,
@@ -931,6 +946,7 @@ pub(crate) fn handle_event(ev: &Event, state: &StateHandle) {
             if !id.is_empty() && !long_lived {
                 state.quietly(|s| {
                     s.net_last = Some(Instant::now());
+                    s.net_started += 1;
                     if s.net_inflight.len() >= MAX_INFLIGHT {
                         s.net_untracked = true;
                     } else {
