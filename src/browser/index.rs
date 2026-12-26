@@ -37,6 +37,25 @@ pub const MAX_INDEX_NODES: usize = 50_000;
 const VALUE_ROLES: &[&str] = &["textbox", "searchbox", "combobox", "spinbutton", "slider"];
 
 /// Table structure roles used by column lookups.
+/// Why a table column could not be read for one row ([`PageIndex::cell_in_column`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ColumnMiss {
+    /// The row is not in a table with a header row.
+    NoTable,
+    /// No header has the name; the table's header names, for the caller.
+    Unknown(Vec<String>),
+    /// The row's cells do not line up with the header's (spanning cells).
+    NoCell,
+}
+
+/// Header names reported for an unknown column, and characters per name.
+const MAX_HEADERS: usize = 32;
+const MAX_HEADER_CHARS: usize = 80;
+
+fn cut_chars(s: &str, max: usize) -> String {
+    s.chars().take(max).collect()
+}
+
 const TABLE_ROLES: &[&str] = &["table", "grid", "treegrid"];
 const ROW_ROLES: &[&str] = &["row"];
 const CELL_ROLES: &[&str] = &["cell", "gridcell", "columnheader", "rowheader"];
@@ -440,13 +459,39 @@ impl PageIndex {
         i >= ancestor && i < self.nodes[ancestor].end
     }
 
-    /// The cell of row `row` under the column whose header is named `column`
-    /// (exactly), for table extraction. Columns are matched by position: the
-    /// header row is the first row of the same table that has a `columnheader`,
-    /// and a row's cells are its outermost cell-like descendants in order.
-    /// Spanning cells (`colspan`) are not modelled; a row whose cell count
-    /// differs from the header's answers `None` rather than guess.
-    pub fn cell_in_column(&self, row: usize, column: &str) -> Option<usize> {
+    /// The cell of row `row` under the column whose header is named `column`,
+    /// for table extraction. Columns are matched by position: the header row is
+    /// the first row of the same table that has a `columnheader`, and a row's
+    /// cells are its outermost cell-like descendants in order. A header matches
+    /// when its name is `column` exactly or, failing that, when exactly one
+    /// header equals it ignoring letter case and surrounding spaces ("paid" for
+    /// "Paid"); nothing looser ("Quantity" never matches "Qty"). Spanning cells
+    /// (`colspan`) are not modelled; a row whose cell count differs from the
+    /// header's is [`ColumnMiss::NoCell`] rather than a guess.
+    pub fn cell_in_column(&self, row: usize, column: &str) -> Result<usize, ColumnMiss> {
+        let heads = self.header_cells(row).ok_or(ColumnMiss::NoTable)?;
+        let names = || heads.iter().map(|&c| self.nodes[c].name.as_str());
+        let pos = match names().position(|n| n == column) {
+            Some(p) => p,
+            None => {
+                let want = column.trim().to_lowercase();
+                let mut close = names().enumerate().filter(|(_, n)| n.trim().to_lowercase() == want);
+                match (close.next(), close.next()) {
+                    (Some((p, _)), None) => p,
+                    _ => {
+                        // Bounded: a header list is reported once per field, not per row.
+                        let list = names().take(MAX_HEADERS).map(|n| cut_chars(n, MAX_HEADER_CHARS)).collect();
+                        return Err(ColumnMiss::Unknown(list));
+                    }
+                }
+            }
+        };
+        let cells = self.cells(row);
+        if cells.len() == heads.len() { Ok(cells[pos]) } else { Err(ColumnMiss::NoCell) }
+    }
+
+    /// The header cells of the table holding `row`, if it has a header row.
+    fn header_cells(&self, row: usize) -> Option<Vec<usize>> {
         let mut table = self.nodes[row].parent;
         while let Some(t) = table {
             if TABLE_ROLES.contains(&self.nodes[t].role.as_str()) {
@@ -458,10 +503,17 @@ impl PageIndex {
         let header = (table + 1..self.nodes[table].end).find(|&i| {
             ROW_ROLES.contains(&self.nodes[i].role.as_str()) && self.cells(i).iter().any(|&c| self.nodes[c].role == "columnheader")
         })?;
-        let heads = self.cells(header);
-        let pos = heads.iter().position(|&c| self.nodes[c].name == column)?;
-        let cells = self.cells(row);
-        (cells.len() == heads.len()).then(|| cells[pos])
+        Some(self.cells(header))
+    }
+
+    /// Is `i` a header row: a row whose cells are all column headers? Such a
+    /// row names the columns; extraction does not count it as a data row.
+    pub fn is_header_row(&self, i: usize) -> bool {
+        if !ROW_ROLES.contains(&self.nodes[i].role.as_str()) {
+            return false;
+        }
+        let cells = self.cells(i);
+        !cells.is_empty() && cells.iter().all(|&c| self.nodes[c].role == "columnheader")
     }
 
     /// Outermost cell-like descendants of a row, in document order.
@@ -840,10 +892,17 @@ pub mod tests {
         let idx = PageIndex::from_ax(&raw).unwrap();
         let r1 = idx.by_backend(6).unwrap();
         let r2 = idx.by_backend(11).unwrap();
-        assert_eq!(idx.cell_in_column(r1, "Qty"), idx.by_backend(9), "outermost cell, through wrappers");
-        assert_eq!(idx.cell_in_column(r1, "Order"), idx.by_backend(7));
-        assert_eq!(idx.cell_in_column(r1, "Price"), None, "unknown header");
-        assert_eq!(idx.cell_in_column(r2, "Order"), None, "a row that does not line up is not guessed");
+        assert_eq!(idx.cell_in_column(r1, "Qty").ok(), idx.by_backend(9), "outermost cell, through wrappers");
+        assert_eq!(idx.cell_in_column(r1, "Order").ok(), idx.by_backend(7));
+        assert_eq!(idx.cell_in_column(r1, " qty ").ok(), idx.by_backend(9), "case and surrounding spaces are not significant");
+        assert_eq!(
+            idx.cell_in_column(r1, "Quantity"),
+            Err(ColumnMiss::Unknown(vec!["Order".into(), "Qty".into()])),
+            "an unknown header names the table's headers, and nothing looser matches"
+        );
+        assert_eq!(idx.cell_in_column(r2, "Order"), Err(ColumnMiss::NoCell), "a row that does not line up is not guessed");
+        assert!(idx.is_header_row(idx.by_backend(3).unwrap()), "a row of column headers names the columns");
+        assert!(!idx.is_header_row(r1) && !idx.is_header_row(r2));
     }
 
     #[test]

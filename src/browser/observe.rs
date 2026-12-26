@@ -219,7 +219,7 @@ impl Session {
 
     /// Continue a stored revision. Only revisions of the current document can be
     /// paged: refs in an old document's pages would all be stale.
-    fn observe_page(&self, rev: u64, offset: usize, max_bytes: usize, max_nodes: usize) -> Res<Value> {
+    pub(super) fn observe_page(&self, rev: u64, offset: usize, max_bytes: usize, max_nodes: usize) -> Res<Value> {
         let loader = self.current_loader().ok_or_else(|| BrowserError::new(ErrorCode::NotFound, "No page is loaded yet."))?;
         let snap = {
             let views = self.views.lock().expect("views poisoned");
@@ -483,18 +483,14 @@ impl Session {
         let v = match scope {
             None => {
                 let ctx = self.world(deadline).await?;
-                let expr = format!(
-                    "(() => {{ const t = document.body ? document.body.innerText : ''; return {{len: t.length, text: t.slice(0, {})}}; }})()",
-                    max_bytes + 1
-                );
+                let expr = format!("({TEXT_FN}).call(document.body, {})", max_bytes + 1);
                 let r =
                     self.page("Runtime.evaluate", json!({"expression": expr, "contextId": ctx, "returnByValue": true}), deadline).await?;
                 r["result"]["value"].clone()
             }
             Some(sel) => {
                 let (t, _) = self.resolve(sel, deadline).await?;
-                let f = "function(max) { const t = (typeof this.innerText === 'string' ? this.innerText : this.textContent) || ''; return {len: t.length, text: t.slice(0, max)}; }";
-                self.call_on(t.backend, f, vec![json!({"value": max_bytes + 1})], deadline).await?.ok_or_else(|| {
+                self.call_on(t.backend, TEXT_FN, vec![json!({"value": max_bytes + 1})], deadline).await?.ok_or_else(|| {
                     BrowserError::new(ErrorCode::StaleRef, "The element was removed while it was being read. Observe again.")
                 })?
             }
@@ -509,6 +505,54 @@ impl Session {
         Ok(Value::Object(out))
     }
 }
+
+/// The text view's reader, called on the element read (`this`; the body for
+/// the whole page). It returns the element's `innerText`, sliced in the page so
+/// a huge document never crosses the pipe whole (`max` UTF-16 units; `len` is
+/// the full length).
+///
+/// `innerText` leaves a cell holding only a checkbox, radio button or switch
+/// blank, so a table's "Paid" or "Done" column read as empty in every row
+/// (S13: 570 of 570 rows in one task's transcripts). Rows of HTML tables that
+/// hold such a control get its state written into the cell: `[x]` checked,
+/// `[ ]` not checked, `[-]` mixed, after any text the cell has. The page is
+/// never changed: each such row's own text is found in the element's text, in
+/// document order, as a whole line, and replaced there. A row whose text
+/// cannot be matched that way (its cells do not join to its line, or the line
+/// is not found) is left as `innerText` wrote it, so the view is never wrong,
+/// only sometimes without the marks. At most 2000 rows are marked per read.
+const TEXT_FN: &str = r#"function(max) {
+  const root = this;
+  let t = (root && (typeof root.innerText === 'string' ? root.innerText : root.textContent)) || '';
+  const mark = (c) => {
+    const st = c.matches('input') ? (c.indeterminate ? 'mixed' : String(c.checked)) : c.getAttribute('aria-checked');
+    return st === 'true' ? '[x]' : st === 'mixed' ? '[-]' : '[ ]';
+  };
+  const controls = 'input[type=checkbox], input[type=radio], [role=checkbox], [role=radio], [role=switch]';
+  if (root && root.querySelectorAll) {
+    let out = '', pos = 0, done = 0;
+    for (const tr of root.querySelectorAll('tr')) {
+      if (done >= 2000) break;
+      if (!tr.cells || !tr.querySelector(controls)) continue;
+      const cells = [...tr.cells].map((c) => c.innerText);
+      const line = tr.innerText;
+      if (!line.trim() || cells.join('\t') !== line) continue;
+      const marked = [...tr.cells].map((c, i) => {
+        const ms = [...c.querySelectorAll(controls)].map(mark).join(' ');
+        return ms ? (cells[i] ? cells[i] + ' ' + ms : ms) : cells[i];
+      }).join('\t');
+      // Find the row's line at or after the last one replaced.
+      let at = t.indexOf(line, pos);
+      while (at >= 0 && !((at === 0 || t[at - 1] === '\n') && (at + line.length === t.length || t[at + line.length] === '\n'))) at = t.indexOf(line, at + 1);
+      if (at < 0) continue;
+      out += t.slice(pos, at) + marked;
+      pos = at + line.length;
+      done++;
+    }
+    if (done) t = out + t.slice(pos);
+  }
+  return {len: t.length, text: t.slice(0, max)};
+}"#;
 
 /// Most scroll containers reported per read (document order). Pages rarely
 /// have more than a handful; a cap keeps one read bounded on pathological ones.

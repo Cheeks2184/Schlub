@@ -437,7 +437,7 @@ fn args_schema_inner(op: &str, d: Detail) -> Option<Value> {
                 "rows": selector(d),
                 "fields": {"type": "array", "minItems": 1, "maxItems": limits::MAX_EXTRACT_FIELDS, "items": closed(json!({
                     "key": {"type": "string", "pattern": "^[A-Za-z0-9_]{1,64}$"},
-                    "column": {"type": "string", "minLength": 1, "maxLength": limits::MAX_NAME_BYTES, "description": "Table rows: use the cell under the column header with this exact name."},
+                    "column": {"type": "string", "minLength": 1, "maxLength": limits::MAX_NAME_BYTES, "description": "Table rows: the cell under the header with this name (letter case ignored). An unknown name is reported in `unmatched` with the table's headers."},
                     "selector": selector_at(true, d),
                     "nth": {"type": "integer", "minimum": 0, "maximum": limits::MAX_FIELD_NTH, "description": "Take the n-th selector match (0-based) instead of reporting ambiguous."},
                     "read": {"type": "string", "enum": ["text", "href", "checked", "selected", "accessibleName"], "description": "Default text."},

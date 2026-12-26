@@ -15,11 +15,18 @@ use crate::policy::{Access, OriginPolicy, Refusal, redact_url};
 use crate::protocol::outcome::ErrorCode;
 use crate::protocol::request::{NavKind, NavigateArgs};
 
-/// `--experiment orient`: the first view's budget. Smaller than an observe's
-/// default (8 KiB, 100 nodes): enough for an ordinary page whole, and a cursor
-/// for the rest.
+/// Orientation (S13, on by default): the first view's budget when the page is
+/// cut. Smaller than an observe's default (8 KiB, 100 nodes): enough for an
+/// ordinary page whole, and a cursor for the rest.
 const ORIENT_BYTES: usize = 6 * 1024;
 const ORIENT_NODES: usize = 60;
+/// A page just over that budget is shown whole rather than cut a few records
+/// from its end: a cursor left for one or two records costs the agent a whole
+/// extra call, which re-sends its context, to save a few hundred bytes (S13:
+/// a 61-record orders page hid its last "Paid" box behind a cursor). Up to
+/// these limits the view is whole; past them it is cut at the budget above.
+const ORIENT_WHOLE_BYTES: usize = 8 * 1024;
+const ORIENT_WHOLE_NODES: usize = 80;
 /// The longest an orientation waits for the page to settle first.
 const ORIENT_SETTLE: std::time::Duration = std::time::Duration::from_millis(1000);
 /// The longest the whole orientation may take, and the share of the
@@ -201,12 +208,13 @@ impl Session {
         Ok(Navigated { data, download: false })
     }
 
-    /// `--experiment orient` (S13 H1): a first look at the page in the
+    /// Orientation (S13 H1, on by default; `no-orient` turns it off): a first look at the page in the
     /// navigation's answer, so the read that nearly every agent makes next
     /// (the S13 baseline: most sessions' second call) is already done.
     ///
     /// * A page that can be read whole: `data.view`, an ordinary semantic view
-    ///   within [`ORIENT_BYTES`] and [`ORIENT_NODES`], with its revision (a
+    ///   whole within [`ORIENT_WHOLE_BYTES`] and [`ORIENT_WHOLE_NODES`], or else
+    ///   cut at [`ORIENT_BYTES`] and [`ORIENT_NODES`], with its revision (a
     ///   later delta can start from it) and a cursor when the page has more.
     ///   Its headings are records of the view; when the view is cut,
     ///   `data.outline` lists the page's first headings too.
@@ -227,8 +235,8 @@ impl Session {
         let a = crate::protocol::request::ObserveArgs {
             view: crate::protocol::request::View::Semantic,
             include_text: false,
-            max_bytes: ORIENT_BYTES,
-            max_nodes: ORIENT_NODES,
+            max_bytes: ORIENT_WHOLE_BYTES,
+            max_nodes: ORIENT_WHOLE_NODES,
             scope: None,
             depth: None,
             since: None,
@@ -236,7 +244,17 @@ impl Session {
             find: None,
         };
         match self.observe(&a, deadline).await {
-            Ok(v) => {
+            Ok(mut v) => {
+                // Too big to show whole: cut the same stored revision at the
+                // smaller budget (no second page read), so the cursor and any
+                // later delta start from the records already read.
+                if v["truncated"] == true
+                    && let Some(rev) = v["revision"].as_str().and_then(|r| r.strip_prefix('r')).and_then(|n| n.parse().ok())
+                    && let Ok(mut cut) = self.observe_page(rev, 0, ORIENT_BYTES, ORIENT_NODES)
+                {
+                    cut["title"] = v["title"].take();
+                    v = cut;
+                }
                 // Cut at the budget: the headings past the cut, so the
                 // caller can choose a part to read instead of paging on.
                 if v["truncated"] == true

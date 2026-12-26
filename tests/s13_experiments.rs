@@ -343,9 +343,17 @@ async fn orient_answers_a_navigation_with_a_first_view() {
     let delta = h.call("observe", json!({"view": "delta", "since": rev})).await;
     assert!(delta.ok, "a delta starts from it: {}", show(&delta));
 
-    // More than the budget: the rest is a cursor away, and the pages put
-    // together are the whole view, the same as an observe would give.
+    // Just over the cut budget (61 records): shown whole, not cut a record
+    // short with a cursor for the last row's Paid box.
     let d = h.ok("navigate", json!({"kind": "go", "url": h.fx.s3_url("table?seed=1")})).await;
+    let v = &d["view"];
+    assert_eq!((v["truncated"].clone(), v.get("cursor")), (json!(false), None), "a near-miss page is whole: {d}");
+    assert!(v["nodes"].as_array().unwrap().iter().any(|n| n["name"] == "Paid #1030"), "the last row is in it: {d}");
+    assert!(d.get("outline").is_none(), "no outline for a whole view: {d}");
+
+    // Well over the budget: cut at it, the rest a cursor away, and the pages
+    // put together are the whole view, the same as an observe would give.
+    let d = h.ok("navigate", json!({"kind": "go", "url": h.fx.s3_url("huge?seed=1&rows=100")})).await;
     let v = &d["view"];
     assert!(v["nodes"].as_array().unwrap().len() <= 60 && v.to_string().len() <= 6 * 1024 + 512, "within its budget: {d}");
     assert_eq!(d["outline"]["source"], "untrusted_page", "the outline of a cut view: {d}");
@@ -384,6 +392,70 @@ async fn orient_answers_a_navigation_with_a_first_view() {
     let scope = json!({"role": billing["role"], "name": billing["name"]});
     let part = h.call("observe", json!({"view": "semantic", "scope": scope})).await;
     assert!(part.ok, "{}", show(&part));
+    h.close().await;
+}
+
+/// The text view writes a table cell's checkbox state (`[x]`, `[ ]`), which
+/// `innerText` leaves blank: S13's orders page showed an empty Paid column in
+/// every row. The page is not changed by the read.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn text_view_shows_checkbox_states_in_table_rows() {
+    let h = H::start(&[]).await;
+    for seed in [1u32, 7] {
+        h.go(&format!("table?seed={seed}")).await;
+        let before = h.ok("observe", json!({"view": "semantic", "maxNodes": 500, "maxBytes": 32768})).await;
+        let d = h.ok("observe", json!({"view": "text", "maxBytes": 32768})).await;
+        let text = d["text"].as_str().unwrap();
+        for row in schlub_fixture::s3::table_rows(seed) {
+            let line =
+                text.lines().find(|l| l.starts_with(&format!("#{}\t", row.number))).unwrap_or_else(|| panic!("row {}: {text}", row.number));
+            let mark = if row.paid { "[x]" } else { "[ ]" };
+            assert!(line.ends_with(&format!("\t{mark}")), "row {} paid={}: {line:?}", row.number, row.paid);
+        }
+        assert!(text.lines().any(|l| l == "Order\tCustomer\tQty\tLink\tPaid"), "the header row is unchanged: {text}");
+        // Scoped to the table, the same marks.
+        let part = h.ok("observe", json!({"view": "text", "scope": {"role": "table", "name": "Orders"}})).await;
+        assert_eq!(part["text"].as_str().unwrap().matches("[x]").count(), text.matches("[x]").count(), "{part}");
+        let after = h.ok("observe", json!({"view": "semantic", "maxNodes": 500, "maxBytes": 32768})).await;
+        assert_eq!(before["nodes"], after["nodes"], "reading the text changes nothing on the page");
+    }
+    h.close().await;
+}
+
+/// Extraction of a table: the header row is not a data row; a column name is
+/// matched ignoring letter case; a column no header has is reported once, with
+/// the table's headers, rather than as a null and an issue in every row.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn extraction_names_unknown_columns_and_skips_the_header_row() {
+    let h = H::start(&[]).await;
+    h.go("table?seed=1").await;
+    let truth = schlub_fixture::s3::table_rows(1);
+    let d = h
+        .ok(
+            "extract",
+            json!({"rows": {"role": "row"}, "limit": 100, "fields": [
+                {"key": "order", "column": "order"},
+                {"key": "quantity", "column": "Quantity", "type": "integer"},
+                {"key": "paid", "column": "PAID", "selector": {"role": "checkbox"}, "read": "checked", "type": "boolean"}
+            ]}),
+        )
+        .await;
+    assert_eq!(d["total"], truth.len(), "the header row is not counted: {d}");
+    let rows = d["rows"].as_array().unwrap();
+    for (row, t) in rows.iter().zip(&truth) {
+        assert_eq!(row[1], format!("#{}", t.number), "{d}");
+        assert_eq!(row[2], Value::Null, "{d}");
+        assert_eq!(row[3], t.paid, "{d}");
+    }
+    assert_eq!(
+        d["unmatched"],
+        json!([{"field": "quantity", "column": "Quantity", "headers": ["Order", "Customer", "Qty", "Link", "Paid"]}]),
+        "{d}"
+    );
+    assert!(d.get("issues").is_none(), "no per-row issue for a column the table lacks: {d}");
+    // Asking for the header rows themselves still finds them.
+    let d = h.ok("extract", json!({"rows": {"role": "row", "hasText": "Customer"}, "fields": [{"key": "t"}]})).await;
+    assert_eq!(d["total"], 1, "{d}");
     h.close().await;
 }
 
