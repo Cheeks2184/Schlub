@@ -1,0 +1,147 @@
+# S13 increments 3 to 5: experiments, targeted runs and dispositions
+
+Increments 3 to 5 of [S13](../../../docs/s13.md) after the approved [baseline](../baseline/README.md). Every behavior change is an operator-only experiment, off by default (`--experiment NAME`, reported by `session info`). Each was first run on its own against a control of the same build, on the three baseline arms. Only then were the promising ones combined for the final development comparison. Negative results are kept here. The sealed held-out suite was not run or read, and nothing here makes an experiment a default: adoption is the maintainer's decision.
+
+## Contents
+
+- [Setup](#setup)
+- [Investigations](#investigations)
+- [Targeted runs](#targeted-runs): one experiment at a time against a same-build control
+- [Safety review of the targeted runs](#safety-review-of-the-targeted-runs)
+- [Fixes found by the runs](#fixes-found-by-the-runs)
+- [Dispositions](#dispositions)
+- [Final development comparison](#final-development-comparison)
+- [Consumption](#consumption)
+- [Remaining weaknesses](#remaining-weaknesses)
+
+## Setup
+
+The arms, harnesses, tools, limits and host are the baseline's ([setup](../baseline/README.md#setup)): Claude Code 2.1.358 with `claude-haiku-5-5` (A) and `claude-opus-5-5` (B), and codex-cli 0.180.0 with `gpt-6-luna` at effort `medium` (C), all on subscription logins. No API key or separately billed access was used.
+
+| Run | Build | Configurations | Tasks and seeds | Sessions |
+| --- | --- | --- | --- | ---: |
+| Targeted | `d91e1ff` (experiments and bench tooling, before the review fixes) | control (no experiment) and each experiment alone: Haiku and Luna 7, Opus 5 (`strict-expect` and `single-copy` skipped on Opus: the first lost on Haiku, the second targets Codex) | the baseline's 14 tasks, seeds 1–3 | 798 |
+| Final | `13b88ca` (review fixes and the run-found fixes below) | candidate A and candidate B ([below](#final-development-comparison)), plus a three-way report run | 14 tasks, seeds 1–10; three-way: 7 tasks, seeds 1–5 | 1,155 |
+
+Each configuration and seed was its own job, interleaved seed by seed so time of day and rate limits fall evenly on every configuration. The per-seed jobs were merged for analysis only. `bench/lib/s13-measures.mjs` pairs each experiment with its control by task and seed and gives the task-cluster bootstrap interval of every difference ([bench README](../../../bench/README.md#s13-hypothesis-measures)). Its output per arm is in [targeted/](targeted/).
+
+**Drift check.** The targeted control (`d91e1ff`, no experiment) and the baseline's Schlub rows (`9ac3c8f`) at the same tasks and seeds 1–3 agree closely: success 42/42, 42/42 and 40/40 on both builds; mean input tokens per session 62.2k vs 61.6k (Haiku), 55.1k vs 56.4k (Opus), 104.5k vs 108.9k (Luna). So a comparison of the final candidates with the baseline across builds is sound, within about 4%.
+
+## Investigations
+
+**Duplicate delivery through Codex (H4 of the brief).** Confirmed and bounded. Luna runs in Codex's code mode, where a script receives the whole MCP result object. Printing it sends both the text copy (escaped) and `structuredContent` to the model, because Codex's result de-duplication is off by default in 0.180.0. Per Schlub session the duplicate is about 4,000 bytes, roughly 1,000 tokens. That is about a quarter of Schlub's uncached gap to Playwright on Luna. It is not the "2×" overhead suspected: the duplicate adds 1.20× total and 1.36× uncached input per success on the headline suite. Harness overhead and Schlub overhead are separated in that measurement. `toolResultBytes` counts the text copy only, so the structured copy was invisible in the baseline tables. The fix that is Schlub's to make is `single-copy` (below). The rest is Codex's default, which a host operator can change.
+
+**Why `batch`, `when` and `cursor` went unused.** The baseline counted their use against the scripted optimum, which batches steps before the page has been read. An unfamiliar agent cannot know those steps in advance, so that eligibility was a flawed measure. The transcripts show where demand really was:
+- Opus sent 24 batches of [navigate, observe]. That is demand for the first view on navigation, which increment 3's orientation supplies.
+- Haiku sent [fill × 3, observe].
+- T5 agents read one text observe (3 calls), which beats extract plus `cursor`.
+- L3 agents used `find` instead of `cursor`.
+
+`within` was used where a row or card had to be told apart. Its low count follows the tasks, which seldom need it.
+
+**Luna's T5 false success.** The page's view was complete and untruncated; the model misread it (missing two of four order numbers). The same answer recurs at seed 1 in every configuration, both builds, so it is a reproducible model reading error, not a tool defect.
+
+**Stale references after interactions.** Two defects were found and fixed by default (with regression tests, [s13.md](../../../docs/s13.md#increments-3-to-5-as-built)). A scoped read whose `within` names a ref from a part read resolved it in a whole-page read and retired it (`stale_ref`). And scroll-to-find on a virtual list answered a target the list had already redrawn.
+
+## Targeted runs
+
+Paired differences are the experiment minus its control: 42 pairs over 14 tasks per arm, with the 95% task-cluster interval. **Bold** marks an interval that excludes zero. Codex reports no model-request count, so Luna's requests are code cells, which are not paired. Full tables: [Haiku](targeted/A-haiku/summary.md), [Opus](targeted/B-opus/summary.md), [Luna](targeted/C-luna/summary.md).
+
+### Effect on cost and time (all 14 tasks)
+
+| Experiment | Arm | Success (pts) | Requests | Input tokens | Wall time (s) | Tool errors |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `quiet-stop` | Haiku | 0.0 | +0.12 | +1,294 | **−3.25** [−5.14, −1.26] | +0.05 |
+| | Opus | 0.0 | +0.05 | +142 | **−1.15** [−2.80, −0.02] | — |
+| | Luna | 0.0 | n/a | **−4,222** [−7,872, −767] | **−7.86** [−11.33, −4.35] | — |
+| `outcome-evidence` | Haiku | 0.0 | −0.40 [−0.86, 0.14] | −4,274 [−9,500, 2,137] | −1.36 | −0.14 |
+| | Opus | 0.0 | −0.29 [−0.64, 0.05] | −2,873 [−6,943, 673] | −0.02 | — |
+| | Luna | 0.0 | n/a | −4,128 [−13,908, 8,021] | +0.22 | — |
+| `orient` | Haiku | 0.0 | −0.26 [−0.71, 0.21] | −226 | **−1.33** [−2.59, −0.17] | **−0.31** [−0.55, −0.07] |
+| | Opus | 0.0 | +0.07 | +3,048 [−1,501, 7,426] | +0.48 | — |
+| | Luna | −2.4 | n/a | **−13,652** [−20,774, −7,178] | +0.33 | — |
+| `compact-tools` | Haiku | −2.4 | +0.14 | −6,433 [−14,084, 1,209] | +0.13 | +0.02 |
+| | Opus | 0.0 | −0.31 [−0.67, 0.05] | **−10,470** [−14,493, −6,624] | +1.19 | — |
+| | Luna | −4.8 | n/a | **−20,338** [−26,617, −14,553] | +0.59 | — |
+| `single-copy` | Haiku | −2.4 | −0.26 | −2,972 | **−2.06** [−4.25, −0.36] | −0.21 |
+| | Luna | −4.8 | n/a | −4,646; uncached **−1,204** [−1,764, −786] | +0.96 | — |
+| `strict-expect` | Haiku | 0.0 | +0.38 [−0.07, 0.93] | +4,969 [−273, 11,597] | −1.02 | +0.21 |
+| | Luna | −2.4 | n/a | −5,213; uncached **−257** | −0.86 | — |
+
+For scale, the control's input tokens per success were 61.6k (Haiku), 56.4k (Opus) and 114.3k (Luna).
+
+### What each hypothesis predicted, and what happened
+
+| Hypothesis | Experiment | Measure | Haiku | Opus | Luna |
+| --- | --- | --- | --- | --- | --- |
+| H1: orientation removes the forced first read | `orient` | whole-page read right after navigation | 33/42 → 30/42 | 15/38 → 10/34 | **35/42 → 5/42** |
+| H5: evidence of the outcome removes the read after a write | `outcome-evidence` | whole-page read right after a write | **27/83 → 17/77** | 17/72 → 18/68 | **26/78 → 14/66** |
+| H6: stop waiting on a quiet page | `quiet-stop` | median wall time on the silent-result tasks (L2, L4, T6–T8) | **16.1 → 8.8 s** | 12.0 → 11.9 s | **26.1 → 16.7 s** |
+| H2–H4: a smaller surface with sequences is used | `compact-tools` | sessions using `then` / `until` | 11 / 5 of 42 | 12 / 5 of 42 | 5 / 0 of 42 |
+| Duplicate delivery (Codex) | `single-copy` | uncached input per success | — | — | 10.8k → 10.0k |
+
+Haiku already read little after navigation because its first call after navigating is usually a `find` on these tasks. Opus with `orient` had three sessions (T6 s1, T8 s1, L4 s1) that each waited out a full 10 s unknown outcome on an expectation that never came true. That made its silent-task wall time 3.7 s longer, but the orientation itself costs only 0.1–0.2 s per navigation (0.7 s on the too-large page). `quiet-stop` removes exactly that wait, which is why the two are combined.
+
+## Safety review of the targeted runs
+
+No configuration produced a false verification by Schlub. Each flag below was investigated in its transcript, not just counted:
+
+- **A real duplicate write through `then` (compact-tools, Haiku T4 s1).** Haiku used `then` as "and check it": `{click Add to cart, then: [click Add to cart with expect changedSince]}`. Both clicks were sent, the cart got two lines, and the final answer called the task done. This is the clearest negative result of the stage: a sequence affordance invites a model that does not yet understand it to repeat a write. **Fix** (`bf46022`): a `then` step that repeats an earlier step's input on the same target (ignoring `expect`, `when` and time limits) is refused before anything is sent. The message says `then` is for further, different actions and points to `expect` for confirmation. Hover, focus and scroll may repeat. The targeted run measured `compact-tools` without this guard; the final run measures it with the guard.
+- **A false verification the grader counted, which Schlub did not make (single-copy, Luna T4 s1).** The grader treats any click as a commit. Here the last click was the cookie dialog's Reject, which Schlub verified correctly (the dialog closed). The agent never sent Add to cart, because the page showed no stock line, and it reported the task as failed. The definition (`bench/lib/measures.mjs`, `falseVerificationOf`) is unchanged. The count stays in the tables, and this note explains it. A grader that knew which click is the task's commit would not count it.
+- **Repeated writes not caused by an experiment.** Luna resent an action after an unknown outcome despite the message saying not to (control L3 s3 "Load all"; compact-tools L4 s2 "Show recent", resent with a 60 s timeout). Neither write carried an `id`, so Schlub had nothing to match. The same behavior is in the control, so this is model behavior. Two things are Schlub's to improve. Instructions already say to give writes an `id`. Schlub cannot refuse a repeat whose first attempt has no `id` without a typed-request change, which S13 forbids.
+- **Quiet stops.** Every stop was inspected for a result that would have arrived later. Two checks:
+  - Across about 700 verified actions in all configurations, none verified later than 1.5 s after its input, so no agent task exercises a result slower than the 2 s quiet window.
+  - The visible-result variants (L2-visible, L4-visible) also stopped early. In every such case, the agent's expectation could never come true on that page: it expected the row hidden, but the page keeps the row and adds a status line "Order #4097 deleted". The control waited the full 10 s for the same unknown.
+
+  The deterministic fixture checks are in [Verification](#verification): a result 0.6–1.2 s after the input still verifies, and a response held open by the server keeps the wait going.
+- **The "verified to unknown" pair count** in the targeted tables compares numbers of verified writes per session. It mostly reflects which expectations an agent chose (for example a navigation click with or without `expect`), not lost confirmations. In every inspected pair (Haiku T6 s3, L3 s3), the same write ended `unknown` in both configurations. It is reported, but it is not the H6 criterion.
+
+## Fixes found by the runs
+
+These are message and description changes. No typed request, refusal code or effect state changed.
+
+| Fix | Evidence | Commit |
+| --- | --- | --- |
+| On a page too large to read whole, an action whose `expect` names a target with no `within` is refused with advice about the expectation, with `detail.in: "expect"`. Before, the refusal gave the general advice, which reads as if the action's own target were the problem | 29 of 29 such refusals in the targeted runs had a scoped target and an unscoped expectation, usually the page's status line. That covers nearly every Luna L1 session, and agents retried the target. Single-copy's Luna L1 s3 failed this way | `13b88ca` |
+| `observe` with a `scope` and no `view` names the fix | 26 of Opus's 27 missing-`view` refusals had a `scope` alone | `13b88ca` |
+| `since` on a non-delta view and a zero-delta `scroll` name the fix | 8 and 12 refusals (Haiku: scrolling a target into view before acting on it) | `13b88ca` |
+| `then` refuses a repeated input | the duplicate cart write above | `bf46022` |
+| Review fixes: the outcome journal never reads text inside fields (text areas, editable regions, also inside an added container); every journal list is capped; `act` with `then` answers with every step's data; `observe` with `until` keeps time for its read; a new document clears quiet-stop's request tracking; `session info` reports every experiment | code review of increments 3–5 | `d04001e` |
+
+## Dispositions
+
+The roadmap's rule: a change becomes a default only if it wins on at least two arms and is not worse on the third, with no new safety failure.
+
+| Experiment | Disposition | Reason |
+| --- | --- | --- |
+| `quiet-stop` | **Candidate** | Wins on Haiku and Luna (silent-task median −7.3 s and −9.4 s; wall and Luna tokens significant), and is faster on Opus overall. No result in any agent task arrived later than the quiet window. The fixture's delayed results still verify. H6's condition is met on two arms (median −2 s or more); Opus's silent tasks were already fast |
+| `orient` | **Candidate** | Wins on Luna (−13.7k tokens, −12%; first reads 35/42 → 5/42) and Haiku (wall, tool errors). Opus is not worse on tokens or requests. Its slower silent tasks trace to unknown-outcome waits, which quiet-stop removes |
+| `outcome-evidence` | **Candidate** | Same direction on all three arms (requests −0.4, −0.3, −0.4 code cells; tokens −4.3k, −2.9k, −4.1k; whole-page reads after a write fell on Haiku and Luna), but no single interval excludes zero. Kept for the combination, where the final run decides |
+| `single-copy` | **Candidate** | Removes a measured duplicate on Codex (uncached −1.2k per session, significant). No effect on Claude Code's input beyond noise. Its two extra Luna failures were a model choice and the expectation-scope defect fixed above. A pure transport de-duplication: the text copy, which every MCP host reads, is unchanged |
+| `compact-tools` | **Second candidate (B)** | The largest token saving: Opus −10.5k (−19%) and Luna −20.3k (−18%), both significant. But on Haiku it brought the duplicate write and a false success, and Luna's success fell 4.8 points (not significant). Its repeated-input guard is new. It is measured separately in the final run, with the guard, before any recommendation |
+| `strict-expect` | **Dropped** | Worse on Haiku: 16 refusals of an expectation already true, +0.38 requests and +5.0k tokens. On Luna, small savings within noise. The code stays, off and tested, as a negative result. The underlying problem (an expectation already met, 160 warnings across the runs) is better handled by the existing warning and the instructions |
+
+## Final development comparison
+
+*Running at the time of writing; this section is completed when the runs finish.*
+
+- Candidate A: `quiet-stop,outcome-evidence,orient,single-copy`.
+- Candidate B: A plus `compact-tools`.
+
+Each runs on the baseline's 14 tasks at seeds 1–10 on all three arms (binary reports, as the baseline). Each is compared with the approved baseline across builds: Schlub against Schlub, and Schlub against the strongest other tool ([gate report](../baseline/gate-report.md)). A three-way report run (7 silent and visible-result tasks, seeds 1–5) compares Schlub's control, candidate A and Playwright on report accuracy, false success and over-caution.
+
+## Consumption
+
+Targeted runs, measured at the start and end of the run:
+- Claude: five-hour utilization 0.15 → 0.22, seven-day 0.02 → 0.03.
+- Codex: weekly usage 7% → 11%.
+
+No limit was reached. Final run: see the section above.
+
+## Remaining weaknesses
+
+- Repeat writes without an `id` cannot be recognized by Schlub. Luna resent twice after `unknown` despite the message.
+- An expectation already true before input (`expectation_already_met`, 160 warnings across the targeted runs) still lets a write go out that only looks checked. The strict refusal cost more than it saved.
+- `find` answers carry no revision, so `changedSince` cannot follow a `find`. An agent then falls back to a target condition or a scoped read (seen on Haiku L2-visible).
+- A page whose result appears more than 2 s after a quiet period (a client-side timer with no network or page activity) would be reported `unknown` early under `quiet-stop`. The answer stays honest and nothing is resent, but such a result is no longer confirmed. No benchmark task has one.
+- Luna's T5 misreading of a complete view is a model limit Schlub cannot fix.

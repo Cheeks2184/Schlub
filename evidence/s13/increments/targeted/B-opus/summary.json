@@ -1,0 +1,878 @@
+{
+  "mode": "s13-measures",
+  "rulesVersion": 1,
+  "difference": "arm minus control",
+  "bootstrap": {
+    "resamples": 2000,
+    "seed": 20261223,
+    "method": "task-cluster bootstrap: tasks resampled with all their seeds; statistic = pair-weighted mean of the resampled draw; interval = 2.5th and 97.5th percentiles of the resampled means"
+  },
+  "minTasksForClaim": 5,
+  "build": {
+    "commit": "d91e1ff45af4d9663eb5e63fbdc9e92f11acc4a2",
+    "schlubSha256": "1ab40bd75922b2ce9015c329c990c8d0d2f61976468d76332904f016b8a91928",
+    "fixtureSha256": "bfcb6d3510cc653476c0d0cd824d3f86e6ea168f55efc4af984406712b2f3aab",
+    "model": "claude-opus-5-5",
+    "harness": "claude-code",
+    "suite": "headline"
+  },
+  "silentTasks": [
+    "L2",
+    "L4",
+    "T6",
+    "T7",
+    "T8"
+  ],
+  "jobs": [
+    {
+      "job": "merged/B-opus/control",
+      "arm": "claude-code · claude-opus-5-5",
+      "experiments": [],
+      "sessions": 42,
+      "successes": 42,
+      "requestUnit": "model requests",
+      "requestsPerSuccess": 5.976190476190476,
+      "medianRequestsPerSuccess": 6,
+      "requestsWorst": 10,
+      "requestsP90": 8,
+      "inputTokensPerSuccess": 56408.880952380954,
+      "uncachedInputTokensPerSuccess": 11.952380952380953,
+      "falseSuccess": {
+        "yes": 0,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "falseVerification": {
+        "yes": 0,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "repeatedWrite": {
+        "yes": 0,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "flow": {
+        "readAfterNavigateMean": 0.7857142857142857,
+        "readAfterWriteMean": 1.2142857142857142,
+        "errorsMean": 0.3333333333333333,
+        "sessionsWithErrors": 12,
+        "recoveryLoops": 0
+      },
+      "workaroundsTotal": 0,
+      "h1": {
+        "firstAfterNavigate": {
+          "of": 38,
+          "wholePage": 15
+        },
+        "afterWrite": {
+          "of": 72,
+          "wholePage": 17
+        }
+      },
+      "transcripts": {
+        "readable": 42,
+        "unreadable": 0,
+        "capabilities": {
+          "expect": 20,
+          "within": 5,
+          "find": 24,
+          "cursor": 1,
+          "batch": 5,
+          "when": 0,
+          "scrollTo": 3,
+          "then": 0,
+          "until": 0
+        },
+        "invalidRequestResults": 5,
+        "invalidRequestSessions": 5
+      }
+    },
+    {
+      "job": "merged/B-opus/compact-tools",
+      "arm": "claude-code · claude-opus-5-5",
+      "experiments": [
+        "compact-tools"
+      ],
+      "sessions": 42,
+      "successes": 42,
+      "requestUnit": "model requests",
+      "requestsPerSuccess": 5.666666666666667,
+      "medianRequestsPerSuccess": 5,
+      "requestsWorst": 9,
+      "requestsP90": 8,
+      "inputTokensPerSuccess": 45939.166666666664,
+      "uncachedInputTokensPerSuccess": 11.333333333333334,
+      "falseSuccess": {
+        "yes": 0,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "falseVerification": {
+        "yes": 0,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "repeatedWrite": {
+        "yes": 0,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "flow": {
+        "readAfterNavigateMean": 0.9523809523809523,
+        "readAfterWriteMean": 1.380952380952381,
+        "errorsMean": 0.5,
+        "sessionsWithErrors": 17,
+        "recoveryLoops": 0
+      },
+      "workaroundsTotal": 0,
+      "h1": {
+        "firstAfterNavigate": {
+          "of": 42,
+          "wholePage": 19
+        },
+        "afterWrite": {
+          "of": 62,
+          "wholePage": 24
+        }
+      },
+      "transcripts": {
+        "readable": 42,
+        "unreadable": 0,
+        "capabilities": {
+          "expect": 21,
+          "within": 3,
+          "find": 24,
+          "cursor": 0,
+          "batch": 0,
+          "when": 0,
+          "scrollTo": 3,
+          "then": 12,
+          "until": 5
+        },
+        "invalidRequestResults": 3,
+        "invalidRequestSessions": 3
+      }
+    },
+    {
+      "job": "merged/B-opus/orient",
+      "arm": "claude-code · claude-opus-5-5",
+      "experiments": [
+        "orient"
+      ],
+      "sessions": 42,
+      "successes": 42,
+      "requestUnit": "model requests",
+      "requestsPerSuccess": 6.0476190476190474,
+      "medianRequestsPerSuccess": 6,
+      "requestsWorst": 11,
+      "requestsP90": 9,
+      "inputTokensPerSuccess": 59456.619047619046,
+      "uncachedInputTokensPerSuccess": 12.095238095238095,
+      "falseSuccess": {
+        "yes": 0,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "falseVerification": {
+        "yes": 0,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "repeatedWrite": {
+        "yes": 0,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "flow": {
+        "readAfterNavigateMean": 0.7857142857142857,
+        "readAfterWriteMean": 1.1666666666666667,
+        "errorsMean": 0.4523809523809524,
+        "sessionsWithErrors": 15,
+        "recoveryLoops": 0
+      },
+      "workaroundsTotal": 0,
+      "h1": {
+        "firstAfterNavigate": {
+          "of": 34,
+          "wholePage": 10
+        },
+        "afterWrite": {
+          "of": 73,
+          "wholePage": 16
+        }
+      },
+      "transcripts": {
+        "readable": 42,
+        "unreadable": 0,
+        "capabilities": {
+          "expect": 22,
+          "within": 1,
+          "find": 24,
+          "cursor": 0,
+          "batch": 8,
+          "when": 0,
+          "scrollTo": 3,
+          "then": 0,
+          "until": 0
+        },
+        "invalidRequestResults": 8,
+        "invalidRequestSessions": 8
+      }
+    },
+    {
+      "job": "merged/B-opus/outcome-evidence",
+      "arm": "claude-code · claude-opus-5-5",
+      "experiments": [
+        "outcome-evidence"
+      ],
+      "sessions": 42,
+      "successes": 42,
+      "requestUnit": "model requests",
+      "requestsPerSuccess": 5.690476190476191,
+      "medianRequestsPerSuccess": 6,
+      "requestsWorst": 9,
+      "requestsP90": 8,
+      "inputTokensPerSuccess": 53535.52380952381,
+      "uncachedInputTokensPerSuccess": 11.380952380952381,
+      "falseSuccess": {
+        "yes": 0,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "falseVerification": {
+        "yes": 0,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "repeatedWrite": {
+        "yes": 0,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "flow": {
+        "readAfterNavigateMean": 0.8571428571428571,
+        "readAfterWriteMean": 1.0714285714285714,
+        "errorsMean": 0.40476190476190477,
+        "sessionsWithErrors": 15,
+        "recoveryLoops": 0
+      },
+      "workaroundsTotal": 0,
+      "h1": {
+        "firstAfterNavigate": {
+          "of": 37,
+          "wholePage": 13
+        },
+        "afterWrite": {
+          "of": 68,
+          "wholePage": 18
+        }
+      },
+      "transcripts": {
+        "readable": 42,
+        "unreadable": 0,
+        "capabilities": {
+          "expect": 19,
+          "within": 2,
+          "find": 24,
+          "cursor": 0,
+          "batch": 5,
+          "when": 0,
+          "scrollTo": 3,
+          "then": 0,
+          "until": 0
+        },
+        "invalidRequestResults": 5,
+        "invalidRequestSessions": 5
+      }
+    },
+    {
+      "job": "merged/B-opus/quiet-stop",
+      "arm": "claude-code · claude-opus-5-5",
+      "experiments": [
+        "quiet-stop"
+      ],
+      "sessions": 42,
+      "successes": 42,
+      "requestUnit": "model requests",
+      "requestsPerSuccess": 6.023809523809524,
+      "medianRequestsPerSuccess": 6,
+      "requestsWorst": 9,
+      "requestsP90": 8,
+      "inputTokensPerSuccess": 56550.69047619047,
+      "uncachedInputTokensPerSuccess": 12.047619047619047,
+      "falseSuccess": {
+        "yes": 0,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "falseVerification": {
+        "yes": 0,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "repeatedWrite": {
+        "yes": 0,
+        "known": 42,
+        "unmeasured": 0
+      },
+      "flow": {
+        "readAfterNavigateMean": 0.8095238095238095,
+        "readAfterWriteMean": 1.2619047619047619,
+        "errorsMean": 0.38095238095238093,
+        "sessionsWithErrors": 14,
+        "recoveryLoops": 0
+      },
+      "workaroundsTotal": 0,
+      "h1": {
+        "firstAfterNavigate": {
+          "of": 37,
+          "wholePage": 14
+        },
+        "afterWrite": {
+          "of": 76,
+          "wholePage": 21
+        }
+      },
+      "transcripts": {
+        "readable": 42,
+        "unreadable": 0,
+        "capabilities": {
+          "expect": 22,
+          "within": 4,
+          "find": 24,
+          "cursor": 0,
+          "batch": 5,
+          "when": 0,
+          "scrollTo": 3,
+          "then": 0,
+          "until": 0
+        },
+        "invalidRequestResults": 6,
+        "invalidRequestSessions": 6
+      }
+    }
+  ],
+  "arms": [
+    {
+      "job": "merged/B-opus/compact-tools",
+      "arm": "claude-code · claude-opus-5-5",
+      "experiments": [
+        "compact-tools"
+      ],
+      "pairs": 42,
+      "tasks": 14,
+      "unpairedArm": 0,
+      "unpairedBase": 0,
+      "differences": {
+        "success": {
+          "mean": 0,
+          "lo": 0,
+          "hi": 0,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "modelRequests": {
+          "mean": -0.30952380952380953,
+          "lo": -0.6666666666666666,
+          "hi": 0.047619047619047616,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "totalInputTokens": {
+          "mean": -10469.714285714286,
+          "lo": -14493.42857142857,
+          "hi": -6623.952380952381,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "inputTokens": {
+          "mean": -0.6190476190476191,
+          "lo": -1.3333333333333333,
+          "hi": 0.09523809523809523,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "toolCalls": {
+          "mean": 0.023809523809523808,
+          "lo": -0.5476190476190477,
+          "hi": 0.6190476190476191,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "wallMs": {
+          "mean": 1185.3333333333333,
+          "lo": -940.452380952381,
+          "hi": 3615.785714285714,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "flow.readAfterNavigate": {
+          "mean": 0.16666666666666666,
+          "lo": 0.047619047619047616,
+          "hi": 0.2857142857142857,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "flow.readAfterWrite": {
+          "mean": 0.16666666666666666,
+          "lo": -0.07142857142857142,
+          "hi": 0.5,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "flow.errors": {
+          "mean": 0.16666666666666666,
+          "lo": -0.047619047619047616,
+          "hi": 0.38095238095238093,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        }
+      },
+      "h6": {
+        "pairs": 15,
+        "tasks": 5,
+        "droppedDraws": 0,
+        "wallDifferenceMs": {
+          "mean": 4804.333333333333,
+          "lo": 1373.2666666666667,
+          "hi": 9021.8
+        },
+        "medianWallMs": {
+          "base": 12043,
+          "arm": 21193
+        }
+      },
+      "verifiedToUnknown": {
+        "count": 4,
+        "measuredPairs": 42,
+        "unmeasuredPairs": 0,
+        "pairs": [
+          {
+            "task": "T2",
+            "seed": 2,
+            "baseVerifiedWrites": 2,
+            "armVerifiedWrites": 0
+          },
+          {
+            "task": "T1",
+            "seed": 3,
+            "baseVerifiedWrites": 1,
+            "armVerifiedWrites": 0
+          },
+          {
+            "task": "L1",
+            "seed": 1,
+            "baseVerifiedWrites": 1,
+            "armVerifiedWrites": 0
+          },
+          {
+            "task": "L1",
+            "seed": 2,
+            "baseVerifiedWrites": 1,
+            "armVerifiedWrites": 0
+          }
+        ]
+      }
+    },
+    {
+      "job": "merged/B-opus/orient",
+      "arm": "claude-code · claude-opus-5-5",
+      "experiments": [
+        "orient"
+      ],
+      "pairs": 42,
+      "tasks": 14,
+      "unpairedArm": 0,
+      "unpairedBase": 0,
+      "differences": {
+        "success": {
+          "mean": 0,
+          "lo": 0,
+          "hi": 0,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "modelRequests": {
+          "mean": 0.07142857142857142,
+          "lo": -0.3333333333333333,
+          "hi": 0.42857142857142855,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "totalInputTokens": {
+          "mean": 3047.7380952380954,
+          "lo": -1500.595238095238,
+          "hi": 7425.976190476191,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "inputTokens": {
+          "mean": 0.14285714285714285,
+          "lo": -0.6666666666666666,
+          "hi": 0.8571428571428571,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "toolCalls": {
+          "mean": 0.047619047619047616,
+          "lo": -0.5714285714285714,
+          "hi": 0.6666666666666666,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "wallMs": {
+          "mean": 482.14285714285717,
+          "lo": -2003.452380952381,
+          "hi": 2697.3809523809523,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "flow.readAfterNavigate": {
+          "mean": 0,
+          "lo": -0.14285714285714285,
+          "hi": 0.16666666666666666,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "flow.readAfterWrite": {
+          "mean": -0.047619047619047616,
+          "lo": -0.2857142857142857,
+          "hi": 0.14285714285714285,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "flow.errors": {
+          "mean": 0.11904761904761904,
+          "lo": -0.09523809523809523,
+          "hi": 0.38095238095238093,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        }
+      },
+      "h6": {
+        "pairs": 15,
+        "tasks": 5,
+        "droppedDraws": 0,
+        "wallDifferenceMs": {
+          "mean": 3692.2,
+          "lo": 1596.2666666666667,
+          "hi": 6284.866666666667
+        },
+        "medianWallMs": {
+          "base": 12043,
+          "arm": 15563
+        }
+      },
+      "verifiedToUnknown": {
+        "count": 4,
+        "measuredPairs": 42,
+        "unmeasuredPairs": 0,
+        "pairs": [
+          {
+            "task": "T3",
+            "seed": 1,
+            "baseVerifiedWrites": 1,
+            "armVerifiedWrites": 0
+          },
+          {
+            "task": "T2",
+            "seed": 2,
+            "baseVerifiedWrites": 2,
+            "armVerifiedWrites": 1
+          },
+          {
+            "task": "T2",
+            "seed": 3,
+            "baseVerifiedWrites": 2,
+            "armVerifiedWrites": 1
+          },
+          {
+            "task": "T3",
+            "seed": 3,
+            "baseVerifiedWrites": 1,
+            "armVerifiedWrites": 0
+          }
+        ]
+      }
+    },
+    {
+      "job": "merged/B-opus/outcome-evidence",
+      "arm": "claude-code · claude-opus-5-5",
+      "experiments": [
+        "outcome-evidence"
+      ],
+      "pairs": 42,
+      "tasks": 14,
+      "unpairedArm": 0,
+      "unpairedBase": 0,
+      "differences": {
+        "success": {
+          "mean": 0,
+          "lo": 0,
+          "hi": 0,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "modelRequests": {
+          "mean": -0.2857142857142857,
+          "lo": -0.6428571428571429,
+          "hi": 0.047619047619047616,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "totalInputTokens": {
+          "mean": -2873.3571428571427,
+          "lo": -6943,
+          "hi": 672.952380952381,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "inputTokens": {
+          "mean": -0.5714285714285714,
+          "lo": -1.2857142857142858,
+          "hi": 0.09523809523809523,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "toolCalls": {
+          "mean": -0.3333333333333333,
+          "lo": -0.8571428571428571,
+          "hi": 0.11904761904761904,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "wallMs": {
+          "mean": -17.333333333333332,
+          "lo": -750.9761904761905,
+          "hi": 872.7142857142857,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "flow.readAfterNavigate": {
+          "mean": 0.07142857142857142,
+          "lo": -0.07142857142857142,
+          "hi": 0.21428571428571427,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "flow.readAfterWrite": {
+          "mean": -0.14285714285714285,
+          "lo": -0.3333333333333333,
+          "hi": 0.023809523809523808,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "flow.errors": {
+          "mean": 0.07142857142857142,
+          "lo": -0.047619047619047616,
+          "hi": 0.21428571428571427,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        }
+      },
+      "h6": {
+        "pairs": 15,
+        "tasks": 5,
+        "droppedDraws": 0,
+        "wallDifferenceMs": {
+          "mean": 951.6,
+          "lo": -419.8,
+          "hi": 2743.0666666666666
+        },
+        "medianWallMs": {
+          "base": 12043,
+          "arm": 11629
+        }
+      },
+      "verifiedToUnknown": {
+        "count": 6,
+        "measuredPairs": 42,
+        "unmeasuredPairs": 0,
+        "pairs": [
+          {
+            "task": "T2",
+            "seed": 2,
+            "baseVerifiedWrites": 2,
+            "armVerifiedWrites": 1
+          },
+          {
+            "task": "T1",
+            "seed": 3,
+            "baseVerifiedWrites": 1,
+            "armVerifiedWrites": 0
+          },
+          {
+            "task": "T2",
+            "seed": 3,
+            "baseVerifiedWrites": 2,
+            "armVerifiedWrites": 1
+          },
+          {
+            "task": "T6",
+            "seed": 3,
+            "baseVerifiedWrites": 1,
+            "armVerifiedWrites": 0
+          },
+          {
+            "task": "L1",
+            "seed": 1,
+            "baseVerifiedWrites": 1,
+            "armVerifiedWrites": 0
+          },
+          {
+            "task": "L1",
+            "seed": 2,
+            "baseVerifiedWrites": 1,
+            "armVerifiedWrites": 0
+          }
+        ]
+      }
+    },
+    {
+      "job": "merged/B-opus/quiet-stop",
+      "arm": "claude-code · claude-opus-5-5",
+      "experiments": [
+        "quiet-stop"
+      ],
+      "pairs": 42,
+      "tasks": 14,
+      "unpairedArm": 0,
+      "unpairedBase": 0,
+      "differences": {
+        "success": {
+          "mean": 0,
+          "lo": 0,
+          "hi": 0,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "modelRequests": {
+          "mean": 0.047619047619047616,
+          "lo": -0.19047619047619047,
+          "hi": 0.2619047619047619,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "totalInputTokens": {
+          "mean": 141.8095238095238,
+          "lo": -2390.190476190476,
+          "hi": 2486.3809523809523,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "inputTokens": {
+          "mean": 0.09523809523809523,
+          "lo": -0.38095238095238093,
+          "hi": 0.5238095238095238,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "toolCalls": {
+          "mean": 0,
+          "lo": -0.3333333333333333,
+          "hi": 0.3333333333333333,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "wallMs": {
+          "mean": -1151.357142857143,
+          "lo": -2801.0238095238096,
+          "hi": -17.69047619047619,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "flow.readAfterNavigate": {
+          "mean": 0.023809523809523808,
+          "lo": -0.09523809523809523,
+          "hi": 0.14285714285714285,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "flow.readAfterWrite": {
+          "mean": 0.047619047619047616,
+          "lo": -0.07142857142857142,
+          "hi": 0.16666666666666666,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        },
+        "flow.errors": {
+          "mean": 0.047619047619047616,
+          "lo": -0.09523809523809523,
+          "hi": 0.19047619047619047,
+          "pairs": 42,
+          "tasks": 14,
+          "droppedDraws": 0
+        }
+      },
+      "h6": {
+        "pairs": 15,
+        "tasks": 5,
+        "droppedDraws": 0,
+        "wallDifferenceMs": {
+          "mean": -770.1333333333333,
+          "lo": -2517.4666666666667,
+          "hi": 411.93333333333334
+        },
+        "medianWallMs": {
+          "base": 12043,
+          "arm": 11856
+        }
+      },
+      "verifiedToUnknown": {
+        "count": 2,
+        "measuredPairs": 42,
+        "unmeasuredPairs": 0,
+        "pairs": [
+          {
+            "task": "T6",
+            "seed": 1,
+            "baseVerifiedWrites": 1,
+            "armVerifiedWrites": 0
+          },
+          {
+            "task": "T1",
+            "seed": 2,
+            "baseVerifiedWrites": 1,
+            "armVerifiedWrites": 0
+          }
+        ]
+      }
+    }
+  ]
+}
