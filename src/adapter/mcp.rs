@@ -352,6 +352,7 @@ impl Server {
         // Project the tool call onto the wire request. Envelope fields are lifted
         // out of the arguments; everything else is the operation's args and is
         // validated by the same parser as every other adapter.
+        let caller_id = args.contains_key("id");
         let op_id = match args.remove("id") {
             Some(Value::String(s)) => s,
             Some(other) => other.to_string(),
@@ -397,7 +398,7 @@ impl Server {
         request["args"] = Value::Object(args);
         let body = serde_json::to_vec(&request).expect("request serializes");
         let cancelled = cancel.clone();
-        let outcome = self.controller.call(&body, cancel).await;
+        let outcome = self.controller.call_as(&body, cancel, caller_id).await;
         if cancelled.is_some_and(|c| *c.borrow()) {
             // The client abandoned this call: send nothing further for it.
             return None;

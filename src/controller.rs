@@ -96,6 +96,21 @@ fn session_handle(generation: u64) -> String {
 }
 
 /// Request-level failure helpers. All carry `effect: none` unless stated.
+/// A refusal that ran (a target not found, a stale view, a deadline) keeps
+/// its ID, so that an identical repeat is answered from the record. A caller
+/// that resends a corrected request under the same ID gets `id_conflict`: in
+/// the S13 final runs that was 21 of Luna's 33 recovery loops. The answer says
+/// so up front. Requests refused at validation are not recorded and get no
+/// note. The note is part of the recorded answer, so a replay carries it too.
+fn name_a_new_id(mut o: Outcome, id: &str) -> Outcome {
+    if !o.ok && o.effect == Effect::None {
+        if let Some(e) = o.error.as_mut() {
+            e.message.push_str(&format!(" The ID {id:?} now belongs to this answer: send a corrected request with a new ID."));
+        }
+    }
+    o
+}
+
 fn fail(id: &str, body: ErrorBody, started: Instant) -> Outcome {
     Outcome::failure(Some(id.to_string()), body, ms(started.elapsed()))
 }
@@ -143,6 +158,13 @@ impl Controller {
     /// (`request cancel`, end of lifetime); an external signal is forwarded to the
     /// ledger, including one that fired before the request was admitted.
     pub async fn call(&self, input: &[u8], cancel: Option<watch::Receiver<bool>>) -> Outcome {
+        self.call_as(input, cancel, true).await
+    }
+
+    /// [`Controller::call`], saying whether the caller chose the request's
+    /// ID. Only the MCP adapter makes IDs up (`mcp-N`); a caller that never
+    /// names an ID is not told how to pick one.
+    pub async fn call_as(&self, input: &[u8], cancel: Option<watch::Receiver<bool>>, caller_id: bool) -> Outcome {
         let started = Instant::now();
         let req = match parse_request(input) {
             Ok(r) => r,
@@ -175,8 +197,9 @@ impl Controller {
                         let o = tokio::select! {
                             o = self.execute(req, rx, started) => o,
                             () = forward => unreachable!("forwarding never completes"),
-                        }
-                        .bounded(limits::MAX_RESULT_BYTES);
+                        };
+                        // The note goes in before the size bound is applied.
+                        let o = if caller_id { name_a_new_id(o, &id) } else { o }.bounded(limits::MAX_RESULT_BYTES);
                         self.ledger.lock().expect("ledger poisoned").finish(&id, &o);
                         return o;
                     }

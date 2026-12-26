@@ -179,7 +179,7 @@ S2 serves the same request and result types through four adapters, all built on 
 **Ledger.** Each lifetime keeps a ledger of request IDs.
 
 - An identical repeat of a finished request returns the recorded result with a `replayed` warning. Nothing is sent to the page.
-- A different request under a used ID is `id_conflict`. A repeat of a running ID is `busy`.
+- A different request under a used ID is `id_conflict`. A repeat of a running ID is `busy`. A refusal that ran (a target not found, a stale view, a deadline) keeps its ID, so a corrected request needs a new one. In a persistent lifetime, when the caller chose the ID, the refusal's message says so (S13). A request refused at validation is not recorded and may be resent under the same ID.
 - The ledger holds 4,096 IDs, with full results for the most recent 32 and a receipt for the rest. Past the budget, new IDs get `budget_exceeded`.
 - Invalid requests, `describe` and `request` are not recorded.
 
