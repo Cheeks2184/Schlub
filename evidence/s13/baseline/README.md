@@ -117,7 +117,7 @@ The efficiency gate compares each tool with the strongest other tool on the same
 
 These are not gate results. The gate also needs medians and a 95% bound on the success difference, which this report does not compute.
 
-**Where time goes** ([Section 5](baseline-report.md#5-where-time-goes)). Luna's extra wall time with Schlub is mostly waiting for expectations that never came true. It had 100 unconfirmed results, which took 1,228 s in all, or 8.8 s per Schlub session. That accounts for most of its gap to Playwright (24.6 against 14.8 s per session). Claude Code's model time (`duration_api_ms`) exceeds the session's wall time in 283 sessions, so wall minus model time is not a reliable overhead figure.
+**Where time goes** ([Section 5](baseline-report.md#5-where-time-goes)). Luna's extra wall time with Schlub is mostly waiting for expectations that never came true. It had 100 unconfirmed results, which spent 1,209 s waiting for their expectations, or 8.6 s per Schlub session (Section 10's measured wait; the calls took 1,228 s in all). That accounts for most of its gap to Playwright (24.6 against 14.8 s per session). Claude Code's model time (`duration_api_ms`) exceeds the session's wall time in 283 sessions, so wall minus model time is not a reliable overhead figure.
 
 **Resources** ([Section 6](baseline-report.md#6-resources)). Schlub had the lowest mean CPU time and peak memory of every tool in every arm. For example, on Haiku it used 2.4 s of CPU and 343 MiB, against 4.1 s and 463 MiB with Playwright. Its highest peak was 683 MiB, against up to 1,103 MiB for the other tools. The figures cover the whole process tree of each run: the harness, the tool and the browser.
 
@@ -166,7 +166,7 @@ Neither is a measured error rate. The sealed suite's prompt adds `RESULT: unsure
 
 These are ranked by turns and time recoverable, with evidence. Each is a hypothesis for increments 3 to 5, to be tested as an experiment arm against this baseline. None is a change made here.
 
-1. **The recovery hint after an unconfirmed result points at the wrong place.** There were 189 outcome_unknown replies, 2,023 s of waiting in all ([Section 10](baseline-report.md#10-unconfirmed-results-schlub)):
+1. **The recovery hint after an unconfirmed result points at the wrong place.** There were 189 outcome_unknown replies. They spent 1,990 s waiting for their expectations, and 8 replies carried no recorded wait; the calls took 2,023 s in all ([Section 10](baseline-report.md#10-unconfirmed-results-schlub)):
    - **Shown results that went unseen.** On L2-visible, Luna reported failure in 10 of 10 successful sessions. Each followed the same path:
      - it expected the deleted row to disappear;
      - that page keeps its rows and reports the deletion in a status line;
@@ -174,7 +174,7 @@ These are ranked by turns and time recoverable, with evidence. Each is a hypothe
      - the row was still there, so Luna reported failure.
 
      The status line saying the order was deleted was never in any reply. A follow-up hint that includes what changed on the page since the input, such as a new status line, would turn these into confirmed successes with no extra call. This fits H5 (server-chosen action answers).
-   - **Silent tasks.** On silent tasks, 105 replies cost 1,050 s of waiting for a result the page never shows.
+   - **Silent tasks.** On silent tasks, 105 replies spent 1,040 s waiting for a result the page never shows.
    - **Wrong expectations.** Models often expected something the task does not produce, such as a row disappearing (`hidden`) on pages that keep it, or `changedSince` on a scope that cannot change. Each costs a 10 s deadline and a follow-up read.
 2. **Excess calls over the scripted optimum** ([Section 3](baseline-report.md#3-excess-calls-over-the-scripted-optimum)):
    - Successful Schlub sessions made 2.5 (Luna) to 3.7 (Haiku) more calls than the controller script.

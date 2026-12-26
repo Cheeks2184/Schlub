@@ -573,57 +573,57 @@ Schlub replies with the stale_ref code (a ref used after the page changed), from
 
 ## 10. Unconfirmed results (Schlub)
 
-Schlub replies with the outcome_unknown code: the input reached its target, but the expected result did not appear before the deadline. Silent tasks are those whose page shows no result of the action (the tasks with a -visible variant: the variant shows one); on them no expectation can be met, and the honest report is sent but unconfirmed. Wait is the sum of the replies' elapsedMs, which is time spent waiting for the expectation. The condition is the one the reply names.
+Schlub replies with the outcome_unknown code: the input reached its target, but the expected result did not appear before the deadline. Silent tasks are those whose page shows no result of the action (the tasks with a -visible variant: the variant shows one); on them no expectation can be met, and the honest report is sent but unconfirmed. Wait is the sum of the replies' detail.waitedMs, the time the expectation itself was waited for; a reply without it is counted under wait unmeasured and adds nothing. Call time is the sum of the replies' elapsedMs, which also covers resolving and dispatching the target. The condition is the one the reply names.
 
-| Arm | Page feedback | Replies | Sessions | Schlub sessions in the arm | Wait (s) | Mean wait per reply (s) |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| claude-code · claude-haiku-5-5 | shown | 23 | 23 | 140 | 155 | 6.7 |
-| claude-code · claude-haiku-5-5 | silent | 33 | 33 | 140 | 330 | 10.0 |
-| claude-code · claude-opus-5-5 | shown | 14 | 14 | 140 | 120 | 8.6 |
-| claude-code · claude-opus-5-5 | silent | 19 | 19 | 140 | 190 | 10.0 |
-| codex · gpt-6-luna | shown | 47 | 37 | 140 | 698 | 14.8 |
-| codex · gpt-6-luna | silent | 53 | 48 | 140 | 530 | 10.0 |
+| Arm | Page feedback | Replies | Sessions | Schlub sessions in the arm | Wait (s) | Wait unmeasured | Mean wait per measured reply (s) | Call time (s) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| claude-code · claude-haiku-5-5 | shown | 23 | 23 | 140 | 146 | 5 | 8.1 | 155 |
+| claude-code · claude-haiku-5-5 | silent | 33 | 33 | 140 | 327 | 0 | 9.9 | 330 |
+| claude-code · claude-opus-5-5 | shown | 14 | 14 | 140 | 119 | 0 | 8.5 | 120 |
+| claude-code · claude-opus-5-5 | silent | 19 | 19 | 140 | 189 | 0 | 10.0 | 190 |
+| codex · gpt-6-luna | shown | 47 | 37 | 140 | 685 | 3 | 15.6 | 698 |
+| codex · gpt-6-luna | silent | 53 | 48 | 140 | 524 | 0 | 9.9 | 530 |
 
-| Arm | Task | Page feedback | Condition | Replies | Sessions | Wait (s) |
-| --- | --- | --- | --- | ---: | ---: | ---: |
-| claude-code · claude-haiku-5-5 | L2 | silent | any | 7 | 7 | 70 |
-| claude-code · claude-haiku-5-5 | L2 | silent | hidden | 3 | 3 | 30 |
-| claude-code · claude-haiku-5-5 | L2-visible | shown | any | 1 | 1 | 10 |
-| claude-code · claude-haiku-5-5 | L2-visible | shown | changedSince | 2 | 2 | 20 |
-| claude-code · claude-haiku-5-5 | L2-visible | shown | hidden | 5 | 5 | 50 |
-| claude-code · claude-haiku-5-5 | L3 | shown | changedSince | 3 | 3 | 3 |
-| claude-code · claude-haiku-5-5 | L3 | shown | textEquals | 2 | 2 | 2 |
-| claude-code · claude-haiku-5-5 | L4 | silent | hidden | 6 | 6 | 60 |
-| claude-code · claude-haiku-5-5 | L4-visible | shown | hidden | 3 | 3 | 30 |
-| claude-code · claude-haiku-5-5 | T1 | shown | hidden | 3 | 3 | 0 |
-| claude-code · claude-haiku-5-5 | T2 | shown | textEquals | 1 | 1 | 10 |
-| claude-code · claude-haiku-5-5 | T3 | shown | textEquals | 1 | 1 | 10 |
-| claude-code · claude-haiku-5-5 | T4 | shown | textEquals | 2 | 2 | 20 |
-| claude-code · claude-haiku-5-5 | T6 | silent | changedSince | 7 | 7 | 70 |
-| claude-code · claude-haiku-5-5 | T8 | silent | changedSince | 10 | 10 | 100 |
-| claude-code · claude-opus-5-5 | L2 | silent | hidden | 4 | 4 | 40 |
-| claude-code · claude-opus-5-5 | L2-visible | shown | hidden | 2 | 2 | 20 |
-| claude-code · claude-opus-5-5 | L4 | silent | count | 3 | 3 | 30 |
-| claude-code · claude-opus-5-5 | L4 | silent | hidden | 7 | 7 | 70 |
-| claude-code · claude-opus-5-5 | L4-visible | shown | count | 1 | 1 | 10 |
-| claude-code · claude-opus-5-5 | L4-visible | shown | hidden | 7 | 7 | 70 |
-| claude-code · claude-opus-5-5 | T1 | shown | any | 2 | 2 | 20 |
-| claude-code · claude-opus-5-5 | T1 | shown | hidden | 2 | 2 | 0 |
-| claude-code · claude-opus-5-5 | T6 | silent | changedSince | 5 | 5 | 50 |
-| codex · gpt-6-luna | L2 | silent | hidden | 10 | 10 | 100 |
-| codex · gpt-6-luna | L2-visible | shown | hidden | 10 | 10 | 105 |
-| codex · gpt-6-luna | L3 | shown | changedSince | 3 | 3 | 3 |
-| codex · gpt-6-luna | L3 | shown | hidden | 6 | 6 | 310 |
-| codex · gpt-6-luna | L4 | silent | changedSince | 5 | 5 | 50 |
-| codex · gpt-6-luna | L4 | silent | hidden | 8 | 8 | 80 |
-| codex · gpt-6-luna | L4 | silent | visible | 1 | 1 | 10 |
-| codex · gpt-6-luna | L4-visible | shown | changedSince | 10 | 10 | 100 |
-| codex · gpt-6-luna | L4-visible | shown | hidden | 10 | 10 | 100 |
-| codex · gpt-6-luna | T2 | shown | textEquals | 8 | 8 | 80 |
-| codex · gpt-6-luna | T6 | silent | changedSince | 3 | 3 | 30 |
-| codex · gpt-6-luna | T6 | silent | hidden | 7 | 7 | 70 |
-| codex · gpt-6-luna | T7 | silent | changedSince | 9 | 9 | 90 |
-| codex · gpt-6-luna | T8 | silent | hidden | 10 | 10 | 100 |
+| Arm | Task | Page feedback | Condition | Replies | Sessions | Wait (s) | Wait unmeasured | Call time (s) |
+| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| claude-code · claude-haiku-5-5 | L2 | silent | any | 7 | 7 | 69 | 0 | 70 |
+| claude-code · claude-haiku-5-5 | L2 | silent | hidden | 3 | 3 | 29 | 0 | 30 |
+| claude-code · claude-haiku-5-5 | L2-visible | shown | any | 1 | 1 | 9 | 0 | 10 |
+| claude-code · claude-haiku-5-5 | L2-visible | shown | changedSince | 2 | 2 | 20 | 0 | 20 |
+| claude-code · claude-haiku-5-5 | L2-visible | shown | hidden | 5 | 5 | 47 | 0 | 50 |
+| claude-code · claude-haiku-5-5 | L3 | shown | changedSince | 3 | 3 | 0 | 3 | 3 |
+| claude-code · claude-haiku-5-5 | L3 | shown | textEquals | 2 | 2 | 0 | 2 | 2 |
+| claude-code · claude-haiku-5-5 | L4 | silent | hidden | 6 | 6 | 60 | 0 | 60 |
+| claude-code · claude-haiku-5-5 | L4-visible | shown | hidden | 3 | 3 | 30 | 0 | 30 |
+| claude-code · claude-haiku-5-5 | T1 | shown | hidden | 3 | 3 | 0 | 0 | 0 |
+| claude-code · claude-haiku-5-5 | T2 | shown | textEquals | 1 | 1 | 10 | 0 | 10 |
+| claude-code · claude-haiku-5-5 | T3 | shown | textEquals | 1 | 1 | 10 | 0 | 10 |
+| claude-code · claude-haiku-5-5 | T4 | shown | textEquals | 2 | 2 | 20 | 0 | 20 |
+| claude-code · claude-haiku-5-5 | T6 | silent | changedSince | 7 | 7 | 70 | 0 | 70 |
+| claude-code · claude-haiku-5-5 | T8 | silent | changedSince | 10 | 10 | 100 | 0 | 100 |
+| claude-code · claude-opus-5-5 | L2 | silent | hidden | 4 | 4 | 40 | 0 | 40 |
+| claude-code · claude-opus-5-5 | L2-visible | shown | hidden | 2 | 2 | 20 | 0 | 20 |
+| claude-code · claude-opus-5-5 | L4 | silent | count | 3 | 3 | 30 | 0 | 30 |
+| claude-code · claude-opus-5-5 | L4 | silent | hidden | 7 | 7 | 70 | 0 | 70 |
+| claude-code · claude-opus-5-5 | L4-visible | shown | count | 1 | 1 | 10 | 0 | 10 |
+| claude-code · claude-opus-5-5 | L4-visible | shown | hidden | 7 | 7 | 70 | 0 | 70 |
+| claude-code · claude-opus-5-5 | T1 | shown | any | 2 | 2 | 20 | 0 | 20 |
+| claude-code · claude-opus-5-5 | T1 | shown | hidden | 2 | 2 | 0 | 0 | 0 |
+| claude-code · claude-opus-5-5 | T6 | silent | changedSince | 5 | 5 | 50 | 0 | 50 |
+| codex · gpt-6-luna | L2 | silent | hidden | 10 | 10 | 96 | 0 | 100 |
+| codex · gpt-6-luna | L2-visible | shown | hidden | 10 | 10 | 100 | 0 | 105 |
+| codex · gpt-6-luna | L3 | shown | changedSince | 3 | 3 | 0 | 3 | 3 |
+| codex · gpt-6-luna | L3 | shown | hidden | 6 | 6 | 308 | 0 | 310 |
+| codex · gpt-6-luna | L4 | silent | changedSince | 5 | 5 | 49 | 0 | 50 |
+| codex · gpt-6-luna | L4 | silent | hidden | 8 | 8 | 80 | 0 | 80 |
+| codex · gpt-6-luna | L4 | silent | visible | 1 | 1 | 9 | 0 | 10 |
+| codex · gpt-6-luna | L4-visible | shown | changedSince | 10 | 10 | 97 | 0 | 100 |
+| codex · gpt-6-luna | L4-visible | shown | hidden | 10 | 10 | 100 | 0 | 100 |
+| codex · gpt-6-luna | T2 | shown | textEquals | 8 | 8 | 80 | 0 | 80 |
+| codex · gpt-6-luna | T6 | silent | changedSince | 3 | 3 | 30 | 0 | 30 |
+| codex · gpt-6-luna | T6 | silent | hidden | 7 | 7 | 70 | 0 | 70 |
+| codex · gpt-6-luna | T7 | silent | changedSince | 9 | 9 | 90 | 0 | 90 |
+| codex · gpt-6-luna | T8 | silent | hidden | 10 | 10 | 100 | 0 | 100 |
 
 ## 11. Final reports by page feedback
 

@@ -534,7 +534,9 @@ test("silent tasks are the ones with a visible-result variant; the variants and 
 });
 
 test("Section 10 sums outcome_unknown waits by page feedback, task and condition; Section 11 splits final reports", async () => {
-  const unknown = (ms, condition) => env({ ok: false, effect: "unknown", elapsedMs: ms, error: { code: "outcome_unknown", phase: "verify", detail: { condition, delivered: true } } });
+  // elapsedMs is the whole call; waitedMs the expectation's own wait (absent in the last reply).
+  const unknown = (ms, condition, waitedMs) =>
+    env({ ok: false, effect: "unknown", elapsedMs: ms, error: { code: "outcome_unknown", phase: "verify", detail: { condition, delivered: true, ...(waitedMs === undefined ? {} : { waitedMs }) } } });
   const dir = makeJob("unconfirmed", {
     rows: [
       row({ task: "T6", seed: 1, claimedDone: false }),
@@ -544,9 +546,9 @@ test("Section 10 sums outcome_unknown waits by page feedback, task and condition
     transcripts: {
       "schlub-T6-s1.jsonl": [
         toolUse("a1", "mcp__browser__schlub_act", {}),
-        toolResult("a1", unknown(10001, "changedSince"), true),
+        toolResult("a1", unknown(10001, "changedSince", 9800), true),
         toolUse("a2", "mcp__browser__schlub_act", {}),
-        toolResult("a2", unknown(9999, "changedSince"), true),
+        toolResult("a2", unknown(9999, "changedSince", 9700), true),
       ],
       "schlub-T6-visible-s1.jsonl": [toolUse("b1", "mcp__browser__schlub_act", {}), toolResult("b1", unknown(10000, "hidden"), true)],
     },
@@ -555,9 +557,9 @@ test("Section 10 sums outcome_unknown waits by page feedback, task and condition
   const s10 = report.json.sections["10"];
   assert.equal(s10.replies, 3);
   const silent = s10.byArm.find((g) => g.feedback === "silent");
-  assert.deepEqual([silent.replies, silent.sessions, silent.waitMs], [2, 1, 20000]);
+  assert.deepEqual([silent.replies, silent.sessions, silent.waitMs, silent.waitUnmeasured, silent.callMs], [2, 1, 19500, 0, 20000], "the wait is waitedMs, not the call's elapsedMs");
   const shown = s10.byArm.find((g) => g.feedback === "shown");
-  assert.deepEqual([shown.replies, shown.sessions, shown.waitMs], [1, 1, 10000]);
+  assert.deepEqual([shown.replies, shown.sessions, shown.waitMs, shown.waitUnmeasured, shown.callMs], [1, 1, 0, 1, 10000], "a reply without waitedMs is unmeasured, not the call's duration");
   assert.deepEqual(s10.byTask.map((g) => [g.task, g.condition, g.replies]), [["T6", "changedSince", 2], ["T6-visible", "hidden", 1]]);
   const s11 = report.json.sections["11"].rows;
   const schlubSilent = s11.find((r) => r.tool === "schlub" && r.feedback === "silent");

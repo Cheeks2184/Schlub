@@ -75,7 +75,7 @@ S6 has not started. By [D17](docs/decisions/D17-replacement-readiness.md) it now
   - Luna with Schlub used more tokens than with Playwright (108,270 against 97,919) and was the slowest (25.2 s against 15.5 s), mostly from waiting on unconfirmed results.
 - **Safety:** no workaround and no repeated write with Schlub on Claude Code. Luna had one repeated write. The other tools had 1 to 44 repeated writes per arm, all checked against the fixture's ledger.
 - **Largest opportunities**, for increments 3 to 5:
-  - the hint after an unconfirmed result points at the target instead of what changed, which cost 2,023 s of waiting, and on L2-visible Luna reported all 10 of its successes as failures;
+  - the hint after an unconfirmed result points at the target instead of what changed, which cost 1,990 s of waiting, and on L2-visible Luna reported all 10 of its successes as failures;
   - 2.5 to 3.7 calls over the scripted optimum;
   - no use of `batch`, `when` or `cursor`;
   - repeated request mistakes the server already explains;

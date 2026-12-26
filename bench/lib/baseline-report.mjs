@@ -39,7 +39,8 @@
 //   9 Stale references: every stale_ref reply by phase and arm, with the kind of the previous Schlub
 //     call and the number of calls between the observation that issued the ref and its use.
 //  10 Unconfirmed results: every outcome_unknown reply by arm, task and the condition it waited
-//     for, with the time spent waiting, split into silent tasks (the page shows no result; the
+//     for, with the expectation's own wait (detail.waitedMs; replies without it are counted as
+//     unmeasured, never filled from the call's duration) beside the whole call's time, split into silent tasks (the page shows no result; the
 //     task has a -visible variant in tasks.mjs) and tasks whose page shows one.
 //  11 Final reports by page feedback: per arm and tool, the successful sessions' final reports on
 //     silent tasks and on the others. The development prompt allows only `done` or `failed`, so
@@ -277,6 +278,9 @@ export function replyOf(text) {
     field: !v.ok ? detailField(v.error?.detail) : null,
     // The condition an outcome_unknown waited for (changedSince, hidden, textEquals, ...).
     condition: !v.ok && typeof v.error?.detail?.condition === "string" ? v.error.detail.condition : null,
+    // How long the expectation itself was waited for (the predicate layer's detail.waitedMs). The
+    // reply's elapsedMs also covers resolving and dispatching the target, so it overstates the wait.
+    waitedMs: !v.ok && isNum(v.error?.detail?.waitedMs) ? v.error.detail.waitedMs : null,
     refs: v.ok ? refsDeep(v) : [],
   };
 }
@@ -438,6 +442,7 @@ export function sessionFacts(calls, row) {
       message: c.reply.message,
       field: c.reply.field,
       condition: c.reply.condition ?? null,
+      waitedMs: c.reply.waitedMs ?? null,
       nextTool: next?.tool ?? null,
       after: !next ? "ended" : READ_TOOLS.has(next.tool) ? "read" : next.tool === c.tool ? "retry" : "other",
       previousTool: previous?.tool ?? null,
@@ -1088,7 +1093,9 @@ export function isSilentTask(taskId) {
 /**
  * Section 10: unconfirmed results. Every Schlub outcome_unknown reply, from every readable Schlub
  * transcript, by arm, page feedback (silent or shown), task and the condition it waited for, with
- * the sessions it occurred in and the time it took (the reply's elapsedMs, which is the wait).
+ * the sessions it occurred in, the expectation's wait (detail.waitedMs) and the whole call's time
+ * (elapsedMs, which also covers resolving and dispatching the target). A reply without waitedMs
+ * adds nothing to the wait and is counted in waitUnmeasured.
  */
 function section10(sessions, arms) {
   const replies = sessions
@@ -1096,16 +1103,18 @@ function section10(sessions, arms) {
     .flatMap((x) =>
       x.facts.errors
         .filter((e) => e.code === "outcome_unknown")
-        .map((e) => ({ session: x.id, arm: x.arm, task: x.task, feedback: isSilentTask(x.task) ? "silent" : "shown", condition: e.condition ?? "unknown", elapsedMs: e.elapsedMs })),
+        .map((e) => ({ session: x.id, arm: x.arm, task: x.task, feedback: isSilentTask(x.task) ? "silent" : "shown", condition: e.condition ?? "unknown", elapsedMs: e.elapsedMs, waitedMs: e.waitedMs })),
     );
   const group = (keyOf) => {
     const m = new Map();
     for (const r of replies) {
       const k = keyOf(r);
-      const g = m.get(k) ?? { ...JSON.parse(k), replies: 0, sessions: new Set(), waitMs: 0 };
+      const g = m.get(k) ?? { ...JSON.parse(k), replies: 0, sessions: new Set(), waitMs: 0, waitUnmeasured: 0, callMs: 0 };
       g.replies++;
       g.sessions.add(r.session);
-      g.waitMs += isNum(r.elapsedMs) ? r.elapsedMs : 0;
+      if (isNum(r.waitedMs)) g.waitMs += r.waitedMs;
+      else g.waitUnmeasured++;
+      g.callMs += isNum(r.elapsedMs) ? r.elapsedMs : 0;
       m.set(k, g);
     }
     return [...m.values()].map((g) => ({ ...g, sessions: g.sessions.size }));
@@ -1116,7 +1125,7 @@ function section10(sessions, arms) {
   const md = [
     "## 10. Unconfirmed results (Schlub)",
     "",
-    "Schlub replies with the outcome_unknown code: the input reached its target, but the expected result did not appear before the deadline. Silent tasks are those whose page shows no result of the action (the tasks with a -visible variant: the variant shows one); on them no expectation can be met, and the honest report is sent but unconfirmed. Wait is the sum of the replies' elapsedMs, which is time spent waiting for the expectation. The condition is the one the reply names.",
+    "Schlub replies with the outcome_unknown code: the input reached its target, but the expected result did not appear before the deadline. Silent tasks are those whose page shows no result of the action (the tasks with a -visible variant: the variant shows one); on them no expectation can be met, and the honest report is sent but unconfirmed. Wait is the sum of the replies' detail.waitedMs, the time the expectation itself was waited for; a reply without it is counted under wait unmeasured and adds nothing. Call time is the sum of the replies' elapsedMs, which also covers resolving and dispatching the target. The condition is the one the reply names.",
     "",
   ];
   if (!replies.length) {
@@ -1124,15 +1133,15 @@ function section10(sessions, arms) {
   } else {
     md.push(
       ...mdTable(
-        ["Arm", "Page feedback", "Replies", "Sessions", "Schlub sessions in the arm", "Wait (s)", "Mean wait per reply (s)"],
-        byArm.map((g) => [g.arm, g.feedback, g.replies, g.sessions, schlubSessions[g.arm] ?? 0, sec(g.waitMs, 0), sec(g.waitMs / g.replies, 1)]),
-        "llrrrrr",
+        ["Arm", "Page feedback", "Replies", "Sessions", "Schlub sessions in the arm", "Wait (s)", "Wait unmeasured", "Mean wait per measured reply (s)", "Call time (s)"],
+        byArm.map((g) => [g.arm, g.feedback, g.replies, g.sessions, schlubSessions[g.arm] ?? 0, sec(g.waitMs, 0), g.waitUnmeasured, g.replies > g.waitUnmeasured ? sec(g.waitMs / (g.replies - g.waitUnmeasured), 1) : "—", sec(g.callMs, 0)]),
+        "llrrrrrrr",
       ),
       "",
       ...mdTable(
-        ["Arm", "Task", "Page feedback", "Condition", "Replies", "Sessions", "Wait (s)"],
-        byTask.map((g) => [g.arm, g.task, isSilentTask(g.task) ? "silent" : "shown", g.condition, g.replies, g.sessions, sec(g.waitMs, 0)]),
-        "llllrrr",
+        ["Arm", "Task", "Page feedback", "Condition", "Replies", "Sessions", "Wait (s)", "Wait unmeasured", "Call time (s)"],
+        byTask.map((g) => [g.arm, g.task, isSilentTask(g.task) ? "silent" : "shown", g.condition, g.replies, g.sessions, sec(g.waitMs, 0), g.waitUnmeasured, sec(g.callMs, 0)]),
+        "llllrrrrr",
       ),
     );
   }

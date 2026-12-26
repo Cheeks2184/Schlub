@@ -5664,42 +5664,54 @@
           "feedback": "shown",
           "replies": 23,
           "sessions": 23,
-          "waitMs": 154554
+          "waitMs": 146336,
+          "waitUnmeasured": 5,
+          "callMs": 154554
         },
         {
           "arm": "claude-code · claude-haiku-5-5",
           "feedback": "silent",
           "replies": 33,
           "sessions": 33,
-          "waitMs": 330103
+          "waitMs": 326646,
+          "waitUnmeasured": 0,
+          "callMs": 330103
         },
         {
           "arm": "claude-code · claude-opus-5-5",
           "feedback": "shown",
           "replies": 14,
           "sessions": 14,
-          "waitMs": 120152
+          "waitMs": 119416,
+          "waitUnmeasured": 0,
+          "callMs": 120152
         },
         {
           "arm": "claude-code · claude-opus-5-5",
           "feedback": "silent",
           "replies": 19,
           "sessions": 19,
-          "waitMs": 190041
+          "waitMs": 189350,
+          "waitUnmeasured": 0,
+          "callMs": 190041
         },
         {
           "arm": "codex · gpt-6-luna",
           "feedback": "shown",
           "replies": 47,
           "sessions": 37,
-          "waitMs": 697678
+          "waitMs": 684874,
+          "waitUnmeasured": 3,
+          "callMs": 697678
         },
         {
           "arm": "codex · gpt-6-luna",
           "feedback": "silent",
           "replies": 53,
           "sessions": 48,
-          "waitMs": 530168
+          "waitMs": 524114,
+          "waitUnmeasured": 0,
+          "callMs": 530168
         }
       ],
       "byTask": [
@@ -5709,7 +5721,9 @@
           "condition": "any",
           "replies": 7,
           "sessions": 7,
-          "waitMs": 70020
+          "waitMs": 68550,
+          "waitUnmeasured": 0,
+          "callMs": 70020
         },
         {
           "arm": "claude-code · claude-haiku-5-5",
@@ -5717,7 +5731,9 @@
           "condition": "hidden",
           "replies": 3,
           "sessions": 3,
-          "waitMs": 30011
+          "waitMs": 28786,
+          "waitUnmeasured": 0,
+          "callMs": 30011
         },
         {
           "arm": "claude-code · claude-haiku-5-5",
@@ -5725,7 +5741,9 @@
           "condition": "any",
           "replies": 1,
           "sessions": 1,
-          "waitMs": 10004
+          "waitMs": 9400,
+          "waitUnmeasured": 0,
+          "callMs": 10004
         },
         {
           "arm": "claude-code · claude-haiku-5-5",
@@ -5733,7 +5751,9 @@
           "condition": "changedSince",
           "replies": 2,
           "sessions": 2,
-          "waitMs": 20023
+          "waitMs": 19770,
+          "waitUnmeasured": 0,
+          "callMs": 20023
         },
         {
           "arm": "claude-code · claude-haiku-5-5",
@@ -5741,7 +5761,9 @@
           "condition": "hidden",
           "replies": 5,
           "sessions": 5,
-          "waitMs": 50021
+          "waitMs": 47430,
+          "waitUnmeasured": 0,
+          "callMs": 50021
         },
         {
           "arm": "claude-code · claude-haiku-5-5",
@@ -5749,7 +5771,9 @@
           "condition": "changedSince",
           "replies": 3,
           "sessions": 3,
-          "waitMs": 2687
+          "waitMs": 0,
+          "waitUnmeasured": 3,
+          "callMs": 2687
         },
         {
           "arm": "claude-code · claude-haiku-5-5",
@@ -5757,7 +5781,9 @@
           "condition": "textEquals",
           "replies": 2,
           "sessions": 2,
-          "waitMs": 1608
+          "waitMs": 0,
+          "waitUnmeasured": 2,
+          "callMs": 1608
         },
         {
           "arm": "claude-code · claude-haiku-5-5",
@@ -5765,7 +5791,9 @@
           "condition": "hidden",
           "replies": 6,
           "sessions": 6,
-          "waitMs": 60015
+          "waitMs": 59750,
+          "waitUnmeasured": 0,
+          "callMs": 60015
         },
         {
           "arm": "claude-code · claude-haiku-5-5",
@@ -5773,7 +5801,9 @@
           "condition": "hidden",
           "replies": 3,
           "sessions": 3,
-          "waitMs": 30009
+          "waitMs": 29869,
+          "waitUnmeasured": 0,
+          "callMs": 30009
         },
         {
           "arm": "claude-code · claude-haiku-5-5",
@@ -5781,7 +5811,9 @@
           "condition": "hidden",
           "replies": 3,
           "sessions": 3,
-          "waitMs": 190
+          "waitMs": 42,
+          "waitUnmeasured": 0,
+          "callMs": 190
         },
         {
           "arm": "claude-code · claude-haiku-5-5",
@@ -5789,7 +5821,9 @@
           "condition": "textEquals",
           "replies": 1,
           "sessions": 1,
-          "waitMs": 10003
+          "waitMs": 9988,
+          "waitUnmeasured": 0,
+          "callMs": 10003
         },
         {
           "arm": "claude-code · claude-haiku-5-5",
@@ -5797,7 +5831,9 @@
           "condition": "textEquals",
           "replies": 1,
           "sessions": 1,
-          "waitMs": 10003
+          "waitMs": 9986,
+          "waitUnmeasured": 0,
+          "callMs": 10003
         },
         {
           "arm": "claude-code · claude-haiku-5-5",
@@ -5805,7 +5841,9 @@
           "condition": "textEquals",
           "replies": 2,
           "sessions": 2,
-          "waitMs": 20006
+          "waitMs": 19851,
+          "waitUnmeasured": 0,
+          "callMs": 20006
         },
         {
           "arm": "claude-code · claude-haiku-5-5",
@@ -5813,7 +5851,9 @@
           "condition": "changedSince",
           "replies": 7,
           "sessions": 7,
-          "waitMs": 70020
+          "waitMs": 69901,
+          "waitUnmeasured": 0,
+          "callMs": 70020
         },
         {
           "arm": "claude-code · claude-haiku-5-5",
@@ -5821,7 +5861,9 @@
           "condition": "changedSince",
           "replies": 10,
           "sessions": 10,
-          "waitMs": 100037
+          "waitMs": 99659,
+          "waitUnmeasured": 0,
+          "callMs": 100037
         },
         {
           "arm": "claude-code · claude-opus-5-5",
@@ -5829,7 +5871,9 @@
           "condition": "hidden",
           "replies": 4,
           "sessions": 4,
-          "waitMs": 40003
+          "waitMs": 39799,
+          "waitUnmeasured": 0,
+          "callMs": 40003
         },
         {
           "arm": "claude-code · claude-opus-5-5",
@@ -5837,7 +5881,9 @@
           "condition": "hidden",
           "replies": 2,
           "sessions": 2,
-          "waitMs": 20004
+          "waitMs": 19824,
+          "waitUnmeasured": 0,
+          "callMs": 20004
         },
         {
           "arm": "claude-code · claude-opus-5-5",
@@ -5845,7 +5891,9 @@
           "condition": "count",
           "replies": 3,
           "sessions": 3,
-          "waitMs": 30012
+          "waitMs": 29934,
+          "waitUnmeasured": 0,
+          "callMs": 30012
         },
         {
           "arm": "claude-code · claude-opus-5-5",
@@ -5853,7 +5901,9 @@
           "condition": "hidden",
           "replies": 7,
           "sessions": 7,
-          "waitMs": 70016
+          "waitMs": 69697,
+          "waitUnmeasured": 0,
+          "callMs": 70016
         },
         {
           "arm": "claude-code · claude-opus-5-5",
@@ -5861,7 +5911,9 @@
           "condition": "count",
           "replies": 1,
           "sessions": 1,
-          "waitMs": 10006
+          "waitMs": 9969,
+          "waitUnmeasured": 0,
+          "callMs": 10006
         },
         {
           "arm": "claude-code · claude-opus-5-5",
@@ -5869,7 +5921,9 @@
           "condition": "hidden",
           "replies": 7,
           "sessions": 7,
-          "waitMs": 70015
+          "waitMs": 69693,
+          "waitUnmeasured": 0,
+          "callMs": 70015
         },
         {
           "arm": "claude-code · claude-opus-5-5",
@@ -5877,7 +5931,9 @@
           "condition": "any",
           "replies": 2,
           "sessions": 2,
-          "waitMs": 20008
+          "waitMs": 19903,
+          "waitUnmeasured": 0,
+          "callMs": 20008
         },
         {
           "arm": "claude-code · claude-opus-5-5",
@@ -5885,7 +5941,9 @@
           "condition": "hidden",
           "replies": 2,
           "sessions": 2,
-          "waitMs": 119
+          "waitMs": 27,
+          "waitUnmeasured": 0,
+          "callMs": 119
         },
         {
           "arm": "claude-code · claude-opus-5-5",
@@ -5893,7 +5951,9 @@
           "condition": "changedSince",
           "replies": 5,
           "sessions": 5,
-          "waitMs": 50010
+          "waitMs": 49920,
+          "waitUnmeasured": 0,
+          "callMs": 50010
         },
         {
           "arm": "codex · gpt-6-luna",
@@ -5901,7 +5961,9 @@
           "condition": "hidden",
           "replies": 10,
           "sessions": 10,
-          "waitMs": 100044
+          "waitMs": 96253,
+          "waitUnmeasured": 0,
+          "callMs": 100044
         },
         {
           "arm": "codex · gpt-6-luna",
@@ -5909,7 +5971,9 @@
           "condition": "hidden",
           "replies": 10,
           "sessions": 10,
-          "waitMs": 105055
+          "waitMs": 100007,
+          "waitUnmeasured": 0,
+          "callMs": 105055
         },
         {
           "arm": "codex · gpt-6-luna",
@@ -5917,7 +5981,9 @@
           "condition": "changedSince",
           "replies": 3,
           "sessions": 3,
-          "waitMs": 2536
+          "waitMs": 0,
+          "waitUnmeasured": 3,
+          "callMs": 2536
         },
         {
           "arm": "codex · gpt-6-luna",
@@ -5925,7 +5991,9 @@
           "condition": "hidden",
           "replies": 6,
           "sessions": 6,
-          "waitMs": 310026
+          "waitMs": 308018,
+          "waitUnmeasured": 0,
+          "callMs": 310026
         },
         {
           "arm": "codex · gpt-6-luna",
@@ -5933,7 +6001,9 @@
           "condition": "changedSince",
           "replies": 5,
           "sessions": 5,
-          "waitMs": 50005
+          "waitMs": 49326,
+          "waitUnmeasured": 0,
+          "callMs": 50005
         },
         {
           "arm": "codex · gpt-6-luna",
@@ -5941,7 +6011,9 @@
           "condition": "hidden",
           "replies": 8,
           "sessions": 8,
-          "waitMs": 80029
+          "waitMs": 79770,
+          "waitUnmeasured": 0,
+          "callMs": 80029
         },
         {
           "arm": "codex · gpt-6-luna",
@@ -5949,7 +6021,9 @@
           "condition": "visible",
           "replies": 1,
           "sessions": 1,
-          "waitMs": 10004
+          "waitMs": 9435,
+          "waitUnmeasured": 0,
+          "callMs": 10004
         },
         {
           "arm": "codex · gpt-6-luna",
@@ -5957,7 +6031,9 @@
           "condition": "changedSince",
           "replies": 10,
           "sessions": 10,
-          "waitMs": 100012
+          "waitMs": 97202,
+          "waitUnmeasured": 0,
+          "callMs": 100012
         },
         {
           "arm": "codex · gpt-6-luna",
@@ -5965,7 +6041,9 @@
           "condition": "hidden",
           "replies": 10,
           "sessions": 10,
-          "waitMs": 100034
+          "waitMs": 99773,
+          "waitUnmeasured": 0,
+          "callMs": 100034
         },
         {
           "arm": "codex · gpt-6-luna",
@@ -5973,7 +6051,9 @@
           "condition": "textEquals",
           "replies": 8,
           "sessions": 8,
-          "waitMs": 80015
+          "waitMs": 79874,
+          "waitUnmeasured": 0,
+          "callMs": 80015
         },
         {
           "arm": "codex · gpt-6-luna",
@@ -5981,7 +6061,9 @@
           "condition": "changedSince",
           "replies": 3,
           "sessions": 3,
-          "waitMs": 30007
+          "waitMs": 29965,
+          "waitUnmeasured": 0,
+          "callMs": 30007
         },
         {
           "arm": "codex · gpt-6-luna",
@@ -5989,7 +6071,9 @@
           "condition": "hidden",
           "replies": 7,
           "sessions": 7,
-          "waitMs": 70018
+          "waitMs": 69884,
+          "waitUnmeasured": 0,
+          "callMs": 70018
         },
         {
           "arm": "codex · gpt-6-luna",
@@ -5997,7 +6081,9 @@
           "condition": "changedSince",
           "replies": 9,
           "sessions": 9,
-          "waitMs": 90033
+          "waitMs": 89803,
+          "waitUnmeasured": 0,
+          "callMs": 90033
         },
         {
           "arm": "codex · gpt-6-luna",
@@ -6005,7 +6091,9 @@
           "condition": "hidden",
           "replies": 10,
           "sessions": 10,
-          "waitMs": 100028
+          "waitMs": 99678,
+          "waitUnmeasured": 0,
+          "callMs": 100028
         }
       ],
       "schlubSessions": {
