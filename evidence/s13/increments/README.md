@@ -243,16 +243,62 @@ For the maintainer to decide. Nothing here changes a default.
 3. **`strict-expect` stays dropped**, as in the targeted runs.
 4. **The formal S13 efficiency gate is not met.** The 20% token fall or one-request median fall, with an interval excluding zero, is reached only on Luna's large pages with candidate A. The default-on fixes after the final run (follow-up 2: Luna −10% more tokens per success on the tasks they target) were not measured across all 14 tasks.
 
-## Proposed sealed confirmation run
+## Sealed confirmation plan
 
-For the maintainer's approval. This is the [P2 phase](../../../docs/benchmarks.md#controls-and-run-plan), unchanged in scope. It runs once, at the stage's close, under the [held-out rules](../../../docs/benchmarks.md#held-out-integrity).
+For the maintainer's approval. **Not run.** This is the [P2 phase](../../../docs/benchmarks.md#controls-and-run-plan), plus the 300 pre-S13 control sessions the maintainer added on 2026-12-26: 1,400 sessions. It runs once, at the stage's close, under the [held-out rules](../../../docs/benchmarks.md#held-out-integrity). Nothing below has read or used the sealed suite's content; the only input from it is its shareable `SUMMARY.md` (20 tasks, five seeds, tags).
 
-1. **Before the run:** the maintainer decides which experiments become defaults. That change is made in one commit, with the tool-list size test and the regression gates rerun. The run uses that exact commit with no `--experiment` flag, so it measures what would ship.
-2. **Suite:** R1 suite 2 (sealed on 2026-12-25, manifest checked by the harness before every run), five seeds, 100 task-seeds per tool and arm.
-3. **Arms and tools:** as in the baseline. Haiku 5.5 and Opus 5.5 on Claude Code, with Schlub, Playwright MCP, Chrome DevTools MCP and agent-browser. GPT-6 Luna on Codex, with Schlub, Playwright MCP and Chrome DevTools MCP. That is 11 tool and arm pairs and 1,100 sessions, in one session block, so the other tools run under the same conditions. Optional: Schlub at `9ac3c8f` as a control on the same suite (+300 sessions), which would separate S13's effect from the tools' gap on held-out tasks.
-4. **Reports:** binary grades as in the baseline plus the three-way report mode. Aggregates only for the implementer: per tool, arm and tag, with the gate report's measures and intervals. Per-task rows and transcripts stay with the maintainer.
-5. **Limits and stops:** the baseline's (40 tool calls and 300 s per session, subscription-only preflight, automatic stops on invalid rows or unexpected consumption). For scale, the baseline's 1,540 sessions moved Codex's weekly window 4% → 6% and Claude's seven-day window by about 1% per 440 sessions. This stage's runs moved Codex's weekly window 7% → 11% (targeted) and then 12% → 12% (final and follow-ups), and Claude's seven-day window 0.02 → 0.03 and then 0.04 → 0.05. [Consumption](#consumption) has the readings.
-6. **What the result settles:** the stage's claim, whatever it shows. No rerun after changes it prompts; the suite counts as consumed afterwards.
+**Builds.**
+
+- *Candidate:* the proposed default, `c26f38e` on `t3/s13-increments-3-5`, or the merge of exactly that tree. It runs with no `--experiment` flag, so the run measures what would ship. A different commit needs this plan re-approved.
+- *Pre-S13 control:* main at `9ac3c8f`, the build the approved development baseline ran. Same harness, same session block. The binary is selected with `BENCH_SCHLUB=…/build-main/target/release/schlub`.
+- *Other tools:* the baseline's pins (`toolPins`): Playwright MCP, Chrome DevTools MCP and agent-browser. Before the first session, the harness's recorded pins are compared with the baseline manifest. A version change stops the run for a decision.
+
+**Sessions.** R1 suite 2 (manifest SHA-256 `ccdb60ad…7e04`, checked by the harness before every run), 20 tasks × 5 seeds = 100 task-seeds for each tool and arm.
+
+| Arm (harness · model) | Schlub `c26f38e` | Schlub `9ac3c8f` (control) | Playwright MCP | Chrome DevTools MCP | agent-browser | Sessions |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A: Claude Code · Haiku 5.5 | 100 | 100 | 100 | 100 | 100 | 500 |
+| B: Claude Code · Opus 5.5 | 100 | 100 | 100 | 100 | 100 | 500 |
+| C: Codex · GPT-6 Luna (effort medium) | 100 | 100 | 100 | 100 | — | 400 |
+| **Total** | 300 | 300 | 300 | 300 | 200 | **1,400** |
+
+agent-browser stays off Codex, as in the baseline (its shell cannot run sandboxed there). That leaves 11 tool and arm pairs (1,100 sessions) plus 3 control pairs (300 sessions).
+
+**Procedure.**
+
+1. **Preflight, no sealed content:**
+   - The deterministic gates and the workspace tests on the candidate commit are recorded (below).
+   - The subscription-only preflight passes on both harnesses: API-key variables are unset, and `BENCH_CODEX_AUTH=chatgpt-login`.
+   - The stand-in suite (`~/schlub-bench/s13/heldout2-standin`) runs end to end through `--heldout` with the stand-in CLIs. This proves the job layout and the aggregate-only report before any model session.
+2. **Order:** one session block, the three arms in parallel as in the baseline. Within an arm, the loop is seed-major. For each seed, the five (or four) tools run in an order shuffled with a recorded seed, so time-of-day and allowance effects fall on every tool alike. Each tool and seed is its own resumable job.
+3. **Report mode:** three-way (`RESULT: done | failed | unsure`). The harness enforces this for `--heldout`. Effect correctness (`pass`) and report correctness (`reportCorrect`) are graded separately.
+4. **Limits and stops:** as in the baseline. 40 tool calls and 300 s per session. Automatic stops on an invalid row, a credential exposure, a harness error, or consumption above the expected rate. A stopped job resumes; no session is rerun once it has a valid row.
+5. **Integrity:**
+   - The implementer starts the jobs and reads only the console progress lines and the aggregate report.
+   - Per-task rows, transcripts, grader reasons and failure analyses stay in the job directories for the maintainer.
+   - No change to Schlub, the harness or the grader is made in response to the result. The suite counts as consumed afterwards, and the record says so.
+
+**Aggregates reported (per tool and arm, and per tag):**
+
+- **Outcomes:** effect correct; report correct; false success (a "done" report with a wrong or missing effect); false verification (`verified` without the effect); repeated writes; over-caution ("unsure" where the page shows the result); blockers and workarounds; recovery loops.
+- **Inference per success:** model requests, total tokens (uncached input, cache reads, output), tool calls, result bytes and wall time.
+
+The candidate is paired with the pre-S13 control task-seed by task-seed, and with the strongest other tool per arm. The comparison uses the gate report's measures: medians, and 95% task-cluster bootstrap intervals over the 20 tasks. Only aggregates and intervals are published.
+
+**What the result settles.** The stage's claim, as it falls. The development gate is unchanged:
+
+- tokens per success −20%, or median requests per success −1, with the interval excluding zero;
+- success lower bound above −2 points;
+- zero false verification and zero false success;
+- repeated writes no higher;
+- large-page success no lower.
+
+Its held-out counterpart is computed and reported against these same thresholds. A held-out shortfall is recorded as a shortfall and is not followed by a rerun.
+
+**Expected cost and time** (from this stage's runs; real cost is subscription allowance, measured before and after):
+
+- **Allowance:** the baseline's 1,540 sessions moved Codex's weekly window 4% → 6%, and Claude's seven-day window by about 1% per 440 sessions. The refinement pass's 525 sessions are recorded under [Consumption](#consumption). Expect about 2–4% of Codex's weekly window and 2–3% of Claude's seven-day window.
+- **Wall time:** about 2 hours for Haiku and 3–5 hours for Opus and Luna, with the arms in parallel.
 
 ## Verification
 
