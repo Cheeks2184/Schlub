@@ -387,6 +387,12 @@ test("planCandidate refuses when the task sets differ, the fixture changed, or t
   assert.throws(() => planCandidate([job("cand", rows, { repo: { commit: "bbbb", dirty: true } })], [job("base", rows)]), /dirty tree/);
 });
 
+test("candidate and --schlub-from comparisons refuse a three-way job against a binary one (PR #21 review)", () => {
+  const rows = grid("schlub");
+  assert.throws(() => planCandidate([job("cand", rows, { reportMode: "three-way" })], [job("base", rows)]), /report mode differs/);
+  assert.throws(() => planCandidate([job("cand", rows, { reportMode: "three-way" })], [job("base", rows)], { candidateExperiments: true, allowFixtureChange: true }), /report mode differs/);
+});
+
 test("planCandidate refuses when no task and seed is shared in a suite", () => {
   const cand = job("cand", grid("schlub", () => ({ seed: 2 })).map((r) => ({ ...r, seed: 2 })));
   const base = job("base", grid("schlub").map((r) => ({ ...r, seed: 3 })));

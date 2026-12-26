@@ -1343,7 +1343,21 @@ document.getElementById('save').addEventListener('click', () => {
 /// box, and a check box whose label holds an editable region: what an
 /// action's report of page changes says must never include that text, only
 /// the alert's own words ("Draft ready") (S13 reviews of `outcome-evidence`).
+/// It also adds a Mute toggle that is disabled while it flips `aria-pressed`.
 const PROTECTED_REVEAL_JS: &str = r##"
+// A toggle that is briefly disabled while it flips aria-pressed: the change
+// report must name the press, not lose it behind the restored disabled state
+// (PR #21 review of outcome-evidence).
+const mute = document.createElement('button');
+mute.type = 'button';
+mute.textContent = 'Mute';
+mute.setAttribute('aria-pressed', 'false');
+mute.addEventListener('click', () => {
+  mute.disabled = true;
+  mute.setAttribute('aria-pressed', mute.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+  setTimeout(() => { mute.disabled = false; }, 30);
+});
+document.getElementById('save').after(mute);
 document.getElementById('save').addEventListener('click', () => {
   const s = document.createElement('div');
   s.setAttribute('role', 'alert');

@@ -166,6 +166,7 @@ export function compatibility(baseManifest, armManifest, { crossBuild = false, a
   if ((baseManifest.suite ?? "headline") !== (armManifest.suite ?? "headline")) problems.push(`suite ${armManifest.suite} differs from the base's ${baseManifest.suite}`);
   // Added in S13: equal session limits (refuses only pairs whose limits differ).
   problems.push(...limitProblems(baseManifest, armManifest));
+  problems.push(...promptProblems(baseManifest, armManifest));
   return problems;
 }
 
@@ -231,6 +232,7 @@ function crossBuildCompatibility(b, a, { allowFixtureChange = false } = {}) {
   } else if (!fb || !fa) problems.push("a fixture binary hash is not recorded");
   else if (fb !== fa && !allowFixtureChange) problems.push("the fixture binaries differ (the test site changed between the builds)");
   problems.push(...limitProblems(b, a));
+  problems.push(...promptProblems(b, a));
   return problems;
 }
 
@@ -240,6 +242,21 @@ function crossBuildCompatibility(b, a, { allowFixtureChange = false } = {}) {
  * reads as null, so two older jobs still pair, but an older job does not pair with one that ran
  * under a limit it lacked.
  */
+/**
+ * Added after the S13 review (PR #21): both jobs must ask for the same kind of final report and
+ * send the same base prompt. The three-way mode tells the agent it may answer `unsure` and grades
+ * reports differently, so a binary job and a three-way job differ in more than the build or the
+ * experiment. A manifest without reportMode is a binary job (agent/run.mjs writes the field only in
+ * three-way mode). The base prompt is compared only when both manifests record it (since S13).
+ */
+export function promptProblems(b, a) {
+  const problems = [];
+  const mode = (m) => m.reportMode ?? "binary";
+  if (mode(b) !== mode(a)) problems.push(`the report mode differs (${mode(a)} against the base's ${mode(b)}): the agents were asked for different final reports`);
+  else if (typeof b.basePrompt === "string" && typeof a.basePrompt === "string" && b.basePrompt !== a.basePrompt) problems.push("the base prompt differs");
+  return problems;
+}
+
 export function limitProblems(b, a) {
   const of = (m) => ({
     harness: m.harness ?? "claude-code",

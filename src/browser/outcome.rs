@@ -147,8 +147,15 @@ const JOURNAL_ARM: &str = r#"(() => {
           const e = r.target, a = r.attributeName;
           if (a === 'aria-invalid') { if (e.getAttribute(a) === 'true') addCapped(J.invalid, e); }
           else if (STATE_ATTRS.has(a) && NOTE_ROLES.has(roleOf(e))) {
-            if (J.state.size >= MAX_ELEMENTS) J.cut = true;
-            else if (!J.state.has(e)) J.state.set(e, { attr: a, before: r.oldValue });
+            // One entry per element, holding the value each watched attribute
+            // had before its first change: a toggle that is briefly disabled
+            // and then flips aria-pressed reports the press (PR #21 review).
+            let attrs = J.state.get(e);
+            if (!attrs) {
+              if (J.state.size >= MAX_ELEMENTS) J.cut = true;
+              else J.state.set(e, (attrs = new Map()));
+            }
+            if (attrs && !attrs.has(a)) attrs.set(a, r.oldValue);
           }
         }
       }
@@ -187,9 +194,9 @@ const JOURNAL_ARM: &str = r#"(() => {
         const label = e.labels && e.labels[0] ? textOf(e.labels[0]) : textOf(e);
         items.push({ kind: 'invalid', role: roleOf(e), text: label, ...(msg ? { message: textOf(msg) } : {}) });
       }
-      for (const [e, s] of J.state) if (e.isConnected) {
-        const now = e.getAttribute(s.attr);
-        if (now !== s.before) items.push({ kind: 'state', role: roleOf(e), text: textOf(e), state: s.attr.replace(/^aria-/, ''), value: now === null ? 'absent' : now });
+      for (const [e, attrs] of J.state) if (e.isConnected) for (const [attr, before] of attrs) {
+        const now = e.getAttribute(attr);
+        if (now !== before) items.push({ kind: 'state', role: roleOf(e), text: textOf(e), state: attr.replace(/^aria-/, ''), value: now === null ? 'absent' : now });
       }
       // Live regions were reported as messages; their own elements are not repeated.
       const isLive = (g) => g.role === 'status' || g.role === 'alert' || g.role === 'log';

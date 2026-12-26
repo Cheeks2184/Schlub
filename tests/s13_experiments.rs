@@ -209,6 +209,18 @@ async fn outcome_evidence_never_reads_text_in_added_fields() {
     for m in ["MARKER-DRAFT-7", "MARKER-MEMO-8", "MARKER-LONE-9", "MARKER-LABEL-10"] {
         assert!(!all.contains(m), "{m} leaked: {all}");
     }
+    // Several watched attributes on one element: the toggle is disabled, flips
+    // aria-pressed and is enabled again. The press is reported; the restored
+    // disabled state is not (PR #21 review).
+    let o = h.call("act", json!({"kind": "click", "target": {"role": "button", "name": "Mute"}})).await;
+    assert!(o.ok, "{}", show(&o));
+    let items = o.data.as_ref().unwrap()["changes"]["items"].as_array().cloned().unwrap_or_default();
+    assert!(
+        items.iter().any(|i| i["kind"] == "state" && i["state"] == "pressed" && i["value"] == "true"),
+        "the press is reported: {}",
+        show(&o)
+    );
+    assert!(!items.iter().any(|i| i["state"] == "disabled"), "a restored attribute is not a change: {}", show(&o));
     h.close().await;
 }
 
