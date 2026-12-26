@@ -274,8 +274,12 @@ pub fn digest(raw: &Value) -> Value {
         out["more"] = json!(more);
     }
     if raw["cut"] == true {
-        // The page changed more than the journal keeps: counts are lower bounds.
-        out["partial"] = json!(true);
+        // The page changed more than the journal keeps: counts are lower
+        // bounds. Named `truncated`, as on a cut view, not `partial`: Haiku
+        // read `partial: true` after a "Load all" click as a partly done load
+        // and clicked again (a repeated write), and `partial` is also an
+        // effect state with its own meaning.
+        out["truncated"] = json!(true);
     }
     out
 }
@@ -296,7 +300,8 @@ mod tests {
         assert_eq!(got.len(), MAX_ITEMS);
         assert_eq!(got[0]["kind"], "message");
         assert_eq!(d["more"], 4);
-        assert_eq!(d["partial"], true);
+        assert_eq!(d["truncated"], true);
+        assert!(d.get("partial").is_none());
         assert_eq!(d["source"], "untrusted_page");
     }
 
@@ -304,6 +309,6 @@ mod tests {
     fn an_empty_record_is_an_answer() {
         let d = digest(&json!({"items": [], "cut": false}));
         assert_eq!(d["items"], json!([]));
-        assert!(d.get("more").is_none() && d.get("partial").is_none());
+        assert!(d.get("more").is_none() && d.get("truncated").is_none());
     }
 }

@@ -219,7 +219,7 @@ impl Session {
 
     /// Continue a stored revision. Only revisions of the current document can be
     /// paged: refs in an old document's pages would all be stale.
-    pub(super) fn observe_page(&self, rev: u64, offset: usize, max_bytes: usize, max_nodes: usize) -> Res<Value> {
+    fn observe_page(&self, rev: u64, offset: usize, max_bytes: usize, max_nodes: usize) -> Res<Value> {
         let loader = self.current_loader().ok_or_else(|| BrowserError::new(ErrorCode::NotFound, "No page is loaded yet."))?;
         let snap = {
             let views = self.views.lock().expect("views poisoned");

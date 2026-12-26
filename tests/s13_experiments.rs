@@ -343,13 +343,13 @@ async fn orient_answers_a_navigation_with_a_first_view() {
     let delta = h.call("observe", json!({"view": "delta", "since": rev})).await;
     assert!(delta.ok, "a delta starts from it: {}", show(&delta));
 
-    // Just over the cut budget (61 records): shown whole, not cut a record
-    // short with a cursor for the last row's Paid box.
+    // Just over the budget (61 records) is cut too, with a cursor: a page is
+    // never shown past the budget, because a model misreads long flat lists
+    // it answers from in one look (see ORIENT_NODES in navigate.rs).
     let d = h.ok("navigate", json!({"kind": "go", "url": h.fx.s3_url("table?seed=1")})).await;
     let v = &d["view"];
-    assert_eq!((v["truncated"].clone(), v.get("cursor")), (json!(false), None), "a near-miss page is whole: {d}");
-    assert!(v["nodes"].as_array().unwrap().iter().any(|n| n["name"] == "Paid #1030"), "the last row is in it: {d}");
-    assert!(d.get("outline").is_none(), "no outline for a whole view: {d}");
+    assert_eq!(v["truncated"], true, "{d}");
+    assert!(v["nodes"].as_array().unwrap().len() <= 60 && v["cursor"].is_string(), "cut at the budget: {d}");
 
     // Well over the budget: cut at it, the rest a cursor away, and the pages
     // put together are the whole view, the same as an observe would give.
