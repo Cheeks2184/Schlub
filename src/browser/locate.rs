@@ -312,8 +312,22 @@ impl Session {
         if (self.experiments.scoped_reads && self.countable(sel)) || self.rooted_ref(sel) {
             return self.scope_index_partial(sel, deadline).await;
         }
+        // Likewise a scope inside such a ref (`{hasText, within: {ref}}`):
+        // resolving that ref in a whole-page read gives it another identity
+        // context and retires it (S13: the found view of a scroll-to on T1's
+        // list, whose container ref came from `find`, retired the container
+        // and answered stale_ref on every seed). `index_for` has the same rule.
+        if let Some(w) = &sel.within
+            && self.rooted_ref(w)
+        {
+            return self.scope_index_partial(w, deadline).await;
+        }
         match fresh_index(self, deadline).await {
-            Err(e) if is_page_too_large(&e) => self.scope_index_partial(sel, deadline).await,
+            Err(e) if is_page_too_large(&e) => match &sel.within {
+                // As in `index_for`: the container is the part to read.
+                Some(w) if !matches!(sel.kind, SelectorKind::Ref(_)) => self.scope_index_partial(w, deadline).await,
+                _ => self.scope_index_partial(sel, deadline).await,
+            },
             other => other,
         }
     }

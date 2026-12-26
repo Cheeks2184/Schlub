@@ -9,6 +9,7 @@
 //! | `outcome-evidence` | H5 | a writing action reports what the page showed after its input (`changes`) |
 //! | `quiet-stop` | H6 | an unmet expectation stops waiting once the page has stayed quiet |
 //! | `strict-expect` | — | an expectation already true before the input is refused, nothing sent |
+//! | `orient` | H1 | a navigation answers with a first view of the page, or for a page too large to read whole its headings and parts |
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -95,12 +96,14 @@ async fn s13_experiments_are_off_unless_named_and_reported_when_on() {
     h.go("spa/orders?seed=1&result=visible").await;
     let o = h.call("act", json!({"kind": "click", "target": {"role": "button", "name": "Cancel order 3"}})).await;
     assert!(o.ok && o.data.as_ref().is_some_and(|d| d.get("changes").is_none()), "{}", show(&o));
+    let d = h.ok("navigate", json!({"kind": "go", "url": h.fx.s3_url("spa/orders?seed=1")})).await;
+    assert!(d.get("view").is_none() && d.get("orientation").is_none(), "{d}");
     h.close().await;
 
-    let h = H::start(&["outcome-evidence", "quiet-stop", "strict-expect"]).await;
+    let h = H::start(&["outcome-evidence", "quiet-stop", "strict-expect", "orient"]).await;
     h.go("spa/orders?seed=1").await;
     let info = h.ok("session", json!({"kind": "info"})).await;
-    assert_eq!(info["experiments"], json!(["outcome-evidence", "quiet-stop", "strict-expect"]), "{info}");
+    assert_eq!(info["experiments"], json!(["outcome-evidence", "quiet-stop", "strict-expect", "orient"]), "{info}");
     h.close().await;
 }
 
@@ -233,5 +236,47 @@ async fn strict_expect_refuses_an_expectation_already_met() {
         .await;
     assert!(o.ok && o.effect == Effect::Verified, "{}", show(&o));
     assert_eq!(h.ledger(), vec!["cancel 2"]);
+    h.close().await;
+}
+
+/// The first view comes with the navigation: an ordinary semantic view with
+/// refs that act and a revision a later delta can start from; a cursor when
+/// the page holds more than the small budget; and for a page too large to read
+/// whole, its headings and parts instead of a read that would be refused.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn orient_answers_a_navigation_with_a_first_view() {
+    let h = H::start(&["orient"]).await;
+    let d = h.ok("navigate", json!({"kind": "go", "url": h.fx.s3_url("spa/orders?seed=1")})).await;
+    let v = &d["view"];
+    assert_eq!(v["source"], "untrusted_page", "{d}");
+    let rev = v["revision"].as_str().expect("a revision").to_string();
+    let cancel =
+        v["nodes"].as_array().unwrap().iter().find(|n| n["name"] == "Cancel order 2").expect("its buttons, with refs")["ref"].clone();
+    let o = h.call("act", json!({"kind": "click", "target": {"ref": cancel}})).await;
+    assert!(o.ok, "a ref from the first view acts: {}", show(&o));
+    let delta = h.call("observe", json!({"view": "delta", "since": rev})).await;
+    assert!(delta.ok, "a delta starts from it: {}", show(&delta));
+
+    // More than the budget: the rest is a cursor away.
+    let d = h.ok("navigate", json!({"kind": "go", "url": h.fx.s3_url("table?seed=1")})).await;
+    let v = &d["view"];
+    assert!(v["nodes"].as_array().unwrap().len() <= 60, "{d}");
+    let cursor = v["cursor"].as_str().expect("a cursor for the rest").to_string();
+    let more = h.ok("observe", json!({"cursor": cursor})).await;
+    assert!(!more["nodes"].as_array().unwrap().is_empty(), "{more}");
+
+    // Too large to read whole: headings and parts, never the refused read.
+    let d = h.ok("navigate", json!({"kind": "go", "url": h.fx.s3_url("huge?seed=1&rows=6000")})).await;
+    assert!(d.get("view").is_none(), "{d}");
+    let or = &d["orientation"];
+    assert_eq!((or["tooLarge"].clone(), or["source"].clone()), (json!(true), json!("untrusted_page")), "{d}");
+    let heads = or["headings"].to_string();
+    assert!(heads.contains("Orders archive") && heads.contains("Billing"), "{d}");
+    assert!(or["scopes"].as_array().is_some_and(|s| !s.is_empty()), "named parts to read: {d}");
+    // A scope it names reads on its own.
+    let billing = or["scopes"].as_array().unwrap().iter().find(|s| s["name"] == "Billing").expect("the Billing part").clone();
+    let scope = json!({"role": billing["role"], "name": billing["name"]});
+    let part = h.call("observe", json!({"view": "semantic", "scope": scope})).await;
+    assert!(part.ok, "{}", show(&part));
     h.close().await;
 }

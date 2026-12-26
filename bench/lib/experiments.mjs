@@ -5,7 +5,7 @@
 // Schlub command line and is recorded in the run manifest, so an arm is always
 // labelled. Other tools are unaffected. The binary refuses unknown names too.
 
-export const KNOWN = ["write-delta", "network-hints", "scoped-reads", "outcome-evidence"];
+export const KNOWN = ["write-delta", "network-hints", "scoped-reads", "outcome-evidence", "quiet-stop", "strict-expect", "orient"];
 
 /** Parse the environment value; throws on an unknown name. */
 export function parseExperiments(value) {

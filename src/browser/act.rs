@@ -1028,7 +1028,7 @@ impl Session {
                 "The page was still changing when the answer was prepared (animation, polling or a slow load).",
             ));
         }
-        let target = done.target.as_ref().map(Target::to_json);
+        let mut target = done.target.as_ref().map(Target::to_json);
         let mut data = json!({});
         if let Some(t) = &target {
             data["target"] = t.clone();
@@ -1069,14 +1069,14 @@ impl Session {
         if done.evidence["kind"] == "scrolledTo"
             && let Some(r) = done.target.as_ref().and_then(|t| t.r#ref.clone())
         {
-            let a = crate::protocol::request::ObserveArgs {
+            let found_args = |scope: Selector| crate::protocol::request::ObserveArgs {
                 view: crate::protocol::request::View::Semantic,
                 // The item's own text too: its controls alone ("Delete",
                 // "Open") do not say which item was found.
                 include_text: true,
                 max_bytes: FOUND_VIEW_BYTES,
                 max_nodes: FOUND_VIEW_NODES,
-                scope: Some(Selector::new(crate::protocol::request::SelectorKind::Ref(r))),
+                scope: Some(scope),
                 depth: None,
                 since: None,
                 cursor: None,
@@ -1084,7 +1084,34 @@ impl Session {
             };
             // Stored as implicit: it never becomes the default base of a
             // later delta (`return: "delta"`) or the page's reported revision.
-            if let Ok(v) = self.observe_implicit(&a, deadline).await {
+            let mut found =
+                self.observe_implicit(&found_args(Selector::new(crate::protocol::request::SelectorKind::Ref(r.clone()))), deadline).await;
+            // A virtual list draws its rows again once the scroll stops, so
+            // the item found at the end of the scroll is at once replaced by
+            // an identical one and its ref is stale before the answer goes out
+            // (S13 baseline: every scroll-to on T1's list answered a stale
+            // target and no found view, and Luna's next read failed in 7 of
+            // 10 sessions). Read the item again, once the page has settled, by
+            // the description the caller gave, inside the scrolled container.
+            if matches!(&found, Err(e) if e.code == ErrorCode::StaleRef)
+                && let Action::Scroll { to: Some(to), .. } = &args.action
+            {
+                self.settle_since(input_at, deadline).await;
+                let mut sel = to.clone();
+                if sel.within.is_none() {
+                    sel.within = args.target.clone().map(Box::new);
+                }
+                found = self.observe_implicit(&found_args(sel), deadline).await;
+                // The answer's target names the item as it is now.
+                if let Ok(v) = &found
+                    && let Some(fresh) = v["scope"].as_str()
+                {
+                    for t in [target.as_mut(), data.get_mut("target")].into_iter().flatten() {
+                        t["ref"] = json!(fresh);
+                    }
+                }
+            }
+            if let Ok(v) = found {
                 data["found"] = v;
             }
         }

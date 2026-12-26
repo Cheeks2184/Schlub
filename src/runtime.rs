@@ -65,11 +65,15 @@ pub struct Experiments {
     /// show the action's effect, so the action is refused before any input
     /// instead of being sent with an `expectation_already_met` warning.
     pub strict_expect: bool,
+    /// S13 (H1): a navigation answers with a first look at the page: a small
+    /// semantic view with its revision and cursor, or for a page too large to
+    /// read whole its headings and named parts (`navigate::orientation`).
+    pub orient: bool,
 }
 
 impl Experiments {
     pub const NAMES: &'static [&'static str] =
-        &["write-delta", "network-hints", "scoped-reads", "outcome-evidence", "quiet-stop", "strict-expect"];
+        &["write-delta", "network-hints", "scoped-reads", "outcome-evidence", "quiet-stop", "strict-expect", "orient"];
 
     /// Turn one on by name. Unknown names are refused, never ignored.
     pub fn enable(&mut self, name: &str) -> Result<(), String> {
@@ -80,6 +84,7 @@ impl Experiments {
             "outcome-evidence" => self.outcome_evidence = true,
             "quiet-stop" => self.quiet_stop = true,
             "strict-expect" => self.strict_expect = true,
+            "orient" => self.orient = true,
             other => return Err(format!("unknown experiment {other:?} (known: {})", Self::NAMES.join(", "))),
         }
         Ok(())
@@ -87,7 +92,15 @@ impl Experiments {
 
     /// The names of those that are on.
     pub fn enabled(&self) -> Vec<&'static str> {
-        let on = [self.write_delta, self.network_hints, self.scoped_reads, self.outcome_evidence, self.quiet_stop, self.strict_expect];
+        let on = [
+            self.write_delta,
+            self.network_hints,
+            self.scoped_reads,
+            self.outcome_evidence,
+            self.quiet_stop,
+            self.strict_expect,
+            self.orient,
+        ];
         Self::NAMES.iter().zip(on).filter(|(_, b)| *b).map(|(n, _)| *n).collect()
     }
 }
