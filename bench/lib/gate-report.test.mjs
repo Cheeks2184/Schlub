@@ -4,6 +4,11 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { pairedDifference } from "./compare.mjs";
 import { BaselineError } from "./baseline-report.mjs";
 import {
@@ -11,20 +16,26 @@ import {
   STATS,
   baselineGate,
   baselineMarkdown,
+  behaviourOf,
   candidateGate,
+  candidateMarkdown,
   clusterBootstrap,
   evaluateGate,
   isSuccess,
   isWholePageRead,
   parseArgs,
   planCandidate,
+  planSchlubFrom,
   requestsOf,
+  runGate,
   selectionOf,
   sessionBehaviour,
   strongestOf,
   summarizeTool,
 } from "./gate-report.mjs";
 import { BOOTSTRAP_DEFAULTS } from "./compare.mjs";
+
+const GATE_CLI = fileURLToPath(new URL("./gate-report.mjs", import.meta.url));
 
 // ---- builders -------------------------------------------------------------------------------
 
@@ -418,4 +429,218 @@ test("GATE holds the thresholds of docs/benchmarks.md", () => {
   assert.equal(GATE.tokenFall, 0.2);
   assert.equal(GATE.requestFall, 1);
   assert.equal(GATE.successFloor, -0.02);
+});
+
+// ---- cross-build options: --candidate-experiments and --allow-fixture-change ----------------
+
+const EXP = ["orient"];
+/** A candidate job whose Schlub runs the given experiments (the arm's manifest says so). */
+const expJob = (name, rows = grid("schlub"), manifest = {}) => job(name, rows, { schlubExperiments: EXP, ...manifest });
+
+test("a candidate with Schlub experiments is refused unless --candidate-experiments is given, and its base must run none", () => {
+  const rows = grid("schlub");
+  assert.throws(() => planCandidate([expJob("cand", rows)], [job("base", rows)]), /the arm's Schlub experiments \(orient\) differ/);
+  assert.equal(planCandidate([expJob("cand", rows)], [job("base", rows)], { candidateExperiments: true }).length, 1);
+  assert.throws(
+    () => planCandidate([expJob("cand", rows)], [expJob("base", rows)], { candidateExperiments: true }),
+    /the base is itself an experiment arm \(orient\)/,
+  );
+});
+
+test("--candidate-experiments lifts only the experiment check: model, seeds, fixture and a dirty tree are still refused", () => {
+  const rows = grid("schlub");
+  const o = { candidateExperiments: true };
+  // Arms are matched by model and harness first, so another model has no base job of its arm.
+  assert.throws(() => planCandidate([expJob("cand", rows, { model: "other" })], [job("base", rows)], o), /has no base job of the same model and harness/);
+  const seeds = Object.fromEntries(TASKS.map((t) => [t, [1, 2]]));
+  assert.throws(() => planCandidate([expJob("cand", rows, { seedsByTask: seeds })], [job("base", rows)], o), /the seed values differ/);
+  assert.throws(
+    () => planCandidate([expJob("cand", rows, { binaries: { schlub: { sha256: "s2" }, fixture: { sha256: "f2" } } })], [job("base", rows)], o),
+    /fixture binaries differ/,
+  );
+  assert.throws(() => planCandidate([expJob("cand", rows, { repo: { commit: "bbbb", dirty: true } })], [job("base", rows)], o), /dirty tree/);
+});
+
+test("--allow-fixture-change accepts a changed fixture, and the report records the option and names the arm", () => {
+  const rows = grid("schlub");
+  const cand = job("cand", rows, { binaries: { schlub: { sha256: "s2" }, fixture: { sha256: "f2" } } });
+  assert.throws(() => candidateGate([cand], [job("base", rows)]), /fixture binaries differ/);
+  const report = candidateGate([cand], [job("base", rows)], undefined, { allowFixtureChange: true });
+  assert.deepEqual(report.options, { candidateExperiments: false, allowFixtureChange: true });
+  assert.equal(report.fixtureChanges.length, 1);
+  assert.equal(report.fixtureChanges[0].candidateFixtureSha256, "f2");
+  assert.equal(report.experimentDifference, undefined, "no experiment difference without experiments");
+  assert.match(candidateMarkdown(report), /\*\*Fixture changed between builds \(allowed by --allow-fixture-change\)\.\*\*/);
+});
+
+test("a candidate report with --candidate-experiments states that the difference is the build plus the experiments, per arm, before the tables", () => {
+  const rows = grid("schlub");
+  const report = candidateGate([expJob("cand", rows)], [job("base", rows)], undefined, { candidateExperiments: true });
+  assert.deepEqual(report.options, { candidateExperiments: true, allowFixtureChange: false });
+  assert.deepEqual(report.experimentDifference.arms, [
+    { arm: "claude-code · claude-test", candidate: "cand", experiments: EXP, base: "base", baseExperiments: [] },
+  ]);
+  assert.deepEqual(report.builds.candidate[0].experiments, EXP);
+  const md = candidateMarkdown(report);
+  assert.match(md, /\*\*The difference is the build plus experiments\.\*\*/);
+  assert.match(md, /- claude-code · claude-test: candidate cand runs orient; base base runs none\./);
+  assert.match(md, /Cross-build options in use: --candidate-experiments\./);
+  assert.ok(md.indexOf("The difference is the build plus experiments") < md.indexOf("| Role |"), "stated before the builds table");
+});
+
+test("a default candidate report has none of the option fields and no option text, as before the options existed", () => {
+  const rows = grid("schlub");
+  const report = candidateGate([job("cand", rows)], [job("base", rows)]);
+  for (const k of ["options", "experimentDifference", "fixtureChanges"]) assert.equal(k in report, false, k);
+  assert.equal(report.builds.candidate[0].experiments, undefined);
+  const md = candidateMarkdown(report);
+  assert.doesNotMatch(md, /Cross-build options|build plus experiments|Experiments \|/);
+  assert.match(md, /\| Role \| Job \| Arm \| Commit \| Schlub SHA-256 \| Fixture SHA-256 \|\n/);
+});
+
+// ---- --schlub-from (baseline mode) ----------------------------------------------------------
+
+const CAND_BUILD = { repo: { commit: "bbbbbbbbbbbb", dirty: false }, binaries: { schlub: { sha256: "s2" }, fixture: { sha256: "fixture-1" } } };
+
+test("--schlub-from: each arm's Schlub rows come from the given job of that arm; the other tools stay on the base build", () => {
+  const base = job("A", [...grid("schlub", () => ({ outcome: "wrong" })), ...grid("playwright")], { model: "m-a" });
+  const cand = job("A-cand", grid("schlub", () => ({ outcome: "completed" })), { model: "m-a", ...CAND_BUILD });
+  const report = baselineGate([base], undefined, { schlubFrom: [cand] });
+  const cell = report.cells[0];
+  assert.equal(cell.job, "A");
+  assert.equal(cell.schlubFrom, "A-cand");
+  assert.equal(cell.tools.schlub.successes, 24, "Schlub's successes are the candidate's");
+  assert.equal(cell.tools.schlub.sessions, 24, "the base's own Schlub rows are not added");
+  assert.equal(cell.tools.playwright.sessions, 24, "the other tools are the base's");
+  assert.equal(report.jobs[0].commit, "aaaaaaaaaaaa1111", "the base build is named for the other tools");
+  assert.equal(report.schlubFrom[0].job, "A-cand");
+  assert.equal(report.schlubFrom[0].commit, "bbbbbbbbbbbb");
+  assert.equal(report.schlubFrom[0].base, "A");
+  assert.equal("options" in report, false, "no option was given");
+  const md = baselineMarkdown(report);
+  assert.match(md, /\| Base build: other tools' rows \| A \|/);
+  assert.match(md, /\| Schlub rows \| A-cand \|/);
+  assert.match(md, /Schlub rows from A-cand; other tools from the base build\./);
+  assert.doesNotMatch(md, /^Jobs:$/m, "a substituted report has the two-role table, not the plain jobs table");
+});
+
+test("a default baseline report keeps its plain jobs table and has no substitution fields", () => {
+  const report = baselineGate([job("A", [...grid("schlub"), ...grid("playwright")])]);
+  assert.equal("schlubFrom" in report, false);
+  assert.equal("schlubFrom" in report.cells[0], false);
+  assert.match(baselineMarkdown(report), /^Jobs:$/m);
+});
+
+test("--schlub-from refuses a candidate without --candidate-experiments, a base that runs experiments, and an unmatched or duplicate arm", () => {
+  const rows = grid("schlub");
+  const base = job("A", [...rows, ...grid("playwright")], { model: "m-a" });
+  const exp = expJob("A-exp", rows, { model: "m-a" });
+  assert.throws(
+    () => planSchlubFrom([base], [exp]),
+    (e) => e instanceof BaselineError && e.exitCode === 1 && /the arm's Schlub experiments \(orient\) differ/.test(e.message),
+  );
+  assert.equal(planSchlubFrom([base], [exp], { candidateExperiments: true }).length, 1);
+  assert.throws(() => planSchlubFrom([expJob("A", rows, { model: "m-a" })], [exp], { candidateExperiments: true }), /the base is itself an experiment arm/);
+  // A candidate of another model has no base job of its arm, and the base has no candidate of its own arm.
+  const otherModel = job("B-cand", rows, { model: "m-b" });
+  assert.throws(() => planSchlubFrom([base], [otherModel]), /--schlub-from B-cand \(claude-code · m-b\) has no base job of the same model and harness/);
+  assert.throws(() => planSchlubFrom([base], [otherModel]), /base A \(claude-code · m-a\) has no --schlub-from job of the same model and harness/);
+  // Two given jobs for one arm are ambiguous.
+  const twin = job("A-cand-2", rows, { model: "m-a" });
+  assert.throws(() => planSchlubFrom([base], [job("A-cand", rows, { model: "m-a" }), twin]), /two --schlub-from jobs have the same arm/);
+  // The given job's seeds must be the base's seeds.
+  const seeds = Object.fromEntries(TASKS.map((t) => [t, [1, 2]]));
+  assert.throws(() => planSchlubFrom([base], [job("A-cand", rows, { model: "m-a", seedsByTask: seeds })]), /the seed values differ/);
+  // A dirty candidate build is refused as in --candidate.
+  assert.throws(() => planSchlubFrom([base], [job("A-cand", rows, { model: "m-a", repo: { commit: "bbbb", dirty: true } })]), /dirty tree/);
+});
+
+test("--schlub-from with --allow-fixture-change accepts a changed fixture and names it per arm", () => {
+  const base = job("A", [...grid("schlub"), ...grid("playwright")], { model: "m-a" });
+  const cand = job("A-cand", grid("schlub"), { model: "m-a", binaries: { schlub: { sha256: "s2" }, fixture: { sha256: "f2" } } });
+  assert.throws(() => baselineGate([base], undefined, { schlubFrom: [cand] }), /fixture binaries differ/);
+  const report = baselineGate([base], undefined, { schlubFrom: [cand], allowFixtureChange: true });
+  assert.deepEqual(report.options, { candidateExperiments: false, allowFixtureChange: true });
+  assert.equal(report.fixtureChanges[0].job, "A-cand");
+  assert.match(baselineMarkdown(report), /Fixture changed between builds/);
+});
+
+test("a substituted Schlub row reads its transcript from the job it came from, not the base's directory", () => {
+  const src = mkdtempSync(join(tmpdir(), "gate-src-"));
+  try {
+    mkdirSync(join(src, "transcripts"));
+    writeFileSync(join(src, "transcripts", "schlub-T1-s1.jsonl"), "");
+    const b = behaviourOf({ dir: "/nonexistent/base" }, [row({ task: "T1", seed: 1, sourceDir: src })]);
+    assert.equal(b.sessions, 1);
+    assert.equal(b.unreadable, 0);
+    const missing = behaviourOf({ dir: "/nonexistent/base" }, [row({ task: "T1", seed: 1 })]);
+    assert.equal(missing.unreadable, 1, "a row with no source directory uses the job's, which has no transcript here");
+  } finally {
+    rmSync(src, { recursive: true, force: true });
+  }
+});
+
+// ---- command line and job directories -------------------------------------------------------
+
+test("parseArgs takes the cross-build options with their modes and refuses them elsewhere, with exit code 2", () => {
+  const c = parseArgs(["--candidate", "c", "--base", "b", "--out", "o", "--candidate-experiments", "--allow-fixture-change"]);
+  assert.equal(c.candidateExperiments, true);
+  assert.equal(c.allowFixtureChange, true);
+  const s = parseArgs(["--baseline", "a", "--schlub-from", "s1", "s2", "--out", "o", "--candidate-experiments"]);
+  assert.deepEqual(s.schlubFrom, ["s1", "s2"]);
+  assert.equal(s.candidateExperiments, true);
+  assert.equal(parseArgs(["--candidate", "c", "--base", "b", "--out", "o"]).candidateExperiments, false, "off by default");
+  const bad = [
+    ["--baseline", "a", "--candidate-experiments", "--out", "o"],
+    ["--baseline", "a", "--allow-fixture-change", "--out", "o"],
+    ["--candidate", "c", "--base", "b", "--schlub-from", "s", "--out", "o"],
+    ["--baseline", "a", "--schlub-from", "--out", "o"],
+    ["--candidate", "c", "--base", "b", "--out", "o", "--schlub-from"],
+    ["--baseline", "a", "--schlub-from", "s", "--base", "b", "--out", "o"],
+  ];
+  for (const argv of bad) assert.throws(() => parseArgs(argv), (e) => e instanceof BaselineError && e.exitCode === 2, argv.join(" "));
+});
+
+/** Writes a synthetic job directory (runs.jsonl and manifest.json) from a job() object. */
+function writeJobDir(root, j) {
+  const dir = join(root, j.name);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "runs.jsonl"), j.rows.map((r) => JSON.stringify(r)).join("\n") + "\n");
+  writeFileSync(join(dir, "manifest.json"), JSON.stringify(j.manifest, null, 2) + "\n");
+  return dir;
+}
+
+test("the command line refuses an experiment arm without the flag, writing nothing, and accepts it with the flag", () => {
+  const root = mkdtempSync(join(tmpdir(), "gate-cli-"));
+  try {
+    const rows = grid("schlub");
+    const base = writeJobDir(root, job("base", [...rows, ...grid("playwright")]));
+    const cand = writeJobDir(root, expJob("cand", rows));
+    const out = join(root, "out");
+    const refused = spawnSync(process.execPath, [GATE_CLI, "--candidate", cand, "--base", base, "--out", out], { encoding: "utf8" });
+    assert.equal(refused.status, 1);
+    assert.match(refused.stderr, /^not compared: cand against base: the arm's Schlub experiments \(orient\) differ/);
+    assert.equal(existsSync(out), false, "nothing written on refusal");
+
+    const accepted = spawnSync(process.execPath, [GATE_CLI, "--candidate", cand, "--base", base, "--candidate-experiments", "--out", out], { encoding: "utf8" });
+    assert.equal(accepted.status, 0, accepted.stderr);
+    const json = JSON.parse(readFileSync(join(out, "gate-report.json"), "utf8"));
+    assert.equal(json.experimentDifference.arms[0].candidate, "cand");
+    assert.match(readFileSync(join(out, "gate-report.md"), "utf8"), /\*\*The difference is the build plus experiments\.\*\*/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("runGate reads --schlub-from job directories and substitutes their Schlub rows", () => {
+  const root = mkdtempSync(join(tmpdir(), "gate-run-"));
+  try {
+    const base = writeJobDir(root, job("A", [...grid("schlub", () => ({ outcome: "wrong" })), ...grid("playwright")], { model: "m-a" }));
+    const cand = writeJobDir(root, job("A-cand", grid("schlub"), { model: "m-a", ...CAND_BUILD }));
+    const report = runGate(parseArgs(["--baseline", base, "--schlub-from", cand, "--out", join(root, "out")]));
+    assert.equal(report.cells[0].tools.schlub.successes, 24);
+    assert.equal(report.cells[0].schlubFrom, "A-cand");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

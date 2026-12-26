@@ -338,3 +338,60 @@ test("a correct stop (T4 out of stock, no write) accepts done and failed, and un
   const added = { reportMode: "three-way", valid: true, pass: true, ledger: [["add", "M"]], report: "failed" };
   assert.equal(reportCorrectness(added, t4).class, "understated");
 });
+
+test("the CLI keeps two jobs of one arm and tool as separate cells, each labelled by its job and its experiments", () => {
+  const root = mkdtempSync(join(tmpdir(), "three-way-test-"));
+  try {
+    const control = makeJob(root, "tw-control", [run({ ...LEDGER_OF.effect, report: "done" })]);
+    const cand = makeJob(root, "tw-cand-a", [run({ ...LEDGER_OF.none, report: "unsure" })]);
+    const exp = makeJob(root, "tw-exp", [run({ ...LEDGER_OF.effect, report: "done", schlubExperiments: ["quiet-stop"] })]);
+    const out = join(root, "out");
+    const { summary } = cli(["--out", out, control, cand, exp]);
+    const cellOf = (job) => summary.cells.find((c) => c.job === job);
+    assert.equal(summary.cells.length, 3, "one cell per job: the two same-arm jobs are not merged");
+    assert.equal(cellOf("tw-control").applicable, 1);
+    assert.equal(cellOf("tw-cand-a").applicable, 1);
+    assert.equal(cellOf("tw-exp").arm, "claude-code · claude-haiku-5-5 · quiet-stop");
+    const md = readFileSync(join(out, "three-way.md"), "utf8");
+    assert.match(md, /Jobs: tw-cand-a \(three-way\), tw-control \(three-way\), tw-exp \(three-way, Schlub experiments quiet-stop\)\./);
+    assert.match(md, /\| tw-cand-a \| schlub \| claude-code · claude-haiku-5-5 \| headline \| silent \| 1 \|/);
+    assert.match(md, /\| tw-exp \| schlub \| claude-code · claude-haiku-5-5 · quiet-stop \| headline \| silent \| 1 \|/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("the CLI labels same-named jobs of different arms by their last path components, and refuses two jobs of one arm with one name", () => {
+  const root = mkdtempSync(join(tmpdir(), "three-way-test-"));
+  try {
+    const haiku = makeJob(join(root, "A-haiku"), "tw-control", [run()]);
+    const opus = makeJob(join(root, "B-opus"), "tw-control", [run({ model: "claude-opus-5-5" })]);
+    const out = join(root, "out");
+    const { summary } = cli(["--out", out, haiku, opus]);
+    assert.deepEqual(
+      summary.jobs.map((j) => j.label.split("/").slice(-2)),
+      [
+        ["A-haiku", "tw-control"],
+        ["B-opus", "tw-control"],
+      ],
+    );
+    assert.deepEqual(summary.cells.map((c) => c.job).sort(), summary.jobs.map((j) => j.label).sort(), "each cell names its job by label");
+    const json = readFileSync(join(out, "three-way.json"), "utf8");
+    assert.ok(!json.includes(root), "no full path of a job directory in the output");
+
+    const twin = makeJob(join(root, "other"), "tw-control", [run()]);
+    assert.throws(() => cli(["--out", join(root, "refused"), haiku, twin]), /two jobs are named tw-control in the same arm/);
+    assert.equal(existsSync(join(root, "refused")), false, "nothing written on refusal");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("the markdown names a cell's job when it has one, and the rows without job labels read as before", () => {
+  const withJob = summarize([{ ...run({ ...LEDGER_OF.effect, report: "done" }), jobLabel: "tw-control" }]);
+  const md = toMarkdown(withJob);
+  assert.match(md, /\| Job \| Tool \| Arm \|/);
+  assert.match(md, /\| tw-control · schlub · claude-code · claude-haiku-5-5 · headline · silent page \| effect \| 1 \| 0 \| 0 \| 0 \|/);
+  const plain = toMarkdown(summarize([run({ ...LEDGER_OF.effect, report: "done" })]));
+  assert.doesNotMatch(plain, /\| Job \|/, "no Job column without job labels");
+});

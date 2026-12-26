@@ -14,10 +14,21 @@
 //   node bench/lib/gate-report.mjs --baseline JOBDIR... --out DIR
 //       Every tool against Schlub, per suite and arm (one job per arm). Schlub is compared with each
 //       other tool and with the strongest other tool; the verdict is Schlub against that tool.
+//   node bench/lib/gate-report.mjs --baseline JOBDIR... --schlub-from JOBDIR... --out DIR
+//       As above, but each arm's Schlub rows come from the --schlub-from job of the same arm (a
+//       candidate build's Schlub-only job). The other tools stay on the base build. Refused unless
+//       the candidate job passes the same cross-build check as --candidate.
 //   node bench/lib/gate-report.mjs --candidate JOBDIR... --base JOBDIR... --out DIR
 //       Schlub of a candidate build against Schlub of a base build, arm by arm (arms matched by
 //       harness and model). Adds false verification and false success counts, repeated writes,
 //       recovery, worst-case figures and the S13 hypothesis measures that transcripts show.
+//   Options, for --candidate and for --baseline with --schlub-from only:
+//       --candidate-experiments  accept a candidate whose Schlub runs experiments the base does not
+//                                (the base must run none). The report then states that each
+//                                difference is the build plus the named experiments, per arm.
+//       --allow-fixture-change   accept a changed fixture binary (compare.mjs allowFixtureChange).
+//                                The report names each arm whose fixture changed.
+//   Without these options the output is the same as before they existed.
 // Output: gate-report.md and gate-report.json in DIR. Jobs are named by basename only.
 // Exit 1 with one message when the jobs cannot be compared; exit 2 for a usage error.
 //
@@ -408,14 +419,20 @@ const toolOrder = (a, b) => (a === "schlub" ? -1 : b === "schlub" ? 1 : a.locale
 
 /**
  * Mode 1. Every tool against Schlub on each suite and arm. Jobs must share commit and binaries
- * (checkJobs). Returns the cells, one per suite and arm, each with the Schlub and per-tool figures,
+ * (checkJobs). With options.schlubFrom (--schlub-from), each arm's Schlub rows come from the job of
+ * that arm given there, after the cross-build check (planSchlubFrom); the other tools stay on the
+ * base build. Returns the cells, one per suite and arm, each with the Schlub and per-tool figures,
  * the comparisons, the strongest other tool and the verdict against it.
  */
-export function baselineGate(jobs, boot = BOOTSTRAP_DEFAULTS) {
+export function baselineGate(jobs, boot = BOOTSTRAP_DEFAULTS, options = {}) {
   checkJobs(jobs);
+  // With --schlub-from, the jobs are the composites planSchlubFrom returns: the base's other tools
+  // with the given job's Schlub rows. Without it, the jobs are reported as they are, as before.
+  const composites = options.schlubFrom?.length ? planSchlubFrom(jobs, options.schlubFrom, options) : null;
+  const reportJobs = composites ?? jobs;
   const cells = [];
-  for (const suite of orderedSuites(jobs)) {
-    for (const job of jobs) {
+  for (const suite of orderedSuites(reportJobs)) {
+    for (const job of reportJobs) {
       const groups = byTool(job.rows.filter((r) => rowSuite(r) === suite));
       if (!groups.schlub) continue;
       const unit = requestUnit(job);
@@ -439,16 +456,35 @@ export function baselineGate(jobs, boot = BOOTSTRAP_DEFAULTS) {
         });
       }
       const tasks = new Set(groups.schlub.map((r) => r.task)).size;
-      cells.push({ suite, job: job.name, arm: jobArm(job), unit, tasks, tools, comparisons, strongest: strongest?.tool ?? null, verdict });
+      // A substituted cell names the job its Schlub rows came from; a default cell has no such field.
+      cells.push({
+        suite,
+        job: job.name,
+        arm: jobArm(job),
+        unit,
+        tasks,
+        tools,
+        comparisons,
+        strongest: strongest?.tool ?? null,
+        verdict,
+        ...(job.schlubFrom ? { schlubFrom: job.schlubFrom.name } : {}),
+      });
     }
   }
-  return {
+  const report = {
     mode: "baseline",
     rulesVersion: RULES_VERSION,
     bootstrap: { ...boot, method: BOOTSTRAP_METHOD },
     jobs: jobs.map(jobRecord),
     cells,
   };
+  if (composites) {
+    const arms = composites.map((c) => ({ arm: jobArm(c), base: c, candidate: c.schlubFrom }));
+    // Schlub's job per arm, with its build. The other tools' rows are the base jobs' (report.jobs).
+    report.schlubFrom = arms.map((a) => ({ arm: a.arm, base: a.base.name, ...jobRecord(a.candidate), experiments: experimentsOf(a.candidate) }));
+    Object.assign(report, optionFields(options, arms));
+  }
+  return report;
 }
 
 /** The identity of a job written to the output: its name, arm, commit and binary hashes. */
@@ -460,6 +496,86 @@ function jobRecord(job) {
     schlubSha256: job.manifest.binaries?.schlub?.sha256 ?? null,
     fixtureSha256: job.manifest.binaries?.fixture?.sha256 ?? null,
   };
+}
+
+/** The Schlub experiments a job's manifest names (none for a plain build). */
+const experimentsOf = (job) => [...(job.manifest.schlubExperiments ?? [])];
+/** Whether either cross-build option is in use. Default reports carry none of the option fields. */
+const usesOptions = (options) => !!(options.candidateExperiments || options.allowFixtureChange);
+/** A job's record, with its experiments added when the options are in use. */
+const recordOf = (job, options) => (usesOptions(options) ? { ...jobRecord(job), experiments: experimentsOf(job) } : jobRecord(job));
+
+/**
+ * The fixture binaries of a base job and an arm, when both record one and they differ; else null.
+ * A sealed suite records no fixture binary, so it is never a change here (compatibility decides).
+ */
+function fixtureChangeOf(base, arm) {
+  const b = base.manifest.binaries?.fixture?.sha256 ?? null;
+  const a = arm.manifest.binaries?.fixture?.sha256 ?? null;
+  return b !== null && a !== null && b !== a ? { baseFixtureSha256: b, candidateFixtureSha256: a } : null;
+}
+
+/**
+ * The report fields that record the cross-build options and what they allowed, per arm: the
+ * experiment difference (named, never hidden) and the fixture changes. Empty when no option is in
+ * use, so a default report keeps its exact fields.
+ */
+function optionFields(options, arms) {
+  if (!usesOptions(options)) return {};
+  const out = {
+    options: { candidateExperiments: !!options.candidateExperiments, allowFixtureChange: !!options.allowFixtureChange },
+    fixtureChanges: arms.flatMap((a) => {
+      const change = fixtureChangeOf(a.base, a.candidate);
+      return change ? [{ arm: a.arm, job: a.candidate.name, base: a.base.name, ...change }] : [];
+    }),
+  };
+  // The difference is the build plus the candidate's experiments, so the report says so per arm.
+  // Null when no candidate runs an experiment, because then the difference is the build alone.
+  if (arms.some((a) => experimentsOf(a.candidate).length)) {
+    out.experimentDifference = {
+      statement: "Each difference is the candidate build plus the Schlub experiments listed for its arm, not the build alone. The base runs no experiments.",
+      arms: arms.map((a) => ({ arm: a.arm, candidate: a.candidate.name, experiments: experimentsOf(a.candidate), base: a.base.name, baseExperiments: experimentsOf(a.base) })),
+    };
+  }
+  return out;
+}
+
+/**
+ * Pairs each base job with the --schlub-from job of its arm and returns one composite job per base
+ * job: the base's rows minus its Schlub rows, plus the given job's Schlub rows (each carrying
+ * `sourceDir`, its transcript directory). The composite is named and manifested as the base, and
+ * `schlubFrom` names the job the Schlub rows came from. Only Schlub rows are taken from the given
+ * job; its other tools are ignored. Every base arm needs a given job of the same arm and no two
+ * may share one (the arms are matched as in planCandidate). The given job's manifest must pass
+ * crossBuildProblems against the base job's manifest. Throws BaselineError (exit 1) with one message.
+ */
+export function planSchlubFrom(baseJobs, schlubJobs, options = {}) {
+  checkJobs(schlubJobs);
+  const problems = [];
+  const byArm = (jobs) => new Map(jobs.map((j) => [jobArm(j), j]));
+  const base = byArm(baseJobs);
+  const given = byArm(schlubJobs);
+  if (given.size !== schlubJobs.length) problems.push("two --schlub-from jobs have the same arm");
+  if (base.size !== baseJobs.length) problems.push("two base jobs have the same arm");
+  for (const [arm, job] of given) if (!base.has(arm)) problems.push(`--schlub-from ${job.name} (${arm}) has no base job of the same model and harness`);
+  for (const [arm, b] of base) {
+    const g = given.get(arm);
+    if (!g) {
+      problems.push(`base ${b.name} (${arm}) has no --schlub-from job of the same model and harness`);
+      continue;
+    }
+    for (const p of crossBuildProblems(b, g, options)) problems.push(`${g.name} against ${b.name}: ${p}`);
+  }
+  if (problems.length) throw new BaselineError(`not compared: ${problems.join("; ")}`);
+  const composites = [...base].map(([arm, b]) => {
+    const g = given.get(arm);
+    const schlubRows = g.rows.filter((r) => r.tool === "schlub").map((r) => ({ ...r, sourceDir: g.dir }));
+    return { ...b, rows: [...b.rows.filter((r) => r.tool !== "schlub"), ...schlubRows], schlubFrom: g };
+  });
+  // Rows of both sides in one job: a run ID that appears on both sides, or rows of two rules
+  // versions, is refused here as it would be for any two jobs reported together (checkJobs).
+  checkJobs(composites);
+  return composites;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -515,7 +631,8 @@ export function behaviourOf(job, rows) {
     sessionsWithWholePageAfterWrite: 0,
   };
   for (const r of rows.filter((x) => x.valid && x.tool === "schlub")) {
-    const calls = readCalls(transcriptPath(job, r), r.harness === "codex" ? "codex" : "claude-code");
+    // A row substituted by --schlub-from keeps its own job's directory, where its transcript is.
+    const calls = readCalls(transcriptPath(r.sourceDir ? { dir: r.sourceDir } : job, r), r.harness === "codex" ? "codex" : "claude-code");
     if (!calls) {
       out.unreadable++;
       continue;
@@ -553,13 +670,26 @@ export function selectionOf(rows) {
 // ---------------------------------------------------------------------------------------------
 
 /**
- * Refusals for a candidate comparison, checked before anything is computed. Every arm must have
- * exactly one base job of the same harness and model, and each pair must pass compare.mjs's
- * cross-build compatibility (same model, suite, tasks, seeds, held-out suite, experiments, limits,
- * fixture binary, and clean recorded commits). Each pair must also share at least one task and
- * seed in every suite either side has. Throws BaselineError (exit 1) with one message.
+ * The cross-build problems of one base job and one arm, by compare.mjs's compatibility (crossBuild).
+ * With options.candidateExperiments the arm's experiments are not compared: the arm is checked with
+ * its experiments left out, so every other check runs unchanged. A base that itself runs experiments
+ * is still refused (compatibility checks that first). With options.allowFixtureChange a changed
+ * fixture binary is accepted. The callers name the experiments and the fixture change in the report.
  */
-export function planCandidate(candidateJobs, baseJobs) {
+export function crossBuildProblems(baseJob, armJob, { candidateExperiments = false, allowFixtureChange = false } = {}) {
+  const armManifest = candidateExperiments ? { ...armJob.manifest, schlubExperiments: [] } : armJob.manifest;
+  return compatibility(baseJob.manifest, armManifest, { crossBuild: true, allowFixtureChange });
+}
+
+/**
+ * Refusals for a candidate comparison, checked before anything is computed. Every arm must have
+ * exactly one base job of the same harness and model, and each pair must pass the cross-build
+ * problems (crossBuildProblems: same model, suite, tasks, seeds, held-out suite, experiments unless
+ * --candidate-experiments, limits, fixture binary unless --allow-fixture-change, and clean recorded
+ * commits). Each pair must also share at least one task and seed in every suite either side has.
+ * Throws BaselineError (exit 1) with one message.
+ */
+export function planCandidate(candidateJobs, baseJobs, options = {}) {
   checkJobs(candidateJobs);
   checkJobs(baseJobs);
   const problems = [];
@@ -574,7 +704,7 @@ export function planCandidate(candidateJobs, baseJobs) {
       problems.push(`candidate ${job.name} (${arm}) has no base job of the same model and harness`);
       continue;
     }
-    for (const p of compatibility(b.manifest, job.manifest, { crossBuild: true })) problems.push(`${job.name} against ${b.name}: ${p}`);
+    for (const p of crossBuildProblems(b, job, options)) problems.push(`${job.name} against ${b.name}: ${p}`);
     const suites = new Set([...job.rows, ...b.rows].map(rowSuite));
     for (const suite of suites) {
       const pairs = pairRows(
@@ -593,8 +723,8 @@ export function planCandidate(candidateJobs, baseJobs) {
  * Mode 2. Schlub of the candidate against Schlub of the base, per arm and suite. Only Schlub rows
  * are compared. The large-page criterion applies to the scale suite.
  */
-export function candidateGate(candidateJobs, baseJobs, boot = BOOTSTRAP_DEFAULTS) {
-  const arms = planCandidate(candidateJobs, baseJobs);
+export function candidateGate(candidateJobs, baseJobs, boot = BOOTSTRAP_DEFAULTS, options = {}) {
+  const arms = planCandidate(candidateJobs, baseJobs, options);
   const suites = sortSuites(new Set(arms.flatMap((a) => [...a.candidate.rows, ...a.base.rows].map(rowSuite))));
   const cells = [];
   for (const suite of suites) {
@@ -635,8 +765,9 @@ export function candidateGate(candidateJobs, baseJobs, boot = BOOTSTRAP_DEFAULTS
     mode: "candidate",
     rulesVersion: RULES_VERSION,
     bootstrap: { ...boot, method: BOOTSTRAP_METHOD },
-    builds: { candidate: candidateJobs.map(jobRecord), base: baseJobs.map(jobRecord) },
+    builds: { candidate: candidateJobs.map((j) => recordOf(j, options)), base: baseJobs.map((j) => recordOf(j, options)) },
     cells,
+    ...optionFields(options, arms),
   };
 }
 
@@ -669,8 +800,21 @@ export function baselineMarkdown(report) {
     "Tokens per success are input tokens (cache reads included) plus output tokens, over every valid session, failed attempts included, divided by verified successes. Requests are model requests for Claude Code; Codex reports no request count, so its figure is **code cells** and is labelled wherever it appears. The median is over successful sessions only. Differences are arm minus base; tokens and wall time are relative.",
     "",
   );
-  out.push("Jobs:", "", "| Job | Arm | Commit | Schlub SHA-256 | Fixture SHA-256 |", "| --- | --- | --- | --- | --- |");
-  for (const j of report.jobs) out.push(`| ${j.job} | ${j.arm} | ${shortSha(j.commit)} | ${shortSha(j.schlubSha256)} | ${shortSha(j.fixtureSha256)} |`);
+  if (report.schlubFrom) {
+    // --schlub-from: the base build runs the other tools, and each arm's Schlub rows come from its own job.
+    out.push(
+      "The other tools' rows come from the base build (the first table's jobs). Each arm's Schlub rows come from the --schlub-from job named in the second table, after its cross-build check against the base job.",
+      "",
+      "| Role | Job | Arm | Commit | Schlub SHA-256 | Fixture SHA-256 | Experiments |",
+      "| --- | --- | --- | --- | --- | --- | --- |",
+    );
+    for (const j of report.jobs) out.push(`| Base build: other tools' rows | ${j.job} | ${j.arm} | ${shortSha(j.commit)} | ${shortSha(j.schlubSha256)} | ${shortSha(j.fixtureSha256)} | none |`);
+    for (const j of report.schlubFrom) out.push(`| Schlub rows | ${j.job} | ${j.arm} | ${shortSha(j.commit)} | ${shortSha(j.schlubSha256)} | ${shortSha(j.fixtureSha256)} | ${listOrNone(j.experiments)} |`);
+    out.push(...optionNotes(report));
+  } else {
+    out.push("Jobs:", "", "| Job | Arm | Commit | Schlub SHA-256 | Fixture SHA-256 |", "| --- | --- | --- | --- | --- |");
+    for (const j of report.jobs) out.push(`| ${j.job} | ${j.arm} | ${shortSha(j.commit)} | ${shortSha(j.schlubSha256)} | ${shortSha(j.fixtureSha256)} |`);
+  }
   out.push("", "## Gate table: Schlub against the strongest other tool", "");
   out.push("| Suite | Arm | Schlub success | Strongest other | Its success | Tokens per success, Schlub vs other | Median requests per success, Schlub vs other | Verdict | Criteria not met or inconclusive |", "| --- | --- | ---: | --- | ---: | --- | --- | --- | --- |");
   for (const c of report.cells) {
@@ -685,7 +829,8 @@ export function baselineMarkdown(report) {
   out.push("", "## Per suite and arm", "");
   for (const c of report.cells) {
     out.push(`### ${c.suite}: ${c.job} (${c.arm})`, "");
-    out.push(`Requests: ${c.unit}. Strongest other tool: ${c.strongest ? toolName(c.strongest) : "none"}.`, "");
+    const from = c.schlubFrom ? ` Schlub rows from ${c.schlubFrom}; other tools from the base build.` : "";
+    out.push(`Requests: ${c.unit}.${from} Strongest other tool: ${c.strongest ? toolName(c.strongest) : "none"}.`, "");
     out.push("| Tool | Success | Tokens per success | Requests per success | Median requests per success | Wall s per success | False verification | False success | Repeated writes |", "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
     for (const [t, s] of Object.entries(c.tools)) {
       out.push(
@@ -717,12 +862,16 @@ export function candidateMarkdown(report) {
   out.push(
     "Schlub of the candidate build against Schlub of the base build, arm by arm, paired by task and seed. The difference is candidate minus base; tokens and wall time are relative. Intervals are 95% task-cluster bootstrap intervals (`compare.mjs` method, seed " +
       `${report.bootstrap.seed}, ${dec(report.bootstrap.resamples, 0)} resamples).`,
+    ...optionNotes(report),
     "",
-    "| Role | Job | Arm | Commit | Schlub SHA-256 | Fixture SHA-256 |",
-    "| --- | --- | --- | --- | --- | --- |",
   );
-  for (const j of report.builds.base) out.push(`| Base | ${j.job} | ${j.arm} | ${j.commit ?? "not recorded"} | ${shortSha(j.schlubSha256)} | ${shortSha(j.fixtureSha256)} |`);
-  for (const j of report.builds.candidate) out.push(`| Candidate | ${j.job} | ${j.arm} | ${j.commit ?? "not recorded"} | ${shortSha(j.schlubSha256)} | ${shortSha(j.fixtureSha256)} |`);
+  // The experiments column appears only when a cross-build option is in use (report.options).
+  const withExp = !!report.options;
+  out.push(`| Role | Job | Arm | Commit | Schlub SHA-256 | Fixture SHA-256 |${withExp ? " Experiments |" : ""}`, `| --- | --- | --- | --- | --- | --- |${withExp ? " --- |" : ""}`);
+  const buildRow = (role, j) =>
+    `| ${role} | ${j.job} | ${j.arm} | ${j.commit ?? "not recorded"} | ${shortSha(j.schlubSha256)} | ${shortSha(j.fixtureSha256)} |${withExp ? ` ${listOrNone(j.experiments)} |` : ""}`;
+  for (const j of report.builds.base) out.push(buildRow("Base", j));
+  for (const j of report.builds.candidate) out.push(buildRow("Candidate", j));
   out.push("", "## Gate table", "");
   out.push("| Suite | Arm | Success, base to candidate | Tokens per success, change [interval] | Median requests per success, change [interval] | Repeated writes, base to candidate | False verification, false success (candidate) | Verdict |", "| --- | --- | --- | --- | --- | --- | --- | --- |");
   for (const c of report.cells) {
@@ -770,6 +919,29 @@ export function candidateMarkdown(report) {
 }
 
 const shortSha = (s) => (s ? `${String(s).slice(0, 12)}` : "not recorded");
+const listOrNone = (xs) => (xs && xs.length ? xs.join(", ") : "none");
+
+/**
+ * Markdown lines that state the cross-build options in use and what they allowed: the experiment
+ * difference per arm (stated first and in bold, because the difference is then the build plus the
+ * experiments) and any fixture change. Empty for a default report, which has no options field.
+ */
+function optionNotes(report) {
+  if (!report.options) return [];
+  const names = [report.options.candidateExperiments ? "--candidate-experiments" : null, report.options.allowFixtureChange ? "--allow-fixture-change" : null].filter(Boolean);
+  const out = ["", `Cross-build options in use: ${names.join(" and ")}.`];
+  if (report.experimentDifference) {
+    out.push("", `**The difference is the build plus experiments.** ${report.experimentDifference.statement}`, "");
+    for (const a of report.experimentDifference.arms) {
+      out.push(`- ${a.arm}: candidate ${a.candidate} runs ${listOrNone(a.experiments)}; base ${a.base} runs ${listOrNone(a.baseExperiments)}.`);
+    }
+  }
+  if (report.fixtureChanges?.length) {
+    out.push("", "**Fixture changed between builds (allowed by --allow-fixture-change).** The test site differs between the builds, so a difference may come from the site as well as the build.", "");
+    for (const f of report.fixtureChanges) out.push(`- ${f.arm}: base fixture ${shortSha(f.baseFixtureSha256)}, candidate fixture ${shortSha(f.candidateFixtureSha256)}.`);
+  }
+  return out;
+}
 
 // ---------------------------------------------------------------------------------------------
 // Command line
@@ -777,12 +949,17 @@ const shortSha = (s) => (s ? `${String(s).slice(0, 12)}` : "not recorded");
 
 /**
  * Parses the command line. --baseline and --candidate select the mode; --base goes with
- * --candidate; --out is required. Usage errors throw BaselineError with exit code 2.
+ * --candidate; --schlub-from goes with --baseline; --out is required. --candidate-experiments and
+ * --allow-fixture-change are cross-build options: they go with --candidate, or with --baseline and
+ * --schlub-from. Usage errors throw BaselineError with exit code 2.
  */
 export function parseArgs(argv) {
-  const usage = "usage: node bench/lib/gate-report.mjs --baseline JOBDIR... --out DIR | --candidate JOBDIR... --base JOBDIR... --out DIR";
-  const a = { mode: null, baseline: [], candidate: [], base: [], out: null };
+  const usage =
+    "usage: node bench/lib/gate-report.mjs --baseline JOBDIR... [--schlub-from JOBDIR...] --out DIR | --candidate JOBDIR... --base JOBDIR... --out DIR\n" +
+    "       options for --candidate, or for --baseline with --schlub-from: [--candidate-experiments] [--allow-fixture-change]";
+  const a = { mode: null, baseline: [], candidate: [], base: [], schlubFrom: [], candidateExperiments: false, allowFixtureChange: false, out: null };
   let list = null;
+  let schlubFromGiven = false;
   for (let i = 0; i < argv.length; i++) {
     const x = argv[i];
     if (x === "--baseline" || x === "--candidate") {
@@ -790,24 +967,41 @@ export function parseArgs(argv) {
       a.mode = x.slice(2);
       list = a[a.mode];
     } else if (x === "--base") list = a.base;
-    else if (x === "--out") {
+    else if (x === "--schlub-from") {
+      schlubFromGiven = true;
+      list = a.schlubFrom;
+    } else if (x === "--candidate-experiments" || x === "--allow-fixture-change") {
+      if (x === "--candidate-experiments") a.candidateExperiments = true;
+      else a.allowFixtureChange = true;
+      list = null;
+    } else if (x === "--out") {
       a.out = argv[++i] ?? null;
       if (!a.out) throw new BaselineError("--out needs a directory", 2);
       list = null;
     } else if (x.startsWith("--")) throw new BaselineError(`unknown option ${x}\n${usage}`, 2);
     else if (list) list.push(x);
-    else throw new BaselineError(`a job directory must follow --baseline, --candidate or --base\n${usage}`, 2);
+    else throw new BaselineError(`a job directory must follow --baseline, --candidate, --base or --schlub-from\n${usage}`, 2);
   }
   if (!a.mode || !a.out) throw new BaselineError(usage, 2);
   if (a.mode === "baseline" && (!a.baseline.length || a.base.length)) throw new BaselineError(usage, 2);
-  if (a.mode === "candidate" && (!a.candidate.length || !a.base.length)) throw new BaselineError(usage, 2);
+  if (a.mode === "candidate" && (!a.candidate.length || !a.base.length || schlubFromGiven)) throw new BaselineError(usage, 2);
+  if (schlubFromGiven && (a.mode !== "baseline" || !a.schlubFrom.length)) {
+    throw new BaselineError(`--schlub-from needs --baseline and at least one job directory after it\n${usage}`, 2);
+  }
+  if ((a.candidateExperiments || a.allowFixtureChange) && !(a.mode === "candidate" || schlubFromGiven)) {
+    throw new BaselineError(`--candidate-experiments and --allow-fixture-change go with --candidate, or with --baseline and --schlub-from\n${usage}`, 2);
+  }
   return a;
 }
 
-/** Runs one mode from parsed arguments and returns the report (no output written). */
+/**
+ * Runs one mode from parsed arguments and returns the report (no output written). The options are
+ * the cross-build options of parseArgs; they reach only the cross-build check.
+ */
 export function runGate(args) {
-  if (args.mode === "baseline") return baselineGate(args.baseline.map(loadJob));
-  return candidateGate(args.candidate.map(loadJob), args.base.map(loadJob));
+  const options = { candidateExperiments: args.candidateExperiments, allowFixtureChange: args.allowFixtureChange };
+  if (args.mode === "baseline") return baselineGate(args.baseline.map(loadJob), undefined, { ...options, schlubFrom: args.schlubFrom.map(loadJob) });
+  return candidateGate(args.candidate.map(loadJob), args.base.map(loadJob), undefined, options);
 }
 
 /** Writes gate-report.md and gate-report.json into DIR. Returns the two file names. */

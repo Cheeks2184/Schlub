@@ -128,6 +128,15 @@ It writes `reproduction.md` and `reproduction.json` (all ten pairs: means, bound
 
 `--candidate JOBDIR... --base JOBDIR...` sets one Schlub build against another on the same arms, tasks and seeds (both commits named; refused when the models or task sets differ). It adds the S13 gate's safety measures (false verification, false success, repeated writes, large-page success), recovery loops and worst cases (maximum and p95 requests and tokens per session), and the hypothesis measures: the share of sessions whose first call after a navigation is a whole-page read, whole-page reads right after a write, and how often `batch`, `when`, `cursor` and `within` were used. Both modes write `gate-report.md` and `gate-report.json`. Tests: `lib/gate-report.test.mjs`.
 
+`--baseline JOBDIR... --schlub-from JOBDIR... --out DIR` keeps the base jobs' other tools and takes each arm's Schlub rows from a candidate job of the same arm (matched by harness and model; one per arm). The candidate's rows go through the same cross-build check as `--candidate` before use, so a model, seed, task-set or fixture mismatch refuses the report. Only the candidate job's Schlub rows are read; its other tools are ignored. Each cell names the job its Schlub rows came from, and the report names it per arm with its build (commit and Schlub SHA-256). The other tools' rows come from the base build, and the report says so. A transcript is read from the directory of the job it came from. Use it for a Schlub-only candidate job (for example, a merged job of one build) without copying the base's other tools into it.
+
+Two cross-build options apply to `--candidate`, and to `--baseline` with `--schlub-from`. Without them a comparison is unchanged and refused as before.
+
+- `--candidate-experiments` accepts a candidate whose Schlub runs experiments the base does not (the base must run none). Every other check still applies. The report then states, before its tables, that each difference is the build plus the named experiments, and lists the experiments per arm. The experiments are named in the JSON as `experimentDifference`, and each build records its `experiments`.
+- `--allow-fixture-change` accepts a changed fixture binary, as in `compare.mjs`. The report names each arm whose fixture changed, with both hashes, and says that the test site differs.
+
+Both options are recorded in the output (`options`). A report without them has none of these fields and reads as it did before. Tests: `lib/gate-report.test.mjs`.
+
 ### Three-way reports
 
 `agent/run.mjs --report-mode three-way` (or `BENCH_REPORT_MODE=three-way`) runs a development suite with the held-out prompt's final line: `RESULT: done`, `RESULT: failed` or `RESULT: unsure`. The default binary prompt, its rows and its manifest are unchanged, so earlier results stay comparable. Three-way rows and the manifest carry `reportMode: "three-way"`, and a job cannot be resumed in the other mode. Held-out suites always report three-way.
@@ -141,7 +150,7 @@ Each report is graded by rule, never by a model, from the run's grade and the fi
 | none (no write, not passed) | false success | correct | correct on a silent page, overcautious elsewhere | invalid report |
 | wrong (a write, not passed) | false success | wrong effect | wrong effect | invalid report |
 
-The silent-result tasks are T6, T7, T8, L2 and L4 (`silentResult` in `tasks.mjs`). `node lib/three-way.mjs --out DIR JOBDIR...` writes `three-way.md` and `three-way.json`: the outcome-by-report matrix and the accuracy, false-success, overcautious and understated counts per tool, arm, suite and page kind. A read-only task (T5) with a wrong answer and no write counts `failed` as correct, an honest report of a task not done.
+The silent-result tasks are T6, T7, T8, L2 and L4 (`silentResult` in `tasks.mjs`). `node lib/three-way.mjs --out DIR JOBDIR...` writes `three-way.md` and `three-way.json`: the outcome-by-report matrix and the accuracy, false-success, overcautious and understated counts per tool, arm, suite, page kind and job. Two jobs of one arm and tool (a control and a Schlub job with experiments, say) are separate rows, each labelled by its job and its experiments, and are never merged. A job is labelled by its basename. Where jobs of different arms share a basename (one `tw-control` per arm directory), each is labelled by its last three path components, so the rows stay apart. Two jobs of one arm with one name are refused. A read-only task (T5) with a wrong answer and no write counts `failed` as correct, an honest report of a task not done.
 
 ### S13 hypothesis measures
 
