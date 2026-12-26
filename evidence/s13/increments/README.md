@@ -22,6 +22,8 @@ The arms, harnesses, tools, limits and host are the baseline's ([setup](../basel
 | --- | --- | --- | --- | ---: |
 | Targeted | `d91e1ff` (experiments and bench tooling, before the review fixes) | control (no experiment) and each experiment alone: Haiku and Luna 7, Opus 5 (`strict-expect` and `single-copy` skipped on Opus: the first lost on Haiku, the second targets Codex) | the baseline's 14 tasks, seeds 1–3 | 798 |
 | Final | `58892bc` (review fixes and the run-found fixes below). Two earlier starts were stopped and are not analysed: on `13b88ca` after 130 sessions, when the heading fix landed, and on `a643e24` after 225 sessions, when they showed a repeated write ([below](#fixes-found-by-the-runs)). Their partial rows stay on the bench host | candidate A and candidate B ([below](#final-development-comparison)), plus a three-way report run | 14 tasks, seeds 1–10; three-way: 7 tasks, seeds 1–5 | 1,155 |
+| Follow-up 1 | `6e61018` (candidate A's success-message wording, below, and the second review fixes) | candidate A, three-way reports | the three-way run's 7 tasks, seeds 1–5 | 105 |
+| Follow-up 2 | `b6d6ad1` (follow-up 1 plus the new-ID note, below) | candidate A on Luna | T6, T7, L1, L3, seeds 1–10 | 40 |
 
 Each configuration and seed was its own job, interleaved seed by seed so time of day and rate limits fall evenly on every configuration. The per-seed jobs were merged for analysis only. `bench/lib/s13-measures.mjs` pairs each experiment with its control by task and seed and gives the task-cluster bootstrap interval of every difference ([bench README](../../../bench/README.md#s13-hypothesis-measures)). Its output per arm is in [targeted/](targeted/).
 
@@ -109,6 +111,8 @@ These are message and description changes. No typed request, refusal code or eff
 | `changes` counts the requests the page started after the input (`requests`), and an empty record no longer reads as failure: the advice says what the page did, that many sites act without showing anything, and not to repeat | The stopped start on `a643e24`: Opus sent "delete 4" twice on L4 seed 2 under both candidates. After a quiet stop, the answer said "No message, field error, new control or removed item appeared", and the agent took that as the click not having worked. The silent page had recorded the delete with a request. Neither experiment alone produced this in the targeted runs | `58892bc` |
 | `then` refuses a repeated input | the duplicate cart write above | `bf46022` |
 | Review fixes: the outcome journal never reads text inside fields (text areas, editable regions, also inside an added container); every journal list is capped; `act` with `then` answers with every step's data; `observe` with `until` keeps time for its read; a new document clears quiet-stop's request tracking; `session info` reports every experiment | code review of increments 3–5 | `d04001e` |
+| A refusal that ran (not found, stale view, deadline) and keeps a caller-chosen ID ends with a note: that ID now belongs to this answer, so send the corrected request with a new ID. The ID contract is unchanged | 21 of 33 of Luna's recovery loops under candidate A in the final run: a corrected request resent under the refused request's ID, answered `id_conflict` | `b6d6ad1` |
+| `outcome-evidence`: a page's own success message may be reported as done, quoted and attributed to the page; an error message is reported instead. The effect stays `unknown` | The final three-way run: "page content, not proof" turned correct done reports into unsure ones on pages that show their result | `6e61018` |
 | Second review fixes: a label is read with the same field-safe text (an editable region inside a label leaked before; regression fails on the old code); the state-change list marks itself cut when full; a zero request count is no longer described, because requests from frames in other processes and long-lived streams are not counted; "do not repeat it" and "sent but unconfirmed" are said only of an input that surely arrived; a heading narrowed by `hasText` gets the ordinary `not_found` | second code review, after the final runs started | `422836a` (after the measured build `58892bc`; benchmark pages have no editable label text, so only message wording for zero-request and undelivered inputs differs) |
 
 ## Dispositions
@@ -126,12 +130,99 @@ The roadmap's rule: a change becomes a default only if it wins on at least two a
 
 ## Final development comparison
 
-*Running at the time of writing; this section is completed when the runs finish.*
+- **Candidate A:** `quiet-stop,outcome-evidence,orient,single-copy`.
+- **Candidate B:** A plus `compact-tools`.
 
-- Candidate A: `quiet-stop,outcome-evidence,orient,single-copy`.
-- Candidate B: A plus `compact-tools`.
+Each ran on the baseline's 14 tasks at seeds 1–10 on all three arms, with binary reports as in the baseline. Each was compared with the approved baseline across builds (`--candidate-experiments --allow-fixture-change`; the fixture gained the `protected?reveal=1` page, which no benchmark task uses). A three-way report run compares Schlub's control, candidate A and Playwright on report accuracy, false success and over-caution. It covers 7 tasks whose result is silent or shown, at seeds 1–5. Reports: [final/](final/).
 
-Each runs on the baseline's 14 tasks at seeds 1–10 on all three arms (binary reports, as the baseline). Each is compared with the approved baseline across builds: Schlub against Schlub, and Schlub against the strongest other tool ([gate report](../baseline/gate-report.md)). A three-way report run (7 silent and visible-result tasks, seeds 1–5) compares Schlub's control, candidate A and Playwright on report accuracy, false success and over-caution.
+### Candidate A against the baseline (Schlub against Schlub)
+
+Differences are candidate minus baseline, with 95% task-cluster intervals. Requests are model requests on Claude Code and code cells on Codex. "Requests" here is the mean per success. The gate uses the median, given in the [gate report](final/gate-cand-a/gate-report.md).
+
+| Suite | Arm | Success | Tokens per success | Requests per success | Wall time per success | Gate verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| headline | Haiku | 80/80 → 80/80 | −14.0% [−23.6%, +1.2%] | 5.65 → 4.76, −0.89 [−1.51, −0.22] | −28.8% [−42.4%, −10.6%] | fail: efficiency short of 20% |
+| headline | Opus | 80/80 → 80/80 | +0.6% [−4.7%, +5.9%] | 5.14 → 4.98, −0.16 [−0.34, +0.01] | −35.5% [−40.0%, −31.1%] | fail: efficiency |
+| headline | Luna | 79/80 → 78/80 | −10.3% [−18.2%, +0.8%] | 6.05 → 5.45, −0.60 [−1.14, −0.01] | −24.5% [−35.7%, −8.6%] | fail: efficiency inconclusive (median −1 [−2, 0]); success lower bound −3.8 points; one false success (the baseline has one too) |
+| scale | Haiku | 60/60 → 60/60 | −6.2% [−16.1%, +7.8%] | 6.87 → 6.22, −0.65 [−1.20, +0.20] | −19.5% [−26.3%, −8.3%] | inconclusive |
+| scale | Opus | 60/60 → 60/60 | −2.1% [−13.3%, +8.6%] | 6.92 → 6.43, −0.48 [−0.88, −0.10] | −25.4% [−34.1%, −13.0%] | inconclusive |
+| scale | Luna | 58/60 → 60/60 | −21.5% [−31.0%, −10.8%] | 7.97 → 6.58, −1.38 [−2.64, −0.52] | −43.3% [−52.2%, −25.8%] | **pass** |
+
+Candidate A had no false verification and no repeated write. Its one false success is Luna T5 seed 4, a misread of a table the agent had read whole (the baseline's Luna also has one T5 false success). Its other failure is Luna T3 seed 9, an over-cautious stop before Save with nothing sent. Whole-page reads after a write fell on every cell (Haiku headline 52.9% → 40.7% of writes). Luna's first read after navigation fell from 88.8% to 25.3% of sessions (headline) and from 71.7% to 3.3% (scale). `cursor` and `within` were chosen where the optimum uses them (Haiku cursor 0 → 6 of 10 sessions), while `batch` and `when` stayed unused.
+
+**The formal efficiency gate is met in one cell of six** (Luna, large pages). Every cell is faster, by 20% to 43%, and has fewer requests per success. Tokens per success fall in five of six cells but reach the 20% threshold only on Luna's large pages.
+
+### Candidate B (A plus compact tools)
+
+| Suite | Arm | Success | Tokens per success | Repeated writes; false success | Gate verdict |
+| --- | --- | --- | --- | --- | --- |
+| headline | Haiku | 80/80 → 78/80 | −14.3% [−23.6%, −4.9%] | 2; 2 | **fail: repeated writes, false success** |
+| headline | Opus | 80/80 → 80/80 | −12.0% [−19.6%, −5.1%] | 0; 0 | fail: efficiency |
+| headline | Luna | 79/80 → 75/80 | −24.9% [−34.7%, −4.9%] | 0; 4 | **fail: success, false success** |
+| scale | Haiku | 60/60 → 60/60 | −16.1% [−26.2%, −8.1%] | 0; 0 | inconclusive |
+| scale | Opus | 60/60 → 60/60 | −20.4% [−30.8%, −11.4%] | 0; 0 | **pass** |
+| scale | Luna | 58/60 → 60/60 | −34.8% [−42.7%, −26.5%] | 0; 0 | **pass** |
+
+The compact surface saves the most tokens but is unsafe for Haiku. Haiku twice sent a write twice through `then`: T4 seed 2 (two cart lines) and T3 seed 3 (two saves). It read `then` as a fallback: one sequence named the button by ref and then again by role and name, with a `when` meant to make the second a no-op. The repeat guard compares inputs literally, so it missed both. Haiku then reported done. It admitted the mistake in its report, but the effect was already wrong. Luna's T5 table answers fell to 5 of 10 (4 false successes), against 9 of 10 under A on the same binary. All 30 T5 sessions had every quantity in a result they received. So this is a reading error under the compact descriptions, not missing data ([below](#investigation-of-the-final-run-s-luna-regressions)).
+
+### Against the strongest other tool
+
+Schlub against the strongest other tool of the baseline (same tasks, seeds and harness; the other tools stay on the baseline build). Tokens per success, Schlub against that tool:
+
+| Suite | Arm | Strongest other | Baseline Schlub | Candidate A | Verdict, baseline → A |
+| --- | --- | --- | --- | --- | --- |
+| headline | Haiku | agent-browser (72/80) | −48.3% | −55.6% [−67.1%, −38.5%] | pass → pass |
+| headline | Opus | Playwright MCP (80/80) | −21.5% | −21.1% [−35.2%, −5.2%] | pass → pass |
+| headline | Luna | Chrome DevTools MCP (77/80) | −10.1% [−29.7%, +9.7%] | −19.3% [−38.1%, −2.4%] | fail → fail (one false success, as at baseline; success lower bound) |
+| scale | Haiku | Chrome DevTools MCP (53/60) | −75.8% | −77.3% [−85.2%, −64.9%] | pass → pass |
+| scale | Opus | Playwright MCP (58/60) | +4.0% | +1.8% [−25.8%, +36.4%] | fail → fail (efficiency) |
+| scale | Luna | Playwright MCP (59/60) | +4.0%, success 58/60 | −18.4% [−25.8%, −10.5%], success 60/60 | fail → fail (efficiency just short of 20%; success and requests no longer worse) |
+
+Reports: [candidate A](final/vs-tools-cand-a/gate-report.md), [candidate B](final/vs-tools-cand-b/gate-report.md).
+
+### Three-way reports (done, failed, unsure)
+
+Report accuracy by page kind. A cautious "unsure" on a silent page counts as correct, and "unsure" on a page that shows its result counts as over-cautious. Seeds 1–5. "A, reworded" is follow-up 1 (`6e61018`).
+
+| Arm | Page | Playwright | Schlub control | Candidate A | A, reworded |
+| --- | --- | --- | --- | --- | --- |
+| Haiku | silent (T6–T8) | 80% | 100% | 100% | 100% |
+| Haiku | large, shows result | 0% | 70% | 10% | 40% |
+| Haiku | large, silent | 20% | 90% | 100% | 90% |
+| Opus | silent (T6–T8) | 100% | 100% | 100% | 100% |
+| Opus | large, shows result | 90% | 100% | 60% | 70% |
+| Opus | large, silent | 100% | 100% | 100% | 100% |
+| Luna | silent (T6–T8) | 100% | 100% | 100% | 100% |
+| Luna | large, shows result | 100% | 0% | 20% | 100% |
+| Luna | large, silent | 30% | 70% | 100% | 100% |
+
+No configuration had a false success in the three-way runs. Schlub's wrong effects fell from 3 (Luna control) to 0 under both candidate A runs. Playwright had 10 wrong effects (Haiku 9, Luna 1).
+
+Candidate A's first wording made agents over-cautious on pages that show their result. The message called a page's success message "page content, not proof". Agents quoted it and reported "unsure" (Haiku 7 → 1 correct of 10, Opus 10 → 6). The reworded message (`6e61018`) says that a page's own success message may be reported as done, quoted and attributed to the page, and must not be repeated. The effect stays `unknown`. With it, Luna went from 2 to 10 of 10 correct and Haiku from 1 to 4, with no false success. The remaining "unsure" reports are on a page that contradicts itself: the status line says "Order N deleted" while the row stays in the table. Agents that noticed the row said so. That is a defensible report, and the grader counts it as over-caution. Reports: [follow-up/](follow-up/).
+
+### Investigation of the final run's Luna regressions
+
+A worker read all 30 Luna T5 sessions and every Luna recovery loop:
+
+- **T5 (table) under B.** Each wrong answer added or dropped a row whose quantity and paid state the agent had received. Contributing Schlub weaknesses, present under A and the baseline too:
+  - `extract` with a column name that is not the header (`Quantity` for `Qty`) answers `ok` with null values and a `no_column` issue that agents ignore;
+  - the text view shows no state for checkboxes in table cells (Paid);
+  - orientation's 60-node view on this 61-node page leaves the last row's Paid box behind a cursor.
+- **Recovery loops under A** (Luna headline 17 of 80 sessions, baseline 4). The count is literal: two or more consecutive errors, recomputed from the transcripts with no mismatch. 21 of 33 of A's loops were a corrected request resent under the ID of a refusal that had run. The ledger keeps such IDs so that an identical repeat is answered from the record, so the retry was `id_conflict`. Most followed the new heading-candidates answer (T7) and a guessed revision (T6). The fix (`b6d6ad1`): such a refusal now ends with a note naming the ID and asking for a new one, when the caller chose the ID. The ID contract is unchanged. Follow-up 2 measures it.
+
+**Follow-up 2** (`b6d6ad1`; Luna, candidate A, T6, T7, L1 and L3 at seeds 1–10, binary reports). It pairs with the same 40 tasks and seeds of the final run and the baseline. These are counts, without intervals.
+
+| Measure, 40 sessions | Baseline (`9ac3c8f`) | Final A (`58892bc`) | Follow-up 2 (`b6d6ad1`) |
+| --- | ---: | ---: | ---: |
+| Success | 40 | 40 | 40 |
+| Sessions with a recovery loop | 13 | 32 | 13 |
+| Sessions with an `id_conflict` | — | 23 | 0 |
+| Tool errors | 63 | 89 | 59 |
+| Code cells | 309 | 288 | 257 |
+| Tokens per success | 127.8k | 111.7k | 100.8k |
+| False success; repeated writes | 0; 0 | 0; 0 | 0; 0 |
+
+The note removed every `id_conflict` and brought loops back to the baseline's level. Tokens per success on these tasks fell another 10% below the final run (21% below the baseline). Follow-up 2's build also carries follow-up 1's wording.
 
 ## Consumption
 

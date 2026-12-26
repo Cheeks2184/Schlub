@@ -129,12 +129,11 @@ fn normalize(mut v: Value, origin: &str) -> Value {
     // the corrected request needs a new ID (S13). The one-shot CLI remembers
     // none, so the note depends on the lifetime, not the adapter; it is checked
     // on its own in `mcp_refusals_name_a_new_id_when_the_caller_chose_one`.
-    if let Some(Value::String(m)) = v.pointer_mut("/error/message") {
-        if let Some(cut) = m.find(" The ID \"") {
-            if m[cut..].ends_with("now belongs to this answer: send a corrected request with a new ID.") {
-                m.truncate(cut);
-            }
-        }
+    if let Some(Value::String(m)) = v.pointer_mut("/error/message")
+        && let Some(cut) = m.find(" The ID \"")
+        && m[cut..].ends_with("now belongs to this answer: send a corrected request with a new ID.")
+    {
+        m.truncate(cut);
     }
     let text = serde_json::to_string(&v).unwrap().replace(origin, "http://allowed.test");
     serde_json::from_str(&text).unwrap()

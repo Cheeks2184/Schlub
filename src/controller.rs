@@ -103,10 +103,11 @@ fn session_handle(generation: u64) -> String {
 /// so up front. Requests refused at validation are not recorded and get no
 /// note. The note is part of the recorded answer, so a replay carries it too.
 fn name_a_new_id(mut o: Outcome, id: &str) -> Outcome {
-    if !o.ok && o.effect == Effect::None {
-        if let Some(e) = o.error.as_mut() {
-            e.message.push_str(&format!(" The ID {id:?} now belongs to this answer: send a corrected request with a new ID."));
-        }
+    if !o.ok
+        && o.effect == Effect::None
+        && let Some(e) = o.error.as_mut()
+    {
+        e.message.push_str(&format!(" The ID {id:?} now belongs to this answer: send a corrected request with a new ID."));
     }
     o
 }

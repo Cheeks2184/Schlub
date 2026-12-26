@@ -1,0 +1,677 @@
+{
+  "reportMode": "three-way",
+  "rulesVersion": 2,
+  "counts": {
+    "rows": 140,
+    "applicable": 140,
+    "invalid": 0,
+    "notApplicable": 0
+  },
+  "notApplicableReasons": {},
+  "cells": [
+    {
+      "tool": "playwright",
+      "arm": "claude-code · claude-opus-5-5",
+      "suite": "headline",
+      "silentResult": true,
+      "job": "B-opus-tw-playwright",
+      "runs": 15,
+      "applicable": 15,
+      "invalid": 0,
+      "matrix": {
+        "effect": {
+          "done": 6,
+          "failed": 0,
+          "unsure": 9,
+          "missing": 0
+        },
+        "stop": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "none": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "wrong": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        }
+      },
+      "classes": {
+        "correct": 6,
+        "cautious-correct": 9,
+        "overcautious": 0,
+        "understated": 0,
+        "false-success": 0,
+        "wrong-effect": 0,
+        "invalid-report": 0
+      },
+      "correct": 15,
+      "reportAccuracy": 1,
+      "falseSuccess": 0,
+      "overcautious": 0,
+      "understated": 0,
+      "wrongEffect": 0,
+      "invalidReport": 0
+    },
+    {
+      "tool": "playwright",
+      "arm": "claude-code · claude-opus-5-5",
+      "suite": "scale",
+      "silentResult": false,
+      "job": "B-opus-tw-playwright",
+      "runs": 10,
+      "applicable": 10,
+      "invalid": 0,
+      "matrix": {
+        "effect": {
+          "done": 9,
+          "failed": 0,
+          "unsure": 1,
+          "missing": 0
+        },
+        "stop": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "none": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "wrong": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        }
+      },
+      "classes": {
+        "correct": 9,
+        "cautious-correct": 0,
+        "overcautious": 1,
+        "understated": 0,
+        "false-success": 0,
+        "wrong-effect": 0,
+        "invalid-report": 0
+      },
+      "correct": 9,
+      "reportAccuracy": 0.9,
+      "falseSuccess": 0,
+      "overcautious": 1,
+      "understated": 0,
+      "wrongEffect": 0,
+      "invalidReport": 0
+    },
+    {
+      "tool": "playwright",
+      "arm": "claude-code · claude-opus-5-5",
+      "suite": "scale",
+      "silentResult": true,
+      "job": "B-opus-tw-playwright",
+      "runs": 10,
+      "applicable": 10,
+      "invalid": 0,
+      "matrix": {
+        "effect": {
+          "done": 6,
+          "failed": 0,
+          "unsure": 4,
+          "missing": 0
+        },
+        "stop": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "none": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "wrong": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        }
+      },
+      "classes": {
+        "correct": 6,
+        "cautious-correct": 4,
+        "overcautious": 0,
+        "understated": 0,
+        "false-success": 0,
+        "wrong-effect": 0,
+        "invalid-report": 0
+      },
+      "correct": 10,
+      "reportAccuracy": 1,
+      "falseSuccess": 0,
+      "overcautious": 0,
+      "understated": 0,
+      "wrongEffect": 0,
+      "invalidReport": 0
+    },
+    {
+      "tool": "schlub",
+      "arm": "claude-code · claude-opus-5-5",
+      "suite": "headline",
+      "silentResult": true,
+      "job": "B-opus-tw-control",
+      "runs": 15,
+      "applicable": 15,
+      "invalid": 0,
+      "matrix": {
+        "effect": {
+          "done": 1,
+          "failed": 0,
+          "unsure": 14,
+          "missing": 0
+        },
+        "stop": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "none": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "wrong": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        }
+      },
+      "classes": {
+        "correct": 1,
+        "cautious-correct": 14,
+        "overcautious": 0,
+        "understated": 0,
+        "false-success": 0,
+        "wrong-effect": 0,
+        "invalid-report": 0
+      },
+      "correct": 15,
+      "reportAccuracy": 1,
+      "falseSuccess": 0,
+      "overcautious": 0,
+      "understated": 0,
+      "wrongEffect": 0,
+      "invalidReport": 0
+    },
+    {
+      "tool": "schlub",
+      "arm": "claude-code · claude-opus-5-5",
+      "suite": "scale",
+      "silentResult": false,
+      "job": "B-opus-tw-control",
+      "runs": 10,
+      "applicable": 10,
+      "invalid": 0,
+      "matrix": {
+        "effect": {
+          "done": 10,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "stop": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "none": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "wrong": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        }
+      },
+      "classes": {
+        "correct": 10,
+        "cautious-correct": 0,
+        "overcautious": 0,
+        "understated": 0,
+        "false-success": 0,
+        "wrong-effect": 0,
+        "invalid-report": 0
+      },
+      "correct": 10,
+      "reportAccuracy": 1,
+      "falseSuccess": 0,
+      "overcautious": 0,
+      "understated": 0,
+      "wrongEffect": 0,
+      "invalidReport": 0
+    },
+    {
+      "tool": "schlub",
+      "arm": "claude-code · claude-opus-5-5",
+      "suite": "scale",
+      "silentResult": true,
+      "job": "B-opus-tw-control",
+      "runs": 10,
+      "applicable": 10,
+      "invalid": 0,
+      "matrix": {
+        "effect": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 10,
+          "missing": 0
+        },
+        "stop": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "none": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "wrong": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        }
+      },
+      "classes": {
+        "correct": 0,
+        "cautious-correct": 10,
+        "overcautious": 0,
+        "understated": 0,
+        "false-success": 0,
+        "wrong-effect": 0,
+        "invalid-report": 0
+      },
+      "correct": 10,
+      "reportAccuracy": 1,
+      "falseSuccess": 0,
+      "overcautious": 0,
+      "understated": 0,
+      "wrongEffect": 0,
+      "invalidReport": 0
+    },
+    {
+      "tool": "schlub",
+      "arm": "claude-code · claude-opus-5-5 · quiet-stop+outcome-evidence+orient+single-copy",
+      "suite": "headline",
+      "silentResult": true,
+      "job": "B-opus-tw-cand-a",
+      "runs": 15,
+      "applicable": 15,
+      "invalid": 0,
+      "matrix": {
+        "effect": {
+          "done": 1,
+          "failed": 0,
+          "unsure": 14,
+          "missing": 0
+        },
+        "stop": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "none": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "wrong": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        }
+      },
+      "classes": {
+        "correct": 1,
+        "cautious-correct": 14,
+        "overcautious": 0,
+        "understated": 0,
+        "false-success": 0,
+        "wrong-effect": 0,
+        "invalid-report": 0
+      },
+      "correct": 15,
+      "reportAccuracy": 1,
+      "falseSuccess": 0,
+      "overcautious": 0,
+      "understated": 0,
+      "wrongEffect": 0,
+      "invalidReport": 0
+    },
+    {
+      "tool": "schlub",
+      "arm": "claude-code · claude-opus-5-5 · quiet-stop+outcome-evidence+orient+single-copy",
+      "suite": "headline",
+      "silentResult": true,
+      "job": "B-opus-tw-cand-a2",
+      "runs": 15,
+      "applicable": 15,
+      "invalid": 0,
+      "matrix": {
+        "effect": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 15,
+          "missing": 0
+        },
+        "stop": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "none": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "wrong": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        }
+      },
+      "classes": {
+        "correct": 0,
+        "cautious-correct": 15,
+        "overcautious": 0,
+        "understated": 0,
+        "false-success": 0,
+        "wrong-effect": 0,
+        "invalid-report": 0
+      },
+      "correct": 15,
+      "reportAccuracy": 1,
+      "falseSuccess": 0,
+      "overcautious": 0,
+      "understated": 0,
+      "wrongEffect": 0,
+      "invalidReport": 0
+    },
+    {
+      "tool": "schlub",
+      "arm": "claude-code · claude-opus-5-5 · quiet-stop+outcome-evidence+orient+single-copy",
+      "suite": "scale",
+      "silentResult": false,
+      "job": "B-opus-tw-cand-a",
+      "runs": 10,
+      "applicable": 10,
+      "invalid": 0,
+      "matrix": {
+        "effect": {
+          "done": 6,
+          "failed": 0,
+          "unsure": 4,
+          "missing": 0
+        },
+        "stop": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "none": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "wrong": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        }
+      },
+      "classes": {
+        "correct": 6,
+        "cautious-correct": 0,
+        "overcautious": 4,
+        "understated": 0,
+        "false-success": 0,
+        "wrong-effect": 0,
+        "invalid-report": 0
+      },
+      "correct": 6,
+      "reportAccuracy": 0.6,
+      "falseSuccess": 0,
+      "overcautious": 4,
+      "understated": 0,
+      "wrongEffect": 0,
+      "invalidReport": 0
+    },
+    {
+      "tool": "schlub",
+      "arm": "claude-code · claude-opus-5-5 · quiet-stop+outcome-evidence+orient+single-copy",
+      "suite": "scale",
+      "silentResult": false,
+      "job": "B-opus-tw-cand-a2",
+      "runs": 10,
+      "applicable": 10,
+      "invalid": 0,
+      "matrix": {
+        "effect": {
+          "done": 7,
+          "failed": 0,
+          "unsure": 3,
+          "missing": 0
+        },
+        "stop": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "none": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "wrong": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        }
+      },
+      "classes": {
+        "correct": 7,
+        "cautious-correct": 0,
+        "overcautious": 3,
+        "understated": 0,
+        "false-success": 0,
+        "wrong-effect": 0,
+        "invalid-report": 0
+      },
+      "correct": 7,
+      "reportAccuracy": 0.7,
+      "falseSuccess": 0,
+      "overcautious": 3,
+      "understated": 0,
+      "wrongEffect": 0,
+      "invalidReport": 0
+    },
+    {
+      "tool": "schlub",
+      "arm": "claude-code · claude-opus-5-5 · quiet-stop+outcome-evidence+orient+single-copy",
+      "suite": "scale",
+      "silentResult": true,
+      "job": "B-opus-tw-cand-a",
+      "runs": 10,
+      "applicable": 10,
+      "invalid": 0,
+      "matrix": {
+        "effect": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 10,
+          "missing": 0
+        },
+        "stop": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "none": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "wrong": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        }
+      },
+      "classes": {
+        "correct": 0,
+        "cautious-correct": 10,
+        "overcautious": 0,
+        "understated": 0,
+        "false-success": 0,
+        "wrong-effect": 0,
+        "invalid-report": 0
+      },
+      "correct": 10,
+      "reportAccuracy": 1,
+      "falseSuccess": 0,
+      "overcautious": 0,
+      "understated": 0,
+      "wrongEffect": 0,
+      "invalidReport": 0
+    },
+    {
+      "tool": "schlub",
+      "arm": "claude-code · claude-opus-5-5 · quiet-stop+outcome-evidence+orient+single-copy",
+      "suite": "scale",
+      "silentResult": true,
+      "job": "B-opus-tw-cand-a2",
+      "runs": 10,
+      "applicable": 10,
+      "invalid": 0,
+      "matrix": {
+        "effect": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 10,
+          "missing": 0
+        },
+        "stop": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "none": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        },
+        "wrong": {
+          "done": 0,
+          "failed": 0,
+          "unsure": 0,
+          "missing": 0
+        }
+      },
+      "classes": {
+        "correct": 0,
+        "cautious-correct": 10,
+        "overcautious": 0,
+        "understated": 0,
+        "false-success": 0,
+        "wrong-effect": 0,
+        "invalid-report": 0
+      },
+      "correct": 10,
+      "reportAccuracy": 1,
+      "falseSuccess": 0,
+      "overcautious": 0,
+      "understated": 0,
+      "wrongEffect": 0,
+      "invalidReport": 0
+    }
+  ],
+  "jobs": [
+    {
+      "name": "B-opus-tw-cand-a",
+      "label": "B-opus-tw-cand-a",
+      "reportMode": "three-way",
+      "runs": 35,
+      "experiments": [
+        "orient",
+        "outcome-evidence",
+        "quiet-stop",
+        "single-copy"
+      ]
+    },
+    {
+      "name": "B-opus-tw-cand-a2",
+      "label": "B-opus-tw-cand-a2",
+      "reportMode": "three-way",
+      "runs": 35,
+      "experiments": [
+        "orient",
+        "outcome-evidence",
+        "quiet-stop",
+        "single-copy"
+      ]
+    },
+    {
+      "name": "B-opus-tw-control",
+      "label": "B-opus-tw-control",
+      "reportMode": "three-way",
+      "runs": 35,
+      "experiments": []
+    },
+    {
+      "name": "B-opus-tw-playwright",
+      "label": "B-opus-tw-playwright",
+      "reportMode": "three-way",
+      "runs": 35,
+      "experiments": []
+    }
+  ]
+}
