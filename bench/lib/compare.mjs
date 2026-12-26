@@ -248,6 +248,11 @@ export function limitProblems(b, a) {
     "estimated-cost limit": m.limits?.claudeMaxBudgetUsdEstimate ?? null,
     "Codex reasoning effort": m.codexEffort ?? null,
     "Codex sandbox": m.codex?.sandbox ?? null,
+    // The agent harness and the browser engine: a change in either would confound a build
+    // comparison (or an arm's), so recorded versions must match. Manifests before S13 record
+    // the Claude Code version as `claude`.
+    "harness version": m.harnessVersion ?? m.claude ?? null,
+    "Chrome version": m.chrome ?? null,
   });
   const x = of(b);
   const y = of(a);

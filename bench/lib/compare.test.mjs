@@ -205,6 +205,19 @@ describe("cross-build mode", () => {
     assert.match(compatibility(sameBuild({}), sameBuild({ schlubExperiments: ["scoped-reads"], timeoutMs: 60000 })).join(), /time limit differs/);
   });
 
+  test("a changed agent harness or Chrome version does not pair, in either mode", () => {
+    const base = build(COMMIT_BASE, SHA_BASE, { harnessVersion: "2.1.358 (Claude Code)", chrome: "Google Chrome 159.0.8154.112" });
+    const armWith = (over) => build(COMMIT_ARM, SHA_ARM, { harnessVersion: "2.1.358 (Claude Code)", chrome: "Google Chrome 159.0.8154.112", ...over });
+    assert.deepEqual(compatibility(base, armWith({}), { crossBuild: true }), []);
+    assert.match(compatibility(base, armWith({ harnessVersion: "2.1.400 (Claude Code)" }), { crossBuild: true }).join(), /harness version differs/);
+    assert.match(compatibility(base, armWith({ chrome: "Google Chrome 160.0.1.1" }), { crossBuild: true }).join(), /Chrome version differs/);
+    // A manifest from before S13 records the Claude Code version as `claude`; it reads the same.
+    const { harnessVersion: _, ...older } = armWith({ claude: "2.1.358 (Claude Code)" });
+    assert.deepEqual(compatibility(base, older, { crossBuild: true }), []);
+    const sameBuild = (over) => ({ model: "m", suite: "headline", maxTurns: 40, timeoutMs: 300000, binaries: {}, chrome: "Google Chrome 159.0.8154.112", ...over });
+    assert.match(compatibility(sameBuild({}), sameBuild({ schlubExperiments: ["scoped-reads"], chrome: "Google Chrome 160.0.1.1" })).join(), /Chrome version differs/);
+  });
+
   test("cross-build needs the same experiments on both builds, and a clean recorded commit and binary hash", () => {
     const base = build(COMMIT_BASE, SHA_BASE);
     assert.match(compatibility(base, build(COMMIT_ARM, SHA_ARM, { schlubExperiments: ["scoped-reads"] }), { crossBuild: true }).join(), /experiments \(scoped-reads\) differ/);
