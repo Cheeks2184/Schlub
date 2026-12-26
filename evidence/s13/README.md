@@ -135,7 +135,7 @@ On `987bcbc` (the branch with main at `f9f4725` merged in), Ubuntu 24.04, Chrome
 
 Gate output: `evidence/s13/raw/gates-987bcbc/` on the bench host (not published).
 
-After the review rounds on this pull request, which changed only `bench/` and the docs, `npm test` in `bench` passes 163 of 163. Each fix added a regression test, and each new test was run against the code before its fix and failed there. The pre-S6 reproduction still matches all 30 means and 70 success counts.
+After the review rounds on this pull request, which changed only `bench/` and the docs, `npm test` in `bench` passes 164 of 164. Each fix added a regression test, and each new test was run against the code before its fix and failed there. The pre-S6 reproduction still matches all 30 means and 70 success counts.
 
 **Failures on the way, kept as found.**
 

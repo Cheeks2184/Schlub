@@ -55,3 +55,14 @@ test("a resume with an upgraded tool is refused even when its tool list is uncha
   // An older pin with a version only still resumes into a fuller one.
   assert.equal(resumeConflict(manifest({ toolPins: { playwright: { version: "0.0.88" } } }), m), null);
 });
+
+test("a resume after upgrading the agent harness or Chrome is refused", () => {
+  const first = manifest({ harnessVersion: "codex-cli 0.180.0", chrome: "Google Chrome 159.0.8154.112" });
+  assert.equal(resumeConflict(first, { ...first }), null);
+  assert.match(resumeConflict(first, { ...first, harnessVersion: "codex-cli 0.181.0" }), /harness version was "codex-cli 0.180.0", this run's is "codex-cli 0.181.0"/);
+  assert.match(resumeConflict(first, { ...first, chrome: "Google Chrome 160.0.1.1" }), /Chrome version/);
+  // A manifest before S13 names the Claude Code version `claude`; a resume reads it the same way.
+  const older = manifest({ harness: "claude-code", claude: "2.1.358 (Claude Code)" });
+  assert.equal(resumeConflict(older, manifest({ harness: "claude-code", harnessVersion: "2.1.358 (Claude Code)" })), null);
+  assert.match(resumeConflict(older, manifest({ harness: "claude-code", harnessVersion: "2.1.400 (Claude Code)" })), /harness version/);
+});

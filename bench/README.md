@@ -78,7 +78,7 @@ bench/overnight.sh plan                    # the whole S4 evaluation plan, then 
 - `EXPERIMENTS` (comma-separated: `write-delta`, `network-hints`, `scoped-reads`; see [S4a experiments](../docs/s4a.md#experiments)) runs Schlub with those operator switches. The job gets its own name, such as `agent+write-delta`, so the default arm for the commit is untouched, and the manifest records `schlubExperiments`. An unknown name is refused before any run (`bench/lib/experiments.mjs`, tested in `experiments.test.mjs`). Compare an arm only with the default arm of the same commit.
 - `TOOLS` (comma-separated) restricts the controller and agent jobs to some tools. A job run with a set other than its own (all three; Schlub for an arm) keeps its rows but is not marked done, so a later run can complete it.
 - `MODEL` sets the agent model (default `claude-haiku-5-5`). Any other model is part of the job name (`agent@claude-sonnet-5-5`), so a second model never mixes with the first.
-- A resumed agent job refuses to continue when the model, experiment arm, suite or binaries differ from the run that started it.
+- A resumed agent job refuses to continue when the model, harness or its version, Chrome version, experiment arm, suite, binaries, tool pins or session conditions (limits, Codex effort, sandbox, credentials, features off) differ from the run that started it (`lib/resume.mjs`). Job-level stops may change.
 - `VARIANTS=visible` adds the visible-result variants to the controller job. It runs as its own job, `controller-visible`, with its own directory and `DONE` marker, so the default matrix for a commit is not touched. Any other value is refused.
 
 ## Overnight plan

@@ -32,6 +32,11 @@ export function resumeConflict(first, next) {
   const checks = [
     ["model", first.model, next.model],
     ["harness", first.harness, next.harness],
+    // The agent harness and browser engine builds: an upgrade mid-job would mix two
+    // implementations into one result group. Manifests before S13 name the Claude Code
+    // version `claude`.
+    ["harness version", first.harnessVersion ?? first.claude, next.harnessVersion ?? next.claude],
+    ["Chrome version", first.chrome, next.chrome],
     ["Schlub experiments", first.schlubExperiments, next.schlubExperiments],
     ["suite", first.suite, next.suite],
     ["seed values", first.seedValues, next.seedValues],
