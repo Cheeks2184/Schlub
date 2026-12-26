@@ -278,3 +278,21 @@ test("a pass in a session that ended at any limit is out of budget, not a comple
   // Not passed: the limit alone names the class, as before.
   assert.deepEqual(outcomeOf({ row: { valid: true, pass: false, timedOut: true }, task: {}, calls: [], expected: [], toolId: "schlub" }), { outcome: "out_of_budget", detail: "time limit" });
 });
+
+test("each task's optimum capability set is the one its Schlub controller script uses", async () => {
+  // The script is run with every call answered by a plain success, and its calls are read by
+  // capabilitiesOf. Tasks whose path depends on what the page returns (T2's late banner, T5's
+  // and L3's further pages, L4's page_too_large refusal) cannot be driven this way and are
+  // checked by hand against the script.
+  const T = await import("../tasks.mjs");
+  const { runTask } = await import("../controller/drivers/schlub.mjs");
+  const { capabilitiesOf } = await import("./replacement.mjs");
+  const DATA_DEPENDENT = new Set(["T2", "T5", "L3", "L4"]);
+  for (const task of [...T.TASKS, ...T.VISIBLE_TASKS, ...T.SCALE_TASKS]) {
+    if (DATA_DEPENDENT.has(task.scriptId ?? task.id)) continue;
+    const calls = [];
+    const rec = { mcp: async (_c, tool, args) => (calls.push({ tool, args }), { ok: true, text: JSON.stringify({ v: 1, ok: true, effect: "none", data: {} }) }), retry: () => {} };
+    await runTask({ client: null, rec, task, seed: task.seeds[0], url: "http://127.0.0.1:9/" });
+    assert.deepEqual([...capabilitiesOf(calls)].sort(), [...T.optimumUsesOf(task)].sort(), `${task.id}'s optimum capabilities`);
+  }
+});

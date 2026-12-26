@@ -373,7 +373,7 @@ const OPTIMUM_USES = Object.freeze({
   T1: ["scrollTo", "within", "expect"],
   T2: ["within", "expect"],
   T3: ["expect"],
-  T4: ["batch", "when", "within", "expect"],
+  T4: ["batch", "when", "expect"],
   T5: ["extract", "cursor"],
   T6: ["expect"],
   T7: ["within"],
