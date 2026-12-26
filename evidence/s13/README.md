@@ -1,6 +1,6 @@
 # S13 increments 1 and 2: evidence
 
-Branch `t3/s13-turn-economy`, assigned by the maintainer on 2026-12-25 ([handoff](../../docs/s13.md)). Increment 1 is the contract-hygiene change. Increment 2 is the measurement bench for the [replacement benchmark](../../docs/benchmarks.md#replacement-benchmark). Neither changes how Schlub behaves for a correct caller. **No model-driven run was made.** Every run below used a stand-in CLI that makes no model request.
+Branch `t3/s13-turn-economy`, assigned by the maintainer on 2026-12-25 ([handoff](../../docs/s13.md)). Increment 1 is the contract-hygiene change. Increment 2 is the measurement bench for the [replacement benchmark](../../docs/benchmarks.md#replacement-benchmark). Neither changes how Schlub behaves for a correct caller. **No model-driven run was made on that branch.** Every run below used a stand-in CLI that makes no model request. The authorized pilot and baseline ran afterwards against main: [baseline evidence](baseline/README.md).
 
 ## Setup
 
@@ -148,7 +148,7 @@ The only production change against main is `src/protocol/outcome.rs` and `src/pr
 
 ## Not done
 
-- **No model-driven run on this branch.** The pilot and baseline were authorized on 2026-12-25 and run against main after this branch merges ([run plan](../../docs/benchmarks.md#controls-and-run-plan)).
+- **No model-driven run on this branch.** The pilot and baseline were authorized on 2026-12-25 and ran against main `9ac3c8f` after this branch merged: [baseline evidence](baseline/README.md).
 - **Codex nested calls** were observed in the pilot probes ([rules](../../docs/benchmarks.md#replacement-benchmark), "Pilot probes with a model"): the browser calls inside an `exec` script are reported as separate items, and the scripts are counted apart as `codeCells`.
 - **agent-browser on Codex** is dropped by the maintainer's decision (2026-12-25): its shell cannot run sandboxed on this host, and the host's sandbox restrictions stay as they are.
 - **Native integrations** (Claude in Chrome, the Codex app browser) are not testable on this host; reasons in the [probe record](../../docs/benchmarks.md#baselines).

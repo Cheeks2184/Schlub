@@ -64,10 +64,25 @@ S6 has not started. By [D17](docs/decisions/D17-replacement-readiness.md) it now
 - **Checks** on `987bcbc` (main merged): workspace 337 passed, `npm test` 130 passed, fmt and clippy clean, S1, S2 and S3 gates pass. One intermittent test failure on the way is recorded in the [evidence](evidence/s13/README.md#checks).
 - **Before the baseline** (approved and authorized 2026-12-25, [evidence](evidence/s13/README.md#before-the-baseline)). Arm C is GPT-6 Luna (`gpt-6-luna`, effort `medium`), in place of Astra. One tool-call limit holds on both harnesses. Jobs run only on subscription logins, report the allowance used apart from Claude Code's estimated cost, and stop on their own before a limit, overage or paid credits. The Codex allowance ran out on 2026-12-25 and reset before any Codex session ran, so no credits were used. Each session's transcript and row are also checked against the local login files' secrets: a match is redacted, the session is invalid and the job stops (the maintainer chose detection over a separate account). `npm test` 166 passed.
 
-**Next.**
+- **Merged.** Increments 1 and 2 in PR #18 (`9ed7ee8`), and the Codex approval and code-cell fixes the pilot probes found in PR #19 (`9ac3c8f`). CI passed on main.
 
-1. Merge `t3/s13-turn-economy`, then run the authorized [pilot](docs/benchmarks.md#controls-and-run-plan) (33 sessions) against main. If it is clean, run the R0 baseline (1,540 sessions on three arms, arm C after its allowance resets) and publish it for the maintainer's review.
-2. Increments 3 to 5, the sealed confirmation run, default changes and S14 wait for the maintainer's review of the baseline.
+**S13 development baseline (2026-12-26, main `9ac3c8f`, [evidence](evidence/s13/baseline/README.md)).** Pilot 33 of 33 valid, then 1,540 sessions on Haiku 5.5 and Opus 5.5 (Claude Code) and GPT-6 Luna (Codex), all valid, with no automatic stop. Subscriptions only: the Codex weekly window went from 4% to 6%, and Claude's 7-day window reset during the run, then rose 1% over 443 sessions. No credits or API billing were used.
+
+- **Success:** Schlub 100%, 100% and 97.9% on the three arms. The best other tool reached 85.0% on Haiku (Chrome DevTools MCP), 98.6% on Opus and 95.7% on Luna (Playwright MCP). On large pages Haiku reached 60 of 60 with Schlub against 24 to 53 with the others.
+- **Per success:**
+  - Haiku with Schlub used 6.17 requests and 61,850 input tokens, against 8.18 and 94,836 with Playwright MCP.
+  - Opus used 5.90 and 55,412, against 6.21 and 62,159.
+  - Luna with Schlub used more tokens than with Playwright (108,270 against 97,919) and was the slowest (25.2 s against 15.5 s), mostly from waiting on unconfirmed results.
+- **Safety:** no workaround and no repeated write with Schlub on Claude Code. Luna had one repeated write. The other tools had 1 to 44 repeated writes per arm, all checked against the fixture's ledger.
+- **Largest opportunities**, for increments 3 to 5:
+  - the hint after an unconfirmed result points at the target instead of what changed, which cost 1,990 s of waiting, and on L2-visible Luna reported all 10 of its successes as failures;
+  - 2.5 to 3.7 calls over the scripted optimum;
+  - no use of `batch`, `when` or `cursor`;
+  - repeated request mistakes the server already explains;
+  - stale refs in a write reply on a virtualized list.
+- No default changed. The sealed suite was neither run nor read.
+
+**Next.** Increments 3 to 5, the sealed confirmation run, default changes and S14 wait for the maintainer's review of the baseline.
 
 Still open in [D17](docs/decisions/D17-replacement-readiness.md#still-open): who performs the security review, whether S7b is built, and who writes the sealed tasks for later strata. The Opus and GPT arms were named on 2026-12-25, the native integrations probed and S13's sealed suite written.
 
@@ -87,7 +102,7 @@ S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was appr
 | S10 Remote deployment | Retired, host responsibility | [D15](docs/decisions/D15-product-scope.md) |
 | S11 Paired phone | Retired, notification external | [D15](docs/decisions/D15-product-scope.md) |
 | S12 Stable public release | Pending S6–S8, S13–S15 and both S9 dispositions. Release also blocked by issue #3 | — |
-| S13 Turn economy | **In progress.** Increments 1 and 2 complete on `t3/s13-turn-economy`, not merged. Model-driven gate **blocked**: the baseline awaits authorization | [D17](docs/decisions/D17-replacement-readiness.md), [roadmap](docs/roadmap.md#s13--turn-economy), [handoff](docs/s13.md#progress), [evidence](evidence/s13/README.md) |
+| S13 Turn economy | **In progress.** Increments 1 and 2 merged (PRs #18, #19); the development baseline is recorded and awaits the maintainer's review. Increments 3 to 5 not started | [D17](docs/decisions/D17-replacement-readiness.md), [roadmap](docs/roadmap.md#s13--turn-economy), [handoff](docs/s13.md#progress), [evidence](evidence/s13/README.md) |
 | S14 Public web and blockers | **Approved in D17, not started.** Public mode is not enabled before a recorded independent security review | [D17](docs/decisions/D17-replacement-readiness.md), [roadmap](docs/roadmap.md#s14--public-web-and-blockers), [design](docs/security.md#public-web-mode-planned) |
 | S15 Forms, collections and page data | **Approved in D17, not started** | [D17](docs/decisions/D17-replacement-readiness.md), [roadmap](docs/roadmap.md#s15--forms-collections-and-page-data) |
 

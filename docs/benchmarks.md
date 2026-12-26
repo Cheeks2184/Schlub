@@ -254,6 +254,8 @@ Before each model-driven run, publish a run plan for authorization: suites, arms
 
 Dollar figures are Claude Code's estimates at list prices; on the subscription the real cost is allowance, measured as above. Each further tool adds 420 sessions to P1 and 300 to P2. The automatic stops above keep an unexpected consumption rate from running on; every job resumes from its last run.
 
+**As run (2026-12-26, main `9ac3c8f`).** P0 (33 sessions) and P1 (1,540) completed with no invalid session and no automatic stop; the three arms ran in parallel in 2 h 43 min. Measured use: the Codex weekly window went from 4% to 6%; Claude's 7-day window reset during the run and then rose from 0% to 1% (five-hour window 0% to 7%) over 443 sessions. Claude Code's list-price estimates were $1.91 (Haiku) and $37.04 (Opus), not billed. Results, cross-arm tables and the method: [S13 baseline](../evidence/s13/baseline/README.md), built by `bench/lib/baseline-report.mjs`. P2 has not run.
+
 ### Known threats to validity
 
 Replayed pages lack live timing, personalization and bot defenses. Self-hosted replicas are older application versions. A sealed suite written for one pass can share blind spots with it. Three arms are a sample, not the population. State each beside the result.
