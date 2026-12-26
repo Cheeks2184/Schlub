@@ -457,12 +457,14 @@ fn compact_call(tool: &str, mut args: Map<String, Value>, timeout: Option<&Value
                 return Ok(("wait", wait));
             }
             let mut first = json!({"op": "wait", "args": wait});
-            // The caller's time limit is the wait's: a step's own default
-            // would otherwise cap a longer wait the caller asked for.
-            if let Some(t) = timeout {
-                first["timeoutMs"] = t.clone();
+            // The caller's time limit, less a quarter (at most 2 s) kept for
+            // the read, is the wait's: a step's own default would otherwise
+            // cap a longer wait the caller asked for, and a wait given the
+            // whole limit would leave the read no time when it runs out.
+            if let Some(t) = timeout.and_then(Value::as_u64) {
+                first["timeoutMs"] = json!(t.saturating_sub((t / 4).min(2000)).max(1));
             }
-            Ok(("batch", steps(vec![first, json!({"op": "observe", "args": args})])))
+            Ok(("batch", steps(vec![first, json!({"op": "observe", "args": args})], "last")))
         }
         "act" => {
             let Some(then) = args.remove("then") else { return Ok(("act", args)) };
@@ -488,7 +490,10 @@ fn compact_call(tool: &str, mut args: Map<String, Value>, timeout: Option<&Value
                 }
                 all.push(s);
             }
-            Ok(("batch", steps(all)))
+            // Every step's data comes back (`all`), not only the last: an
+            // earlier write's `check` and `changes` are how the caller
+            // confirms it, and a dropped one would invite a resend.
+            Ok(("batch", steps(all, "all")))
         }
         "session" => match args.get("kind").and_then(Value::as_str) {
             Some("open" | "info" | "close") => Ok(("session", args)),
@@ -509,9 +514,9 @@ fn compact_call(tool: &str, mut args: Map<String, Value>, timeout: Option<&Value
     }
 }
 
-/// `batch` args for `steps`, answering with the last step's data.
-fn steps(steps: Vec<Value>) -> Map<String, Value> {
-    Map::from_iter([("steps".to_string(), Value::Array(steps)), ("return".to_string(), json!("last"))])
+/// `batch` args for `steps`, answering with the data `ret` names (`last` or `all`).
+fn steps(steps: Vec<Value>, ret: &str) -> Map<String, Value> {
+    Map::from_iter([("steps".to_string(), Value::Array(steps)), ("return".to_string(), json!(ret))])
 }
 
 fn server_info() -> Value {
@@ -597,7 +602,7 @@ pub fn tools_for_preset(files: bool, preset: Preset) -> Vec<Value> {
                     let props = t["inputSchema"]["properties"].as_object_mut().expect("args schemas are objects");
                     props.insert(
                         "then".into(),
-                        json!({"type": "array", "items": {"type": "object"}, "description": "More steps after this one, each in act's own form without `id`; a step may add `when` (in the form of `expect`) to run only if it holds. Run in order, stopping at the first failure; the answer lists each step's effect."}),
+                        json!({"type": "array", "items": {"type": "object"}, "description": "More steps after this one, each in act's own form without `id`; a step may add `when` (in the form of `expect`) to run only if it holds. Run in order, stopping at the first failure; the answer lists each step's effect and data. A write sent but not confirmed does not stop later steps: give it an `expect` when they depend on it."}),
                     );
                     t["description"] = json!(format!("{} `then` runs further steps in the same call.", registry::spec("act").expect("act").summary));
                 }
@@ -786,7 +791,7 @@ mod tests {
         assert_eq!(
             Value::Object(b),
             json!({"return": "last", "steps": [
-                {"op": "wait", "args": {"until": cond, "stableMs": 200}, "timeoutMs": 20000},
+                {"op": "wait", "args": {"until": cond, "stableMs": 200}, "timeoutMs": 18000},
                 {"op": "observe", "args": {"view": "text"}}
             ]})
         );
@@ -798,6 +803,10 @@ mod tests {
         )
         .unwrap();
         assert_eq!(b["steps"][1], json!({"op": "act", "args": {"kind": "click", "target": {"ref": "e2"}}, "when": cond}));
+        assert_eq!(b["return"], json!("all"), "every step's check and changes come back");
+        // A short limit still leaves the read some time.
+        let (_, b) = compact_call("observe", a(json!({"until": cond, "view": "text"})), Some(&json!(1000))).unwrap();
+        assert_eq!(b["steps"][0]["timeoutMs"], json!(750));
         let e = compact_call("act", a(json!({"kind": "click", "then": [{"id": "x", "kind": "click"}]})), None).unwrap_err();
         assert!(e.contains("`id`"), "{e}");
         assert!(compact_call("act", a(json!({"kind": "click", "then": "x"})), None).is_err());

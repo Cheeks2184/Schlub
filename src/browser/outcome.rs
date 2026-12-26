@@ -30,10 +30,16 @@
 //! scripts cannot see or alter it) is installed on the first action of a
 //! document and armed just before each action's preparation, so changes the
 //! action's own pointer movement causes count too (they are the page's
-//! reaction to Schlub's input). It keeps references to at most a few hundred
-//! elements and is disarmed when read. Values of form fields are never read,
-//! so a protected value cannot appear unless the page itself writes it as text,
-//! which a view would show as well. Names are the visible text (or
+//! reaction to Schlub's input). It keeps references to at most 400 elements
+//! in each of its lists (added, removed, state changes, live regions, invalid
+//! fields) and reads at most 5,000 mutation records per action. It is
+//! disarmed when read and stays attached, idle, for the document's life.
+//! The content of form fields is never read (values, a text area's text, an
+//! editable region's text, also inside an added or removed container), so a
+//! typed or protected value cannot appear unless the page itself copies it
+//! into ordinary text, which a view would show as well. When fewer than 250 ms
+//! of the deadline remain at the input, the read may get no time and the
+//! answer carries no `changes`. Names are the visible text (or
 //! `aria-label`), not the accessibility tree's names: they say what changed,
 //! and a target should still come from a view's refs.
 //!
@@ -87,9 +93,27 @@ const JOURNAL_ARM: &str = r#"(() => {
     };
     const roleOf = (e) => ((e.getAttribute && e.getAttribute('role')) || '').trim().split(/\s+/)[0] || implicit(e);
     const clip = (s) => { s = (s || '').replace(/\s+/g, ' ').trim(); return s.length > TEXT ? s.slice(0, TEXT) + '…' : s; };
+    // What a person typed never leaves the page: a field (input, text area,
+    // select, editable region) is named by its label, placeholder or title,
+    // never its content, and a container's text skips the fields inside it.
+    // A text area's text is its initial value, and an editable region's text
+    // is what was typed (S13 review), so neither is read even when the
+    // protected-value rule (sensitive_js!) would let a view show it.
+    const FIELD = 'input,textarea,select,[contenteditable]';
+    const isField = (e) => e.isContentEditable || (e.matches && e.matches(FIELD));
+    const contentOf = (e) => {
+      if (isField(e)) return '';
+      if (!(e.querySelector && e.querySelector('textarea,[contenteditable]'))) return e.isConnected ? e.innerText : e.textContent;
+      const out = [];
+      const w = document.createTreeWalker(e, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, { acceptNode: (n) =>
+        n.nodeType !== 1 ? NodeFilter.FILTER_ACCEPT
+          : (isField(n) || n.matches('script,style,template')) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP });
+      while (w.nextNode() && out.length < 64) out.push(w.currentNode.data);
+      return out.join(' ');
+    };
     // Visible text where layout exists, else the text content (a removed node).
     const textOf = (e) => clip(e.getAttribute('aria-label') || (e.labels && e.labels[0] && e.labels[0].innerText)
-      || (e.isConnected ? e.innerText : e.textContent) || e.getAttribute('placeholder') || e.getAttribute('title') || '');
+      || contentOf(e) || e.getAttribute('placeholder') || e.getAttribute('title') || '');
     const liveOf = (n) => {
       for (let e = n && (n.nodeType === 1 ? n : n.parentElement); e && e.nodeType === 1; e = e.parentElement) {
         const live = e.getAttribute('aria-live');
@@ -98,6 +122,8 @@ const JOURNAL_ARM: &str = r#"(() => {
       return null;
     };
     const J = { on: false, records: 0, cut: false, live: new Set(), added: [], removed: [], state: new Map(), invalid: new Set() };
+    // Sets of live regions and invalid fields share the element cap (S13 review).
+    const addCapped = (set, e) => { if (set.has(e)) return; if (set.size < MAX_ELEMENTS) set.add(e); else J.cut = true; };
     const keep = (list, e) => { if (list.length < MAX_ELEMENTS) list.push(e); else J.cut = true; };
     const notable = (root, list) => {
       if (root.nodeType !== 1) return;
@@ -112,13 +138,13 @@ const JOURNAL_ARM: &str = r#"(() => {
       for (const r of recs) {
         if (++J.records > MAX_RECORDS) { J.cut = true; return; }
         const live = liveOf(r.target);
-        if (live) J.live.add(live);
+        if (live) addCapped(J.live, live);
         if (r.type === 'childList') {
-          for (const n of r.addedNodes) { const l = n.nodeType === 1 && liveOf(n); if (l) J.live.add(l); notable(n, J.added); }
+          for (const n of r.addedNodes) { const l = n.nodeType === 1 && liveOf(n); if (l) addCapped(J.live, l); notable(n, J.added); }
           for (const n of r.removedNodes) notable(n, J.removed);
         } else if (r.type === 'attributes' && r.target.nodeType === 1) {
           const e = r.target, a = r.attributeName;
-          if (a === 'aria-invalid') { if (e.getAttribute(a) === 'true') J.invalid.add(e); }
+          if (a === 'aria-invalid') { if (e.getAttribute(a) === 'true') addCapped(J.invalid, e); }
           else if (STATE_ATTRS.has(a) && J.state.size < MAX_ELEMENTS && NOTE_ROLES.has(roleOf(e))) {
             if (!J.state.has(e)) J.state.set(e, { attr: a, before: r.oldValue });
           }

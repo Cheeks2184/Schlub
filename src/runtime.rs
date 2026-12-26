@@ -115,7 +115,10 @@ impl Experiments {
 
     /// The names of those that are on.
     pub fn enabled(&self) -> Vec<&'static str> {
-        let on = [
+        // Sized by NAMES: a switch added to one and not the other fails to
+        // compile (S13 review: two were missing here, so `session info`
+        // left them out).
+        let on: [bool; Self::NAMES.len()] = [
             self.write_delta,
             self.network_hints,
             self.scoped_reads,
@@ -123,6 +126,8 @@ impl Experiments {
             self.quiet_stop,
             self.strict_expect,
             self.orient,
+            self.compact_tools,
+            self.single_copy,
         ];
         Self::NAMES.iter().zip(on).filter(|(_, b)| *b).map(|(n, _)| *n).collect()
     }

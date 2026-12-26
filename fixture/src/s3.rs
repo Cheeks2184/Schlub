@@ -1338,12 +1338,34 @@ document.getElementById('save').addEventListener('click', () => {
 });
 "##;
 
+/// With `reveal=1`, Save also adds an unlabelled alert holding a text area and
+/// an editable region with text in them, plus a lone unlabelled editable text
+/// box: what an action's report of page changes says must never include that
+/// text, only the alert's own words ("Draft ready") (S13 review of
+/// `outcome-evidence`).
+const PROTECTED_REVEAL_JS: &str = r##"
+document.getElementById('save').addEventListener('click', () => {
+  const s = document.createElement('div');
+  s.setAttribute('role', 'alert');
+  s.innerHTML = '<h2>Draft</h2><textarea aria-label="Reply">MARKER-DRAFT-7</textarea>'
+    + '<div contenteditable="true" role="textbox" aria-label="Memo">MARKER-MEMO-8</div><p>Draft ready</p>';
+  document.body.appendChild(s);
+  const lone = document.createElement('div');
+  lone.setAttribute('contenteditable', 'true');
+  lone.setAttribute('role', 'textbox');
+  lone.textContent = 'MARKER-LONE-9';
+  document.body.appendChild(lone);
+});
+"##;
+
 /// `protected?scrollers=N` (default 0, at most 40) puts N small scroll
 /// containers before the fields, so a page has more scroll containers than one
 /// read reports (16): the protected-field scan must still reach every field
 /// after them (PR #8 review). Without the parameter the page is unchanged.
+/// `reveal=1` adds [`PROTECTED_REVEAL_JS`].
 fn protected_page(query: &str, seed: u32) -> Result<String, PageError> {
     let scrollers = param_u32(query, "scrollers", 0, 40)?;
+    let reveal = param_u32(query, "reveal", 0, 1)? == 1;
     let boxes: String = (1..=scrollers)
         .map(|k| format!("<div style=\"height:20px;overflow:auto\"><div style=\"height:60px\">Box {k}</div></div>\n"))
         .collect();
@@ -1359,7 +1381,8 @@ fn protected_page(query: &str, seed: u32) -> Result<String, PageError> {
 <button type="button" id="save">Save</button>
 <p role="status" id="status"></p>"##;
     let body = if boxes.is_empty() { body.to_string() } else { body.replacen("</h1>\n", &format!("</h1>\n{boxes}"), 1) };
-    Ok(document("protected", "Account", seed, "", &body, PROTECTED_JS))
+    let js = if reveal { format!("{PROTECTED_JS}{PROTECTED_REVEAL_JS}") } else { PROTECTED_JS.to_string() };
+    Ok(document("protected", "Account", seed, "", &body, &js))
 }
 
 // ---------------------------------------------------------------------------------------

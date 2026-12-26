@@ -65,7 +65,9 @@ Options:
                          Defaults to $SCHLUB_ENGINE, then the first installed stable browser.
                          `schlub doctor` lists what is installed and compatible.
   --experiment NAME      Operator-only measurement switch, off by default: write-delta,
-                         network-hints or scoped-reads (docs/s4a.md#experiments). Repeatable.
+                         network-hints, scoped-reads (docs/s4a.md#experiments), outcome-evidence,
+                         quiet-stop, strict-expect, orient, compact-tools or single-copy
+                         (docs/s13.md#increments-3-to-5-as-built). Repeatable.
 
 File grants (S4c; off by default, docs/file-grants.md):
   --upload NAME=PATH     Let the agent upload this one file, named NAME (a-z, 0-9, . _ -).

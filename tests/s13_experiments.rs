@@ -100,10 +100,11 @@ async fn s13_experiments_are_off_unless_named_and_reported_when_on() {
     assert!(d.get("view").is_none() && d.get("orientation").is_none(), "{d}");
     h.close().await;
 
-    let h = H::start(&["outcome-evidence", "quiet-stop", "strict-expect", "orient"]).await;
+    let all = ["outcome-evidence", "quiet-stop", "strict-expect", "orient", "compact-tools", "single-copy"];
+    let h = H::start(&all).await;
     h.go("spa/orders?seed=1").await;
     let info = h.ok("session", json!({"kind": "info"})).await;
-    assert_eq!(info["experiments"], json!(["outcome-evidence", "quiet-stop", "strict-expect", "orient"]), "{info}");
+    assert_eq!(info["experiments"], json!(all), "every S13 switch that is on is reported: {info}");
     h.close().await;
 }
 
@@ -157,6 +158,23 @@ async fn outcome_evidence_never_reads_field_values() {
     let all = show(&o);
     let changes = serde_json::to_string(&o.data.as_ref().unwrap()["changes"]).unwrap();
     assert!(!changes.contains("Zanzibar-7731"), "{all}");
+    h.close().await;
+}
+
+/// Text inside fields the page adds after an action (a text area, an editable
+/// region, also inside an added section) never appears in `changes`; the
+/// section's ordinary text does (S13 review).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn outcome_evidence_never_reads_text_in_added_fields() {
+    let h = H::start(&["outcome-evidence"]).await;
+    h.go("protected?reveal=1").await;
+    let o = h.call("act", json!({"kind": "click", "target": {"role": "button", "name": "Save"}})).await;
+    assert!(o.ok, "{}", show(&o));
+    let all = show(&o);
+    assert!(all.contains("Draft ready"), "the positive control is reported: {all}");
+    for m in ["MARKER-DRAFT-7", "MARKER-MEMO-8", "MARKER-LONE-9"] {
+        assert!(!all.contains(m), "{m} leaked: {all}");
+    }
     h.close().await;
 }
 

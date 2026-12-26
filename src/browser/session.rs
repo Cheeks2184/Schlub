@@ -921,8 +921,10 @@ pub(crate) fn handle_event(ev: &Event, state: &StateHandle) {
     match ev.method.as_str() {
         "Page.windowOpen" => state.update(|s| s.window_opens += 1),
         // `--experiment quiet-stop` (Network is enabled only then). Long-lived
-        // streams never finish, so they are not counted; anything else keeps
-        // the page from counting as quiet until it ends.
+        // streams (EventSource, WebSocket) never finish, so they are not
+        // counted: a page that answers over one of them looks quiet, and its
+        // late answer can be missed by a quiet stop. Anything else keeps the
+        // page from counting as quiet until it ends.
         "Network.requestWillBeSent" => {
             let id = ev.params["requestId"].as_str().unwrap_or_default().to_string();
             let long_lived = matches!(ev.params["type"].as_str(), Some("EventSource" | "WebSocket"));
@@ -958,6 +960,14 @@ pub(crate) fn handle_event(ev: &Event, state: &StateHandle) {
                     // A new document is starting; earlier lifecycle no longer applies.
                     s.loader = Some(loader);
                     s.lifecycle.clear();
+                    // Nor does the old document's request count (quiet-stop):
+                    // Chrome need not report the end of a request the old
+                    // document left open (a beacon, a long poll), and one
+                    // never reported would keep the tab from ever counting as
+                    // quiet; a past overflow likewise (S13 review). The new
+                    // document's requests start after this event.
+                    s.net_inflight.clear();
+                    s.net_untracked = false;
                 } else if s.loader.as_deref() == Some(loader.as_str()) {
                     let first = s.lifecycle.insert(name.clone());
                     if first && (name == "DOMContentLoaded" || name == "load") {
