@@ -322,15 +322,15 @@ async fn orient_answers_a_navigation_with_a_first_view() {
 /// A target that has not appeared is reported once the page has stayed quiet,
 /// with nothing sent; a target that a quiet timer adds within the quiet period
 /// is still found and acted on. (Baseline: a button sought inside a heading,
-/// which holds none, waited the full 10 s twelve times.)
+/// which holds none, waited the full 10 s twelve times. That case now answers
+/// at once with candidates by default, `tests/s3_targeting.rs`, so a name
+/// the page lacks stands in for it here.)
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn quiet_stop_reports_a_missing_target_early_only_on_a_quiet_page() {
     let h = H::start(&["quiet-stop"]).await;
     h.go("dupes?seed=1").await;
     let t0 = Instant::now();
-    let o = h
-        .call("act", json!({"kind": "click", "target": {"role": "button", "name": "Edit", "within": {"role": "heading", "name": "Gamma"}}}))
-        .await;
+    let o = h.call("act", json!({"kind": "click", "target": {"role": "button", "name": "Archive"}})).await;
     assert_eq!((code(&o), o.effect), ("not_found", Effect::None), "{}", show(&o));
     assert!(t0.elapsed() < Duration::from_secs(5), "stopped early: {:?}", t0.elapsed());
     assert_eq!(detail(&o)["quiet"]["quietMs"], 2000, "{}", show(&o));

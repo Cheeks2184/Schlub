@@ -1429,9 +1429,10 @@ impl Session {
         // cover by the same dialog, report it instead of using up the deadline.
         // Transient covers (spinners, toasts, animations) are still waited out.
         let mut modal_since: Option<(Value, Instant)> = None;
-        // A target found only inside frames, and the page's activity count
-        // when that was first seen: once the page has stayed quiet for
-        // FRAME_ONLY_QUIET the answer (with the frames' matches) is given
+        // A target not found but with candidates elsewhere (only inside
+        // frames, or in the section a `within` heading names), and the page's
+        // activity count when that was first seen: once the page has stayed
+        // quiet for FRAME_ONLY_QUIET the answer (with the candidates) is given
         // instead of waiting out the deadline.
         let mut frames_only: Option<(Instant, Option<u64>)> = None;
         let started = Instant::now();
