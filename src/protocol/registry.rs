@@ -51,7 +51,7 @@ pub const OPS: &[OpSpec] = &[
     OpSpec {
         name: "navigate",
         available: true,
-        summary: "Open a URL on an allowed origin, or go back, forward or reload, and wait until the page is ready.",
+        summary: "Open a URL on an allowed origin, or go back, forward or reload, and wait until the page is ready. The answer includes a first view of the page.",
         planned_for: None,
         persistent_only: false,
         mcp: Some(Hints { read_only: false, destructive: false, idempotent: false, open_world: true }),
@@ -464,7 +464,7 @@ fn args_schema_inner(op: &str, d: Detail) -> Option<Value> {
                     "type": "array", "minItems": 1, "maxItems": limits::MAX_BATCH_STEPS,
                     "items": closed(json!({
                         "op": {"type": "string", "enum": ["navigate", "observe", "act", "wait", "extract"]},
-                        "args": {"type": "object", "description": "Arguments of that operation, exactly as for the single operation."},
+                        "args": {"type": "object", "description": "Arguments of that operation, exactly as for the single operation. Steps take no `id`: it goes on the batch."},
                         // Compact (MCP) lists spell the condition out once, in `wait`
                         // and `act.expect`; a batch step points to that form instead of
                         // repeating it (S4c budget work, D10). The parser checks it fully.

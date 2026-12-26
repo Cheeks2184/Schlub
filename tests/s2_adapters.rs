@@ -771,6 +771,31 @@ async fn mcp_negotiates_both_eras() {
         p.close().await;
     }
 
+    // S13 defaults: the instructions and navigate description name the first
+    // view; an operator who turns orientation or outcome evidence off gets the
+    // pre-S13 guidance, which does not promise what those switches remove.
+    for (extra, first_view, nav_view) in [
+        (&[][..], true, true),
+        (&["--experiment", "no-orient"][..], false, false),
+        (&["--experiment", "no-outcome-evidence"][..], false, true),
+    ] {
+        let mut p = Peer::spawn_with("mcp", "http://127.0.0.1:9", extra).await;
+        let init = p
+            .request(
+                "initialize",
+                json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "0"}}),
+            )
+            .await;
+        let text = init["result"]["instructions"].as_str().unwrap();
+        assert_eq!(text.contains("first view"), first_view, "{extra:?}: {text}");
+        assert_eq!(text.contains("Loop: schlub_navigate, schlub_observe"), !first_view, "{extra:?}: {text}");
+        p.send(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"})).await;
+        let tools = p.request("tools/list", json!({})).await;
+        let nav = tools["result"]["tools"].as_array().unwrap().iter().find(|t| t["name"] == "schlub_navigate").unwrap().clone();
+        assert_eq!(nav["description"].as_str().unwrap().contains("first view"), nav_view, "{extra:?}: {nav}");
+        p.close().await;
+    }
+
     // S13 experiment, operator-only: the compact preset lists seven tools
     // over the same operations, with instructions that name them, and an
     // unlisted tool is unknown. A result's JSON comes once (the default).
