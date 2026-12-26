@@ -490,7 +490,8 @@ fn compact_call(tool: &str, mut args: Map<String, Value>, timeout: Option<&Value
                 // which sent it twice (a duplicate cart line). An input meant
                 // to repeat goes in its own call, after the first is
                 // confirmed. Hover, focus and scroll change nothing and may
-                // repeat.
+                // repeat. The match is literal: the same element named two
+                // ways (a ref, then a role and name) is not caught.
                 let input = input_of(&step);
                 if let Some(prev) = input.as_ref().and_then(|x| seen.iter().position(|p| p.as_ref() == Some(x))) {
                     let first = if prev == 0 { "the first action".to_string() } else { format!("`then` step {prev}") };
@@ -509,7 +510,9 @@ fn compact_call(tool: &str, mut args: Map<String, Value>, timeout: Option<&Value
             }
             // Every step's data comes back (`all`), not only the last: an
             // earlier write's `check` and `changes` are how the caller
-            // confirms it, and a dropped one would invite a resend.
+            // confirms it, and a dropped one would invite a resend. (An
+            // answer over the size bound still sheds step data oldest first,
+            // `Outcome::bounded`; each step's effect and evidence stay.)
             Ok(("batch", steps(all, "all")))
         }
         "session" => match args.get("kind").and_then(Value::as_str) {

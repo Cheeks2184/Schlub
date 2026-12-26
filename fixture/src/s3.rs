@@ -1340,15 +1340,16 @@ document.getElementById('save').addEventListener('click', () => {
 
 /// With `reveal=1`, Save also adds an unlabelled alert holding a text area and
 /// an editable region with text in them, plus a lone unlabelled editable text
-/// box: what an action's report of page changes says must never include that
-/// text, only the alert's own words ("Draft ready") (S13 review of
-/// `outcome-evidence`).
+/// box, and a check box whose label holds an editable region: what an
+/// action's report of page changes says must never include that text, only
+/// the alert's own words ("Draft ready") (S13 reviews of `outcome-evidence`).
 const PROTECTED_REVEAL_JS: &str = r##"
 document.getElementById('save').addEventListener('click', () => {
   const s = document.createElement('div');
   s.setAttribute('role', 'alert');
   s.innerHTML = '<h2>Draft</h2><textarea aria-label="Reply">MARKER-DRAFT-7</textarea>'
-    + '<div contenteditable="true" role="textbox" aria-label="Memo">MARKER-MEMO-8</div><p>Draft ready</p>';
+    + '<div contenteditable="true" role="textbox" aria-label="Memo">MARKER-MEMO-8</div><p>Draft ready</p>'
+    + '<label>Keep <span contenteditable="true">MARKER-LABEL-10</span><input type="checkbox"></label>';
   document.body.appendChild(s);
   const lone = document.createElement('div');
   lone.setAttribute('contenteditable', 'true');

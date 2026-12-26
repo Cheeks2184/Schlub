@@ -112,7 +112,8 @@ const JOURNAL_ARM: &str = r#"(() => {
       return out.join(' ');
     };
     // Visible text where layout exists, else the text content (a removed node).
-    const textOf = (e) => clip(e.getAttribute('aria-label') || (e.labels && e.labels[0] && e.labels[0].innerText)
+    // A label is read the same way: it can hold an editable region (S13 review).
+    const textOf = (e) => clip(e.getAttribute('aria-label') || (e.labels && e.labels[0] && contentOf(e.labels[0]))
       || contentOf(e) || e.getAttribute('placeholder') || e.getAttribute('title') || '');
     const liveOf = (n) => {
       for (let e = n && (n.nodeType === 1 ? n : n.parentElement); e && e.nodeType === 1; e = e.parentElement) {
@@ -145,8 +146,9 @@ const JOURNAL_ARM: &str = r#"(() => {
         } else if (r.type === 'attributes' && r.target.nodeType === 1) {
           const e = r.target, a = r.attributeName;
           if (a === 'aria-invalid') { if (e.getAttribute(a) === 'true') addCapped(J.invalid, e); }
-          else if (STATE_ATTRS.has(a) && J.state.size < MAX_ELEMENTS && NOTE_ROLES.has(roleOf(e))) {
-            if (!J.state.has(e)) J.state.set(e, { attr: a, before: r.oldValue });
+          else if (STATE_ATTRS.has(a) && NOTE_ROLES.has(roleOf(e))) {
+            if (J.state.size >= MAX_ELEMENTS) J.cut = true;
+            else if (!J.state.has(e)) J.state.set(e, { attr: a, before: r.oldValue });
           }
         }
       }

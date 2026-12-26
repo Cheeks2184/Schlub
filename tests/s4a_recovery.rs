@@ -510,6 +510,17 @@ async fn a_target_inside_a_heading_offers_the_section_s_matches() {
         .await;
     assert_eq!(code(&o), "not_found", "{}", show(&o));
     assert!(o.error.as_ref().unwrap().candidates.is_empty(), "{}", show(&o));
+    // A heading narrowed by `hasText` is not given section candidates (the
+    // section lookup matches by name only); the ordinary not_found answers.
+    let o = h
+        .call(
+            "act",
+            json!({"kind": "click", "target": {"role": "button", "name": "Edit", "within": {"role": "heading", "name": "Gamma", "hasText": "Gamma"}}, "timeoutMs": 1500}),
+        )
+        .await;
+    assert_eq!(code(&o), "not_found", "{}", show(&o));
+    assert!(!o.error.as_ref().unwrap().message.contains("a heading holds only its own text"), "{}", show(&o));
+    assert_eq!(entries(&h.ledger()), vec![pair("edit", "Gamma")], "nothing more sent");
     h.close().await;
 }
 

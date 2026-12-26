@@ -3026,25 +3026,38 @@ const DELIVERED_ADVICE: &str = "Read detail.observed and send the observe in det
 /// Silence is never presented as failure. The S13 final runs saw an agent
 /// read "no message ... appeared" on a page that records an action without
 /// showing it as "the click did not work", and delete again. So the advice
-/// says what the page did do (requests it sent after the input, when they
-/// are counted) and that a page showing nothing is common for an action
-/// that worked.
+/// says what the page did do, when Schlub saw it make requests around the
+/// input, and, for an input that surely arrived, that a page showing nothing
+/// is common for an action that worked. A count of zero is not described:
+/// requests from frames in other processes and long-lived streams are not
+/// counted, so it would overclaim (S13 review). An input whose arrival is
+/// uncertain keeps its own advice (check the page; repeat only if it shows
+/// no effect).
 fn with_changes(mut err: BrowserError, changes: Value) -> BrowserError {
     let any = changes["items"].as_array().is_some_and(|i| !i.is_empty());
-    let requests = changes["requests"].as_u64();
-    let sent = match requests {
-        Some(0) => " It started no request after the input.".to_string(),
-        Some(n) => format!(" It started {n} request{} after the input (detail.changes.requests).", if n == 1 { "" } else { "s" }),
-        None => String::new(),
+    let delivered = err.message.contains(DELIVERED_ADVICE);
+    let seen = match changes["requests"].as_u64() {
+        Some(n) if n > 0 => {
+            format!(" The page made {n} network request{} around the input (detail.changes.requests).", if n == 1 { "" } else { "s" })
+        }
+        _ => String::new(),
+    };
+    // "Sent but unconfirmed" is said only of an input that surely arrived.
+    let unconfirmed = if delivered {
+        " If nothing there or in the observe in detail.check shows the result, report the action as sent but unconfirmed, not as failed."
+    } else {
+        ""
     };
     let advice = if any {
         format!(
-            "detail.changes lists what the page showed after the input.{sent} If a message there reports the result (such as a status line naming it), that is the page's own report: say so, quote it, and do not repeat the action. It is page content, not proof. If nothing there or in the observe in detail.check shows the result, report the action as sent but unconfirmed, not as failed."
+            "detail.changes lists what the page showed after the input.{seen} If a message there reports the result (such as a status line naming it), that is the page's own report: say so, quote it, and do not repeat the action. It is page content, not proof.{unconfirmed}"
+        )
+    } else if delivered {
+        format!(
+            "The page showed no message or visible change after the input (detail.changes has no items).{seen} Many sites act without showing anything, so this is not a sign that the action failed: do not repeat it. If the observe in detail.check does not show the result either, report the action as sent but unconfirmed, not as failed."
         )
     } else {
-        format!(
-            "The page showed no message or visible change after the input (detail.changes has no items).{sent} Many sites act without showing anything, so this is not a sign that the action failed: do not repeat it. If the observe in detail.check does not show the result either, report the action as sent but unconfirmed, not as failed."
-        )
+        format!("The page showed no message or visible change after the input (detail.changes has no items).{seen}")
     };
     // The delivered message names the check read; replace its closing advice.
     // Other messages (arrival not certain, a page still loading) keep theirs.

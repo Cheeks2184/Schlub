@@ -995,7 +995,8 @@ impl Session {
     /// (`act.rs`, as for matches only inside frames).
     async fn under_heading(&self, idx: &PageIndex, loader: &str, sel: &Selector, deadline: Instant) -> Option<BrowserError> {
         let w = sel.within.as_deref()?;
-        let SelectorKind::Role { role, name: Some(heading), .. } = &w.kind else { return None };
+        // A heading narrowed by `hasText` names one of several: not handled here.
+        let SelectorKind::Role { role, name: Some(heading), has_text: None, .. } = &w.kind else { return None };
         if role != "heading" || w.within.is_some() || sel.frame.is_some() || idx.subtree.is_some() {
             return None;
         }

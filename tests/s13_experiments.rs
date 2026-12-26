@@ -179,14 +179,15 @@ async fn outcome_evidence_counts_the_requests_a_silent_page_sent() {
     let d = detail(&o);
     assert!(d["changes"]["requests"].as_u64().is_some_and(|n| n >= 1), "{}", show(&o));
     let msg = &o.error.as_ref().unwrap().message;
-    assert!(msg.contains("started 1 request") && msg.contains("do not repeat it"), "{msg}");
+    assert!(msg.contains("made 1 network request") && msg.contains("do not repeat it"), "{msg}");
     assert_eq!(h.ledger(), ["edit Gamma"]);
     h.go("dupes?seed=1&result=noop").await;
     let o = h.call_for("act", json!({"kind": "click", "target": edit("Gamma"), "expect": never("Gamma")}), Duration::from_secs(3)).await;
     assert_eq!(code(&o), "outcome_unknown", "{}", show(&o));
     assert_eq!(detail(&o)["changes"]["requests"], 0, "{}", show(&o));
     let msg = &o.error.as_ref().unwrap().message;
-    assert!(msg.contains("started no request") && msg.contains("not a sign that the action failed"), "{msg}");
+    // A zero count is not described: some requests are not counted.
+    assert!(msg.contains("not a sign that the action failed") && !msg.contains("request"), "{msg}");
     assert_eq!(h.ledger(), ["edit Gamma"], "noop records nothing");
     h.close().await;
 }
@@ -202,7 +203,7 @@ async fn outcome_evidence_never_reads_text_in_added_fields() {
     assert!(o.ok, "{}", show(&o));
     let all = show(&o);
     assert!(all.contains("Draft ready"), "the positive control is reported: {all}");
-    for m in ["MARKER-DRAFT-7", "MARKER-MEMO-8", "MARKER-LONE-9"] {
+    for m in ["MARKER-DRAFT-7", "MARKER-MEMO-8", "MARKER-LONE-9", "MARKER-LABEL-10"] {
         assert!(!all.contains(m), "{m} leaked: {all}");
     }
     h.close().await;
