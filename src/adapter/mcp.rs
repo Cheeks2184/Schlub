@@ -472,6 +472,7 @@ fn compact_call(tool: &str, mut args: Map<String, Value>, timeout: Option<&Value
             if then.is_empty() {
                 return Ok(("act", args));
             }
+            let mut seen = vec![input_of(&args)];
             let mut all = vec![json!({"op": "act", "args": args})];
             for (i, step) in then.into_iter().enumerate() {
                 let Value::Object(mut step) = step else {
@@ -483,6 +484,22 @@ fn compact_call(tool: &str, mut args: Map<String, Value>, timeout: Option<&Value
                 if step.contains_key("id") {
                     return Err(format!("`then` step {} has an `id`. Steps take none: the call's own `id` covers them all.", i + 1));
                 }
+                // The same input on the same target twice in one call is
+                // refused before anything is sent: the S13 targeted runs saw
+                // a `then` used as "and check it" with the write repeated,
+                // which sent it twice (a duplicate cart line). An input meant
+                // to repeat goes in its own call, after the first is
+                // confirmed. Hover, focus and scroll change nothing and may
+                // repeat.
+                let input = input_of(&step);
+                if let Some(prev) = input.as_ref().and_then(|x| seen.iter().position(|p| p.as_ref() == Some(x))) {
+                    let first = if prev == 0 { "the first action".to_string() } else { format!("`then` step {prev}") };
+                    return Err(format!(
+                        "`then` step {} repeats {first} (the same input on the same target), so nothing was sent. `then` holds further, different actions; to confirm one, give it an `expect`. To repeat an input on purpose, send it in its own call once the first is confirmed.",
+                        i + 1
+                    ));
+                }
+                seen.push(input);
                 let when = step.remove("when");
                 let mut s = json!({"op": "act", "args": step});
                 if let Some(w) = when {
@@ -512,6 +529,20 @@ fn compact_call(tool: &str, mut args: Map<String, Value>, timeout: Option<&Value
         "file" => Ok(("file", args)),
         other => Err(format!("Unknown tool: schlub_{other}")),
     }
+}
+
+/// An act's input for the repeat check in `then`: its arguments without the
+/// parts that do not change what is sent (`expect`, `when`, time limits), or
+/// `None` for the kinds that change nothing on the page.
+fn input_of(args: &Map<String, Value>) -> Option<Value> {
+    if matches!(args.get("kind").and_then(Value::as_str), Some("hover" | "focus" | "scroll")) {
+        return None;
+    }
+    let mut a = args.clone();
+    for k in ["expect", "when", "timeoutMs", "then"] {
+        a.remove(k);
+    }
+    Some(Value::Object(a))
 }
 
 /// `batch` args for `steps`, answering with the data `ret` names (`last` or `all`).
@@ -602,7 +633,7 @@ pub fn tools_for_preset(files: bool, preset: Preset) -> Vec<Value> {
                     let props = t["inputSchema"]["properties"].as_object_mut().expect("args schemas are objects");
                     props.insert(
                         "then".into(),
-                        json!({"type": "array", "items": {"type": "object"}, "description": "More steps after this one, each in act's own form without `id`; a step may add `when` (in the form of `expect`) to run only if it holds. Run in order, stopping at the first failure; the answer lists each step's effect and data. A write sent but not confirmed does not stop later steps: give it an `expect` when they depend on it."}),
+                        json!({"type": "array", "items": {"type": "object"}, "description": "More steps after this one, each in act's own form without `id`; a step may add `when` (in the form of `expect`) to run only if it holds. Run in order, stopping at the first failure; the answer lists each step's effect and data. A write sent but not confirmed does not stop later steps: give it an `expect` when they depend on it. Never repeat a step here to check it."}),
                     );
                     t["description"] = json!(format!("{} `then` runs further steps in the same call.", registry::spec("act").expect("act").summary));
                 }
@@ -804,6 +835,23 @@ mod tests {
         .unwrap();
         assert_eq!(b["steps"][1], json!({"op": "act", "args": {"kind": "click", "target": {"ref": "e2"}}, "when": cond}));
         assert_eq!(b["return"], json!("all"), "every step's check and changes come back");
+        // The same input twice in one call is refused, whatever its `expect`
+        // (S13 targeted runs: a repeated Add to cart); a different input or a
+        // repeated scroll is not.
+        let add = json!({"kind": "click", "target": {"role": "button", "name": "Add to cart"}});
+        let mut twice = add.clone();
+        twice["expect"] = json!({"kind": "changedSince", "revision": "r2"});
+        let mut first = add.clone();
+        first["then"] = json!([twice]);
+        let e = compact_call("act", a(first), None).unwrap_err();
+        assert!(e.contains("repeats the first action") && e.contains("nothing was sent"), "{e}");
+        let scroll = json!({"kind": "scroll", "dy": 400});
+        let mut s2 = scroll.clone();
+        s2["then"] = json!([scroll, {"kind": "click", "target": {"ref": "e2"}}]);
+        assert!(compact_call("act", a(s2), None).is_ok());
+        let fill =
+            json!({"kind": "fill", "target": {"ref": "e1"}, "text": "a", "then": [{"kind": "fill", "target": {"ref": "e1"}, "text": "b"}]});
+        assert!(compact_call("act", a(fill), None).is_ok(), "a different text is a different input");
         // A short limit still leaves the read some time.
         let (_, b) = compact_call("observe", a(json!({"until": cond, "view": "text"})), Some(&json!(1000))).unwrap();
         assert_eq!(b["steps"][0]["timeoutMs"], json!(750));
