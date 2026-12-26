@@ -3023,6 +3023,11 @@ const DELIVERED_ADVICE: &str = "Read detail.observed and send the observe in det
 /// agents missed the page's own status line by reading only the target. The
 /// effect stays unknown: a page's words are not the site's state.
 ///
+/// A page's own success message may be reported as done, quoted and
+/// attributed to the page: the S13 final three-way runs showed that calling
+/// it "page content, not proof" turned correct "done" reports on pages that
+/// show their result into "unsure" (Haiku 7 to 1 of 10, Opus 10 to 6),
+/// while the effect here stays `unknown`, so Schlub claims nothing itself.
 /// Silence is never presented as failure. The S13 final runs saw an agent
 /// read "no message ... appeared" on a page that records an action without
 /// showing it as "the click did not work", and delete again. So the advice
@@ -3050,7 +3055,7 @@ fn with_changes(mut err: BrowserError, changes: Value) -> BrowserError {
     };
     let advice = if any {
         format!(
-            "detail.changes lists what the page showed after the input.{seen} If a message there reports the result (such as a status line naming it), that is the page's own report: say so, quote it, and do not repeat the action. It is page content, not proof.{unconfirmed}"
+            "detail.changes lists what the page showed after the input.{seen} If a message there says the action succeeded (such as a status line saying it was saved), the page itself has confirmed it: report the action as done on the page's word, quote the message, and do not repeat the action. If a message reports an error, report that instead.{unconfirmed}"
         )
     } else if delivered {
         format!(

@@ -122,7 +122,10 @@ async fn outcome_evidence_reports_what_the_page_showed_and_verifies_nothing() {
     let changes = &detail(&o)["changes"];
     assert_eq!(changes["source"], "untrusted_page", "{changes}");
     assert_eq!(changes["items"][0], json!({"kind": "message", "role": "status", "text": "Order 2 cancelled"}), "{changes}");
-    assert!(o.error.as_ref().unwrap().message.contains("detail.changes"), "{}", show(&o));
+    // The page's own confirmation may be reported as done, on the page's
+    // word, and never repeated; the effect above stays unknown.
+    let msg = &o.error.as_ref().unwrap().message;
+    assert!(msg.contains("detail.changes") && msg.contains("on the page's word") && msg.contains("do not repeat"), "{msg}");
 
     // The silent page: the write happens, nothing shows, and the record says so.
     h.go("spa/orders?seed=2").await;
