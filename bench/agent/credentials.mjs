@@ -12,8 +12,8 @@
 // Method: the secrets are the string values under token, secret, password or key fields of the
 // local login files (Claude Code's .credentials.json and Codex's auth.json, which also hold the
 // MCP connectors' OAuth tokens), 16 characters or longer. They are read fresh for every scan
-// (tokens refresh during a long job) and held only in memory: never logged, written or
-// returned. A long secret also matches by two 24-character pieces of it (its middle and its
+// (tokens refresh during a long job), kept for the job's lifetime once seen (an old token may
+// already be in the output), and held only in memory: never logged, written or returned. A long secret also matches by two 24-character pieces of it (its middle and its
 // end), so a truncated copy is caught. A re-encoded copy (base64 of a token, say) is not: the
 // documented residual risk.
 import { existsSync, readFileSync } from "node:fs";
@@ -120,8 +120,17 @@ export function redactValue(value, needles) {
 export class CredentialScan {
   constructor(files = credentialFiles()) {
     this.files = files;
+    // Every secret seen during the job: a token refreshed mid-session replaces the file's
+    // value, but its old value can already be in that session's output, so it stays a needle
+    // for the job's lifetime.
+    this.seen = new Set();
     // Fail closed at job start: an unreadable login file refuses the job before any session.
-    this.current = loadNeedles(files);
+    this.current = this.remember(loadNeedles(files));
+  }
+  /** The loaded needles merged with every earlier one, longest first. */
+  remember(loaded) {
+    for (const n of loaded.needles) this.seen.add(n);
+    return { ...loaded, needles: [...this.seen].sort((x, y) => y.length - x.length) };
   }
   /**
    * Re-read the login files. A sign-in tool may be rewriting one at that moment, so a file that
@@ -131,7 +140,7 @@ export class CredentialScan {
   reload() {
     for (let attempt = 1; ; attempt++) {
       try {
-        this.current = loadNeedles(this.files);
+        this.current = this.remember(loadNeedles(this.files));
         return this.current.needles;
       } catch (e) {
         if (attempt >= 3) throw e;

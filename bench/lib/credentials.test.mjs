@@ -85,13 +85,17 @@ test("a missing login file is skipped; an unreadable one refuses the job", () =>
   }
 });
 
-test("the scan rereads the files, so a refreshed token is caught", () => {
+test("the scan rereads the files, so a refreshed token is caught, and keeps the old one", () => {
   const { dir, list } = files({ claude: { accessToken: LONG } });
   try {
     const scan = new CredentialScan(list);
     const fresh = token();
     writeFileSync(list[0].path, JSON.stringify({ accessToken: fresh }));
     assert.equal(scan.scan(`leak ${fresh}`), 1);
+    // The value from before the refresh may already be in the session's output: still caught,
+    // and redacted.
+    assert.equal(scan.scan(`earlier ${LONG}`), 1);
+    assert.equal(scan.scan(scan.clean(`earlier ${LONG} and ${fresh}`)), 0);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

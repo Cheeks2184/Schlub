@@ -91,7 +91,11 @@ const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 /** The highest allowance fraction (0..1) in a snapshot, or null if it has none. */
 export function highestUse(snap) {
   if (!snap) return null;
-  if (snap.source === "codex account") return snap.usedPercent === null ? null : snap.usedPercent / 100;
+  if (snap.source === "codex account") {
+    // Both windows Codex reports (primary, and secondary when present); the higher decides.
+    const pct = [snap.usedPercent, snap.secondaryUsedPercent].filter((v) => v !== null && v !== undefined);
+    return pct.length ? Math.max(...pct) / 100 : null;
+  }
   const all = [...Object.values(snap.windows ?? {}).map((w) => w.utilization), ...(snap.scopes ?? []).map((s) => s.utilization)].filter((v) => v !== null);
   return all.length ? Math.max(...all) : null;
 }

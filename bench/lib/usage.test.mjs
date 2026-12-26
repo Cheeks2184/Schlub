@@ -145,3 +145,16 @@ setInterval(() => {}, 1000);
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("Codex's highest use is the higher of its primary and secondary windows", () => {
+  const snap = (p, sec) => ({ source: "codex account", usedPercent: p, secondaryUsedPercent: sec });
+  assert.equal(highestUse(snap(10, 70)), 0.7);
+  assert.equal(highestUse(snap(80, 20)), 0.8);
+  assert.equal(highestUse(snap(null, 30)), 0.3);
+  assert.equal(highestUse(snap(null, null)), null);
+  // The change reported in usage.jsonl follows the busier window.
+  const g = new UsageGuard({ harness: "codex" });
+  g.first = snap(10, 70);
+  g.latest = snap(11, 73);
+  assert.equal(g.summary().highestUseChange, 0.03);
+});
