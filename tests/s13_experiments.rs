@@ -300,3 +300,29 @@ async fn orient_answers_a_navigation_with_a_first_view() {
     assert!(part.ok, "{}", show(&part));
     h.close().await;
 }
+
+/// A target that has not appeared is reported once the page has stayed quiet,
+/// with nothing sent; a target that a quiet timer adds within the quiet period
+/// is still found and acted on. (Baseline: a button sought inside a heading,
+/// which holds none, waited the full 10 s twelve times.)
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn quiet_stop_reports_a_missing_target_early_only_on_a_quiet_page() {
+    let h = H::start(&["quiet-stop"]).await;
+    h.go("dupes?seed=1").await;
+    let t0 = Instant::now();
+    let o = h
+        .call("act", json!({"kind": "click", "target": {"role": "button", "name": "Edit", "within": {"role": "heading", "name": "Gamma"}}}))
+        .await;
+    assert_eq!((code(&o), o.effect), ("not_found", Effect::None), "{}", show(&o));
+    assert!(t0.elapsed() < Duration::from_secs(5), "stopped early: {:?}", t0.elapsed());
+    assert_eq!(detail(&o)["quiet"]["quietMs"], 2000, "{}", show(&o));
+    assert!(h.ledger().is_empty());
+    // A button added by a timer 1.5 s after the click, with no other activity:
+    // still waited for and clicked.
+    h.go("settle?seed=1&delay=1500").await;
+    h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Place order"}})).await;
+    let o = h.call("act", json!({"kind": "click", "target": {"role": "button", "name": "Confirm payment"}})).await;
+    assert!(o.ok, "{}", show(&o));
+    assert_eq!(h.ledger(), ["place ", "confirm "], "one of each");
+    h.close().await;
+}

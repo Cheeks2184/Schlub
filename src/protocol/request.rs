@@ -1019,7 +1019,14 @@ fn serde_message(e: &serde_json::Error) -> String {
         }
         _ => text,
     };
-    format!("The request is not valid JSON for this operation: {text}")
+    // S13 baseline: Luna put `id` inside batch steps six times; the field
+    // list alone did not say where an ID goes.
+    let hint = if text.starts_with("unknown field `id`") {
+        " An `id` goes only on the request itself (one per call), never inside its arguments or a batch step."
+    } else {
+        ""
+    };
+    format!("The request is not valid JSON for this operation: {text}.{hint}")
 }
 
 /// Session and tab handles look like `s1` and `t1`.
@@ -1458,7 +1465,11 @@ fn parse_revision(s: &str, field: &str) -> Result<u64, RequestError> {
     s.strip_prefix('r')
         .filter(|d| (1..=20).contains(&d.len()) && d.bytes().all(|b| b.is_ascii_digit()))
         .and_then(|d| d.parse().ok())
-        .ok_or_else(|| RequestError::invalid(format!("`{field}` must be a revision such as \"r12\".")))
+        .ok_or_else(|| {
+            RequestError::invalid(format!(
+                "`{field}` must be a revision such as \"r12\": copy the `revision` of an earlier observe answer."
+            ))
+        })
 }
 
 /// `<letter><digits>+<digits>`, e.g. `r12+100` (views) or `x3+50` (extractions).
@@ -1488,7 +1499,12 @@ fn parse_observe(w: WireObserve) -> Result<ObserveArgs, RequestError> {
         (Some(v), _) => return Err(RequestError::invalid(format!("Unknown view `{v}`."))),
         // The stored revision decides what kind of records come back.
         (None, Some(_)) => View::Semantic,
-        (None, None) => return Err(RequestError::invalid("`observe` needs a `view`, or a `cursor` from an earlier observation.")),
+        // S13 baseline: Opus left out `view` 19 times; name the usual choice.
+        (None, None) => {
+            return Err(RequestError::invalid(
+                "`observe` needs a `view` (usually \"semantic\": controls, field values and status text, with refs; or \"text\"), a `find` text, or a `cursor` from an earlier answer.",
+            ));
+        }
     };
     // A budget above the maximum is reduced to it rather than refused: the
     // answer still says what it left out (`truncated`, `cursor`), and the S4
@@ -1701,8 +1717,15 @@ fn parse_act(w: WireAct) -> Result<ActArgs, RequestError> {
                 return Err(RequestError::invalid(format!("`dx` and `dy` must be within ±{}.", limits::MAX_SCROLL_DELTA)));
             }
             let to = w.to.map(|t| parse_selector(t, true)).transpose()?;
-            if to.is_some() == (dx != 0 || dy != 0) {
-                return Err(RequestError::invalid("`scroll` needs either `to` (scroll until found) or a non-zero `dx`/`dy`, not both."));
+            match (to.is_some(), dx != 0 || dy != 0) {
+                // S13 baseline: Haiku sent both six times; say which to drop.
+                (true, true) => {
+                    return Err(RequestError::invalid(
+                        "`scroll` takes `to` or `dx`/`dy`, not both. With `to`, leave out `dx` and `dy`: Schlub scrolls until the element exists.",
+                    ));
+                }
+                (false, false) => return Err(RequestError::invalid("`scroll` needs `to` (scroll until found) or a non-zero `dx`/`dy`.")),
+                _ => {}
             }
             Action::Scroll { dx, dy, to }
         }

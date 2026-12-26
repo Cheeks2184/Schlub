@@ -832,7 +832,7 @@ impl Session {
     /// a timer longer than [`QUIET_STOP`] with no activity before it, and
     /// requests made by out-of-process frames or workers. The fixtures'
     /// delayed results all come within 1.2 s; the regression tests hold that.
-    fn quiet_stop_due(&self, input_at: Instant) -> Option<Instant> {
+    pub(super) fn quiet_stop_due(&self, input_at: Instant) -> Option<Instant> {
         self.state.with(|s| {
             if s.nav_pending || s.dialog.is_some() || s.net_untracked || !s.net_inflight.is_empty() {
                 return None;

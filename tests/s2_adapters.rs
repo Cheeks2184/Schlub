@@ -228,8 +228,14 @@ struct Peer {
 
 impl Peer {
     async fn spawn(mode: &str, origin: &str) -> Peer {
+        Peer::spawn_with(mode, origin, &[]).await
+    }
+
+    /// With extra operator flags (S13 experiments).
+    async fn spawn_with(mode: &str, origin: &str, extra: &[&str]) -> Peer {
         let mut cmd = Command::new(exe());
         cmd.args([mode, "--allow-origin", origin]);
+        cmd.args(extra);
         if let Some(e) = engine() {
             cmd.args(["--engine", &e]);
         }
@@ -703,6 +709,28 @@ async fn mcp_negotiates_both_eras() {
         assert!(r["result"].get("resultType").is_none());
         p.close().await;
     }
+
+    // S13 experiments, operator-only: the compact preset lists seven tools
+    // over the same operations, with instructions that name them, and an
+    // unlisted tool is unknown; `single-copy` sends a result's JSON once.
+    let mut p = Peer::spawn_with("mcp", "http://127.0.0.1:9", &["--experiment", "compact-tools", "--experiment", "single-copy"]).await;
+    let init = p
+        .request("initialize", json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "0"}}))
+        .await;
+    assert!(init["result"]["instructions"].as_str().unwrap().contains("schlub_session (kind status)"), "{init}");
+    p.send(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"})).await;
+    let tools = p.request("tools/list", json!({})).await;
+    let names: Vec<&str> = tools["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
+    assert_eq!(
+        names,
+        ["schlub_navigate", "schlub_observe", "schlub_act", "schlub_extract", "schlub_tab", "schlub_dialog", "schlub_session"]
+    );
+    let r = p.request("tools/call", json!({"name": "schlub_session", "arguments": {"kind": "describe", "op": "wait"}})).await;
+    let text: Value = serde_json::from_str(r["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(text["ok"], true, "{r}");
+    assert!(r["result"].get("structuredContent").is_none(), "one copy: {r}");
+    assert_eq!(code(&p.request("tools/call", json!({"name": "schlub_wait", "arguments": {}})).await), -32602);
+    p.close().await;
 
     // 2025-03-26 allows JSON-RPC batches.
     let mut p = Peer::spawn("mcp", "http://127.0.0.1:9").await;

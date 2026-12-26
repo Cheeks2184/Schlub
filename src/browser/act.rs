@@ -1416,6 +1416,7 @@ impl Session {
         // FRAME_ONLY_QUIET the answer (with the frames' matches) is given
         // instead of waiting out the deadline.
         let mut frames_only: Option<(Instant, Option<u64>)> = None;
+        let started = Instant::now();
         loop {
             self.check_alive().map_err(|e| e.phase("actionability"))?;
             match self.ready_once(sel, need, false, &mut centered, deadline).await {
@@ -1444,6 +1445,31 @@ impl Session {
                         }
                     } else {
                         frames_only = None;
+                    }
+                    // `--experiment quiet-stop`: a target that has not
+                    // appeared while the page stayed quiet, with no request
+                    // in flight, is reported then instead of at the deadline.
+                    // Nothing has been sent, so a late target costs a retry
+                    // (S13 baseline: a target inside a heading, which holds
+                    // no buttons, waited the full 10 s twelve times).
+                    if self.experiments.quiet_stop
+                        && let Pending::Missing(e) = &p
+                        && e.candidates.is_empty()
+                        && self.quiet_stop_due(started).is_some_and(|due| Instant::now() >= due)
+                    {
+                        let mut e = e.clone();
+                        e.message = format!(
+                            "{} The page showed no activity and had no request in flight for {} ms, so Schlub stopped waiting for it after {} ms.",
+                            e.message,
+                            super::predicate::QUIET_STOP.as_millis(),
+                            started.elapsed().as_millis()
+                        );
+                        let mut detail = e.detail.take().unwrap_or_else(|| json!({}));
+                        if detail.is_object() {
+                            detail["quiet"] = json!({"quietMs": super::predicate::QUIET_STOP.as_millis() as u64});
+                        }
+                        e.detail = Some(detail);
+                        return Err(e);
                     }
                     pending = p;
                 }

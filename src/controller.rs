@@ -113,6 +113,12 @@ impl Controller {
         self.cfg.grants.any()
     }
 
+    /// The operator's experiments (`--experiment`): the MCP adapter reads
+    /// `compact-tools` from them to choose its tool list.
+    pub fn experiments(&self) -> runtime::Experiments {
+        self.cfg.experiments
+    }
+
     pub fn new(cfg: RunConfig, mode: Mode, adapter: &'static str) -> Controller {
         Controller {
             cfg,

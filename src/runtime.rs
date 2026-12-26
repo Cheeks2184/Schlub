@@ -38,9 +38,11 @@ pub struct RunConfig {
 
 /// S4a measured experiments (docs/s4a.md#experiments). Each changes default
 /// behaviour only when the operator starts Schlub with `--experiment NAME`, so
-/// a benchmark can compare it with the default on identical tasks. Requests,
-/// tool lists and instructions are the same either way; `session info` reports
-/// which are on so results are never mistaken for the default.
+/// a benchmark can compare it with the default on identical tasks. Requests
+/// are the same either way, and so are tool lists and instructions except
+/// under `compact-tools`, which changes only the MCP projection of the same
+/// operations; `session info` reports which are on so results are never
+/// mistaken for the default.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Experiments {
     /// #9: an action that can write and names no `return` answers with a delta
@@ -69,11 +71,30 @@ pub struct Experiments {
     /// semantic view with its revision and cursor, or for a page too large to
     /// read whole its headings and named parts (`navigate::orientation`).
     pub orient: bool,
+    /// S13 (H2–H4): MCP lists the compact preset (`adapter::mcp`, `Preset`):
+    /// fewer tools over the same operations, a sequence inside `act` and a
+    /// condition on `observe`. Other adapters are unaffected.
+    pub compact_tools: bool,
+    /// S13 (Codex finding): MCP results carry their JSON once, as text,
+    /// without the `structuredContent` copy. Codex's code mode hands a script
+    /// the whole result, so a model that prints it sends both copies, the
+    /// text one escaped (`evidence/s13/increments`). Other adapters are
+    /// unaffected.
+    pub single_copy: bool,
 }
 
 impl Experiments {
-    pub const NAMES: &'static [&'static str] =
-        &["write-delta", "network-hints", "scoped-reads", "outcome-evidence", "quiet-stop", "strict-expect", "orient"];
+    pub const NAMES: &'static [&'static str] = &[
+        "write-delta",
+        "network-hints",
+        "scoped-reads",
+        "outcome-evidence",
+        "quiet-stop",
+        "strict-expect",
+        "orient",
+        "compact-tools",
+        "single-copy",
+    ];
 
     /// Turn one on by name. Unknown names are refused, never ignored.
     pub fn enable(&mut self, name: &str) -> Result<(), String> {
@@ -85,6 +106,8 @@ impl Experiments {
             "quiet-stop" => self.quiet_stop = true,
             "strict-expect" => self.strict_expect = true,
             "orient" => self.orient = true,
+            "compact-tools" => self.compact_tools = true,
+            "single-copy" => self.single_copy = true,
             other => return Err(format!("unknown experiment {other:?} (known: {})", Self::NAMES.join(", "))),
         }
         Ok(())
