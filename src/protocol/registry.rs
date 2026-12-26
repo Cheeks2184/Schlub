@@ -650,6 +650,8 @@ pub fn request_schema() -> Value {
 pub fn outcome_schema() -> Value {
     let effects: Vec<&str> = Effect::ALL.iter().map(|e| e.as_str()).collect();
     let codes: Vec<&str> = ErrorCode::ALL.iter().map(|c| c.as_str()).collect();
+    // From the same source as each error's own `next` (`ErrorCode::next`).
+    let next = ErrorCode::next_values();
     json!({
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "$id": "https://github.com/Cheeks2184/Schlub/schema/result-v1.json",
@@ -673,7 +675,7 @@ pub fn outcome_schema() -> Value {
                     "code": {"enum": codes},
                     "phase": {"type": "string"},
                     "retryable": {"type": "boolean"},
-                    "next": {"enum": ["read_schema", "narrow_request", "observe", "check_state", "stop", "check_site", "inspect_receipt", "fix_environment", "report"]},
+                    "next": {"enum": next},
                     "message": {"type": "string"},
                     "step": {"type": "integer"},
                     "candidates": {"type": "array"},
@@ -736,6 +738,25 @@ mod tests {
 
     fn request(op: &str, args: &Value) -> Vec<u8> {
         serde_json::to_vec(&json!({"v": 1, "id": "t", "op": op, "args": args})).unwrap()
+    }
+
+    /// S13 increment 1: the result schema's `error.next` enum is exactly the
+    /// set of values `ErrorCode::next` can return, both ways. It once omitted
+    /// `resolve_dialog`, `list_tabs`, `focus_tab` and `list_downloads`, so a
+    /// client validating results against the schema rejected correct errors.
+    #[test]
+    fn next_enum_matches_what_errors_return() {
+        let schema = outcome_schema();
+        let listed: std::collections::BTreeSet<String> = schema["properties"]["error"]["properties"]["next"]["enum"]
+            .as_array()
+            .expect("next is an enum")
+            .iter()
+            .map(|v| v.as_str().expect("string").to_string())
+            .collect();
+        let returned: std::collections::BTreeSet<String> =
+            ErrorCode::ALL.iter().chain([&ErrorCode::Unrecognized]).map(|c| c.next().to_string()).collect();
+        assert_eq!(listed, returned, "schema next enum vs ErrorCode::next");
+        assert_eq!(schema["properties"]["error"]["properties"]["next"]["enum"].as_array().unwrap().len(), listed.len(), "no duplicates");
     }
 
     /// Discovery hints must name a live roadmap stage (D15 retired S10 and S11

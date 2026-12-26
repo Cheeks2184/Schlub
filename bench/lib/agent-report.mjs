@@ -117,7 +117,7 @@ const pct = (x) => (x == null ? "n/a" : `${Math.round(x * 100)}%`);
 
 function suiteTables(out, byTool, tools) {
   out.push(
-    "| Tool | Success | False success | Model requests (mean) | Tool calls (mean) | Input tokens (mean) | Output tokens (mean) | Cache-read share | Wall p50 / p95 (s) | Cost (USD, total) |",
+    "| Tool | Success | False success | Model requests (mean) | Tool calls (mean) | Input tokens (mean) | Output tokens (mean) | Cache-read share | Wall p50 / p95 (s) | Estimated cost (USD, total, list price) |",
     "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
   );
   for (const t of tools) {
@@ -131,7 +131,7 @@ function suiteTables(out, byTool, tools) {
     "",
     "Per successful task (all attempts counted, failures included; n/a with no success):",
     "",
-    "| Tool | Model requests | Input tokens | Uncached input tokens | Output tokens | Wall (s) | Cost (USD) |",
+    "| Tool | Model requests | Input tokens | Uncached input tokens | Output tokens | Wall (s) | Estimated cost (USD, list price) |",
     "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
   );
   for (const t of tools) {

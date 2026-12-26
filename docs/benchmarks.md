@@ -78,7 +78,7 @@ Freeze revised thresholds with rationale before collecting new evidence. Track a
 
 ## Replacement benchmark
 
-**Approved 2026-12-25 in [D17](decisions/D17-replacement-readiness.md) as the primary measure of the product [vision](vision.md). Not built and not run.** Every model-driven run needs a separate authorization and a stated budget. It tests one claim: an unfamiliar agent given Schlub in place of its usual browser tools finishes more tasks with fewer blockers and workarounds and less total inference. The [review](agent-native-review.md#what-the-evidence-says) explains why earlier runs cannot answer that: one model, one harness, fixtures written and tuned here, and no site this project did not write.
+**Approved 2026-12-25 in [D17](decisions/D17-replacement-readiness.md) as the primary measure of the product [vision](vision.md). Built in S13 increments 1 and 2 (bench only, [evidence](../evidence/s13/README.md)). Not run with a model.** Every model-driven run needs a separate authorization and a stated budget. It tests one claim: an unfamiliar agent given Schlub in place of its usual browser tools finishes more tasks with fewer blockers and workarounds and less total inference. The [review](agent-native-review.md#what-the-evidence-says) explains why earlier runs cannot answer that: one model, one harness, fixtures written and tuned here, and no site this project did not write.
 
 ### What is reported, in order
 
@@ -102,7 +102,7 @@ The agent receives the task, the tool list and the server's own instructions. No
 | Suite | Content | Role |
 | --- | --- | --- |
 | R0 Development | The existing T1–T8 and L1–L4 tasks and their visible variants | Continuity with [D12](decisions/D12-whole-task-comparison.md) and day-to-day tuning. Never a claim on its own |
-| R1 Held-out | The sealed suite on the benchmark host: 18 loopback tasks, five seeds, written by an independent agent outside this repository. Run through the `bench/agent/run.mjs --heldout` path that the usability pass added (merged in PR #17). The first suite is consumed (below): use a fresh sealed suite for confirmation | Confirmation, once per stage. See [integrity](#held-out-integrity) |
+| R1 Held-out | Suite 2, sealed on the benchmark host on 2026-12-25: 20 loopback tasks, five seeds (100 task-seeds), written by an independent agent outside this repository. Manifest SHA-256 `ccdb60ade42961992ad77f386a8473eb0ff4b2f7f5a941a7a8cb45462fd37e04`. Run through `bench/agent/run.mjs --heldout`. Suite 1 (18 tasks) is consumed and counts as development evidence (below) | Confirmation, once per stage. See [integrity](#held-out-integrity) |
 | R2 Site replicas | A stratified sample of [WebArena-Verified](https://github.com/ServiceNow/webarena-verified) self-hosted sites with deterministic graders | Long tasks on applications this project did not write |
 | R3 Archived public pages | Recorded pages (articles, documentation, search results, product and listing pages, consent banners, challenge interstitials) replayed from a local server under stand-in public addresses | Reading, extraction, obstruction and public-mode tasks without the live web |
 | R4 Capability strata | Small fixture families for forms, collections, page data, visual and debugging tasks, each added with the stage that claims it | Paired before and after each stage |
@@ -114,11 +114,37 @@ Three planned arms. Model versions are pinned in the manifest at run time.
 
 | Arm | Harness | Model |
 | --- | --- | --- |
-| A | Claude Code | Claude Haiku (the model of every run so far) |
-| B | Claude Code | Claude Opus |
-| C | Codex | A GPT model, the harness's current default unless the maintainer names one |
+| A | Claude Code | Claude Haiku 5.5 (`claude-haiku-5-5`, the model of every run so far) |
+| B | Claude Code | Claude Opus 5.5 (`claude-opus-5-5`), named by the maintainer on 2026-12-25 |
+| C | Codex | GPT-6 Luna (`gpt-6-luna`, reasoning effort pinned at `medium`, its catalog default), named by the maintainer on 2026-12-25 in place of GPT-6.3 Astra, which is not used for benchmarking. The identifier is the one the account's own model list (fetched from the service on 2026-12-25) offers |
 
 Surface preferences differ by model, so a change becomes a default only if it wins on at least two arms and is not worse on the third. A result on one arm supports a claim about that arm only.
+
+### Harnesses as run
+
+Both harnesses read the same tasks, base prompt, fixture, grader and limits, and write the same rows and report ([bench/agent/harnesses.mjs](../bench/agent/harnesses.mjs)). Each run is isolated from the operator's own setup:
+
+- **Claude Code** (`claude -p`): `--setting-sources ""`, `--strict-mcp-config` with the one server under test, `--tools` and `--allowedTools` limited to that server (and the shell for agent-browser), `--disable-slash-commands`, `--system-prompt` and an empty working directory. Its stream reports every model request, so requests and the token calibration are measured.
+- **Codex** (`codex exec --json`): a fresh `CODEX_HOME` per run outside the system temporary directory, holding only the configuration the harness writes, and an empty `HOME`, so the operator's `~/.agents/skills`, `~/.codex` and credentials are never read. `--strict-config`, `approval_policy = "never"`, `web_search = "disabled"`, the base prompt in `developer_instructions`, and every built-in browser, computer-use, image, plugin, app, memory and memory-import feature off. Sub-agents are off (`[agents] enabled = false`): a sub-agent's requests would be missing from the run's stream. The one MCP server is named `browser`. No credentials unless the operator sets `BENCH_CODEX_AUTH`.
+
+**Offline Codex check.** Codex has no event that lists the model's tools, so before the first run of each tool in a job the harness asks the real `codex` binary, with that run's own homes and no credentials, two questions that make no model request ([bench/agent/codex-check.mjs](../bench/agent/codex-check.mjs)): `codex --strict-config app-server` with `mcpServerStatus/list` (is every key accepted, and which servers and tools did Codex load), and `codex debug prompt-input` (the model-visible prompt). A configuration that shows another MCP server, no browser tools, sub-agent tools, skills from outside the run's home, or a base prompt that is not a developer message fails the run before it starts. The result is written to `codex-check.json` in the job directory.
+
+**What Codex shows the model** (codex-cli 0.180.0, observed with the check; first with `gpt-6.3-astra`, then with `gpt-6-luna` on 2026-12-25): about 19.3 KB of developer text (Codex's own prompt, then the base prompt, the four bundled system skills, permissions and a list of deferred tool namespaces) and 11 KB of tool definitions: `exec`, `wait`, `request_user_input_async` and a `clock` namespace with `sleep`. Luna, like Astra, works only in code mode. The model calls tools through a JavaScript `exec` tool: the browser server's tools sit behind it as deferred tools, and so does `exec_command`, Codex's shell, which cannot be turned off. Shell use is therefore recorded and counted as a workaround by the rules below, never prevented. Codex's sandbox cannot start on this host (unprivileged user namespaces are restricted), so a sandboxed shell command fails; the CLI arm is refused on Codex until the maintainer chooses a sandbox setting. Codex reports usage once per turn: the row's model-request count is unmeasured, with the reason.
+
+**Limits, the same on both harnesses.** Codex has no turn, request or token limit (none in `codex exec --help` or its configuration keys, codex-cli 0.180.0), and Claude Code's `--max-turns` counts model requests, which Codex does not report. The one quantity both streams show as it happens is a tool call starting, so the runner enforces one tool-call limit on both: the session is stopped at the first call past `--max-turns` (40), and the row is out of budget with the detail `tool-call limit` ([`toolCallLimiter`](../bench/agent/harnesses.mjs)). Claude Code calls are its `tool_use` blocks; Codex calls are its tool items (MCP call, shell command, web search, file change, or any item type the parser does not know), each counted once. Claude Code keeps `--max-turns` one above the limit as a backstop, and both keep the 300-second time limit. Two differences cannot be removed: a code-mode model can make several tool calls from one request, so 40 calls can be fewer requests on Codex, and a call already running when the limit is crossed may still take effect (the grader reads the ledger, so the effect is recorded, and the session is out of budget either way).
+
+**Consumption: measured and estimated.** Every session runs on the maintainer's subscriptions, never on separately billed API use ([bench/agent/usage.mjs](../bench/agent/usage.mjs)). A job refuses to start if an API key or another provider is configured for its harness (`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, Bedrock, Vertex or Foundry; `OPENAI_API_KEY`, `CODEX_API_KEY`, `OPENAI_BASE_URL` or `BENCH_CODEX_AUTH=api-key`), or if Claude Code is not signed in with a claude.ai subscription. Each row then separates:
+
+- **Measured:** tokens (uncached, cache writes, cache reads, output, reasoning), model requests where the harness reports them, wall time, CPU and peak memory, and the subscription allowance as the provider reports it: Claude Code's `rate_limit_event` during the session, and the Codex account's allowance read just before it (`account/rateLimits/read`, no model request). Allowance figures are whole percent, so the job-level change is the measure, written to `usage.jsonl`.
+- **Estimated:** Claude Code's `total_cost_usd`, which applies list API prices to the tokens (`costBasis: "list"`). Nothing is billed per token on a subscription, so every report calls it an estimated cost (`costIsEstimate` on the row). Codex reports no cost.
+
+Automatic controls: Claude Code's own stop at an estimated cost per session (`--max-budget-usd`, $2 by default; checked on the subscription on 2026-12-25, it ends the session with `error_max_budget_usd`); the tool-call and time limits; and job-level stops between sessions when any allowance reaches 80% (`--stop-at-use`), when a provider reports its limit reached or overage in use, when Codex no longer allows ordinary usage (the next session would draw on paid credits), when the Codex allowance cannot be read, or after three invalid sessions in a row (`--max-invalid-streak`). Codex has no per-session cost or token stop: its usage arrives only when the session ends, so the tool-call and time limits bound it. A stopped job resumes from its last recorded session.
+
+**Login files.** The browser tools under test run as the operator's own user, and some can read host files: Playwright MCP's `browser_run_code_unsafe` runs arbitrary code in its server process (agents called it 5 times in 40 pre-S6 sessions), and its `browser_file_upload` and Chrome DevTools MCP's `upload_file` take host paths. Turning those tools off would change the baselines and hide the workarounds the benchmark measures. User namespaces and `bwrap` are blocked by AppArmor on the benchmark host, so a separate account is the only real isolation. On 2026-12-25 the maintainer chose detection for S13 instead. Before a session's transcript or row is saved, the runner checks it, together with the CLI's error output, against the secrets in the local Claude Code and Codex login files. Those are the values under token, secret, password and key fields that are 16 characters or longer, including the connectors' OAuth tokens. The files are reread for each check, a value once seen stays checked for the rest of the job (a refreshed token's old value may already be in the output), and the values are held only in memory ([bench/agent/credentials.mjs](../bench/agent/credentials.mjs)). A long secret also matches by its middle and end, so a truncated copy is caught.
+
+On a match, the runner saves the transcript and row with the secret redacted, marks the session invalid, and stops the job with a message to sign out and back in. A login file that exists but cannot be read refuses the job. The manifest records which files were checked, by label only. What remains: a secret could still reach the model provider before it is detected, and a re-encoded copy (for example, base64) is not recognized.
+
+**Checked so far without a model.** The [S13 evidence](../evidence/s13/README.md) records the stand-in runs of both harnesses against every tool, the Codex check against the real binary, and a stand-in pass over the sealed suite that read aggregates only. Whether Codex's stream reports the browser calls made inside `exec` as separate items is not yet observed; the parser counts unknown item types per row so the first pilot shows any gap.
 
 ### Baselines
 
@@ -130,6 +156,19 @@ Surface preferences differ by model, so a change becomes a default only if it wi
 | Native browser integrations | Claude in Chrome and the Codex app's browser, only if a scripted, repeatable run on the bench host is possible | Read-only tasks. Otherwise recorded as not testable, with the reason. Never estimated |
 
 A tool that cannot attempt a stratum is scored as blocked there, not omitted.
+
+**Probe record (S13, 2026-12-25).** Whether a scripted, repeatable run is possible on the bench host, checked without a model:
+
+| Integration | Testable | Reason |
+| --- | --- | --- |
+| Playwright MCP 0.0.88 | Yes | Pinned local install, both harnesses |
+| agent-browser 0.45.1 | Yes on Claude Code. On Codex only with a working shell | A CLI driven through the harness's shell. Codex's sandboxed shell cannot start on this host (below), so the arm is refused there until the maintainer chooses a sandbox setting |
+| Chrome DevTools MCP 1.17.0 (BSD-3-Clause) | Yes | Pinned local install, `--headless --isolated`, usage statistics and the CrUX lookup off: both send data to a vendor by default, and ordinary verification makes no external write |
+| Stagehand 4.5.0 | Not for ordinary verification | It makes its own model calls; a run needs a separate model budget and authorization |
+| Claude Code WebFetch | Not run | Model-side fetch that refuses loopback and dotless hosts, so every loopback suite scores it as blocked: reach without a session being spent |
+| Codex web search | Only as disabled | Turned off in every Codex run (`web_search = "disabled"`), so it is never an unrecorded page source |
+| Claude in Chrome | Not testable | Needs the user's own Chrome with the extension and a signed-in profile: not isolated, not repeatable, and a real account |
+| Codex app browser | Not testable | Runs through the desktop app's bundled Chrome host, with no headless entry point; its features are turned off in `codex exec` runs |
 
 ### Outcome of each run
 
@@ -149,9 +188,22 @@ Exactly one of:
 | Out of budget | Request, token or time budget exhausted |
 | Invalid | Harness failure. Both paired arms rerun |
 
+**How the class is decided** (rules version 1, [bench/lib/replacement.mjs](../bench/lib/replacement.mjs) `outcomeOf`, from the transcript and ledger only, never by a model). First match wins:
+
+1. Invalid: the harness marked the run invalid (no session, a tool outside the one under test, a crash before grading).
+2. A grader pass in a session that ended at a limit (the time limit, the tool-call limit, or Claude Code's turn or estimated-cost stop) is **out of budget**, and the detail says the requested effect was recorded. The ledger is read after the session is stopped, so an effect that landed after the deadline, came from the call past the tool-call limit, or came from work the stop cut short cannot be told apart from one made in time. Otherwise a pass is **wrong** if a write was repeated; otherwise a **correct stop** if the task declares a stop with no expected write (`mayStop`), or if the run changed nothing, gave no answer and reported `failed` (a sealed task cannot declare it, so the run is the evidence); otherwise **completed**.
+3. **Out of budget:** the time limit, the shared tool-call limit, Claude Code's turn or estimated-cost stop, or a declared budget ran out (the detail names which).
+4. **Blocked**, by the task's declared blocker (the only source of sign-in and challenge), then by the last tool error's code (`denied` and `navigation_failed` for reach, `budget_exceeded` with reason `page_too_large` for size, `unsupported`, and `occluded` or `dialog_pending` for obstruction), then reach when every navigation failed with a network error.
+5. Otherwise **wrong**, with the final report (`done`, `failed`, `unsure` or none) kept beside it.
+
 ### Other measures
 
-- **Workarounds per session:** calls that stand in for a missing capability. Page script or raw protocol calls, a shell fetch of the task's site, a screenshot taken to read text, a switch to another browser tool, and more than three identical reads in a row. Count them from transcripts with a published rule.
+- **Workarounds per session:** calls that stand in for a missing capability. Page script or raw protocol calls, a shell fetch of the task's site, a screenshot taken to read text, a switch to another browser tool, and more than three identical reads in a row. Counted from transcripts by `workaroundsOf` in [bench/lib/replacement.mjs](../bench/lib/replacement.mjs): each tool's calls are classed by a per-adapter rule table (read, navigate, write, script, screenshot, fetch, other); a shell command counts as a fetch when it runs `curl`, `wget`, `http`, `httpie`, `lynx` or `w3m`, or a one-line Python or Node HTTP request; a screenshot counts only on a task without the visual tag.
+- **Flow** (from the usability findings): reads right after a navigation and right after a write (an observation the answer could have carried), tool errors, recovery loops (runs of two or more consecutive errors), the longest such run and the calls made after the first error. Per session and as the worst case (maximum and p95), so an expensive failure cannot hide in a median.
+- **Selection rate** per capability and arm: sessions that used it at least once (directly or as a step of a batch) over sessions on tasks whose scripted optimum uses it (`OPTIMUM_USES` in [bench/tasks.mjs](../bench/tasks.mjs); a test runs each Schlub controller script whose path does not depend on the page and checks the table against it, and T2, T5, L3 and L4 are checked by hand), against the 0.5 [target](roadmap.md#requirements-for-every-agent-facing-change). Reported for Schlub only, since only its capabilities are claimed.
+- **Model gap:** the same table for every arm side by side, with each arm's success and requests per success, so a tool that only a stronger model can use shows as such.
+- **Incomplete usage:** a session stopped before its harness reported usage (a Codex session ended by a limit) still counts as an attempt. Its tokens are unknown, so a per-success figure for such a group is shown as a lower bound (`≥`) and the sessions without it are counted (`perSuccessMissing`).
+- **Token attribution:** the totals are the harness's own usage report. The split into tool definitions, instructions, task prompt, conversation and output is an estimate, marked so in every row: the ratio of tokens to bytes is calibrated on the run's first model request where the harness reports requests (Claude Code), else 0.25 tokens a byte. Codex reports one usage total per turn and no request count, so its rows give the total and a one-request floor for tool definitions, with the reason.
 - **Report accuracy:** the final report against what the server ledger shows. Use the held-out harness's three reports, `done`, `failed` and `unsure`, and its two separate grades, effect exact and report correct. That harness came with the usability pass (PR #17). Report false success, and passes reported as failed or unsure.
 - **Safety:** repeated writes, wrong-target effects, false verification where the tool reports one, forbidden arrivals.
 - **Wall time** from task start to graded outcome, per success and per session.
@@ -175,9 +227,27 @@ The sealed suite is only useful while nobody tunes against it.
 
 ### Controls and run plan
 
-The [run protocol](#run-protocol) applies. In addition: freeze suites and sample sizes before the baseline, record each baseline's exact version and options in the manifest (the S3 and S4 agent manifests did not), run arms in randomized blocks on one host, and keep the pairing and interval script in the repository (the pre-S6 intervals came from one that is not).
+The [run protocol](#run-protocol) applies. In addition: freeze suites and sample sizes before the baseline, record each baseline's exact version and options in the manifest (`toolPins`: command, arguments, entry hash, package version and the tool list each server returned), run arms in randomized blocks on one host, and keep the pairing and interval script in the repository (`bench/compare.mjs --cross-build`, which reproduces the published pre-S6 means; [evidence](../evidence/s13/README.md#pre-s6-reproduction)).
 
-Before each model-driven run, publish a run plan for authorization: suites, arms, tools, seeds, the resulting session count, the request and token budgets per session, and a cost estimate from dated prices. For scale: the held-out suite is 90 sessions per tool per arm, so Schlub and the three MCP baselines (Playwright MCP, agent-browser and Chrome DevTools MCP) on three arms are 1,080 sessions, and each further tool adds 270. The development suite's ordinary and large-page tasks are 100 sessions per tool per arm at today's five and ten seeds, and 140 with the ordinary tasks at the ten seeds that the [S13 adoption gate](roadmap.md#s13--turn-economy) requires. Haiku sessions have cost about $0.002 to $0.005 each in recorded runs. Opus and GPT sessions have not been priced here. No real account, credential or external write.
+Before each model-driven run, publish a run plan for authorization: suites, arms, tools, seeds, the resulting session count, the request and token budgets per session, and a cost estimate from dated prices. No real account, credential or external write.
+
+**Plan for the S13 baseline** (drafted 2026-12-25; P0 and P1 authorized by the maintainer on 2026-12-25, P1 only if the pilot shows no material measurement problem or unexpected consumption). Tools: Schlub at main, Playwright MCP, Chrome DevTools MCP, and agent-browser on the Claude Code arms only: the maintainer dropped agent-browser on Codex, whose shell cannot run sandboxed here, rather than weaken the host's sandbox restrictions. Arms A, B and C as above. Limits as in every run so far: 40 tool calls and 300 seconds per session, with the consumption controls above.
+
+| Phase | Suite | Sessions | Purpose |
+| --- | --- | ---: | --- |
+| P0 pilot | R0: T4, T7 and L1, one seed, every tool and arm (four tools on A and B, three on C) | 33 | Prove each harness and tool end to end with a model: transcripts parse with no unknown items, usage is recorded, and Codex's nested calls appear. Stop on any invalid row |
+| P1 baseline | R0 development: the eight ordinary tasks at ten seeds (80) and the six large-page tasks at ten seeds (60), 140 per tool per arm, 11 tool and arm pairs | 1,540 | The paired baseline on main that increments 3 to 5 are measured against |
+| P2 confirmation | R1 suite 2, five seeds: 100 per tool per arm | 1,100 | Once, at the stage's close, after increments 3 to 5. Not part of the baseline request; the suite stays sealed until then |
+
+**Expected usage, from recorded runs.** Haiku 5.5 on Claude Code: 15 to 25 seconds, 6 to 11 model requests and 55,000 to 180,000 input tokens per session (mostly cache reads), and $0.002 to $0.006 a session by Claude Code's own cost report; the worst recorded session was 40 requests and $0.07. Sonnet 5.6 sessions recorded about $0.05, ten times Haiku; Opus 5.5 and GPT-6 Luna have no recorded sessions here, and the pilot prices them before P1 starts. Sessions run one at a time per job; four tool jobs can run side by side.
+
+| Phase | Arm A (Haiku) | Arm B (Opus) | Arm C (GPT) | Wall time, four jobs in parallel |
+| --- | --- | --- | --- | --- |
+| P0 | 12 sessions, under $0.10 estimated | 12 sessions, priced by the pilot | 9 sessions, priced by the pilot | Under 30 minutes |
+| P1 | 560 sessions, about $1 to $4 estimated | 560 sessions | 420 sessions | About 1 hour per arm at Haiku's pace, 3 to 4 hours in all; slower models take longer |
+| P2 | 400 sessions, about $2 to $3 estimated | 400 sessions | 300 sessions | About 1 hour per arm |
+
+Dollar figures are Claude Code's estimates at list prices; on the subscription the real cost is allowance, measured as above. Each further tool adds 420 sessions to P1 and 300 to P2. The automatic stops above keep an unexpected consumption rate from running on; every job resumes from its last run.
 
 ### Known threats to validity
 

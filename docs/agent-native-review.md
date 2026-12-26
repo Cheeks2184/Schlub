@@ -387,6 +387,7 @@ Ranks 5 to 8 follow the maintainer's order of 2026-12-25 (S13, S14, S15, then S6
 | PDF text and OCR | **Defer** | As D15. Hand the file to the harness's document tools through the collect folder |
 | Paired pixel differences | **Make conditional** | Build S7b only if facts and a single capture leave tasks unanswered |
 | Other engines | **Reject** | No silent engine substitution. Unchanged |
+| Rich-text editing: selecting a word or range in an editor, reading and applying formatting | **Capability gap, not yet planned** | Recorded 2026-12-25 from the usability pass (H06: no way to select a word or see formatting); today an agent can only type into an editor. Plan with S15's form input or after it, with its own fixtures (`contenteditable` and common editor widgets), sealed tasks and a selection-rate target. Not S13 work |
 
 ## Decisions recorded
 

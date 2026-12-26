@@ -1,0 +1,2183 @@
+{
+  "exitOk": true,
+  "summary": {
+    "meansAndCountsOk": true,
+    "meanValues": 30,
+    "countValues": 70,
+    "meanAndCountFailures": 0,
+    "boundValues": 60,
+    "boundsMatch": 26,
+    "boundsDiffer": 34,
+    "boundsInsideSeedRange": 59,
+    "boundsOutsideSeedRange": 1,
+    "seedSweepRun": true,
+    "refusedPairs": 0,
+    "inputsOk": true,
+    "exitOk": true
+  },
+  "method": {
+    "resamples": 10000,
+    "seed": 20261224,
+    "allowFixtureChangeFor": "pairs whose published fixture binary differs from main's"
+  },
+  "seedSweep": {
+    "seeds": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+    ]
+  },
+  "flags": [
+    {
+      "run": 1,
+      "suite": "headline",
+      "fixtureChanged": false,
+      "allowFixtureChange": false,
+      "compared": true,
+      "reasons": []
+    },
+    {
+      "run": 1,
+      "suite": "scale",
+      "fixtureChanged": false,
+      "allowFixtureChange": false,
+      "compared": true,
+      "reasons": []
+    },
+    {
+      "run": 2,
+      "suite": "headline",
+      "fixtureChanged": true,
+      "allowFixtureChange": true,
+      "compared": true,
+      "reasons": []
+    },
+    {
+      "run": 2,
+      "suite": "scale",
+      "fixtureChanged": true,
+      "allowFixtureChange": true,
+      "compared": true,
+      "reasons": []
+    },
+    {
+      "run": 3,
+      "suite": "headline",
+      "fixtureChanged": true,
+      "allowFixtureChange": true,
+      "compared": true,
+      "reasons": []
+    },
+    {
+      "run": 3,
+      "suite": "scale",
+      "fixtureChanged": true,
+      "allowFixtureChange": true,
+      "compared": true,
+      "reasons": []
+    },
+    {
+      "run": 4,
+      "suite": "headline",
+      "fixtureChanged": true,
+      "allowFixtureChange": true,
+      "compared": true,
+      "reasons": []
+    },
+    {
+      "run": 4,
+      "suite": "scale",
+      "fixtureChanged": true,
+      "allowFixtureChange": true,
+      "compared": true,
+      "reasons": []
+    },
+    {
+      "run": 5,
+      "suite": "headline",
+      "fixtureChanged": true,
+      "allowFixtureChange": true,
+      "compared": true,
+      "reasons": []
+    },
+    {
+      "run": 5,
+      "suite": "scale",
+      "fixtureChanged": true,
+      "allowFixtureChange": true,
+      "compared": true,
+      "reasons": []
+    }
+  ],
+  "inputs": [
+    {
+      "run": 1,
+      "suite": "headline",
+      "role": "main",
+      "dir": "headline-main",
+      "commit": "ddb3013508ab343d3ad07ecda3a10a2a9a56b7df",
+      "startedAt": "2026-12-24T17:54:57.710Z",
+      "schlubSha256": "6a3ad1a8d7327099b4d49b4a04a651ca2390b41d584d76942dbc7ef22a0deb05",
+      "fixtureSha256": "b18f2de90da533602d72060e68c2868abf9e99823d5acc804d435866922b0117",
+      "sessions": 40,
+      "valid": 40,
+      "invalid": 0,
+      "passed": 40,
+      "checks": {
+        "sessions": true,
+        "valid": true,
+        "invalid": true,
+        "passed": true,
+        "schlubSha256": true,
+        "fixtureSha256": true
+      },
+      "ok": true
+    },
+    {
+      "run": 1,
+      "suite": "headline",
+      "role": "branch",
+      "dir": "headline-opt",
+      "commit": "d446b1c80713fa9c503e6bb9e8046bd82dc65291",
+      "startedAt": "2026-12-24T17:50:29.344Z",
+      "schlubSha256": "c9a293793a902b65f1c8827844c57e274d81cc5de9c123836a3f0f361f02c723",
+      "fixtureSha256": "b18f2de90da533602d72060e68c2868abf9e99823d5acc804d435866922b0117",
+      "sessions": 40,
+      "valid": 40,
+      "invalid": 0,
+      "passed": 40,
+      "checks": {
+        "sessions": true,
+        "valid": true,
+        "invalid": true,
+        "passed": true,
+        "schlubSha256": true,
+        "fixtureSha256": true
+      },
+      "ok": true
+    },
+    {
+      "run": 1,
+      "suite": "scale",
+      "role": "main",
+      "dir": "scale-main",
+      "commit": "ddb3013508ab343d3ad07ecda3a10a2a9a56b7df",
+      "startedAt": "2026-12-24T17:30:11.489Z",
+      "schlubSha256": "6a3ad1a8d7327099b4d49b4a04a651ca2390b41d584d76942dbc7ef22a0deb05",
+      "fixtureSha256": "b18f2de90da533602d72060e68c2868abf9e99823d5acc804d435866922b0117",
+      "sessions": 60,
+      "valid": 60,
+      "invalid": 0,
+      "passed": 58,
+      "checks": {
+        "sessions": true,
+        "valid": true,
+        "invalid": true,
+        "passed": true,
+        "schlubSha256": true,
+        "fixtureSha256": true
+      },
+      "ok": true
+    },
+    {
+      "run": 1,
+      "suite": "scale",
+      "role": "branch",
+      "dir": "scale-opt",
+      "commit": "d446b1c80713fa9c503e6bb9e8046bd82dc65291",
+      "startedAt": "2026-12-24T17:30:11.491Z",
+      "schlubSha256": "c9a293793a902b65f1c8827844c57e274d81cc5de9c123836a3f0f361f02c723",
+      "fixtureSha256": "b18f2de90da533602d72060e68c2868abf9e99823d5acc804d435866922b0117",
+      "sessions": 60,
+      "valid": 60,
+      "invalid": 0,
+      "passed": 57,
+      "checks": {
+        "sessions": true,
+        "valid": true,
+        "invalid": true,
+        "passed": true,
+        "schlubSha256": true,
+        "fixtureSha256": true
+      },
+      "ok": true
+    },
+    {
+      "run": 2,
+      "suite": "headline",
+      "role": "main",
+      "dir": "headline-main",
+      "commit": "ddb3013508ab343d3ad07ecda3a10a2a9a56b7df",
+      "startedAt": "2026-12-24T18:59:23.341Z",
+      "schlubSha256": "6a3ad1a8d7327099b4d49b4a04a651ca2390b41d584d76942dbc7ef22a0deb05",
+      "fixtureSha256": "b18f2de90da533602d72060e68c2868abf9e99823d5acc804d435866922b0117",
+      "sessions": 40,
+      "valid": 40,
+      "invalid": 0,
+      "passed": 40,
+      "checks": {
+        "sessions": true,
+        "valid": true,
+        "invalid": true,
+        "passed": true,
+        "schlubSha256": true,
+        "fixtureSha256": true
+      },
+      "ok": true
+    },
+    {
+      "run": 2,
+      "suite": "headline",
+      "role": "branch",
+      "dir": "headline-opt2",
+      "commit": "49ce80462e455f8dbc07350df0f22facc4e3e3e4",
+      "startedAt": "2026-12-24T18:54:26.785Z",
+      "schlubSha256": "20edeee561d6cb4f3414e2dd2361a7176a88bacbe940b02cc268132d946df13a",
+      "fixtureSha256": "eecab42d8569731e5d09d967706998ef3892210b6316fdb9a6cd6a8d78e9c1a9",
+      "sessions": 40,
+      "valid": 40,
+      "invalid": 0,
+      "passed": 40,
+      "checks": {
+        "sessions": true,
+        "valid": true,
+        "invalid": true,
+        "passed": true,
+        "schlubSha256": true,
+        "fixtureSha256": true
+      },
+      "ok": true
+    },
+    {
+      "run": 2,
+      "suite": "scale",
+      "role": "main",
+      "dir": "scale-main",
+      "commit": "ddb3013508ab343d3ad07ecda3a10a2a9a56b7df",
+      "startedAt": "2026-12-24T18:34:41.602Z",
+      "schlubSha256": "6a3ad1a8d7327099b4d49b4a04a651ca2390b41d584d76942dbc7ef22a0deb05",
+      "fixtureSha256": "b18f2de90da533602d72060e68c2868abf9e99823d5acc804d435866922b0117",
+      "sessions": 60,
+      "valid": 60,
+      "invalid": 0,
+      "passed": 54,
+      "checks": {
+        "sessions": true,
+        "valid": true,
+        "invalid": true,
+        "passed": true,
+        "schlubSha256": true,
+        "fixtureSha256": true
+      },
+      "ok": true
+    },
+    {
+      "run": 2,
+      "suite": "scale",
+      "role": "branch",
+      "dir": "scale-opt2",
+      "commit": "49ce80462e455f8dbc07350df0f22facc4e3e3e4",
+      "startedAt": "2026-12-24T18:34:41.602Z",
+      "schlubSha256": "20edeee561d6cb4f3414e2dd2361a7176a88bacbe940b02cc268132d946df13a",
+      "fixtureSha256": "eecab42d8569731e5d09d967706998ef3892210b6316fdb9a6cd6a8d78e9c1a9",
+      "sessions": 60,
+      "valid": 60,
+      "invalid": 0,
+      "passed": 57,
+      "checks": {
+        "sessions": true,
+        "valid": true,
+        "invalid": true,
+        "passed": true,
+        "schlubSha256": true,
+        "fixtureSha256": true
+      },
+      "ok": true
+    },
+    {
+      "run": 3,
+      "suite": "headline",
+      "role": "main",
+      "dir": "headline-main",
+      "commit": "ddb3013508ab343d3ad07ecda3a10a2a9a56b7df",
+      "startedAt": "2026-12-24T20:01:00.904Z",
+      "schlubSha256": "6a3ad1a8d7327099b4d49b4a04a651ca2390b41d584d76942dbc7ef22a0deb05",
+      "fixtureSha256": "b18f2de90da533602d72060e68c2868abf9e99823d5acc804d435866922b0117",
+      "sessions": 40,
+      "valid": 40,
+      "invalid": 0,
+      "passed": 40,
+      "checks": {
+        "sessions": true,
+        "valid": true,
+        "invalid": true,
+        "passed": true,
+        "schlubSha256": true,
+        "fixtureSha256": true
+      },
+      "ok": true
+    },
+    {
+      "run": 3,
+      "suite": "headline",
+      "role": "branch",
+      "dir": "headline-opt3",
+      "commit": "49f2cec89e59387af8b29c07aaf58c73956fd377",
+      "startedAt": "2026-12-24T19:50:51.028Z",
+      "schlubSha256": "ee52a154e0b6913a31d0a22192544a88162b5f7dfcaa53e85db8d170f3023909",
+      "fixtureSha256": "eecab42d8569731e5d09d967706998ef3892210b6316fdb9a6cd6a8d78e9c1a9",
+      "sessions": 40,
+      "valid": 40,
+      "invalid": 0,
+      "passed": 40,
+      "checks": {
+        "sessions": true,
+        "valid": true,
+        "invalid": true,
+        "passed": true,
+        "schlubSha256": true,
+        "fixtureSha256": true
+      },
+      "ok": true
+    },
+    {
+      "run": 3,
+      "suite": "scale",
+      "role": "main",
+      "dir": "scale-main",
+      "commit": "ddb3013508ab343d3ad07ecda3a10a2a9a56b7df",
+      "startedAt": "2026-12-24T19:21:25.061Z",
+      "schlubSha256": "6a3ad1a8d7327099b4d49b4a04a651ca2390b41d584d76942dbc7ef22a0deb05",
+      "fixtureSha256": "b18f2de90da533602d72060e68c2868abf9e99823d5acc804d435866922b0117",
+      "sessions": 60,
+      "valid": 60,
+      "invalid": 0,
+      "passed": 51,
+      "checks": {
+        "sessions": true,
+        "valid": true,
+        "invalid": true,
+        "passed": true,
+        "schlubSha256": true,
+        "fixtureSha256": true
+      },
+      "ok": true
+    },
+    {
+      "run": 3,
+      "suite": "scale",
+      "role": "branch",
+      "dir": "scale-opt3",
+      "commit": "49f2cec89e59387af8b29c07aaf58c73956fd377",
+      "startedAt": "2026-12-24T19:21:25.065Z",
+      "schlubSha256": "ee52a154e0b6913a31d0a22192544a88162b5f7dfcaa53e85db8d170f3023909",
+      "fixtureSha256": "eecab42d8569731e5d09d967706998ef3892210b6316fdb9a6cd6a8d78e9c1a9",
+      "sessions": 60,
+      "valid": 60,
+      "invalid": 0,
+      "passed": 56,
+      "checks": {
+        "sessions": true,
+        "valid": true,
+        "invalid": true,
+        "passed": true,
+        "schlubSha256": true,
+        "fixtureSha256": true
+      },
+      "ok": true
+    },
+    {
+      "run": 4,
+      "suite": "headline",
+      "role": "main",
+      "dir": "headline-main",
+      "commit": "ddb3013508ab343d3ad07ecda3a10a2a9a56b7df",
+      "startedAt": "2026-12-24T21:20:19.863Z",
+      "schlubSha256": "6a3ad1a8d7327099b4d49b4a04a651ca2390b41d584d76942dbc7ef22a0deb05",
+      "fixtureSha256": "b18f2de90da533602d72060e68c2868abf9e99823d5acc804d435866922b0117",
+      "sessions": 40,
+      "valid": 40,
+      "invalid": 0,
+      "passed": 40,
+      "checks": {
+        "sessions": true,
+        "valid": true,
+        "invalid": true,
+        "passed": true,
+        "schlubSha256": true,
+        "fixtureSha256": true
+      },
+      "ok": true
+    },
+    {
+      "run": 4,
+      "suite": "headline",
+      "role": "branch",
+      "dir": "headline-opt4",
+      "commit": "279b16efa2a21f353a2fe3bb59a442843e03de00",
+      "startedAt": "2026-12-24T21:09:58.042Z",
+      "schlubSha256": "199953de21041d7a5885dd6230d01482c330ceb400e2ad11481a87c898cfb73f",
+      "fixtureSha256": "eecab42d8569731e5d09d967706998ef3892210b6316fdb9a6cd6a8d78e9c1a9",
+      "sessions": 40,
+      "valid": 40,
+      "invalid": 0,
+      "passed": 40,
+      "checks": {
+        "sessions": true,
+        "valid": true,
+        "invalid": true,
+        "passed": true,
+        "schlubSha256": true,
+        "fixtureSha256": true
+      },
+      "ok": true
+    },
+    {
+      "run": 4,
+      "suite": "scale",
+      "role": "main",
+      "dir": "scale-main",
+      "commit": "ddb3013508ab343d3ad07ecda3a10a2a9a56b7df",
+      "startedAt": "2026-12-24T20:39:51.078Z",
+      "schlubSha256": "6a3ad1a8d7327099b4d49b4a04a651ca2390b41d584d76942dbc7ef22a0deb05",
+      "fixtureSha256": "b18f2de90da533602d72060e68c2868abf9e99823d5acc804d435866922b0117",
+      "sessions": 60,
+      "valid": 60,
+      "invalid": 0,
+      "passed": 55,
+      "checks": {
+        "sessions": true,
+        "valid": true,
+        "invalid": true,
+        "passed": true,
+        "schlubSha256": true,
+        "fixtureSha256": true
+      },
+      "ok": true
+    },
+    {
+      "run": 4,
+      "suite": "scale",
+      "role": "branch",
+      "dir": "scale-opt4",
+      "commit": "279b16efa2a21f353a2fe3bb59a442843e03de00",
+      "startedAt": "2026-12-24T20:39:51.078Z",
+      "schlubSha256": "199953de21041d7a5885dd6230d01482c330ceb400e2ad11481a87c898cfb73f",
+      "fixtureSha256": "eecab42d8569731e5d09d967706998ef3892210b6316fdb9a6cd6a8d78e9c1a9",
+      "sessions": 60,
+      "valid": 60,
+      "invalid": 0,
+      "passed": 60,
+      "checks": {
+        "sessions": true,
+        "valid": true,
+        "invalid": true,
+        "passed": true,
+        "schlubSha256": true,
+        "fixtureSha256": true
+      },
+      "ok": true
+    },
+    {
+      "run": 5,
+      "suite": "headline",
+      "role": "main",
+      "dir": "headline-main",
+      "commit": "ddb3013508ab343d3ad07ecda3a10a2a9a56b7df",
+      "startedAt": "2026-12-24T22:07:00.568Z",
+      "schlubSha256": "6a3ad1a8d7327099b4d49b4a04a651ca2390b41d584d76942dbc7ef22a0deb05",
+      "fixtureSha256": "b18f2de90da533602d72060e68c2868abf9e99823d5acc804d435866922b0117",
+      "sessions": 40,
+      "valid": 40,
+      "invalid": 0,
+      "passed": 40,
+      "checks": {
+        "sessions": true,
+        "valid": true,
+        "invalid": true,
+        "passed": true,
+        "schlubSha256": true,
+        "fixtureSha256": true
+      },
+      "ok": true
+    },
+    {
+      "run": 5,
+      "suite": "headline",
+      "role": "branch",
+      "dir": "headline-opt5",
+      "commit": "44fa913f0cf380dd55bbfb4e301e2c9732826356",
+      "startedAt": "2026-12-24T21:57:43.292Z",
+      "schlubSha256": "4a2a73b911a69461bc22383068dec1d723612a824538df3d843b8622dac79c32",
+      "fixtureSha256": "da9e94a72faac4b87fdfa8c846aa3cabf1a650784cdabead17c6f073caf2fe94",
+      "sessions": 40,
+      "valid": 40,
+      "invalid": 0,
+      "passed": 40,
+      "checks": {
+        "sessions": true,
+        "valid": true,
+        "invalid": true,
+        "passed": true,
+        "schlubSha256": true,
+        "fixtureSha256": true
+      },
+      "ok": true
+    },
+    {
+      "run": 5,
+      "suite": "scale",
+      "role": "main",
+      "dir": "scale-main",
+      "commit": "ddb3013508ab343d3ad07ecda3a10a2a9a56b7df",
+      "startedAt": "2026-12-24T21:35:37.875Z",
+      "schlubSha256": "6a3ad1a8d7327099b4d49b4a04a651ca2390b41d584d76942dbc7ef22a0deb05",
+      "fixtureSha256": "b18f2de90da533602d72060e68c2868abf9e99823d5acc804d435866922b0117",
+      "sessions": 60,
+      "valid": 60,
+      "invalid": 0,
+      "passed": 55,
+      "checks": {
+        "sessions": true,
+        "valid": true,
+        "invalid": true,
+        "passed": true,
+        "schlubSha256": true,
+        "fixtureSha256": true
+      },
+      "ok": true
+    },
+    {
+      "run": 5,
+      "suite": "scale",
+      "role": "branch",
+      "dir": "scale-opt5",
+      "commit": "44fa913f0cf380dd55bbfb4e301e2c9732826356",
+      "startedAt": "2026-12-24T21:35:37.875Z",
+      "schlubSha256": "4a2a73b911a69461bc22383068dec1d723612a824538df3d843b8622dac79c32",
+      "fixtureSha256": "da9e94a72faac4b87fdfa8c846aa3cabf1a650784cdabead17c6f073caf2fe94",
+      "sessions": 60,
+      "valid": 60,
+      "invalid": 0,
+      "passed": 60,
+      "checks": {
+        "sessions": true,
+        "valid": true,
+        "invalid": true,
+        "passed": true,
+        "schlubSha256": true,
+        "fixtureSha256": true
+      },
+      "ok": true
+    }
+  ],
+  "rows": [
+    {
+      "kind": "mean",
+      "run": 1,
+      "suite": "headline",
+      "measure": "Model requests (difference)",
+      "digits": 2,
+      "published": 1.35,
+      "reproduced": 1.35,
+      "verdict": "exact"
+    },
+    {
+      "kind": "bounds",
+      "run": 1,
+      "suite": "headline",
+      "measure": "Model requests (difference)",
+      "digits": 2,
+      "published": {
+        "lo": 0.38,
+        "hi": 2.65
+      },
+      "republished": {
+        "lo": 0.375,
+        "hi": 2.65
+      },
+      "verdicts": {
+        "lo": "rounding",
+        "hi": "exact"
+      },
+      "seedRange": {
+        "seeds": 20,
+        "lo": {
+          "inside": true,
+          "min": 0.35,
+          "max": 0.4
+        },
+        "hi": {
+          "inside": true,
+          "min": 2.625,
+          "max": 2.7
+        }
+      }
+    },
+    {
+      "kind": "mean",
+      "run": 1,
+      "suite": "headline",
+      "measure": "Input tokens (difference)",
+      "digits": 0,
+      "published": 17629,
+      "reproduced": 17629.375,
+      "verdict": "rounding"
+    },
+    {
+      "kind": "bounds",
+      "run": 1,
+      "suite": "headline",
+      "measure": "Input tokens (difference)",
+      "digits": 0,
+      "published": {
+        "lo": 4220,
+        "hi": 36909
+      },
+      "republished": {
+        "lo": 4202.05,
+        "hi": 37310.7
+      },
+      "verdicts": {
+        "lo": "differs",
+        "hi": "differs"
+      },
+      "seedRange": {
+        "seeds": 20,
+        "lo": {
+          "inside": true,
+          "min": 4134.175,
+          "max": 4289.675
+        },
+        "hi": {
+          "inside": true,
+          "min": 36871,
+          "max": 37674.75
+        }
+      }
+    },
+    {
+      "kind": "mean",
+      "run": 1,
+      "suite": "headline",
+      "measure": "Wall time, ms (difference)",
+      "digits": 0,
+      "published": 589,
+      "reproduced": 589.25,
+      "verdict": "rounding"
+    },
+    {
+      "kind": "bounds",
+      "run": 1,
+      "suite": "headline",
+      "measure": "Wall time, ms (difference)",
+      "digits": 0,
+      "published": {
+        "lo": -1978,
+        "hi": 3272
+      },
+      "republished": {
+        "lo": -1928.675,
+        "hi": 3279.7
+      },
+      "verdicts": {
+        "lo": "differs",
+        "hi": "differs"
+      },
+      "seedRange": {
+        "seeds": 20,
+        "lo": {
+          "inside": true,
+          "min": -2029.525,
+          "max": -1903.525
+        },
+        "hi": {
+          "inside": true,
+          "min": 3217.125,
+          "max": 3352.025
+        }
+      }
+    },
+    {
+      "kind": "counts",
+      "run": 1,
+      "suite": "headline",
+      "digits": 0,
+      "published": {
+        "pairs": 40,
+        "branchPassed": 40,
+        "mainPassed": 40,
+        "branchOnly": 0,
+        "mainOnly": 0,
+        "bothPassed": 40,
+        "neitherPassed": 0
+      },
+      "reproduced": {
+        "pairs": 40,
+        "branchPassed": 40,
+        "mainPassed": 40,
+        "branchOnly": 0,
+        "mainOnly": 0,
+        "bothPassed": 40,
+        "neitherPassed": 0
+      },
+      "verdicts": {
+        "pairs": "exact",
+        "branchPassed": "exact",
+        "mainPassed": "exact",
+        "branchOnly": "exact",
+        "mainOnly": "exact",
+        "bothPassed": "exact",
+        "neitherPassed": "exact"
+      }
+    },
+    {
+      "kind": "mean",
+      "run": 1,
+      "suite": "scale",
+      "measure": "Model requests (difference)",
+      "digits": 2,
+      "published": -4.92,
+      "reproduced": -4.916666666666667,
+      "verdict": "rounding"
+    },
+    {
+      "kind": "bounds",
+      "run": 1,
+      "suite": "scale",
+      "measure": "Model requests (difference)",
+      "digits": 2,
+      "published": {
+        "lo": -11.57,
+        "hi": 1.7
+      },
+      "republished": {
+        "lo": -11.7,
+        "hi": 1.4666666666666666
+      },
+      "verdicts": {
+        "lo": "differs",
+        "hi": "differs"
+      },
+      "seedRange": {
+        "seeds": 20,
+        "lo": {
+          "inside": true,
+          "min": -11.716666666666667,
+          "max": -11.55
+        },
+        "hi": {
+          "inside": true,
+          "min": 1.45,
+          "max": 1.7166666666666666
+        }
+      }
+    },
+    {
+      "kind": "mean",
+      "run": 1,
+      "suite": "scale",
+      "measure": "Input tokens (difference)",
+      "digits": 0,
+      "published": -74863,
+      "reproduced": -74863.01666666666,
+      "verdict": "rounding"
+    },
+    {
+      "kind": "bounds",
+      "run": 1,
+      "suite": "scale",
+      "measure": "Input tokens (difference)",
+      "digits": 0,
+      "published": {
+        "lo": -169778,
+        "hi": 19130
+      },
+      "republished": {
+        "lo": -170423.6,
+        "hi": 17486.9
+      },
+      "verdicts": {
+        "lo": "differs",
+        "hi": "differs"
+      },
+      "seedRange": {
+        "seeds": 20,
+        "lo": {
+          "inside": true,
+          "min": -170993.16666666666,
+          "max": -169425.96666666667
+        },
+        "hi": {
+          "inside": true,
+          "min": 16917.333333333332,
+          "max": 19699.933333333334
+        }
+      }
+    },
+    {
+      "kind": "mean",
+      "run": 1,
+      "suite": "scale",
+      "measure": "Wall time, ms (difference)",
+      "digits": 0,
+      "published": -4475,
+      "reproduced": -4474.683333333333,
+      "verdict": "rounding"
+    },
+    {
+      "kind": "bounds",
+      "run": 1,
+      "suite": "scale",
+      "measure": "Wall time, ms (difference)",
+      "digits": 0,
+      "published": {
+        "lo": -13186,
+        "hi": 4129
+      },
+      "republished": {
+        "lo": -13186.383333333333,
+        "hi": 4012.1666666666665
+      },
+      "verdicts": {
+        "lo": "rounding",
+        "hi": "differs"
+      },
+      "seedRange": {
+        "seeds": 20,
+        "lo": {
+          "inside": true,
+          "min": -13186.383333333333,
+          "max": -13078.283333333333
+        },
+        "hi": {
+          "inside": true,
+          "min": 3875.75,
+          "max": 4128.916666666667
+        }
+      }
+    },
+    {
+      "kind": "counts",
+      "run": 1,
+      "suite": "scale",
+      "digits": 0,
+      "published": {
+        "pairs": 60,
+        "branchPassed": 57,
+        "mainPassed": 58,
+        "branchOnly": 2,
+        "mainOnly": 3,
+        "bothPassed": 55,
+        "neitherPassed": 0
+      },
+      "reproduced": {
+        "pairs": 60,
+        "branchPassed": 57,
+        "mainPassed": 58,
+        "branchOnly": 2,
+        "mainOnly": 3,
+        "bothPassed": 55,
+        "neitherPassed": 0
+      },
+      "verdicts": {
+        "pairs": "exact",
+        "branchPassed": "exact",
+        "mainPassed": "exact",
+        "branchOnly": "exact",
+        "mainOnly": "exact",
+        "bothPassed": "exact",
+        "neitherPassed": "exact"
+      }
+    },
+    {
+      "kind": "mean",
+      "run": 2,
+      "suite": "headline",
+      "measure": "Model requests (difference)",
+      "digits": 2,
+      "published": 1.78,
+      "reproduced": 1.775,
+      "verdict": "rounding"
+    },
+    {
+      "kind": "bounds",
+      "run": 2,
+      "suite": "headline",
+      "measure": "Model requests (difference)",
+      "digits": 2,
+      "published": {
+        "lo": 0.33,
+        "hi": 4.45
+      },
+      "republished": {
+        "lo": 0.325,
+        "hi": 4.45
+      },
+      "verdicts": {
+        "lo": "rounding",
+        "hi": "exact"
+      },
+      "seedRange": {
+        "seeds": 20,
+        "lo": {
+          "inside": true,
+          "min": 0.325,
+          "max": 0.325
+        },
+        "hi": {
+          "inside": true,
+          "min": 4.45,
+          "max": 4.475
+        }
+      }
+    },
+    {
+      "kind": "mean",
+      "run": 2,
+      "suite": "headline",
+      "measure": "Input tokens (difference)",
+      "digits": 0,
+      "published": 32812,
+      "reproduced": 32811.95,
+      "verdict": "rounding"
+    },
+    {
+      "kind": "bounds",
+      "run": 2,
+      "suite": "headline",
+      "measure": "Input tokens (difference)",
+      "digits": 0,
+      "published": {
+        "lo": 3774,
+        "hi": 88665
+      },
+      "republished": {
+        "lo": 3714.675,
+        "hi": 88684.625
+      },
+      "verdicts": {
+        "lo": "differs",
+        "hi": "differs"
+      },
+      "seedRange": {
+        "seeds": 20,
+        "lo": {
+          "inside": true,
+          "min": 3672.35,
+          "max": 3809.15
+        },
+        "hi": {
+          "inside": true,
+          "min": 88610.8,
+          "max": 88820.85
+        }
+      }
+    },
+    {
+      "kind": "mean",
+      "run": 2,
+      "suite": "headline",
+      "measure": "Wall time, ms (difference)",
+      "digits": 0,
+      "published": 975,
+      "reproduced": 974.85,
+      "verdict": "rounding"
+    },
+    {
+      "kind": "bounds",
+      "run": 2,
+      "suite": "headline",
+      "measure": "Wall time, ms (difference)",
+      "digits": 0,
+      "published": {
+        "lo": -2945,
+        "hi": 5205
+      },
+      "republished": {
+        "lo": -2980.275,
+        "hi": 5253.925
+      },
+      "verdicts": {
+        "lo": "differs",
+        "hi": "differs"
+      },
+      "seedRange": {
+        "seeds": 20,
+        "lo": {
+          "inside": true,
+          "min": -3101,
+          "max": -2824.475
+        },
+        "hi": {
+          "inside": true,
+          "min": 5159.675,
+          "max": 5263.925
+        }
+      }
+    },
+    {
+      "kind": "counts",
+      "run": 2,
+      "suite": "headline",
+      "digits": 0,
+      "published": {
+        "pairs": 40,
+        "branchPassed": 40,
+        "mainPassed": 40,
+        "branchOnly": 0,
+        "mainOnly": 0,
+        "bothPassed": 40,
+        "neitherPassed": 0
+      },
+      "reproduced": {
+        "pairs": 40,
+        "branchPassed": 40,
+        "mainPassed": 40,
+        "branchOnly": 0,
+        "mainOnly": 0,
+        "bothPassed": 40,
+        "neitherPassed": 0
+      },
+      "verdicts": {
+        "pairs": "exact",
+        "branchPassed": "exact",
+        "mainPassed": "exact",
+        "branchOnly": "exact",
+        "mainOnly": "exact",
+        "bothPassed": "exact",
+        "neitherPassed": "exact"
+      }
+    },
+    {
+      "kind": "mean",
+      "run": 2,
+      "suite": "scale",
+      "measure": "Model requests (difference)",
+      "digits": 2,
+      "published": -5.5,
+      "reproduced": -5.5,
+      "verdict": "exact"
+    },
+    {
+      "kind": "bounds",
+      "run": 2,
+      "suite": "scale",
+      "measure": "Model requests (difference)",
+      "digits": 2,
+      "published": {
+        "lo": -11.33,
+        "hi": -0.03
+      },
+      "republished": {
+        "lo": -11.483333333333333,
+        "hi": -0.03333333333333333
+      },
+      "verdicts": {
+        "lo": "differs",
+        "hi": "rounding"
+      },
+      "seedRange": {
+        "seeds": 20,
+        "lo": {
+          "inside": true,
+          "min": -11.716666666666667,
+          "max": -11.333333333333334
+        },
+        "hi": {
+          "inside": true,
+          "min": -0.18333333333333332,
+          "max": 0.08333333333333333
+        }
+      }
+    },
+    {
+      "kind": "mean",
+      "run": 2,
+      "suite": "scale",
+      "measure": "Input tokens (difference)",
+      "digits": 0,
+      "published": -84431,
+      "reproduced": -84431.06666666667,
+      "verdict": "rounding"
+    },
+    {
+      "kind": "bounds",
+      "run": 2,
+      "suite": "scale",
+      "measure": "Input tokens (difference)",
+      "digits": 0,
+      "published": {
+        "lo": -174133,
+        "hi": -4363
+      },
+      "republished": {
+        "lo": -177271.76666666666,
+        "hi": -4362.566666666667
+      },
+      "verdicts": {
+        "lo": "differs",
+        "hi": "rounding"
+      },
+      "seedRange": {
+        "seeds": 20,
+        "lo": {
+          "inside": true,
+          "min": -177908.46666666667,
+          "max": -174132.95
+        },
+        "hi": {
+          "inside": true,
+          "min": -5970.9,
+          "max": -3401.883333333333
+        }
+      }
+    },
+    {
+      "kind": "mean",
+      "run": 2,
+      "suite": "scale",
+      "measure": "Wall time, ms (difference)",
+      "digits": 0,
+      "published": -4943,
+      "reproduced": -4943.383333333333,
+      "verdict": "rounding"
+    },
+    {
+      "kind": "bounds",
+      "run": 2,
+      "suite": "scale",
+      "measure": "Wall time, ms (difference)",
+      "digits": 0,
+      "published": {
+        "lo": -12787,
+        "hi": 2145
+      },
+      "republished": {
+        "lo": -12937.716666666667,
+        "hi": 2017.5166666666667
+      },
+      "verdicts": {
+        "lo": "differs",
+        "hi": "differs"
+      },
+      "seedRange": {
+        "seeds": 20,
+        "lo": {
+          "inside": true,
+          "min": -12953.033333333333,
+          "max": -12771.316666666668
+        },
+        "hi": {
+          "inside": true,
+          "min": 1978.55,
+          "max": 2144.95
+        }
+      }
+    },
+    {
+      "kind": "counts",
+      "run": 2,
+      "suite": "scale",
+      "digits": 0,
+      "published": {
+        "pairs": 60,
+        "branchPassed": 57,
+        "mainPassed": 54,
+        "branchOnly": 6,
+        "mainOnly": 3,
+        "bothPassed": 51,
+        "neitherPassed": 0
+      },
+      "reproduced": {
+        "pairs": 60,
+        "branchPassed": 57,
+        "mainPassed": 54,
+        "branchOnly": 6,
+        "mainOnly": 3,
+        "bothPassed": 51,
+        "neitherPassed": 0
+      },
+      "verdicts": {
+        "pairs": "exact",
+        "branchPassed": "exact",
+        "mainPassed": "exact",
+        "branchOnly": "exact",
+        "mainOnly": "exact",
+        "bothPassed": "exact",
+        "neitherPassed": "exact"
+      }
+    },
+    {
+      "kind": "mean",
+      "run": 3,
+      "suite": "headline",
+      "measure": "Model requests (difference)",
+      "digits": 2,
+      "published": 0.45,
+      "reproduced": 0.45,
+      "verdict": "exact"
+    },
+    {
+      "kind": "bounds",
+      "run": 3,
+      "suite": "headline",
+      "measure": "Model requests (difference)",
+      "digits": 2,
+      "published": {
+        "lo": -0.23,
+        "hi": 1.43
+      },
+      "republished": {
+        "lo": -0.225,
+        "hi": 1.425
+      },
+      "verdicts": {
+        "lo": "rounding",
+        "hi": "rounding"
+      },
+      "seedRange": {
+        "seeds": 20,
+        "lo": {
+          "inside": true,
+          "min": -0.225,
+          "max": -0.225
+        },
+        "hi": {
+          "inside": true,
+          "min": 1.425,
+          "max": 1.45
+        }
+      }
+    },
+    {
+      "kind": "mean",
+      "run": 3,
+      "suite": "headline",
+      "measure": "Input tokens (difference)",
+      "digits": 0,
+      "published": 6257,
+      "reproduced": 6256.95,
+      "verdict": "rounding"
+    },
+    {
+      "kind": "bounds",
+      "run": 3,
+      "suite": "headline",
+      "measure": "Input tokens (difference)",
+      "digits": 0,
+      "published": {
+        "lo": -2596,
+        "hi": 19356
+      },
+      "republished": {
+        "lo": -2625.1,
+        "hi": 19476.575
+      },
+      "verdicts": {
+        "lo": "differs",
+        "hi": "differs"
+      },
+      "seedRange": {
+        "seeds": 20,
+        "lo": {
+          "inside": true,
+          "min": -2754.775,
+          "max": -2553.425
+        },
+        "hi": {
+          "inside": true,
+          "min": 19271.2,
+          "max": 19849.15
+        }
+      }
+    },
+    {
+      "kind": "mean",
+      "run": 3,
+      "suite": "headline",
+      "measure": "Wall time, ms (difference)",
+      "digits": 0,
+      "published": 3054,
+      "reproduced": 3053.95,
+      "verdict": "rounding"
+    },
+    {
+      "kind": "bounds",
+      "run": 3,
+      "suite": "headline",
+      "measure": "Wall time, ms (difference)",
+      "digits": 0,
+      "published": {
+        "lo": -2268,
+        "hi": 7345
+      },
+      "republished": {
+        "lo": -2267.875,
+        "hi": 7345.375
+      },
+      "verdicts": {
+        "lo": "rounding",
+        "hi": "rounding"
+      },
+      "seedRange": {
+        "seeds": 20,
+        "lo": {
+          "inside": true,
+          "min": -2473.075,
+          "max": -2081.825
+        },
+        "hi": {
+          "inside": true,
+          "min": 7267.325,
+          "max": 7396.95
+        }
+      }
+    },
+    {
+      "kind": "counts",
+      "run": 3,
+      "suite": "headline",
+      "digits": 0,
+      "published": {
+        "pairs": 40,
+        "branchPassed": 40,
+        "mainPassed": 40,
+        "branchOnly": 0,
+        "mainOnly": 0,
+        "bothPassed": 40,
+        "neitherPassed": 0
+      },
+      "reproduced": {
+        "pairs": 40,
+        "branchPassed": 40,
+        "mainPassed": 40,
+        "branchOnly": 0,
+        "mainOnly": 0,
+        "bothPassed": 40,
+        "neitherPassed": 0
+      },
+      "verdicts": {
+        "pairs": "exact",
+        "branchPassed": "exact",
+        "mainPassed": "exact",
+        "branchOnly": "exact",
+        "mainOnly": "exact",
+        "bothPassed": "exact",
+        "neitherPassed": "exact"
+      }
+    },
+    {
+      "kind": "mean",
+      "run": 3,
+      "suite": "scale",
+      "measure": "Model requests (difference)",
+      "digits": 2,
+      "published": -4.92,
+      "reproduced": -4.916666666666667,
+      "verdict": "rounding"
+    },
+    {
+      "kind": "bounds",
+      "run": 3,
+      "suite": "scale",
+      "measure": "Model requests (difference)",
+      "digits": 2,
+      "published": {
+        "lo": -10.4,
+        "hi": 0.12
+      },
+      "republished": {
+        "lo": -10.4,
+        "hi": 0.11666666666666667
+      },
+      "verdicts": {
+        "lo": "exact",
+        "hi": "rounding"
+      },
+      "seedRange": {
+        "seeds": 20,
+        "lo": {
+          "inside": true,
+          "min": -10.516666666666667,
+          "max": -10.333333333333334
+        },
+        "hi": {
+          "inside": true,
+          "min": 0.06666666666666667,
+          "max": 0.16666666666666666
+        }
+      }
+    },
+    {
+      "kind": "mean",
+      "run": 3,
+      "suite": "scale",
+      "measure": "Input tokens (difference)",
+      "digits": 0,
+      "published": -73496,
+      "reproduced": -73496.31666666667,
+      "verdict": "rounding"
+    },
+    {
+      "kind": "bounds",
+      "run": 3,
+      "suite": "scale",
+      "measure": "Input tokens (difference)",
+      "digits": 0,
+      "published": {
+        "lo": -149941,
+        "hi": -2376
+      },
+      "republished": {
+        "lo": -150141.6,
+        "hi": -2376.2
+      },
+      "verdicts": {
+        "lo": "differs",
+        "hi": "rounding"
+      },
+      "seedRange": {
+        "seeds": 20,
+        "lo": {
+          "inside": true,
+          "min": -151055.26666666666,
+          "max": -149227.93333333332
+        },
+        "hi": {
+          "inside": true,
+          "min": -2576.7,
+          "max": -2376.2
+        }
+      }
+    },
+    {
+      "kind": "mean",
+      "run": 3,
+      "suite": "scale",
+      "measure": "Wall time, ms (difference)",
+      "digits": 0,
+      "published": -10164,
+      "reproduced": -10164.183333333332,
+      "verdict": "rounding"
+    },
+    {
+      "kind": "bounds",
+      "run": 3,
+      "suite": "scale",
+      "measure": "Wall time, ms (difference)",
+      "digits": 0,
+      "published": {
+        "lo": -22529,
+        "hi": 1574
+      },
+      "republished": {
+        "lo": -22596.183333333334,
+        "hi": 1544.8
+      },
+      "verdicts": {
+        "lo": "differs",
+        "hi": "differs"
+      },
+      "seedRange": {
+        "seeds": 20,
+        "lo": {
+          "inside": true,
+          "min": -23007.666666666668,
+          "max": -22528.616666666665
+        },
+        "hi": {
+          "inside": true,
+          "min": 1477.2333333333333,
+          "max": 1573.5166666666667
+        }
+      }
+    },
+    {
+      "kind": "counts",
+      "run": 3,
+      "suite": "scale",
+      "digits": 0,
+      "published": {
+        "pairs": 60,
+        "branchPassed": 56,
+        "mainPassed": 51,
+        "branchOnly": 9,
+        "mainOnly": 4,
+        "bothPassed": 47,
+        "neitherPassed": 0
+      },
+      "reproduced": {
+        "pairs": 60,
+        "branchPassed": 56,
+        "mainPassed": 51,
+        "branchOnly": 9,
+        "mainOnly": 4,
+        "bothPassed": 47,
+        "neitherPassed": 0
+      },
+      "verdicts": {
+        "pairs": "exact",
+        "branchPassed": "exact",
+        "mainPassed": "exact",
+        "branchOnly": "exact",
+        "mainOnly": "exact",
+        "bothPassed": "exact",
+        "neitherPassed": "exact"
+      }
+    },
+    {
+      "kind": "mean",
+      "run": 4,
+      "suite": "headline",
+      "measure": "Model requests (difference)",
+      "digits": 2,
+      "published": 1.18,
+      "reproduced": 1.175,
+      "verdict": "rounding"
+    },
+    {
+      "kind": "bounds",
+      "run": 4,
+      "suite": "headline",
+      "measure": "Model requests (difference)",
+      "digits": 2,
+      "published": {
+        "lo": 0.5,
+        "hi": 2.13
+      },
+      "republished": {
+        "lo": 0.5,
+        "hi": 2.125
+      },
+      "verdicts": {
+        "lo": "exact",
+        "hi": "rounding"
+      },
+      "seedRange": {
+        "seeds": 20,
+        "lo": {
+          "inside": true,
+          "min": 0.5,
+          "max": 0.525
+        },
+        "hi": {
+          "inside": true,
+          "min": 2.1,
+          "max": 2.15
+        }
+      }
+    },
+    {
+      "kind": "mean",
+      "run": 4,
+      "suite": "headline",
+      "measure": "Input tokens (difference)",
+      "digits": 0,
+      "published": 15249,
+      "reproduced": 15248.525,
+      "verdict": "rounding"
+    },
+    {
+      "kind": "bounds",
+      "run": 4,
+      "suite": "headline",
+      "measure": "Input tokens (difference)",
+      "digits": 0,
+      "published": {
+        "lo": 4765,
+        "hi": 31379
+      },
+      "republished": {
+        "lo": 4642.175,
+        "hi": 31378.625
+      },
+      "verdicts": {
+        "lo": "differs",
+        "hi": "rounding"
+      },
+      "seedRange": {
+        "seeds": 20,
+        "lo": {
+          "inside": true,
+          "min": 4515.675,
+          "max": 4852.975
+        },
+        "hi": {
+          "inside": true,
+          "min": 31147.3,
+          "max": 31684.775
+        }
+      }
+    },
+    {
+      "kind": "mean",
+      "run": 4,
+      "suite": "headline",
+      "measure": "Wall time, ms (difference)",
+      "digits": 0,
+      "published": 1444,
+      "reproduced": 1444.275,
+      "verdict": "rounding"
+    },
+    {
+      "kind": "bounds",
+      "run": 4,
+      "suite": "headline",
+      "measure": "Wall time, ms (difference)",
+      "digits": 0,
+      "published": {
+        "lo": -1819,
+        "hi": 4014
+      },
+      "republished": {
+        "lo": -1872.65,
+        "hi": 4013.675
+      },
+      "verdicts": {
+        "lo": "differs",
+        "hi": "rounding"
+      },
+      "seedRange": {
+        "seeds": 20,
+        "lo": {
+          "inside": true,
+          "min": -1936.825,
+          "max": -1739.425
+        },
+        "hi": {
+          "inside": true,
+          "min": 3999.875,
+          "max": 4075.1
+        }
+      }
+    },
+    {
+      "kind": "counts",
+      "run": 4,
+      "suite": "headline",
+      "digits": 0,
+      "published": {
+        "pairs": 40,
+        "branchPassed": 40,
+        "mainPassed": 40,
+        "branchOnly": 0,
+        "mainOnly": 0,
+        "bothPassed": 40,
+        "neitherPassed": 0
+      },
+      "reproduced": {
+        "pairs": 40,
+        "branchPassed": 40,
+        "mainPassed": 40,
+        "branchOnly": 0,
+        "mainOnly": 0,
+        "bothPassed": 40,
+        "neitherPassed": 0
+      },
+      "verdicts": {
+        "pairs": "exact",
+        "branchPassed": "exact",
+        "mainPassed": "exact",
+        "branchOnly": "exact",
+        "mainOnly": "exact",
+        "bothPassed": "exact",
+        "neitherPassed": "exact"
+      }
+    },
+    {
+      "kind": "mean",
+      "run": 4,
+      "suite": "scale",
+      "measure": "Model requests (difference)",
+      "digits": 2,
+      "published": -5.62,
+      "reproduced": -5.616666666666666,
+      "verdict": "rounding"
+    },
+    {
+      "kind": "bounds",
+      "run": 4,
+      "suite": "scale",
+      "measure": "Model requests (difference)",
+      "digits": 2,
+      "published": {
+        "lo": -10.97,
+        "hi": -0.68
+      },
+      "republished": {
+        "lo": -11.216666666666667,
+        "hi": -0.6833333333333333
+      },
+      "verdicts": {
+        "lo": "differs",
+        "hi": "rounding"
+      },
+      "seedRange": {
+        "seeds": 20,
+        "lo": {
+          "inside": true,
+          "min": -11.2,
+          "max": -10.8
+        },
+        "hi": {
+          "inside": true,
+          "min": -0.8166666666666667,
+          "max": -0.5666666666666667
+        }
+      }
+    },
+    {
+      "kind": "mean",
+      "run": 4,
+      "suite": "scale",
+      "measure": "Input tokens (difference)",
+      "digits": 0,
+      "published": -82232,
+      "reproduced": -82231.58333333333,
+      "verdict": "rounding"
+    },
+    {
+      "kind": "bounds",
+      "run": 4,
+      "suite": "scale",
+      "measure": "Input tokens (difference)",
+      "digits": 0,
+      "published": {
+        "lo": -161442,
+        "hi": -13899
+      },
+      "republished": {
+        "lo": -163187.43333333332,
+        "hi": -13898.516666666666
+      },
+      "verdicts": {
+        "lo": "differs",
+        "hi": "rounding"
+      },
+      "seedRange": {
+        "seeds": 20,
+        "lo": {
+          "inside": true,
+          "min": -163937.1,
+          "max": -157570.1
+        },
+        "hi": {
+          "inside": true,
+          "min": -14771.066666666668,
+          "max": -12768.183333333332
+        }
+      }
+    },
+    {
+      "kind": "mean",
+      "run": 4,
+      "suite": "scale",
+      "measure": "Wall time, ms (difference)",
+      "digits": 0,
+      "published": -10361,
+      "reproduced": -10361.35,
+      "verdict": "rounding"
+    },
+    {
+      "kind": "bounds",
+      "run": 4,
+      "suite": "scale",
+      "measure": "Wall time, ms (difference)",
+      "digits": 0,
+      "published": {
+        "lo": -24258,
+        "hi": 4961
+      },
+      "republished": {
+        "lo": -24269.216666666667,
+        "hi": 4960.766666666666
+      },
+      "verdicts": {
+        "lo": "differs",
+        "hi": "rounding"
+      },
+      "seedRange": {
+        "seeds": 20,
+        "lo": {
+          "inside": true,
+          "min": -24279.983333333334,
+          "max": -24258.45
+        },
+        "hi": {
+          "inside": true,
+          "min": 4861.45,
+          "max": 5564.883333333333
+        }
+      }
+    },
+    {
+      "kind": "counts",
+      "run": 4,
+      "suite": "scale",
+      "digits": 0,
+      "published": {
+        "pairs": 60,
+        "branchPassed": 60,
+        "mainPassed": 55,
+        "branchOnly": 5,
+        "mainOnly": 0,
+        "bothPassed": 55,
+        "neitherPassed": 0
+      },
+      "reproduced": {
+        "pairs": 60,
+        "branchPassed": 60,
+        "mainPassed": 55,
+        "branchOnly": 5,
+        "mainOnly": 0,
+        "bothPassed": 55,
+        "neitherPassed": 0
+      },
+      "verdicts": {
+        "pairs": "exact",
+        "branchPassed": "exact",
+        "mainPassed": "exact",
+        "branchOnly": "exact",
+        "mainOnly": "exact",
+        "bothPassed": "exact",
+        "neitherPassed": "exact"
+      }
+    },
+    {
+      "kind": "mean",
+      "run": 5,
+      "suite": "headline",
+      "measure": "Model requests (difference)",
+      "digits": 2,
+      "published": 0.45,
+      "reproduced": 0.45,
+      "verdict": "exact"
+    },
+    {
+      "kind": "bounds",
+      "run": 5,
+      "suite": "headline",
+      "measure": "Model requests (difference)",
+      "digits": 2,
+      "published": {
+        "lo": 0.08,
+        "hi": 0.83
+      },
+      "republished": {
+        "lo": 0.075,
+        "hi": 0.825
+      },
+      "verdicts": {
+        "lo": "rounding",
+        "hi": "rounding"
+      },
+      "seedRange": {
+        "seeds": 20,
+        "lo": {
+          "inside": true,
+          "min": 0.075,
+          "max": 0.1
+        },
+        "hi": {
+          "inside": true,
+          "min": 0.825,
+          "max": 0.825
+        }
+      }
+    },
+    {
+      "kind": "mean",
+      "run": 5,
+      "suite": "headline",
+      "measure": "Input tokens (difference)",
+      "digits": 0,
+      "published": 4339,
+      "reproduced": 4338.975,
+      "verdict": "rounding"
+    },
+    {
+      "kind": "bounds",
+      "run": 5,
+      "suite": "headline",
+      "measure": "Input tokens (difference)",
+      "digits": 0,
+      "published": {
+        "lo": 1030,
+        "hi": 7784
+      },
+      "republished": {
+        "lo": 1068.75,
+        "hi": 7792.05
+      },
+      "verdicts": {
+        "lo": "differs",
+        "hi": "differs"
+      },
+      "seedRange": {
+        "seeds": 20,
+        "lo": {
+          "inside": true,
+          "min": 928.35,
+          "max": 1105.775
+        },
+        "hi": {
+          "inside": false,
+          "min": 7792.05,
+          "max": 7953.25
+        }
+      }
+    },
+    {
+      "kind": "mean",
+      "run": 5,
+      "suite": "headline",
+      "measure": "Wall time, ms (difference)",
+      "digits": 0,
+      "published": 3043,
+      "reproduced": 3043.25,
+      "verdict": "rounding"
+    },
+    {
+      "kind": "bounds",
+      "run": 5,
+      "suite": "headline",
+      "measure": "Wall time, ms (difference)",
+      "digits": 0,
+      "published": {
+        "lo": 825,
+        "hi": 5344
+      },
+      "republished": {
+        "lo": 843.425,
+        "hi": 5313.65
+      },
+      "verdicts": {
+        "lo": "differs",
+        "hi": "differs"
+      },
+      "seedRange": {
+        "seeds": 20,
+        "lo": {
+          "inside": true,
+          "min": 807.125,
+          "max": 898.325
+        },
+        "hi": {
+          "inside": true,
+          "min": 5224.175,
+          "max": 5344.7
+        }
+      }
+    },
+    {
+      "kind": "counts",
+      "run": 5,
+      "suite": "headline",
+      "digits": 0,
+      "published": {
+        "pairs": 40,
+        "branchPassed": 40,
+        "mainPassed": 40,
+        "branchOnly": 0,
+        "mainOnly": 0,
+        "bothPassed": 40,
+        "neitherPassed": 0
+      },
+      "reproduced": {
+        "pairs": 40,
+        "branchPassed": 40,
+        "mainPassed": 40,
+        "branchOnly": 0,
+        "mainOnly": 0,
+        "bothPassed": 40,
+        "neitherPassed": 0
+      },
+      "verdicts": {
+        "pairs": "exact",
+        "branchPassed": "exact",
+        "mainPassed": "exact",
+        "branchOnly": "exact",
+        "mainOnly": "exact",
+        "bothPassed": "exact",
+        "neitherPassed": "exact"
+      }
+    },
+    {
+      "kind": "mean",
+      "run": 5,
+      "suite": "scale",
+      "measure": "Model requests (difference)",
+      "digits": 2,
+      "published": -5.07,
+      "reproduced": -5.066666666666666,
+      "verdict": "rounding"
+    },
+    {
+      "kind": "bounds",
+      "run": 5,
+      "suite": "scale",
+      "measure": "Model requests (difference)",
+      "digits": 2,
+      "published": {
+        "lo": -9.98,
+        "hi": -0.27
+      },
+      "republished": {
+        "lo": -10.15,
+        "hi": -0.26666666666666666
+      },
+      "verdicts": {
+        "lo": "differs",
+        "hi": "rounding"
+      },
+      "seedRange": {
+        "seeds": 20,
+        "lo": {
+          "inside": true,
+          "min": -10.216666666666667,
+          "max": -9.983333333333333
+        },
+        "hi": {
+          "inside": true,
+          "min": -0.43333333333333335,
+          "max": -0.23333333333333334
+        }
+      }
+    },
+    {
+      "kind": "mean",
+      "run": 5,
+      "suite": "scale",
+      "measure": "Input tokens (difference)",
+      "digits": 0,
+      "published": -75847,
+      "reproduced": -75847.38333333333,
+      "verdict": "rounding"
+    },
+    {
+      "kind": "bounds",
+      "run": 5,
+      "suite": "scale",
+      "measure": "Input tokens (difference)",
+      "digits": 0,
+      "published": {
+        "lo": -150133,
+        "hi": -3740
+      },
+      "republished": {
+        "lo": -151552.13333333333,
+        "hi": -3740.266666666667
+      },
+      "verdicts": {
+        "lo": "differs",
+        "hi": "rounding"
+      },
+      "seedRange": {
+        "seeds": 20,
+        "lo": {
+          "inside": true,
+          "min": -152665.93333333332,
+          "max": -149753.23333333334
+        },
+        "hi": {
+          "inside": true,
+          "min": -5539.166666666667,
+          "max": -3183.366666666667
+        }
+      }
+    },
+    {
+      "kind": "mean",
+      "run": 5,
+      "suite": "scale",
+      "measure": "Wall time, ms (difference)",
+      "digits": 0,
+      "published": -9296,
+      "reproduced": -9296.016666666666,
+      "verdict": "rounding"
+    },
+    {
+      "kind": "bounds",
+      "run": 5,
+      "suite": "scale",
+      "measure": "Wall time, ms (difference)",
+      "digits": 0,
+      "published": {
+        "lo": -18810,
+        "hi": -508
+      },
+      "republished": {
+        "lo": -19047.616666666665,
+        "hi": -507.53333333333336
+      },
+      "verdicts": {
+        "lo": "differs",
+        "hi": "rounding"
+      },
+      "seedRange": {
+        "seeds": 20,
+        "lo": {
+          "inside": true,
+          "min": -19167.9,
+          "max": -18789.533333333333
+        },
+        "hi": {
+          "inside": true,
+          "min": -627.8166666666667,
+          "max": -507.53333333333336
+        }
+      }
+    },
+    {
+      "kind": "counts",
+      "run": 5,
+      "suite": "scale",
+      "digits": 0,
+      "published": {
+        "pairs": 60,
+        "branchPassed": 60,
+        "mainPassed": 55,
+        "branchOnly": 5,
+        "mainOnly": 0,
+        "bothPassed": 55,
+        "neitherPassed": 0
+      },
+      "reproduced": {
+        "pairs": 60,
+        "branchPassed": 60,
+        "mainPassed": 55,
+        "branchOnly": 5,
+        "mainOnly": 0,
+        "bothPassed": 55,
+        "neitherPassed": 0
+      },
+      "verdicts": {
+        "pairs": "exact",
+        "branchPassed": "exact",
+        "mainPassed": "exact",
+        "branchOnly": "exact",
+        "mainOnly": "exact",
+        "bothPassed": "exact",
+        "neitherPassed": "exact"
+      }
+    }
+  ]
+}

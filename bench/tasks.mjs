@@ -89,6 +89,9 @@ export const TASKS = [
   },
   {
     id: "T4",
+    // Out of stock on some seeds: the correct outcome there is to stop without adding
+    // (replacement benchmark outcome class "correct stop", lib/replacement.mjs).
+    mayStop: true,
     name: "cart",
     seeds: [1, 2, 5, 6, 10],
     pageFor: (seed) => `cart?seed=${seed}`,
@@ -358,6 +361,35 @@ export const SUITES = Object.freeze({
   visible: VISIBLE_TASKS.map((t) => t.id),
   scale: SCALE_TASKS.map((t) => t.id),
 });
+
+/**
+ * The Schlub capabilities each task's scripted optimum uses (S13 increment 2, selection rate):
+ * read from the Schlub controller script for the task (controller/drivers/schlub.mjs, by
+ * scriptId), with the names of lib/replacement.mjs CAPABILITIES. A visible-result variant
+ * also uses `expect` (its script waits for the shown result). Update this table with the
+ * script. Held-out tasks may declare their own `optimumUses`; without it they have none.
+ */
+const OPTIMUM_USES = Object.freeze({
+  T1: ["scrollTo", "within", "expect"],
+  T2: ["within", "expect"],
+  T3: ["expect"],
+  T4: ["batch", "when", "expect"],
+  T5: ["extract", "cursor"],
+  T6: ["expect"],
+  T7: ["within"],
+  T8: [],
+  L1: ["within", "expect"],
+  L2: ["within"],
+  L3: ["cursor", "within", "expect"],
+  L4: ["within"],
+});
+
+/** The capabilities a task's scripted optimum uses (see OPTIMUM_USES). */
+export function optimumUsesOf(task) {
+  if (Array.isArray(task.optimumUses)) return task.optimumUses;
+  const base = OPTIMUM_USES[task.scriptId ?? task.id] ?? [];
+  return task.statusTextFor && !base.includes("expect") ? [...base, "expect"] : base;
+}
 
 /** The warm-up run: T7 at seed 99. Its row is marked warmup and excluded from every statistic. */
 export const WARMUP = { task: "T7", seed: 99 };

@@ -156,6 +156,20 @@ impl ErrorCode {
         }
     }
 
+    /// Every distinct `next` value an error can carry, in the order of
+    /// [`ErrorCode::ALL`] (then `Unrecognized`). The result schema's enum is
+    /// built from this, so the two cannot drift (S13 increment 1: the schema
+    /// once omitted four values the code returned).
+    pub fn next_values() -> Vec<&'static str> {
+        let mut out: Vec<&'static str> = Vec::new();
+        for c in ErrorCode::ALL.iter().copied().chain([ErrorCode::Unrecognized]) {
+            if !out.contains(&c.next()) {
+                out.push(c.next());
+            }
+        }
+        out
+    }
+
     /// Whether repeating the same request could reasonably succeed *without* risk of
     /// a duplicate effect. Uncertain effects are never retryable.
     pub fn retryable(self) -> bool {

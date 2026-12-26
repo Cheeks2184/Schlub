@@ -26,7 +26,7 @@
 
 - **Gate audit** (2026-12-24, [record](evidence/gate-audit/README.md), [rules](docs/guide.md#gate-audit-2026-12-24)). The S1 gate now fails when the workspace tests it runs in the namespace fail (criterion `workspace_tests`). The other gates were audited for passes that a failed, skipped or empty step could produce, and 16 such conditions were fixed without changing an acceptance criterion. S1, S2, S3, the S5 boundary gate and the install check all pass on the branch.
 - The gate audit is **merged** in [PR #15](https://github.com/Cheeks2184/Schlub/pull/15) (`f854fd0`). CI passed on the PR and on main.
-- **Agent-usability pass and held-out benchmark** (2026-12-25, approved on 2026-12-25 and merged through PR #17; [design](docs/usability.md), [evidence](evidence/usability/README.md)).
+- **Agent-usability pass and held-out benchmark** (2026-12-25, approved on 2026-12-25 and merged in PR #17 at `f9f4725` after four rounds of review fixes, each with a regression test; CI passed on main; [design](docs/usability.md), [evidence](evidence/usability/README.md)).
   - An independent agent built a sealed held-out suite: 18 unfamiliar tasks × 5 seeds, covering ordinary, large, dynamic, multi-step and ambiguous cases.
   - On it (Haiku 5.5, 90 sessions per arm) the usability build matched main (67 against 66 exact effects, 64 against 65 correct reports) with a fifth fewer tokens. Playwright MCP scored 82 and agent-browser 72. Schlub had no repeated writes, against 2 and 5.
   - The transcripts showed three Schlub defects, fixed after the evaluation in `240da6c` and labelled post-evaluation:
@@ -52,13 +52,24 @@ S6 has not started. By [D17](docs/decisions/D17-replacement-readiness.md) it now
 - **Reconciled** with the gate audit (merged, PR #15) and the usability pass and held-out benchmark (`t3/schlub-usability`, not merged). S13 redoes nothing from that pass and reuses its held-out harness. That branch's last commit (`240da6c`) records three fixes found by reading held-out transcripts, so the suite's consumption is recorded and S13's confirmation run needs fresh sealed tasks ([rule](docs/benchmarks.md#held-out-integrity)). The four `next` values missing from the result schema are the first build item of S13. Only the held-out suite's public summary was read.
 - **Rejected or deferred** with reasons: stealth, challenge solving, automatic consent handling, an embedded model, agent-supplied script, borrowing the everyday browser, crawling, performance tooling, workflow replay.
 
+**S13 increments 1 and 2 (2026-12-25, branch `t3/s13-turn-economy`, [progress](docs/s13.md#progress), [evidence](evidence/s13/README.md)).** Assigned by the maintainer to be done without a stop between them. No model-driven run was made.
+
+- **Contract.** The result schema's `next` enum is built from the code's own list, with a test that fails if they drift (the only production change). Tool list: 12 tools, 14,914 bytes; 13 and 16,319 with a file grant.
+- **Cross-build pairing** in `bench/compare.mjs --cross-build`. It reproduces every published pre-S6 mean and success count; the interval bounds are republished from the in-repo method, and no interval changes whether it excludes zero ([correction](evidence/pre-s6/README.md#setup)).
+- **Replacement report** by published rule: one outcome class per run (correct stops apart from completions), blockers, workarounds, flow and worst case, inference per success with an estimated token split, selection rate per capability and arm, and the model gap.
+- **Harnesses and baselines.** Codex (`codex exec`) beside Claude Code, on the same tasks and report, isolated from the operator's setup and checked offline against the real binary. Chrome DevTools MCP beside Playwright MCP and agent-browser. Every tool's version, entry hash and tool list pinned in the manifest. Native integrations probed: Claude in Chrome and the Codex app browser are not testable here.
+- **Sealed suite 2**, written by an independent agent: 20 tasks × 5 seeds. Only its summary and stand-in aggregates were read. Suite 1 is development evidence.
+- **Stand-ins** drive every tool on both harnesses end to end without a model. The Codex check found and closed three leaks of the operator's setup (personal skills, sub-agent tools, memory import).
+- Write-delta and scoped-reads stay off. Rich-text editing is recorded as a [capability gap](docs/agent-native-review.md#rejected-and-deferred).
+- **Checks** on `987bcbc` (main merged): workspace 337 passed, `npm test` 130 passed, fmt and clippy clean, S1, S2 and S3 gates pass. One intermittent test failure on the way is recorded in the [evidence](evidence/s13/README.md#checks).
+- **Before the baseline** (approved and authorized 2026-12-25, [evidence](evidence/s13/README.md#before-the-baseline)). Arm C is GPT-6 Luna (`gpt-6-luna`, effort `medium`), in place of Astra. One tool-call limit holds on both harnesses. Jobs run only on subscription logins, report the allowance used apart from Claude Code's estimated cost, and stop on their own before a limit, overage or paid credits. The Codex allowance ran out on 2026-12-25 and reset before any Codex session ran, so no credits were used. Each session's transcript and row are also checked against the local login files' secrets: a match is redacted, the session is invalid and the job stops (the maintainer chose detection over a separate account). `npm test` 166 passed.
+
 **Next.**
 
-1. PR #16 (this planning record) is merged (`68a3b42`). The usability pass, approved on 2026-12-25, merges through PR #17 after it is reconciled with this record.
-2. S13 is assigned: [increment 1](docs/s13.md#increment-1-contract-hygiene), contract hygiene with no model, then [increment 2](docs/s13.md#increment-2-measurement), the bench extensions and run plan.
-3. Stop and request authorization for the baseline run. No default changes before paired evidence.
+1. Merge `t3/s13-turn-economy`, then run the authorized [pilot](docs/benchmarks.md#controls-and-run-plan) (33 sessions) against main. If it is clean, run the R0 baseline (1,540 sessions on three arms, arm C after its allowance resets) and publish it for the maintainer's review.
+2. Increments 3 to 5, the sealed confirmation run, default changes and S14 wait for the maintainer's review of the baseline.
 
-Still open in [D17](docs/decisions/D17-replacement-readiness.md#still-open): who performs the security review, the models pinned for the Opus and GPT arms, whether Stagehand and the native integrations can be run repeatably, whether S7b is built, and who writes the next sealed tasks.
+Still open in [D17](docs/decisions/D17-replacement-readiness.md#still-open): who performs the security review, whether S7b is built, and who writes the sealed tasks for later strata. The Opus and GPT arms were named on 2026-12-25, the native integrations probed and S13's sealed suite written.
 
 S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was approved and merged in PR #2. S3 was provisionally approved on 2026-12-22 on three conditions: optimize the 100 ms settle, rerun the affected gates and record the measurements, and keep the benchmark tooling and earlier results with the full comparison deferred. All three are met below.
 
@@ -76,7 +87,7 @@ S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was appr
 | S10 Remote deployment | Retired, host responsibility | [D15](docs/decisions/D15-product-scope.md) |
 | S11 Paired phone | Retired, notification external | [D15](docs/decisions/D15-product-scope.md) |
 | S12 Stable public release | Pending S6–S8, S13–S15 and both S9 dispositions. Release also blocked by issue #3 | — |
-| S13 Turn economy | **Approved in D17, next in order. Not assigned, not started** | [D17](docs/decisions/D17-replacement-readiness.md), [roadmap](docs/roadmap.md#s13--turn-economy), [handoff](docs/s13.md) |
+| S13 Turn economy | **In progress.** Increments 1 and 2 complete on `t3/s13-turn-economy`, not merged. Model-driven gate **blocked**: the baseline awaits authorization | [D17](docs/decisions/D17-replacement-readiness.md), [roadmap](docs/roadmap.md#s13--turn-economy), [handoff](docs/s13.md#progress), [evidence](evidence/s13/README.md) |
 | S14 Public web and blockers | **Approved in D17, not started.** Public mode is not enabled before a recorded independent security review | [D17](docs/decisions/D17-replacement-readiness.md), [roadmap](docs/roadmap.md#s14--public-web-and-blockers), [design](docs/security.md#public-web-mode-planned) |
 | S15 Forms, collections and page data | **Approved in D17, not started** | [D17](docs/decisions/D17-replacement-readiness.md), [roadmap](docs/roadmap.md#s15--forms-collections-and-page-data) |
 

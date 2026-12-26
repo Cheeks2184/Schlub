@@ -73,12 +73,12 @@ bench/overnight.sh plan                    # the whole S4 evaluation plan, then 
   the run in flight finish, records `stoppedAt` and `completedRuns` in the manifest, and exits 3.
   Runners start in their own session, so a Ctrl-C reaches only the job script, never a half-finished run.
 - `OUT` changes the output root; `SEEDS` the agent seeds per task.
-- Each task runs at most its own five seed values. For a powered rerun of a few tasks, call `node agent/run.mjs` with `--seed-values 1-20` (a list or ranges), which replaces every task's list. The manifest records `seedValues`, and a resume with different values is refused. Check the graders for those values first: `node lib/selfcheck.mjs --seed-values 1-20` (1,240 controls pass at `0344af2`'s fixture).
+- Each task runs at most its own five seed values. For a powered rerun of a few tasks, call `node agent/run.mjs` with `--seed-values 1-20` (a list or ranges), which replaces every task's list. The manifest records `seedValues`, and a resume with different values is refused. Every manifest since S13 also records `seedsByTask`, the seeds each task ran whichever option chose them (a resume adds its own), so a cross-build comparison can pair two default-seed jobs; a job from before S13 pairs only through `seedValues`. Check the graders for those values first: `node lib/selfcheck.mjs --seed-values 1-20` (1,240 controls pass at `0344af2`'s fixture).
 - `EVIDENCE` changes the publish root (default `evidence/s3/bench`, relative to the repository root). An S4a run publishes to `evidence/s4a/bench`. Nothing is published by a run that stops early.
 - `EXPERIMENTS` (comma-separated: `write-delta`, `network-hints`, `scoped-reads`; see [S4a experiments](../docs/s4a.md#experiments)) runs Schlub with those operator switches. The job gets its own name, such as `agent+write-delta`, so the default arm for the commit is untouched, and the manifest records `schlubExperiments`. An unknown name is refused before any run (`bench/lib/experiments.mjs`, tested in `experiments.test.mjs`). Compare an arm only with the default arm of the same commit.
 - `TOOLS` (comma-separated) restricts the controller and agent jobs to some tools. A job run with a set other than its own (all three; Schlub for an arm) keeps its rows but is not marked done, so a later run can complete it.
 - `MODEL` sets the agent model (default `claude-haiku-5-5`). Any other model is part of the job name (`agent@claude-sonnet-5-5`), so a second model never mixes with the first.
-- A resumed agent job refuses to continue when the model, experiment arm, suite or binaries differ from the run that started it.
+- A resumed agent job refuses to continue when the model, harness or its version, Chrome version, experiment arm, suite, binaries, tool pins or session conditions (limits, Codex effort, sandbox, credentials, features off) differ from the run that started it (`lib/resume.mjs`). Job-level stops may change.
 - `VARIANTS=visible` adds the visible-result variants to the controller job. It runs as its own job, `controller-visible`, with its own directory and `DONE` marker, so the default matrix for a commit is not touched. Any other value is refused.
 
 ## Overnight plan
@@ -108,6 +108,19 @@ An arm (`EXPERIMENTS=scoped-reads`, `write-delta`, ...) runs Schlub only. The ot
 - **Reference rows.** Playwright MCP and agent-browser appear as rows from the default arm, labelled as not rerun. They are context, never paired data.
 
 Adoption as a default needs more than a saving: no new safety failure, unchanged correctness and an improvement outside run-to-run variance ([benchmarks](../docs/benchmarks.md#experiments-that-guide-v1)).
+
+### Cross-build comparison
+
+`node compare.mjs --cross-build --base DIR --arm DIR --out DIR` compares two builds of Schlub instead of an arm with its default: the commits and Schlub binaries may differ, the model, tasks, seeds, suite and session limits may not (harness, tool-call or turn limit, time limit, estimated-cost limit, Codex reasoning effort and sandbox, and the recorded harness and Chrome versions; these are checked in default mode too). Two sealed-suite jobs with the same suite manifest pair without a fixture binary, since the suite brings its own fixture. Only Schlub rows are paired, by task and seed. The difference is always **arm minus base**. The summary opens with a "Cross-build comparison" table that names both commits and the Schlub and fixture binary hashes, and the JSON has the same under `crossBuild`.
+
+- **Still refused.** A model, suite, seed-value, task-set or held-out-suite mismatch refuses the pair, as in default mode. A different fixture binary also refuses it by default, because the test site changed and the tasks may not be the same environment. Pass `--allow-fixture-change` to accept it on purpose: the JSON and Markdown then carry a "Fixture changed between builds" notice with both fixture hashes and both commits. The flag relaxes only that check. Also refused: a different set of Schlub experiments on the two builds (a build comparison has none), a base that is itself an arm, and a build with no recorded commit or Schlub binary hash, or one built from a dirty tree, since its binary cannot be tied to one commit. The arm needs no experiment in this mode.
+- **Bootstrap options.** `--resamples N` (1 to 1,000,000) and `--bootstrap-seed S` (0 to 4294967295) set the task-cluster bootstrap. Defaults: 2,000 resamples, seed 20261223. The values in use are written to the output in cross-build mode. Given without `--cross-build`, they change the output only by recording themselves; without them, default output is unchanged. The statistic is the pair-weighted mean of each resampled draw, and the interval is the 2.5th and 97.5th percentiles of the resampled means (nearest rank).
+- **Reproducing the pre-S6 numbers.** `node lib/reproduce-pre-s6.mjs --runs-root DIR --published evidence/pre-s6/numbers.json --out DIR` reruns the cross-build comparison for the ten pre-S6 pairs (main `ddb3013` against each run's branch, headline and large-page suites) with 10,000 resamples and seed 20261224. It matches each job by the commit, suite and start time in its manifest. Runs 2 to 5 pass `--allow-fixture-change`, exactly where `numbers.json` records a different fixture binary than main's; the report says so for each pair. The verdict has two levels:
+  - **Means and success counts** must each match `numbers.json` exactly or within its published precision. A mismatch, a refused pair or a failed input check exits 1.
+  - **Interval bounds** are reported, not failed. Each published bound is shown beside its republished value from the in-repo method. The script that produced the published bounds is gone, and the in-repo method draws a different bootstrap sample, so the run prints a line saying the bounds differ and why. With every mean and success count matching, the exit status is 0.
+  - **`--seed-sweep N`** (1 to 1,000; off by default) also computes the in-repo bounds for seeds 1 to N and reports whether each published bound lies inside that range.
+
+It writes `reproduction.md` and `reproduction.json` (all ten pairs: means, bounds, seed-range placement and success counts) to `DIR`, and one comparison summary per pair in a subdirectory of `DIR`.
 
 ## Large-page suite
 
@@ -161,6 +174,28 @@ ALLOW_DIRTY=1 bench/overnight.sh run
 ```
 
 `jobs.sh` refuses to publish a smoke run under `evidence/`.
+
+**Driving the real tool (S13).** With `BENCH_STANDIN_DRIVE=1`, the stand-in starts the browser tool exactly as the harness configured it (the MCP server from `--mcp-config`, or the agent-browser CLI), opens the task page, reads it once and prints a transcript with those real calls and synthetic usage marked `standin: true`. That checks tool wiring, the transcript parser, the grader and the replacement report against every tool, still without a model:
+
+```sh
+cd bench
+BENCH_CLAUDE=$PWD/lib/fake-claude.mjs BENCH_STANDIN_DRIVE=1 \
+  BENCH_PLAYWRIGHT_CLI=... BENCH_CHROME_DEVTOOLS_CLI=... BENCH_AGENT_BROWSER=.../node_modules/.bin/agent-browser \
+  node agent/run.mjs --out OUT --tools schlub,playwright,chrome-devtools,agent-browser --tasks T7 --seeds 1
+```
+
+**Codex.** `--harness codex` runs the same tasks through `codex exec --json` ([harnesses](../docs/benchmarks.md#harnesses-as-run)). `bench/lib/fake-codex.mjs` is its stand-in: it checks the configuration the harness wrote and exits non-zero if a required setting is missing. Point `BENCH_CODEX_CHECK` at the real `codex` so the real CLI validates the configuration offline before the first run of each tool, with no credentials and no model request:
+
+```sh
+BENCH_CODEX=$PWD/lib/fake-codex.mjs BENCH_CODEX_CHECK=$(command -v codex) BENCH_STANDIN_DRIVE=1 \
+  node agent/run.mjs --harness codex --out OUT --tools schlub,playwright,chrome-devtools --tasks T7 --seeds 1
+```
+
+The check's findings go to `OUT/codex-check.json`. Each Codex run gets its own `CODEX_HOME` under `BENCH_CODEX_HOME_ROOT` (default `~/.cache/schlub-bench/codex-homes`, removed after the run). A CLI tool (agent-browser) is refused on Codex unless `BENCH_CODEX_SANDBOX` names a sandbox mode, and credentials are passed only with `BENCH_CODEX_AUTH=chatgpt-login` (the subscription; `api-key` is refused unless `BENCH_ALLOW_API_BILLING=1`).
+
+**Limits and consumption.** `--max-turns` (40) is a tool-call limit enforced the same way on both harnesses: the session stops at the first call past it, out of budget with the detail `tool-call limit`. Model jobs run only on subscription logins: a job refuses to start with an API key or another provider configured for its harness, and Claude Code must be signed in with claude.ai. `--max-budget-usd` (2; 0 turns it off) is Claude Code's own stop at an estimated per-session cost. Between sessions the job stops when any allowance the provider reports reaches `--stop-at-use` (0.8), when a limit is reached or overage is in use, when Codex would draw on paid credits, or after `--max-invalid-streak` (3) invalid sessions in a row; rerun the same command to resume. Rows mark Claude Code's cost as an estimate (`costIsEstimate`) and carry the allowance snapshot (`subscription`); each invocation appends the allowance at its start and end to `usage.jsonl`. Real Codex runs need `BENCH_CODEX_AUTH=chatgpt-login`; its default model is `gpt-6-luna` at reasoning effort `BENCH_CODEX_EFFORT` (`medium`). Rules: [benchmarks](../docs/benchmarks.md#harnesses-as-run), code: `agent/usage.mjs`. **Login files:** before a session's transcript and row are saved, they are checked against the secrets in the local Claude Code and Codex login files (`agent/credentials.mjs`). On a match, the copy is redacted, the session is invalid and the job stops with exit 3; sign out and back in before resuming. `BENCH_CREDENTIAL_FILES=label=path,...` replaces the files checked, for tests.
+
+**Replacement report.** Every agent job also writes `replacement.json` and `replacement.md` ([rules](../docs/benchmarks.md#outcome-of-each-run)): success with every outcome class, blockers and workarounds, inference per successful outcome with the token split, safety and reports, per-session figures with the worst case, the selection rate and the model gap. `--report` rewrites it from `runs.jsonl` without running anything. The existing `summary.md` is unchanged.
 
 The commands below run one layer directly, without the job wrapper.
 
