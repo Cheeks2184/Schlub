@@ -21,7 +21,7 @@ The arms, harnesses, tools, limits and host are the baseline's ([setup](../basel
 | Run | Build | Configurations | Tasks and seeds | Sessions |
 | --- | --- | --- | --- | ---: |
 | Targeted | `d91e1ff` (experiments and bench tooling, before the review fixes) | control (no experiment) and each experiment alone: Haiku and Luna 7, Opus 5 (`strict-expect` and `single-copy` skipped on Opus: the first lost on Haiku, the second targets Codex) | the baseline's 14 tasks, seeds 1–3 | 798 |
-| Final | `13b88ca` (review fixes and the run-found fixes below) | candidate A and candidate B ([below](#final-development-comparison)), plus a three-way report run | 14 tasks, seeds 1–10; three-way: 7 tasks, seeds 1–5 | 1,155 |
+| Final | `a643e24` (review fixes and the run-found fixes below). A first start on `13b88ca` was stopped after 130 sessions when the heading fix landed; its partial rows are kept on the bench host and not analysed | candidate A and candidate B ([below](#final-development-comparison)), plus a three-way report run | 14 tasks, seeds 1–10; three-way: 7 tasks, seeds 1–5 | 1,155 |
 
 Each configuration and seed was its own job, interleaved seed by seed so time of day and rate limits fall evenly on every configuration. The per-seed jobs were merged for analysis only. `bench/lib/s13-measures.mjs` pairs each experiment with its control by task and seed and gives the task-cluster bootstrap interval of every difference ([bench README](../../../bench/README.md#s13-hypothesis-measures)). Its output per arm is in [targeted/](targeted/).
 
