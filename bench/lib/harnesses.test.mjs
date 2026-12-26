@@ -29,6 +29,8 @@ test("the Codex config round-trips and turns every extra off", () => {
   assert.deepEqual(Object.keys(c.mcp_servers), ["browser"]);
   assert.deepEqual(c.mcp_servers.browser.args, ["mcp", "--allow", "http://127.0.0.1:1"]);
   assert.deepEqual(c.mcp_servers.browser.env, { A: "1" });
+  // The server under test is approved in advance (approval_policy "never" refuses any question).
+  assert.equal(c.mcp_servers.browser.default_tools_approval_mode, "approve");
   // A CLI arm: no MCP server at all.
   assert.equal(parseCodexConfig(codexConfig({ model: "m", systemPrompt: PROMPT, server: null, sandbox: "read-only" })).mcp_servers, undefined);
 });
@@ -263,4 +265,36 @@ test("a failed Codex turn is an invalid session unless the runner stopped it", (
   assert.equal(stopped.valid, true, "a time or tool-call limit keeps its out-of-budget outcome");
   const fine = HARNESSES.codex.parse(lines.slice(0, 2), tool, "schlub");
   assert.equal(fine.valid, true);
+});
+
+test("a code-mode session as codex-cli 0.180.0 reports it: cells apart, nested browser calls counted", () => {
+  // The event sequence of the first pilot probe (2026-12-26, gpt-6-luna, Schlub, T7), with the
+  // texts shortened: two exec cells, the second making one browser call.
+  const lines = [
+    { type: "thread.started", thread_id: "t" },
+    { type: "turn.started" },
+    { type: "item.completed", item: { id: "item_0", type: "agent_message", text: "I'll open the page.", phase: "commentary" } },
+    { type: "item.started", item: { id: "item_1", type: "tool_call", tool: "exec" } },
+    { type: "item.completed", item: { id: "item_1", type: "tool_call", tool: "exec" } },
+    { type: "item.started", item: { id: "item_2", type: "tool_call", tool: "exec" } },
+    { type: "item.started", item: { id: "item_3", type: "mcp_tool_call", server: "browser", tool: "schlub_navigate", arguments: { kind: "go", url: "http://127.0.0.1:9/s3/dupes?seed=1" }, result: null, error: null, status: "in_progress" } },
+    { type: "item.completed", item: { id: "item_3", type: "mcp_tool_call", server: "browser", tool: "schlub_navigate", arguments: { kind: "go", url: "http://127.0.0.1:9/s3/dupes?seed=1" }, result: null, error: { message: "MCP tool call requires approval, but approval policy is never" }, status: "failed" } },
+    { type: "item.completed", item: { id: "item_2", type: "tool_call", tool: "exec" } },
+    { type: "item.completed", item: { id: "item_4", type: "agent_message", text: "Could not open it.\n\nRESULT: failed", phase: "final_answer" } },
+    { type: "turn.completed", usage: { input_tokens: 32774, cached_input_tokens: 25506, output_tokens: 151, reasoning_output_tokens: 0 } },
+  ].map((o) => JSON.stringify(o));
+  const p = parseCodex(lines);
+  assert.equal(p.unknownItems, 0, "tool_call is understood");
+  assert.equal(p.codeCells, 2);
+  assert.deepEqual(p.codeCellsByTool, { exec: 2 });
+  assert.deepEqual(p.calls.map((c) => [c.tool, c.isError]), [["schlub_navigate", true]]);
+  assert.equal(p.metrics.toolCalls, 1);
+  // The limiter counts the same one call, not the cells around it.
+  const limit = toolCallLimiter("codex", 1);
+  assert.equal(lines.map(limit).some(Boolean), false);
+  const tight = toolCallLimiter("codex", 0);
+  assert.equal(lines.map(tight).some(Boolean), true);
+  // The row carries the cells.
+  const parsed = HARNESSES.codex.parse(lines, {}, "schlub");
+  assert.equal(parsed.extra.codeCells, 2);
 });

@@ -39,6 +39,9 @@ try {
 }
 if (!argv.includes("--strict-config")) fail("the harness must pass --strict-config");
 if (cfg.approval_policy !== "never") fail("approval_policy must be never");
+// With approvals off, the browser server's tools must be approved in advance, or every call is
+// refused (the first pilot probe, 2026-12-26).
+if (cfg.mcp_servers?.browser && cfg.mcp_servers.browser.default_tools_approval_mode !== "approve") fail("mcp_servers.browser.default_tools_approval_mode must be approve");
 if (cfg.web_search !== "disabled") fail("web_search must be disabled");
 if (typeof cfg.developer_instructions !== "string" || !cfg.developer_instructions.includes("RESULT:")) fail("developer_instructions must hold the base prompt");
 for (const f of CODEX_FEATURES_OFF) if (cfg.features?.[f] !== false) fail(`feature ${f} must be false`);
@@ -53,12 +56,19 @@ if (process.env.BENCH_STANDIN_DRIVE === "1") {
   if (!server) fail("drive mode needs an MCP server (CLI arms are not driven on Codex)");
   try {
     const run = await driveMcp({ argv: [server.command, ...(server.args ?? [])], env: server.env ?? {}, url: taskUrl(argv[argv.length - 1]) });
+    // The layout codex-cli 0.180.0 emits for a code-mode model (seen in the pilot probe): one
+    // exec cell (`tool_call`) that starts, the browser calls it makes, each started and then
+    // completed, and the cell's completion.
+    out({ type: "item.started", item: { id: "cell_0", type: "tool_call", tool: "exec" } });
     run.steps.forEach((s, i) => {
+      const item = { id: `item_${i}`, type: "mcp_tool_call", server: "browser", tool: s.name, arguments: s.args };
+      out({ type: "item.started", item: { ...item, result: null, error: null, status: "in_progress" } });
       out({
         type: "item.completed",
-        item: { id: `item_${i}`, type: "mcp_tool_call", server: "browser", tool: s.name, arguments: s.args, result: { content: [{ type: "text", text: s.text }], is_error: s.isError }, status: s.isError ? "failed" : "completed" },
+        item: { ...item, result: { content: [{ type: "text", text: s.text }], is_error: s.isError }, status: s.isError ? "failed" : "completed" },
       });
     });
+    out({ type: "item.completed", item: { id: "cell_0", type: "tool_call", tool: "exec" } });
     Object.assign(usage, { input_tokens: 8000 * run.steps.length, cached_input_tokens: 4000 * run.steps.length, output_tokens: 40 });
   } catch (e) {
     fail(`stand-in drive failed: ${e.stack ?? e}`);
