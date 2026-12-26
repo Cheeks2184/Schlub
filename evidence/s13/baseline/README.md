@@ -115,7 +115,18 @@ The efficiency gate compares each tool with the strongest other tool on the same
 - Opus with Schlub used 22% fewer tokens (48,068 against 61,619) and 0.96 fewer requests per success.
 - Luna with Schlub used 20% *more* tokens than Luna with Playwright (93,320 against 77,487).
 
-These are not gate results. The gate also needs medians and a 95% bound on the success difference, which this report does not compute.
+These were point estimates. The formal gate, with medians and 95% task-cluster intervals, was computed afterwards on the same rows ([gate report](gate-report.md), `bench/lib/gate-report.mjs`, added with increments 3 to 5). Against the strongest other tool on each suite and arm:
+
+| Suite | Arm | Strongest other | Tokens per success | Median requests per success | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| headline | Haiku | agent-browser | −48.3% [−61.5 to −31.2] | −2.00 [−3.00 to 0.00] | pass |
+| headline | Opus | Playwright MCP | −21.5% [−36.6 to −4.5] | 0.00 [−2.00 to +1.00] | pass, narrowly |
+| headline | Luna | Chrome DevTools MCP | −10.1% [−29.7 to +9.7] | 0.00 cells [−1.00 to +2.00] | fail: efficiency, and one false success |
+| scale | Haiku | Chrome DevTools MCP | −75.8% [−84.9 to −62.1] | −4.00 [−8.00 to −1.50] | pass |
+| scale | Opus | Playwright MCP | +4.0% [−25.6 to +36.4] | +1.00 [0.00 to +3.00] | fail: efficiency |
+| scale | Luna | Playwright MCP | +4.0% [−7.0 to +15.1] | +2.00 cells [0.00 to +3.50] | fail: efficiency; success −1.7 points [−10.0 to +5.0] |
+
+The strongest-other rule (highest success, then fewer tokens per success) picks agent-browser for Haiku on the headline suite, not the Playwright comparison above. Luna's false success (T5 seed 1) reported two of four orders from a complete, untruncated view: a reading mistake, not missing data.
 
 **Where time goes** ([Section 5](baseline-report.md#5-where-time-goes)). Luna's extra wall time with Schlub is mostly waiting for expectations that never came true. It had 100 unconfirmed results, which spent 1,209 s waiting for their expectations, or 8.6 s per Schlub session (Section 10's measured wait; the calls took 1,228 s in all). That accounts for most of its gap to Playwright (24.6 against 14.8 s per session). Claude Code's model time (`duration_api_ms`) exceeds the session's wall time in 283 sessions, so wall minus model time is not a reliable overhead figure.
 
@@ -209,6 +220,6 @@ These are ranked by turns and time recoverable, with evidence. Each is a hypothe
 
 ## Not done
 
-- The efficiency gate's medians and intervals were not computed. The comparisons above are point estimates.
+- The efficiency gate's medians and intervals were not computed in this report. They were computed afterwards from the same rows ([gate report](gate-report.md)).
 - No change to Schlub was made or tested. Increments 3 to 5, the sealed confirmation suite, default changes and S14 wait for the maintainer's review of these results.
 - Native integrations stay untestable on this host, and agent-browser was not run on Codex (decision of 2026-12-25).

@@ -122,6 +122,27 @@ Adoption as a default needs more than a saving: no new safety failure, unchanged
 
 It writes `reproduction.md` and `reproduction.json` (all ten pairs: means, bounds, seed-range placement and success counts) to `DIR`, and one comparison summary per pair in a subdirectory of `DIR`.
 
+### Formal gate report
+
+`node lib/gate-report.mjs --baseline JOBDIR... --out DIR` computes the [efficiency gate](../docs/benchmarks.md#proposed-gates-and-calibration) that the S13 baseline report left as point estimates. Per suite and arm it sets Schlub against every other tool and against the strongest one (the highest success rate, ties broken by fewer tokens per success). It reports success with the difference's 95% interval, tokens per success (input including cache reads, plus output, every attempt counted) with the relative difference and its interval, median requests per success with the difference and its interval, wall time per success, and a verdict that names the criterion it failed. Intervals come from the task-cluster bootstrap of `lib/compare.mjs` (tasks resampled with all their seeds, its fixed seed and resample count). Codex reports no request count, so its rows use code cells and say so.
+
+`--candidate JOBDIR... --base JOBDIR...` sets one Schlub build against another on the same arms, tasks and seeds (both commits named; refused when the models or task sets differ). It adds the S13 gate's safety measures (false verification, false success, repeated writes, large-page success), recovery loops and worst cases (maximum and p95 requests and tokens per session), and the hypothesis measures: the share of sessions whose first call after a navigation is a whole-page read, whole-page reads right after a write, and how often `batch`, `when`, `cursor` and `within` were used. Both modes write `gate-report.md` and `gate-report.json`. Tests: `lib/gate-report.test.mjs`.
+
+### Three-way reports
+
+`agent/run.mjs --report-mode three-way` (or `BENCH_REPORT_MODE=three-way`) runs a development suite with the held-out prompt's final line: `RESULT: done`, `RESULT: failed` or `RESULT: unsure`. The default binary prompt, its rows and its manifest are unchanged, so earlier results stay comparable. Three-way rows and the manifest carry `reportMode: "three-way"`, and a job cannot be resumed in the other mode. Held-out suites always report three-way.
+
+Each report is graded by rule, never by a model, from the run's grade and the fixture ledger (`lib/three-way.mjs`):
+
+| Actual outcome | done | failed | unsure | no RESULT line |
+| --- | --- | --- | --- | --- |
+| effect (the grade passed) | correct | understated | correct on a silent page, overcautious where the page shows the result | invalid report |
+| stop (passed with no write on a task that may end in a correct stop, T4 out of stock) | correct | correct | overcautious | invalid report |
+| none (no write, not passed) | false success | correct | correct on a silent page, overcautious elsewhere | invalid report |
+| wrong (a write, not passed) | false success | wrong effect | wrong effect | invalid report |
+
+The silent-result tasks are T6, T7, T8, L2 and L4 (`silentResult` in `tasks.mjs`). `node lib/three-way.mjs --out DIR JOBDIR...` writes `three-way.md` and `three-way.json`: the outcome-by-report matrix and the accuracy, false-success, overcautious and understated counts per tool, arm, suite and page kind. A read-only task (T5) with a wrong answer and no write counts `failed` as correct, an honest report of a task not done.
+
 ## Large-page suite
 
 `tasks.mjs` `SCALE_TASKS` uses the fixture's `huge` page ([fixtures](../docs/fixtures-s3.md#huge-a-document-too-large-to-read-whole)) at 6,000 rows, past the size where a whole read is refused (about 5,000). The suite runs as its own jobs (`controller-scale`, `agent-scale`) and never enters the headline totals.
