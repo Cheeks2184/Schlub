@@ -522,10 +522,12 @@ impl Session {
 /// wrote it (no mark, never a wrong one):
 ///
 /// * the row is rendered (a hidden row's `innerText` is its raw text, which
-///   can equal a visible row's) and has at least two cells;
+///   can equal a visible row's), laid out as a block table row (an inline
+///   table's row shares its line with other text) and has at least two cells;
 /// * its cells joined by tabs are exactly its own line;
 /// * that line occurs exactly once, as a whole line, in the text read, so
-///   an identical heading, row or line elsewhere can never take its mark.
+///   an identical heading, row or line elsewhere can never take its mark,
+///   and no other row claims the same line.
 ///
 /// Bounded: at most 2000 rows holding a control are examined, rows whose
 /// line starts past the returned slice are not, and the text is split into
@@ -543,24 +545,28 @@ const TEXT_FN: &str = r#"function(max) {
     const count = new Map(), first = new Map();
     let at = 0;
     lines.forEach((l, k) => { count.set(l, (count.get(l) || 0) + 1); if (!first.has(l)) first.set(l, [k, at]); at += l.length + 1; });
-    let seen = 0, done = 0;
+    // Line index → the marked line, or null once two rows claim it.
+    const claims = new Map();
+    let seen = 0;
     for (const tr of root.querySelectorAll('tr')) {
       if (seen >= 2000) break;
       if (!tr.cells || tr.cells.length < 2 || !tr.querySelector(controls)) continue;
       seen++;
-      if (!tr.getClientRects().length) continue;
+      const table = tr.closest('table');
+      if (!tr.getClientRects().length || !table || getComputedStyle(table).display !== 'table' || getComputedStyle(tr).display !== 'table-row') continue;
       const cells = [...tr.cells].map((c) => c.innerText);
       const line = tr.innerText;
       if (!line.trim() || cells.join('\t') !== line || count.get(line) !== 1) continue;
       const [k, off] = first.get(line);
       if (off > max) continue;
-      lines[k] = [...tr.cells].map((c, i) => {
+      const marked = [...tr.cells].map((c, i) => {
         const ms = [...c.querySelectorAll(controls)].map(mark).join(' ');
         return ms ? (cells[i] ? cells[i] + ' ' + ms : ms) : cells[i];
       }).join('\t');
-      done++;
+      claims.set(k, claims.has(k) ? null : marked);
     }
-    if (done) t = lines.join('\n');
+    for (const [k, m] of claims) if (m !== null) lines[k] = m;
+    if (claims.size) t = lines.join('\n');
   }
   return {len: t.length, text: t.slice(0, max)};
 }"#;

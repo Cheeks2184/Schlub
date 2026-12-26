@@ -1723,8 +1723,10 @@ fn table_page(seed: u32) -> String {
 /// a header row, two rows with an Active checkbox and a footer row of `th`
 /// cells (Chrome makes those column headers too, yet the row is data); two
 /// one-row tables with the identical line `Ann<TAB>`, one with an unchecked
-/// box and one without; and a "Prices" table with other columns. Static: the
-/// page records nothing.
+/// box and one without; a block row `Cy` (unchecked) and an inline table's row
+/// `Cy` (checked) whose text shares a line with "Note"; a "Contacts" table
+/// with a two-row header group; and a "Prices" table with other columns.
+/// Static: the page records nothing.
 fn tables_page(seed: u32) -> String {
     let body = r##"<h1>Tables</h1>
 <div style="display:none"><table aria-label="Archive"><tr><td>Alice</td><td><input type="checkbox" aria-label="Alice archived" checked></td></tr></table></div>
@@ -1735,6 +1737,12 @@ fn tables_page(seed: u32) -> String {
 </table>
 <table aria-label="Notes"><tr><td>Ann</td><td></td></tr></table>
 <table aria-label="Flags"><tr><td>Ann</td><td><input type="checkbox" aria-label="Ann flagged"></td></tr></table>
+<table aria-label="People"><tr><td>Cy</td><td><input type="checkbox" aria-label="Cy invited"></td></tr></table>
+<div>Note <table aria-label="Inline" style="display:inline-table"><tr><td>Cy</td><td><input type="checkbox" aria-label="Cy inline" checked></td></tr></table></div>
+<table aria-label="Contacts">
+<thead><tr><th scope="col">Name</th><th scope="colgroup" colspan="2">Contact</th></tr><tr><th scope="col">Who</th><th scope="col">Email</th><th scope="col">Phone</th></tr></thead>
+<tbody><tr><td>Dee</td><td>dee@example.test</td><td>555</td></tr></tbody>
+</table>
 <table aria-label="Prices">
 <thead><tr><th scope="col">Item</th><th scope="col">Price</th></tr></thead>
 <tbody><tr><td>Mug</td><td>4</td></tr></tbody>

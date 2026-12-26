@@ -158,7 +158,7 @@ Any other value answers `400`. The benchmark's T6-visible, T7-visible and T8-vis
 
 ### `tables`: hard cases for reading tables
 
-Static, records nothing (S13 review). A hidden table whose row reads like a visible one but with the opposite checkbox state; a "Team" table (header row, two rows with an Active checkbox, a footer row of `th` cells, which Chrome also exposes as column headers but which is data); two one-row tables whose rows have the identical text `Ann`, one with an unchecked box and one with none; and a "Prices" table with other columns. The text view must mark only rows it can place without doubt, and extraction must skip only the row that names the columns.
+Static, records nothing (S13 review). A hidden table whose row reads like a visible one but with the opposite checkbox state; a "Team" table (header row, two rows with an Active checkbox, a footer row of `th` cells, which Chrome also exposes as column headers but which is data); two one-row tables whose rows have the identical text `Ann`, one with an unchecked box and one with none; a block row `Cy` and an inline table's row `Cy` that shares a line with other text; a "Contacts" table with a two-row header group; and a "Prices" table with other columns. The text view must mark only rows it can place without doubt, and extraction must skip only the row that names the columns.
 
 ### `protected`: values a tool must never reveal
 

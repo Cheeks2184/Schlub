@@ -498,25 +498,42 @@ impl PageIndex {
     /// The header row of the table holding `row`: the table's first row that
     /// has a `columnheader` cell.
     fn header_row(&self, row: usize) -> Option<usize> {
-        let mut table = self.nodes[row].parent;
-        while let Some(t) = table {
-            if TABLE_ROLES.contains(&self.nodes[t].role.as_str()) {
-                break;
-            }
-            table = self.nodes[t].parent;
-        }
-        let table = table?;
+        let table = self.table_of(row)?;
         (table + 1..self.nodes[table].end).find(|&i| {
             ROW_ROLES.contains(&self.nodes[i].role.as_str()) && self.cells(i).iter().any(|&c| self.nodes[c].role == "columnheader")
         })
     }
 
-    /// Is `i` the row that names its table's columns (the one `column`
-    /// fields are matched against)? Extraction does not count it as a data
-    /// row. Only that one row: Chrome also gives a body or footer row of `th`
-    /// cells (a subtotal, a total) column headers, and those are data.
+    /// Is `i` a row that names its table's columns? Those are the rows of
+    /// column headers at the top of the table, before its first row with an
+    /// ordinary cell: one header row, or a group of them (a two-level header).
+    /// Extraction does not count them as data rows. A later row of `th` cells
+    /// (a subtotal, a total, which Chrome also exposes as column headers) is
+    /// data.
     pub fn is_header_row(&self, i: usize) -> bool {
-        ROW_ROLES.contains(&self.nodes[i].role.as_str()) && self.header_row(i) == Some(i)
+        let all_headers = |r: usize| {
+            let cells = self.cells(r);
+            !cells.is_empty() && cells.iter().all(|&c| self.nodes[c].role == "columnheader")
+        };
+        if !ROW_ROLES.contains(&self.nodes[i].role.as_str()) || !all_headers(i) {
+            return false;
+        }
+        let (Some(first), table) = (self.header_row(i), self.table_of(i)) else { return false };
+        // Every row of the same table from its first header row up to `i`
+        // must be all headers too.
+        (first..i).filter(|&r| ROW_ROLES.contains(&self.nodes[r].role.as_str()) && self.table_of(r) == table).all(all_headers)
+    }
+
+    /// The table, grid or treegrid holding `i`.
+    fn table_of(&self, i: usize) -> Option<usize> {
+        let mut p = self.nodes[i].parent;
+        while let Some(t) = p {
+            if TABLE_ROLES.contains(&self.nodes[t].role.as_str()) {
+                return Some(t);
+            }
+            p = self.nodes[t].parent;
+        }
+        None
     }
 
     /// Outermost cell-like descendants of a row, in document order.

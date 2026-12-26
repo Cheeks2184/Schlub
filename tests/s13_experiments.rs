@@ -437,10 +437,15 @@ async fn text_view_marks_only_rows_it_can_place() {
     assert!(lines.contains(&"Bob\t[x]"), "{text:?}");
     assert!(lines.contains(&"Total\t1"), "{text:?}");
     assert_eq!(lines.iter().filter(|l| **l == "Ann\t").count(), 2, "an identical line twice: neither is marked: {text:?}");
+    // An inline table's row shares a line with other text, so its own line is
+    // never a whole line: the block row whose line it resembles keeps its own
+    // state, and the inline one is not marked.
+    assert!(lines.contains(&"Cy\t[ ]"), "{text:?}");
+    assert!(lines.contains(&"Note Cy\t"), "{text:?}");
     h.close().await;
 }
 
-/// Extraction of a table: the header row is not a data row;/// Extraction of a table: the header row is not a data row; a column name is
+/// Extraction of a table: the header row is not a data row; a column name is
 /// matched ignoring letter case; a column no header has is reported once, with
 /// the table's headers, rather than as a null and an issue in every row.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -496,6 +501,11 @@ async fn extraction_keeps_footer_rows_and_reports_columns_per_table() {
     let rows = d["rows"].as_array().unwrap();
     let names: Vec<&Value> = rows.iter().map(|r| &r[1]).collect();
     assert_eq!(names, [&json!("Alice"), &json!("Bob"), &json!("Total")], "header skipped, footer kept: {d}");
+    // A two-row header group is skipped whole.
+    let d = h
+        .ok("extract", json!({"rows": {"role": "row", "within": {"role": "table", "name": "Contacts"}}, "fields": [{"key": "who"}]}))
+        .await;
+    assert_eq!(d["total"], 1, "{d}");
     assert_eq!((rows[0][2].clone(), rows[1][2].clone()), (json!(false), json!(true)), "{d}");
 
     let d = h.ok("extract", json!({"rows": {"role": "row"}, "fields": [{"key": "price", "column": "Price", "type": "integer"}]})).await;
@@ -508,7 +518,7 @@ async fn extraction_keeps_footer_rows_and_reports_columns_per_table() {
     h.close().await;
 }
 
-/// A target that has not appeared is reported once the page has stayed quiet,/// A target that has not appeared is reported once the page has stayed quiet,
+/// A target that has not appeared is reported once the page has stayed quiet,
 /// with nothing sent; a target that a quiet timer adds within the quiet period
 /// is still found and acted on. (Baseline: a button sought inside a heading,
 /// which holds none, waited the full 10 s twelve times. That case now answers
