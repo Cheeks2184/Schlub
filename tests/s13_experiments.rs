@@ -476,6 +476,29 @@ async fn extraction_names_unknown_columns_and_skips_the_header_row() {
         "{d}"
     );
     assert!(d.get("issues").is_none(), "no per-row issue for a column the table lacks: {d}");
+    // A column whose cells hold only a checkbox reads as its state, as the
+    // checkbox itself would, rather than the cell's empty text (Luna read a
+    // blank Paid column in S13's matched runs). The Link column, a link with
+    // text, still reads as text.
+    let d = h
+        .ok(
+            "extract",
+            json!({"rows": {"role": "row"}, "limit": 100, "fields": [
+                {"key": "paid", "column": "Paid", "type": "boolean"},
+                {"key": "paid_text", "column": "Paid"},
+                {"key": "link", "column": "Link"}
+            ]}),
+        )
+        .await;
+    let rows = d["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), truth.len(), "{d}");
+    for (row, t) in rows.iter().zip(&truth) {
+        assert_eq!(row[1], t.paid, "{d}");
+        assert_eq!(row[2], t.paid.to_string(), "{d}");
+        assert!(row[3].as_str().is_some_and(|l| !l.is_empty()), "{d}");
+    }
+    assert!(truth.iter().any(|t| t.paid) && truth.iter().any(|t| !t.paid), "both states occur");
+    assert!(d.get("issues").is_none(), "{d}");
     // Asking for the header rows themselves still finds them.
     let d = h.ok("extract", json!({"rows": {"role": "row", "hasText": "Customer"}, "fields": [{"key": "t"}]})).await;
     assert_eq!(d["total"], 1, "{d}");

@@ -57,6 +57,8 @@ fn cut_chars(s: &str, max: usize) -> String {
 }
 
 const TABLE_ROLES: &[&str] = &["table", "grid", "treegrid"];
+/// Controls whose state a textless table cell reads as ([`PageIndex::lone_toggle`]).
+const TOGGLE_ROLES: &[&str] = &["checkbox", "radio", "switch", "menuitemcheckbox", "menuitemradio"];
 const ROW_ROLES: &[&str] = &["row"];
 const CELL_ROLES: &[&str] = &["cell", "gridcell", "columnheader", "rowheader"];
 
@@ -488,6 +490,26 @@ impl PageIndex {
         };
         let cells = self.cells(row);
         if cells.len() == heads.len() { Ok(cells[pos]) } else { Err(ColumnMiss::NoCell) }
+    }
+
+    /// The one checkbox, radio or switch in a table cell that has no text of
+    /// its own, if there is exactly one. Such a cell's text is empty, so a
+    /// column read of it would answer `""` whatever its state: S13's orders
+    /// table read that way gave GPT-6 Luna a blank Paid column, and it
+    /// answered from guesses. Extraction reads the control's state instead.
+    /// A cell with text, or with no or several such controls, is left to its
+    /// text.
+    pub fn lone_toggle(&self, cell: usize) -> Option<usize> {
+        if !self.nodes[cell].text.trim().is_empty() {
+            return None;
+        }
+        let mut found = (cell + 1..self.nodes[cell].end).filter(|&i| {
+            !self.nodes[i].ignored && TOGGLE_ROLES.contains(&self.nodes[i].role.as_str()) && self.nodes[i].prop("checked").is_some()
+        });
+        match (found.next(), found.next()) {
+            (Some(t), None) => Some(t),
+            _ => None,
+        }
     }
 
     /// The header cells of the table holding `row`, if it has a header row.
@@ -930,6 +952,37 @@ pub mod tests {
         assert!(!idx.is_header_row(r1) && !idx.is_header_row(r2));
         assert!(!idx.is_header_row(foot), "a total row of th cells is data, not the header");
         assert_eq!(idx.cell_in_column(foot, "Qty").ok(), idx.by_backend(15), "and it reads by column");
+    }
+
+    /// A textless cell with one toggle reads as that toggle; a cell with
+    /// text, two toggles or none is left to its text.
+    #[test]
+    fn a_textless_cell_names_its_lone_toggle() {
+        let checked = |v: Value, on: &str| {
+            let mut v = v;
+            v["properties"] = json!([{"name": "checked", "value": {"type": "tristate", "value": on}}]);
+            v
+        };
+        let raw = vec![
+            ax("1", "RootWebArea", "", &["r"], Some(1)),
+            with_parent(ax("r", "row", "", &["a", "b", "c", "d"], Some(2)), "1"),
+            with_parent(ax("a", "cell", "", &["a1"], Some(3)), "r"),
+            with_parent(checked(ax("a1", "checkbox", "Paid #1", &[], Some(4)), "true"), "a"),
+            with_parent(ax("b", "cell", "", &["b1", "b2"], Some(5)), "r"),
+            with_parent(checked(ax("b1", "checkbox", "Yes", &[], Some(6)), "false"), "b"),
+            with_parent(checked(ax("b2", "checkbox", "No", &[], Some(7)), "false"), "b"),
+            with_parent(ax("c", "cell", "", &["c1", "c2"], Some(8)), "r"),
+            with_parent(checked(ax("c1", "checkbox", "Paid", &[], Some(9)), "true"), "c"),
+            with_parent(ax("c2", "StaticText", "paid in full", &[], Some(10)), "c"),
+            with_parent(ax("d", "cell", "", &["d1"], Some(11)), "r"),
+            with_parent(ax("d1", "button", "Open", &[], Some(12)), "d"),
+        ];
+        let idx = PageIndex::from_ax(&raw).unwrap();
+        let cell = |b| idx.by_backend(b).unwrap();
+        assert_eq!(idx.lone_toggle(cell(3)), idx.by_backend(4));
+        assert_eq!(idx.lone_toggle(cell(5)), None, "two toggles: which one is the cell's is a guess");
+        assert_eq!(idx.lone_toggle(cell(8)), None, "a cell with text reads as text");
+        assert_eq!(idx.lone_toggle(cell(11)), None, "a button has no state to read");
     }
 
     #[test]

@@ -19,7 +19,9 @@ use crate::limits;
 use crate::protocol::outcome::{Effect, ErrorCode};
 
 /// Contract revision. Changes whenever a schema, example or default changes.
-pub const SCHEMA_REVISION: &str = "2026-12-24.pre-s6";
+/// S13 (2026-12-26): no argument added, but defaults and answers changed
+/// (first view on navigate, `changes` on writes, extraction of toggle cells).
+pub const SCHEMA_REVISION: &str = "2026-12-26.s13";
 
 /// MCP behavior hints for a tool.
 #[derive(Debug, Clone, Copy)]
@@ -437,7 +439,7 @@ fn args_schema_inner(op: &str, d: Detail) -> Option<Value> {
                 "rows": selector(d),
                 "fields": {"type": "array", "minItems": 1, "maxItems": limits::MAX_EXTRACT_FIELDS, "items": closed(json!({
                     "key": {"type": "string", "pattern": "^[A-Za-z0-9_]{1,64}$"},
-                    "column": {"type": "string", "minLength": 1, "maxLength": limits::MAX_NAME_BYTES, "description": "Table rows: the cell under the header with this name (letter case ignored). An unknown name is reported in `unmatched` with the table's headers."},
+                    "column": {"type": "string", "minLength": 1, "maxLength": limits::MAX_NAME_BYTES, "description": "Table rows: the cell under the header with this name (letter case ignored). An unknown name is reported in `unmatched` with the table's headers. A cell holding only a checkbox, radio or switch reads as its checked state."},
                     "selector": selector_at(true, d),
                     "nth": {"type": "integer", "minimum": 0, "maximum": limits::MAX_FIELD_NTH, "description": "Take the n-th selector match (0-based) instead of reporting ambiguous."},
                     "read": {"type": "string", "enum": ["text", "href", "checked", "selected", "accessibleName"], "description": "Default text."},

@@ -290,6 +290,21 @@ impl Session {
             },
         };
         let n = &idx.nodes[node];
+        // A column cell with no text but one checkbox, radio or switch reads
+        // as that control's state (`true`/`false`, or `"true"`/`"false"` as a
+        // string; `mixed` for a mixed box), as `read: "checked"` on it would:
+        // its text is always empty, whatever its state. The text view marks
+        // the same cells `[x]`/`[ ]`.
+        if f.read == FieldRead::Text
+            && f.column.is_some()
+            && f.selector.is_none()
+            && let Some(t) = idx.lone_toggle(node)
+        {
+            return Ok(match idx.nodes[t].prop("checked").and_then(tristate) {
+                Some(b) => convert(Raw::Bool(b), f.ty),
+                None => (Value::Null, Some("mixed")),
+            });
+        }
         let raw = match f.read {
             FieldRead::Text => Raw::Text(n.text.clone(), n.text.len() >= MAX_TEXT),
             FieldRead::AccessibleName => Raw::Text(n.name.clone(), false),
