@@ -79,7 +79,7 @@ const SUITE_ORDER = ["headline", "scale", "visible", "diagnostic"];
 const SELECTION_CAPABILITIES = ["batch", "when", "cursor", "within"];
 
 const isNum = (x) => typeof x === "number" && Number.isFinite(x);
-const sumOrNull = (rows, f) => {
+export const sumOrNull = (rows, f) => {
   let s = 0;
   for (const r of rows) {
     const v = f(r);
@@ -88,7 +88,7 @@ const sumOrNull = (rows, f) => {
   }
   return s;
 };
-const medianOf = (xs) => {
+export const medianOf = (xs) => {
   if (!xs.length) return null;
   const s = [...xs].sort((a, b) => a - b);
   const m = s.length >> 1;

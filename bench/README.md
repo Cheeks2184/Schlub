@@ -143,6 +143,10 @@ Each report is graded by rule, never by a model, from the run's grade and the fi
 
 The silent-result tasks are T6, T7, T8, L2 and L4 (`silentResult` in `tasks.mjs`). `node lib/three-way.mjs --out DIR JOBDIR...` writes `three-way.md` and `three-way.json`: the outcome-by-report matrix and the accuracy, false-success, overcautious and understated counts per tool, arm, suite and page kind. A read-only task (T5) with a wrong answer and no write counts `failed` as correct, an honest report of a task not done.
 
+### S13 hypothesis measures
+
+`node lib/s13-measures.mjs --base JOBDIR --arm JOBDIR [--arm JOBDIR ...] --out DIR` pairs each experiment arm with a control job of the same build by task and seed, within each suite, and writes `summary.md` and `summary.json`. It reuses gate-report's per-job totals, whole-page reads and cluster bootstrap, and adds the measures it lacks: compact-tool use (`then` on an act, `until` on an observe) read from the tool inputs in both harnesses' transcripts (Codex records Schlub calls as MCP items with their arguments; its exec cells carry no code text, so no text search is used); the other S13 capabilities per session; tool results that were Schlub `invalid_request` errors; paired differences for success, requests, tokens, tool calls, wall time and the flow figures; the H6 wall-time block over the `silentResult` tasks; and the verified-to-unknown pairs. Refused unless the arm and control share a build, binaries, fixture, model, harness and limits, the arm has its experiment and the control has none. Tests: `lib/s13-measures.test.mjs`.
+
 ## Large-page suite
 
 `tasks.mjs` `SCALE_TASKS` uses the fixture's `huge` page ([fixtures](../docs/fixtures-s3.md#huge-a-document-too-large-to-read-whole)) at 6,000 rows, past the size where a whole read is refused (about 5,000). The suite runs as its own jobs (`controller-scale`, `agent-scale`) and never enters the headline totals.
