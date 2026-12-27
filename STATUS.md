@@ -127,7 +127,14 @@ S6 has not started. By [D17](docs/decisions/D17-replacement-readiness.md) it now
   - Opus's tokens are flat.
 - **Checks on `c4730b5`** ([results](evidence/s13/increments/README.md#gates-and-tests-on-the-proposed-default)): S1, S2, S3, the S5 boundary gate and the clean-install check pass; workspace tests 361/361; bench tests 265/265; the scripted controller is 94/95 on the default (one diagnostic late-banner race, refused with nothing sent; two repeats 65/65) and 95/95 on the pre-S13 settings. The independent and Codex review findings are fixed. The sealed suite was not run or read.
 
-**Next.** The maintainer decides whether to run the 1,400-session sealed confirmation on `c4730b5` as planned, and whether to merge PR #21. S14 waits.
+**S13 sealed confirmation (2026-12-27, [evidence](evidence/s13/sealed/README.md)).** Approved by the maintainer and run once as planned: 1,400 sessions on suite 2 (candidate `c4730b5`, control `9ac3c8f`, Playwright MCP, Chrome DevTools MCP, agent-browser; Haiku 5.5, Opus 5.5, GPT-6 Luna). All sessions were valid and no job stopped; allowance used: Claude seven-day 9% → 11%, Codex weekly 6% → 9%.
+
+- **No verdict: write grading did not work.** None of the 830 sessions that recorded a write passed, on any tool, model or build. Success, false success, false verification, report correctness and every per-success figure are therefore invalid, and the formal gate cannot be decided from this run.
+- The likely cause is the interface between the harness's ledger (`[action, item]` pairs) and the sealed suite's grader, whose contract is sealed. Confirming it needs someone with access to the suite.
+- Nothing was fixed or rerun. No task, row or transcript was read.
+- **Valid per-session figures:** candidate and control are close on the Claude arms (median tokens +1.5% and −1.8%); on Luna the candidate's median is 15% lower. Schlub needed no workaround on either build; the other tools needed one in 15–48 of 100 sessions.
+
+**Next.** The maintainer decides how to diagnose the grading interface (an evaluator with access to the sealed contract), and whether to run a corrected confirmation once or write a fresh suite. PR #21 and S14 wait for that decision.
 
 Still open in [D17](docs/decisions/D17-replacement-readiness.md#still-open): who performs the security review, whether S7b is built, and who writes the sealed tasks for later strata. The Opus and GPT arms were named on 2026-12-25, the native integrations probed and S13's sealed suite written.
 
@@ -147,7 +154,7 @@ S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was appr
 | S10 Remote deployment | Retired, host responsibility | [D15](docs/decisions/D15-product-scope.md) |
 | S11 Paired phone | Retired, notification external | [D15](docs/decisions/D15-product-scope.md) |
 | S12 Stable public release | Pending S6–S8, S13–S15 and both S9 dispositions. Release also blocked by issue #3 | — |
-| S13 Turn economy | **In progress.** Increments 1 and 2 merged (PRs #18, #19); baseline approved (PR #20). Increments 3 to 5 and the refinement pass on `t3/s13-increments-3-5` (PR #21, not merged): candidate A is the branch default with the refinement fixes (`c4730b5`); the final matched run met the formal efficiency gate in none of six cells, with no repeated write or false claim by Schlub. The 1,400-session sealed confirmation plan awaits approval | [D17](docs/decisions/D17-replacement-readiness.md), [roadmap](docs/roadmap.md#s13--turn-economy), [handoff](docs/s13.md#progress), [evidence](evidence/s13/README.md) |
+| S13 Turn economy | **In progress.** Increments 1 and 2 merged (PRs #18, #19); baseline approved (PR #20). Increments 3 to 5 and the refinement pass on `t3/s13-increments-3-5` (PR #21, not merged): candidate A is the branch default with the refinement fixes (`c4730b5`); the final matched run met the formal efficiency gate in none of six cells, with no repeated write or false claim by Schlub. The 1,400-session sealed confirmation ran on 2026-12-27 and gave no verdict: write grading did not work (0 of 830 write sessions passed on any tool), so a diagnosis and a corrected run await the maintainer | [D17](docs/decisions/D17-replacement-readiness.md), [roadmap](docs/roadmap.md#s13--turn-economy), [handoff](docs/s13.md#progress), [evidence](evidence/s13/README.md) |
 | S14 Public web and blockers | **Approved in D17, not started.** Public mode is not enabled before a recorded independent security review | [D17](docs/decisions/D17-replacement-readiness.md), [roadmap](docs/roadmap.md#s14--public-web-and-blockers), [design](docs/security.md#public-web-mode-planned) |
 | S15 Forms, collections and page data | **Approved in D17, not started** | [D17](docs/decisions/D17-replacement-readiness.md), [roadmap](docs/roadmap.md#s15--forms-collections-and-page-data) |
 

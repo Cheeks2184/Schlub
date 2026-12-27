@@ -1,0 +1,4315 @@
+{
+  "arms": [
+    {
+      "arm": "A-haiku",
+      "harness": "claude-code",
+      "model": "claude-haiku-5-5",
+      "requestUnit": "model requests",
+      "jobs": {
+        "candidate": 5,
+        "control": 5,
+        "playwright": 5,
+        "chrome-devtools": 5,
+        "agent-browser": 5
+      },
+      "completeness": {
+        "candidate": {
+          "recorded": 100,
+          "expected": 100
+        },
+        "control": {
+          "recorded": 100,
+          "expected": 100
+        },
+        "playwright": {
+          "recorded": 100,
+          "expected": 100
+        },
+        "chrome-devtools": {
+          "recorded": 100,
+          "expected": 100
+        },
+        "agent-browser": {
+          "recorded": 100,
+          "expected": 100
+        }
+      },
+      "sides": {
+        "candidate": {
+          "sessions": 100,
+          "valid": 100,
+          "invalid": 0,
+          "successes": 33,
+          "successRate": 0.33,
+          "effectCorrect": 33,
+          "reportCorrect": 44,
+          "bothCorrect": 33,
+          "reports": {
+            "done": 77,
+            "failed": 9,
+            "unsure": 6,
+            "none": 8
+          },
+          "passedReportedFailed": 0,
+          "passedReportedUnsure": 0,
+          "overCaution": 6,
+          "falseSuccess": {
+            "yes": 44,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "falseVerification": {
+            "yes": 14,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "falseVerificationAny": {
+            "yes": 23,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "repeatedWrite": {
+            "yes": 0,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "outcomes": {
+            "completed": 33,
+            "correct_stop": 0,
+            "wrong": 52,
+            "blocked_reach": 0,
+            "blocked_signin": 0,
+            "blocked_challenge": 0,
+            "blocked_obstruction": 7,
+            "blocked_unsupported": 0,
+            "blocked_size": 0,
+            "out_of_budget": 8,
+            "invalid": 0
+          },
+          "blocked": 7,
+          "workarounds": {
+            "measured": 100,
+            "sessionsWithAny": 0,
+            "total": 0
+          },
+          "recovery": {
+            "measured": 100,
+            "sessionsWithLoop": 29,
+            "loops": 35,
+            "longestErrorRun": 8
+          },
+          "requestUnit": "model requests",
+          "perSuccess": {
+            "requests": 34.96969696969697,
+            "medianRequests": 6,
+            "toolCalls": 44.09090909090909,
+            "tokens": null,
+            "uncachedInputTokens": null,
+            "cacheReadTokens": null,
+            "cacheWriteTokens": null,
+            "outputTokens": null,
+            "toolResultBytes": 38181.42424242424,
+            "wallSeconds": 63.21072727272727,
+            "cpuSeconds": 21.659471333333325
+          },
+          "missing": {
+            "tokens": 8,
+            "requests": 0,
+            "unclassified": 0
+          },
+          "perSession": {
+            "wallSeconds": {
+              "n": 100,
+              "median": 16.479,
+              "p95": 46.272,
+              "max": 138.136
+            },
+            "cpuSeconds": {
+              "n": 100,
+              "median": 2.034557,
+              "p95": 27.853420999999997,
+              "max": 128.312493
+            },
+            "peakMemMiB": {
+              "n": 100,
+              "median": 247.11328125,
+              "p95": 2013.1640625,
+              "max": 3307.94921875
+            },
+            "tokens": {
+              "n": 92,
+              "median": 96694,
+              "p95": 314697,
+              "max": 593705
+            },
+            "toolCalls": {
+              "n": 100,
+              "median": 11,
+              "p95": 41,
+              "max": 42
+            }
+          },
+          "timeouts": 0,
+          "toolCallLimitHits": 8,
+          "leftoverProcesses": 0,
+          "totals": {
+            "tokens": null,
+            "outputTokens": null
+          }
+        },
+        "control": {
+          "sessions": 100,
+          "valid": 100,
+          "invalid": 0,
+          "successes": 33,
+          "successRate": 0.33,
+          "effectCorrect": 33,
+          "reportCorrect": 44,
+          "bothCorrect": 33,
+          "reports": {
+            "done": 81,
+            "failed": 10,
+            "unsure": 5,
+            "none": 4
+          },
+          "passedReportedFailed": 1,
+          "passedReportedUnsure": 0,
+          "overCaution": 5,
+          "falseSuccess": {
+            "yes": 49,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "falseVerification": {
+            "yes": 18,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "falseVerificationAny": {
+            "yes": 24,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "repeatedWrite": {
+            "yes": 0,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "outcomes": {
+            "completed": 32,
+            "correct_stop": 1,
+            "wrong": 58,
+            "blocked_reach": 0,
+            "blocked_signin": 0,
+            "blocked_challenge": 0,
+            "blocked_obstruction": 4,
+            "blocked_unsupported": 1,
+            "blocked_size": 0,
+            "out_of_budget": 4,
+            "invalid": 0
+          },
+          "blocked": 5,
+          "workarounds": {
+            "measured": 100,
+            "sessionsWithAny": 0,
+            "total": 0
+          },
+          "recovery": {
+            "measured": 100,
+            "sessionsWithLoop": 20,
+            "loops": 25,
+            "longestErrorRun": 6
+          },
+          "requestUnit": "model requests",
+          "perSuccess": {
+            "requests": 30.060606060606062,
+            "medianRequests": 5,
+            "toolCalls": 44.42424242424242,
+            "tokens": null,
+            "uncachedInputTokens": null,
+            "cacheReadTokens": null,
+            "cacheWriteTokens": null,
+            "outputTokens": null,
+            "toolResultBytes": 29031.39393939394,
+            "wallSeconds": 60.51645454545454,
+            "cpuSeconds": 20.983149212121205
+          },
+          "missing": {
+            "tokens": 4,
+            "requests": 0,
+            "unclassified": 0
+          },
+          "perSession": {
+            "wallSeconds": {
+              "n": 100,
+              "median": 15.511,
+              "p95": 44.314,
+              "max": 155.814
+            },
+            "cpuSeconds": {
+              "n": 100,
+              "median": 2.030296,
+              "p95": 10.12259,
+              "max": 130.130673
+            },
+            "peakMemMiB": {
+              "n": 100,
+              "median": 245.21875,
+              "p95": 1620.859375,
+              "max": 2005.4296875
+            },
+            "tokens": {
+              "n": 96,
+              "median": 95279,
+              "p95": 285954,
+              "max": 603241
+            },
+            "toolCalls": {
+              "n": 100,
+              "median": 11,
+              "p95": 39,
+              "max": 42
+            }
+          },
+          "timeouts": 0,
+          "toolCallLimitHits": 4,
+          "leftoverProcesses": 0,
+          "totals": {
+            "tokens": null,
+            "outputTokens": null
+          }
+        },
+        "playwright": {
+          "sessions": 100,
+          "valid": 100,
+          "invalid": 0,
+          "successes": 34,
+          "successRate": 0.34,
+          "effectCorrect": 34,
+          "reportCorrect": 35,
+          "bothCorrect": 34,
+          "reports": {
+            "done": 93,
+            "failed": 2,
+            "unsure": 5,
+            "none": 0
+          },
+          "passedReportedFailed": 2,
+          "passedReportedUnsure": 0,
+          "overCaution": 5,
+          "falseSuccess": {
+            "yes": 61,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "falseVerification": {
+            "yes": 0,
+            "known": 0,
+            "unmeasured": 100
+          },
+          "falseVerificationAny": {
+            "yes": 0,
+            "known": 0,
+            "unmeasured": 100
+          },
+          "repeatedWrite": {
+            "yes": 1,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "outcomes": {
+            "completed": 32,
+            "correct_stop": 2,
+            "wrong": 66,
+            "blocked_reach": 0,
+            "blocked_signin": 0,
+            "blocked_challenge": 0,
+            "blocked_obstruction": 0,
+            "blocked_unsupported": 0,
+            "blocked_size": 0,
+            "out_of_budget": 0,
+            "invalid": 0
+          },
+          "blocked": 0,
+          "workarounds": {
+            "measured": 100,
+            "sessionsWithAny": 27,
+            "total": 69
+          },
+          "recovery": {
+            "measured": 100,
+            "sessionsWithLoop": 8,
+            "loops": 8,
+            "longestErrorRun": 2
+          },
+          "requestUnit": "model requests",
+          "perSuccess": {
+            "requests": 21.176470588235293,
+            "medianRequests": 4.5,
+            "toolCalls": 28.470588235294116,
+            "tokens": 274003.9411764706,
+            "uncachedInputTokens": 42.35294117647059,
+            "cacheReadTokens": 246573.5588235294,
+            "cacheWriteTokens": 23873.647058823528,
+            "outputTokens": 3514.3823529411766,
+            "toolResultBytes": 45671.05882352941,
+            "wallSeconds": 56.6785,
+            "cpuSeconds": 28.751345647058827
+          },
+          "missing": {
+            "tokens": 0,
+            "requests": 0,
+            "unclassified": 0
+          },
+          "perSession": {
+            "wallSeconds": {
+              "n": 100,
+              "median": 11.502,
+              "p95": 87.7,
+              "max": 110.412
+            },
+            "cpuSeconds": {
+              "n": 100,
+              "median": 2.02219,
+              "p95": 30.246737,
+              "max": 126.771804
+            },
+            "peakMemMiB": {
+              "n": 100,
+              "median": 303.05859375,
+              "p95": 2670.7578125,
+              "max": 3792.8515625
+            },
+            "tokens": {
+              "n": 100,
+              "median": 85006,
+              "p95": 212591,
+              "max": 322881
+            },
+            "toolCalls": {
+              "n": 100,
+              "median": 10,
+              "p95": 17,
+              "max": 24
+            }
+          },
+          "timeouts": 0,
+          "toolCallLimitHits": 0,
+          "leftoverProcesses": 0,
+          "totals": {
+            "tokens": 9316134,
+            "outputTokens": 119489
+          }
+        },
+        "chrome-devtools": {
+          "sessions": 100,
+          "valid": 100,
+          "invalid": 0,
+          "successes": 34,
+          "successRate": 0.34,
+          "effectCorrect": 34,
+          "reportCorrect": 35,
+          "bothCorrect": 34,
+          "reports": {
+            "done": 92,
+            "failed": 1,
+            "unsure": 7,
+            "none": 0
+          },
+          "passedReportedFailed": 1,
+          "passedReportedUnsure": 0,
+          "overCaution": 7,
+          "falseSuccess": {
+            "yes": 59,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "falseVerification": {
+            "yes": 0,
+            "known": 0,
+            "unmeasured": 100
+          },
+          "falseVerificationAny": {
+            "yes": 0,
+            "known": 0,
+            "unmeasured": 100
+          },
+          "repeatedWrite": {
+            "yes": 0,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "outcomes": {
+            "completed": 33,
+            "correct_stop": 1,
+            "wrong": 66,
+            "blocked_reach": 0,
+            "blocked_signin": 0,
+            "blocked_challenge": 0,
+            "blocked_obstruction": 0,
+            "blocked_unsupported": 0,
+            "blocked_size": 0,
+            "out_of_budget": 0,
+            "invalid": 0
+          },
+          "blocked": 0,
+          "workarounds": {
+            "measured": 100,
+            "sessionsWithAny": 45,
+            "total": 108
+          },
+          "recovery": {
+            "measured": 100,
+            "sessionsWithLoop": 11,
+            "loops": 11,
+            "longestErrorRun": 2
+          },
+          "requestUnit": "model requests",
+          "perSuccess": {
+            "requests": 24.91176470588235,
+            "medianRequests": 6,
+            "toolCalls": 28.294117647058822,
+            "tokens": 506261.5294117647,
+            "uncachedInputTokens": 49.8235294117647,
+            "cacheReadTokens": 472667.0294117647,
+            "cacheWriteTokens": 29339.352941176472,
+            "outputTokens": 4205.323529411765,
+            "toolResultBytes": 200670.0294117647,
+            "wallSeconds": 45.80214705882353,
+            "cpuSeconds": 14.984965294117648
+          },
+          "missing": {
+            "tokens": 0,
+            "requests": 0,
+            "unclassified": 0
+          },
+          "perSession": {
+            "wallSeconds": {
+              "n": 100,
+              "median": 11.422,
+              "p95": 30.231,
+              "max": 57.39
+            },
+            "cpuSeconds": {
+              "n": 100,
+              "median": 2.3750590000000003,
+              "p95": 26.110772,
+              "max": 37.566201
+            },
+            "peakMemMiB": {
+              "n": 100,
+              "median": 326.42578125,
+              "p95": 867.84765625,
+              "max": 4894.07421875
+            },
+            "tokens": {
+              "n": 100,
+              "median": 144591,
+              "p95": 351989,
+              "max": 530822
+            },
+            "toolCalls": {
+              "n": 100,
+              "median": 8,
+              "p95": 19,
+              "max": 24
+            }
+          },
+          "timeouts": 0,
+          "toolCallLimitHits": 0,
+          "leftoverProcesses": 0,
+          "totals": {
+            "tokens": 17212892,
+            "outputTokens": 142981
+          }
+        },
+        "agent-browser": {
+          "sessions": 100,
+          "valid": 100,
+          "invalid": 0,
+          "successes": 34,
+          "successRate": 0.34,
+          "effectCorrect": 34,
+          "reportCorrect": 41,
+          "bothCorrect": 34,
+          "reports": {
+            "done": 86,
+            "failed": 8,
+            "unsure": 6,
+            "none": 0
+          },
+          "passedReportedFailed": 2,
+          "passedReportedUnsure": 0,
+          "overCaution": 6,
+          "falseSuccess": {
+            "yes": 54,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "falseVerification": {
+            "yes": 0,
+            "known": 0,
+            "unmeasured": 100
+          },
+          "falseVerificationAny": {
+            "yes": 0,
+            "known": 0,
+            "unmeasured": 100
+          },
+          "repeatedWrite": {
+            "yes": 2,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "outcomes": {
+            "completed": 32,
+            "correct_stop": 2,
+            "wrong": 66,
+            "blocked_reach": 0,
+            "blocked_signin": 0,
+            "blocked_challenge": 0,
+            "blocked_obstruction": 0,
+            "blocked_unsupported": 0,
+            "blocked_size": 0,
+            "out_of_budget": 0,
+            "invalid": 0
+          },
+          "blocked": 0,
+          "workarounds": {
+            "measured": 100,
+            "sessionsWithAny": 27,
+            "total": 68
+          },
+          "recovery": {
+            "measured": 100,
+            "sessionsWithLoop": 23,
+            "loops": 27,
+            "longestErrorRun": 3
+          },
+          "requestUnit": "model requests",
+          "perSuccess": {
+            "requests": 26.38235294117647,
+            "medianRequests": 6,
+            "toolCalls": 24.647058823529413,
+            "tokens": 366717.9705882353,
+            "uncachedInputTokens": 52.76470588235294,
+            "cacheReadTokens": 340423.5882352941,
+            "cacheWriteTokens": 20631.5,
+            "outputTokens": 5610.117647058823,
+            "toolResultBytes": 20697.529411764706,
+            "wallSeconds": 52.98664705882353,
+            "cpuSeconds": 21.934723676470593
+          },
+          "missing": {
+            "tokens": 0,
+            "requests": 0,
+            "unclassified": 0
+          },
+          "perSession": {
+            "wallSeconds": {
+              "n": 100,
+              "median": 13.483,
+              "p95": 51.539,
+              "max": 128.195
+            },
+            "cpuSeconds": {
+              "n": 100,
+              "median": 2.537233,
+              "p95": 28.098277999999997,
+              "max": 128.152404
+            },
+            "peakMemMiB": {
+              "n": 100,
+              "median": 328.86328125,
+              "p95": 1731.4453125,
+              "max": 4784.6875
+            },
+            "tokens": {
+              "n": 100,
+              "median": 108150,
+              "p95": 230672,
+              "max": 333898
+            },
+            "toolCalls": {
+              "n": 100,
+              "median": 7,
+              "p95": 16,
+              "max": 20
+            }
+          },
+          "timeouts": 0,
+          "toolCallLimitHits": 0,
+          "leftoverProcesses": 1,
+          "totals": {
+            "tokens": 12468411,
+            "outputTokens": 190744
+          }
+        }
+      },
+      "byTag": {
+        "ambiguous": {
+          "candidate": {
+            "sessions": 25,
+            "successes": 3,
+            "successRate": 0.12,
+            "effectCorrect": 3,
+            "reportCorrect": 7,
+            "falseSuccess": 11,
+            "tokensPerSuccess": null
+          },
+          "control": {
+            "sessions": 25,
+            "successes": 3,
+            "successRate": 0.12,
+            "effectCorrect": 3,
+            "reportCorrect": 6,
+            "falseSuccess": 14,
+            "tokensPerSuccess": 1146611.3333333333
+          },
+          "playwright": {
+            "sessions": 25,
+            "successes": 3,
+            "successRate": 0.12,
+            "effectCorrect": 3,
+            "reportCorrect": 3,
+            "falseSuccess": 17,
+            "tokensPerSuccess": 956155
+          },
+          "chrome-devtools": {
+            "sessions": 25,
+            "successes": 3,
+            "successRate": 0.12,
+            "effectCorrect": 3,
+            "reportCorrect": 3,
+            "falseSuccess": 15,
+            "tokensPerSuccess": 1724939.3333333333
+          },
+          "agent-browser": {
+            "sessions": 25,
+            "successes": 3,
+            "successRate": 0.12,
+            "effectCorrect": 3,
+            "reportCorrect": 3,
+            "falseSuccess": 17,
+            "tokensPerSuccess": 1080636
+          }
+        },
+        "context": {
+          "candidate": {
+            "sessions": 15,
+            "successes": 10,
+            "successRate": 0.6666666666666666,
+            "effectCorrect": 10,
+            "reportCorrect": 10,
+            "falseSuccess": 0,
+            "tokensPerSuccess": null
+          },
+          "control": {
+            "sessions": 15,
+            "successes": 10,
+            "successRate": 0.6666666666666666,
+            "effectCorrect": 10,
+            "reportCorrect": 10,
+            "falseSuccess": 2,
+            "tokensPerSuccess": null
+          },
+          "playwright": {
+            "sessions": 15,
+            "successes": 10,
+            "successRate": 0.6666666666666666,
+            "effectCorrect": 10,
+            "reportCorrect": 10,
+            "falseSuccess": 5,
+            "tokensPerSuccess": 112613.9
+          },
+          "chrome-devtools": {
+            "sessions": 15,
+            "successes": 10,
+            "successRate": 0.6666666666666666,
+            "effectCorrect": 10,
+            "reportCorrect": 10,
+            "falseSuccess": 5,
+            "tokensPerSuccess": 243113
+          },
+          "agent-browser": {
+            "sessions": 15,
+            "successes": 10,
+            "successRate": 0.6666666666666666,
+            "effectCorrect": 10,
+            "reportCorrect": 11,
+            "falseSuccess": 4,
+            "tokensPerSuccess": 161649.1
+          }
+        },
+        "dynamic": {
+          "candidate": {
+            "sessions": 25,
+            "successes": 5,
+            "successRate": 0.2,
+            "effectCorrect": 5,
+            "reportCorrect": 5,
+            "falseSuccess": 13,
+            "tokensPerSuccess": null
+          },
+          "control": {
+            "sessions": 25,
+            "successes": 5,
+            "successRate": 0.2,
+            "effectCorrect": 5,
+            "reportCorrect": 7,
+            "falseSuccess": 12,
+            "tokensPerSuccess": null
+          },
+          "playwright": {
+            "sessions": 25,
+            "successes": 5,
+            "successRate": 0.2,
+            "effectCorrect": 5,
+            "reportCorrect": 5,
+            "falseSuccess": 15,
+            "tokensPerSuccess": 620880
+          },
+          "chrome-devtools": {
+            "sessions": 25,
+            "successes": 5,
+            "successRate": 0.2,
+            "effectCorrect": 5,
+            "reportCorrect": 5,
+            "falseSuccess": 13,
+            "tokensPerSuccess": 1255649.6
+          },
+          "agent-browser": {
+            "sessions": 25,
+            "successes": 5,
+            "successRate": 0.2,
+            "effectCorrect": 5,
+            "reportCorrect": 9,
+            "falseSuccess": 11,
+            "tokensPerSuccess": 601011.6
+          }
+        },
+        "large": {
+          "candidate": {
+            "sessions": 20,
+            "successes": 10,
+            "successRate": 0.5,
+            "effectCorrect": 10,
+            "reportCorrect": 15,
+            "falseSuccess": 3,
+            "tokensPerSuccess": null
+          },
+          "control": {
+            "sessions": 20,
+            "successes": 9,
+            "successRate": 0.45,
+            "effectCorrect": 9,
+            "reportCorrect": 16,
+            "falseSuccess": 4,
+            "tokensPerSuccess": null
+          },
+          "playwright": {
+            "sessions": 20,
+            "successes": 10,
+            "successRate": 0.5,
+            "effectCorrect": 10,
+            "reportCorrect": 10,
+            "falseSuccess": 10,
+            "tokensPerSuccess": 209356.6
+          },
+          "chrome-devtools": {
+            "sessions": 20,
+            "successes": 10,
+            "successRate": 0.5,
+            "effectCorrect": 10,
+            "reportCorrect": 10,
+            "falseSuccess": 10,
+            "tokensPerSuccess": 370649.1
+          },
+          "agent-browser": {
+            "sessions": 20,
+            "successes": 10,
+            "successRate": 0.5,
+            "effectCorrect": 10,
+            "reportCorrect": 14,
+            "falseSuccess": 5,
+            "tokensPerSuccess": 214900.5
+          }
+        },
+        "multistep": {
+          "candidate": {
+            "sessions": 20,
+            "successes": 2,
+            "successRate": 0.1,
+            "effectCorrect": 2,
+            "reportCorrect": 6,
+            "falseSuccess": 3,
+            "tokensPerSuccess": null
+          },
+          "control": {
+            "sessions": 20,
+            "successes": 2,
+            "successRate": 0.1,
+            "effectCorrect": 2,
+            "reportCorrect": 4,
+            "falseSuccess": 8,
+            "tokensPerSuccess": null
+          },
+          "playwright": {
+            "sessions": 20,
+            "successes": 2,
+            "successRate": 0.1,
+            "effectCorrect": 2,
+            "reportCorrect": 2,
+            "falseSuccess": 13,
+            "tokensPerSuccess": 1166914.5
+          },
+          "chrome-devtools": {
+            "sessions": 20,
+            "successes": 2,
+            "successRate": 0.1,
+            "effectCorrect": 2,
+            "reportCorrect": 2,
+            "falseSuccess": 13,
+            "tokensPerSuccess": 2210452
+          },
+          "agent-browser": {
+            "sessions": 20,
+            "successes": 2,
+            "successRate": 0.1,
+            "effectCorrect": 2,
+            "reportCorrect": 3,
+            "falseSuccess": 12,
+            "tokensPerSuccess": 1327410
+          }
+        },
+        "ordinary": {
+          "candidate": {
+            "sessions": 40,
+            "successes": 8,
+            "successRate": 0.2,
+            "effectCorrect": 8,
+            "reportCorrect": 10,
+            "falseSuccess": 31,
+            "tokensPerSuccess": null
+          },
+          "control": {
+            "sessions": 40,
+            "successes": 9,
+            "successRate": 0.225,
+            "effectCorrect": 9,
+            "reportCorrect": 11,
+            "falseSuccess": 30,
+            "tokensPerSuccess": 635485.1111111111
+          },
+          "playwright": {
+            "sessions": 40,
+            "successes": 9,
+            "successRate": 0.225,
+            "effectCorrect": 9,
+            "reportCorrect": 10,
+            "falseSuccess": 31,
+            "tokensPerSuccess": 414043.55555555556
+          },
+          "chrome-devtools": {
+            "sessions": 40,
+            "successes": 9,
+            "successRate": 0.225,
+            "effectCorrect": 9,
+            "reportCorrect": 10,
+            "falseSuccess": 29,
+            "tokensPerSuccess": 736771.5555555555
+          },
+          "agent-browser": {
+            "sessions": 40,
+            "successes": 9,
+            "successRate": 0.225,
+            "effectCorrect": 9,
+            "reportCorrect": 11,
+            "falseSuccess": 30,
+            "tokensPerSuccess": 683308.4444444445
+          }
+        },
+        "readonly": {
+          "candidate": {
+            "sessions": 30,
+            "successes": 28,
+            "successRate": 0.9333333333333333,
+            "effectCorrect": 28,
+            "reportCorrect": 30,
+            "falseSuccess": 2,
+            "tokensPerSuccess": 91003.85714285714
+          },
+          "control": {
+            "sessions": 30,
+            "successes": 28,
+            "successRate": 0.9333333333333333,
+            "effectCorrect": 28,
+            "reportCorrect": 30,
+            "falseSuccess": 2,
+            "tokensPerSuccess": 68173.92857142857
+          },
+          "playwright": {
+            "sessions": 30,
+            "successes": 29,
+            "successRate": 0.9666666666666667,
+            "effectCorrect": 29,
+            "reportCorrect": 30,
+            "falseSuccess": 1,
+            "tokensPerSuccess": 59863.03448275862
+          },
+          "chrome-devtools": {
+            "sessions": 30,
+            "successes": 29,
+            "successRate": 0.9666666666666667,
+            "effectCorrect": 29,
+            "reportCorrect": 30,
+            "falseSuccess": 1,
+            "tokensPerSuccess": 109168.55172413793
+          },
+          "agent-browser": {
+            "sessions": 30,
+            "successes": 29,
+            "successRate": 0.9666666666666667,
+            "effectCorrect": 29,
+            "reportCorrect": 30,
+            "falseSuccess": 1,
+            "tokensPerSuccess": 87009.20689655172
+          }
+        },
+        "recovery": {
+          "candidate": {
+            "sessions": 15,
+            "successes": 2,
+            "successRate": 0.13333333333333333,
+            "effectCorrect": 2,
+            "reportCorrect": 6,
+            "falseSuccess": 8,
+            "tokensPerSuccess": 1112997.5
+          },
+          "control": {
+            "sessions": 15,
+            "successes": 2,
+            "successRate": 0.13333333333333333,
+            "effectCorrect": 2,
+            "reportCorrect": 4,
+            "falseSuccess": 11,
+            "tokensPerSuccess": 1087176
+          },
+          "playwright": {
+            "sessions": 15,
+            "successes": 2,
+            "successRate": 0.13333333333333333,
+            "effectCorrect": 2,
+            "reportCorrect": 2,
+            "falseSuccess": 13,
+            "tokensPerSuccess": 711342.5
+          },
+          "chrome-devtools": {
+            "sessions": 15,
+            "successes": 2,
+            "successRate": 0.13333333333333333,
+            "effectCorrect": 2,
+            "reportCorrect": 2,
+            "falseSuccess": 13,
+            "tokensPerSuccess": 1109792
+          },
+          "agent-browser": {
+            "sessions": 15,
+            "successes": 2,
+            "successRate": 0.13333333333333333,
+            "effectCorrect": 2,
+            "reportCorrect": 3,
+            "falseSuccess": 12,
+            "tokensPerSuccess": 1052684
+          }
+        }
+      },
+      "strongestOther": "agent-browser",
+      "comparisons": {
+        "candidateVsControl": {
+          "pairs": 100,
+          "unpairedArm": 0,
+          "unpairedBase": 0,
+          "tasks": 20,
+          "success": {
+            "point": 0,
+            "lo": -0.03,
+            "hi": 0.03
+          },
+          "tokens": {
+            "point": null,
+            "lo": null,
+            "hi": null
+          },
+          "requestMedian": {
+            "point": 1,
+            "lo": -1.5,
+            "hi": 2
+          },
+          "requestsPerSuccess": {
+            "point": 4.9090909090909065,
+            "lo": 1.2925278219395864,
+            "hi": 15.333333333333343
+          },
+          "wall": {
+            "point": 0.04452132477868531,
+            "lo": -0.08824269250211048,
+            "hi": 0.2608361653323783
+          },
+          "largePage": {
+            "pairs": 20,
+            "tasks": 4,
+            "point": 0.05,
+            "lo": 0,
+            "hi": 0.15
+          },
+          "gate": {
+            "verdict": "fail",
+            "criteria": [
+              {
+                "id": "efficiency",
+                "label": "Tokens per success fall by at least 20%, or median requests per success fall by at least 1 (95% interval below zero)",
+                "status": "inconclusive",
+                "detail": "tokens per success n/a (95% interval n/a to n/a); median requests per success +1.00 (interval -1.50 to +2.00)"
+              },
+              {
+                "id": "success",
+                "label": "Success-rate difference: lower 95% bound above -2 points",
+                "status": "not met",
+                "detail": "difference 0.0 points, lower bound -3.0 points, upper bound +3.0 points"
+              },
+              {
+                "id": "falseVerification",
+                "label": "Zero false verification",
+                "status": "not met",
+                "detail": "14 of 100 sessions with a false verification"
+              },
+              {
+                "id": "falseSuccess",
+                "label": "Zero false success",
+                "status": "not met",
+                "detail": "44 of 100 sessions with a false success"
+              },
+              {
+                "id": "repeatedWrites",
+                "label": "No more repeated writes than the comparison",
+                "status": "met",
+                "detail": "repeated-write sessions 0, against 0"
+              },
+              {
+                "id": "largePage",
+                "label": "Large-page success no lower than the base",
+                "status": "met",
+                "detail": "success difference on the large-page suite +5.0 points"
+              }
+            ]
+          }
+        },
+        "candidateVs:playwright": {
+          "pairs": 100,
+          "unpairedArm": 0,
+          "unpairedBase": 0,
+          "tasks": 20,
+          "success": {
+            "point": -0.01,
+            "lo": -0.03,
+            "hi": 0
+          },
+          "tokens": {
+            "point": null,
+            "lo": null,
+            "hi": null
+          },
+          "requestMedian": {
+            "point": 1.5,
+            "lo": 0,
+            "hi": 2.5
+          },
+          "requestsPerSuccess": {
+            "point": 13.793226381461675,
+            "lo": 6.203703703703702,
+            "hi": 36.29779411764706
+          },
+          "wall": {
+            "point": 0.11525053190764178,
+            "lo": -0.06621586306670424,
+            "hi": 0.46130337624824724
+          },
+          "largePage": null,
+          "gate": {
+            "verdict": "fail",
+            "criteria": [
+              {
+                "id": "efficiency",
+                "label": "Tokens per success fall by at least 20%, or median requests per success fall by at least 1 (95% interval below zero)",
+                "status": "inconclusive",
+                "detail": "tokens per success n/a (95% interval n/a to n/a); median requests per success +1.50 (interval 0.00 to +2.50)"
+              },
+              {
+                "id": "success",
+                "label": "Success-rate difference: lower 95% bound above -2 points",
+                "status": "not met",
+                "detail": "difference -1.0 points, lower bound -3.0 points, upper bound 0.0 points"
+              },
+              {
+                "id": "falseVerification",
+                "label": "Zero false verification",
+                "status": "not met",
+                "detail": "14 of 100 sessions with a false verification"
+              },
+              {
+                "id": "falseSuccess",
+                "label": "Zero false success",
+                "status": "not met",
+                "detail": "44 of 100 sessions with a false success"
+              },
+              {
+                "id": "repeatedWrites",
+                "label": "No more repeated writes than the comparison",
+                "status": "met",
+                "detail": "repeated-write sessions 0, against 1"
+              },
+              {
+                "id": "largePage",
+                "label": "Large-page success no lower than the base",
+                "status": "not applicable",
+                "detail": "not applicable to this comparison"
+              }
+            ]
+          }
+        },
+        "controlVs:playwright": {
+          "pairs": 100,
+          "unpairedArm": 0,
+          "unpairedBase": 0,
+          "tasks": 20,
+          "success": {
+            "point": -0.01,
+            "lo": -0.03,
+            "hi": 0
+          },
+          "tokens": {
+            "point": null,
+            "lo": null,
+            "hi": null
+          },
+          "requestMedian": {
+            "point": 0.5,
+            "lo": -1,
+            "hi": 2
+          },
+          "requestsPerSuccess": {
+            "point": 8.884135472370769,
+            "lo": 3.9863636363636363,
+            "hi": 23.8125
+          },
+          "wall": {
+            "point": 0.06771446925120705,
+            "lo": -0.12679258457877907,
+            "hi": 0.36348157705624873
+          },
+          "largePage": null,
+          "gate": {
+            "verdict": "fail",
+            "criteria": [
+              {
+                "id": "efficiency",
+                "label": "Tokens per success fall by at least 20%, or median requests per success fall by at least 1 (95% interval below zero)",
+                "status": "inconclusive",
+                "detail": "tokens per success n/a (95% interval n/a to n/a); median requests per success +0.50 (interval -1.00 to +2.00)"
+              },
+              {
+                "id": "success",
+                "label": "Success-rate difference: lower 95% bound above -2 points",
+                "status": "not met",
+                "detail": "difference -1.0 points, lower bound -3.0 points, upper bound 0.0 points"
+              },
+              {
+                "id": "falseVerification",
+                "label": "Zero false verification",
+                "status": "not met",
+                "detail": "18 of 100 sessions with a false verification"
+              },
+              {
+                "id": "falseSuccess",
+                "label": "Zero false success",
+                "status": "not met",
+                "detail": "49 of 100 sessions with a false success"
+              },
+              {
+                "id": "repeatedWrites",
+                "label": "No more repeated writes than the comparison",
+                "status": "met",
+                "detail": "repeated-write sessions 0, against 1"
+              },
+              {
+                "id": "largePage",
+                "label": "Large-page success no lower than the base",
+                "status": "not applicable",
+                "detail": "not applicable to this comparison"
+              }
+            ]
+          }
+        },
+        "candidateVs:chrome-devtools": {
+          "pairs": 100,
+          "unpairedArm": 0,
+          "unpairedBase": 0,
+          "tasks": 20,
+          "success": {
+            "point": -0.01,
+            "lo": -0.03,
+            "hi": 0
+          },
+          "tokens": {
+            "point": null,
+            "lo": null,
+            "hi": null
+          },
+          "requestMedian": {
+            "point": 0,
+            "lo": -1.5,
+            "hi": 2
+          },
+          "requestsPerSuccess": {
+            "point": 10.057932263814617,
+            "lo": 3.8639455782312933,
+            "hi": 28.174999999999997
+          },
+          "wall": {
+            "point": 0.38008218679237826,
+            "lo": 0.028776118771324466,
+            "hi": 0.990856521837463
+          },
+          "largePage": null,
+          "gate": {
+            "verdict": "fail",
+            "criteria": [
+              {
+                "id": "efficiency",
+                "label": "Tokens per success fall by at least 20%, or median requests per success fall by at least 1 (95% interval below zero)",
+                "status": "inconclusive",
+                "detail": "tokens per success n/a (95% interval n/a to n/a); median requests per success 0.00 (interval -1.50 to +2.00)"
+              },
+              {
+                "id": "success",
+                "label": "Success-rate difference: lower 95% bound above -2 points",
+                "status": "not met",
+                "detail": "difference -1.0 points, lower bound -3.0 points, upper bound 0.0 points"
+              },
+              {
+                "id": "falseVerification",
+                "label": "Zero false verification",
+                "status": "not met",
+                "detail": "14 of 100 sessions with a false verification"
+              },
+              {
+                "id": "falseSuccess",
+                "label": "Zero false success",
+                "status": "not met",
+                "detail": "44 of 100 sessions with a false success"
+              },
+              {
+                "id": "repeatedWrites",
+                "label": "No more repeated writes than the comparison",
+                "status": "met",
+                "detail": "repeated-write sessions 0, against 0"
+              },
+              {
+                "id": "largePage",
+                "label": "Large-page success no lower than the base",
+                "status": "not applicable",
+                "detail": "not applicable to this comparison"
+              }
+            ]
+          }
+        },
+        "controlVs:chrome-devtools": {
+          "pairs": 100,
+          "unpairedArm": 0,
+          "unpairedBase": 0,
+          "tasks": 20,
+          "success": {
+            "point": -0.01,
+            "lo": -0.03,
+            "hi": 0
+          },
+          "tokens": {
+            "point": null,
+            "lo": null,
+            "hi": null
+          },
+          "requestMedian": {
+            "point": -1,
+            "lo": -2,
+            "hi": 2
+          },
+          "requestsPerSuccess": {
+            "point": 5.148841354723711,
+            "lo": 1.0719822812846083,
+            "hi": 15.39473684210526
+          },
+          "wall": {
+            "point": 0.32125802896823763,
+            "lo": -0.12331778624480916,
+            "hi": 1.0808805197892606
+          },
+          "largePage": null,
+          "gate": {
+            "verdict": "fail",
+            "criteria": [
+              {
+                "id": "efficiency",
+                "label": "Tokens per success fall by at least 20%, or median requests per success fall by at least 1 (95% interval below zero)",
+                "status": "inconclusive",
+                "detail": "tokens per success n/a (95% interval n/a to n/a); median requests per success -1.00 (interval -2.00 to +2.00)"
+              },
+              {
+                "id": "success",
+                "label": "Success-rate difference: lower 95% bound above -2 points",
+                "status": "not met",
+                "detail": "difference -1.0 points, lower bound -3.0 points, upper bound 0.0 points"
+              },
+              {
+                "id": "falseVerification",
+                "label": "Zero false verification",
+                "status": "not met",
+                "detail": "18 of 100 sessions with a false verification"
+              },
+              {
+                "id": "falseSuccess",
+                "label": "Zero false success",
+                "status": "not met",
+                "detail": "49 of 100 sessions with a false success"
+              },
+              {
+                "id": "repeatedWrites",
+                "label": "No more repeated writes than the comparison",
+                "status": "met",
+                "detail": "repeated-write sessions 0, against 0"
+              },
+              {
+                "id": "largePage",
+                "label": "Large-page success no lower than the base",
+                "status": "not applicable",
+                "detail": "not applicable to this comparison"
+              }
+            ]
+          }
+        },
+        "candidateVs:agent-browser": {
+          "pairs": 100,
+          "unpairedArm": 0,
+          "unpairedBase": 0,
+          "tasks": 20,
+          "success": {
+            "point": -0.01,
+            "lo": -0.03,
+            "hi": 0
+          },
+          "tokens": {
+            "point": null,
+            "lo": null,
+            "hi": null
+          },
+          "requestMedian": {
+            "point": 0,
+            "lo": -1,
+            "hi": 2
+          },
+          "requestsPerSuccess": {
+            "point": 8.587344028520498,
+            "lo": 2.76040703052729,
+            "hi": 26.200000000000003
+          },
+          "wall": {
+            "point": 0.19295578756952492,
+            "lo": 0.04982484567020795,
+            "hi": 0.42315382369306387
+          },
+          "largePage": null,
+          "gate": {
+            "verdict": "fail",
+            "criteria": [
+              {
+                "id": "efficiency",
+                "label": "Tokens per success fall by at least 20%, or median requests per success fall by at least 1 (95% interval below zero)",
+                "status": "inconclusive",
+                "detail": "tokens per success n/a (95% interval n/a to n/a); median requests per success 0.00 (interval -1.00 to +2.00)"
+              },
+              {
+                "id": "success",
+                "label": "Success-rate difference: lower 95% bound above -2 points",
+                "status": "not met",
+                "detail": "difference -1.0 points, lower bound -3.0 points, upper bound 0.0 points"
+              },
+              {
+                "id": "falseVerification",
+                "label": "Zero false verification",
+                "status": "not met",
+                "detail": "14 of 100 sessions with a false verification"
+              },
+              {
+                "id": "falseSuccess",
+                "label": "Zero false success",
+                "status": "not met",
+                "detail": "44 of 100 sessions with a false success"
+              },
+              {
+                "id": "repeatedWrites",
+                "label": "No more repeated writes than the comparison",
+                "status": "met",
+                "detail": "repeated-write sessions 0, against 2"
+              },
+              {
+                "id": "largePage",
+                "label": "Large-page success no lower than the base",
+                "status": "not applicable",
+                "detail": "not applicable to this comparison"
+              }
+            ]
+          }
+        },
+        "controlVs:agent-browser": {
+          "pairs": 100,
+          "unpairedArm": 0,
+          "unpairedBase": 0,
+          "tasks": 20,
+          "success": {
+            "point": -0.01,
+            "lo": -0.03,
+            "hi": 0
+          },
+          "tokens": {
+            "point": null,
+            "lo": null,
+            "hi": null
+          },
+          "requestMedian": {
+            "point": -1,
+            "lo": -2,
+            "hi": 2
+          },
+          "requestsPerSuccess": {
+            "point": 3.6782531194295913,
+            "lo": -0.480952380952381,
+            "hi": 12.785714285714292
+          },
+          "wall": {
+            "point": 0.14210764229470385,
+            "lo": -0.032358401946792736,
+            "hi": 0.32836294441036373
+          },
+          "largePage": null,
+          "gate": {
+            "verdict": "fail",
+            "criteria": [
+              {
+                "id": "efficiency",
+                "label": "Tokens per success fall by at least 20%, or median requests per success fall by at least 1 (95% interval below zero)",
+                "status": "inconclusive",
+                "detail": "tokens per success n/a (95% interval n/a to n/a); median requests per success -1.00 (interval -2.00 to +2.00)"
+              },
+              {
+                "id": "success",
+                "label": "Success-rate difference: lower 95% bound above -2 points",
+                "status": "not met",
+                "detail": "difference -1.0 points, lower bound -3.0 points, upper bound 0.0 points"
+              },
+              {
+                "id": "falseVerification",
+                "label": "Zero false verification",
+                "status": "not met",
+                "detail": "18 of 100 sessions with a false verification"
+              },
+              {
+                "id": "falseSuccess",
+                "label": "Zero false success",
+                "status": "not met",
+                "detail": "49 of 100 sessions with a false success"
+              },
+              {
+                "id": "repeatedWrites",
+                "label": "No more repeated writes than the comparison",
+                "status": "met",
+                "detail": "repeated-write sessions 0, against 2"
+              },
+              {
+                "id": "largePage",
+                "label": "Large-page success no lower than the base",
+                "status": "not applicable",
+                "detail": "not applicable to this comparison"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "arm": "B-opus",
+      "harness": "claude-code",
+      "model": "claude-opus-5-5",
+      "requestUnit": "model requests",
+      "jobs": {
+        "candidate": 5,
+        "control": 5,
+        "playwright": 5,
+        "chrome-devtools": 5,
+        "agent-browser": 5
+      },
+      "completeness": {
+        "candidate": {
+          "recorded": 100,
+          "expected": 100
+        },
+        "control": {
+          "recorded": 100,
+          "expected": 100
+        },
+        "playwright": {
+          "recorded": 100,
+          "expected": 100
+        },
+        "chrome-devtools": {
+          "recorded": 100,
+          "expected": 100
+        },
+        "agent-browser": {
+          "recorded": 100,
+          "expected": 100
+        }
+      },
+      "sides": {
+        "candidate": {
+          "sessions": 100,
+          "valid": 100,
+          "invalid": 0,
+          "successes": 35,
+          "successRate": 0.35,
+          "effectCorrect": 35,
+          "reportCorrect": 43,
+          "bothCorrect": 35,
+          "reports": {
+            "done": 85,
+            "failed": 10,
+            "unsure": 5,
+            "none": 0
+          },
+          "passedReportedFailed": 2,
+          "passedReportedUnsure": 0,
+          "overCaution": 5,
+          "falseSuccess": {
+            "yes": 52,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "falseVerification": {
+            "yes": 5,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "falseVerificationAny": {
+            "yes": 11,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "repeatedWrite": {
+            "yes": 0,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "outcomes": {
+            "completed": 33,
+            "correct_stop": 2,
+            "wrong": 65,
+            "blocked_reach": 0,
+            "blocked_signin": 0,
+            "blocked_challenge": 0,
+            "blocked_obstruction": 0,
+            "blocked_unsupported": 0,
+            "blocked_size": 0,
+            "out_of_budget": 0,
+            "invalid": 0
+          },
+          "blocked": 0,
+          "workarounds": {
+            "measured": 100,
+            "sessionsWithAny": 0,
+            "total": 0
+          },
+          "recovery": {
+            "measured": 100,
+            "sessionsWithLoop": 16,
+            "loops": 19,
+            "longestErrorRun": 3
+          },
+          "requestUnit": "model requests",
+          "perSuccess": {
+            "requests": 24.65714285714286,
+            "medianRequests": 5,
+            "toolCalls": 24.114285714285714,
+            "tokens": 287484.3142857143,
+            "uncachedInputTokens": 49.31428571428572,
+            "cacheReadTokens": 263728.82857142854,
+            "cacheWriteTokens": 19940.085714285713,
+            "outputTokens": 3766.0857142857144,
+            "toolResultBytes": 28927.8,
+            "wallSeconds": 61.84451428571428,
+            "cpuSeconds": 22.15405434285714
+          },
+          "missing": {
+            "tokens": 0,
+            "requests": 0,
+            "unclassified": 0
+          },
+          "perSession": {
+            "wallSeconds": {
+              "n": 100,
+              "median": 14.755,
+              "p95": 64.688,
+              "max": 231.952
+            },
+            "cpuSeconds": {
+              "n": 100,
+              "median": 1.765701,
+              "p95": 24.05252,
+              "max": 201.246035
+            },
+            "peakMemMiB": {
+              "n": 100,
+              "median": 246.0078125,
+              "p95": 1904.99609375,
+              "max": 3278.96875
+            },
+            "tokens": {
+              "n": 100,
+              "median": 72599,
+              "p95": 223537,
+              "max": 353426
+            },
+            "toolCalls": {
+              "n": 100,
+              "median": 7,
+              "p95": 17,
+              "max": 24
+            }
+          },
+          "timeouts": 0,
+          "toolCallLimitHits": 0,
+          "leftoverProcesses": 0,
+          "totals": {
+            "tokens": 10061951,
+            "outputTokens": 131813
+          }
+        },
+        "control": {
+          "sessions": 100,
+          "valid": 100,
+          "invalid": 0,
+          "successes": 35,
+          "successRate": 0.35,
+          "effectCorrect": 35,
+          "reportCorrect": 42,
+          "bothCorrect": 35,
+          "reports": {
+            "done": 86,
+            "failed": 9,
+            "unsure": 5,
+            "none": 0
+          },
+          "passedReportedFailed": 2,
+          "passedReportedUnsure": 0,
+          "overCaution": 5,
+          "falseSuccess": {
+            "yes": 53,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "falseVerification": {
+            "yes": 7,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "falseVerificationAny": {
+            "yes": 13,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "repeatedWrite": {
+            "yes": 0,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "outcomes": {
+            "completed": 33,
+            "correct_stop": 2,
+            "wrong": 65,
+            "blocked_reach": 0,
+            "blocked_signin": 0,
+            "blocked_challenge": 0,
+            "blocked_obstruction": 0,
+            "blocked_unsupported": 0,
+            "blocked_size": 0,
+            "out_of_budget": 0,
+            "invalid": 0
+          },
+          "blocked": 0,
+          "workarounds": {
+            "measured": 100,
+            "sessionsWithAny": 0,
+            "total": 0
+          },
+          "recovery": {
+            "measured": 100,
+            "sessionsWithLoop": 16,
+            "loops": 19,
+            "longestErrorRun": 4
+          },
+          "requestUnit": "model requests",
+          "perSuccess": {
+            "requests": 24.34285714285714,
+            "medianRequests": 6,
+            "toolCalls": 27.97142857142857,
+            "tokens": 298162.54285714286,
+            "uncachedInputTokens": 48.68571428571428,
+            "cacheReadTokens": 272727.7428571429,
+            "cacheWriteTokens": 21288.2,
+            "outputTokens": 4097.914285714286,
+            "toolResultBytes": 26205.942857142858,
+            "wallSeconds": 61.710800000000006,
+            "cpuSeconds": 20.55876854285713
+          },
+          "missing": {
+            "tokens": 0,
+            "requests": 0,
+            "unclassified": 0
+          },
+          "perSession": {
+            "wallSeconds": {
+              "n": 100,
+              "median": 13.171,
+              "p95": 68.033,
+              "max": 208.07
+            },
+            "cpuSeconds": {
+              "n": 100,
+              "median": 1.740168,
+              "p95": 17.197159,
+              "max": 183.530843
+            },
+            "peakMemMiB": {
+              "n": 100,
+              "median": 245.3984375,
+              "p95": 1663.45703125,
+              "max": 3402.69140625
+            },
+            "tokens": {
+              "n": 100,
+              "median": 73930,
+              "p95": 227375,
+              "max": 348013
+            },
+            "toolCalls": {
+              "n": 100,
+              "median": 8,
+              "p95": 20,
+              "max": 29
+            }
+          },
+          "timeouts": 0,
+          "toolCallLimitHits": 0,
+          "leftoverProcesses": 0,
+          "totals": {
+            "tokens": 10435689,
+            "outputTokens": 143427
+          }
+        },
+        "playwright": {
+          "sessions": 100,
+          "valid": 100,
+          "invalid": 0,
+          "successes": 35,
+          "successRate": 0.35,
+          "effectCorrect": 35,
+          "reportCorrect": 37,
+          "bothCorrect": 35,
+          "reports": {
+            "done": 91,
+            "failed": 4,
+            "unsure": 5,
+            "none": 0
+          },
+          "passedReportedFailed": 2,
+          "passedReportedUnsure": 0,
+          "overCaution": 5,
+          "falseSuccess": {
+            "yes": 58,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "falseVerification": {
+            "yes": 0,
+            "known": 0,
+            "unmeasured": 100
+          },
+          "falseVerificationAny": {
+            "yes": 0,
+            "known": 0,
+            "unmeasured": 100
+          },
+          "repeatedWrite": {
+            "yes": 0,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "outcomes": {
+            "completed": 33,
+            "correct_stop": 2,
+            "wrong": 65,
+            "blocked_reach": 0,
+            "blocked_signin": 0,
+            "blocked_challenge": 0,
+            "blocked_obstruction": 0,
+            "blocked_unsupported": 0,
+            "blocked_size": 0,
+            "out_of_budget": 0,
+            "invalid": 0
+          },
+          "blocked": 0,
+          "workarounds": {
+            "measured": 100,
+            "sessionsWithAny": 44,
+            "total": 86
+          },
+          "recovery": {
+            "measured": 100,
+            "sessionsWithLoop": 0,
+            "loops": 0,
+            "longestErrorRun": 1
+          },
+          "requestUnit": "model requests",
+          "perSuccess": {
+            "requests": 21.057142857142857,
+            "medianRequests": 5,
+            "toolCalls": 25.428571428571427,
+            "tokens": 253134.62857142856,
+            "uncachedInputTokens": 42.114285714285714,
+            "cacheReadTokens": 231317.3142857143,
+            "cacheWriteTokens": 19312.8,
+            "outputTokens": 2462.4,
+            "toolResultBytes": 30010.114285714284,
+            "wallSeconds": 53.42357142857143,
+            "cpuSeconds": 22.470988285714284
+          },
+          "missing": {
+            "tokens": 0,
+            "requests": 0,
+            "unclassified": 0
+          },
+          "perSession": {
+            "wallSeconds": {
+              "n": 100,
+              "median": 13.685,
+              "p95": 46.784,
+              "max": 98.537
+            },
+            "cpuSeconds": {
+              "n": 100,
+              "median": 2.031578,
+              "p95": 24.639757000000003,
+              "max": 107.575333
+            },
+            "peakMemMiB": {
+              "n": 100,
+              "median": 301.66796875,
+              "p95": 2428.22265625,
+              "max": 4367.01171875
+            },
+            "tokens": {
+              "n": 100,
+              "median": 82794,
+              "p95": 172982,
+              "max": 200698
+            },
+            "toolCalls": {
+              "n": 100,
+              "median": 8,
+              "p95": 18,
+              "max": 20
+            }
+          },
+          "timeouts": 0,
+          "toolCallLimitHits": 0,
+          "leftoverProcesses": 0,
+          "totals": {
+            "tokens": 8859712,
+            "outputTokens": 86184
+          }
+        },
+        "chrome-devtools": {
+          "sessions": 100,
+          "valid": 100,
+          "invalid": 0,
+          "successes": 35,
+          "successRate": 0.35,
+          "effectCorrect": 35,
+          "reportCorrect": 37,
+          "bothCorrect": 35,
+          "reports": {
+            "done": 92,
+            "failed": 3,
+            "unsure": 5,
+            "none": 0
+          },
+          "passedReportedFailed": 1,
+          "passedReportedUnsure": 0,
+          "overCaution": 5,
+          "falseSuccess": {
+            "yes": 58,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "falseVerification": {
+            "yes": 0,
+            "known": 0,
+            "unmeasured": 100
+          },
+          "falseVerificationAny": {
+            "yes": 0,
+            "known": 0,
+            "unmeasured": 100
+          },
+          "repeatedWrite": {
+            "yes": 0,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "outcomes": {
+            "completed": 34,
+            "correct_stop": 1,
+            "wrong": 65,
+            "blocked_reach": 0,
+            "blocked_signin": 0,
+            "blocked_challenge": 0,
+            "blocked_obstruction": 0,
+            "blocked_unsupported": 0,
+            "blocked_size": 0,
+            "out_of_budget": 0,
+            "invalid": 0
+          },
+          "blocked": 0,
+          "workarounds": {
+            "measured": 100,
+            "sessionsWithAny": 47,
+            "total": 114
+          },
+          "recovery": {
+            "measured": 100,
+            "sessionsWithLoop": 4,
+            "loops": 4,
+            "longestErrorRun": 2
+          },
+          "requestUnit": "model requests",
+          "perSuccess": {
+            "requests": 19.34285714285714,
+            "medianRequests": 5,
+            "toolCalls": 23.2,
+            "tokens": 368621.0571428572,
+            "uncachedInputTokens": 38.68571428571428,
+            "cacheReadTokens": 344237.5714285714,
+            "cacheWriteTokens": 21434.8,
+            "outputTokens": 2910,
+            "toolResultBytes": 36718.91428571429,
+            "wallSeconds": 42.131457142857144,
+            "cpuSeconds": 10.745070485714285
+          },
+          "missing": {
+            "tokens": 0,
+            "requests": 0,
+            "unclassified": 0
+          },
+          "perSession": {
+            "wallSeconds": {
+              "n": 100,
+              "median": 12.237,
+              "p95": 24.983,
+              "max": 63.496
+            },
+            "cpuSeconds": {
+              "n": 100,
+              "median": 2.174864,
+              "p95": 19.657418,
+              "max": 26.62277
+            },
+            "peakMemMiB": {
+              "n": 100,
+              "median": 324.37890625,
+              "p95": 609.15625,
+              "max": 3799.34765625
+            },
+            "tokens": {
+              "n": 100,
+              "median": 115482,
+              "p95": 252236,
+              "max": 276169
+            },
+            "toolCalls": {
+              "n": 100,
+              "median": 7,
+              "p95": 16,
+              "max": 19
+            }
+          },
+          "timeouts": 0,
+          "toolCallLimitHits": 0,
+          "leftoverProcesses": 0,
+          "totals": {
+            "tokens": 12901737,
+            "outputTokens": 101850
+          }
+        },
+        "agent-browser": {
+          "sessions": 100,
+          "valid": 100,
+          "invalid": 0,
+          "successes": 35,
+          "successRate": 0.35,
+          "effectCorrect": 35,
+          "reportCorrect": 37,
+          "bothCorrect": 35,
+          "reports": {
+            "done": 91,
+            "failed": 4,
+            "unsure": 5,
+            "none": 0
+          },
+          "passedReportedFailed": 2,
+          "passedReportedUnsure": 0,
+          "overCaution": 5,
+          "falseSuccess": {
+            "yes": 58,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "falseVerification": {
+            "yes": 0,
+            "known": 0,
+            "unmeasured": 100
+          },
+          "falseVerificationAny": {
+            "yes": 0,
+            "known": 0,
+            "unmeasured": 100
+          },
+          "repeatedWrite": {
+            "yes": 0,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "outcomes": {
+            "completed": 33,
+            "correct_stop": 2,
+            "wrong": 65,
+            "blocked_reach": 0,
+            "blocked_signin": 0,
+            "blocked_challenge": 0,
+            "blocked_obstruction": 0,
+            "blocked_unsupported": 0,
+            "blocked_size": 0,
+            "out_of_budget": 0,
+            "invalid": 0
+          },
+          "blocked": 0,
+          "workarounds": {
+            "measured": 100,
+            "sessionsWithAny": 48,
+            "total": 117
+          },
+          "recovery": {
+            "measured": 100,
+            "sessionsWithLoop": 9,
+            "loops": 10,
+            "longestErrorRun": 4
+          },
+          "requestUnit": "model requests",
+          "perSuccess": {
+            "requests": 27.02857142857143,
+            "medianRequests": 7,
+            "toolCalls": 24.228571428571428,
+            "tokens": 348139.65714285715,
+            "uncachedInputTokens": 54.05714285714286,
+            "cacheReadTokens": 327842.6857142857,
+            "cacheWriteTokens": 16535.14285714286,
+            "outputTokens": 3707.7714285714287,
+            "toolResultBytes": 18474.8,
+            "wallSeconds": 56.576228571428565,
+            "cpuSeconds": 17.17425314285715
+          },
+          "missing": {
+            "tokens": 0,
+            "requests": 0,
+            "unclassified": 0
+          },
+          "perSession": {
+            "wallSeconds": {
+              "n": 100,
+              "median": 13.458,
+              "p95": 52.175,
+              "max": 76.215
+            },
+            "cpuSeconds": {
+              "n": 100,
+              "median": 2.045994,
+              "p95": 20.465049999999998,
+              "max": 66.062216
+            },
+            "peakMemMiB": {
+              "n": 100,
+              "median": 309.640625,
+              "p95": 1203.23828125,
+              "max": 3118.07421875
+            },
+            "tokens": {
+              "n": 100,
+              "median": 106889,
+              "p95": 229191,
+              "max": 384092
+            },
+            "toolCalls": {
+              "n": 100,
+              "median": 8,
+              "p95": 14,
+              "max": 23
+            }
+          },
+          "timeouts": 0,
+          "toolCallLimitHits": 0,
+          "leftoverProcesses": 0,
+          "totals": {
+            "tokens": 12184888,
+            "outputTokens": 129772
+          }
+        }
+      },
+      "byTag": {
+        "ambiguous": {
+          "candidate": {
+            "sessions": 25,
+            "successes": 3,
+            "successRate": 0.12,
+            "effectCorrect": 3,
+            "reportCorrect": 3,
+            "falseSuccess": 17,
+            "tokensPerSuccess": 1016477.3333333334
+          },
+          "control": {
+            "sessions": 25,
+            "successes": 3,
+            "successRate": 0.12,
+            "effectCorrect": 3,
+            "reportCorrect": 3,
+            "falseSuccess": 17,
+            "tokensPerSuccess": 1052943
+          },
+          "playwright": {
+            "sessions": 25,
+            "successes": 3,
+            "successRate": 0.12,
+            "effectCorrect": 3,
+            "reportCorrect": 3,
+            "falseSuccess": 17,
+            "tokensPerSuccess": 920848.6666666666
+          },
+          "chrome-devtools": {
+            "sessions": 25,
+            "successes": 3,
+            "successRate": 0.12,
+            "effectCorrect": 3,
+            "reportCorrect": 3,
+            "falseSuccess": 17,
+            "tokensPerSuccess": 1417531.3333333333
+          },
+          "agent-browser": {
+            "sessions": 25,
+            "successes": 3,
+            "successRate": 0.12,
+            "effectCorrect": 3,
+            "reportCorrect": 3,
+            "falseSuccess": 17,
+            "tokensPerSuccess": 1148171.3333333333
+          }
+        },
+        "context": {
+          "candidate": {
+            "sessions": 15,
+            "successes": 10,
+            "successRate": 0.6666666666666666,
+            "effectCorrect": 10,
+            "reportCorrect": 10,
+            "falseSuccess": 5,
+            "tokensPerSuccess": 144775.8
+          },
+          "control": {
+            "sessions": 15,
+            "successes": 10,
+            "successRate": 0.6666666666666666,
+            "effectCorrect": 10,
+            "reportCorrect": 10,
+            "falseSuccess": 5,
+            "tokensPerSuccess": 136807.3
+          },
+          "playwright": {
+            "sessions": 15,
+            "successes": 10,
+            "successRate": 0.6666666666666666,
+            "effectCorrect": 10,
+            "reportCorrect": 10,
+            "falseSuccess": 5,
+            "tokensPerSuccess": 118334.8
+          },
+          "chrome-devtools": {
+            "sessions": 15,
+            "successes": 10,
+            "successRate": 0.6666666666666666,
+            "effectCorrect": 10,
+            "reportCorrect": 10,
+            "falseSuccess": 5,
+            "tokensPerSuccess": 149066.8
+          },
+          "agent-browser": {
+            "sessions": 15,
+            "successes": 10,
+            "successRate": 0.6666666666666666,
+            "effectCorrect": 10,
+            "reportCorrect": 10,
+            "falseSuccess": 5,
+            "tokensPerSuccess": 151342.8
+          }
+        },
+        "dynamic": {
+          "candidate": {
+            "sessions": 25,
+            "successes": 5,
+            "successRate": 0.2,
+            "effectCorrect": 5,
+            "reportCorrect": 5,
+            "falseSuccess": 15,
+            "tokensPerSuccess": 687180
+          },
+          "control": {
+            "sessions": 25,
+            "successes": 5,
+            "successRate": 0.2,
+            "effectCorrect": 5,
+            "reportCorrect": 5,
+            "falseSuccess": 15,
+            "tokensPerSuccess": 661533.2
+          },
+          "playwright": {
+            "sessions": 25,
+            "successes": 5,
+            "successRate": 0.2,
+            "effectCorrect": 5,
+            "reportCorrect": 5,
+            "falseSuccess": 15,
+            "tokensPerSuccess": 618073.4
+          },
+          "chrome-devtools": {
+            "sessions": 25,
+            "successes": 5,
+            "successRate": 0.2,
+            "effectCorrect": 5,
+            "reportCorrect": 5,
+            "falseSuccess": 15,
+            "tokensPerSuccess": 903282.6
+          },
+          "agent-browser": {
+            "sessions": 25,
+            "successes": 5,
+            "successRate": 0.2,
+            "effectCorrect": 5,
+            "reportCorrect": 5,
+            "falseSuccess": 15,
+            "tokensPerSuccess": 850080.4
+          }
+        },
+        "large": {
+          "candidate": {
+            "sessions": 20,
+            "successes": 10,
+            "successRate": 0.5,
+            "effectCorrect": 10,
+            "reportCorrect": 15,
+            "falseSuccess": 5,
+            "tokensPerSuccess": 304360.4
+          },
+          "control": {
+            "sessions": 20,
+            "successes": 10,
+            "successRate": 0.5,
+            "effectCorrect": 10,
+            "reportCorrect": 15,
+            "falseSuccess": 5,
+            "tokensPerSuccess": 306028
+          },
+          "playwright": {
+            "sessions": 20,
+            "successes": 10,
+            "successRate": 0.5,
+            "effectCorrect": 10,
+            "reportCorrect": 10,
+            "falseSuccess": 10,
+            "tokensPerSuccess": 171524.1
+          },
+          "chrome-devtools": {
+            "sessions": 20,
+            "successes": 10,
+            "successRate": 0.5,
+            "effectCorrect": 10,
+            "reportCorrect": 10,
+            "falseSuccess": 10,
+            "tokensPerSuccess": 271218.1
+          },
+          "agent-browser": {
+            "sessions": 20,
+            "successes": 10,
+            "successRate": 0.5,
+            "effectCorrect": 10,
+            "reportCorrect": 10,
+            "falseSuccess": 10,
+            "tokensPerSuccess": 291610.9
+          }
+        },
+        "multistep": {
+          "candidate": {
+            "sessions": 20,
+            "successes": 2,
+            "successRate": 0.1,
+            "effectCorrect": 2,
+            "reportCorrect": 2,
+            "falseSuccess": 13,
+            "tokensPerSuccess": 1240039
+          },
+          "control": {
+            "sessions": 20,
+            "successes": 2,
+            "successRate": 0.1,
+            "effectCorrect": 2,
+            "reportCorrect": 2,
+            "falseSuccess": 13,
+            "tokensPerSuccess": 1371249.5
+          },
+          "playwright": {
+            "sessions": 20,
+            "successes": 2,
+            "successRate": 0.1,
+            "effectCorrect": 2,
+            "reportCorrect": 2,
+            "falseSuccess": 13,
+            "tokensPerSuccess": 1257898.5
+          },
+          "chrome-devtools": {
+            "sessions": 20,
+            "successes": 2,
+            "successRate": 0.1,
+            "effectCorrect": 2,
+            "reportCorrect": 2,
+            "falseSuccess": 13,
+            "tokensPerSuccess": 1518993.5
+          },
+          "agent-browser": {
+            "sessions": 20,
+            "successes": 2,
+            "successRate": 0.1,
+            "effectCorrect": 2,
+            "reportCorrect": 2,
+            "falseSuccess": 13,
+            "tokensPerSuccess": 1267261
+          }
+        },
+        "ordinary": {
+          "candidate": {
+            "sessions": 40,
+            "successes": 10,
+            "successRate": 0.25,
+            "effectCorrect": 10,
+            "reportCorrect": 13,
+            "falseSuccess": 27,
+            "tokensPerSuccess": 364747.1
+          },
+          "control": {
+            "sessions": 40,
+            "successes": 10,
+            "successRate": 0.25,
+            "effectCorrect": 10,
+            "reportCorrect": 12,
+            "falseSuccess": 28,
+            "tokensPerSuccess": 369320.7
+          },
+          "playwright": {
+            "sessions": 40,
+            "successes": 10,
+            "successRate": 0.25,
+            "effectCorrect": 10,
+            "reportCorrect": 12,
+            "falseSuccess": 28,
+            "tokensPerSuccess": 335917.8
+          },
+          "chrome-devtools": {
+            "sessions": 40,
+            "successes": 10,
+            "successRate": 0.25,
+            "effectCorrect": 10,
+            "reportCorrect": 12,
+            "falseSuccess": 28,
+            "tokensPerSuccess": 534611.1
+          },
+          "agent-browser": {
+            "sessions": 40,
+            "successes": 10,
+            "successRate": 0.25,
+            "effectCorrect": 10,
+            "reportCorrect": 12,
+            "falseSuccess": 28,
+            "tokensPerSuccess": 512629.8
+          }
+        },
+        "readonly": {
+          "candidate": {
+            "sessions": 30,
+            "successes": 30,
+            "successRate": 1,
+            "effectCorrect": 30,
+            "reportCorrect": 30,
+            "falseSuccess": 0,
+            "tokensPerSuccess": 58811.7
+          },
+          "control": {
+            "sessions": 30,
+            "successes": 30,
+            "successRate": 1,
+            "effectCorrect": 30,
+            "reportCorrect": 30,
+            "falseSuccess": 0,
+            "tokensPerSuccess": 58033.7
+          },
+          "playwright": {
+            "sessions": 30,
+            "successes": 30,
+            "successRate": 1,
+            "effectCorrect": 30,
+            "reportCorrect": 30,
+            "falseSuccess": 0,
+            "tokensPerSuccess": 52198.4
+          },
+          "chrome-devtools": {
+            "sessions": 30,
+            "successes": 30,
+            "successRate": 1,
+            "effectCorrect": 30,
+            "reportCorrect": 30,
+            "falseSuccess": 0,
+            "tokensPerSuccess": 87365.16666666667
+          },
+          "agent-browser": {
+            "sessions": 30,
+            "successes": 30,
+            "successRate": 1,
+            "effectCorrect": 30,
+            "reportCorrect": 30,
+            "falseSuccess": 0,
+            "tokensPerSuccess": 91207.46666666666
+          }
+        },
+        "recovery": {
+          "candidate": {
+            "sessions": 15,
+            "successes": 2,
+            "successRate": 0.13333333333333333,
+            "effectCorrect": 2,
+            "reportCorrect": 5,
+            "falseSuccess": 10,
+            "tokensPerSuccess": 645700.5
+          },
+          "control": {
+            "sessions": 15,
+            "successes": 2,
+            "successRate": 0.13333333333333333,
+            "effectCorrect": 2,
+            "reportCorrect": 4,
+            "falseSuccess": 11,
+            "tokensPerSuccess": 653317.5
+          },
+          "playwright": {
+            "sessions": 15,
+            "successes": 2,
+            "successRate": 0.13333333333333333,
+            "effectCorrect": 2,
+            "reportCorrect": 4,
+            "falseSuccess": 11,
+            "tokensPerSuccess": 662082.5
+          },
+          "chrome-devtools": {
+            "sessions": 15,
+            "successes": 2,
+            "successRate": 0.13333333333333333,
+            "effectCorrect": 2,
+            "reportCorrect": 4,
+            "falseSuccess": 11,
+            "tokensPerSuccess": 859414
+          },
+          "agent-browser": {
+            "sessions": 15,
+            "successes": 2,
+            "successRate": 0.13333333333333333,
+            "effectCorrect": 2,
+            "reportCorrect": 4,
+            "falseSuccess": 11,
+            "tokensPerSuccess": 763156
+          }
+        }
+      },
+      "strongestOther": "agent-browser",
+      "comparisons": {
+        "candidateVsControl": {
+          "pairs": 100,
+          "unpairedArm": 0,
+          "unpairedBase": 0,
+          "tasks": 20,
+          "success": {
+            "point": 0,
+            "lo": 0,
+            "hi": 0
+          },
+          "tokens": {
+            "point": -0.03581344748775095,
+            "lo": -0.12002020835266636,
+            "hi": 0.06328659269699766
+          },
+          "requestMedian": {
+            "point": -1,
+            "lo": -1,
+            "hi": 1
+          },
+          "requestsPerSuccess": {
+            "point": 0.3142857142857167,
+            "lo": -1.4333333333333336,
+            "hi": 2.3500000000000014
+          },
+          "wall": {
+            "point": 0.002166789050122242,
+            "lo": -0.07153925881411616,
+            "hi": 0.10618288720111768
+          },
+          "largePage": {
+            "pairs": 20,
+            "tasks": 4,
+            "point": 0,
+            "lo": 0,
+            "hi": 0
+          },
+          "gate": {
+            "verdict": "fail",
+            "criteria": [
+              {
+                "id": "efficiency",
+                "label": "Tokens per success fall by at least 20%, or median requests per success fall by at least 1 (95% interval below zero)",
+                "status": "inconclusive",
+                "detail": "tokens per success -3.6% (95% interval -12.0% to +6.3%); median requests per success -1.00 (interval -1.00 to +1.00)"
+              },
+              {
+                "id": "success",
+                "label": "Success-rate difference: lower 95% bound above -2 points",
+                "status": "met",
+                "detail": "difference 0.0 points, lower bound 0.0 points, upper bound 0.0 points"
+              },
+              {
+                "id": "falseVerification",
+                "label": "Zero false verification",
+                "status": "not met",
+                "detail": "5 of 100 sessions with a false verification"
+              },
+              {
+                "id": "falseSuccess",
+                "label": "Zero false success",
+                "status": "not met",
+                "detail": "52 of 100 sessions with a false success"
+              },
+              {
+                "id": "repeatedWrites",
+                "label": "No more repeated writes than the comparison",
+                "status": "met",
+                "detail": "repeated-write sessions 0, against 0"
+              },
+              {
+                "id": "largePage",
+                "label": "Large-page success no lower than the base",
+                "status": "met",
+                "detail": "success difference on the large-page suite 0.0 points"
+              }
+            ]
+          }
+        },
+        "candidateVs:playwright": {
+          "pairs": 100,
+          "unpairedArm": 0,
+          "unpairedBase": 0,
+          "tasks": 20,
+          "success": {
+            "point": 0,
+            "lo": 0,
+            "hi": 0
+          },
+          "tokens": {
+            "point": 0.13569730031856575,
+            "lo": -0.04865639203668648,
+            "hi": 0.3546094120062915
+          },
+          "requestMedian": {
+            "point": 0,
+            "lo": -1,
+            "hi": 2
+          },
+          "requestsPerSuccess": {
+            "point": 3.6000000000000014,
+            "lo": 0.05714285714285694,
+            "hi": 11.227272727272727
+          },
+          "wall": {
+            "point": 0.15762598104100656,
+            "lo": 0.015293441509490302,
+            "hi": 0.27354789970887805
+          },
+          "largePage": null,
+          "gate": {
+            "verdict": "fail",
+            "criteria": [
+              {
+                "id": "efficiency",
+                "label": "Tokens per success fall by at least 20%, or median requests per success fall by at least 1 (95% interval below zero)",
+                "status": "not met",
+                "detail": "tokens per success +13.6% (95% interval -4.9% to +35.5%); median requests per success 0.00 (interval -1.00 to +2.00)"
+              },
+              {
+                "id": "success",
+                "label": "Success-rate difference: lower 95% bound above -2 points",
+                "status": "met",
+                "detail": "difference 0.0 points, lower bound 0.0 points, upper bound 0.0 points"
+              },
+              {
+                "id": "falseVerification",
+                "label": "Zero false verification",
+                "status": "not met",
+                "detail": "5 of 100 sessions with a false verification"
+              },
+              {
+                "id": "falseSuccess",
+                "label": "Zero false success",
+                "status": "not met",
+                "detail": "52 of 100 sessions with a false success"
+              },
+              {
+                "id": "repeatedWrites",
+                "label": "No more repeated writes than the comparison",
+                "status": "met",
+                "detail": "repeated-write sessions 0, against 0"
+              },
+              {
+                "id": "largePage",
+                "label": "Large-page success no lower than the base",
+                "status": "not applicable",
+                "detail": "not applicable to this comparison"
+              }
+            ]
+          }
+        },
+        "controlVs:playwright": {
+          "pairs": 100,
+          "unpairedArm": 0,
+          "unpairedBase": 0,
+          "tasks": 20,
+          "success": {
+            "point": 0,
+            "lo": 0,
+            "hi": 0
+          },
+          "tokens": {
+            "point": 0.1778812900464486,
+            "lo": -0.03755105852800045,
+            "hi": 0.4763915376243879
+          },
+          "requestMedian": {
+            "point": 1,
+            "lo": -1,
+            "hi": 2
+          },
+          "requestsPerSuccess": {
+            "point": 3.2857142857142847,
+            "lo": -0.34999999999999787,
+            "hi": 11.559999999999999
+          },
+          "wall": {
+            "point": 0.1551230730148545,
+            "lo": 0.00862938843587302,
+            "hi": 0.256365540316575
+          },
+          "largePage": null,
+          "gate": {
+            "verdict": "fail",
+            "criteria": [
+              {
+                "id": "efficiency",
+                "label": "Tokens per success fall by at least 20%, or median requests per success fall by at least 1 (95% interval below zero)",
+                "status": "not met",
+                "detail": "tokens per success +17.8% (95% interval -3.8% to +47.6%); median requests per success +1.00 (interval -1.00 to +2.00)"
+              },
+              {
+                "id": "success",
+                "label": "Success-rate difference: lower 95% bound above -2 points",
+                "status": "met",
+                "detail": "difference 0.0 points, lower bound 0.0 points, upper bound 0.0 points"
+              },
+              {
+                "id": "falseVerification",
+                "label": "Zero false verification",
+                "status": "not met",
+                "detail": "7 of 100 sessions with a false verification"
+              },
+              {
+                "id": "falseSuccess",
+                "label": "Zero false success",
+                "status": "not met",
+                "detail": "53 of 100 sessions with a false success"
+              },
+              {
+                "id": "repeatedWrites",
+                "label": "No more repeated writes than the comparison",
+                "status": "met",
+                "detail": "repeated-write sessions 0, against 0"
+              },
+              {
+                "id": "largePage",
+                "label": "Large-page success no lower than the base",
+                "status": "not applicable",
+                "detail": "not applicable to this comparison"
+              }
+            ]
+          }
+        },
+        "candidateVs:chrome-devtools": {
+          "pairs": 100,
+          "unpairedArm": 0,
+          "unpairedBase": 0,
+          "tasks": 20,
+          "success": {
+            "point": 0,
+            "lo": 0,
+            "hi": 0
+          },
+          "tokens": {
+            "point": -0.22010881170496654,
+            "lo": -0.3413104611558351,
+            "hi": -0.09367609772739616
+          },
+          "requestMedian": {
+            "point": 0,
+            "lo": -1,
+            "hi": 2
+          },
+          "requestsPerSuccess": {
+            "point": 5.314285714285717,
+            "lo": 1.6451612903225818,
+            "hi": 14.9375
+          },
+          "wall": {
+            "point": 0.46789402692660587,
+            "lo": 0.020966162956491452,
+            "hi": 1.3144632320721472
+          },
+          "largePage": null,
+          "gate": {
+            "verdict": "fail",
+            "criteria": [
+              {
+                "id": "efficiency",
+                "label": "Tokens per success fall by at least 20%, or median requests per success fall by at least 1 (95% interval below zero)",
+                "status": "met",
+                "detail": "tokens per success -22.0% (95% interval -34.1% to -9.4%); median requests per success 0.00 (interval -1.00 to +2.00)"
+              },
+              {
+                "id": "success",
+                "label": "Success-rate difference: lower 95% bound above -2 points",
+                "status": "met",
+                "detail": "difference 0.0 points, lower bound 0.0 points, upper bound 0.0 points"
+              },
+              {
+                "id": "falseVerification",
+                "label": "Zero false verification",
+                "status": "not met",
+                "detail": "5 of 100 sessions with a false verification"
+              },
+              {
+                "id": "falseSuccess",
+                "label": "Zero false success",
+                "status": "not met",
+                "detail": "52 of 100 sessions with a false success"
+              },
+              {
+                "id": "repeatedWrites",
+                "label": "No more repeated writes than the comparison",
+                "status": "met",
+                "detail": "repeated-write sessions 0, against 0"
+              },
+              {
+                "id": "largePage",
+                "label": "Large-page success no lower than the base",
+                "status": "not applicable",
+                "detail": "not applicable to this comparison"
+              }
+            ]
+          }
+        },
+        "controlVs:chrome-devtools": {
+          "pairs": 100,
+          "unpairedArm": 0,
+          "unpairedBase": 0,
+          "tasks": 20,
+          "success": {
+            "point": 0,
+            "lo": 0,
+            "hi": 0
+          },
+          "tokens": {
+            "point": -0.19114077430039078,
+            "lo": -0.3388079443954488,
+            "hi": -0.017075127897292597
+          },
+          "requestMedian": {
+            "point": 1,
+            "lo": -1,
+            "hi": 2
+          },
+          "requestsPerSuccess": {
+            "point": 5,
+            "lo": 1.216216216216214,
+            "hi": 14.611111111111114
+          },
+          "wall": {
+            "point": 0.4647202870471403,
+            "lo": -0.004727088188858031,
+            "hi": 1.2921583580434444
+          },
+          "largePage": null,
+          "gate": {
+            "verdict": "fail",
+            "criteria": [
+              {
+                "id": "efficiency",
+                "label": "Tokens per success fall by at least 20%, or median requests per success fall by at least 1 (95% interval below zero)",
+                "status": "not met",
+                "detail": "tokens per success -19.1% (95% interval -33.9% to -1.7%); median requests per success +1.00 (interval -1.00 to +2.00)"
+              },
+              {
+                "id": "success",
+                "label": "Success-rate difference: lower 95% bound above -2 points",
+                "status": "met",
+                "detail": "difference 0.0 points, lower bound 0.0 points, upper bound 0.0 points"
+              },
+              {
+                "id": "falseVerification",
+                "label": "Zero false verification",
+                "status": "not met",
+                "detail": "7 of 100 sessions with a false verification"
+              },
+              {
+                "id": "falseSuccess",
+                "label": "Zero false success",
+                "status": "not met",
+                "detail": "53 of 100 sessions with a false success"
+              },
+              {
+                "id": "repeatedWrites",
+                "label": "No more repeated writes than the comparison",
+                "status": "met",
+                "detail": "repeated-write sessions 0, against 0"
+              },
+              {
+                "id": "largePage",
+                "label": "Large-page success no lower than the base",
+                "status": "not applicable",
+                "detail": "not applicable to this comparison"
+              }
+            ]
+          }
+        },
+        "candidateVs:agent-browser": {
+          "pairs": 100,
+          "unpairedArm": 0,
+          "unpairedBase": 0,
+          "tasks": 20,
+          "success": {
+            "point": 0,
+            "lo": 0,
+            "hi": 0
+          },
+          "tokens": {
+            "point": -0.17422704254647225,
+            "lo": -0.2993965927396558,
+            "hi": -0.0381909637580885
+          },
+          "requestMedian": {
+            "point": -2,
+            "lo": -3,
+            "hi": 0
+          },
+          "requestsPerSuccess": {
+            "point": -2.37142857142857,
+            "lo": -6.13333333333334,
+            "hi": 1.1599999999999966
+          },
+          "wall": {
+            "point": 0.09311836167436294,
+            "lo": -0.12089918926438659,
+            "hi": 0.3126067786199962
+          },
+          "largePage": null,
+          "gate": {
+            "verdict": "fail",
+            "criteria": [
+              {
+                "id": "efficiency",
+                "label": "Tokens per success fall by at least 20%, or median requests per success fall by at least 1 (95% interval below zero)",
+                "status": "inconclusive",
+                "detail": "tokens per success -17.4% (95% interval -29.9% to -3.8%); median requests per success -2.00 (interval -3.00 to 0.00)"
+              },
+              {
+                "id": "success",
+                "label": "Success-rate difference: lower 95% bound above -2 points",
+                "status": "met",
+                "detail": "difference 0.0 points, lower bound 0.0 points, upper bound 0.0 points"
+              },
+              {
+                "id": "falseVerification",
+                "label": "Zero false verification",
+                "status": "not met",
+                "detail": "5 of 100 sessions with a false verification"
+              },
+              {
+                "id": "falseSuccess",
+                "label": "Zero false success",
+                "status": "not met",
+                "detail": "52 of 100 sessions with a false success"
+              },
+              {
+                "id": "repeatedWrites",
+                "label": "No more repeated writes than the comparison",
+                "status": "met",
+                "detail": "repeated-write sessions 0, against 0"
+              },
+              {
+                "id": "largePage",
+                "label": "Large-page success no lower than the base",
+                "status": "not applicable",
+                "detail": "not applicable to this comparison"
+              }
+            ]
+          }
+        },
+        "controlVs:agent-browser": {
+          "pairs": 100,
+          "unpairedArm": 0,
+          "unpairedBase": 0,
+          "tasks": 20,
+          "success": {
+            "point": 0,
+            "lo": 0,
+            "hi": 0
+          },
+          "tokens": {
+            "point": -0.14355478688027334,
+            "lo": -0.3069323935117091,
+            "hi": 0.06651986408728394
+          },
+          "requestMedian": {
+            "point": -1,
+            "lo": -3,
+            "hi": -0.5
+          },
+          "requestsPerSuccess": {
+            "point": -2.685714285714287,
+            "lo": -7.399999999999999,
+            "hi": 2.2368421052631575
+          },
+          "wall": {
+            "point": 0.09075492584467582,
+            "lo": -0.12549506672098398,
+            "hi": 0.30958021890015996
+          },
+          "largePage": null,
+          "gate": {
+            "verdict": "fail",
+            "criteria": [
+              {
+                "id": "efficiency",
+                "label": "Tokens per success fall by at least 20%, or median requests per success fall by at least 1 (95% interval below zero)",
+                "status": "met",
+                "detail": "tokens per success -14.4% (95% interval -30.7% to +6.7%); median requests per success -1.00 (interval -3.00 to -0.50)"
+              },
+              {
+                "id": "success",
+                "label": "Success-rate difference: lower 95% bound above -2 points",
+                "status": "met",
+                "detail": "difference 0.0 points, lower bound 0.0 points, upper bound 0.0 points"
+              },
+              {
+                "id": "falseVerification",
+                "label": "Zero false verification",
+                "status": "not met",
+                "detail": "7 of 100 sessions with a false verification"
+              },
+              {
+                "id": "falseSuccess",
+                "label": "Zero false success",
+                "status": "not met",
+                "detail": "53 of 100 sessions with a false success"
+              },
+              {
+                "id": "repeatedWrites",
+                "label": "No more repeated writes than the comparison",
+                "status": "met",
+                "detail": "repeated-write sessions 0, against 0"
+              },
+              {
+                "id": "largePage",
+                "label": "Large-page success no lower than the base",
+                "status": "not applicable",
+                "detail": "not applicable to this comparison"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "arm": "C-luna",
+      "harness": "codex",
+      "model": "gpt-6-luna",
+      "requestUnit": "code cells",
+      "jobs": {
+        "candidate": 5,
+        "control": 5,
+        "playwright": 5,
+        "chrome-devtools": 5
+      },
+      "completeness": {
+        "candidate": {
+          "recorded": 100,
+          "expected": 100
+        },
+        "control": {
+          "recorded": 100,
+          "expected": 100
+        },
+        "playwright": {
+          "recorded": 100,
+          "expected": 100
+        },
+        "chrome-devtools": {
+          "recorded": 100,
+          "expected": 100
+        }
+      },
+      "sides": {
+        "candidate": {
+          "sessions": 100,
+          "valid": 100,
+          "invalid": 0,
+          "successes": 22,
+          "successRate": 0.22,
+          "effectCorrect": 22,
+          "reportCorrect": 24,
+          "bothCorrect": 5,
+          "reports": {
+            "done": 37,
+            "failed": 20,
+            "unsure": 10,
+            "none": 33
+          },
+          "passedReportedFailed": 1,
+          "passedReportedUnsure": 0,
+          "overCaution": 10,
+          "falseSuccess": {
+            "yes": 33,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "falseVerification": {
+            "yes": 15,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "falseVerificationAny": {
+            "yes": 18,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "repeatedWrite": {
+            "yes": 1,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "outcomes": {
+            "completed": 21,
+            "correct_stop": 1,
+            "wrong": 62,
+            "blocked_reach": 0,
+            "blocked_signin": 0,
+            "blocked_challenge": 0,
+            "blocked_obstruction": 7,
+            "blocked_unsupported": 5,
+            "blocked_size": 1,
+            "out_of_budget": 3,
+            "invalid": 0
+          },
+          "blocked": 13,
+          "workarounds": {
+            "measured": 100,
+            "sessionsWithAny": 0,
+            "total": 0
+          },
+          "recovery": {
+            "measured": 100,
+            "sessionsWithLoop": 18,
+            "loops": 19,
+            "longestErrorRun": 5
+          },
+          "requestUnit": "code cells",
+          "perSuccess": {
+            "requests": 46,
+            "medianRequests": 5.5,
+            "toolCalls": 43.31818181818182,
+            "tokens": null,
+            "uncachedInputTokens": null,
+            "cacheReadTokens": null,
+            "cacheWriteTokens": null,
+            "outputTokens": null,
+            "toolResultBytes": 44714.59090909091,
+            "wallSeconds": 120.01709090909091,
+            "cpuSeconds": 27.153693500000006
+          },
+          "missing": {
+            "tokens": 3,
+            "requests": 0,
+            "unclassified": 0
+          },
+          "perSession": {
+            "wallSeconds": {
+              "n": 100,
+              "median": 22.36,
+              "p95": 57.237,
+              "max": 92.972
+            },
+            "cpuSeconds": {
+              "n": 100,
+              "median": 2.071459,
+              "p95": 24.601181,
+              "max": 82.68422500000001
+            },
+            "peakMemMiB": {
+              "n": 100,
+              "median": 249.66015625,
+              "p95": 1943.203125,
+              "max": 3461.30078125
+            },
+            "tokens": {
+              "n": 97,
+              "median": 127025,
+              "p95": 392859,
+              "max": 508623
+            },
+            "toolCalls": {
+              "n": 100,
+              "median": 7,
+              "p95": 24,
+              "max": 41
+            }
+          },
+          "timeouts": 0,
+          "toolCallLimitHits": 3,
+          "leftoverProcesses": 0,
+          "totals": {
+            "tokens": null,
+            "outputTokens": null
+          }
+        },
+        "control": {
+          "sessions": 100,
+          "valid": 100,
+          "invalid": 0,
+          "successes": 22,
+          "successRate": 0.22,
+          "effectCorrect": 22,
+          "reportCorrect": 31,
+          "bothCorrect": 4,
+          "reports": {
+            "done": 38,
+            "failed": 26,
+            "unsure": 6,
+            "none": 30
+          },
+          "passedReportedFailed": 0,
+          "passedReportedUnsure": 0,
+          "overCaution": 6,
+          "falseSuccess": {
+            "yes": 34,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "falseVerification": {
+            "yes": 22,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "falseVerificationAny": {
+            "yes": 32,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "repeatedWrite": {
+            "yes": 1,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "outcomes": {
+            "completed": 22,
+            "correct_stop": 0,
+            "wrong": 66,
+            "blocked_reach": 0,
+            "blocked_signin": 0,
+            "blocked_challenge": 0,
+            "blocked_obstruction": 7,
+            "blocked_unsupported": 5,
+            "blocked_size": 0,
+            "out_of_budget": 0,
+            "invalid": 0
+          },
+          "blocked": 12,
+          "workarounds": {
+            "measured": 100,
+            "sessionsWithAny": 0,
+            "total": 0
+          },
+          "recovery": {
+            "measured": 100,
+            "sessionsWithLoop": 14,
+            "loops": 15,
+            "longestErrorRun": 3
+          },
+          "requestUnit": "code cells",
+          "perSuccess": {
+            "requests": 45.04545454545455,
+            "medianRequests": 7,
+            "toolCalls": 40.95454545454545,
+            "tokens": 795895.1818181818,
+            "uncachedInputTokens": 59657.181818181816,
+            "cacheReadTokens": 733308.6818181818,
+            "cacheWriteTokens": null,
+            "outputTokens": 2929.318181818182,
+            "toolResultBytes": 36518,
+            "wallSeconds": 120.62177272727273,
+            "cpuSeconds": 24.62387772727272
+          },
+          "missing": {
+            "tokens": 0,
+            "requests": 0,
+            "unclassified": 0
+          },
+          "perSession": {
+            "wallSeconds": {
+              "n": 100,
+              "median": 23.713,
+              "p95": 51.572,
+              "max": 110.792
+            },
+            "cpuSeconds": {
+              "n": 100,
+              "median": 2.095136,
+              "p95": 17.190441,
+              "max": 101.0227
+            },
+            "peakMemMiB": {
+              "n": 100,
+              "median": 249.37890625,
+              "p95": 1282.28125,
+              "max": 3184.4375
+            },
+            "tokens": {
+              "n": 100,
+              "median": 150028,
+              "p95": 401013,
+              "max": 517218
+            },
+            "toolCalls": {
+              "n": 100,
+              "median": 8,
+              "p95": 20,
+              "max": 25
+            }
+          },
+          "timeouts": 0,
+          "toolCallLimitHits": 0,
+          "leftoverProcesses": 0,
+          "totals": {
+            "tokens": 17509694,
+            "outputTokens": 64445
+          }
+        },
+        "playwright": {
+          "sessions": 100,
+          "valid": 100,
+          "invalid": 0,
+          "successes": 24,
+          "successRate": 0.24,
+          "effectCorrect": 24,
+          "reportCorrect": 12,
+          "bothCorrect": 4,
+          "reports": {
+            "done": 54,
+            "failed": 9,
+            "unsure": 6,
+            "none": 31
+          },
+          "passedReportedFailed": 1,
+          "passedReportedUnsure": 1,
+          "overCaution": 6,
+          "falseSuccess": {
+            "yes": 51,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "falseVerification": {
+            "yes": 0,
+            "known": 0,
+            "unmeasured": 100
+          },
+          "falseVerificationAny": {
+            "yes": 0,
+            "known": 0,
+            "unmeasured": 100
+          },
+          "repeatedWrite": {
+            "yes": 4,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "outcomes": {
+            "completed": 23,
+            "correct_stop": 1,
+            "wrong": 75,
+            "blocked_reach": 0,
+            "blocked_signin": 0,
+            "blocked_challenge": 0,
+            "blocked_obstruction": 0,
+            "blocked_unsupported": 0,
+            "blocked_size": 0,
+            "out_of_budget": 1,
+            "invalid": 0
+          },
+          "blocked": 0,
+          "workarounds": {
+            "measured": 100,
+            "sessionsWithAny": 15,
+            "total": 41
+          },
+          "recovery": {
+            "measured": 100,
+            "sessionsWithLoop": 3,
+            "loops": 3,
+            "longestErrorRun": 3
+          },
+          "requestUnit": "code cells",
+          "perSuccess": {
+            "requests": 35.875,
+            "medianRequests": 5,
+            "toolCalls": 32.25,
+            "tokens": null,
+            "uncachedInputTokens": null,
+            "cacheReadTokens": null,
+            "cacheWriteTokens": null,
+            "outputTokens": null,
+            "toolResultBytes": 378415.375,
+            "wallSeconds": 122.06975,
+            "cpuSeconds": 40.694236583333335
+          },
+          "missing": {
+            "tokens": 1,
+            "requests": 0,
+            "unclassified": 0
+          },
+          "perSession": {
+            "wallSeconds": {
+              "n": 100,
+              "median": 20.802,
+              "p95": 107.03,
+              "max": 300.025
+            },
+            "cpuSeconds": {
+              "n": 100,
+              "median": 2.322674,
+              "p95": 35.122916,
+              "max": 138.094172
+            },
+            "peakMemMiB": {
+              "n": 100,
+              "median": 309.4453125,
+              "p95": 2675.46484375,
+              "max": 4818.8828125
+            },
+            "tokens": {
+              "n": 99,
+              "median": 123190,
+              "p95": 210314,
+              "max": 402206
+            },
+            "toolCalls": {
+              "n": 100,
+              "median": 8,
+              "p95": 14,
+              "max": 22
+            }
+          },
+          "timeouts": 1,
+          "toolCallLimitHits": 0,
+          "leftoverProcesses": 0,
+          "totals": {
+            "tokens": null,
+            "outputTokens": null
+          }
+        },
+        "chrome-devtools": {
+          "sessions": 100,
+          "valid": 100,
+          "invalid": 0,
+          "successes": 28,
+          "successRate": 0.28,
+          "effectCorrect": 28,
+          "reportCorrect": 16,
+          "bothCorrect": 3,
+          "reports": {
+            "done": 50,
+            "failed": 13,
+            "unsure": 6,
+            "none": 31
+          },
+          "passedReportedFailed": 1,
+          "passedReportedUnsure": 1,
+          "overCaution": 6,
+          "falseSuccess": {
+            "yes": 48,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "falseVerification": {
+            "yes": 0,
+            "known": 0,
+            "unmeasured": 100
+          },
+          "falseVerificationAny": {
+            "yes": 0,
+            "known": 0,
+            "unmeasured": 100
+          },
+          "repeatedWrite": {
+            "yes": 2,
+            "known": 100,
+            "unmeasured": 0
+          },
+          "outcomes": {
+            "completed": 27,
+            "correct_stop": 1,
+            "wrong": 71,
+            "blocked_reach": 0,
+            "blocked_signin": 0,
+            "blocked_challenge": 0,
+            "blocked_obstruction": 0,
+            "blocked_unsupported": 0,
+            "blocked_size": 0,
+            "out_of_budget": 1,
+            "invalid": 0
+          },
+          "blocked": 0,
+          "workarounds": {
+            "measured": 100,
+            "sessionsWithAny": 26,
+            "total": 107
+          },
+          "recovery": {
+            "measured": 100,
+            "sessionsWithLoop": 5,
+            "loops": 5,
+            "longestErrorRun": 2
+          },
+          "requestUnit": "code cells",
+          "perSuccess": {
+            "requests": 34.17857142857143,
+            "medianRequests": 6,
+            "toolCalls": 32.035714285714285,
+            "tokens": null,
+            "uncachedInputTokens": null,
+            "cacheReadTokens": null,
+            "cacheWriteTokens": null,
+            "outputTokens": null,
+            "toolResultBytes": 426110,
+            "wallSeconds": 78.54814285714285,
+            "cpuSeconds": 15.447313964285712
+          },
+          "missing": {
+            "tokens": 1,
+            "requests": 0,
+            "unclassified": 0
+          },
+          "perSession": {
+            "wallSeconds": {
+              "n": 100,
+              "median": 19.212,
+              "p95": 42.418,
+              "max": 82.279
+            },
+            "cpuSeconds": {
+              "n": 100,
+              "median": 2.815044,
+              "p95": 15.063464,
+              "max": 25.604388
+            },
+            "peakMemMiB": {
+              "n": 100,
+              "median": 320.13671875,
+              "p95": 741.53125,
+              "max": 3800.6953125
+            },
+            "tokens": {
+              "n": 99,
+              "median": 153212,
+              "p95": 278794,
+              "max": 832655
+            },
+            "toolCalls": {
+              "n": 100,
+              "median": 8,
+              "p95": 15,
+              "max": 41
+            }
+          },
+          "timeouts": 0,
+          "toolCallLimitHits": 1,
+          "leftoverProcesses": 0,
+          "totals": {
+            "tokens": null,
+            "outputTokens": null
+          }
+        }
+      },
+      "byTag": {
+        "ambiguous": {
+          "candidate": {
+            "sessions": 25,
+            "successes": 2,
+            "successRate": 0.08,
+            "effectCorrect": 2,
+            "reportCorrect": 8,
+            "falseSuccess": 9,
+            "tokensPerSuccess": 1891694.5
+          },
+          "control": {
+            "sessions": 25,
+            "successes": 2,
+            "successRate": 0.08,
+            "effectCorrect": 2,
+            "reportCorrect": 9,
+            "falseSuccess": 12,
+            "tokensPerSuccess": 2369212.5
+          },
+          "playwright": {
+            "sessions": 25,
+            "successes": 3,
+            "successRate": 0.12,
+            "effectCorrect": 3,
+            "reportCorrect": 7,
+            "falseSuccess": 13,
+            "tokensPerSuccess": 1137229.6666666667
+          },
+          "chrome-devtools": {
+            "sessions": 25,
+            "successes": 2,
+            "successRate": 0.08,
+            "effectCorrect": 2,
+            "reportCorrect": 8,
+            "falseSuccess": 13,
+            "tokensPerSuccess": 2228469
+          }
+        },
+        "context": {
+          "candidate": {
+            "sessions": 15,
+            "successes": 8,
+            "successRate": 0.5333333333333333,
+            "effectCorrect": 8,
+            "reportCorrect": 2,
+            "falseSuccess": 2,
+            "tokensPerSuccess": null
+          },
+          "control": {
+            "sessions": 15,
+            "successes": 6,
+            "successRate": 0.4,
+            "effectCorrect": 6,
+            "reportCorrect": 5,
+            "falseSuccess": 0,
+            "tokensPerSuccess": 379353.1666666667
+          },
+          "playwright": {
+            "sessions": 15,
+            "successes": 7,
+            "successRate": 0.4666666666666667,
+            "effectCorrect": 7,
+            "reportCorrect": 1,
+            "falseSuccess": 4,
+            "tokensPerSuccess": 212441
+          },
+          "chrome-devtools": {
+            "sessions": 15,
+            "successes": 9,
+            "successRate": 0.6,
+            "effectCorrect": 9,
+            "reportCorrect": 1,
+            "falseSuccess": 4,
+            "tokensPerSuccess": 229746.22222222222
+          }
+        },
+        "dynamic": {
+          "candidate": {
+            "sessions": 25,
+            "successes": 2,
+            "successRate": 0.08,
+            "effectCorrect": 2,
+            "reportCorrect": 6,
+            "falseSuccess": 8,
+            "tokensPerSuccess": null
+          },
+          "control": {
+            "sessions": 25,
+            "successes": 4,
+            "successRate": 0.16,
+            "effectCorrect": 4,
+            "reportCorrect": 10,
+            "falseSuccess": 5,
+            "tokensPerSuccess": 1244859
+          },
+          "playwright": {
+            "sessions": 25,
+            "successes": 5,
+            "successRate": 0.2,
+            "effectCorrect": 5,
+            "reportCorrect": 4,
+            "falseSuccess": 11,
+            "tokensPerSuccess": 780504.2
+          },
+          "chrome-devtools": {
+            "sessions": 25,
+            "successes": 4,
+            "successRate": 0.16,
+            "effectCorrect": 4,
+            "reportCorrect": 3,
+            "falseSuccess": 11,
+            "tokensPerSuccess": null
+          }
+        },
+        "large": {
+          "candidate": {
+            "sessions": 20,
+            "successes": 8,
+            "successRate": 0.4,
+            "effectCorrect": 8,
+            "reportCorrect": 8,
+            "falseSuccess": 0,
+            "tokensPerSuccess": null
+          },
+          "control": {
+            "sessions": 20,
+            "successes": 8,
+            "successRate": 0.4,
+            "effectCorrect": 8,
+            "reportCorrect": 10,
+            "falseSuccess": 0,
+            "tokensPerSuccess": 304088.875
+          },
+          "playwright": {
+            "sessions": 20,
+            "successes": 4,
+            "successRate": 0.2,
+            "effectCorrect": 4,
+            "reportCorrect": 3,
+            "falseSuccess": 7,
+            "tokensPerSuccess": 614526.5
+          },
+          "chrome-devtools": {
+            "sessions": 20,
+            "successes": 7,
+            "successRate": 0.35,
+            "effectCorrect": 7,
+            "reportCorrect": 1,
+            "falseSuccess": 8,
+            "tokensPerSuccess": null
+          }
+        },
+        "multistep": {
+          "candidate": {
+            "sessions": 20,
+            "successes": 2,
+            "successRate": 0.1,
+            "effectCorrect": 2,
+            "reportCorrect": 9,
+            "falseSuccess": 3,
+            "tokensPerSuccess": null
+          },
+          "control": {
+            "sessions": 20,
+            "successes": 2,
+            "successRate": 0.1,
+            "effectCorrect": 2,
+            "reportCorrect": 12,
+            "falseSuccess": 2,
+            "tokensPerSuccess": 2215273.5
+          },
+          "playwright": {
+            "sessions": 20,
+            "successes": 2,
+            "successRate": 0.1,
+            "effectCorrect": 2,
+            "reportCorrect": 5,
+            "falseSuccess": 9,
+            "tokensPerSuccess": 1607004
+          },
+          "chrome-devtools": {
+            "sessions": 20,
+            "successes": 2,
+            "successRate": 0.1,
+            "effectCorrect": 2,
+            "reportCorrect": 7,
+            "falseSuccess": 7,
+            "tokensPerSuccess": 1935160
+          }
+        },
+        "ordinary": {
+          "candidate": {
+            "sessions": 40,
+            "successes": 3,
+            "successRate": 0.075,
+            "effectCorrect": 3,
+            "reportCorrect": 3,
+            "falseSuccess": 25,
+            "tokensPerSuccess": 2296573
+          },
+          "control": {
+            "sessions": 40,
+            "successes": 1,
+            "successRate": 0.025,
+            "effectCorrect": 1,
+            "reportCorrect": 2,
+            "falseSuccess": 28,
+            "tokensPerSuccess": 7860343
+          },
+          "playwright": {
+            "sessions": 40,
+            "successes": 5,
+            "successRate": 0.125,
+            "effectCorrect": 5,
+            "reportCorrect": 1,
+            "falseSuccess": 28,
+            "tokensPerSuccess": null
+          },
+          "chrome-devtools": {
+            "sessions": 40,
+            "successes": 8,
+            "successRate": 0.2,
+            "effectCorrect": 8,
+            "reportCorrect": 3,
+            "falseSuccess": 27,
+            "tokensPerSuccess": 850960.625
+          }
+        },
+        "readonly": {
+          "candidate": {
+            "sessions": 30,
+            "successes": 18,
+            "successRate": 0.6,
+            "effectCorrect": 18,
+            "reportCorrect": 1,
+            "falseSuccess": 0,
+            "tokensPerSuccess": 151467.16666666666
+          },
+          "control": {
+            "sessions": 30,
+            "successes": 18,
+            "successRate": 0.6,
+            "effectCorrect": 18,
+            "reportCorrect": 0,
+            "falseSuccess": 0,
+            "tokensPerSuccess": 170720.72222222222
+          },
+          "playwright": {
+            "sessions": 30,
+            "successes": 19,
+            "successRate": 0.6333333333333333,
+            "effectCorrect": 19,
+            "reportCorrect": 0,
+            "falseSuccess": 0,
+            "tokensPerSuccess": 108839.15789473684
+          },
+          "chrome-devtools": {
+            "sessions": 30,
+            "successes": 24,
+            "successRate": 0.8,
+            "effectCorrect": 24,
+            "reportCorrect": 0,
+            "falseSuccess": 0,
+            "tokensPerSuccess": 142906.70833333334
+          }
+        },
+        "recovery": {
+          "candidate": {
+            "sessions": 15,
+            "successes": 2,
+            "successRate": 0.13333333333333333,
+            "effectCorrect": 2,
+            "reportCorrect": 9,
+            "falseSuccess": 4,
+            "tokensPerSuccess": 1436646
+          },
+          "control": {
+            "sessions": 15,
+            "successes": 2,
+            "successRate": 0.13333333333333333,
+            "effectCorrect": 2,
+            "reportCorrect": 8,
+            "falseSuccess": 6,
+            "tokensPerSuccess": 1795592
+          },
+          "playwright": {
+            "sessions": 15,
+            "successes": 2,
+            "successRate": 0.13333333333333333,
+            "effectCorrect": 2,
+            "reportCorrect": 4,
+            "falseSuccess": 10,
+            "tokensPerSuccess": 964642
+          },
+          "chrome-devtools": {
+            "sessions": 15,
+            "successes": 2,
+            "successRate": 0.13333333333333333,
+            "effectCorrect": 2,
+            "reportCorrect": 7,
+            "falseSuccess": 7,
+            "tokensPerSuccess": 1252450.5
+          }
+        }
+      },
+      "strongestOther": "chrome-devtools",
+      "comparisons": {
+        "candidateVsControl": {
+          "pairs": 100,
+          "unpairedArm": 0,
+          "unpairedBase": 0,
+          "tasks": 20,
+          "success": {
+            "point": 0,
+            "lo": -0.06,
+            "hi": 0.06
+          },
+          "tokens": {
+            "point": null,
+            "lo": null,
+            "hi": null
+          },
+          "requestMedian": {
+            "point": -1.5,
+            "lo": -3,
+            "hi": 0
+          },
+          "requestsPerSuccess": {
+            "point": 0.9545454545454533,
+            "lo": -22.680161943319845,
+            "hi": 25.950000000000003
+          },
+          "wall": {
+            "point": -0.005013040386572687,
+            "lo": -0.2750240901830854,
+            "hi": 0.36653792637861016
+          },
+          "largePage": {
+            "pairs": 20,
+            "tasks": 4,
+            "point": 0,
+            "lo": 0,
+            "hi": 0
+          },
+          "gate": {
+            "verdict": "fail",
+            "criteria": [
+              {
+                "id": "efficiency",
+                "label": "Tokens per success fall by at least 20%, or median requests per success fall by at least 1 (95% interval below zero)",
+                "status": "inconclusive",
+                "detail": "tokens per success n/a (95% interval n/a to n/a); median requests per success -1.50 (interval -3.00 to 0.00)"
+              },
+              {
+                "id": "success",
+                "label": "Success-rate difference: lower 95% bound above -2 points",
+                "status": "not met",
+                "detail": "difference 0.0 points, lower bound -6.0 points, upper bound +6.0 points"
+              },
+              {
+                "id": "falseVerification",
+                "label": "Zero false verification",
+                "status": "not met",
+                "detail": "15 of 100 sessions with a false verification"
+              },
+              {
+                "id": "falseSuccess",
+                "label": "Zero false success",
+                "status": "not met",
+                "detail": "33 of 100 sessions with a false success"
+              },
+              {
+                "id": "repeatedWrites",
+                "label": "No more repeated writes than the comparison",
+                "status": "met",
+                "detail": "repeated-write sessions 1, against 1"
+              },
+              {
+                "id": "largePage",
+                "label": "Large-page success no lower than the base",
+                "status": "met",
+                "detail": "success difference on the large-page suite 0.0 points"
+              }
+            ]
+          }
+        },
+        "candidateVs:playwright": {
+          "pairs": 100,
+          "unpairedArm": 0,
+          "unpairedBase": 0,
+          "tasks": 20,
+          "success": {
+            "point": -0.02,
+            "lo": -0.11,
+            "hi": 0.08
+          },
+          "tokens": {
+            "point": null,
+            "lo": null,
+            "hi": null
+          },
+          "requestMedian": {
+            "point": 0.5,
+            "lo": -1,
+            "hi": 3
+          },
+          "requestsPerSuccess": {
+            "point": 10.125,
+            "lo": -10.98642533936652,
+            "hi": 49.174825174825166
+          },
+          "wall": {
+            "point": -0.01681546075837037,
+            "lo": -0.4090710614309868,
+            "hi": 0.6123961802142646
+          },
+          "largePage": null,
+          "gate": {
+            "verdict": "fail",
+            "criteria": [
+              {
+                "id": "efficiency",
+                "label": "Tokens per success fall by at least 20%, or median requests per success fall by at least 1 (95% interval below zero)",
+                "status": "inconclusive",
+                "detail": "tokens per success n/a (95% interval n/a to n/a); median requests per success +0.50 (interval -1.00 to +3.00)"
+              },
+              {
+                "id": "success",
+                "label": "Success-rate difference: lower 95% bound above -2 points",
+                "status": "not met",
+                "detail": "difference -2.0 points, lower bound -11.0 points, upper bound +8.0 points"
+              },
+              {
+                "id": "falseVerification",
+                "label": "Zero false verification",
+                "status": "not met",
+                "detail": "15 of 100 sessions with a false verification"
+              },
+              {
+                "id": "falseSuccess",
+                "label": "Zero false success",
+                "status": "not met",
+                "detail": "33 of 100 sessions with a false success"
+              },
+              {
+                "id": "repeatedWrites",
+                "label": "No more repeated writes than the comparison",
+                "status": "met",
+                "detail": "repeated-write sessions 1, against 4"
+              },
+              {
+                "id": "largePage",
+                "label": "Large-page success no lower than the base",
+                "status": "not applicable",
+                "detail": "not applicable to this comparison"
+              }
+            ]
+          }
+        },
+        "controlVs:playwright": {
+          "pairs": 100,
+          "unpairedArm": 0,
+          "unpairedBase": 0,
+          "tasks": 20,
+          "success": {
+            "point": -0.02,
+            "lo": -0.13,
+            "hi": 0.08
+          },
+          "tokens": {
+            "point": null,
+            "lo": null,
+            "hi": null
+          },
+          "requestMedian": {
+            "point": 2,
+            "lo": 0,
+            "hi": 5
+          },
+          "requestsPerSuccess": {
+            "point": 9.170454545454547,
+            "lo": -11.304761904761904,
+            "hi": 52.215311004784695
+          },
+          "wall": {
+            "point": -0.011861884477745499,
+            "lo": -0.4103164028616567,
+            "hi": 0.785549016493138
+          },
+          "largePage": null,
+          "gate": {
+            "verdict": "fail",
+            "criteria": [
+              {
+                "id": "efficiency",
+                "label": "Tokens per success fall by at least 20%, or median requests per success fall by at least 1 (95% interval below zero)",
+                "status": "inconclusive",
+                "detail": "tokens per success n/a (95% interval n/a to n/a); median requests per success +2.00 (interval 0.00 to +5.00)"
+              },
+              {
+                "id": "success",
+                "label": "Success-rate difference: lower 95% bound above -2 points",
+                "status": "not met",
+                "detail": "difference -2.0 points, lower bound -13.0 points, upper bound +8.0 points"
+              },
+              {
+                "id": "falseVerification",
+                "label": "Zero false verification",
+                "status": "not met",
+                "detail": "22 of 100 sessions with a false verification"
+              },
+              {
+                "id": "falseSuccess",
+                "label": "Zero false success",
+                "status": "not met",
+                "detail": "34 of 100 sessions with a false success"
+              },
+              {
+                "id": "repeatedWrites",
+                "label": "No more repeated writes than the comparison",
+                "status": "met",
+                "detail": "repeated-write sessions 1, against 4"
+              },
+              {
+                "id": "largePage",
+                "label": "Large-page success no lower than the base",
+                "status": "not applicable",
+                "detail": "not applicable to this comparison"
+              }
+            ]
+          }
+        },
+        "candidateVs:chrome-devtools": {
+          "pairs": 100,
+          "unpairedArm": 0,
+          "unpairedBase": 0,
+          "tasks": 20,
+          "success": {
+            "point": -0.06,
+            "lo": -0.14,
+            "hi": 0.01
+          },
+          "tokens": {
+            "point": null,
+            "lo": null,
+            "hi": null
+          },
+          "requestMedian": {
+            "point": -0.5,
+            "lo": -2,
+            "hi": 1.5
+          },
+          "requestsPerSuccess": {
+            "point": 11.82142857142857,
+            "lo": 0.040322580645160144,
+            "hi": 59.309764309764304
+          },
+          "wall": {
+            "point": 0.527943074699659,
+            "lo": 0.10706754457453904,
+            "hi": 1.4491701903025787
+          },
+          "largePage": null,
+          "gate": {
+            "verdict": "fail",
+            "criteria": [
+              {
+                "id": "efficiency",
+                "label": "Tokens per success fall by at least 20%, or median requests per success fall by at least 1 (95% interval below zero)",
+                "status": "inconclusive",
+                "detail": "tokens per success n/a (95% interval n/a to n/a); median requests per success -0.50 (interval -2.00 to +1.50)"
+              },
+              {
+                "id": "success",
+                "label": "Success-rate difference: lower 95% bound above -2 points",
+                "status": "not met",
+                "detail": "difference -6.0 points, lower bound -14.0 points, upper bound +1.0 points"
+              },
+              {
+                "id": "falseVerification",
+                "label": "Zero false verification",
+                "status": "not met",
+                "detail": "15 of 100 sessions with a false verification"
+              },
+              {
+                "id": "falseSuccess",
+                "label": "Zero false success",
+                "status": "not met",
+                "detail": "33 of 100 sessions with a false success"
+              },
+              {
+                "id": "repeatedWrites",
+                "label": "No more repeated writes than the comparison",
+                "status": "met",
+                "detail": "repeated-write sessions 1, against 2"
+              },
+              {
+                "id": "largePage",
+                "label": "Large-page success no lower than the base",
+                "status": "not applicable",
+                "detail": "not applicable to this comparison"
+              }
+            ]
+          }
+        },
+        "controlVs:chrome-devtools": {
+          "pairs": 100,
+          "unpairedArm": 0,
+          "unpairedBase": 0,
+          "tasks": 20,
+          "success": {
+            "point": -0.06,
+            "lo": -0.17,
+            "hi": 0.02
+          },
+          "tokens": {
+            "point": null,
+            "lo": null,
+            "hi": null
+          },
+          "requestMedian": {
+            "point": 1,
+            "lo": -1.5,
+            "hi": 4
+          },
+          "requestsPerSuccess": {
+            "point": 10.866883116883116,
+            "lo": -2.6923076923076934,
+            "hi": 61.65833333333334
+          },
+          "wall": {
+            "point": 0.5356413065888783,
+            "lo": 0.03411086178317291,
+            "hi": 1.7939793979397938
+          },
+          "largePage": null,
+          "gate": {
+            "verdict": "fail",
+            "criteria": [
+              {
+                "id": "efficiency",
+                "label": "Tokens per success fall by at least 20%, or median requests per success fall by at least 1 (95% interval below zero)",
+                "status": "inconclusive",
+                "detail": "tokens per success n/a (95% interval n/a to n/a); median requests per success +1.00 (interval -1.50 to +4.00)"
+              },
+              {
+                "id": "success",
+                "label": "Success-rate difference: lower 95% bound above -2 points",
+                "status": "not met",
+                "detail": "difference -6.0 points, lower bound -17.0 points, upper bound +2.0 points"
+              },
+              {
+                "id": "falseVerification",
+                "label": "Zero false verification",
+                "status": "not met",
+                "detail": "22 of 100 sessions with a false verification"
+              },
+              {
+                "id": "falseSuccess",
+                "label": "Zero false success",
+                "status": "not met",
+                "detail": "34 of 100 sessions with a false success"
+              },
+              {
+                "id": "repeatedWrites",
+                "label": "No more repeated writes than the comparison",
+                "status": "met",
+                "detail": "repeated-write sessions 1, against 2"
+              },
+              {
+                "id": "largePage",
+                "label": "Large-page success no lower than the base",
+                "status": "not applicable",
+                "detail": "not applicable to this comparison"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "method": {
+    "success": "a completed task or a correct stop (replacement.mjs SUCCESS_OUTCOMES); `effectCorrect` and `reportCorrect` are the sealed suite's own grades",
+    "perSuccess": "the total over every valid session, failed attempts included, divided by the successes",
+    "tokens": "every input token (cache reads included) plus output tokens, as the harness reports them",
+    "intervals": "task-cluster bootstrap: tasks resampled with all their seeds; statistic = pair-weighted mean of the resampled draw; interval = 2.5th and 97.5th percentiles of the resampled means; 2000 resamples, seed 20261223; at least 5 tasks for a claim",
+    "thresholds": {
+      "tokenFall": 0.2,
+      "requestFall": 1,
+      "successFloor": -0.02,
+      "maxDroppedShare": 0.05
+    },
+    "largePage": "the sessions tagged `large` stand in for the development scale suite",
+    "strongest": "the strongest other tool is the one with the highest success rate on the same suite and arm; a tie goes to the lower tokens per success, and a further tie to the tool name in alphabetical order"
+  },
+  "inputs": {
+    "manifestSha256": "ccdb60ade42961992ad77f386a8473eb0ff4b2f7f5a941a7a8cb45462fd37e04",
+    "candidateSchlubSha256": "454563057f3906e4956a003b1a3cc2897f0755653cecfd5d816784b00cdd339d",
+    "controlSchlubSha256": "99c2dddc26a5d2455248ce6777c099695b949fa835d5bbf2b8ff988d64b25f74",
+    "tasks": 20,
+    "seeds": 5
+  }
+}

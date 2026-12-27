@@ -619,7 +619,7 @@ On the shown-result page, Claude models answer "unsure" and quote the page's mes
 
 ## Sealed confirmation plan
 
-For the maintainer's approval. **Not run.** This is the [P2 phase](../../../docs/benchmarks.md#controls-and-run-plan), plus the 300 pre-S13 control sessions the maintainer added on 2026-12-26: 1,400 sessions. It runs once, at the stage's close, under the [held-out rules](../../../docs/benchmarks.md#held-out-integrity). Nothing below has read or used the sealed suite's content; the only input from it is its shareable `SUMMARY.md` (20 tasks, five seeds, tags).
+**Approved on 2026-12-27 and run once that day: no verdict, because write grading did not work. Results: [evidence/s13/sealed](../sealed/README.md).** As approved: this is the [P2 phase](../../../docs/benchmarks.md#controls-and-run-plan), plus the 300 pre-S13 control sessions the maintainer added on 2026-12-26: 1,400 sessions. It runs once, at the stage's close, under the [held-out rules](../../../docs/benchmarks.md#held-out-integrity). Nothing below has read or used the sealed suite's content; the only input from it is its shareable `SUMMARY.md` (20 tasks, five seeds, tags).
 
 **Builds.**
 
