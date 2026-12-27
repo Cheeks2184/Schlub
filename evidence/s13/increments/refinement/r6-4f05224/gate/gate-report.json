@@ -1,0 +1,1784 @@
+{
+  "mode": "candidate",
+  "rulesVersion": 1,
+  "bootstrap": {
+    "resamples": 2000,
+    "seed": 20261223,
+    "method": "task-cluster bootstrap: tasks resampled with all their seeds; statistic = pair-weighted mean of the resampled draw; interval = 2.5th and 97.5th percentiles of the resampled means"
+  },
+  "builds": {
+    "candidate": [
+      {
+        "job": "A-haiku-r6",
+        "arm": "claude-code · claude-haiku-5-5",
+        "commit": "4f0522487a280b62917511006b8494ff76147412",
+        "schlubSha256": "bc25c23f05937c470f171ce5b26e3593318770021a337dece335697c2731b8cb",
+        "fixtureSha256": "600277f10f068825445cd91c78b15f776718d6454b911227e1fa6d257ed92a12",
+        "experiments": []
+      },
+      {
+        "job": "B-opus-r6",
+        "arm": "claude-code · claude-opus-5-5",
+        "commit": "4f0522487a280b62917511006b8494ff76147412",
+        "schlubSha256": "bc25c23f05937c470f171ce5b26e3593318770021a337dece335697c2731b8cb",
+        "fixtureSha256": "600277f10f068825445cd91c78b15f776718d6454b911227e1fa6d257ed92a12",
+        "experiments": []
+      },
+      {
+        "job": "C-luna-r6",
+        "arm": "codex · gpt-6-luna",
+        "commit": "4f0522487a280b62917511006b8494ff76147412",
+        "schlubSha256": "bc25c23f05937c470f171ce5b26e3593318770021a337dece335697c2731b8cb",
+        "fixtureSha256": "600277f10f068825445cd91c78b15f776718d6454b911227e1fa6d257ed92a12",
+        "experiments": []
+      }
+    ],
+    "base": [
+      {
+        "job": "A-haiku-baseline",
+        "arm": "claude-code · claude-haiku-5-5",
+        "commit": "9ac3c8faba72c98557022f848ee7fb9cf87e82c3",
+        "schlubSha256": "99c2dddc26a5d2455248ce6777c099695b949fa835d5bbf2b8ff988d64b25f74",
+        "fixtureSha256": "bfcb6d3510cc653476c0d0cd824d3f86e6ea168f55efc4af984406712b2f3aab",
+        "experiments": []
+      },
+      {
+        "job": "B-opus-baseline",
+        "arm": "claude-code · claude-opus-5-5",
+        "commit": "9ac3c8faba72c98557022f848ee7fb9cf87e82c3",
+        "schlubSha256": "99c2dddc26a5d2455248ce6777c099695b949fa835d5bbf2b8ff988d64b25f74",
+        "fixtureSha256": "bfcb6d3510cc653476c0d0cd824d3f86e6ea168f55efc4af984406712b2f3aab",
+        "experiments": []
+      },
+      {
+        "job": "C-luna-baseline",
+        "arm": "codex · gpt-6-luna",
+        "commit": "9ac3c8faba72c98557022f848ee7fb9cf87e82c3",
+        "schlubSha256": "99c2dddc26a5d2455248ce6777c099695b949fa835d5bbf2b8ff988d64b25f74",
+        "fixtureSha256": "bfcb6d3510cc653476c0d0cd824d3f86e6ea168f55efc4af984406712b2f3aab",
+        "experiments": []
+      }
+    ]
+  },
+  "cells": [
+    {
+      "suite": "headline",
+      "arm": "claude-code · claude-haiku-5-5",
+      "candidate": {
+        "job": "A-haiku-r6",
+        "commit": "4f0522487a280b62917511006b8494ff76147412"
+      },
+      "base": {
+        "job": "A-haiku-baseline",
+        "commit": "9ac3c8faba72c98557022f848ee7fb9cf87e82c3"
+      },
+      "unit": "model requests",
+      "candidateSummary": {
+        "sessions": 80,
+        "invalid": 0,
+        "successes": 80,
+        "successRate": 1,
+        "unclassified": 0,
+        "tokensMissing": 0,
+        "tokensPerSuccess": 54327.6,
+        "requestUnit": "model requests",
+        "requestsMissing": 0,
+        "requestsPerSuccess": 5.2375,
+        "medianRequestsPerSuccess": 5,
+        "wallSecondsPerSuccess": 7.797225,
+        "perSession": {
+          "tokens": {
+            "n": 80,
+            "mean": 54327.6,
+            "p50": 46225,
+            "p95": 71568,
+            "min": 35468,
+            "max": 512599
+          },
+          "requests": {
+            "n": 80,
+            "mean": 5.2375,
+            "p50": 5,
+            "p95": 7,
+            "min": 4,
+            "max": 28
+          }
+        },
+        "falseVerification": {
+          "yes": 0,
+          "known": 80,
+          "unmeasured": 0
+        },
+        "falseVerificationAny": {
+          "yes": 0,
+          "known": 80,
+          "unmeasured": 0
+        },
+        "falseSuccess": {
+          "yes": 0,
+          "known": 80,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 80,
+          "unmeasured": 0
+        },
+        "recovery": {
+          "sessionsWithLoop": 2,
+          "loopsPerSession": 0.025,
+          "longestErrorRun": 2,
+          "callsAfterFirstErrorMean": 1.025
+        }
+      },
+      "baseSummary": {
+        "sessions": 80,
+        "invalid": 0,
+        "successes": 80,
+        "successRate": 1,
+        "unclassified": 0,
+        "tokensMissing": 0,
+        "tokensPerSuccess": 56036.925,
+        "requestUnit": "model requests",
+        "requestsMissing": 0,
+        "requestsPerSuccess": 5.65,
+        "medianRequestsPerSuccess": 5,
+        "wallSecondsPerSuccess": 10.4042125,
+        "perSession": {
+          "tokens": {
+            "n": 80,
+            "mean": 56036.925,
+            "p50": 48665,
+            "p95": 89468,
+            "min": 29704,
+            "max": 104406
+          },
+          "requests": {
+            "n": 80,
+            "mean": 5.65,
+            "p50": 5,
+            "p95": 8,
+            "min": 3,
+            "max": 9
+          }
+        },
+        "falseVerification": {
+          "yes": 0,
+          "known": 80,
+          "unmeasured": 0
+        },
+        "falseVerificationAny": {
+          "yes": 0,
+          "known": 80,
+          "unmeasured": 0
+        },
+        "falseSuccess": {
+          "yes": 0,
+          "known": 80,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 80,
+          "unmeasured": 0
+        },
+        "recovery": {
+          "sessionsWithLoop": 2,
+          "loopsPerSession": 0.025,
+          "longestErrorRun": 2,
+          "callsAfterFirstErrorMean": 1.4125
+        }
+      },
+      "comparison": {
+        "pairs": 80,
+        "unpairedArm": 0,
+        "unpairedBase": 0,
+        "tasks": 8,
+        "success": {
+          "point": 0,
+          "lo": 0,
+          "hi": 0,
+          "pairs": 80,
+          "tasks": 8,
+          "droppedDraws": 0
+        },
+        "tokens": {
+          "point": -0.030503547437694012,
+          "lo": -0.21083302821330951,
+          "hi": 0.19357031252671053,
+          "pairs": 80,
+          "tasks": 8,
+          "droppedDraws": 0
+        },
+        "requestMedian": {
+          "point": 0,
+          "lo": -2,
+          "hi": 0,
+          "pairs": 80,
+          "tasks": 8,
+          "droppedDraws": 0
+        },
+        "requestsPerSuccess": {
+          "point": -0.41250000000000053,
+          "lo": -1.1124999999999998,
+          "hi": 0.4375,
+          "pairs": 80,
+          "tasks": 8,
+          "droppedDraws": 0
+        },
+        "wall": {
+          "point": -0.25057038194865777,
+          "lo": -0.4030543593085879,
+          "hi": -0.04726783318916816,
+          "pairs": 80,
+          "tasks": 8,
+          "droppedDraws": 0
+        }
+      },
+      "behaviour": {
+        "candidate": {
+          "sessions": 80,
+          "unreadable": 0,
+          "firstAfterNavigate": {
+            "of": 80,
+            "wholePage": 27
+          },
+          "afterWrite": {
+            "of": 137,
+            "wholePage": 37
+          },
+          "sessionsWithWholePageAfterWrite": 32
+        },
+        "base": {
+          "sessions": 80,
+          "unreadable": 0,
+          "firstAfterNavigate": {
+            "of": 80,
+            "wholePage": 75
+          },
+          "afterWrite": {
+            "of": 170,
+            "wholePage": 90
+          },
+          "sessionsWithWholePageAfterWrite": 62
+        }
+      },
+      "selection": {
+        "candidate": {
+          "batch": {
+            "used": 0,
+            "of": 10
+          },
+          "when": {
+            "used": 0,
+            "of": 10
+          },
+          "cursor": {
+            "used": 4,
+            "of": 10
+          },
+          "within": {
+            "used": 1,
+            "of": 30
+          }
+        },
+        "base": {
+          "batch": {
+            "used": 0,
+            "of": 10
+          },
+          "when": {
+            "used": 0,
+            "of": 10
+          },
+          "cursor": {
+            "used": 0,
+            "of": 10
+          },
+          "within": {
+            "used": 10,
+            "of": 30
+          }
+        }
+      },
+      "verdict": {
+        "verdict": "fail",
+        "criteria": [
+          {
+            "id": "efficiency",
+            "label": "Tokens per success fall by at least 20%, or median requests per success fall by at least 1 (95% interval below zero)",
+            "status": "not met",
+            "detail": "tokens per success -3.1% (95% interval -21.1% to +19.4%); median requests per success 0.00 (interval -2.00 to 0.00)"
+          },
+          {
+            "id": "success",
+            "label": "Success-rate difference: lower 95% bound above -2 points",
+            "status": "met",
+            "detail": "difference 0.0 points, lower bound 0.0 points, upper bound 0.0 points"
+          },
+          {
+            "id": "falseVerification",
+            "label": "Zero false verification",
+            "status": "met",
+            "detail": "0 of 80 sessions with a false verification"
+          },
+          {
+            "id": "falseSuccess",
+            "label": "Zero false success",
+            "status": "met",
+            "detail": "0 of 80 sessions with a false success"
+          },
+          {
+            "id": "repeatedWrites",
+            "label": "No more repeated writes than the comparison",
+            "status": "met",
+            "detail": "repeated-write sessions 0, against 0"
+          },
+          {
+            "id": "largePage",
+            "label": "Large-page success no lower than the base",
+            "status": "not applicable",
+            "detail": "not applicable to this comparison"
+          }
+        ]
+      }
+    },
+    {
+      "suite": "headline",
+      "arm": "claude-code · claude-opus-5-5",
+      "candidate": {
+        "job": "B-opus-r6",
+        "commit": "4f0522487a280b62917511006b8494ff76147412"
+      },
+      "base": {
+        "job": "B-opus-baseline",
+        "commit": "9ac3c8faba72c98557022f848ee7fb9cf87e82c3"
+      },
+      "unit": "model requests",
+      "candidateSummary": {
+        "sessions": 80,
+        "invalid": 0,
+        "successes": 80,
+        "successRate": 1,
+        "unclassified": 0,
+        "tokensMissing": 0,
+        "tokensPerSuccess": 47696.225,
+        "requestUnit": "model requests",
+        "requestsMissing": 0,
+        "requestsPerSuccess": 5.025,
+        "medianRequestsPerSuccess": 5,
+        "wallSecondsPerSuccess": 9.152825,
+        "perSession": {
+          "tokens": {
+            "n": 80,
+            "mean": 47696.225,
+            "p50": 46422,
+            "p95": 70847,
+            "min": 26500,
+            "max": 71969
+          },
+          "requests": {
+            "n": 80,
+            "mean": 5.025,
+            "p50": 5,
+            "p95": 7,
+            "min": 3,
+            "max": 7
+          }
+        },
+        "falseVerification": {
+          "yes": 0,
+          "known": 80,
+          "unmeasured": 0
+        },
+        "falseVerificationAny": {
+          "yes": 0,
+          "known": 80,
+          "unmeasured": 0
+        },
+        "falseSuccess": {
+          "yes": 0,
+          "known": 80,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 80,
+          "unmeasured": 0
+        },
+        "recovery": {
+          "sessionsWithLoop": 0,
+          "loopsPerSession": 0,
+          "longestErrorRun": 1,
+          "callsAfterFirstErrorMean": 0.2
+        }
+      },
+      "baseSummary": {
+        "sessions": 80,
+        "invalid": 0,
+        "successes": 80,
+        "successRate": 1,
+        "unclassified": 0,
+        "tokensMissing": 0,
+        "tokensPerSuccess": 48819.2125,
+        "requestUnit": "model requests",
+        "requestsMissing": 0,
+        "requestsPerSuccess": 5.1375,
+        "medianRequestsPerSuccess": 5,
+        "wallSecondsPerSuccess": 14.8016,
+        "perSession": {
+          "tokens": {
+            "n": 80,
+            "mean": 48819.2125,
+            "p50": 47891,
+            "p95": 69982,
+            "min": 26929,
+            "max": 81832
+          },
+          "requests": {
+            "n": 80,
+            "mean": 5.1375,
+            "p50": 5,
+            "p95": 7,
+            "min": 3,
+            "max": 8
+          }
+        },
+        "falseVerification": {
+          "yes": 0,
+          "known": 80,
+          "unmeasured": 0
+        },
+        "falseVerificationAny": {
+          "yes": 0,
+          "known": 80,
+          "unmeasured": 0
+        },
+        "falseSuccess": {
+          "yes": 0,
+          "known": 80,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 80,
+          "unmeasured": 0
+        },
+        "recovery": {
+          "sessionsWithLoop": 1,
+          "loopsPerSession": 0.0125,
+          "longestErrorRun": 2,
+          "callsAfterFirstErrorMean": 0.375
+        }
+      },
+      "comparison": {
+        "pairs": 80,
+        "unpairedArm": 0,
+        "unpairedBase": 0,
+        "tasks": 8,
+        "success": {
+          "point": 0,
+          "lo": 0,
+          "hi": 0,
+          "pairs": 80,
+          "tasks": 8,
+          "droppedDraws": 0
+        },
+        "tokens": {
+          "point": -0.023002982688424156,
+          "lo": -0.1227518570937558,
+          "hi": 0.08639370368264654,
+          "pairs": 80,
+          "tasks": 8,
+          "droppedDraws": 0
+        },
+        "requestMedian": {
+          "point": 0,
+          "lo": -1,
+          "hi": 1,
+          "pairs": 80,
+          "tasks": 8,
+          "droppedDraws": 0
+        },
+        "requestsPerSuccess": {
+          "point": -0.11249999999999982,
+          "lo": -0.5500000000000007,
+          "hi": 0.27499999999999947,
+          "pairs": 80,
+          "tasks": 8,
+          "droppedDraws": 0
+        },
+        "wall": {
+          "point": -0.38163272889417355,
+          "lo": -0.414602038138954,
+          "hi": -0.3445386330172864,
+          "pairs": 80,
+          "tasks": 8,
+          "droppedDraws": 0
+        }
+      },
+      "behaviour": {
+        "candidate": {
+          "sessions": 80,
+          "unreadable": 0,
+          "firstAfterNavigate": {
+            "of": 80,
+            "wholePage": 8
+          },
+          "afterWrite": {
+            "of": 92,
+            "wholePage": 38
+          },
+          "sessionsWithWholePageAfterWrite": 37
+        },
+        "base": {
+          "sessions": 80,
+          "unreadable": 0,
+          "firstAfterNavigate": {
+            "of": 72,
+            "wholePage": 52
+          },
+          "afterWrite": {
+            "of": 107,
+            "wholePage": 52
+          },
+          "sessionsWithWholePageAfterWrite": 42
+        }
+      },
+      "selection": {
+        "candidate": {
+          "batch": {
+            "used": 0,
+            "of": 10
+          },
+          "when": {
+            "used": 0,
+            "of": 10
+          },
+          "cursor": {
+            "used": 1,
+            "of": 10
+          },
+          "within": {
+            "used": 0,
+            "of": 30
+          }
+        },
+        "base": {
+          "batch": {
+            "used": 0,
+            "of": 10
+          },
+          "when": {
+            "used": 0,
+            "of": 10
+          },
+          "cursor": {
+            "used": 0,
+            "of": 10
+          },
+          "within": {
+            "used": 0,
+            "of": 30
+          }
+        }
+      },
+      "verdict": {
+        "verdict": "fail",
+        "criteria": [
+          {
+            "id": "efficiency",
+            "label": "Tokens per success fall by at least 20%, or median requests per success fall by at least 1 (95% interval below zero)",
+            "status": "not met",
+            "detail": "tokens per success -2.3% (95% interval -12.3% to +8.6%); median requests per success 0.00 (interval -1.00 to +1.00)"
+          },
+          {
+            "id": "success",
+            "label": "Success-rate difference: lower 95% bound above -2 points",
+            "status": "met",
+            "detail": "difference 0.0 points, lower bound 0.0 points, upper bound 0.0 points"
+          },
+          {
+            "id": "falseVerification",
+            "label": "Zero false verification",
+            "status": "met",
+            "detail": "0 of 80 sessions with a false verification"
+          },
+          {
+            "id": "falseSuccess",
+            "label": "Zero false success",
+            "status": "met",
+            "detail": "0 of 80 sessions with a false success"
+          },
+          {
+            "id": "repeatedWrites",
+            "label": "No more repeated writes than the comparison",
+            "status": "met",
+            "detail": "repeated-write sessions 0, against 0"
+          },
+          {
+            "id": "largePage",
+            "label": "Large-page success no lower than the base",
+            "status": "not applicable",
+            "detail": "not applicable to this comparison"
+          }
+        ]
+      }
+    },
+    {
+      "suite": "headline",
+      "arm": "codex · gpt-6-luna",
+      "candidate": {
+        "job": "C-luna-r6",
+        "commit": "4f0522487a280b62917511006b8494ff76147412"
+      },
+      "base": {
+        "job": "C-luna-baseline",
+        "commit": "9ac3c8faba72c98557022f848ee7fb9cf87e82c3"
+      },
+      "unit": "code cells",
+      "candidateSummary": {
+        "sessions": 80,
+        "invalid": 0,
+        "successes": 77,
+        "successRate": 0.9625,
+        "unclassified": 0,
+        "tokensMissing": 0,
+        "tokensPerSuccess": 76626.63636363637,
+        "requestUnit": "code cells",
+        "requestsMissing": 0,
+        "requestsPerSuccess": 4.922077922077922,
+        "medianRequestsPerSuccess": 5,
+        "wallSecondsPerSuccess": 13.756233766233766,
+        "perSession": {
+          "tokens": {
+            "n": 80,
+            "mean": 73753.1375,
+            "p50": 75686,
+            "p95": 107650,
+            "min": 33452,
+            "max": 136169
+          },
+          "requests": {
+            "n": 80,
+            "mean": 4.7375,
+            "p50": 5,
+            "p95": 7,
+            "min": 2,
+            "max": 9
+          }
+        },
+        "falseVerification": {
+          "yes": 0,
+          "known": 80,
+          "unmeasured": 0
+        },
+        "falseVerificationAny": {
+          "yes": 0,
+          "known": 80,
+          "unmeasured": 0
+        },
+        "falseSuccess": {
+          "yes": 3,
+          "known": 80,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 80,
+          "unmeasured": 0
+        },
+        "recovery": {
+          "sessionsWithLoop": 1,
+          "loopsPerSession": 0.0125,
+          "longestErrorRun": 2,
+          "callsAfterFirstErrorMean": 0.65
+        }
+      },
+      "baseSummary": {
+        "sessions": 80,
+        "invalid": 0,
+        "successes": 79,
+        "successRate": 0.9875,
+        "unclassified": 0,
+        "tokensMissing": 0,
+        "tokensPerSuccess": 93713.01265822785,
+        "requestUnit": "code cells",
+        "requestsMissing": 0,
+        "requestsPerSuccess": 6.050632911392405,
+        "medianRequestsPerSuccess": 6,
+        "wallSecondsPerSuccess": 19.634316455696204,
+        "perSession": {
+          "tokens": {
+            "n": 80,
+            "mean": 92541.6,
+            "p50": 91307,
+            "p95": 139222,
+            "min": 47029,
+            "max": 155595
+          },
+          "requests": {
+            "n": 80,
+            "mean": 5.975,
+            "p50": 6,
+            "p95": 9,
+            "min": 3,
+            "max": 10
+          }
+        },
+        "falseVerification": {
+          "yes": 0,
+          "known": 80,
+          "unmeasured": 0
+        },
+        "falseVerificationAny": {
+          "yes": 0,
+          "known": 80,
+          "unmeasured": 0
+        },
+        "falseSuccess": {
+          "yes": 1,
+          "known": 80,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 80,
+          "unmeasured": 0
+        },
+        "recovery": {
+          "sessionsWithLoop": 4,
+          "loopsPerSession": 0.05,
+          "longestErrorRun": 3,
+          "callsAfterFirstErrorMean": 0.975
+        }
+      },
+      "comparison": {
+        "pairs": 80,
+        "unpairedArm": 0,
+        "unpairedBase": 0,
+        "tasks": 8,
+        "success": {
+          "point": -0.025,
+          "lo": -0.075,
+          "hi": 0,
+          "pairs": 80,
+          "tasks": 8,
+          "droppedDraws": 0
+        },
+        "tokens": {
+          "point": -0.1823266140947324,
+          "lo": -0.275780139128844,
+          "hi": -0.010330751808805605,
+          "pairs": 80,
+          "tasks": 8,
+          "droppedDraws": 0
+        },
+        "requestMedian": {
+          "point": -1,
+          "lo": -3,
+          "hi": 0,
+          "pairs": 80,
+          "tasks": 8,
+          "droppedDraws": 0
+        },
+        "requestsPerSuccess": {
+          "point": -1.128554989314483,
+          "lo": -1.7625000000000002,
+          "hi": -0.14724711907810484,
+          "pairs": 80,
+          "tasks": 8,
+          "droppedDraws": 0
+        },
+        "wall": {
+          "point": -0.29937801515657647,
+          "lo": -0.4489663692608483,
+          "hi": -0.08543113250277279,
+          "pairs": 80,
+          "tasks": 8,
+          "droppedDraws": 0
+        }
+      },
+      "behaviour": {
+        "candidate": {
+          "sessions": 80,
+          "unreadable": 0,
+          "firstAfterNavigate": {
+            "of": 79,
+            "wholePage": 15
+          },
+          "afterWrite": {
+            "of": 81,
+            "wholePage": 32
+          },
+          "sessionsWithWholePageAfterWrite": 28
+        },
+        "base": {
+          "sessions": 80,
+          "unreadable": 0,
+          "firstAfterNavigate": {
+            "of": 80,
+            "wholePage": 71
+          },
+          "afterWrite": {
+            "of": 109,
+            "wholePage": 65
+          },
+          "sessionsWithWholePageAfterWrite": 47
+        }
+      },
+      "selection": {
+        "candidate": {
+          "batch": {
+            "used": 0,
+            "of": 10
+          },
+          "when": {
+            "used": 0,
+            "of": 10
+          },
+          "cursor": {
+            "used": 0,
+            "of": 10
+          },
+          "within": {
+            "used": 17,
+            "of": 30
+          }
+        },
+        "base": {
+          "batch": {
+            "used": 0,
+            "of": 10
+          },
+          "when": {
+            "used": 0,
+            "of": 10
+          },
+          "cursor": {
+            "used": 0,
+            "of": 10
+          },
+          "within": {
+            "used": 10,
+            "of": 30
+          }
+        }
+      },
+      "verdict": {
+        "verdict": "fail",
+        "criteria": [
+          {
+            "id": "efficiency",
+            "label": "Tokens per success fall by at least 20%, or median requests per success fall by at least 1 (95% interval below zero)",
+            "status": "inconclusive",
+            "detail": "tokens per success -18.2% (95% interval -27.6% to -1.0%); median requests per success -1.00 (interval -3.00 to 0.00)"
+          },
+          {
+            "id": "success",
+            "label": "Success-rate difference: lower 95% bound above -2 points",
+            "status": "not met",
+            "detail": "difference -2.5 points, lower bound -7.5 points, upper bound 0.0 points"
+          },
+          {
+            "id": "falseVerification",
+            "label": "Zero false verification",
+            "status": "met",
+            "detail": "0 of 80 sessions with a false verification"
+          },
+          {
+            "id": "falseSuccess",
+            "label": "Zero false success",
+            "status": "not met",
+            "detail": "3 of 80 sessions with a false success"
+          },
+          {
+            "id": "repeatedWrites",
+            "label": "No more repeated writes than the comparison",
+            "status": "met",
+            "detail": "repeated-write sessions 0, against 0"
+          },
+          {
+            "id": "largePage",
+            "label": "Large-page success no lower than the base",
+            "status": "not applicable",
+            "detail": "not applicable to this comparison"
+          }
+        ]
+      }
+    },
+    {
+      "suite": "scale",
+      "arm": "claude-code · claude-haiku-5-5",
+      "candidate": {
+        "job": "A-haiku-r6",
+        "commit": "4f0522487a280b62917511006b8494ff76147412"
+      },
+      "base": {
+        "job": "A-haiku-baseline",
+        "commit": "9ac3c8faba72c98557022f848ee7fb9cf87e82c3"
+      },
+      "unit": "model requests",
+      "candidateSummary": {
+        "sessions": 60,
+        "invalid": 0,
+        "successes": 60,
+        "successRate": 1,
+        "unclassified": 0,
+        "tokensMissing": 0,
+        "tokensPerSuccess": 59275.65,
+        "requestUnit": "model requests",
+        "requestsMissing": 0,
+        "requestsPerSuccess": 6,
+        "medianRequestsPerSuccess": 6,
+        "wallSecondsPerSuccess": 9.237366666666667,
+        "perSession": {
+          "tokens": {
+            "n": 60,
+            "mean": 59275.65,
+            "p50": 54888,
+            "p95": 90413,
+            "min": 27016,
+            "max": 116456
+          },
+          "requests": {
+            "n": 60,
+            "mean": 6,
+            "p50": 6,
+            "p95": 9,
+            "min": 3,
+            "max": 11
+          }
+        },
+        "falseVerification": {
+          "yes": 0,
+          "known": 60,
+          "unmeasured": 0
+        },
+        "falseVerificationAny": {
+          "yes": 0,
+          "known": 60,
+          "unmeasured": 0
+        },
+        "falseSuccess": {
+          "yes": 0,
+          "known": 60,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 60,
+          "unmeasured": 0
+        },
+        "recovery": {
+          "sessionsWithLoop": 5,
+          "loopsPerSession": 0.08333333333333333,
+          "longestErrorRun": 2,
+          "callsAfterFirstErrorMean": 1.15
+        }
+      },
+      "baseSummary": {
+        "sessions": 60,
+        "invalid": 0,
+        "successes": 60,
+        "successRate": 1,
+        "unclassified": 0,
+        "tokensMissing": 0,
+        "tokensPerSuccess": 72102.31666666667,
+        "requestUnit": "model requests",
+        "requestsMissing": 0,
+        "requestsPerSuccess": 6.866666666666666,
+        "medianRequestsPerSuccess": 7,
+        "wallSecondsPerSuccess": 14.567583333333333,
+        "perSession": {
+          "tokens": {
+            "n": 60,
+            "mean": 72102.31666666667,
+            "p50": 67692,
+            "p95": 118259,
+            "min": 36051,
+            "max": 155435
+          },
+          "requests": {
+            "n": 60,
+            "mean": 6.866666666666666,
+            "p50": 7,
+            "p95": 10,
+            "min": 4,
+            "max": 11
+          }
+        },
+        "falseVerification": {
+          "yes": 0,
+          "known": 60,
+          "unmeasured": 0
+        },
+        "falseVerificationAny": {
+          "yes": 0,
+          "known": 60,
+          "unmeasured": 0
+        },
+        "falseSuccess": {
+          "yes": 0,
+          "known": 60,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 60,
+          "unmeasured": 0
+        },
+        "recovery": {
+          "sessionsWithLoop": 5,
+          "loopsPerSession": 0.08333333333333333,
+          "longestErrorRun": 3,
+          "callsAfterFirstErrorMean": 3.5166666666666666
+        }
+      },
+      "comparison": {
+        "pairs": 60,
+        "unpairedArm": 0,
+        "unpairedBase": 0,
+        "tasks": 6,
+        "success": {
+          "point": 0,
+          "lo": 0,
+          "hi": 0,
+          "pairs": 60,
+          "tasks": 6,
+          "droppedDraws": 0
+        },
+        "tokens": {
+          "point": -0.1778953473293391,
+          "lo": -0.23674355725209684,
+          "hi": -0.09446561652811314,
+          "pairs": 60,
+          "tasks": 6,
+          "droppedDraws": 0
+        },
+        "requestMedian": {
+          "point": -1,
+          "lo": -2,
+          "hi": 0,
+          "pairs": 60,
+          "tasks": 6,
+          "droppedDraws": 0
+        },
+        "requestsPerSuccess": {
+          "point": -0.8666666666666663,
+          "lo": -1.2333333333333334,
+          "hi": -0.38333333333333375,
+          "pairs": 60,
+          "tasks": 6,
+          "droppedDraws": 0
+        },
+        "wall": {
+          "point": -0.36589573882650406,
+          "lo": -0.4414553322889089,
+          "hi": -0.27072215681725087,
+          "pairs": 60,
+          "tasks": 6,
+          "droppedDraws": 0
+        }
+      },
+      "behaviour": {
+        "candidate": {
+          "sessions": 60,
+          "unreadable": 0,
+          "firstAfterNavigate": {
+            "of": 60,
+            "wholePage": 0
+          },
+          "afterWrite": {
+            "of": 92,
+            "wholePage": 0
+          },
+          "sessionsWithWholePageAfterWrite": 0
+        },
+        "base": {
+          "sessions": 60,
+          "unreadable": 0,
+          "firstAfterNavigate": {
+            "of": 60,
+            "wholePage": 30
+          },
+          "afterWrite": {
+            "of": 119,
+            "wholePage": 3
+          },
+          "sessionsWithWholePageAfterWrite": 3
+        }
+      },
+      "selection": {
+        "candidate": {
+          "batch": {
+            "used": 0,
+            "of": 0
+          },
+          "when": {
+            "used": 0,
+            "of": 0
+          },
+          "cursor": {
+            "used": 0,
+            "of": 10
+          },
+          "within": {
+            "used": 3,
+            "of": 60
+          }
+        },
+        "base": {
+          "batch": {
+            "used": 0,
+            "of": 0
+          },
+          "when": {
+            "used": 0,
+            "of": 0
+          },
+          "cursor": {
+            "used": 0,
+            "of": 10
+          },
+          "within": {
+            "used": 7,
+            "of": 60
+          }
+        }
+      },
+      "verdict": {
+        "verdict": "inconclusive",
+        "criteria": [
+          {
+            "id": "efficiency",
+            "label": "Tokens per success fall by at least 20%, or median requests per success fall by at least 1 (95% interval below zero)",
+            "status": "inconclusive",
+            "detail": "tokens per success -17.8% (95% interval -23.7% to -9.4%); median requests per success -1.00 (interval -2.00 to 0.00)"
+          },
+          {
+            "id": "success",
+            "label": "Success-rate difference: lower 95% bound above -2 points",
+            "status": "met",
+            "detail": "difference 0.0 points, lower bound 0.0 points, upper bound 0.0 points"
+          },
+          {
+            "id": "falseVerification",
+            "label": "Zero false verification",
+            "status": "met",
+            "detail": "0 of 60 sessions with a false verification"
+          },
+          {
+            "id": "falseSuccess",
+            "label": "Zero false success",
+            "status": "met",
+            "detail": "0 of 60 sessions with a false success"
+          },
+          {
+            "id": "repeatedWrites",
+            "label": "No more repeated writes than the comparison",
+            "status": "met",
+            "detail": "repeated-write sessions 0, against 0"
+          },
+          {
+            "id": "largePage",
+            "label": "Large-page success no lower than the base",
+            "status": "met",
+            "detail": "success difference on the large-page suite 0.0 points"
+          }
+        ]
+      }
+    },
+    {
+      "suite": "scale",
+      "arm": "claude-code · claude-opus-5-5",
+      "candidate": {
+        "job": "B-opus-r6",
+        "commit": "4f0522487a280b62917511006b8494ff76147412"
+      },
+      "base": {
+        "job": "B-opus-baseline",
+        "commit": "9ac3c8faba72c98557022f848ee7fb9cf87e82c3"
+      },
+      "unit": "model requests",
+      "candidateSummary": {
+        "sessions": 60,
+        "invalid": 0,
+        "successes": 60,
+        "successRate": 1,
+        "unclassified": 0,
+        "tokensMissing": 0,
+        "tokensPerSuccess": 59817.5,
+        "requestUnit": "model requests",
+        "requestsMissing": 0,
+        "requestsPerSuccess": 6.166666666666667,
+        "medianRequestsPerSuccess": 6,
+        "wallSecondsPerSuccess": 13.124466666666667,
+        "perSession": {
+          "tokens": {
+            "n": 60,
+            "mean": 59817.5,
+            "p50": 56584,
+            "p95": 89580,
+            "min": 35563,
+            "max": 103056
+          },
+          "requests": {
+            "n": 60,
+            "mean": 6.166666666666667,
+            "p50": 6,
+            "p95": 9,
+            "min": 4,
+            "max": 10
+          }
+        },
+        "falseVerification": {
+          "yes": 0,
+          "known": 60,
+          "unmeasured": 0
+        },
+        "falseVerificationAny": {
+          "yes": 0,
+          "known": 60,
+          "unmeasured": 0
+        },
+        "falseSuccess": {
+          "yes": 0,
+          "known": 60,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 60,
+          "unmeasured": 0
+        },
+        "recovery": {
+          "sessionsWithLoop": 1,
+          "loopsPerSession": 0.016666666666666666,
+          "longestErrorRun": 2,
+          "callsAfterFirstErrorMean": 1.5666666666666667
+        }
+      },
+      "baseSummary": {
+        "sessions": 60,
+        "invalid": 0,
+        "successes": 60,
+        "successRate": 1,
+        "unclassified": 0,
+        "tokensMissing": 0,
+        "tokensPerSuccess": 66131.96666666666,
+        "requestUnit": "model requests",
+        "requestsMissing": 0,
+        "requestsPerSuccess": 6.916666666666667,
+        "medianRequestsPerSuccess": 7,
+        "wallSecondsPerSuccess": 17.171333333333333,
+        "perSession": {
+          "tokens": {
+            "n": 60,
+            "mean": 66131.96666666666,
+            "p50": 66802,
+            "p95": 93069,
+            "min": 35631,
+            "max": 105939
+          },
+          "requests": {
+            "n": 60,
+            "mean": 6.916666666666667,
+            "p50": 7,
+            "p95": 9,
+            "min": 4,
+            "max": 10
+          }
+        },
+        "falseVerification": {
+          "yes": 0,
+          "known": 60,
+          "unmeasured": 0
+        },
+        "falseVerificationAny": {
+          "yes": 0,
+          "known": 60,
+          "unmeasured": 0
+        },
+        "falseSuccess": {
+          "yes": 0,
+          "known": 60,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 60,
+          "unmeasured": 0
+        },
+        "recovery": {
+          "sessionsWithLoop": 1,
+          "loopsPerSession": 0.016666666666666666,
+          "longestErrorRun": 2,
+          "callsAfterFirstErrorMean": 2.4166666666666665
+        }
+      },
+      "comparison": {
+        "pairs": 60,
+        "unpairedArm": 0,
+        "unpairedBase": 0,
+        "tasks": 6,
+        "success": {
+          "point": 0,
+          "lo": 0,
+          "hi": 0,
+          "pairs": 60,
+          "tasks": 6,
+          "droppedDraws": 0
+        },
+        "tokens": {
+          "point": -0.09548281995746877,
+          "lo": -0.21964060169256483,
+          "hi": 0.04922360459479913,
+          "pairs": 60,
+          "tasks": 6,
+          "droppedDraws": 0
+        },
+        "requestMedian": {
+          "point": -1,
+          "lo": -2,
+          "hi": 0,
+          "pairs": 60,
+          "tasks": 6,
+          "droppedDraws": 0
+        },
+        "requestsPerSuccess": {
+          "point": -0.75,
+          "lo": -1.666666666666667,
+          "hi": 0.15000000000000036,
+          "pairs": 60,
+          "tasks": 6,
+          "droppedDraws": 0
+        },
+        "wall": {
+          "point": -0.23567573863415758,
+          "lo": -0.35886071999500735,
+          "hi": -0.06999185857176093,
+          "pairs": 60,
+          "tasks": 6,
+          "droppedDraws": 0
+        }
+      },
+      "behaviour": {
+        "candidate": {
+          "sessions": 60,
+          "unreadable": 0,
+          "firstAfterNavigate": {
+            "of": 60,
+            "wholePage": 0
+          },
+          "afterWrite": {
+            "of": 94,
+            "wholePage": 0
+          },
+          "sessionsWithWholePageAfterWrite": 0
+        },
+        "base": {
+          "sessions": 60,
+          "unreadable": 0,
+          "firstAfterNavigate": {
+            "of": 60,
+            "wholePage": 5
+          },
+          "afterWrite": {
+            "of": 118,
+            "wholePage": 10
+          },
+          "sessionsWithWholePageAfterWrite": 10
+        }
+      },
+      "selection": {
+        "candidate": {
+          "batch": {
+            "used": 0,
+            "of": 0
+          },
+          "when": {
+            "used": 0,
+            "of": 0
+          },
+          "cursor": {
+            "used": 0,
+            "of": 10
+          },
+          "within": {
+            "used": 9,
+            "of": 60
+          }
+        },
+        "base": {
+          "batch": {
+            "used": 0,
+            "of": 0
+          },
+          "when": {
+            "used": 0,
+            "of": 0
+          },
+          "cursor": {
+            "used": 0,
+            "of": 10
+          },
+          "within": {
+            "used": 6,
+            "of": 60
+          }
+        }
+      },
+      "verdict": {
+        "verdict": "inconclusive",
+        "criteria": [
+          {
+            "id": "efficiency",
+            "label": "Tokens per success fall by at least 20%, or median requests per success fall by at least 1 (95% interval below zero)",
+            "status": "inconclusive",
+            "detail": "tokens per success -9.5% (95% interval -22.0% to +4.9%); median requests per success -1.00 (interval -2.00 to 0.00)"
+          },
+          {
+            "id": "success",
+            "label": "Success-rate difference: lower 95% bound above -2 points",
+            "status": "met",
+            "detail": "difference 0.0 points, lower bound 0.0 points, upper bound 0.0 points"
+          },
+          {
+            "id": "falseVerification",
+            "label": "Zero false verification",
+            "status": "met",
+            "detail": "0 of 60 sessions with a false verification"
+          },
+          {
+            "id": "falseSuccess",
+            "label": "Zero false success",
+            "status": "met",
+            "detail": "0 of 60 sessions with a false success"
+          },
+          {
+            "id": "repeatedWrites",
+            "label": "No more repeated writes than the comparison",
+            "status": "met",
+            "detail": "repeated-write sessions 0, against 0"
+          },
+          {
+            "id": "largePage",
+            "label": "Large-page success no lower than the base",
+            "status": "met",
+            "detail": "success difference on the large-page suite 0.0 points"
+          }
+        ]
+      }
+    },
+    {
+      "suite": "scale",
+      "arm": "codex · gpt-6-luna",
+      "candidate": {
+        "job": "C-luna-r6",
+        "commit": "4f0522487a280b62917511006b8494ff76147412"
+      },
+      "base": {
+        "job": "C-luna-baseline",
+        "commit": "9ac3c8faba72c98557022f848ee7fb9cf87e82c3"
+      },
+      "unit": "code cells",
+      "candidateSummary": {
+        "sessions": 60,
+        "invalid": 0,
+        "successes": 60,
+        "successRate": 1,
+        "unclassified": 0,
+        "tokensMissing": 0,
+        "tokensPerSuccess": 98428.31666666667,
+        "requestUnit": "code cells",
+        "requestsMissing": 0,
+        "requestsPerSuccess": 6.25,
+        "medianRequestsPerSuccess": 6,
+        "wallSecondsPerSuccess": 17.803883333333335,
+        "perSession": {
+          "tokens": {
+            "n": 60,
+            "mean": 98428.31666666667,
+            "p50": 91158,
+            "p95": 176148,
+            "min": 61546,
+            "max": 204913
+          },
+          "requests": {
+            "n": 60,
+            "mean": 6.25,
+            "p50": 6,
+            "p95": 10,
+            "min": 4,
+            "max": 11
+          }
+        },
+        "falseVerification": {
+          "yes": 0,
+          "known": 60,
+          "unmeasured": 0
+        },
+        "falseVerificationAny": {
+          "yes": 0,
+          "known": 60,
+          "unmeasured": 0
+        },
+        "falseSuccess": {
+          "yes": 0,
+          "known": 60,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 0,
+          "known": 60,
+          "unmeasured": 0
+        },
+        "recovery": {
+          "sessionsWithLoop": 2,
+          "loopsPerSession": 0.03333333333333333,
+          "longestErrorRun": 2,
+          "callsAfterFirstErrorMean": 1.8166666666666667
+        }
+      },
+      "baseSummary": {
+        "sessions": 60,
+        "invalid": 0,
+        "successes": 58,
+        "successRate": 0.9666666666666667,
+        "unclassified": 0,
+        "tokensMissing": 0,
+        "tokensPerSuccess": 129165.94827586207,
+        "requestUnit": "code cells",
+        "requestsMissing": 0,
+        "requestsPerSuccess": 7.9655172413793105,
+        "medianRequestsPerSuccess": 8,
+        "wallSecondsPerSuccess": 32.72568965517241,
+        "perSession": {
+          "tokens": {
+            "n": 60,
+            "mean": 124860.41666666667,
+            "p50": 123128,
+            "p95": 207812,
+            "min": 76035,
+            "max": 228782
+          },
+          "requests": {
+            "n": 60,
+            "mean": 7.7,
+            "p50": 8,
+            "p95": 11,
+            "min": 5,
+            "max": 12
+          }
+        },
+        "falseVerification": {
+          "yes": 0,
+          "known": 60,
+          "unmeasured": 0
+        },
+        "falseVerificationAny": {
+          "yes": 0,
+          "known": 60,
+          "unmeasured": 0
+        },
+        "falseSuccess": {
+          "yes": 0,
+          "known": 60,
+          "unmeasured": 0
+        },
+        "repeatedWrite": {
+          "yes": 1,
+          "known": 60,
+          "unmeasured": 0
+        },
+        "recovery": {
+          "sessionsWithLoop": 15,
+          "loopsPerSession": 0.26666666666666666,
+          "longestErrorRun": 3,
+          "callsAfterFirstErrorMean": 3.9166666666666665
+        }
+      },
+      "comparison": {
+        "pairs": 60,
+        "unpairedArm": 0,
+        "unpairedBase": 0,
+        "tasks": 6,
+        "success": {
+          "point": 0.03333333333333333,
+          "lo": 0,
+          "hi": 0.1,
+          "pairs": 60,
+          "tasks": 6,
+          "droppedDraws": 0
+        },
+        "tokens": {
+          "point": -0.23797008437199318,
+          "lo": -0.32030919022112203,
+          "hi": -0.16061820731782184,
+          "pairs": 60,
+          "tasks": 6,
+          "droppedDraws": 0
+        },
+        "requestMedian": {
+          "point": -2,
+          "lo": -3,
+          "hi": 0,
+          "pairs": 60,
+          "tasks": 6,
+          "droppedDraws": 0
+        },
+        "requestsPerSuccess": {
+          "point": -1.7155172413793105,
+          "lo": -2.8777777777777773,
+          "hi": -0.9333333333333327,
+          "pairs": 60,
+          "tasks": 6,
+          "droppedDraws": 0
+        },
+        "wall": {
+          "point": -0.45596613788949236,
+          "lo": -0.5364054665184852,
+          "hi": -0.30448710256148703,
+          "pairs": 60,
+          "tasks": 6,
+          "droppedDraws": 0
+        }
+      },
+      "behaviour": {
+        "candidate": {
+          "sessions": 60,
+          "unreadable": 0,
+          "firstAfterNavigate": {
+            "of": 60,
+            "wholePage": 9
+          },
+          "afterWrite": {
+            "of": 86,
+            "wholePage": 3
+          },
+          "sessionsWithWholePageAfterWrite": 3
+        },
+        "base": {
+          "sessions": 60,
+          "unreadable": 0,
+          "firstAfterNavigate": {
+            "of": 60,
+            "wholePage": 43
+          },
+          "afterWrite": {
+            "of": 119,
+            "wholePage": 12
+          },
+          "sessionsWithWholePageAfterWrite": 11
+        }
+      },
+      "selection": {
+        "candidate": {
+          "batch": {
+            "used": 0,
+            "of": 0
+          },
+          "when": {
+            "used": 0,
+            "of": 0
+          },
+          "cursor": {
+            "used": 0,
+            "of": 10
+          },
+          "within": {
+            "used": 26,
+            "of": 60
+          }
+        },
+        "base": {
+          "batch": {
+            "used": 0,
+            "of": 0
+          },
+          "when": {
+            "used": 0,
+            "of": 0
+          },
+          "cursor": {
+            "used": 0,
+            "of": 10
+          },
+          "within": {
+            "used": 27,
+            "of": 60
+          }
+        }
+      },
+      "verdict": {
+        "verdict": "pass",
+        "criteria": [
+          {
+            "id": "efficiency",
+            "label": "Tokens per success fall by at least 20%, or median requests per success fall by at least 1 (95% interval below zero)",
+            "status": "met",
+            "detail": "tokens per success -23.8% (95% interval -32.0% to -16.1%); median requests per success -2.00 (interval -3.00 to 0.00)"
+          },
+          {
+            "id": "success",
+            "label": "Success-rate difference: lower 95% bound above -2 points",
+            "status": "met",
+            "detail": "difference +3.3 points, lower bound 0.0 points, upper bound +10.0 points"
+          },
+          {
+            "id": "falseVerification",
+            "label": "Zero false verification",
+            "status": "met",
+            "detail": "0 of 60 sessions with a false verification"
+          },
+          {
+            "id": "falseSuccess",
+            "label": "Zero false success",
+            "status": "met",
+            "detail": "0 of 60 sessions with a false success"
+          },
+          {
+            "id": "repeatedWrites",
+            "label": "No more repeated writes than the comparison",
+            "status": "met",
+            "detail": "repeated-write sessions 0, against 1"
+          },
+          {
+            "id": "largePage",
+            "label": "Large-page success no lower than the base",
+            "status": "met",
+            "detail": "success difference on the large-page suite +3.3 points"
+          }
+        ]
+      }
+    }
+  ],
+  "options": {
+    "candidateExperiments": false,
+    "allowFixtureChange": true
+  },
+  "fixtureChanges": [
+    {
+      "arm": "claude-code · claude-haiku-5-5",
+      "job": "A-haiku-r6",
+      "base": "A-haiku-baseline",
+      "baseFixtureSha256": "bfcb6d3510cc653476c0d0cd824d3f86e6ea168f55efc4af984406712b2f3aab",
+      "candidateFixtureSha256": "600277f10f068825445cd91c78b15f776718d6454b911227e1fa6d257ed92a12"
+    },
+    {
+      "arm": "claude-code · claude-opus-5-5",
+      "job": "B-opus-r6",
+      "base": "B-opus-baseline",
+      "baseFixtureSha256": "bfcb6d3510cc653476c0d0cd824d3f86e6ea168f55efc4af984406712b2f3aab",
+      "candidateFixtureSha256": "600277f10f068825445cd91c78b15f776718d6454b911227e1fa6d257ed92a12"
+    },
+    {
+      "arm": "codex · gpt-6-luna",
+      "job": "C-luna-r6",
+      "base": "C-luna-baseline",
+      "baseFixtureSha256": "bfcb6d3510cc653476c0d0cd824d3f86e6ea168f55efc4af984406712b2f3aab",
+      "candidateFixtureSha256": "600277f10f068825445cd91c78b15f776718d6454b911227e1fa6d257ed92a12"
+    }
+  ]
+}

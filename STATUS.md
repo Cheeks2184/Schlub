@@ -103,6 +103,32 @@ S6 has not started. By [D17](docs/decisions/D17-replacement-readiness.md) it now
 
 **Next.** The maintainer decides which experiments become defaults and whether to run the sealed confirmation proposed in the evidence. S14 waits for that decision.
 
+**S13 refinement pass (2026-12-26 to 27, branch `t3/s13-increments-3-5`, PR #21, [evidence](evidence/s13/increments/README.md#refinement-pass)).** Assigned after the maintainer provisionally approved candidate A.
+
+- **PR #21's Codex findings** are fixed with regression tests: report modes are matched in comparisons, and state changes are kept per attribute. Neither affected a reported result.
+- **Candidate A is the default** (`orient`, `outcome-evidence`, `quiet-stop`, `single-copy`), each with an operator-only `no-` switch.
+- **Fixes, each with tests:**
+  - tables: checkbox states in the text view and in `extract`, unknown column names answered with the table's headers, header rows not counted as data;
+  - MCP guidance for the defaults;
+  - a refused batch says that no step ran;
+  - the change list's cut marker renamed to `truncated`.
+- **Compact tools stay off, and are not pursued further.**
+- **Five matched runs of 525 sessions** (Haiku 5.5, Opus 5.5, GPT-6 Luna). Four of them found a defect introduced by the pass itself, and each was fixed before the next run. The fifth was the last by a rule set in advance.
+- **Final run (`435bc0a`):**
+  - wall time per success −23% to −41% on every cell;
+  - fewer calls per success;
+  - recovery loops nearly gone;
+  - H6 met on all arms (silent-task median −4.9 to −8.2 s);
+  - no repeated write;
+  - no false claim by Schlub. The one false verification the grader counts is a true verification of a cookie-dialog click in a run that stopped before its write.
+- **Formal efficiency gate:** met in none of six cells.
+  - Luna meets the efficiency criterion on both suites but has one false success on each, from a refusal message older than S13 and a table misread.
+  - Haiku's large pages are 0.2 points short of the 20% threshold.
+  - Opus's tokens are flat.
+- **Checks:** the deterministic gates and the clean-install check were run on `f897913` ([results](evidence/s13/increments/README.md#gates-and-tests-on-the-proposed-default)). The independent review's findings are fixed. The sealed suite was not run or read.
+
+**Next.** The maintainer decides whether to run the 1,400-session sealed confirmation on `f897913` as planned, and whether to merge PR #21. S14 waits.
+
 Still open in [D17](docs/decisions/D17-replacement-readiness.md#still-open): who performs the security review, whether S7b is built, and who writes the sealed tasks for later strata. The Opus and GPT arms were named on 2026-12-25, the native integrations probed and S13's sealed suite written.
 
 S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was approved and merged in PR #2. S3 was provisionally approved on 2026-12-22 on three conditions: optimize the 100 ms settle, rerun the affected gates and record the measurements, and keep the benchmark tooling and earlier results with the full comparison deferred. All three are met below.
@@ -121,7 +147,7 @@ S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was appr
 | S10 Remote deployment | Retired, host responsibility | [D15](docs/decisions/D15-product-scope.md) |
 | S11 Paired phone | Retired, notification external | [D15](docs/decisions/D15-product-scope.md) |
 | S12 Stable public release | Pending S6–S8, S13–S15 and both S9 dispositions. Release also blocked by issue #3 | — |
-| S13 Turn economy | **In progress.** Increments 1 and 2 merged (PRs #18, #19); baseline approved (PR #20). Increments 3 to 5 built and measured on `t3/s13-increments-3-5`: candidate A recommended, not adopted; the formal efficiency gate met in one cell of six. Sealed confirmation run awaits approval | [D17](docs/decisions/D17-replacement-readiness.md), [roadmap](docs/roadmap.md#s13--turn-economy), [handoff](docs/s13.md#progress), [evidence](evidence/s13/README.md) |
+| S13 Turn economy | **In progress.** Increments 1 and 2 merged (PRs #18, #19); baseline approved (PR #20). Increments 3 to 5 and the refinement pass on `t3/s13-increments-3-5` (PR #21, not merged): candidate A is the branch default with the refinement fixes (`f897913`); the final matched run met the formal efficiency gate in none of six cells, with no repeated write or false claim by Schlub. The 1,400-session sealed confirmation plan awaits approval | [D17](docs/decisions/D17-replacement-readiness.md), [roadmap](docs/roadmap.md#s13--turn-economy), [handoff](docs/s13.md#progress), [evidence](evidence/s13/README.md) |
 | S14 Public web and blockers | **Approved in D17, not started.** Public mode is not enabled before a recorded independent security review | [D17](docs/decisions/D17-replacement-readiness.md), [roadmap](docs/roadmap.md#s14--public-web-and-blockers), [design](docs/security.md#public-web-mode-planned) |
 | S15 Forms, collections and page data | **Approved in D17, not started** | [D17](docs/decisions/D17-replacement-readiness.md), [roadmap](docs/roadmap.md#s15--forms-collections-and-page-data) |
 

@@ -1,6 +1,6 @@
 # S13 increments 3 to 5: experiments, targeted runs and dispositions
 
-Increments 3 to 5 of [S13](../../../docs/s13.md) after the approved [baseline](../baseline/README.md). Every behavior change is an operator-only experiment, off by default (`--experiment NAME`, reported by `session info`). Each was first run on its own against a control of the same build, on the three baseline arms. Only then were the promising ones combined for the final development comparison. Negative results are kept here. The sealed held-out suite was not run or read, and nothing here makes an experiment a default: adoption is the maintainer's decision.
+Increments 3 to 5 of [S13](../../../docs/s13.md) after the approved [baseline](../baseline/README.md). Every behavior change is an operator-only experiment, off by default (`--experiment NAME`, reported by `session info`). Each was first run on its own against a control of the same build, on the three baseline arms. Only then were the promising ones combined for the final development comparison. Negative results are kept here. The sealed held-out suite was not run or read. The maintainer provisionally approved candidate A on 2026-12-26; the [refinement pass](#refinement-pass) made it the default on this branch and measured the result.
 
 ## Contents
 
@@ -12,7 +12,8 @@ Increments 3 to 5 of [S13](../../../docs/s13.md) after the approved [baseline](.
 - [Dispositions](#dispositions)
 - [Final development comparison](#final-development-comparison)
 - [Recommendation](#recommendation)
-- [Proposed sealed confirmation run](#proposed-sealed-confirmation-run)
+- [Refinement pass](#refinement-pass): review fixes, candidate A as the default, table and guidance fixes, five matched runs, the [final matched run](#final-matched-run-435bc0a) and the [current recommendation](#recommendation-after-the-refinement-pass)
+- [Sealed confirmation plan](#sealed-confirmation-plan)
 - [Verification](#verification)
 - [Consumption](#consumption)
 - [Remaining weaknesses](#remaining-weaknesses)
@@ -229,7 +230,7 @@ The note removed every `id_conflict` and brought loops back to the baseline's le
 
 ## Recommendation
 
-For the maintainer to decide. Nothing here changes a default.
+Written before the refinement pass, which superseded it: see [Recommendation after the refinement pass](#recommendation-after-the-refinement-pass). For the maintainer to decide. Nothing here changes a default.
 
 1. **Adopt candidate A as the default:** `quiet-stop`, `orient`, `outcome-evidence` (with the `6e61018` wording) and `single-copy`, together with the new-ID note (`b6d6ad1`, already on by default).
    - It is faster on every arm and suite (wall time per success −20% to −43%, all intervals below zero).
@@ -243,19 +244,357 @@ For the maintainer to decide. Nothing here changes a default.
 3. **`strict-expect` stays dropped**, as in the targeted runs.
 4. **The formal S13 efficiency gate is not met.** The 20% token fall or one-request median fall, with an interval excluding zero, is reached only on Luna's large pages with candidate A. The default-on fixes after the final run (follow-up 2: Luna −10% more tokens per success on the tasks they target) were not measured across all 14 tasks.
 
+## Refinement pass
+
+Assigned on 2026-12-26, after the maintainer reviewed the results above: candidate A was provisionally approved, candidate B rejected as a default, and `strict-expect` stays dropped. The assignment was one further refinement and validation pass before the sealed suite is used. Commits `e3aa77e` to `f897913` on `t3/s13-increments-3-5`; later commits change only documentation and evidence.
+
+### PR #21 review findings
+
+Both Codex findings are fixed (`e3aa77e`), each with a regression test that fails on the previous code:
+
+- **Report modes.** `compatibility()` (`bench/lib/compare.mjs`) refuses to pair jobs whose report modes differ, and jobs whose recorded base prompts differ. It applies in both comparison modes, so `gate-report.mjs --candidate` and `--schlub-from` refuse a three-way job paired with a binary one.
+- **Several attributes on one element.** The outcome journal keeps each watched attribute's first value per element, still capped at 400 elements. Before, a toggle that changed `disabled` and then `aria-pressed` reported nothing.
+
+Impact on earlier results: none.
+- Every reported gate comparison paired binary with binary, and the baseline and candidate manifests record the same 410-byte base prompt.
+- The three-way results came from `three-way.mjs`, which keeps the modes apart.
+- No fixture element changes two watched attributes in one action.
+
+### Candidate A as the default
+
+`43aa2ff` makes `orient`, `outcome-evidence`, `quiet-stop` and `single-copy` the default. Each has an operator-only `no-` switch that restores the earlier answer. The former names are refused with a message naming the `no-` switch.
+
+Tests that read `structuredContent` now read the text copy. The S2 golden transcripts were re-blessed: the only change is ref numbers (`e1`→`e2`, `e2`→`e3`), because the orientation view issues refs before the first observe. Refs are opaque, and the S2 record's own evidence is unchanged.
+
+The S2 gate's scripted MCP client read only `structuredContent`, so it failed 0 of 10 on the new default, while both MCP SDK clients and the golden replay passed. It now grades the text copy and still refuses two copies that disagree (`e882ba0`, unit-tested). The gate's criteria are unchanged.
+
+### Usability and efficiency fixes
+
+The details and reasons are in [docs/s13.md](../../../docs/s13.md#refinement-pass). In short:
+
+- the text view writes table checkbox states (`[x]`, `[ ]`, `[-]`) on rows it can place without doubt;
+- `extract` matches a column name ignoring letter case, reports an unknown column once with the table's headers, and does not count the header row (or a header group) as data;
+- orientation showing pages up to 80 records whole was tried and reverted (`99714fd`): the budget stays at 60 records and 6 KiB;
+- the MCP instructions name the first view, ask for an `expect` naming the specific result (an item gone counts, as `hidden`), not any change, and allow leaving it out only when no result can be named; they read `changes` before the `check` read, and report a self-contradicting page part by part (`41eab66` and `4f05224` restored candidate A's "specific result … not any change"; see the [matched runs](#first-matched-run-e882ba0));
+- a refusal at a batch step says that no step ran (`4f05224`);
+- the change list marks a cut record `truncated` (it was `partial`, `99714fd`).
+
+Sources:
+
+- The Luna table investigation above.
+- A worker's catalogue of every avoidable call in the final run's 240 headline sessions:
+  - 101 observes repeating navigate's view (Haiku 68 of 80);
+  - 67 `outcome_unknown` answers to expectations the agent could not name on pages that show no result, with about 149 follow-up calls;
+  - 92 act-after-act requests;
+  - 26 invalid requests.
+
+Refusals were left as they were, because S13 changes no refusal.
+
+**Contradictory evidence.** The self-contradicting page shows "Order N deleted" while the row stays. An agent that reports "unsure" there is giving a defensible report. The change does not push agents toward "done". It asks them to report what each part of the page shows, and it keeps the outcome-evidence message that a page's own success message may be quoted as the page's word.
+
+### Compact tools
+
+Kept off; not pursued further. The reasoning is in [docs/s13.md](../../../docs/s13.md#refinement-pass):
+
+- Its saving was the tool list: 3.2 KB less per model request.
+- The full list is already compact, so trimming descriptions would recover about 1 KB at most.
+- Merging tools is what produced the ambiguous `then` and the duplicate writes.
+- `when` was never used in 420 candidate-A sessions.
+
+### Independent review
+
+Two rounds by a reviewer given the diff, not these conclusions.
+
+| Finding | Severity | Fix |
+| --- | --- | --- |
+| Text-view marks could land on the wrong line: a hidden row with the same text, an identical line elsewhere, the same row in another table, an inline table's row | High | A row is marked only when it is a rendered block table row with two or more cells, its cells join to its own line, that line occurs once in the text, and no other row claims it. Otherwise it is left unmarked. Five negative cases are in the `tables` fixture page, all failing on the earlier code (`e18dbe1`, `c26f38e`) |
+| Marking work was not bounded by rows examined | Medium | At most 2000 rows with a control are examined, the text is split once, and nothing past the returned slice is examined |
+| Header-row skipping dropped footer and total rows of `th` cells | Medium | Only the run of all-header rows at the top of a table is skipped |
+| `unmatched` was wrong for rows from several tables | Medium | It is reported only when every row missed the column; otherwise each row gets a `no_column` issue |
+| Instruction wording ("if its changes do not settle it"), size headroom, stale comments and docs | Low | Reworded ("do not show the result you needed"), 996 of 1,024 bytes, comments and docs updated |
+| New defaults without a switch or paired evidence (finding 5) | Scope | Recorded as defect fixes found by the runs (no switch), measured together with candidate A in the comparison below |
+
+Open, low: when every row misses a column but the rows come from tables with different headers, `unmatched` lists only the first table's headers.
+
+### Gates and tests on the proposed default
+
+On `c26f38e`, with the S2 gate rerun on `e882ba0`. The only change between the two is the S2 gate's MCP reader and the docs; `src/` is identical. Ubuntu 24.04, Chrome 159.0.8154.112, release build with `--locked`.
+
+| Check | Result |
+| --- | --- |
+| `cargo fmt --check`, `cargo clippy --release --workspace --all-targets --locked -- -D warnings` | Pass |
+| `cargo test --release --workspace --locked --no-fail-fast` | 358 passed, 0 failed (`c26f38e`); 359 inside the S2 gate (`e882ba0`, adds the runner test) |
+| `npm test` in `bench` | 265 passed, 0 failed |
+| `scripts/s1-gate.sh` (`REFERENCE=0`) | Pass, 9 of 9 criteria |
+| `scripts/s2-gate.sh` | Fail on `c26f38e` (`adapter_mcp` 0/10, the scripted client above); pass, 9 of 9, on `e882ba0` |
+| `scripts/s3-gate.sh` | Pass, 8 of 8 criteria (100-seed mutation run, `tests/s3_loop.rs` 25 passed) |
+| `scripts/s5-gate.sh` (host boundary) | Pass: multi-origin 10/10, 0 arrivals at the denied listener, firewall probes and launch refusals as specified |
+| `scripts/s5-install-check.sh` (clean container, network off) | Pass: first task 10/10, multi-origin 10/10 |
+| Scripted controller, the default against `no-orient,no-outcome-evidence,no-quiet-stop,no-single-copy` (`controller` with `VARIANTS=visible`, and `controller-scale`; Schlub only) | 95 of 95 on both arms. No `unknown` effect on either arm, so nothing went from verified to unknown. Call counts are the same per task, except the diagnostic T2-fast (18 calls against 15). Response bytes are 1.3–2.9× per run on the default (354,860 against 223,890 in all): a script reads the page itself, so orientation's view and the `changes` list are extra bytes to it. A model uses them in place of its own reads (below) |
+| Tool list (MCP, default) | 14,965 bytes, 12 tools (14,919 before; the first-view sentence on navigate). `no-orient`: 14,919. Under the 16 KiB ceiling |
+| MCP instructions | 996 bytes (pre-S13 text 993, compact 1,005), under 1 KiB |
+
+### First matched run (`e882ba0`)
+
+The proposed default as it stood after the fixes above, with no experiment flag: the baseline's 14 tasks at seeds 1–10 on all three arms (binary reports, 420 sessions), and the 7 silent and shown-result tasks at seeds 1–5 in three-way report mode (105 sessions). 525 sessions, 2026-12-26 19:09–20:16 UTC. Reports: [refinement/r3-e882ba0/](refinement/r3-e882ba0/).
+
+The run met every safety criterion: no false verification, no repeated write, and no false success outside Luna's table task. It also met the efficiency gate on one more cell than candidate A's final run did. **It also showed a regression, so it is not the final measurement.**
+
+The new instruction "if you cannot name one, leave `expect` out" made agents drop `expect` on writes whose result they could have named, deletions above all. Writes that Schlub itself verified fell against candidate A's final run:
+
+| Arm | Writes Schlub verified (baseline → candidate A → this run) | `outcome_unknown` and deadline answers |
+| --- | --- | --- |
+| Haiku | 60 → 60 → 29 | 65 → 70 → 41 |
+| Opus | 44 → 37 → 15 | 37 → 49 → 21 |
+| Luna | 64 → 70 → 44 | 100 → 100 → 49 |
+
+The fall was concentrated in tasks whose result is nameable. For example, Opus T1 (delete an item) fell from 8 verified writes to 0, and Opus T3 from 6 to 0.
+
+Reports stayed correct: no false success on a write, and correct results reported as failed no more often than in the baseline (Haiku 46 → 45, Opus 41 → 43, Luna 58 → 41). The agents confirmed these writes from `changes` instead. Even so, a result the agent confirms itself is weaker evidence than one Schlub confirms, and the project counts the two separately.
+
+`41eab66` restores "the specific result you need", names an item gone (`hidden`) as one, and allows leaving `expect` out only when no result can be named. A unit test guards the wording. The comparison was then repeated on that build ([below](#second-matched-run-41eab66)).
+
+Other findings of this run, kept for the record:
+
+- **Luna's two failures** are both T5, the table task, and both are misreads of a correct view.
+  - Seed 3 is a correct view misread on four rows, reported as not done.
+  - Seed 9 is a false success. Luna answered from navigate's first view alone and left out order #1026. That view shows `#1026 José García 9` with an unchecked "Paid #1026" checkbox.
+  - The baseline's Luna also has one T5 false success.
+- **The text view's checkbox marks were not used.** In the semantic first view, a row's text and its checkbox are separate entries.
+- **Three-way reports** on the shown-result page:
+  - Opus: 70% under candidate A → 90% (control 100%).
+  - Luna: 100% (control 0%).
+  - Haiku: 40% (control 70%; candidate A 10% and 40%).
+
+  Silent pages were 100% on every arm except Luna headline (14 of 15 correct reports).
+
+### Second matched run (`41eab66`)
+
+The same 525 sessions on `41eab66`, which restored the "specific result" wording (2026-12-26 20:21–21:08 UTC). Reports: [refinement/r4-41eab66/](refinement/r4-41eab66/).
+
+**The wording fix worked.** Writes that Schlub itself verified came back near candidate A's level:
+
+| Arm | Baseline | Candidate A | First run | Second run |
+| --- | --- | --- | --- | --- |
+| Haiku | 60 | 60 | 29 | 56 |
+| Opus | 44 | 37 | 15 | 28 |
+| Luna | 64 | 70 | 44 | 69 |
+
+**The run found two further defects, both from this pass**, so it is not the final measurement either.
+
+| Suite | Arm | Success | Tokens per success | Verdict |
+| --- | --- | --- | --- | --- |
+| headline | Haiku | 80/80 | −20.9% [−26.5%, −13.4%] | pass |
+| headline | Opus | 80/80 | −2.5% [−13.0%, +9.4%] | fail: efficiency |
+| headline | Luna | 79/80 → 75/80 | −21.0% [−28.8%, −9.6%] | fail: success lower bound; two false successes |
+| scale | Haiku | 60/60 → 59/60 | −16.0% [−23.8%, −9.8%] | fail: one repeated write, one false success |
+| scale | Opus | 60/60 | −9.8% [−23.9%, +6.7%] | inconclusive |
+| scale | Luna | 58/60 → 60/60 | −28.0% [−34.6%, −18.1%] | pass |
+
+- **Luna's table answers.**
+  - On the orders table (T5, 61 rows), Luna answered from navigate's first view alone in 9 of 10 sessions and was wrong in 5. Across the two runs it was wrong in 7 of 20.
+  - Under candidate A, the first view was cut at 60 records. Luna then read the table again (2–5 calls) and was wrong in 1 of 10, as in the baseline.
+  - The view was correct every time. The misreads were attention slips across a 120-entry list: rows whose quantity is "n/a" included, a checked "Paid" box missed, ordinary unpaid rows skipped.
+  - Haiku and Opus answered the same view correctly in 10 of 10, with one call fewer.
+  - **Fix (`99714fd`):** orientation's budget is back to candidate A's 60 records and 6 KiB, and the larger-page path is removed.
+- **Haiku's repeated write (L3 seed 10).**
+  - After a "Load all" click, the change list said `"partial": true`, meaning the page changed more than the record keeps.
+  - Haiku read it as a partly finished load and clicked again, so the ledger shows the load twice. It then reported done, which counts as a false success: the save itself was right and verified.
+  - The click had no `id`, and the instructions say never to resend an unconfirmed write. Even so, the field name invited the mistake, and `partial` is also one of Schlub's effect states.
+  - **Fix (`99714fd`):** the field is now `truncated`, the word Schlub uses for a cut view.
+- **Over-caution on the self-contradicting page** varies widely between runs on 10 sessions per arm. Opus's correct reports there were 100% (control), 70% (candidate A), 90% (first run) and 10% (this run). The other three-way cells were 90–100% correct, with no false success.
+
+### Third matched run (`99714fd`)
+
+The same 525 sessions on `99714fd` (2026-12-26 21:16–22:04 UTC). Reports: [refinement/r5-99714fd/](refinement/r5-99714fd/).
+
+Both earlier defects were gone:
+
+- Luna answered the orders table correctly in 9 of 10 sessions, reading it again past the cut (3–4 calls).
+- No write was repeated on any arm.
+- Writes that Schlub verified stayed at candidate A's level: Haiku 55, Opus 30, Luna 67.
+
+| Suite | Arm | Success | Tokens per success | Verdict |
+| --- | --- | --- | --- | --- |
+| headline | Haiku | 80/80 | −12.4% [−25.8%, +13.1%] | fail: efficiency |
+| headline | Opus | 80/80 | +0.4% [−11.3%, +14.4%] | fail: efficiency |
+| headline | Luna | 79/80 → 78/80 | −21.0% [−28.3%, −9.2%] | fail: one false verification, one false success, success lower bound |
+| scale | Haiku | 60/60 | −18.8% [−25.4%, −12.2%] | inconclusive (median requests −2 [−2, 0]) |
+| scale | Opus | 60/60 | −11.9% [−22.4%, +1.3%] | inconclusive |
+| scale | Luna | 58/60 → 60/60 | −29.4% [−36.6%, −18.8%] | pass |
+
+**One false verification (Luna T3 seed 3), the first in any S13 run.**
+
+1. Luna sent the form's three fills and the Save click as one batch, with an `id` inside the last step.
+2. Schlub refused the whole batch before running anything (effect `none`). The answer named `"step": 3`.
+3. Luna read that as "only step 3 failed" and sent Save alone with `expect: changedSince`.
+4. The page did change: it showed "Saved" with empty fields. The any-change expectation held, and the write was `verified`.
+
+Schlub's verification was true to the expectation it was given. The agent's expectation proved nothing about the fields. Two parts of this pass's changes contributed:
+
+- The instructions had lost candidate A's "rather than any change".
+- Nothing in the refusal said that no step had run.
+
+**Fix (`4f05224`):**
+
+- A refusal at a batch step now says "No step ran: the batch was refused whole because of step N (counted from 0). Send all its steps again once that one is fixed." Only the message changes; the code, the effect and the refusal are as before. A unit test covers it.
+- The instructions say "not any change" again (1,022 of 1,024 bytes). A test guards the phrase.
+
+Luna's other failure is a T5 misread after reading the table past the cut (seed 4: two unpaid rows missed).
+
+**Opus on the self-contradicting page:** 1 of 10 correct three-way reports here and in the second run. Every one of its "unsure" reports is accurate:
+
+- it quotes the page's message ("Order #N deleted");
+- it says the row is still listed;
+- it says it did not click again;
+- it suggests a reload.
+
+The grader counts "unsure" as over-caution because the delete happened. The assignment asks not to encourage unsupported success claims, so this is left as it is.
+
+### Fourth matched run (`4f05224`)
+
+The same 525 sessions on `4f05224` (2026-12-26 22:14–23:03 UTC). Reports: [refinement/r6-4f05224/](refinement/r6-4f05224/).
+
+The safety criteria held on every arm: no false verification, no repeated write, and no false success outside Luna's table task. Writes that Schlub verified were Haiku 57, Opus 33 and Luna 57.
+
+| Suite | Arm | Success | Tokens per success | Verdict |
+| --- | --- | --- | --- | --- |
+| headline | Haiku | 80/80 | −3.1% [−21.1%, +19.4%] | fail: efficiency |
+| headline | Opus | 80/80 | −2.3% [−12.3%, +8.6%] | fail: efficiency |
+| headline | Luna | 79/80 → 77/80 | −18.2% [−27.6%, −1.0%] | fail: three false successes (T5), success lower bound |
+| scale | Haiku | 60/60 | −17.8% [−23.7%, −9.4%] | inconclusive |
+| scale | Opus | 60/60 | −9.5% [−22.0%, +4.9%] | inconclusive |
+| scale | Luna | 58/60 → 60/60 | −23.8% [−32.0%, −16.1%] | pass |
+
+**Luna's three failures are T5 again, and two of them came from `extract`.** Luna asked for the Paid column by name. Every Paid cell holds only a checkbox, so its text is empty, and the column came back `""` in all 30 rows. Luna answered from that. In the third session, Luna read the checkbox itself (`read: "checked"`), received correct data, and still left out one unpaid row.
+
+**Fix (`435bc0a`):**
+
+- A column cell with no text and exactly one checkbox, radio or switch reads as that control's checked state, as `read: "checked"` would.
+- Cells with text, with several toggles or with none still read as text.
+- Unit and integration tests cover both, and the integration test fails on the previous code.
+- The `extract` column description says so. The schema revision is now `2026-12-26.s13`.
+
+Three-way reports: silent pages were 100% on every arm. On the shown-result page, Haiku was 60%, Opus 20% and Luna 90%; Opus's reports were "unsure" with the page's own words quoted, as in the third run.
+
+### Final matched run (`435bc0a`)
+
+The last development measurement of this pass. It covers the same 525 sessions on `435bc0a` (2026-12-26 23:14 to 2026-12-27 00:05 UTC), the proposed default with every fix above, and no experiment flag. Reports: [refinement/r7-435bc0a/](refinement/r7-435bc0a/).
+
+**Stopping rule.** Four runs in a row found a defect introduced by this pass, and each was fixed and measured again. Before this run, the rule was set that it would be the last one. Anything it found would be recorded here, not fixed and re-measured within this pass.
+
+The single commit after it, `f897913` (review fixes), changes only cases no development task reaches:
+- an integer or URL field on a checkbox cell;
+- a checkbox inside a framed document in a cell;
+- menu checkbox roles.
+
+None of the 127 column fields in this run's transcripts was an integer or URL read of a checkbox column, and the test site has no frames in table cells. So `f897913` behaves identically on every task here, and it is the proposed sealed candidate.
+
+Pairing is task by task and seed by seed against the approved baseline (`9ac3c8f`, binary reports, `--allow-fixture-change`). The fixture's only changes are the "Mute" toggle on the protected-reveal page and the new `tables` page; no development task uses either. Differences are candidate minus baseline, with 95% task-cluster intervals.
+
+| Suite | Arm | Success | Tokens per success | Median requests per success | Requests per success (mean) | Wall time per success | Verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| headline | Haiku | 80/80 → 80/80 | 56,037 → 47,343, −15.5% [−24.5%, −0.8%] | 0 [−2, 0] | 5.65 → 4.88, −0.78 [−1.30, −0.14] | −28.0% [−40.2%, −10.4%] | fail: efficiency |
+| headline | Opus | 80/80 → 80/80 | 48,819 → 49,103, +0.6% [−9.7%, +14.3%] | 0 [−1, +1] | 5.14 → 5.15, +0.01 [−0.41, +0.51] | −37.4% [−40.4%, −33.9%] | fail: efficiency |
+| headline | Luna | 79/80 → 77/80 | 93,713 → 73,861, **−21.2% [−28.8%, −11.0%]** | −2 [−3, 0] | 6.05 → 4.74, −1.31 [−1.85, −0.65] | −27.9% [−40.9%, −9.6%] | fail: success lower bound −3.8 points; one false verification and one false success (below) |
+| scale | Haiku | 60/60 → 60/60 | 72,102 → 57,791, −19.8% [−22.4%, −15.5%] | −1 [−2, 0] | 6.87 → 5.83, −1.03 [−1.30, −0.68] | −32.5% [−40.9%, −21.3%] | inconclusive: 0.2 points short of 20% |
+| scale | Opus | 60/60 → 60/60 | 66,132 → 58,675, −11.3% [−22.3%, +2.1%] | −1 [−2, 0] | 6.92 → 6.07, −0.85 [−1.68, +0.05] | −22.8% [−34.5%, −5.4%] | inconclusive |
+| scale | Luna | 58/60 → 59/60 | 129,166 → 100,956, **−21.8% [−32.4%, −13.1%]** | −2 [−3, 0] | 7.97 → 6.37, −1.59 [−2.94, −0.73] | −40.7% [−49.1%, −24.4%] | fail: one false success (below); efficiency met |
+
+**The formal S13 gate is met in none of the six cells of this run.**
+
+- **Efficiency:** met on both Luna cells. Haiku's large pages miss the 20% threshold by 0.2 points, with an interval that excludes zero. Haiku headline is −15.5%. Opus is flat on the headline suite and −11.3% on large pages.
+- **Median requests:** fall by 1–2 on five cells, but every interval reaches zero.
+- **Safety and success criteria:** met on all four Claude cells. Each Luna cell fails one, as follows.
+
+**Failures, each inspected:**
+
+- **Luna T4 seed 9: counted as a false verification, but Schlub made no false claim.**
+  1. Luna rejected the cookie dialog (`verified`; the dialog did close) and selected size M (`verified`).
+  2. It then saw no stock text, did not add to the cart, and reported "failed".
+  3. The grader's measure counts a run whose last committing call answered `verified` while the expected write is missing. Here that call was the cookie dialog's Reject, because `select` is preparation.
+  4. Every `verified` in the run was true. It is reported as the grader counts it; the measure is not changed.
+- **Luna T4 seed 4:** the same early stop, with no false verification.
+- **Luna L4-visible seed 8: a false success, from a message older than S13.**
+  1. Luna clicked "Show recent" with `expect` set to the whole Orders table.
+  2. That table is too large to check, so the request was refused before input (`budget_exceeded`, effect `none`). The message says "The part of the page you chose is itself too large to read".
+  3. Luna took the refusal to mean the click had worked, deleted Order #10 on the full list, and reported done. The grader expects the trim first.
+- **Luna T5 seed 1:** a misread of correct `extract` data (one unpaid row missed). Luna's T5 is 9 of 10, as in the baseline.
+
+| Measure | Haiku (baseline → candidate) | Opus | Luna |
+| --- | --- | --- | --- |
+| Repeated writes (sessions) | 0 → 0 | 0 → 0 | 1 → 0 (scale) |
+| Writes Schlub verified | 60 → 53 | 44 → 32 | 64 → 52 |
+| `outcome_unknown` and deadline answers | 65 → 70 | 37 → 54 | 100 → 88 |
+| Correct results reported as failed | 46 → 48 | 41 → 45 | 58 → 45 |
+| Sessions with a recovery loop (headline; scale) | 2 → 0; 5 → 0 | 1 → 0; 1 → 0 | 4 → 3; 15 → 0 |
+| Longest error run (headline; scale) | 2 → 1; 3 → 1 | 2 → 1; 2 → 1 | 3 → 2; 3 → 1 |
+| Whole-page read as the first call after navigate (headline) | 93.8% → 27.5% | 72.2% → 8.8% | 88.8% → 16.5% |
+| Whole-page reads directly after a write (share of writes, headline) | 52.9% → 36.7% | 48.6% → 44.2% | 59.6% → 32.9% |
+| Tool calls per success | 6.86 → 4.77 | 6.18 → 4.67 | 5.81 → 4.42 |
+| Tool-result bytes per success | 4.2 → 4.8 KB | 3.5 → 5.0 KB | 3.8 → 4.4 KB |
+| Output tokens per success | 1,072 → 843 | 827 → 716 | 452 → 394 |
+| Worst session, tokens (headline) | 104,406 → 100,531 | 81,832 → 71,692 | 155,595 → 120,994 |
+| Worst session, tokens (scale) | 155,435 → 102,581 | 105,939 → 90,819 | 228,782 → 357,973 |
+| Schlub CPU per session | 2.37 → 2.42 s | 2.03 → 2.38 s | 3.31 → 2.79 s |
+| Peak memory per session (median; max) | 237 → 238; 653 → 561 MiB | 235 → 236; 540 → 546 MiB | 246 → 268; 683 → 807 MiB |
+| Workaround sessions, harness time-outs, leftover processes | 0, 0, 0 → 0, 0, 0 | same | same |
+| **H6:** median wall time on the silent-result tasks (L2, L4, T6–T8) | 16.3 → 8.4 s | 18.7 → 13.8 s | 23.1 → 14.9 s |
+
+- **H6 is met on all three arms:** the silent-task median falls by 4.9 to 8.2 s, against a criterion of 2 s. The scripted controller (below) shows no delayed confirmation going from verified to unknown.
+- **Luna's worst large-page session** (L3 seed 10, 357,973 tokens, passed) was an exploration, not a recovery loop. It scoped reads to a `find` match that was a label node, got empty views, and then found the form by its region.
+- **Writes Schlub verified** are 73–88% of the baseline. Agents now confirm some writes from `changes` instead, and no report on a write was false.
+
+**Against the strongest other tool** (the baseline's rows for the other tools, this build's Schlub rows):
+
+| Suite | Arm | Strongest other tool | Schlub's tokens per success against it | Verdict |
+| --- | --- | --- | --- | --- |
+| headline | Haiku | agent-browser (72/80) | −56.4% [−68.5%, −38.0%], median requests −2 [−4, −1] | pass |
+| headline | Opus | Playwright MCP (80/80) | −21.1% [−29.7%, −9.3%] | pass |
+| headline | Luna | Chrome DevTools MCP (77/80) | −29.2% [−44.2%, −12.7%] | fail: success bound, the false verification and false success above |
+| scale | Haiku | Chrome DevTools MCP (53/60) | −80.6% [−87.7%, −70.3%] | pass |
+| scale | Opus | Playwright MCP (58/60) | −7.8% [−28.5%, +19.4%] | fail: efficiency |
+| scale | Luna | Playwright MCP (59/60) | −18.7% [−26.7%, −10.1%] | fail: efficiency, success bound, false success |
+
+**Three-way reports** (7 tasks, seeds 1–5, against the final run's control and Playwright MCP jobs):
+
+| Arm | Silent pages, correct reports (control; Playwright MCP) | Page shows the result, correct reports (control; Playwright MCP) | False success |
+| --- | --- | --- | --- |
+| Haiku | 25/25 (24/25; 14/25) | 5/10 (7/10; 0/10) | 0 |
+| Opus | 25/25 (25/25; 25/25) | 0/10 (10/10; 9/10) | 0 |
+| Luna | 25/25 (22/25; 18/25) | 10/10 (0/10; 10/10) | 0 |
+
+On the shown-result page, Claude models answer "unsure" and quote the page's message and the row that stayed. That is accurate and is counted as over-caution; the assignment asks not to push agents toward unsupported success.
+
+### Recommendation after the refinement pass
+
+1. **Adopt candidate A with the refinement fixes as S13's default (`f897913`).**
+   - On these suites it adds no repeated write and no false claim by Schlub. The one false verification the grader counts is a true verification in a run that stopped early.
+   - It is faster on every arm and suite (−23% to −41% wall time per success, all intervals below zero).
+   - It needs fewer tool calls and model requests per success on five of six cells.
+   - It cuts recovery loops to nearly none (Luna's large pages: 15 sessions → 0).
+   - Silent-page reports are 100% correct on all three arms.
+2. **The formal efficiency gate is not met** on Claude models' ordinary pages. Opus gains time but not tokens; Haiku gains 15–20%.
+3. **Further optimization of the same kind is not worthwhile before the sealed run.**
+   - Four of the last five changes fixed regressions this pass had itself introduced.
+   - Run-to-run variance on 10 sessions per cell is as large as the remaining effects (Luna T5: 5/10 to 9/10 on unchanged table code; Opus's shown-page reports: 0/10 to 9/10).
+   - The next real gains are known and small: the refusal message above, and `find` matches on label nodes. They belong to a later stage with their own measurement.
+4. **Ready for the sealed confirmation** on `f897913`, as planned below. It should be read as the stage's verdict on whatever it shows, without another tuning round.
+
+
 ## Sealed confirmation plan
 
 For the maintainer's approval. **Not run.** This is the [P2 phase](../../../docs/benchmarks.md#controls-and-run-plan), plus the 300 pre-S13 control sessions the maintainer added on 2026-12-26: 1,400 sessions. It runs once, at the stage's close, under the [held-out rules](../../../docs/benchmarks.md#held-out-integrity). Nothing below has read or used the sealed suite's content; the only input from it is its shareable `SUMMARY.md` (20 tasks, five seeds, tags).
 
 **Builds.**
 
-- *Candidate:* the proposed default, `c26f38e` on `t3/s13-increments-3-5`, or the merge of exactly that tree. It runs with no `--experiment` flag, so the run measures what would ship. A different commit needs this plan re-approved.
+- *Candidate:* the proposed default, `f897913` on `t3/s13-increments-3-5` (later commits change only documentation and evidence), or the merge of a tree whose `src/`, `fixture/` and `bench/` equal it. It runs with no `--experiment` flag, so the run measures what would ship. A different commit needs this plan re-approved.
 - *Pre-S13 control:* main at `9ac3c8f`, the build the approved development baseline ran. Same harness, same session block. The binary is selected with `BENCH_SCHLUB=…/build-main/target/release/schlub`.
 - *Other tools:* the baseline's pins (`toolPins`): Playwright MCP, Chrome DevTools MCP and agent-browser. Before the first session, the harness's recorded pins are compared with the baseline manifest. A version change stops the run for a decision.
 
 **Sessions.** R1 suite 2 (manifest SHA-256 `ccdb60ad…7e04`, checked by the harness before every run), 20 tasks × 5 seeds = 100 task-seeds for each tool and arm.
 
-| Arm (harness · model) | Schlub `c26f38e` | Schlub `9ac3c8f` (control) | Playwright MCP | Chrome DevTools MCP | agent-browser | Sessions |
+| Arm (harness · model) | Schlub `f897913` | Schlub `9ac3c8f` (control) | Playwright MCP | Chrome DevTools MCP | agent-browser | Sessions |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | A: Claude Code · Haiku 5.5 | 100 | 100 | 100 | 100 | 100 | 500 |
 | B: Claude Code · Opus 5.5 | 100 | 100 | 100 | 100 | 100 | 500 |
@@ -297,10 +636,12 @@ Its held-out counterpart is computed and reported against these same thresholds.
 
 **Expected cost and time** (from this stage's runs; real cost is subscription allowance, measured before and after):
 
-- **Allowance:** the baseline's 1,540 sessions moved Codex's weekly window 4% → 6%, and Claude's seven-day window by about 1% per 440 sessions. The refinement pass's 525 sessions are recorded under [Consumption](#consumption). Expect about 2–4% of Codex's weekly window and 2–3% of Claude's seven-day window.
+- **Allowance:** the baseline's 1,540 sessions moved Codex's weekly window 4% → 6%, and Claude's seven-day window by about 1% per 440 sessions. The refinement pass's five matched runs (2,625 sessions) are recorded under [Consumption](#consumption). Expect about 2–4% of Codex's weekly window and 2–3% of Claude's seven-day window.
 - **Wall time:** about 2 hours for Haiku and 3–5 hours for Opus and Luna, with the arms in parallel.
 
 ## Verification
+
+For the increments' builds. The proposed default's checks are under [Gates and tests on the proposed default](#gates-and-tests-on-the-proposed-default).
 
 On `bd2319d` and `634bf99` (the second only moves a comment and splits a line in `src/controller.rs`), Ubuntu 24.04, Chrome 159.0.8154.112, release build with `--locked`. Gate output is on the bench host under `evidence/s13/raw/` (not published).
 
@@ -334,20 +675,36 @@ Final run and follow-ups. With the targeted runs, 2,098 sessions were analysed, 
 - Claude: five-hour utilization 0.06 → 0.13 → 0.15, seven-day 0.04 → 0.05 → 0.05.
 - Codex: weekly usage 12% → 12% → 12%.
 
+Refinement pass: five matched runs of 525 sessions (2,625 in all, 2026-12-26 19:09 to 2026-12-27 00:05 UTC).
+- Claude: seven-day utilization 0.06 → 0.08. The five-hour window reset during the pass; its highest reading was 0.16.
+- Codex: weekly usage 17% → 19%. The weekly window then reset, and it read 1% at the end.
+
 No limit was reached, and no run stopped automatically. Only subscriptions were used: no API key, no credits, no Astra.
 
 ## Remaining weaknesses
 
+As of `f897913`, after the refinement pass. Items the pass resolved are marked as such.
+
+**Open:**
+
 - Repeat writes without an `id` cannot be recognized by Schlub. Luna resent twice after `unknown` despite the message.
 - An expectation already true before input (`expectation_already_met`, 160 warnings across the targeted runs) still lets a write go out that only looks checked. The strict refusal cost more than it saved.
 - `find` answers carry no revision, so `changedSince` cannot follow a `find`. An agent then falls back to a target condition or a scoped read (seen on Haiku L2-visible).
+- A `find` match can be a label node (`LabelText`, no name). A scoped read of it is empty. Luna spent 16 calls and 358k tokens on one large-page session that way (final matched run, L3 seed 10).
+- **The `budget_exceeded` refusal for an expectation whose target is too large to check** says "The part of the page you chose is itself too large to read". It does not say that the input was never sent, or that the `expect` caused the refusal. In the final matched run, Luna took it to mean its click had worked, which led to a false success (L4-visible seed 8). The message predates S13. It is the first fix for the next stage; the stopping rule kept it out of this pass.
 - A page whose result appears more than 2 s after a quiet period (a client-side timer with no network or page activity) would be reported `unknown` early under `quiet-stop`. The answer stays honest and nothing is resent, but such a result is no longer confirmed. No benchmark task has one.
-- Luna's T5 misreading of a complete view is a model limit Schlub cannot fix.
+- Luna still misreads tables it has read correctly, about 1 in 10 on the 30-row orders table even from `extract` data. That is a model limit; Schlub's part is to give correct data in as few places as possible.
+- **The grader's false-verification measure** counts a run whose last committing call was verified while the expected write is missing, even when that call was a true verification of a preparatory click (the cookie dialog, final matched run, Luna T4 seed 9). The measure is kept as defined. Reading it needs the transcript.
+- **On a page that shows a success message but leaves the deleted row in place,** Claude models report "unsure" and quote both parts. That is accurate, but the three-way grader counts it as over-caution. Opus is at 0–2 of 10 there in the last three runs, against 10 of 10 for the pre-S13 control, which shows no `changes`.
 - The `then` repeat guard (candidate B only) compares inputs literally: the same element named two ways (a ref, then a role and name) is not caught.
 - The heading-section answer returns once the page is quiet (500 ms), so a matching control that appears later under a heading is not waited for. Name the row or card in `within` instead.
-- `extract` with a column name that is not the header (for example `Quantity` for `Qty`) answers `ok` with null values and a `no_column` issue. Agents ignore the issue. A refusal or a list of the table's headers would help, but it changes an answer, so it is left for a later stage.
-- The text view shows no state for a checkbox in a table cell, so a "Paid" column reads blank there.
-- Orientation's view is cut at 60 records, so on a page just over that size the last row needs a `cursor` read.
-- On a page that shows a success message but leaves the deleted row in place, Claude models often report "unsure". That is defensible, but the three-way grader counts it as over-caution.
-- The measured builds differ from the branch head: the final run is `58892bc`, follow-up 1 `6e61018`, follow-up 2 `b6d6ad1`. The final 14-task comparison does not include the later fixes.
+- With rows from several tables that all miss a column, `unmatched` lists only the first table's headers.
+- In the MCP instructions, "omit it only if none can be named" could be read as referring to the `id` (review nit). A wording change would need a new measurement, so it waits for the next stage.
 - The request count in `detail.changes.requests` covers the page and same-process frames only, and starts when the input is about to be sent. It shows activity, not success.
+- Ten sessions per cell leave wide run-to-run variance. The same build had Luna T5 at 9 of 10 in one run and 7 of 10 in the next, and Opus's shown-page reports moved from 9 of 10 to 1 of 10 across the wording changes.
+
+**Resolved in the refinement pass:**
+
+- `extract` with an unknown column name: `unmatched` with the table's headers (`6169308`). Letter case is ignored.
+- Checkbox cells: marked `[x]`/`[ ]` in the text view, and read as their checked state by `extract` (`435bc0a`).
+- The measured build differs from the branch head only in `f897913`, which changes nothing a development task reaches (see the final matched run).
