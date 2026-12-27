@@ -318,7 +318,23 @@ Open, low: when every row misses a column but the rows come from tables with dif
 
 ### Gates and tests on the proposed default
 
-On `c26f38e`, with the S2 gate rerun on `e882ba0`. The only change between the two is the S2 gate's MCP reader and the docs; `src/` is identical. Ubuntu 24.04, Chrome 159.0.8154.112, release build with `--locked`.
+On `f897913`, the proposed default and sealed candidate, built from a clean detached worktree. Ubuntu 24.04, Chrome 159.0.8154.112, release build with `--locked`. The earlier pass on `c26f38e`/`e882ba0` is kept below for the record.
+
+| Check | Result on `f897913` |
+| --- | --- |
+| `cargo fmt --check`, `cargo clippy --release --workspace --all-targets --locked -- -D warnings` | Pass |
+| `cargo test --release --workspace --locked --no-fail-fast` | 361 passed, 0 failed, 2 ignored |
+| `npm test` in `bench` | 265 passed, 0 failed |
+| `scripts/s1-gate.sh` (`REFERENCE=0`) | Pass, 9 of 9 criteria (30 of 30 fresh runs, 14 of 14 negative cases, 0 arrivals off origin) |
+| `scripts/s2-gate.sh` | Pass, 9 of 9 criteria (each adapter 10 of 10, both MCP SDK clients, golden replay). The first attempt in the fresh worktree was `blocked`: the reference MCP SDK clients are installed per checkout and were missing there. Rerun with the installed clients linked: pass |
+| `scripts/s3-gate.sh` | Pass, 8 of 8 criteria |
+| `scripts/s5-gate.sh` (host boundary) | Pass: multi-origin 10 of 10, 0 arrivals at the denied listener |
+| `scripts/s5-install-check.sh` (clean container, network off) | Pass: first task 10 of 10, multi-origin 10 of 10 |
+| Scripted controller, the default against `no-orient,no-outcome-evidence,no-quiet-stop,no-single-copy` (`controller` with `VARIANTS=visible`, and `controller-scale`; Schlub only) | 95 of 95 on both arms. 75 verified writes on each, with no verification timeout and no `unknown` effect, so no delayed confirmation went from verified to unknown (H6's condition). No false verification or repeated write. Calls 310 against 309. Response bytes 358,126 against 225,367: orientation's view and `changes` are extra bytes to a script, which reads the page itself |
+| Tool list (MCP, default) | 14,965 bytes, 12 tools, as at `c26f38e`: the MCP projection does not carry the nested field descriptions, so the `extract` column sentence (`435bc0a`) is in `describe` only. Under the 16 KiB ceiling |
+| MCP instructions | 1,022 bytes (`4f05224`), under 1 KiB (tested) |
+
+Earlier pass, on `c26f38e` with the S2 gate rerun on `e882ba0`:
 
 | Check | Result |
 | --- | --- |

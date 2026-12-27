@@ -125,7 +125,7 @@ S6 has not started. By [D17](docs/decisions/D17-replacement-readiness.md) it now
   - Luna meets the efficiency criterion on both suites but has one false success on each, from a refusal message older than S13 and a table misread.
   - Haiku's large pages are 0.2 points short of the 20% threshold.
   - Opus's tokens are flat.
-- **Checks:** the deterministic gates and the clean-install check were run on `f897913` ([results](evidence/s13/increments/README.md#gates-and-tests-on-the-proposed-default)). The independent review's findings are fixed. The sealed suite was not run or read.
+- **Checks on `f897913`** ([results](evidence/s13/increments/README.md#gates-and-tests-on-the-proposed-default)): S1, S2, S3, the S5 boundary gate and the clean-install check pass; workspace tests 361/361; bench tests 265/265; the scripted controller is 95/95 on the default and the pre-S13 settings. The independent review's findings are fixed. The sealed suite was not run or read.
 
 **Next.** The maintainer decides whether to run the 1,400-session sealed confirmation on `f897913` as planned, and whether to merge PR #21. S14 waits.
 
