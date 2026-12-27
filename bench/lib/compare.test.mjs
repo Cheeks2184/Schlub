@@ -205,6 +205,22 @@ describe("cross-build mode", () => {
     assert.match(compatibility(sameBuild({}), sameBuild({ schlubExperiments: ["scoped-reads"], timeoutMs: 60000 })).join(), /time limit differs/);
   });
 
+  test("jobs asked for different final reports, or sent different base prompts, do not pair, in either mode (PR #21 review)", () => {
+    const base = build(COMMIT_BASE, SHA_BASE, { basePrompt: "P" });
+    const armWith = (over) => build(COMMIT_ARM, SHA_ARM, { basePrompt: "P", ...over });
+    // No reportMode is a binary job; an explicit "binary" reads the same.
+    assert.deepEqual(compatibility(base, armWith({}), { crossBuild: true }), []);
+    assert.deepEqual(compatibility(base, armWith({ reportMode: "binary" }), { crossBuild: true }), []);
+    assert.match(compatibility(base, armWith({ reportMode: "three-way", basePrompt: "Q" }), { crossBuild: true }).join(), /report mode differs \(three-way against the base's binary\)/);
+    assert.match(compatibility(base, armWith({ basePrompt: "Q" }), { crossBuild: true }).join(), /base prompt differs/);
+    // A manifest that records no prompt (before S13) is not refused for it.
+    const { basePrompt: _, ...older } = armWith({});
+    assert.deepEqual(compatibility(base, older, { crossBuild: true }), []);
+    const sameBuild = (over) => ({ model: "m", suite: "headline", maxTurns: 40, timeoutMs: 300000, binaries: {}, ...over });
+    assert.match(compatibility(sameBuild({ reportMode: "three-way" }), sameBuild({ schlubExperiments: ["scoped-reads"] })).join(), /report mode differs/);
+    assert.deepEqual(compatibility(sameBuild({ reportMode: "three-way" }), sameBuild({ reportMode: "three-way", schlubExperiments: ["scoped-reads"] })), []);
+  });
+
   test("a changed agent harness or Chrome version does not pair, in either mode", () => {
     const base = build(COMMIT_BASE, SHA_BASE, { harnessVersion: "2.1.358 (Claude Code)", chrome: "Google Chrome 159.0.8154.112" });
     const armWith = (over) => build(COMMIT_ARM, SHA_ARM, { harnessVersion: "2.1.358 (Claude Code)", chrome: "Google Chrome 159.0.8154.112", ...over });
