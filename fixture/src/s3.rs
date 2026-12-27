@@ -1344,7 +1344,9 @@ document.getElementById('save').addEventListener('click', () => {
 /// box, and a check box whose label holds an editable region: what an
 /// action's report of page changes says must never include that text, only
 /// the alert's own words ("Draft ready") (S13 reviews of `outcome-evidence`).
-/// It also adds a Mute toggle that is disabled while it flips `aria-pressed`.
+/// It also adds a Mute toggle that is disabled while it flips `aria-pressed`,
+/// a wrapper holding a live region ("Link copied") and a status holding an
+/// output ("Upload finished: 3 files").
 const PROTECTED_REVEAL_JS: &str = r##"
 // A toggle that is briefly disabled while it flips aria-pressed: the change
 // report must name the press, not lose it behind the restored disabled state
@@ -1360,6 +1362,16 @@ mute.addEventListener('click', () => {
 });
 document.getElementById('save').after(mute);
 document.getElementById('save').addEventListener('click', () => {
+  // A ready-made wrapper whose live region is inside it, not the wrapper
+  // itself, and an added status holding an output: the first message must be
+  // reported, the second once (PR #21 review).
+  const toast = document.createElement('div');
+  toast.innerHTML = '<div aria-live="polite">Link copied</div>';
+  document.body.appendChild(toast);
+  const up = document.createElement('div');
+  up.setAttribute('role', 'status');
+  up.innerHTML = 'Upload finished: <output>3 files</output>';
+  document.body.appendChild(up);
   const s = document.createElement('div');
   s.setAttribute('role', 'alert');
   s.innerHTML = '<h2>Draft</h2><textarea aria-label="Reply">MARKER-DRAFT-7</textarea>'
@@ -1725,7 +1737,10 @@ fn table_page(seed: u32) -> String {
 /// one-row tables with the identical line `Ann<TAB>`, one with an unchecked
 /// box and one without; a block row `Cy` (unchecked) and an inline table's row
 /// `Cy` (checked) whose text shares a line with "Note"; a "Contacts" table
-/// with a two-row header group; and a "Prices" table with other columns.
+/// with a two-row header group; and a "Prices" table with other columns. A
+/// "Dues" table hides a checked box with `display:none`: in Eve's row it is
+/// the only one, in Fay's it sits beside a visible unchecked one (PR #21
+/// review: a hidden box is not the cell's state).
 /// Static: the page records nothing.
 fn tables_page(seed: u32) -> String {
     let body = r##"<h1>Tables</h1>
@@ -1739,6 +1754,7 @@ fn tables_page(seed: u32) -> String {
 <table aria-label="Flags"><tr><td>Ann</td><td><input type="checkbox" aria-label="Ann flagged"></td></tr></table>
 <table aria-label="People"><tr><td>Cy</td><td><input type="checkbox" aria-label="Cy invited"></td></tr></table>
 <div>Note <table aria-label="Inline" style="display:inline-table"><tr><td>Cy</td><td><input type="checkbox" aria-label="Cy inline" checked></td></tr></table></div>
+<table aria-label="Dues"><tr><td>Eve</td><td><input type="checkbox" aria-label="Eve dues" style="display:none" checked></td></tr><tr><td>Fay</td><td><input type="checkbox" aria-label="Fay old dues" style="display:none" checked><input type="checkbox" aria-label="Fay dues"></td></tr></table>
 <table aria-label="Contacts">
 <thead><tr><th scope="col">Name</th><th scope="colgroup" colspan="2">Contact</th></tr><tr><th scope="col">Who</th><th scope="col">Email</th><th scope="col">Phone</th></tr></thead>
 <tbody><tr><td>Dee</td><td>dee@example.test</td><td>555</td></tr></tbody>

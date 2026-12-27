@@ -228,6 +228,12 @@ async fn outcome_evidence_never_reads_text_in_added_fields() {
     assert!(o.ok, "{}", show(&o));
     let all = show(&o);
     assert!(all.contains("Draft ready"), "the positive control is reported: {all}");
+    // A live region inside an added wrapper is reported; a status holding an
+    // output is one message, not two (PR #21 review).
+    let items = o.data.as_ref().unwrap()["changes"]["items"].as_array().cloned().unwrap_or_default();
+    let messages: Vec<&str> = items.iter().filter(|i| i["kind"] == "message").filter_map(|i| i["text"].as_str()).collect();
+    assert!(messages.contains(&"Link copied"), "{all}");
+    assert_eq!(messages.iter().filter(|m| m.contains("3 files")).count(), 1, "{all}");
     for m in ["MARKER-DRAFT-7", "MARKER-MEMO-8", "MARKER-LONE-9", "MARKER-LABEL-10"] {
         assert!(!all.contains(m), "{m} leaked: {all}");
     }
@@ -442,6 +448,10 @@ async fn text_view_marks_only_rows_it_can_place() {
     // state, and the inline one is not marked.
     assert!(lines.contains(&"Cy\t[ ]"), "{text:?}");
     assert!(lines.contains(&"Note Cy\t"), "{text:?}");
+    // A hidden checkbox in a visible cell is not the cell's state: Eve's cell
+    // looks empty and reads empty; Fay's shows only the visible box.
+    assert!(lines.contains(&"Eve\t") && lines.contains(&"Fay\t[ ]"), "{text:?}");
+    assert!(!text.contains("Eve\t[x]") && !text.contains("Fay\t[x]"), "{text:?}");
     h.close().await;
 }
 

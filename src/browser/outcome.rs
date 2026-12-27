@@ -115,17 +115,32 @@ const JOURNAL_ARM: &str = r#"(() => {
     // A label is read the same way: it can hold an editable region (S13 review).
     const textOf = (e) => clip(e.getAttribute('aria-label') || (e.labels && e.labels[0] && contentOf(e.labels[0]))
       || contentOf(e) || e.getAttribute('placeholder') || e.getAttribute('title') || '');
+    const isLive = (e) => {
+      const live = e.getAttribute('aria-live');
+      return LIVE_ROLES.has(e.getAttribute('role')) || (live && live !== 'off') || e.tagName === 'OUTPUT';
+    };
     const liveOf = (n) => {
-      for (let e = n && (n.nodeType === 1 ? n : n.parentElement); e && e.nodeType === 1; e = e.parentElement) {
-        const live = e.getAttribute('aria-live');
-        if (LIVE_ROLES.has(e.getAttribute('role')) || (live && live !== 'off') || e.tagName === 'OUTPUT') return e;
-      }
+      for (let e = n && (n.nodeType === 1 ? n : n.parentElement); e && e.nodeType === 1; e = e.parentElement) if (isLive(e)) return e;
       return null;
     };
     const J = { on: false, records: 0, cut: false, live: new Set(), added: [], removed: [], state: new Map(), invalid: new Set() };
     // Sets of live regions and invalid fields share the element cap (S13 review).
     const addCapped = (set, e) => { if (set.has(e)) return; if (set.size < MAX_ELEMENTS) set.add(e); else J.cut = true; };
     const keep = (list, e) => { if (list.length < MAX_ELEMENTS) list.push(e); else J.cut = true; };
+    // Live regions inside an added subtree: a page that inserts a ready-made
+    // wrapper holding `<div aria-live>Saved</div>` changes only the wrapper's
+    // parent, and the wrapper itself is not live, so the message would be
+    // missed (PR #21 review). Bounded by the element cap like every set here.
+    const LIVE_SEL = '[aria-live],[role],output';
+    const liveWithin = (root) => {
+      if (root.nodeType !== 1) return;
+      const found = root.querySelectorAll(LIVE_SEL);
+      for (let i = 0; i < found.length; i++) {
+        if (!isLive(found[i])) continue;
+        addCapped(J.live, found[i]);
+        if (J.live.size >= MAX_ELEMENTS) { J.cut = true; return; }
+      }
+    };
     const notable = (root, list) => {
       if (root.nodeType !== 1) return;
       if (NOTE_ROLES.has(roleOf(root)) || root.hasAttribute('aria-live')) keep(list, root);
@@ -141,7 +156,12 @@ const JOURNAL_ARM: &str = r#"(() => {
         const live = liveOf(r.target);
         if (live) addCapped(J.live, live);
         if (r.type === 'childList') {
-          for (const n of r.addedNodes) { const l = n.nodeType === 1 && liveOf(n); if (l) addCapped(J.live, l); notable(n, J.added); }
+          for (const n of r.addedNodes) {
+            const l = n.nodeType === 1 && liveOf(n);
+            if (l) addCapped(J.live, l);
+            liveWithin(n);
+            notable(n, J.added);
+          }
           for (const n of r.removedNodes) notable(n, J.removed);
         } else if (r.type === 'attributes' && r.target.nodeType === 1) {
           const e = r.target, a = r.attributeName;
@@ -187,7 +207,16 @@ const JOURNAL_ARM: &str = r#"(() => {
       if (!J.on) return null;
       J.on = false;
       const items = [];
-      for (const e of J.live) if (visible(e)) { const text = textOf(e); if (text) items.push({ kind: 'message', role: roleOf(e) || 'status', text }); }
+      // A live region inside another recorded one whose text already holds
+      // its words is one message, not two (an added alert holding an output).
+      // Only an exact containment is dropped, so no words are ever lost.
+      const said = new Map();
+      for (const e of J.live) if (visible(e)) { const text = textOf(e); if (text) said.set(e, text); }
+      const within = (e, text) => {
+        for (let a = e.parentElement; a; a = a.parentElement) { const t = said.get(a); if (t !== undefined && t.includes(text)) return true; }
+        return false;
+      };
+      for (const [e, text] of said) if (!within(e, text)) items.push({ kind: 'message', role: roleOf(e) || 'status', text });
       for (const e of J.invalid) if (visible(e) && e.getAttribute('aria-invalid') === 'true') {
         const id = e.getAttribute('aria-errormessage') || (e.getAttribute('aria-describedby') || '').split(/\s+/)[0];
         const msg = id ? document.getElementById(id) : null;

@@ -529,6 +529,9 @@ impl Session {
 ///   an identical heading, row or line elsewhere can never take its mark,
 ///   and no other row claims the same line.
 ///
+/// Only rendered controls are marked: a hidden checkbox in a visible cell
+/// adds nothing, so a cell that looks empty reads as empty.
+///
 /// Bounded: at most 2000 rows holding a control are examined, rows whose
 /// line starts past the returned slice are not, and the text is split into
 /// lines once (no repeated searches).
@@ -540,6 +543,7 @@ const TEXT_FN: &str = r#"function(max) {
     const st = c.matches('input') ? (c.indeterminate ? 'mixed' : String(c.checked)) : c.getAttribute('aria-checked');
     return st === 'true' ? '[x]' : st === 'mixed' ? '[-]' : '[ ]';
   };
+  const shown = (c) => c.checkVisibility({ visibilityProperty: true });
   if (root && root.querySelectorAll && t.length) {
     const lines = t.split('\n');
     const count = new Map(), first = new Map();
@@ -560,7 +564,11 @@ const TEXT_FN: &str = r#"function(max) {
       const [k, off] = first.get(line);
       if (off > max) continue;
       const marked = [...tr.cells].map((c, i) => {
-        const ms = [...c.querySelectorAll(controls)].map(mark).join(' ');
+        // Only controls that are rendered: a `display:none` or hidden box
+        // in a visible cell is not on screen, and its state is not the
+        // cell's (PR #21 review). A box made transparent to show a styled
+        // one in its place is still rendered and still marked.
+        const ms = [...c.querySelectorAll(controls)].filter(shown).map(mark).join(' ');
         return ms ? (cells[i] ? cells[i] + ' ' + ms : ms) : cells[i];
       }).join('\t');
       claims.set(k, claims.has(k) ? null : marked);
