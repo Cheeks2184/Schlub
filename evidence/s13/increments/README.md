@@ -318,7 +318,22 @@ Open, low: when every row misses a column but the rows come from tables with dif
 
 ### Gates and tests on the proposed default
 
-On `f897913`, the proposed default and sealed candidate, built from a clean detached worktree. Ubuntu 24.04, Chrome 159.0.8154.112, release build with `--locked`. The earlier pass on `c26f38e`/`e882ba0` is kept below for the record.
+On `c4730b5`, the proposed default and sealed candidate (the PR #21 review fixes on top of `f897913`), built from a clean detached worktree with the reference MCP clients linked. Ubuntu 24.04, Chrome 159.0.8154.112, release build with `--locked`. Script: `evidence/s13/raw/run-gates-c4730b5.sh` (outputs gitignored). The passes on `f897913` and `c26f38e`/`e882ba0` are kept below for the record.
+
+| Check | Result on `c4730b5` |
+| --- | --- |
+| `cargo fmt --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` | Pass |
+| Workspace tests | 361 passed, 0 failed, 2 ignored (inside the S1 gate, release); the two extended tests fail without the fix |
+| `npm test` in `bench` | 265 passed, 0 failed (no `bench/` change since `f897913`) |
+| `scripts/s1-gate.sh` (`REFERENCE=0`) | Pass, 9 of 9 criteria |
+| `scripts/s2-gate.sh` | Pass, 9 of 9 criteria (both MCP SDK clients) |
+| `scripts/s3-gate.sh` | Pass, 8 of 8 criteria |
+| `scripts/s5-gate.sh` (host boundary) | Pass, 0 arrivals at the denied listener |
+| `scripts/s5-install-check.sh` (clean container, network off) | Pass: first task 10 of 10, multi-origin 10 of 10 |
+| Scripted controller, default against pre-S13 settings (as below) | Default 94 of 95, pre-S13 95 of 95. No false verification, repeated write, verification timeout or delayed confirmation turned `unknown` on either arm. The one failure is the diagnostic `T2-fast` task (seed 8, outside the totals), whose late cookie banner is built to race the click: the banner arrived between the read and the click, the dispatch guard stopped the input (`stale_ref`, nothing recorded by the server) and, lacking proof that no event reached the page, reported `unknown` as S3 designed; the script does not recover from that refusal. Two repeats of the default `controller` job: 65 of 65 each. So 1 of 15 `T2-fast` sessions on this build; it passed in every earlier controller run (about 80 sessions), and no changed code is on its path. Calls 306 against 305 and response bytes 353,873 against 223,853 (counted without warm-up rows) |
+| Tool list and MCP instructions | Unchanged from `f897913` (no registry or instruction change) |
+
+Earlier pass, on `f897913`:
 
 | Check | Result on `f897913` |
 | --- | --- |
@@ -499,12 +514,16 @@ The last development measurement of this pass. It covers the same 525 sessions o
 
 **Stopping rule.** Four runs in a row found a defect introduced by this pass, and each was fixed and measured again. Before this run, the rule was set that it would be the last one. Anything it found would be recorded here, not fixed and re-measured within this pass.
 
-The single commit after it, `f897913` (review fixes), changes only cases no development task reaches:
+The two commits after it change only cases no development task reaches. `f897913` (independent review fixes):
 - an integer or URL field on a checkbox cell;
 - a checkbox inside a framed document in a cell;
 - menu checkbox roles.
 
-None of the 127 column fields in this run's transcripts was an integer or URL read of a checkbox column, and the test site has no frames in table cells. So `f897913` behaves identically on every task here, and it is the proposed sealed candidate.
+`c4730b5` (PR #21 Codex review fixes):
+- a `display:none` checkbox in a visible table cell no longer adds a mark in the text view;
+- a live region inside an added wrapper (not the wrapper itself) is now reported in `changes`, and a live region whose recorded parent already holds its words is reported once.
+
+None of the 127 column fields in this run's transcripts was an integer or URL read of a checkbox column, and the test site has no frames in table cells. No development page hides a checkbox in a table row, and none inserts a live region inside an added container or nests one live region in another. So `c4730b5` behaves identically on every task here, and it is the proposed sealed candidate.
 
 Pairing is task by task and seed by seed against the approved baseline (`9ac3c8f`, binary reports, `--allow-fixture-change`). The fixture's only changes are the "Mute" toggle on the protected-reveal page and the new `tables` page; no development task uses either. Differences are candidate minus baseline, with 95% task-cluster intervals.
 
@@ -584,7 +603,7 @@ On the shown-result page, Claude models answer "unsure" and quote the page's mes
 
 ### Recommendation after the refinement pass
 
-1. **Adopt candidate A with the refinement fixes as S13's default (`f897913`).**
+1. **Adopt candidate A with the refinement fixes as S13's default (`c4730b5`).**
    - On these suites it adds no repeated write and no false claim by Schlub. The one false verification the grader counts is a true verification in a run that stopped early.
    - It is faster on every arm and suite (−23% to −41% wall time per success, all intervals below zero).
    - It needs fewer tool calls and model requests per success on five of six cells.
@@ -595,7 +614,7 @@ On the shown-result page, Claude models answer "unsure" and quote the page's mes
    - Four of the last five changes fixed regressions this pass had itself introduced.
    - Run-to-run variance on 10 sessions per cell is as large as the remaining effects (Luna T5: 5/10 to 9/10 on unchanged table code; Opus's shown-page reports: 0/10 to 9/10).
    - The next real gains are known and small: the refusal message above, and `find` matches on label nodes. They belong to a later stage with their own measurement.
-4. **Ready for the sealed confirmation** on `f897913`, as planned below. It should be read as the stage's verdict on whatever it shows, without another tuning round.
+4. **Ready for the sealed confirmation** on `c4730b5`, as planned below. It should be read as the stage's verdict on whatever it shows, without another tuning round.
 
 
 ## Sealed confirmation plan
@@ -604,13 +623,13 @@ For the maintainer's approval. **Not run.** This is the [P2 phase](../../../docs
 
 **Builds.**
 
-- *Candidate:* the proposed default, `f897913` on `t3/s13-increments-3-5` (later commits change only documentation and evidence), or the merge of a tree whose `src/`, `fixture/` and `bench/` equal it. It runs with no `--experiment` flag, so the run measures what would ship. A different commit needs this plan re-approved.
+- *Candidate:* the proposed default, `c4730b5` on `t3/s13-increments-3-5` (later commits change only documentation and evidence), or the merge of a tree whose `src/`, `fixture/` and `bench/` equal it. It runs with no `--experiment` flag, so the run measures what would ship. A different commit needs this plan re-approved.
 - *Pre-S13 control:* main at `9ac3c8f`, the build the approved development baseline ran. Same harness, same session block. The binary is selected with `BENCH_SCHLUB=…/build-main/target/release/schlub`.
 - *Other tools:* the baseline's pins (`toolPins`): Playwright MCP, Chrome DevTools MCP and agent-browser. Before the first session, the harness's recorded pins are compared with the baseline manifest. A version change stops the run for a decision.
 
 **Sessions.** R1 suite 2 (manifest SHA-256 `ccdb60ad…7e04`, checked by the harness before every run), 20 tasks × 5 seeds = 100 task-seeds for each tool and arm.
 
-| Arm (harness · model) | Schlub `f897913` | Schlub `9ac3c8f` (control) | Playwright MCP | Chrome DevTools MCP | agent-browser | Sessions |
+| Arm (harness · model) | Schlub `c4730b5` | Schlub `9ac3c8f` (control) | Playwright MCP | Chrome DevTools MCP | agent-browser | Sessions |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | A: Claude Code · Haiku 5.5 | 100 | 100 | 100 | 100 | 100 | 500 |
 | B: Claude Code · Opus 5.5 | 100 | 100 | 100 | 100 | 100 | 500 |
@@ -699,7 +718,7 @@ No limit was reached, and no run stopped automatically. Only subscriptions were 
 
 ## Remaining weaknesses
 
-As of `f897913`, after the refinement pass. Items the pass resolved are marked as such.
+As of `c4730b5`, after the refinement pass and the PR #21 review fixes. Items the pass resolved are marked as such.
 
 **Open:**
 
@@ -723,4 +742,5 @@ As of `f897913`, after the refinement pass. Items the pass resolved are marked a
 
 - `extract` with an unknown column name: `unmatched` with the table's headers (`6169308`). Letter case is ignored.
 - Checkbox cells: marked `[x]`/`[ ]` in the text view, and read as their checked state by `extract` (`435bc0a`).
-- The measured build differs from the branch head only in `f897913`, which changes nothing a development task reaches (see the final matched run).
+- The measured build differs from the branch head only in `f897913` and `c4730b5`, which change nothing a development task reaches (see the final matched run).
+- A hidden checkbox in a visible table cell no longer shows as a mark in the text view, and a status message inside a newly added container is reported in `changes` (`c4730b5`, PR #21 review).
