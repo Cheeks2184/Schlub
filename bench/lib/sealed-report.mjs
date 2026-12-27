@@ -324,7 +324,7 @@ export function sealedReport(arms, expected, boot = BOOTSTRAP_DEFAULTS) {
     const tags = [...new Set(sides.flatMap((s) => rowsOf(s).flatMap((r) => r.tags ?? [])))].sort();
     const byTag = Object.fromEntries(tags.map((t) => [t, Object.fromEntries(sides.map((s) => [s, tagAggregate(rowsOf(s).filter((r) => (r.tags ?? []).includes(t)), unit)]))]));
     const others = sides.filter((s) => SIDE_TOOL[s] !== "schlub");
-    const strongest = strongestOf(others.map((s) => ({ tool: s, summary: summaries[s] })));
+    const strongest = strongestOf(others.map((s) => ({ tool: s, summary: { successRate: summaries[s].successRate, tokensPerSuccess: summaries[s].perSuccess.tokens } })));
     const cmp = {};
     if (summaries.candidate && summaries.control) {
       cmp.candidateVsControl = comparison(rowsOf("control"), rowsOf("candidate"), summaries.candidate, summaries.control, boot, { largePage: true });

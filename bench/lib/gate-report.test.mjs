@@ -203,6 +203,9 @@ test("the strongest other tool: highest success rate, then fewer tokens per succ
   assert.equal(strongestOf([e("a", 0.9, 100), e("b", 0.9, 50)]).tool, "b");
   assert.equal(strongestOf([e("chrome", 0.9, 50), e("agent", 0.9, 50)]).tool, "agent");
   assert.equal(strongestOf([]), null);
+  // A missing figure goes last; a figure under another name is an error, never a tie.
+  assert.equal(strongestOf([e("a", 0.9, null), e("b", 0.9, 50)]).tool, "b");
+  assert.throws(() => strongestOf([{ tool: "a", summary: { successRate: 0.9, perSuccess: { tokens: 5 } } }]), /no tokensPerSuccess/);
 });
 
 test("sessionBehaviour: the first call after navigate, and whole-page reads after writes", () => {
