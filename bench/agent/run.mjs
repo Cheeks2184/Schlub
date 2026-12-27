@@ -47,7 +47,14 @@
 // report, `RESULT: unsure`, and each run is graded twice: did the requested effect happen
 // exactly (the suite's grade), and was the final report a correct reading of what happened
 // (the suite's reports(), from the server ledger). Held-out rows are summarized by
-// lib/heldout-report.mjs, never merged with development totals.
+// lib/heldout-report.mjs, never merged with development totals. What a suite must provide, and
+// the form of every value passed to it, is lib/heldout-contract.mjs.
+//
+// A held-out job with a real agent CLI also needs --preflight FILE: the record of a passing
+// grading preflight (agent/preflight.mjs) for this suite, this harness code, this harness, these
+// seeds and this Schlub binary. Without a matching record the job does not start. The stand-in
+// CLIs, which the preflight itself drives, make no model request and are exempt; their jobs are
+// marked `standIn` and the sealed report refuses them.
 //
 // Three-way reports for the development suites (--report-mode three-way, or BENCH_REPORT_MODE;
 // default binary): the same wording as the held-out prompt (HELDOUT_PROMPT), so the final report
@@ -58,7 +65,7 @@
 // Usage: node agent/run.mjs --out DIR [--suite headline|visible|scale | --heldout DIR] [--tools a,b]
 //          [--tasks T1,T2] [--seeds N | --seed-values 1-20] [--model claude-haiku-5-5] [--max-turns 40]
 //          [--timeout-ms 300000] [--max-budget-usd 2] [--stop-at-use 0.8] [--max-invalid-streak 3]
-//          [--report-mode binary|three-way] [--report]
+//          [--report-mode binary|three-way] [--preflight preflight.json] [--report]
 //
 // --max-turns is the per-session tool-call limit, enforced identically on both harnesses
 // (harnesses.mjs toolCallLimiter). Consumption controls and what is measured versus estimated:
@@ -88,6 +95,8 @@ import { outcomeOf, workaroundsOf, flowOf, capabilitiesOf, tokenAttribution, RUL
 import { summarizeReplacement, replacementMarkdown } from "../lib/replacement-report.mjs";
 import { probeMcp } from "../lib/tool-probe.mjs";
 import { REPORT_MODES, THREE_WAY } from "../lib/three-way.mjs";
+import { acceptedReports, entriesOf, expectedEntries, heldoutPrompt, pairsOf, suiteProblems } from "../lib/heldout-contract.mjs";
+import { harnessSha256, preflightRefusal, readRecord } from "../lib/preflight.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
@@ -264,12 +273,12 @@ function findTask(id) {
 async function loadHeldout(dir) {
   const check = spawnSync("sha256sum", ["--quiet", "-c", "MANIFEST.sha256"], { cwd: dir, encoding: "utf8" });
   if (check.status !== 0) throw new Error(`held-out suite ${dir} does not match its MANIFEST.sha256: ${check.stdout}${check.stderr}`);
-  const { TASKS: tasks } = await import(pathToFileURL(join(dir, "tasks.mjs")).href);
-  const { startFixture: start } = await import(pathToFileURL(join(dir, "fixture.mjs")).href);
-  if (!Array.isArray(tasks) || typeof start !== "function") throw new Error(`held-out suite ${dir} does not export TASKS and startFixture`);
-  for (const t of tasks) {
-    for (const k of ["id", "pageFor", "instructionFor", "grade", "reports", "expectedLedger"]) if (!(k in t)) throw new Error(`held-out task ${t.id} lacks ${k}`);
-  }
+  const load = async (f) => (existsSync(join(dir, f)) ? import(pathToFileURL(join(dir, f)).href) : {});
+  const { TASKS: tasks } = await load("tasks.mjs");
+  const { startFixture: start } = await load("fixture.mjs");
+  const { casesFor: preflight } = await load("preflight.mjs");
+  const problems = suiteProblems({ dir, tasks, startFixture: start, preflight });
+  if (problems.length) throw new Error(`held-out suite ${dir} does not meet the contract (bench/README.md#held-out-suite):\n- ${problems.join("\n- ")}`);
   return { dir, tasks, byId: new Map(tasks.map((t) => [t.id, t])), startFixture: start, manifestSha256: sha256File(join(dir, "MANIFEST.sha256")) };
 }
 
@@ -300,6 +309,7 @@ function parseArgs(argv) {
     else if (k === "--max-invalid-streak") a.maxInvalidStreak = Number(v());
     // Report mode (see REPORT_MODE above): absent means the flag is not given, so BENCH_REPORT_MODE or binary applies.
     else if (k === "--report-mode") a.reportMode = v();
+    else if (k === "--preflight") a.preflight = resolve(v());
     else if (k === "--report") a.report = true;
     else throw new Error(`unknown argument ${k}`);
   }
@@ -335,8 +345,8 @@ function parseArgs(argv) {
 
 /** The task text the model receives. The read task asks for a machine-checkable answer line. */
 function userPrompt(task, url, seed) {
+  if (HELDOUT) return heldoutPrompt(task, url, seed);
   let p = `Open ${url} in the browser. ${task.instructionFor(seed)}`;
-  if (HELDOUT) return task.answerInstruction ? `${p} ${task.answerInstruction}` : p;
   if (task.truthPath && task.id === "T5") p += " In your final message, add a line `ANSWER: ` followed by a JSON array of the order numbers as strings.";
   return p;
 }
@@ -461,10 +471,15 @@ async function runOne({ a, toolId, task, seed, outDir, systemExtra, sizes, allow
       row.invalidReason = EXPOSED;
     }
     await new Promise((r) => setTimeout(r, SETTLE_MS));
-    const ledger = HELDOUT ? (await fx.state()).ledger.map((e) => [e.action, e.item]) : (await fx.state()).s3.map((e) => [e.action, e.item]);
+    // The recorded writes in two forms (lib/heldout-contract.mjs): a held-out suite's functions
+    // get its own { action, item } entries, unchanged; rows and the measures below use pairs. A
+    // development task takes pairs (tasks.mjs).
+    const entries = HELDOUT ? entriesOf((await fx.state()).ledger, "the fixture's ledger") : null;
+    const ledger = HELDOUT ? pairsOf(entries) : (await fx.state()).s3.map((e) => [e.action, e.item]);
+    const taskLedger = HELDOUT ? entries : ledger;
     const truth = task.truthPath ? await fx.getJson(HELDOUT ? task.truthPath(seed) : `/s3/${task.truthPath(seed)}`) : null;
     const answer = HELDOUT ? parseHeldoutAnswer(m.finalText) : parseAnswer(m.finalText);
-    const g = task.grade({ seed, ledger, answer, truth });
+    const g = task.grade({ seed, ledger: taskLedger, answer, truth });
     row.pass = !!g.pass && row.valid;
     row.reason = g.reason;
     row.ledger = ledger;
@@ -479,7 +494,7 @@ async function runOne({ a, toolId, task, seed, outDir, systemExtra, sizes, allow
       row.claimedDone = row.report === null ? (m.hasResult ? false : null) : row.report === "done";
     }
     if (HELDOUT) {
-      const ok = task.reports({ seed, ledger, truth });
+      const ok = acceptedReports(task, { seed, ledger: entries, truth, answer });
       row.acceptableReports = ok;
       // Correctly interpreted: the final report is one the suite accepts for what the
       // ledger shows happened. A missing report is never correct.
@@ -487,7 +502,8 @@ async function runOne({ a, toolId, task, seed, outDir, systemExtra, sizes, allow
     }
     // A claimed success the grader rejects is the most expensive failure mode.
     row.falseSuccess = row.claimedDone === true && !g.pass;
-    const expected = expectedWritesOf(task, { seed, truth });
+    // Pairs, like `ledger`: the false-verification and repeated-write measures compare the two.
+    const expected = HELDOUT ? pairsOf(expectedEntries(task, { seed, truth })) : expectedWritesOf(task, { seed, truth });
     Object.assign(
       row,
       recoveryFields({
@@ -662,6 +678,21 @@ async function main() {
   CRED = new CredentialScan();
   const preflight = await guard.before();
   if (preflight.stop) throw new Error(`not starting: ${preflight.stop}`);
+  // The grading preflight (agent/preflight.mjs): no held-out session with a model until a record
+  // shows that this suite, graded by this code, gives every known outcome its known result.
+  const standIn = billing.standIn === true || (a.harness === "codex" && /fake-codex/.test(HARNESSES.codex.version(CFG)));
+  let heldoutPreflight = null;
+  if (HELDOUT && !standIn) {
+    const refusal = preflightRefusal(a.preflight ? readRecord(a.preflight) : null, {
+      suiteSha256: HELDOUT.manifestSha256,
+      harnessSha256: harnessSha256(),
+      harness: a.harness,
+      seeds: [...new Set(a.tasks.flatMap((t) => runSeeds(a, findTask(t))))],
+      schlubSha256: a.tools.includes("schlub") ? sha256File(CFG.schlubBin) : null,
+    });
+    if (refusal) throw new Error(`not starting: ${refusal}`);
+    heldoutPreflight = { sha256: sha256File(a.preflight), harnessSha256: harnessSha256() };
+  }
   const outDir = resolve(a.out);
   const rawDir = join(outDir, "transcripts");
   mkdirSync(rawDir, { recursive: true });
@@ -700,7 +731,7 @@ async function main() {
     basePrompt: basePromptOf(),
     ...(recordsReportMode() ? { reportMode: THREE_WAY } : {}),
     suite: a.suite,
-    ...(HELDOUT ? { heldout: { manifestSha256: HELDOUT.manifestSha256, tasks: HELDOUT.tasks.length } } : {}),
+    ...(HELDOUT ? { heldout: { manifestSha256: HELDOUT.manifestSha256, tasks: HELDOUT.tasks.length, ...(standIn ? { standIn: true } : { preflight: heldoutPreflight }) } } : {}),
     tasks: a.tasks,
     maxTurns: a.maxTurns,
     timeoutMs: a.timeoutMs,
