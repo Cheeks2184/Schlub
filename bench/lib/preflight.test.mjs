@@ -13,7 +13,7 @@ import { casesFor } from "../conformance/preflight.mjs";
 import { acceptedReports, entriesOf, expectedEntries, heldoutPrompt, pairsOf, statesFinalFormat, suiteProblems } from "./heldout-contract.mjs";
 import { parseHeldoutAnswer, parseReport } from "./heldout-report.mjs";
 import { recoveryFields } from "./measures.mjs";
-import { KINDS, PREFLIGHT_VERSION, caseProblems, countProblems, coverageProblems, expectedCounts, finalMessage, harnessSha256, preflightRefusal, relationOf, rowProblems, selectCases } from "./preflight.mjs";
+import { KINDS, PREFLIGHT_VERSION, caseProblems, countProblems, coverageProblems, expectedCounts, finalMessage, harnessSha256, pairDigest, preflightRefusal, relationOf, rowProblems, selectCases } from "./preflight.mjs";
 import { resumeConflict } from "./resume.mjs";
 import { scriptedSession } from "./standin.mjs";
 
@@ -167,8 +167,8 @@ test("counts are added up from the kinds", () => {
   assert.deepEqual(countProblems(n, { successes: 0, wrong: 2 }), ["successes should be 3, is 0"]);
 });
 
-const WANT = { suiteSha256: "s", harnessSha256: "h", harness: "codex", seeds: [1, 2], schlubSha256: "b" };
-const RECORD = { version: PREFLIGHT_VERSION, pass: true, suiteSha256: "s", harnessSha256: "h", harnesses: ["claude-code", "codex"], seeds: [1, 2, 3], schlubSha256: ["b", "c"] };
+const WANT = { suiteSha256: "s", harnessSha256: "h", harness: "codex", pairs: [{ task: "A", seed: 1 }, { task: "B", seed: 2 }], schlubSha256: "b" };
+const RECORD = { version: PREFLIGHT_VERSION, pass: true, suiteSha256: "s", harnessSha256: "h", harnesses: ["claude-code", "codex"], covers: [["A", 1], ["B", 2], ["B", 3]].map(([t, s]) => pairDigest("s", t, s)), schlubSha256: ["b", "c"] };
 
 test("only a passing record for this suite, code, harness, seeds and binary allows a job", () => {
   assert.equal(preflightRefusal(RECORD, WANT), null);
@@ -179,7 +179,9 @@ test("only a passing record for this suite, code, harness, seeds and binary allo
   assert.match(no({ suiteSha256: null }), /another suite/);
   assert.match(no({ harnessSha256: "x" }), /have changed since/);
   assert.match(no({ harnesses: ["claude-code"] }), /did not cover codex/);
-  assert.match(no({ seeds: [1] }), /seed\(s\) 2/);
+  assert.match(no({ covers: undefined }), /2 of the job's 2/);
+  // Both seeds and both tasks were covered, but not in these pairs.
+  assert.match(preflightRefusal(RECORD, { ...WANT, pairs: [{ task: "A", seed: 2 }, { task: "B", seed: 2 }] }), /1 of the job's 2 task and seed pair\(s\)/);
   assert.match(no({ schlubSha256: ["c"] }), /this Schlub binary/);
   assert.match(no({ version: 0 }), /another version/);
 });

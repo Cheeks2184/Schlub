@@ -12,7 +12,10 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 
-const SLICE_PARENT = (() => {
+let parent = null;
+/** Found on first use: importing this module must work without a systemd user session (unit tests). */
+function sliceParent() {
+  if (parent) return parent;
   // Our own cgroup path looks like
   // /user.slice/user-1000.slice/user@1000.service/<...>. Keep everything up to
   // user@<uid>.service and attach sbench.slice there.
@@ -20,8 +23,8 @@ const SLICE_PARENT = (() => {
   const path = line ? line.slice(3) : "";
   const m = path.match(/^(.*\/user@\d+\.service)\b/);
   if (!m) throw new Error(`cannot locate user@<uid>.service in cgroup path: ${path}`);
-  return `/sys/fs/cgroup${m[1]}/sbench.slice`;
-})();
+  return (parent = `/sys/fs/cgroup${m[1]}/sbench.slice`);
+}
 
 let counter = 0;
 
@@ -37,7 +40,7 @@ export function sliceUnit(runId) {
 }
 
 export function sliceDir(runId) {
-  return `${SLICE_PARENT}/${sliceUnit(runId)}`;
+  return `${sliceParent()}/${sliceUnit(runId)}`;
 }
 
 /**

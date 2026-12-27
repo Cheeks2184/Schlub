@@ -251,7 +251,7 @@ It then checks, for every kind, that the held-out summary and the sealed report 
 
 Two suites run: the public conformance suite, which has every kind, and the sealed suite's own cases. For **every task and evaluated seed** the sealed suite must script one passing session, plus the wrong outcomes that apply to the task; the preflight refuses a suite that leaves one out. `casesFor` returns `{ kind, steps, writes, answer? }`. `steps` are Schlub tool calls (`{ call, args }`, with `{{url}}` for the page address) or direct requests to the fixture (`{ request: { path, method, headers, body } }`); `writes` are the entries the steps must leave, stated by hand.
 
-Any disagreement blocks the evaluation. `DIR/preflight.json` is the record: counts and hashes, no task names, safe to share. `agent/run.mjs --preflight` accepts it only if it passed and names the same suite, harness, Schlub build, seeds and grading code; the sealed report refuses jobs without it. **`DIR/details.json` and `DIR/jobs/` hold sealed content** when a sealed suite is given: they are for the evaluator only.
+Any disagreement blocks the evaluation. `DIR/preflight.json` is the record: counts and hashes, no task names, safe to share. `agent/run.mjs --preflight` accepts it only if it passed and names the same suite, harness, Schlub build, grading code and every task and seed of the job (as digests); the sealed report refuses jobs without it. **`DIR/details.json` and `DIR/jobs/` hold sealed content** when a sealed suite is given: they are for the evaluator only.
 
 ## Harness smoke
 

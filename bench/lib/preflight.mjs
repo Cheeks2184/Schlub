@@ -272,6 +272,9 @@ export function readRecord(file) {
   }
 }
 
+/** One evaluated task and seed in a record, which may be shared: a digest, so it names no task. */
+export const pairDigest = (suiteSha256, task, seed) => createHash("sha256").update(`${suiteSha256}\u0000${task}\u0000${seed}`).digest("hex").slice(0, 16);
+
 /** Why this job may not start on this record, or null when it may. */
 export function preflightRefusal(record, want) {
   const how = "run agent/preflight.mjs for this suite and pass its record with --preflight (bench/README.md#grading-preflight)";
@@ -282,8 +285,9 @@ export function preflightRefusal(record, want) {
   if (record.suiteSha256 !== want.suiteSha256) p.push("it is for another suite");
   if (record.harnessSha256 !== want.harnessSha256) p.push("the harness, graders or reports have changed since");
   if (!record.harnesses?.includes(want.harness)) p.push(`it did not cover ${want.harness}`);
-  const seeds = want.seeds.filter((s) => !record.seeds?.includes(s));
-  if (seeds.length) p.push(`it did not cover seed(s) ${seeds.join(", ")}`);
+  // Task and seed together: tasks may list different seeds, so a union of seeds proves nothing.
+  const missing = want.pairs.filter(({ task, seed }) => !record.covers?.includes(pairDigest(want.suiteSha256, task, seed)));
+  if (missing.length) p.push(`it did not cover ${missing.length} of the job's ${want.pairs.length} task and seed pair(s)`);
   if (want.schlubSha256 && !record.schlubSha256?.includes(want.schlubSha256)) p.push("it did not cover this Schlub binary");
   return p.length ? `the grading preflight record does not allow this job: ${p.join("; ")}; ${how}` : null;
 }
