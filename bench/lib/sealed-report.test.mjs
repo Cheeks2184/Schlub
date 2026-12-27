@@ -19,7 +19,7 @@ function manifest(side, { harness = "claude-code", model = "claude-haiku-5-5", s
     harness,
     model,
     suite: "heldout",
-    heldout: { manifestSha256: suiteSha, tasks: TASKS.length },
+    heldout: { manifestSha256: suiteSha, tasks: TASKS.length, preflight: { sha256: "f".repeat(64), harnessSha256: "a".repeat(64) } },
     tools: { [tool]: tool },
     toolPins: tool === "schlub" ? {} : { [tool]: { version: "1.0.0", entrySha256: "e".repeat(64) } },
     schlubExperiments: experiments,
@@ -252,4 +252,41 @@ test("the written files parse and carry the inputs", () => {
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("a tie on success goes to the tool with fewer tokens per success, not to the alphabet (S13 rescoring)", () => {
+  const root = mkdtempSync(join(tmpdir(), "sealed-test-"));
+  try {
+    // Equal success. Alphabetical order would choose agent-browser, the dearest.
+    for (const [side, tokens] of [["candidate", 900], ["control", 900], ["agent-browser", 3000], ["chrome-devtools", 2000], ["playwright", 1000]]) {
+      job(root, "B-opus", side, 1, TASKS.map((t) => row(side, t, 1, { tokens })));
+    }
+    const { report, markdown } = runSealed({ ...args(root, root), seeds: 1 });
+    assert.equal(report.arms[0].strongestOther, "playwright");
+    assert.match(markdown, /Gate: Schlub candidate against Playwright MCP/);
+    assert.doesNotMatch(markdown, /Gate: Schlub candidate against agent-browser/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a job needs a preflight record, one grading code for all jobs, and a real agent", () => {
+  const problemsOf = (change, opts = {}) => {
+    const root = mkdtempSync(join(tmpdir(), "sealed-test-"));
+    try {
+      job(root, "A", "candidate", 1, TASKS.map((t) => row("candidate", t, 1)));
+      const m = manifest("control");
+      change(m.heldout);
+      job(root, "A", "control", 1, TASKS.map((t) => row("control", t, 1)), m);
+      return sealedProblems(loadSealed(root), { manifestSha: MANIFEST, candidateSha: CAND, controlSha: CTRL, ...opts }).join("\n");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  };
+  assert.equal(problemsOf(() => {}), "");
+  assert.match(problemsOf((h) => delete h.preflight), /control\/s1: started without a grading preflight record/);
+  assert.match(problemsOf((h) => (h.preflight.harnessSha256 = "b".repeat(64))), /its grading code differs/);
+  assert.match(problemsOf((h) => (h.standIn = true)), /a stand-in job, not a model run/);
+  // The preflight's own reports take stand-in jobs only.
+  assert.match(problemsOf(() => {}, { standIn: true }), /not a stand-in job/);
 });

@@ -12,9 +12,12 @@
 // init event, opens the task's address and reads the page, and prints those calls and results
 // as Claude Code would. For the CLI arm (--tools Bash) it runs agent-browser through a shell.
 // Usage figures are synthetic. It still reports failure: it never performs the task.
+//
+// BENCH_STANDIN_DRIVE=script: the same, but the calls and the final message come from the session
+// scripted for this prompt (lib/standin.mjs), which may do the task, rightly or wrongly.
 
 import { readFileSync } from "node:fs";
-import { driveMcp, driveCli, taskUrl, STANDIN_FINAL } from "./standin.mjs";
+import { driveMcp, driveCli, scriptedSession, taskUrl, STANDIN_FINAL } from "./standin.mjs";
 
 const argv = process.argv.slice(2);
 const at = (flag) => {
@@ -33,17 +36,21 @@ if (argv[0] === "auth" && argv[1] === "status") {
 }
 const builtin = at("--tools") ?? "";
 const out = (o) => process.stdout.write(JSON.stringify(o) + "\n");
-const usage = (n) => ({ input_tokens: 10 * n, cache_creation_input_tokens: 4000, cache_read_input_tokens: 4000 * (n - 1), output_tokens: 20 });
 
 async function drive() {
   // The prompt is the last argument (agent/harnesses.mjs).
-  const url = taskUrl(argv[argv.length - 1]);
+  const prompt = argv[argv.length - 1];
+  const url = taskUrl(prompt);
+  const session = scriptedSession(prompt);
+  const final = session?.final ?? STANDIN_FINAL;
+  const k = session?.tokens ?? 1;
+  const usage = (n) => ({ input_tokens: 10 * n * k, cache_creation_input_tokens: 4000 * k, cache_read_input_tokens: 4000 * (n - 1) * k, output_tokens: 20 * k });
   let run;
-  if (builtin === "Bash") run = driveCli({ url });
+  if (builtin === "Bash") run = await driveCli({ url, session });
   else {
     const cfg = JSON.parse(readFileSync(at("--mcp-config"), "utf8"));
     const [name, spec] = Object.entries(cfg.mcpServers)[0];
-    run = await driveMcp({ argv: [spec.command, ...(spec.args ?? [])], env: spec.env ?? {}, url });
+    run = await driveMcp({ argv: [spec.command, ...(spec.args ?? [])], env: spec.env ?? {}, url, session });
     run.toolNames = run.toolNames.map((t) => `mcp__${name}__${t}`);
   }
   const tools = builtin === "Bash" ? ["Bash"] : run.toolNames;
@@ -55,12 +62,12 @@ async function drive() {
     out({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: id, is_error: s.isError, content: [{ type: "text", text: s.text }] }] } });
   });
   const n = run.steps.length + 1;
-  out({ type: "assistant", message: { id: `msg_standin_${n}`, usage: usage(n), content: [{ type: "text", text: STANDIN_FINAL }] } });
+  out({ type: "assistant", message: { id: `msg_standin_${n}`, usage: usage(n), content: [{ type: "text", text: final }] } });
   const total = Array.from({ length: n }, (_, i) => usage(i + 1));
   out({
     type: "result",
     subtype: "success",
-    result: STANDIN_FINAL,
+    result: final,
     usage: {
       input_tokens: total.reduce((s, u) => s + u.input_tokens, 0),
       cache_creation_input_tokens: total.reduce((s, u) => s + u.cache_creation_input_tokens, 0),
@@ -75,7 +82,7 @@ async function drive() {
   });
 }
 
-if (process.env.BENCH_STANDIN_DRIVE === "1") {
+if (["1", "script"].includes(process.env.BENCH_STANDIN_DRIVE)) {
   drive().catch((e) => {
     process.stderr.write(`fake-claude stand-in failed: ${e.stack ?? e}\n`);
     process.exit(1);

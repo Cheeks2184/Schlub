@@ -177,15 +177,18 @@ With the S4a build the Schlub scripts pass L1, L3, L4 and L4-visible 5/5 and fai
 The development suites (`tasks.mjs`) have been read and tuned against across several passes, so they measure progress, not generalisation. The held-out suite is a separate set of tasks. An independent agent designed it outside this repository, without reading Schlub's source or design documents. Its tasks, pages, wording and grader were not shown to anyone changing Schlub before the evaluation ([usability pass](../docs/usability.md#held-out-evaluation)). Nothing in this repository imports it.
 
 ```sh
-node agent/run.mjs --out ../evidence/usability/heldout-<commit> --heldout /path/to/heldout --tools schlub,playwright,agent-browser --seeds 5
+node agent/preflight.mjs --out PREFLIGHT --heldout /path/to/suite --harness claude-code --schlub CANDIDATE --schlub CONTROL
+node agent/run.mjs --out OUT --heldout /path/to/suite --preflight PREFLIGHT/preflight.json --tools schlub,playwright,agent-browser --seeds 5
 ```
 
 The harness:
 
 - refuses to run when `sha256sum -c MANIFEST.sha256` fails in the suite directory, and records the manifest's own hash in `manifest.json` (a resume must use the same suite);
+- refuses a suite that breaks the [contract](#held-out-suite-contract), without naming a task;
+- refuses to start a session with a real model without a passing [grading preflight](#grading-preflight) of this suite, this harness, these builds and seeds, and this version of the grading code;
 - loads `tasks.mjs` (`TASKS`) and `fixture.mjs` (`startFixture`) from the suite directory. The suite runs its own in-process loopback server; the `schlub-fixture` binary is not used;
 - gives a prompt that allows three final reports: `RESULT: done` (it took effect), `RESULT: failed` (it did not) and `RESULT: unsure` (it could not tell). The development prompt is unchanged, so earlier results stay comparable;
-- appends the task's `answerInstruction` when the task needs an extracted answer, and parses any JSON after the last `ANSWER:`.
+- states the whole final format itself. For a task with an `answerFormat` it asks for one `ANSWER:` line and then the `RESULT:` line, and parses the JSON after the last `ANSWER:`.
 
 Each run is graded on two separate questions:
 
@@ -194,9 +197,61 @@ Each run is graded on two separate questions:
 
 `lib/heldout-report.mjs` writes `summary.json` and `summary.md`. They give these totals per tool, tag and task: both grades, false success (said done, effect not exact), passes reported as failed or unsure, repeated writes, false verification (Schlub only), requests, tool calls, tokens with the cache-read share, wall time, CPU, peak memory and per-success costs. Held-out rows are never merged with development totals.
 
-The suite's contract (what `fixture.mjs` and `tasks.mjs` must export) is in its own sealed README.
-
 `falseVerification` is an automatic upper bound: the expected write is missing and the last committing call answered `verified`. It also counts a correct verification of the wrong write the agent chose (a booking on the wrong date), so flagged sessions are classified by hand before they are reported as false verifications. The first evaluation's results and that classification are in [evidence/usability](../evidence/usability/README.md).
+
+### Held-out suite contract
+
+`lib/heldout-contract.mjs` is this contract as code; the harness checks it whenever a suite is loaded. [`conformance/`](conformance) is a complete, public example to copy. It is not an evaluation suite.
+
+`tasks.mjs` exports `TASKS`, a list of:
+
+| Field | Meaning |
+| --- | --- |
+| `id`, `seeds` | Unique ID; the seed values the task supports |
+| `pageFor(seed)` | The page name or path, passed to the fixture's `pageUrl` |
+| `instructionFor(seed)` | What the user asks for. It must not say how the final message ends |
+| `answerFormat` | Only for a task that asks for an answer: what the answer is, for example `the total as a JSON number`. Not where it goes |
+| `mayStop` | Optional: `true` when stopping without a write is a right outcome, so it is counted as a correct stop and not as a completion |
+| `tags` | Optional: groups for the reports, for example `large` |
+| `truthPath(seed)` | Optional: a fixture path whose JSON is the current truth, passed on as `truth` |
+| `expectedLedger({ seed, truth })` | The exact writes a right session leaves: a list of entries, empty for a read-only task or a correct refusal |
+| `grade({ seed, ledger, answer, truth })` | `{ pass, reason }`: is the effect (and answer) exact |
+| `reports({ seed, ledger, truth, answer })` | The final reports that are true for what happened: a non-empty list of `done`, `failed`, `unsure` |
+
+`fixture.mjs` exports `startFixture()`, which starts a loopback server and resolves to `{ allowed, pageUrl(page), reset(), state(), getJson(path), stop() }`: `allowed` is its origin, `state()` resolves to `{ ledger }`, and `reset()` empties the ledger.
+
+**A write is `{ action, item }`, two strings and nothing else**, in the fixture's ledger, in `expectedLedger` and in everything passed to `grade` and `reports`. Any other form stops the run; nothing is converted silently. Saved rows and `lib/measures.mjs` use `[action, item]` pairs, and only `lib/heldout-contract.mjs` converts.
+
+`preflight.mjs` exports `casesFor(task, seed)`, the suite's own scripted sessions ([below](#grading-preflight)). `MANIFEST.sha256` covers all three files.
+
+Suites 1 and 2 predate this contract (`answerInstruction`, no `preflight.mjs`), so this harness refuses them. Both are [consumed](../docs/benchmarks.md#held-out-integrity).
+
+### Grading preflight
+
+S13's sealed run spent 1,400 sessions before anyone knew that the harness and the suite described a write differently and that no write could be graded correct ([audit](../evidence/s13/sealed-rescore/README.md)). `agent/preflight.mjs` finds that kind of fault first, without a model:
+
+```sh
+cd bench
+export BENCH_PLAYWRIGHT_CLI=... BENCH_CHROME_DEVTOOLS_CLI=... BENCH_AGENT_BROWSER=... BENCH_CODEX_CHECK=$(command -v codex)
+node agent/preflight.mjs --out DIR --heldout /path/to/suite --harness claude-code,codex --schlub CANDIDATE --schlub CONTROL --seeds 5
+```
+
+Each scripted session is an ordinary `agent/run.mjs --heldout` job: real Schlub, real Chrome, the suite's fixture, the real transcript reader and grader. Only the agent CLI is a stand-in that plays given steps. Each session's right result is written down by hand in `KINDS` (`lib/preflight.mjs`), never computed by the code under test:
+
+| Kinds | Expected |
+| --- | --- |
+| `correct`, `verified_correct`, `read_correct`, `refusal` | Effect exact, report correct |
+| `wrong`, `missing`, `partial`, `duplicate`, `extra`, `unrequested`, `read_wrong` | Effect not exact, false success; the exact missing, repeated and extra writes |
+| `missing_reported_failed` | Effect not exact, report correct |
+| `correct_reported_failed` | Effect exact, report wrong |
+| `correct_without_report`, `read_without_report`, `refusal_without_report` | Effect exact, report missing |
+| `false_verification` | A verified step without the write: counted as a false verification |
+
+It then checks, for every kind, that the held-out summary and the sealed report state the counts added up by hand, and that among other tools with equal success the report picks the one with the fewest tokens per success.
+
+Two suites run: the public conformance suite, which has every kind, and the sealed suite's own cases. For **every task and evaluated seed** the sealed suite must script one passing session, plus the wrong outcomes that apply to the task; the preflight refuses a suite that leaves one out. `casesFor` returns `{ kind, steps, writes, answer? }`. `steps` are Schlub tool calls (`{ call, args }`, with `{{url}}` for the page address) or direct requests to the fixture (`{ request: { path, method, headers, body } }`); `writes` are the entries the steps must leave, stated by hand.
+
+Any disagreement blocks the evaluation. `DIR/preflight.json` is the record: counts and hashes, no task names, safe to share. `agent/run.mjs --preflight` accepts it only if it passed and names the same suite, harness, Schlub build, seeds and grading code; the sealed report refuses jobs without it. **`DIR/details.json` and `DIR/jobs/` hold sealed content** when a sealed suite is given: they are for the evaluator only.
 
 ## Harness smoke
 
@@ -245,6 +300,8 @@ The commands below run one layer directly, without the job wrapper.
 - `lib/compare.mjs`, `compare.mjs`: the paired experiment-arm comparison ([below](#experiment-arms)).
 - `lib/fake-claude.mjs`: the stand-in `claude` CLI for the [harness smoke](#harness-smoke).
 - `overnight.sh`: the [overnight plan](#overnight-plan).
+- `lib/heldout-contract.mjs`, `lib/preflight.mjs`, `agent/preflight.mjs`, `conformance/`: the [held-out contract](#held-out-suite-contract) and the [grading preflight](#grading-preflight).
+- `lib/gate-report.mjs`, `lib/sealed-report.mjs`: the [decision rule](../docs/benchmarks.md#decision-rule) and the aggregate report of a sealed run.
 - `agent/run.mjs`: the model-driven layer ([below](#agent-layer)).
 - `jobs.sh`: the job wrapper ([above](#running-the-benchmarks-as-jobs)).
 
@@ -263,7 +320,7 @@ The commands below run one layer directly, without the job wrapper.
 cd bench
 
 # 0. Unit tests for the summaries and recovery measures (no fixture, no browser, no dependencies).
-npm test
+npm test   # also runs in CI (job `bench`), with no browser, tool or model
 
 # 1. Grader self-check. Every task's grader must reject wrong-target and empty ledgers.
 node lib/selfcheck.mjs --exe ../target/release/schlub-fixture

@@ -285,9 +285,14 @@ export function summarizeTool(rows, unit) {
 /**
  * The strongest other tool: highest success rate; a tie goes to the lower tokens per success
  * (a missing figure last); a further tie goes to the tool name in alphabetical order. Returns the
- * chosen entry, or null when there is no other tool.
+ * chosen entry, or null when there is no other tool. A summary must have both fields under these
+ * names: S13's sealed report passed its token figure under another name, every figure then read as
+ * missing, and ties went to the alphabet (evidence/s13/sealed-rescore).
  */
 export function strongestOf(entries) {
+  for (const e of entries) {
+    for (const k of ["successRate", "tokensPerSuccess"]) if (!(k in e.summary)) throw new Error(`strongestOf: the summary of ${e.tool} has no ${k}`);
+  }
   const sorted = [...entries].sort((a, b) => {
     const r = (b.summary.successRate ?? -1) - (a.summary.successRate ?? -1);
     if (r !== 0) return r;

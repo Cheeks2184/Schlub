@@ -93,9 +93,11 @@ export function loadSealed(root) {
 /**
  * Problems that make the jobs unfit for one sealed report. Messages name job directories and
  * fields, never a task. Expected values: the sealed suite's manifest hash and the two Schlub
- * binaries' hashes.
+ * binaries' hashes. A job must have started on a passing grading preflight, and every job on the
+ * same grading code. `standIn` is only for the preflight's own jobs (agent/preflight.mjs): then
+ * every job must be a stand-in job, and a dirty tree is allowed (the record names the code by hash).
  */
-export function sealedProblems(arms, { manifestSha, candidateSha, controlSha }) {
+export function sealedProblems(arms, { manifestSha, candidateSha, controlSha, standIn = false }) {
   const problems = [];
   const runIds = new Set();
   let first = null;
@@ -108,9 +110,12 @@ export function sealedProblems(arms, { manifestSha, candidateSha, controlSha }) 
         const at = job.label;
         if (m.suite !== "heldout") problems.push(`${at}: not a held-out job (suite ${m.suite})`);
         if (m.heldout?.manifestSha256 !== manifestSha) problems.push(`${at}: the sealed suite's manifest hash is ${m.heldout?.manifestSha256 ?? "not recorded"}, not ${manifestSha}`);
+        if (standIn !== (m.heldout?.standIn === true)) problems.push(`${at}: ${standIn ? "not a stand-in job" : "a stand-in job, not a model run"}`);
+        else if (!standIn && !m.heldout?.preflight?.sha256) problems.push(`${at}: started without a grading preflight record`);
+        else if (!standIn && first && m.heldout.preflight.harnessSha256 !== first.manifest.heldout?.preflight?.harnessSha256) problems.push(`${at}: its grading code differs from ${first.label}`);
         if ((m.schlubExperiments ?? []).length) problems.push(`${at}: runs Schlub experiments (${m.schlubExperiments.join(", ")})`);
         if (!m.repo?.commit) problems.push(`${at}: records no commit`);
-        else if (m.repo.dirty) problems.push(`${at}: the harness ran from a dirty tree`);
+        else if (m.repo.dirty && !standIn) problems.push(`${at}: the harness ran from a dirty tree`);
         const tools = Object.keys(m.tools ?? {});
         if (tools.length !== 1 || tools[0] !== SIDE_TOOL[side]) problems.push(`${at}: runs ${tools.join(", ") || "no tool"}, not ${SIDE_TOOL[side]} alone`);
         const sha = m.binaries?.schlub?.sha256;
@@ -324,7 +329,7 @@ export function sealedReport(arms, expected, boot = BOOTSTRAP_DEFAULTS) {
     const tags = [...new Set(sides.flatMap((s) => rowsOf(s).flatMap((r) => r.tags ?? [])))].sort();
     const byTag = Object.fromEntries(tags.map((t) => [t, Object.fromEntries(sides.map((s) => [s, tagAggregate(rowsOf(s).filter((r) => (r.tags ?? []).includes(t)), unit)]))]));
     const others = sides.filter((s) => SIDE_TOOL[s] !== "schlub");
-    const strongest = strongestOf(others.map((s) => ({ tool: s, summary: summaries[s] })));
+    const strongest = strongestOf(others.map((s) => ({ tool: s, summary: { successRate: summaries[s].successRate, tokensPerSuccess: summaries[s].perSuccess.tokens } })));
     const cmp = {};
     if (summaries.candidate && summaries.control) {
       cmp.candidateVsControl = comparison(rowsOf("control"), rowsOf("candidate"), summaries.candidate, summaries.control, boot, { largePage: true });

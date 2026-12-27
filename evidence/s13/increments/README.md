@@ -603,6 +603,8 @@ On the shown-result page, Claude models answer "unsure" and quote the page's mes
 
 ### Recommendation after the refinement pass
 
+*Written before the sealed run and kept as it was. The sealed confirmation [did not meet the gate](../sealed-rescore/README.md), and these development gains did not appear there. The disposition is the maintainer's.*
+
 1. **Adopt candidate A with the refinement fixes as S13's default (`c4730b5`).**
    - On these suites it adds no repeated write and no false claim by Schlub. The one false verification the grader counts is a true verification in a run that stopped early.
    - It is faster on every arm and suite (−23% to −41% wall time per success, all intervals below zero).
@@ -619,7 +621,7 @@ On the shown-result page, Claude models answer "unsure" and quote the page's mes
 
 ## Sealed confirmation plan
 
-**Approved on 2026-12-27 and run once that day: no verdict, because write grading did not work. Results: [evidence/s13/sealed](../sealed/README.md).** As approved: this is the [P2 phase](../../../docs/benchmarks.md#controls-and-run-plan), plus the 300 pre-S13 control sessions the maintainer added on 2026-12-26: 1,400 sessions. It runs once, at the stage's close, under the [held-out rules](../../../docs/benchmarks.md#held-out-integrity). Nothing below has read or used the sealed suite's content; the only input from it is its shareable `SUMMARY.md` (20 tasks, five seeds, tags).
+**Approved on 2026-12-27 and run once that day: the original grading was defective ([original report](../sealed/README.md)). Official result after independent rescoring: [formal shortfall, gate not met on any arm](../sealed-rescore/README.md).** As approved: this is the [P2 phase](../../../docs/benchmarks.md#controls-and-run-plan), plus the 300 pre-S13 control sessions the maintainer added on 2026-12-26: 1,400 sessions. It runs once, at the stage's close, under the [held-out rules](../../../docs/benchmarks.md#held-out-integrity). Nothing below has read or used the sealed suite's content; the only input from it is its shareable `SUMMARY.md` (20 tasks, five seeds, tags).
 
 **Builds.**
 
