@@ -174,6 +174,8 @@ The PR review (high effort, ten findings) was checked against the code. Seven we
 
 **Tests**, both failing without the fix: `a_dialog_in_front_does_not_block_leaving_the_tab` (deterministic: the alert is open before `tab new`, before `tab focus`, and with no tab in front) and `a_dialog_opening_during_a_switch_does_not_break_it` (eight offsets around the alert). The original test is unchanged.
 
+**Checks on `9c9abb4`** (Ubuntu 24.04, Chrome 159.0.8154.112). The original test passed 114 of 114 runs with six copies running at once, without a retry. Workspace tests: 339 passed, 0 failed, 2 ignored. The S1, S2 and S3 gates pass (9 of 9, 9 of 9 and 8 of 8 criteria). Clippy and format are clean. The S5 boundary gate was not run: no host-boundary code changed.
+
 ## Remaining gaps
 
 The frame and evidence gaps below are tracked in [issue #10](https://github.com/Cheeks2184/Schlub/issues/10) until each is closed or deliberately kept.
