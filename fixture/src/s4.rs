@@ -138,6 +138,7 @@ fn tabs_page(name: &str) -> String {
 <button type="button" id="focusopener">Focus opener</button>
 <button type="button" id="focussoon">Focus me soon</button>
 <button type="button" id="popalert">Open popup and alert</button>
+<button type="button" id="alertsoon">Alert soon</button>
 <p role="status" id="status"></p>"#
     );
     let script = format!(
@@ -169,6 +170,9 @@ document.getElementById('popalert').addEventListener('click', () => {{
   alert('Popup opened');
   post('tabs', 'popalert', NAME);
 }});
+// An alert from a timer, 200 ms after the click has been answered: it pauses
+// this tab while it is in front, or while the agent is switching away from it.
+document.getElementById('alertsoon').addEventListener('click', () => {{ setTimeout(() => {{ alert('Reminder'); log('alert closed'); }}, 200); }});
 document.getElementById('focusopener').addEventListener('click', () => {{ if (window.opener) window.opener.focus(); }});
 // A page that tries to take the focus back later, from a timer (no input),
 // once it is in the background: asking while still in front would prove

@@ -159,6 +159,21 @@ The PR review (high effort, ten findings) was checked against the code. Seven we
 | `bench/jobs.sh` printed "done" for a job run with only some of its tools. | Says it finished for those tools only, and exits 4. | shell check |
 | An empty frame origin was cached as sandboxed for the document's lifetime. | Asked of the document instead; uncertain answers are not cached. | none (timing-dependent) |
 
+## A dialog in the tab in front (issue #23)
+
+`dialogs_in_background_tabs_do_not_unsettle_the_foreground` failed once on 2026-12-25: `tab new` hit its 3-second switch budget. It was recorded as intermittent and is tracked in [issue #23](https://github.com/Cheeks2184/Schlub/issues/23) (owner: the maintainer; expiry: 2027-01-10).
+
+**Cause: a product defect, not fixture timing.** To send the old tab to the background, Schlub turned off its focus emulation and waited for the reply. The page's own process gives that reply, and an open page dialog pauses that process. So with an alert open in the front tab, or opening while the switch ran, every `tab new` and `tab focus` failed after 3 s and left the foreground uncertain. Input was then refused, never misrouted. The test sets a 300 ms alert timer and then opens a tab, so it passed only when the switch won that race.
+
+| `tab new` sent 0–408 ms after the click, one fresh session per offset | Succeeded | Slowest success or failure |
+| --- | ---: | ---: |
+| Before the fix (`82ff282`) | 10 of 35 | 3,114 ms |
+| After the fix | 21 of 21 | 109 ms |
+
+**Fix.** The command is still sent first, in the same place in the tab's queue. When the tab has a dialog open, or opens one meanwhile, Schlub no longer waits for the reply. The paused page runs nothing until the dialog is answered, and then sees its blur, as in a person's browser. The rest of the switch already treated a tab with a dialog this way. A new tab that opens a dialog while it is brought to the front now answers `dialog_pending` at once instead of after 3 s. No budget, retry or existing assertion changed.
+
+**Tests**, both failing without the fix: `a_dialog_in_front_does_not_block_leaving_the_tab` (deterministic: the alert is open before `tab new`, before `tab focus`, and with no tab in front) and `a_dialog_opening_during_a_switch_does_not_break_it` (eight offsets around the alert). The original test is unchanged.
+
 ## Remaining gaps
 
 The frame and evidence gaps below are tracked in [issue #10](https://github.com/Cheeks2184/Schlub/issues/10) until each is closed or deliberately kept.
