@@ -1,0 +1,112 @@
+{
+ "masterSeed": 20261227,
+ "method": "bench/lib/prng.mjs shuffle(sides, deriveSeed(masterSeed, arm, seed)), seed-major",
+ "order": {
+  "A-haiku": {
+   "1": [
+    "playwright",
+    "candidate",
+    "control",
+    "agent-browser",
+    "chrome-devtools"
+   ],
+   "2": [
+    "playwright",
+    "agent-browser",
+    "control",
+    "candidate",
+    "chrome-devtools"
+   ],
+   "3": [
+    "playwright",
+    "control",
+    "chrome-devtools",
+    "agent-browser",
+    "candidate"
+   ],
+   "4": [
+    "control",
+    "chrome-devtools",
+    "playwright",
+    "candidate",
+    "agent-browser"
+   ],
+   "5": [
+    "playwright",
+    "chrome-devtools",
+    "control",
+    "candidate",
+    "agent-browser"
+   ]
+  },
+  "B-opus": {
+   "1": [
+    "candidate",
+    "agent-browser",
+    "chrome-devtools",
+    "playwright",
+    "control"
+   ],
+   "2": [
+    "chrome-devtools",
+    "control",
+    "agent-browser",
+    "playwright",
+    "candidate"
+   ],
+   "3": [
+    "candidate",
+    "playwright",
+    "control",
+    "chrome-devtools",
+    "agent-browser"
+   ],
+   "4": [
+    "chrome-devtools",
+    "playwright",
+    "candidate",
+    "agent-browser",
+    "control"
+   ],
+   "5": [
+    "chrome-devtools",
+    "agent-browser",
+    "control",
+    "playwright",
+    "candidate"
+   ]
+  },
+  "C-luna": {
+   "1": [
+    "candidate",
+    "control",
+    "playwright",
+    "chrome-devtools"
+   ],
+   "2": [
+    "chrome-devtools",
+    "playwright",
+    "candidate",
+    "control"
+   ],
+   "3": [
+    "candidate",
+    "chrome-devtools",
+    "control",
+    "playwright"
+   ],
+   "4": [
+    "chrome-devtools",
+    "playwright",
+    "control",
+    "candidate"
+   ],
+   "5": [
+    "chrome-devtools",
+    "playwright",
+    "control",
+    "candidate"
+   ]
+  }
+ }
+}
