@@ -1,0 +1,101 @@
+[
+ {
+  "page": "booking",
+  "facts": 5,
+  "seen": 5,
+  "missing": [],
+  "controls": 3,
+  "handles": 3,
+  "bytes": 328
+ },
+ {
+  "page": "dashboard",
+  "facts": 5,
+  "seen": 5,
+  "missing": [],
+  "controls": 1,
+  "handles": 1,
+  "bytes": 263
+ },
+ {
+  "page": "table",
+  "facts": 5,
+  "seen": 5,
+  "missing": [],
+  "controls": 1,
+  "handles": 1,
+  "bytes": 1828
+ },
+ {
+  "page": "plainTable",
+  "facts": 3,
+  "seen": 3,
+  "missing": [],
+  "controls": 0,
+  "handles": 0,
+  "bytes": 83
+ },
+ {
+  "page": "article",
+  "facts": 3,
+  "seen": 3,
+  "missing": [],
+  "controls": 1,
+  "handles": 1,
+  "bytes": 6490
+ },
+ {
+  "page": "widgets",
+  "facts": 2,
+  "seen": 2,
+  "missing": [],
+  "controls": 3,
+  "handles": 2,
+  "bytes": 191
+ },
+ {
+  "page": "inlineError",
+  "facts": 1,
+  "seen": 1,
+  "missing": [],
+  "controls": 3,
+  "handles": 3,
+  "bytes": 144
+ },
+ {
+  "page": "inlineResult",
+  "facts": 1,
+  "seen": 1,
+  "missing": [],
+  "controls": 1,
+  "handles": 1,
+  "bytes": 103
+ },
+ {
+  "page": "toast",
+  "facts": 1,
+  "seen": 1,
+  "missing": [],
+  "controls": 2,
+  "handles": 2,
+  "bytes": 103
+ },
+ {
+  "page": "newPage",
+  "facts": 1,
+  "seen": 1,
+  "missing": [],
+  "controls": 1,
+  "handles": 1,
+  "bytes": 106
+ },
+ {
+  "page": "frame",
+  "facts": 2,
+  "seen": 2,
+  "missing": [],
+  "controls": 2,
+  "handles": 2,
+  "bytes": 129
+ }
+]
