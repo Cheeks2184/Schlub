@@ -4,7 +4,7 @@ The [grading preflight](../../../bench/README.md#grading-preflight) was run end 
 
 ## It passes on the repaired harness
 
-[preflight.json](preflight.json) is the record as written: 292 scripted sessions and 70 sealed reports in 114 s, on Claude Code's and Codex's stand-ins, with the S13 candidate (`c4730b5`) and control (`9ac3c8f`) builds, Playwright MCP, Chrome DevTools MCP and agent-browser (not on Codex). Every session got its known grade and every report its hand-counted totals. The strongest other tool on equal success was the cheapest one, not the first by name, on both harnesses. Real Schlub, Chrome 159 and the suite's own test site were used throughout.
+[preflight.json](preflight.json) is the record as written: 292 scripted sessions and 70 sealed reports in 86 s, on Claude Code's and Codex's stand-ins, with the S13 candidate (`c4730b5`) and control (`9ac3c8f`) builds, Playwright MCP, Chrome DevTools MCP and agent-browser (not on Codex). Every session got its known grade and every report its hand-counted totals. The strongest other tool on equal success was the cheapest one, not the first by name, on both harnesses. Real Schlub, Chrome 159 and the suite's own test site were used throughout.
 
 This record allows no evaluation: it names the conformance suite, and `agent/run.mjs` accepts a record only for its own suite, harness, builds, seeds and grading code.
 

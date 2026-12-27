@@ -687,7 +687,7 @@ async function main() {
       suiteSha256: HELDOUT.manifestSha256,
       harnessSha256: harnessSha256(),
       harness: a.harness,
-      seeds: [...new Set(a.tasks.flatMap((t) => runSeeds(a, findTask(t))))],
+      pairs: a.tasks.flatMap((t) => runSeeds(a, findTask(t)).map((seed) => ({ task: t, seed }))),
       schlubSha256: a.tools.includes("schlub") ? sha256File(CFG.schlubBin) : null,
     });
     if (refusal) throw new Error(`not starting: ${refusal}`);

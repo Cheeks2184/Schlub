@@ -39,7 +39,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseSeedValues } from "../tasks.mjs";
 import { sha256File } from "../lib/manifest.mjs";
 import { entriesOf, expectedEntries, heldoutPrompt, suiteProblems } from "../lib/heldout-contract.mjs";
-import { KINDS, PREFLIGHT_VERSION, caseProblems, countProblems, coverageProblems, expectedCounts, finalMessage, harnessSha256, reportedCounts, rowProblems, selectCases, summaryCounts } from "../lib/preflight.mjs";
+import { KINDS, PREFLIGHT_VERSION, caseProblems, countProblems, coverageProblems, expectedCounts, finalMessage, harnessSha256, pairDigest, reportedCounts, rowProblems, selectCases, summaryCounts } from "../lib/preflight.mjs";
 import { SIDE_LABELS, SIDE_TOOL, runSealed } from "../lib/sealed-report.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -108,6 +108,7 @@ async function loadCases(name, dir, a) {
         }
       }
     }
+    out.covers = wanted.map((w) => pairDigest(out.sha256, w.task, w.seed)).sort();
     out.seeds = [...new Set(wanted.map((w) => w.seed))].sort((x, y) => x - y);
     problems.push(...caseProblems(cases), ...coverageProblems(cases, wanted));
     if (name === "conformance") for (const k of Object.keys(KINDS)) if (!cases.some((c) => c.kind === k)) problems.push(`no '${k}' case`);
@@ -287,6 +288,8 @@ async function main() {
     harnessSha256: harnessSha256(),
     harnesses: a.harnesses,
     seeds: (suites[1] ?? suites[0]).seeds ?? [],
+    // Every task and seed whose cases ran, as digests: what a job is checked against.
+    covers: (suites[1] ?? suites[0]).covers ?? [],
     schlubSha256: [...new Set(a.schlub.map(sha256File))],
     sessions: total,
     reports,
