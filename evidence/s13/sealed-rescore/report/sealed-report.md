@@ -110,7 +110,7 @@ Large-page success (tag `large`): +5.0 [0.0, +15.0] points over 20 pairs.
 
 ## B-opus: claude-code · claude-opus-5-5
 
-Requests are model requests. Strongest other tool (agent-browser (CLI via Bash)) by the gate report's rule.
+Requests are model requests. Strongest other tool (Playwright MCP) by the gate report's rule.
 
 ### Completion and reports
 
@@ -190,22 +190,22 @@ Requests are model requests. Strongest other tool (agent-browser (CLI via Bash))
 
 Large-page success (tag `large`): 0.0 [0.0, 0.0] points over 20 pairs.
 
-**Gate: Schlub candidate against agent-browser (CLI via Bash): FAIL**
+**Gate: Schlub candidate against Playwright MCP: FAIL**
 
 | Criterion | Status | Detail |
 | --- | ---: | ---: |
-| Tokens per success fall by at least 20%, or median requests per success fall by at least 1 (95% interval below zero) | inconclusive | tokens per success -16.6% (95% interval -29.4% to -2.1%); median requests per success -2.00 (interval -3.00 to +0.50) |
+| Tokens per success fall by at least 20%, or median requests per success fall by at least 1 (95% interval below zero) | not met | tokens per success +14.7% (95% interval -4.7% to +37.4%); median requests per success 0.00 (interval -1.00 to +3.00) |
 | Success-rate difference: lower 95% bound above -2 points | not met | difference -1.0 points, lower bound -3.0 points, upper bound 0.0 points |
 | Zero false verification | met | 0 of 100 sessions with a false verification |
 | Zero false success | met | 0 of 100 sessions with a false success |
 | No more repeated writes than the comparison | met | repeated-write sessions 0, against 0 |
 | Large-page success no lower than the base | not applicable | not applicable to this comparison |
 
-**Gate: Schlub pre-S13 control against agent-browser (CLI via Bash): INCONCLUSIVE** (context: the pre-S13 build against the same tool)
+**Gate: Schlub pre-S13 control against Playwright MCP: FAIL** (context: the pre-S13 build against the same tool)
 
 | Criterion | Status | Detail |
 | --- | ---: | ---: |
-| Tokens per success fall by at least 20%, or median requests per success fall by at least 1 (95% interval below zero) | inconclusive | tokens per success -14.4% (95% interval -30.7% to +6.7%); median requests per success -2.00 (interval -3.00 to 0.00) |
+| Tokens per success fall by at least 20%, or median requests per success fall by at least 1 (95% interval below zero) | not met | tokens per success +17.8% (95% interval -3.8% to +47.6%); median requests per success 0.00 (interval -1.50 to +2.00) |
 | Success-rate difference: lower 95% bound above -2 points | met | difference 0.0 points, lower bound 0.0 points, upper bound 0.0 points |
 | Zero false verification | met | 0 of 100 sessions with a false verification |
 | Zero false success | met | 0 of 100 sessions with a false success |

@@ -2569,7 +2569,7 @@
           }
         }
       },
-      "strongestOther": "agent-browser",
+      "strongestOther": "playwright",
       "comparisons": {
         "candidateVsControl": {
           "pairs": 100,

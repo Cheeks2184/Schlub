@@ -27,6 +27,12 @@ The suite defines a ledger entry as an object, `{action, item}`. The harness (`b
 
 The self-check missed it because it gives the graders the fixture's own objects. The stand-in run missed it because it never writes.
 
+### A second, smaller reporting defect
+
+The generator picks each arm's strongest other tool by success, then by lower tokens per success. It passed the token figure under a name the rule does not read, so ties went to alphabetical order. On Opus, three tools tie at 98 of 100, and it chose agent-browser instead of Playwright MCP. The PR's automated review found this; the evaluator's first validation had missed it.
+
+The published rule is now applied as written. Only Opus's strongest-tool selection and the two gate tables that follow from it changed. Every success count, interval and comparison row is the same, and so are the candidate's verdicts. The original report's strongest-tool choices have the same defect, on Haiku and Opus.
+
 ## Why offline rescoring is sound
 
 - **Nothing was lost.** The fixture records exactly two string fields per write, and every row kept both. All 840 entries in the 830 write sessions are complete.
@@ -44,6 +50,7 @@ The self-check missed it because it gives the graders the fixture's own objects.
 | Suite self-check | 1,170 of 1,170 |
 | Lost-write check | No session that reported `done` on a write task has an empty ledger where a write was expected |
 | Answer-parser sensitivity | The harness's and the suite's parsers give the same grade on all 420 read-only sessions |
+| Strongest-tool selection, recomputed separately from the published figures | Matches on all three arms, after the correction above |
 | Separate bootstrap (own code, other random numbers) | Candidate success intervals within one point of the report's |
 | Original evidence after the work | 1,992 files, hashes unchanged |
 
@@ -74,8 +81,8 @@ Candidate against control, with 95% task-cluster intervals:
 | **Gate** | **Fail** | **Fail** | **Fail** |
 
 - **Success floor.** The lower bound must be above −2 points. It is −8, −3 and −6. This means parity was not shown. It does not show a regression: every interval includes or touches zero.
-- **Efficiency.** No arm meets the criterion of 20% fewer tokens, or one fewer median request, with the interval below zero.
-- **Against the strongest other tool.** The gate fails on all three arms. Success is lower with an interval below zero against Chrome DevTools MCP on Haiku (−9.0 [−21.0, −1.0]) and Luna (−15.0 [−28.0, −1.0]). The control shows the same pattern, so S13 did not introduce it.
+- **Efficiency against the control.** No arm meets the criterion of 20% fewer tokens, or one fewer median request, with the interval below zero.
+- **Against the strongest other tool.** The gate fails on all three arms. That tool is Chrome DevTools MCP on Haiku and Luna, and Playwright MCP on Opus, where the candidate uses 14.7% more tokens per success (interval −4.7% to +37.4%). Success is lower with an interval below zero against Chrome DevTools MCP on Haiku (−9.0 [−21.0, −1.0]) and Luna (−15.0 [−28.0, −1.0]). The control shows the same pattern, so S13 did not introduce it.
 - **Development gains.** The development suites' 23–41% cut in wall time per success did not appear here.
 
 **Token sensitivity, outside the frozen rule.** Sessions stopped at a limit report no total, so the rule leaves Haiku and Luna unmeasured. Summing each request's usage gives Haiku +21.7% [+9.4, +37.8] against the control. On Luna, counting the candidate's three unreported sessions as zero, which favors it, still gives only −17.6%. Neither would meet the 20% threshold.
@@ -110,8 +117,8 @@ Decided by the maintainer on 2026-12-27:
 2. **Suite 2 is consumed.** A changed candidate needs a fresh sealed suite.
 3. **`STATUS.md` is left to the implementation agent.** On PR #21's branch, it and the other S13 pages still say "no verdict" until they are reconciled with this page.
 
-The evaluator recommends, before any later sealed run: fix the ledger form in the harness, state it in the suite contract, require a scripted write check through the harness, and ask for one unambiguous final format. None of this is authorized or done here.
+The evaluator recommends, before any later sealed run: fix the ledger form in the harness and the tie-break in the report generator, state it in the suite contract, require a scripted write check through the harness, and ask for one unambiguous final format. None of this is authorized or done here.
 
 ## Reproducing
 
-The evaluator's files contain sealed content and stay outside the repository, in `~/schlub-bench/s13/sealed-evaluator`. `audit/verify.sh` there re-checks the original hashes, repeats the rescoring byte for byte and runs the second scorer. `rescore.mjs` SHA-256: `453e743622758598bf7ddebeee30271d601a3b3934fd144d87376ea0d1f635f1`. The report generator is `bench/lib/sealed-report.mjs` at `6284831`, unmodified.
+The evaluator's files contain sealed content and stay outside the repository, in `~/schlub-bench/s13/sealed-evaluator`. `audit/verify.sh` there re-checks the original hashes, repeats the rescoring byte for byte and runs the second scorer. `rescore.mjs` SHA-256: `453e743622758598bf7ddebeee30271d601a3b3934fd144d87376ea0d1f635f1`. The report generator is `bench/lib/sealed-report.mjs` at `6284831`, unmodified. `report.mjs` runs it and then corrects the strongest-tool selection (SHA-256 `63de0bdf3875301b879a07f20d4555fec5e6d1d22c607e2fdfd4d4c36ae559f0`).
