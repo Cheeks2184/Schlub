@@ -16,6 +16,9 @@
 //!   accessibility tree is too big to read whole no longer ends the session
 //!   (S4a scale). An oversized frame without a readable reply ID (an event, or
 //!   garbage) still closes the connection: dropping an event silently is unsafe.
+//! * A **paused request** (`Fetch.requestPaused`) carries the page's whole request
+//!   body and must be answered whatever its size. The reader takes the fields the
+//!   policy needs as the frame arrives and never collects the body ([`paused`]).
 //! * **One writer** drains a bounded outbound queue; callers wait for space.
 //! * Calls are registered in the pending table **before** the frame is queued, and
 //!   removed on deadline. Late replies for removed IDs are discarded.
@@ -35,6 +38,10 @@ use serde_json::{Value, json};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::time::Instant;
+
+mod paused;
+
+use paused::PausedRequest;
 
 use crate::limits::{CDP_EVENT_QUEUE, CDP_MAX_PENDING, CDP_WRITE_QUEUE, MAX_CDP_MESSAGE};
 
@@ -354,14 +361,9 @@ async fn write_loop<W: AsyncWrite + Unpin>(mut writer: W, mut rx: mpsc::Receiver
 }
 
 async fn read_loop<R: AsyncRead + Unpin>(mut reader: R, shared: Arc<Shared>, events: mpsc::Sender<Event>) {
-    let mut buf: Vec<u8> = Vec::with_capacity(64 * 1024);
     let mut chunk = vec![0u8; 64 * 1024];
     let mut closed_rx = shared.closed.subscribe();
-    // Index up to which `buf` is known to contain no NUL, so large partial frames are
-    // not rescanned on every read.
-    let mut scanned = 0usize;
-    // Skipping the rest of an oversized reply whose call has already failed.
-    let mut discarding = false;
+    let mut frame = Inbound::new();
     loop {
         let n = tokio::select! {
             r = reader.read(&mut chunk) => match r {
@@ -372,64 +374,110 @@ async fn read_loop<R: AsyncRead + Unpin>(mut reader: R, shared: Arc<Shared>, eve
             _ = wait_closed(&mut closed_rx) => return,
         };
         let mut data = &chunk[..n];
-        if discarding {
-            match data.iter().position(|&b| b == 0) {
-                None => continue,
-                Some(p) => {
-                    discarding = false;
-                    data = &data[p + 1..];
-                }
-            }
-        }
-        buf.extend_from_slice(data);
         // NUL never occurs inside UTF-8 text, so splitting on it is safe even when a
         // multi-byte character straddles two reads.
-        let mut start = 0usize;
-        while let Some(off) = buf[scanned.max(start)..].iter().position(|&b| b == 0) {
-            let end = scanned.max(start) + off;
-            if end - start > MAX_CDP_MESSAGE {
-                if !refuse_oversized(&buf[start..end], &shared) {
-                    return;
-                }
-            } else if let Err(reason) = dispatch(&buf[start..end], &shared, &events) {
-                shared.close(reason);
-                return;
+        let read = loop {
+            let Some(p) = find_byte(0, data) else { break frame.push(data, &shared) };
+            if let Err(reason) = frame.push(&data[..p], &shared).and_then(|()| frame.end(&shared, &events)) {
+                break Err(reason);
             }
-            start = end + 1;
-            scanned = start;
-        }
-        buf.drain(..start);
-        scanned = buf.len();
-        if buf.len() > MAX_CDP_MESSAGE {
-            // The frame in progress is already too long: fail its call now and
-            // skip the remainder as it arrives, without holding it in memory.
-            if !refuse_oversized(&buf, &shared) {
-                return;
-            }
-            buf.clear();
-            scanned = 0;
-            discarding = true;
+            data = &data[p + 1..];
+        };
+        if let Err(reason) = read {
+            shared.close(reason);
+            return;
         }
     }
 }
 
+/// Where `byte` first is. The library's own search, which works on whole words:
+/// a request body passes through here byte for byte, and a slow scan would hold
+/// up the replies behind it (seen in an unoptimised build: more than a second
+/// for 18 MB).
+fn find_byte(byte: u8, bytes: &[u8]) -> Option<usize> {
+    let mut rest = bytes;
+    let read = std::io::BufRead::skip_until(&mut rest, byte).expect("reading a slice cannot fail");
+    read.checked_sub(1).filter(|&i| bytes[i] == byte)
+}
+
+/// The frame being read.
+struct Inbound {
+    /// Its bytes so far. Holds at most [`MAX_CDP_MESSAGE`] and one read.
+    /// Unused while `rest` says otherwise.
+    buf: Vec<u8>,
+    rest: Rest,
+}
+
+/// What happens to the rest of the frame.
+enum Rest {
+    /// Collected whole, then parsed.
+    Collect,
+    /// Skipped: the frame was too long and has been dealt with.
+    Discard,
+    /// A paused request, read without its body ([`paused`]).
+    Paused(Box<PausedRequest>),
+}
+
+impl Inbound {
+    fn new() -> Self {
+        Inbound { buf: Vec::with_capacity(64 * 1024), rest: Rest::Collect }
+    }
+
+    /// More of the frame, without a NUL.
+    fn push(&mut self, data: &[u8], shared: &Shared) -> Result<(), CloseReason> {
+        match &mut self.rest {
+            Rest::Discard => return Ok(()),
+            Rest::Paused(p) => return p.feed(data),
+            Rest::Collect => {}
+        }
+        // The kind is known once the prefix is complete, which may take more
+        // than one read.
+        let undecided = self.buf.len() < paused::PREFIX.len();
+        self.buf.extend_from_slice(data);
+        if undecided && self.buf.starts_with(paused::PREFIX) {
+            let mut p = PausedRequest::new(MAX_CDP_MESSAGE);
+            let read = p.feed(&self.buf);
+            self.buf.clear();
+            self.rest = Rest::Paused(Box::new(p));
+            return read;
+        }
+        if self.buf.len() > MAX_CDP_MESSAGE {
+            // Already too long: fail its call now and skip the remainder as it
+            // arrives, without holding it in memory.
+            refuse_oversized(&self.buf, shared)?;
+            self.buf.clear();
+            self.rest = Rest::Discard;
+        }
+        Ok(())
+    }
+
+    /// The frame's NUL has been read: act on it and start the next.
+    fn end(&mut self, shared: &Shared, events: &mpsc::Sender<Event>) -> Result<(), CloseReason> {
+        let done = match std::mem::replace(&mut self.rest, Rest::Collect) {
+            Rest::Collect => dispatch(&self.buf, shared, events),
+            Rest::Discard => Ok(()),
+            Rest::Paused(p) => p.finish().and_then(|ev| queue(ev, events)),
+        };
+        self.buf.clear();
+        done
+    }
+}
+
 /// Handle a frame (or the start of one) longer than [`MAX_CDP_MESSAGE`]. A
-/// reply's call fails with [`CdpError::TooLarge`] and reading continues
-/// (returns true). A `Network.*` event is skipped ([`is_network_event`]).
-/// Anything else closes the connection (returns false).
-fn refuse_oversized(frame: &[u8], shared: &Shared) -> bool {
+/// reply's call fails with [`CdpError::TooLarge`] and reading continues. A
+/// `Network.*` event is skipped ([`is_network_event`]). Anything else is an
+/// error, which closes the connection. A paused request never comes here:
+/// its body is not collected ([`paused`]).
+fn refuse_oversized(frame: &[u8], shared: &Shared) -> Result<(), CloseReason> {
     if is_network_event(frame) {
         shared.network_gap.store(true, Ordering::Relaxed);
-        return true;
+        return Ok(());
     }
-    let Some(id) = reply_id(frame) else {
-        shared.close(CloseReason::MessageTooLarge);
-        return false;
-    };
+    let id = reply_id(frame).ok_or(CloseReason::MessageTooLarge)?;
     if let Some((_, tx)) = shared.pending.lock().expect("pending poisoned").remove(&id) {
         let _ = tx.send(Err(CdpError::TooLarge));
     }
-    true
+    Ok(())
 }
 
 /// Replace every `\uXXXX` escape of an unpaired UTF-16 surrogate with
@@ -507,10 +555,9 @@ fn dispatch(frame: &[u8], shared: &Shared, events: &mpsc::Sender<Event>) -> Resu
         return Ok(());
     }
     // Chromium serialises strings as UTF-16 and escapes an unpaired surrogate
-    // as `\uD8xx`, which is not valid JSON text for serde (seen in S4c: a
-    // page posting binary data puts it in `Fetch.requestPaused`'s
-    // `postData`). Such a frame is repaired (unpaired surrogates become
-    // U+FFFD) and parsed again; anything else malformed still closes.
+    // as `\uD8xx`, which is not valid JSON text for serde (page text can hold
+    // one). Such a frame is repaired (unpaired surrogates become U+FFFD) and
+    // parsed again; anything else malformed still closes.
     let msg: Incoming = match serde_json::from_slice(frame) {
         Ok(m) => m,
         Err(_) => match repair_lone_surrogates(frame) {
@@ -560,6 +607,11 @@ fn dispatch(frame: &[u8], shared: &Shared, events: &mpsc::Sender<Event>) -> Resu
         shared.network_gap.store(true, Ordering::Relaxed);
         return Ok(());
     }
+    queue(ev, events)
+}
+
+/// Hand an event to the router. A full queue is an error, never a lost event.
+fn queue(ev: Event, events: &mpsc::Sender<Event>) -> Result<(), CloseReason> {
     match events.try_send(ev) {
         Ok(()) => Ok(()),
         Err(mpsc::error::TrySendError::Full(_)) => Err(CloseReason::EventOverflow),
@@ -594,13 +646,9 @@ mod tests {
     #[tokio::test]
     async fn an_event_with_unpaired_surrogates_is_delivered_not_fatal() {
         let (conn, mut events, mut fake) = pair();
-        fake.send_raw(
-            b"{\"method\":\"Fetch.requestPaused\",\"params\":{\"requestId\":\"r1\",\"request\":{\"postData\":\"\\ud800\\u0001\"}}}\0",
-        )
-        .await;
+        fake.send_raw(b"{\"method\":\"Page.frameNavigated\",\"params\":{\"frame\":{\"id\":\"r1\",\"name\":\"\\ud800\\u0001\"}}}\0").await;
         let ev = tokio::time::timeout(Duration::from_secs(2), events.recv()).await.unwrap().unwrap();
-        assert_eq!(ev.params["requestId"], "r1");
-        assert_eq!(ev.params["request"]["postData"], "\u{FFFD}\u{1}");
+        assert_eq!(ev.params["frame"], json!({"id": "r1", "name": "\u{FFFD}\u{1}"}));
         assert!(conn.close_reason().is_none());
     }
 
@@ -758,6 +806,79 @@ mod tests {
         let req = fake.next_command().await;
         fake.send_raw(format!("{{\"id\":{},\"result\":{{\"ok\":true}}}}\0", req["id"]).as_bytes()).await;
         assert_eq!(next.await.unwrap(), Ok(json!({"ok": true})));
+    }
+
+    /// A request body of any size is passed over while it is read, so the
+    /// paused request still reaches the policy and the events around it keep
+    /// their order. The body itself goes nowhere.
+    #[tokio::test]
+    async fn a_paused_request_is_delivered_whatever_its_body() {
+        let (c, mut ev, mut fake) = pair();
+        let writer = tokio::spawn(async move {
+            for (id, size) in [("small", 3), ("large", MAX_CDP_MESSAGE + 4096), ("again", MAX_CDP_MESSAGE * 2)] {
+                let head = format!(
+                    "{{\"method\":\"A\",\"params\":{{}}}}\0{{\"method\":\"Fetch.requestPaused\",\"params\":{{\"requestId\":\"{id}\",\"request\":{{\"url\":\"https://a.test/\",\"method\":\"POST\",\"postData\":\""
+                );
+                fake.send_raw(head.as_bytes()).await;
+                fake.send_raw(&vec![b'x'; size]).await;
+                fake.send_raw(
+                    b"\\ud800\"},\"frameId\":\"F\",\"resourceType\":\"XHR\"},\"sessionId\":\"S\"}\0{\"method\":\"Z\",\"params\":{}}\0",
+                )
+                .await;
+            }
+            fake
+        });
+        for id in ["small", "large", "again"] {
+            assert_eq!(ev.recv().await.unwrap().method, "A");
+            let e = ev.recv().await.unwrap();
+            assert_eq!((e.method.as_str(), e.session_id.as_deref()), ("Fetch.requestPaused", Some("S")));
+            assert_eq!(
+                e.params,
+                json!({"requestId": id, "frameId": "F", "resourceType": "XHR", "request": {"url": "https://a.test/", "method": "POST"}})
+            );
+            assert_eq!(ev.recv().await.unwrap().method, "Z");
+        }
+        assert!(!c.is_closed());
+        drop(writer);
+    }
+
+    #[test]
+    fn find_byte_finds_the_first_or_nothing() {
+        for (bytes, want) in [(&b""[..], None), (b"abc", None), (b"xbx", Some(0)), (b"abxx", Some(2)), (b"abx", Some(2))] {
+            assert_eq!(find_byte(b'x', bytes), want);
+        }
+    }
+
+    /// The frame's memory does not grow with the body.
+    #[tokio::test]
+    async fn a_request_body_is_not_collected() {
+        let shared = pair().0.shared;
+        let mut frame = Inbound::new();
+        frame.push(b"{\"method\":\"Fetch.req", &shared).unwrap();
+        frame.push(b"uestPaused\",\"params\":{\"request\":{\"postData\":\"", &shared).unwrap();
+        for _ in 0..(3 * MAX_CDP_MESSAGE / 65536) {
+            frame.push(&[b'x'; 65536], &shared).unwrap();
+        }
+        assert!(matches!(frame.rest, Rest::Paused(_)) && frame.buf.is_empty() && frame.buf.capacity() <= 64 * 1024);
+    }
+
+    /// Only a paused request is read that way. An oversized event of another
+    /// kind still closes, also when its name merely begins alike.
+    #[tokio::test]
+    async fn other_oversized_events_still_close_the_connection() {
+        for name in ["Page.frameNavigated", "Fetch.requestPausedX"] {
+            let (c, _ev, mut fake) = pair();
+            let mut big = format!("{{\"method\":\"{name}\",\"params\":{{\"x\":\"").into_bytes();
+            big.resize(MAX_CDP_MESSAGE + 4096, b'x');
+            let writer = tokio::spawn(async move { drop(fake.to_ctrl.write_all(&big).await) });
+            assert_eq!(c.closed().await, CloseReason::MessageTooLarge, "{name}");
+            writer.abort();
+        }
+        // A paused request that breaks off is not guessed at.
+        let (c, mut ev, mut fake) = pair();
+        fake.send_raw(b"{\"method\":\"Fetch.requestPaused\",\"params\":{\"requestId\":\"r\"\0").await;
+        assert_eq!(c.closed().await, CloseReason::Malformed);
+        assert!(ev.recv().await.is_none(), "nothing reaches the policy");
     }
 
     #[test]

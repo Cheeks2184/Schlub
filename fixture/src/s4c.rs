@@ -39,8 +39,12 @@ pub const PRINT_PAGES: u64 = 3;
 /// Pages in the PDF that `/s4c/doc.pdf` serves.
 pub const DOC_PDF_PAGES: u64 = 2;
 
-/// Largest upload body the fixture accepts (the S1 limit is 16 KiB).
-pub const MAX_UPLOAD_BODY: usize = 4 * 1024 * 1024;
+/// Largest upload body the fixture accepts (the S1 limit is 16 KiB). Above
+/// what the `send` page posts, whose large bodies are the point of it.
+pub const MAX_UPLOAD_BODY: usize = 40 * 1024 * 1024;
+
+/// Largest body the `send` page makes.
+const MAX_SEND: usize = 32 * 1024 * 1024;
 
 /// `slow` declares this many bytes, sends [`SLOW_SENT`] and holds the rest back.
 pub const SLOW_TOTAL: usize = 1024 * 1024;
@@ -101,6 +105,11 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx, shut
         }
         ("GET", "uploads") => html(stream, &uploads_page(&ctx.second_origin)).await,
         ("GET", "upload-frame") => html(stream, &upload_frame_page()).await,
+        ("GET", "send") => {
+            let bytes = query_param(query, "bytes").and_then(|v| v.parse::<usize>().ok()).unwrap_or(1024).min(MAX_SEND);
+            let to = if query_param(query, "to") == Some("denied") { ctx.denied_origin.as_str() } else { "" };
+            html(stream, &send_page(query_param(query, "kind").unwrap_or("text"), bytes, to)).await
+        }
         ("GET", "downloads") => html(stream, &downloads_page()).await,
         ("GET", "print") => {
             let (card, frame) = (query_param(query, "card") == Some("1"), query_param(query, "frame") == Some("1"));
@@ -309,6 +318,42 @@ document.getElementById('send-framed').addEventListener('click', () => send(['fr
 "#
     );
     shell("Framed upload", body, &script)
+}
+
+/// `/s4c/send?kind=K&bytes=N&to=denied`: a page whose own request has a body of
+/// N bytes. "Send" posts it to `/s4c/upload?field=send` (on the denied origin
+/// with `to=denied`) and says "Sent" or "Not sent". Kinds: `text` (N times
+/// `A`), `binary` (N zero bytes, which the browser's request event writes in
+/// its longest form), `headers` (one header of N bytes instead of a body) and
+/// `form` (a form navigation with N times `A` in the field `t`). "Count" shows
+/// that the page still answers. The page reads the answer to its request: one
+/// left unread counts as in flight, so the page would never look quiet.
+fn send_page(kind: &str, bytes: usize, to: &str) -> String {
+    let url = format!("{to}/s4c/upload?field=send");
+    let send = match kind {
+        "binary" => format!("fetch('{url}', {{ method: 'POST', body: new Uint8Array({bytes}) }})"),
+        "headers" => format!("fetch('{url}', {{ method: 'POST', headers: {{ 'X-Long': 'A'.repeat({bytes}) }} }})"),
+        _ => format!("fetch('{url}', {{ method: 'POST', body: 'A'.repeat({bytes}) }})"),
+    };
+    let body = format!(
+        r#"<h1>Send</h1>
+<form method="post" action="{url}" id="form"><input type="hidden" name="t" id="t"></form>
+<button type="button" id="send">Send</button>
+<button type="button" id="count">Count</button>
+<p role="status" id="status">Nothing sent</p>
+<p id="counted">Counted 0</p>"#
+    );
+    let script = if kind == "form" {
+        format!(
+            "document.getElementById('send').addEventListener('click', () => {{\n  document.getElementById('t').value = 'A'.repeat({bytes});\n  document.getElementById('form').submit();\n}});"
+        )
+    } else {
+        format!(
+            "const say = (t) => {{ document.getElementById('status').textContent = t; }};\ndocument.getElementById('send').addEventListener('click', () => {{\n  {send}.then((r) => r.text().then(() => say(r.ok ? 'Sent' : 'Not sent')), () => say('Not sent'));\n}});"
+        )
+    };
+    let count = "let n = 0;\ndocument.getElementById('count').addEventListener('click', () => { document.getElementById('counted').textContent = 'Counted ' + ++n; });";
+    shell("Send", &body, &format!("{script}\n{count}"))
 }
 
 /// `/s4c/downloads`: one link per download case, plus a script-made file.

@@ -484,8 +484,10 @@ impl Session {
                 conn.enqueue(
                     "Network.enable",
                     // No request bodies in the events either: an upload would
-                    // arrive whole in one.
-                    json!({"maxTotalBufferSize": 1 << 20, "maxResourceBufferSize": 1 << 16, "maxPostDataSize": 0}),
+                    // arrive whole in one. Chrome reads 0 as "no limit", so
+                    // the limit is one byte. It ignores it for a form that
+                    // navigates; the reader's own limit bounds that event.
+                    json!({"maxTotalBufferSize": 1 << 20, "maxResourceBufferSize": 1 << 16, "maxPostDataSize": 1}),
                     s,
                     deadline,
                 )
