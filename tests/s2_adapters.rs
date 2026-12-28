@@ -125,6 +125,16 @@ fn normalize(mut v: Value, origin: &str) -> Value {
             v.as_object_mut().unwrap().remove("warnings");
         }
     }
+    // A persistent lifetime remembers IDs, and a refusal that keeps one says
+    // the corrected request needs a new ID (S13). The one-shot CLI remembers
+    // none, so the note depends on the lifetime, not the adapter; it is checked
+    // on its own in `mcp_refusals_name_a_new_id_when_the_caller_chose_one`.
+    if let Some(Value::String(m)) = v.pointer_mut("/error/message")
+        && let Some(cut) = m.find(" The ID \"")
+        && m[cut..].ends_with("now belongs to this answer: send a corrected request with a new ID.")
+    {
+        m.truncate(cut);
+    }
     let text = serde_json::to_string(&v).unwrap().replace(origin, "http://allowed.test");
     serde_json::from_str(&text).unwrap()
 }
@@ -228,8 +238,14 @@ struct Peer {
 
 impl Peer {
     async fn spawn(mode: &str, origin: &str) -> Peer {
+        Peer::spawn_with(mode, origin, &[]).await
+    }
+
+    /// With extra operator flags (S13 experiments).
+    async fn spawn_with(mode: &str, origin: &str, extra: &[&str]) -> Peer {
         let mut cmd = Command::new(exe());
         cmd.args([mode, "--allow-origin", origin]);
+        cmd.args(extra);
         if let Some(e) = engine() {
             cmd.args(["--engine", &e]);
         }
@@ -404,11 +420,15 @@ fn tool_call(req: &Value) -> Value {
 fn tool_outcome(r: &Value) -> Value {
     let res = r.get("result").unwrap_or_else(|| panic!("tools/call failed at the protocol level: {r}"));
     assert_eq!(res["resultType"], "complete", "{res}");
-    let structured = res["structuredContent"].clone();
+    // The text copy is the one every host reads. Since the S13 adoption of
+    // `single-copy` it is the only one by default; with `no-single-copy` the
+    // structured copy must carry the same outcome.
     let text: Value = serde_json::from_str(res["content"][0]["text"].as_str().expect("text content")).unwrap();
-    assert_eq!(text, structured, "text and structured content must carry the same outcome");
-    assert_eq!(res["isError"], json!(structured["ok"] != json!(true)), "isError must equal !ok");
-    structured
+    if let Some(structured) = res.get("structuredContent") {
+        assert_eq!(&text, structured, "text and structured content must carry the same outcome");
+    }
+    assert_eq!(res["isError"], json!(text["ok"] != json!(true)), "isError must equal !ok");
+    text
 }
 
 async fn mcp_call(p: &mut Peer, req: &Value) -> Value {
@@ -439,6 +459,48 @@ async fn mcp_wait_admitted(p: &mut Peer, request_id: &str) {
         assert!(started.elapsed() < ADMIT_DEADLINE, "{request_id} was not admitted within {ADMIT_DEADLINE:?}: {s}");
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
+}
+
+/// S13: a refusal that keeps a caller-chosen ID says the corrected request
+/// needs a new ID (in the final runs, resending under the same ID made 21 of
+/// Luna's 33 recovery loops). The ID contract is unchanged: the same ID with
+/// a corrected request is still `id_conflict`. Without a caller ID, and for a
+/// refusal at validation (not recorded), there is no note.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn mcp_refusals_name_a_new_id_when_the_caller_chose_one() {
+    let fx = fixture().await;
+    let origin = fx.allowed_origin();
+    let mut p = Peer::spawn("mcp", &origin).await;
+    let go = json!({"v": 1, "id": "n-go", "op": "navigate", "args": {"kind": "go", "url": fx.form_url(Variant::Default)}});
+    assert_eq!(mcp_call(&mut p, &go).await["ok"], true);
+    let missing = |id: Option<&str>, name: &str| {
+        let mut r = json!({"v": 1, "op": "act", "timeoutMs": 800, "args": {"kind": "click", "target": {"role": "button", "name": name}}});
+        if let Some(id) = id {
+            r["id"] = json!(id);
+        }
+        r
+    };
+    let o = mcp_call(&mut p, &missing(Some("n-1"), "Nowhere")).await;
+    assert_eq!((o["ok"].clone(), o["effect"].clone()), (json!(false), json!("none")), "{o}");
+    assert!(
+        o["error"]["message"].as_str().unwrap().contains("\"n-1\" now belongs to this answer: send a corrected request with a new ID"),
+        "{o}"
+    );
+    let o = mcp_call(&mut p, &missing(Some("n-1"), "Save")).await;
+    assert_eq!(o["error"]["code"], "id_conflict", "the contract is unchanged: {o}");
+    assert!(fx.snapshot().writes.is_empty(), "nothing was sent under the reused ID");
+    // A generated ID: no note.
+    let mut call = tool_call(&missing(Some("unused"), "Nowhere"));
+    call["arguments"].as_object_mut().unwrap().remove("id");
+    let o = tool_outcome(&p.request("tools/call", call).await);
+    assert_eq!(o["error"]["code"], "not_found", "{o}");
+    assert!(!o["error"]["message"].as_str().unwrap().contains("new ID"), "{o}");
+    // Refused at validation: not recorded, so the same ID may be reused.
+    let bad = json!({"v": 1, "id": "n-2", "op": "act", "args": {"kind": "fill", "target": {"label": "City"}}});
+    let o = mcp_call(&mut p, &bad).await;
+    assert_eq!(o["error"]["code"], "invalid_request", "{o}");
+    assert!(!o["error"]["message"].as_str().unwrap().contains("new ID"), "{o}");
+    p.close().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -686,11 +748,16 @@ async fn mcp_negotiates_both_eras() {
     assert_eq!(tool_outcome(&r)["ok"], true);
     p.close().await;
 
-    // Legacy era via initialize.
-    for (asked, chosen, structured) in
-        [("2025-06-18", "2025-06-18", true), ("2024-11-05", "2024-11-05", false), ("2023-01-01", "2025-11-25", true)]
-    {
-        let mut p = Peer::spawn("mcp", "http://127.0.0.1:9").await;
+    // Legacy era via initialize. By default a result carries its JSON once,
+    // as text (`single-copy`, adopted in S13); `no-single-copy` restores the
+    // structured copy for the eras that define it.
+    for (asked, chosen, structured, extra) in [
+        ("2025-06-18", "2025-06-18", false, &[][..]),
+        ("2025-06-18", "2025-06-18", true, &["--experiment", "no-single-copy"][..]),
+        ("2024-11-05", "2024-11-05", false, &["--experiment", "no-single-copy"][..]),
+        ("2023-01-01", "2025-11-25", true, &["--experiment", "no-single-copy"][..]),
+    ] {
+        let mut p = Peer::spawn_with("mcp", "http://127.0.0.1:9", extra).await;
         let init = p
             .request("initialize", json!({"protocolVersion": asked, "capabilities": {}, "clientInfo": {"name": "t", "version": "0"}}))
             .await;

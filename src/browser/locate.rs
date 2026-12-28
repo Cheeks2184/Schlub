@@ -152,6 +152,13 @@ pub async fn fresh_index(session: &Session, deadline: Instant) -> Res<(PageIndex
     ))
 }
 
+/// The whole-page refusal's general advice; a caller that knows which part of
+/// a request needed the whole page replaces it with something more specific
+/// (`act.rs`, an expectation's target).
+pub const TOO_LARGE_ADVICE: &str = "This page is too large to read whole. To find something on it, observe with `find` and a text it holds: you get each \
+     place with refs. To read one part, observe with a `scope` (a role and name, css, a ref, or a role with `hasText`), \
+     then act on the refs it returns, or give a target `within` that part.";
+
 /// Whether an error is the whole-page refusal of [`fresh_index`].
 pub fn is_page_too_large(e: &BrowserError) -> bool {
     e.code == ErrorCode::BudgetExceeded && e.detail.as_ref().is_some_and(|d| d["reason"] == "page_too_large")
@@ -238,13 +245,8 @@ impl Session {
                 }
             }
         }
-        BrowserError::new(
-            ErrorCode::BudgetExceeded,
-            "This page is too large to read whole. To find something on it, observe with `find` and a text it holds: you get each \
-             place with refs. To read one part, observe with a `scope` (a role and name, css, a ref, or a role with `hasText`), \
-             then act on the refs it returns, or give a target `within` that part.",
-        )
-        .detail(json!({"reason": "page_too_large", "limitBytes": crate::limits::MAX_CDP_MESSAGE, "scopes": scopes}))
+        BrowserError::new(ErrorCode::BudgetExceeded, TOO_LARGE_ADVICE)
+            .detail(json!({"reason": "page_too_large", "limitBytes": crate::limits::MAX_CDP_MESSAGE, "scopes": scopes}))
     }
 
     /// An index in which `sel` can be resolved. Normally the whole page. On a
@@ -312,8 +314,22 @@ impl Session {
         if (self.experiments.scoped_reads && self.countable(sel)) || self.rooted_ref(sel) {
             return self.scope_index_partial(sel, deadline).await;
         }
+        // Likewise a scope inside such a ref (`{hasText, within: {ref}}`):
+        // resolving that ref in a whole-page read gives it another identity
+        // context and retires it (S13: the found view of a scroll-to on T1's
+        // list, whose container ref came from `find`, retired the container
+        // and answered stale_ref on every seed). `index_for` has the same rule.
+        if let Some(w) = &sel.within
+            && self.rooted_ref(w)
+        {
+            return self.scope_index_partial(w, deadline).await;
+        }
         match fresh_index(self, deadline).await {
-            Err(e) if is_page_too_large(&e) => self.scope_index_partial(sel, deadline).await,
+            Err(e) if is_page_too_large(&e) => match &sel.within {
+                // As in `index_for`: the container is the part to read.
+                Some(w) if !matches!(sel.kind, SelectorKind::Ref(_)) => self.scope_index_partial(w, deadline).await,
+                _ => self.scope_index_partial(sel, deadline).await,
+            },
             other => other,
         }
     }
@@ -647,6 +663,132 @@ fn not_in_part(sel: &Selector) -> BrowserError {
     .detail(json!({"reason": "page_too_large"}))
 }
 
+/// Elements a missing target may have meant ([`Session::near_matches`]).
+#[derive(Debug, Clone, Default)]
+pub(super) struct Similar {
+    /// They are for the target's `within`, which itself matched nothing.
+    pub container: bool,
+    pub found: Vec<Value>,
+}
+
+/// A `not_found` refusal with similar elements as its candidates (none leaves
+/// it as it is). `detail.similar` tells them from the candidates of an
+/// ambiguous target, every one of which did match.
+pub(super) fn with_similar(mut e: BrowserError, Similar { container, found: similar }: Similar) -> BrowserError {
+    if similar.is_empty() {
+        return e;
+    }
+    e.message = format!(
+        "{} Names match exactly; `candidates` lists {} None was used: take one's ref only if it is the element you mean.",
+        e.message,
+        match (container, similar.len()) {
+            // The `within` is what matched nothing: these are places to look
+            // in, not things to act on.
+            (true, 1) => "1 place its `within` may have meant.".to_string(),
+            (true, n) => format!("{n} places its `within` may have meant."),
+            (false, 1) => "1 similar element, which differs in name, kind or text.".to_string(),
+            (false, n) => format!("{n} similar elements, which differ in name, kind or text."),
+        },
+    );
+    let mut detail = e.detail.take().filter(Value::is_object).unwrap_or_else(|| json!({}));
+    detail["similar"] = json!(true);
+    if container {
+        detail["in"] = json!("within");
+    }
+    e.detail = Some(detail);
+    e.candidates = similar;
+    e
+}
+
+/// Are these candidates from the section below a `within` heading
+/// (`Session::under_heading`)?
+pub(super) fn is_under_heading(e: &BrowserError) -> bool {
+    e.detail.as_ref().is_some_and(|d| d["under"] == "heading")
+}
+
+/// Text as compared for similarity: one space between words, lower case.
+fn fold(s: &str) -> String {
+    crate::protocol::request::normalize_ws(s).to_lowercase()
+}
+
+/// Does folded `hay` hold folded `needle` as whole words?
+fn holds_words(hay: &str, needle: &str) -> bool {
+    let word = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
+    !needle.is_empty()
+        && hay.match_indices(needle).any(|(at, m)| !word(hay[..at].chars().next_back()) && !word(hay[at + m.len()..].chars().next()))
+}
+
+/// The index positions [`Session::near_matches`] offers, best first and in
+/// document order within a rank.
+fn near_hits(idx: &PageIndex, kind: &SelectorKind, scope: Option<usize>) -> Vec<usize> {
+    let doc = scope.map_or(0, |s| idx.nodes[s].doc);
+    let inside = |i: usize| {
+        let n = &idx.nodes[i];
+        !n.ignored && n.backend.is_some() && n.doc == doc && scope.is_none_or(|s| idx.within(i, s) && i != s)
+    };
+    let operable = |i: usize| super::view::INTERACTIVE.contains(&idx.nodes[i].role.as_str());
+    // Rank by name: 0 the same words, 2 as part of one another.
+    let by_name = |i: usize, wanted: &str| {
+        let name = fold(&idx.nodes[i].name);
+        if name == wanted {
+            Some(0)
+        } else if holds_words(&name, wanted) || holds_words(wanted, &name) {
+            Some(2)
+        } else {
+            None
+        }
+    };
+    let rank: Box<dyn Fn(usize) -> Option<u8> + '_> = match kind {
+        SelectorKind::Role { role, name: Some(name), .. } => {
+            let wanted = fold(name);
+            let role = role.to_string();
+            Box::new(move |i| match by_name(i, &wanted) {
+                r if idx.nodes[i].role == role => r,
+                Some(0) if operable(i) => Some(1),
+                _ => None,
+            })
+        }
+        SelectorKind::Role { role, name: None, has_text: Some(text), .. } => {
+            let (wanted, role) = (fold(text), role.to_string());
+            Box::new(move |i| (idx.nodes[i].role == role && fold(&idx.nodes[i].text).contains(&wanted)).then_some(0))
+        }
+        SelectorKind::Label(name) => {
+            let wanted = fold(name);
+            Box::new(move |i| if operable(i) || idx.nodes[i].label_named { by_name(i, &wanted) } else { None })
+        }
+        SelectorKind::Text(text) => {
+            let wanted = fold(text);
+            Box::new(move |i| {
+                let t = fold(&idx.nodes[i].text);
+                if t == wanted { Some(0) } else { holds_words(&t, &wanted).then_some(2) }
+            })
+        }
+        SelectorKind::Role { name: None, has_text: None, .. } | SelectorKind::Ref(_) | SelectorKind::Css(_) => return Vec::new(),
+    };
+    let mut hits: Vec<(u8, usize)> = (0..idx.len()).filter(|&i| inside(i)).filter_map(|i| Some((rank(i)?, i))).collect();
+    if matches!(kind, SelectorKind::Text(_)) {
+        // Every ancestor holds its descendants' text: keep the deepest. In
+        // document order an ancestor's next hit is inside it.
+        let deepest: Vec<(u8, usize)> = (0..hits.len())
+            .filter(|&k| hits.get(k + 1).is_none_or(|&(_, next)| !idx.within(next, hits[k].1)))
+            .map(|k| (hits[k].0, idx.element_for(hits[k].1)))
+            .filter(|&(_, i)| idx.nodes[i].backend.is_some())
+            .collect();
+        hits = deepest;
+    }
+    hits.sort_by_key(|&(r, _)| r);
+    let mut out: Vec<usize> = Vec::new();
+    for (_, i) in hits {
+        if !out.contains(&i) {
+            out.push(i);
+        }
+        if out.len() == MAX_CANDIDATES {
+            break;
+        }
+    }
+    out
+}
+
 /// What a ref points at now (see [`Session::ref_state`]).
 #[derive(Debug, Clone)]
 pub enum RefState {
@@ -902,7 +1044,13 @@ impl Session {
         // a ref from a part, and on a huge page any countable selector, so
         // check, select and scroll resolve like click and fill (pre-S6).
         let (idx, loader) = self.index_for(sel, deadline).await?;
-        let t = self.resolve_in(&idx, &loader, sel, deadline).await?;
+        let t = match self.resolve_in(&idx, &loader, sel, deadline).await {
+            Err(e) if e.code == ErrorCode::NotFound && e.candidates.is_empty() && !sel.is_ref() => {
+                let similar = self.near_matches(&idx, &loader, sel, deadline).await;
+                return Err(with_similar(e, similar));
+            }
+            other => other?,
+        };
         Ok((t, idx))
     }
 
@@ -936,6 +1084,9 @@ impl Session {
     /// frames, so the agent can choose one by ref or name its frame.
     async fn not_found(&self, idx: &PageIndex, loader: &str, sel: &Selector, deadline: Instant) -> BrowserError {
         let plain = BrowserError::new(ErrorCode::NotFound, format!("No {} was found on the page.", Self::describe(sel)));
+        if let Some(e) = self.under_heading(idx, loader, sel, deadline).await {
+            return e;
+        }
         if sel.frame.is_some() || sel.within.is_some() || idx.frames.is_empty() || idx.subtree.is_some() {
             return plain;
         }
@@ -963,6 +1114,95 @@ impl Session {
         );
         e.candidates = found.iter().take(MAX_CANDIDATES).map(|h| self.candidate(idx, loader, *h)).collect();
         e
+    }
+
+    /// A target sought `within` a heading, which holds only its own text, is
+    /// answered with the matches in the section that heading names, as
+    /// candidates with refs. Views place controls by their section heading
+    /// (`in: "Gamma"`), and agents read that as containment: the S13 runs saw
+    /// 71 `not_found` answers for a button inside a heading, most followed by
+    /// a give-up or another guess. The refusal is unchanged (`not_found`,
+    /// nothing sent) and nothing is resolved for the caller: it chooses a ref.
+    /// `detail.under` marks them ([`is_under_heading`]): an action waits for
+    /// the heading's own match as for any missing target.
+    async fn under_heading(&self, idx: &PageIndex, loader: &str, sel: &Selector, deadline: Instant) -> Option<BrowserError> {
+        let w = sel.within.as_deref()?;
+        // A heading narrowed by `hasText` names one of several: not handled here.
+        let SelectorKind::Role { role, name: Some(heading), has_text: None, .. } = &w.kind else { return None };
+        if role != "heading" || w.within.is_some() || sel.frame.is_some() || idx.subtree.is_some() {
+            return None;
+        }
+        let bare = Selector { kind: sel.kind.clone(), within: None, frame: None };
+        let hits = self.matches_in(idx, &bare, None, deadline).await.ok()?;
+        let wanted = crate::protocol::request::normalize_ws(heading);
+        let under: Vec<Hit> = hits
+            .into_iter()
+            .filter(|h| matches!(h, Hit::Node(i) if idx.section(*i).is_some_and(|s| idx.nodes[s].role == "heading" && idx.nodes[s].name == wanted)))
+            .collect();
+        if under.is_empty() {
+            return None;
+        }
+        let what = Self::describe(&bare);
+        let mut e = BrowserError::new(
+            ErrorCode::NotFound,
+            format!(
+                "No {} was found: a heading does not contain the section below it. {} {what} {} in the section under the heading named {heading:?}. Choose one by its ref from `candidates`, or give `within` the row, card or region around it.",
+                Self::describe(sel),
+                under.len(),
+                if under.len() == 1 { "is" } else { "are" },
+            ),
+        );
+        e.candidates = under.iter().take(MAX_CANDIDATES).map(|h| self.candidate(idx, loader, *h)).collect();
+        e.detail = Some(json!({"under": "heading"}));
+        Some(e)
+    }
+
+    /// Elements a missing target may have meant, at most [`MAX_CANDIDATES`],
+    /// each with its ref. Names match exactly (docs/interface.md), so "Save"
+    /// does not find "Save supplier", and before this the refusal did not
+    /// mention it (architecture review of S13, near misses). Nothing is
+    /// resolved for the caller: these are offered, never used.
+    ///
+    /// In order: the same words in another letter case or spacing; the same
+    /// name on a control of another role (a link that looks like a button);
+    /// a name that holds the one asked for, or is held by it, as whole words.
+    /// Nothing looser: a near spelling could offer "order 2" for "order 3".
+    /// Searched where the target was sought (its `within` and frame, or the
+    /// part that was read). When the `within` itself matches nothing, the
+    /// similar elements are for that.
+    pub(super) async fn near_matches(&self, idx: &PageIndex, loader: &str, sel: &Selector, deadline: Instant) -> Similar {
+        let mut sel = sel;
+        let mut container = false;
+        let mut scope = None;
+        if let Some(w) = sel.within.as_deref() {
+            let mut in_frame = w.clone();
+            in_frame.frame = sel.frame.clone();
+            match &idx.subtree {
+                Some(sub) if anchor_key(w) == sub.anchor => scope = Some(sub.root),
+                // A part that was read says nothing about a container outside it.
+                Some(_) => return Similar::default(),
+                None => match Box::pin(self.resolve_in(idx, loader, &in_frame, deadline)).await {
+                    Ok(t) if t.node.is_some() => scope = t.node,
+                    Err(e) if e.code == ErrorCode::NotFound && !w.is_ref() && w.within.is_none() => {
+                        sel = w;
+                        container = true;
+                    }
+                    _ => return Similar::default(),
+                },
+            }
+        } else if idx.subtree.is_some() {
+            return Similar::default();
+        }
+        if scope.is_none()
+            && let Some(f) = &sel.frame
+        {
+            match self.frame_root(idx, f) {
+                Ok(r) => scope = Some(r),
+                Err(_) => return Similar::default(),
+            }
+        }
+        let hits = near_hits(idx, &sel.kind, scope);
+        Similar { container, found: hits.into_iter().map(|i| self.candidate(idx, loader, Hit::Node(i))).collect() }
     }
 
     /// A target for a hit, issuing or reusing its ref.

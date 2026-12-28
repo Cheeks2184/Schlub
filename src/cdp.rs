@@ -27,7 +27,7 @@
 //! required field as an engine incompatibility at the call site.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use serde::Deserialize;
@@ -108,6 +108,8 @@ struct Shared {
     /// Outstanding calls by ID, with the target session each was sent on.
     pending: Mutex<HashMap<u64, PendingCall>>,
     closed: watch::Sender<Option<CloseReason>>,
+    /// A `Network.*` event was dropped (see [`is_network_event`]).
+    network_gap: AtomicBool,
 }
 
 impl Shared {
@@ -174,7 +176,12 @@ impl Connection {
         W: AsyncWrite + Unpin + Send + 'static,
     {
         let (closed, _) = watch::channel(None);
-        let shared = Arc::new(Shared { next_id: AtomicU64::new(1), pending: Mutex::new(HashMap::new()), closed });
+        let shared = Arc::new(Shared {
+            next_id: AtomicU64::new(1),
+            pending: Mutex::new(HashMap::new()),
+            closed,
+            network_gap: AtomicBool::new(false),
+        });
         let (out_tx, out_rx) = mpsc::channel::<Vec<u8>>(CDP_WRITE_QUEUE);
         let (ev_tx, ev_rx) = mpsc::channel::<Event>(CDP_EVENT_QUEUE);
         tokio::spawn(read_loop(reader, shared.clone(), ev_tx));
@@ -184,6 +191,12 @@ impl Connection {
 
     pub fn close_reason(&self) -> Option<CloseReason> {
         self.shared.close_reason()
+    }
+
+    /// Has any `Network.*` event been dropped ([`is_network_event`])? Requests
+    /// in flight are then not known for the rest of the session.
+    pub fn network_gap(&self) -> bool {
+        self.shared.network_gap.load(Ordering::Relaxed)
     }
 
     pub fn is_closed(&self) -> bool {
@@ -402,8 +415,13 @@ async fn read_loop<R: AsyncRead + Unpin>(mut reader: R, shared: Arc<Shared>, eve
 
 /// Handle a frame (or the start of one) longer than [`MAX_CDP_MESSAGE`]. A
 /// reply's call fails with [`CdpError::TooLarge`] and reading continues
-/// (returns true). Anything else closes the connection (returns false).
+/// (returns true). A `Network.*` event is skipped ([`is_network_event`]).
+/// Anything else closes the connection (returns false).
 fn refuse_oversized(frame: &[u8], shared: &Shared) -> bool {
+    if is_network_event(frame) {
+        shared.network_gap.store(true, Ordering::Relaxed);
+        return true;
+    }
     let Some(id) = reply_id(frame) else {
         shared.close(CloseReason::MessageTooLarge);
         return false;
@@ -455,6 +473,23 @@ fn repair_lone_surrogates(frame: &[u8]) -> Option<Vec<u8>> {
     out
 }
 
+/// Is this frame a `Network.*` event, by its first bytes? Those events exist
+/// only for the quiet stop (`session.rs`), which counts requests in flight.
+/// They carry the page's own data: a request for a `data:` URL holds all of
+/// it, and a page may start thousands at once. Losing one must never cost the
+/// session, as an unknown oversized event or a full queue otherwise does, so
+/// they are dropped instead and `network_gap` turns the count off (PR review:
+/// `fetch` of an 18 MB `data:` URL ended the session).
+fn is_network_event(frame: &[u8]) -> bool {
+    frame.starts_with(b"{\"method\":\"Network.")
+}
+
+/// The `Network.*` events the quiet stop reads. The others (headers, data
+/// chunks, extra info) are not queued.
+fn wanted_network_event(method: &str) -> bool {
+    matches!(method, "Network.requestWillBeSent" | "Network.loadingFinished" | "Network.loadingFailed")
+}
+
 /// The ID of a reply from its first bytes, which Chromium always writes as
 /// `{"id":<digits>,`. Only this exact prefix counts: an event (`{"method":…`)
 /// or anything unexpected yields None.
@@ -499,6 +534,10 @@ fn dispatch(frame: &[u8], shared: &Shared, events: &mpsc::Sender<Event>) -> Resu
     let Some(method) = msg.method else {
         return Err(CloseReason::Malformed);
     };
+    let network = method.starts_with("Network.");
+    if network && !wanted_network_event(&method) {
+        return Ok(());
+    }
     let ev = Event { method, session_id: msg.session_id, params: msg.params.unwrap_or(Value::Null) };
     // A target session that detaches never answers the calls still waiting on
     // it (seen with a click on a page that closes itself: no reply to the mouse
@@ -513,6 +552,13 @@ fn dispatch(frame: &[u8], shared: &Shared, events: &mpsc::Sender<Event>) -> Resu
                 let _ = tx.send(Err(CdpError::Detached));
             }
         }
+    }
+    // Request events never take the last half of the queue: a page that starts
+    // thousands of requests would otherwise leave no room for the next
+    // lifecycle or policy event, whose loss does close the connection.
+    if network && events.capacity() <= CDP_EVENT_QUEUE / 2 {
+        shared.network_gap.store(true, Ordering::Relaxed);
+        return Ok(());
     }
     match events.try_send(ev) {
         Ok(()) => Ok(()),
@@ -733,6 +779,39 @@ mod tests {
         fake.send_raw(&burst).await;
         assert_eq!(c.closed().await, CloseReason::EventOverflow);
         drop(ev);
+    }
+
+    /// Request events are only for the quiet stop, so a huge one (a `data:`
+    /// URL) or more than the queue holds is dropped and noted, and the
+    /// connection stays open. Kinds nobody reads never take a place.
+    #[tokio::test]
+    async fn lost_network_events_never_close_the_connection() {
+        let (c, mut ev, mut fake) = pair();
+        fake.send_raw(b"{\"method\":\"Network.dataReceived\",\"params\":{}}\0{\"method\":\"E\",\"params\":{}}\0").await;
+        assert_eq!(ev.recv().await.unwrap().method, "E", "an unread kind is not queued");
+        assert!(!c.network_gap());
+        let mut big = b"{\"method\":\"Network.requestWillBeSent\",\"params\":{\"url\":\"data:".to_vec();
+        big.extend(std::iter::repeat_n(b'x', MAX_CDP_MESSAGE + 4096));
+        big.extend_from_slice(b"\"}}\0{\"method\":\"E\",\"params\":{}}\0");
+        fake.send_raw(&big).await;
+        assert_eq!(ev.recv().await.unwrap().method, "E", "reading continues after it");
+        assert!(c.network_gap() && !c.is_closed());
+
+        let (c, mut ev, mut fake) = pair();
+        let mut burst = Vec::new();
+        for _ in 0..(CDP_EVENT_QUEUE + 1) {
+            burst.extend_from_slice(b"{\"method\":\"Network.requestWillBeSent\",\"params\":{}}\0");
+        }
+        // The burst leaves half the queue to the events that must not be lost.
+        for _ in 0..(CDP_EVENT_QUEUE / 2) {
+            burst.extend_from_slice(b"{\"method\":\"E\",\"params\":{}}\0");
+        }
+        fake.send_raw(&burst).await;
+        for i in 0..CDP_EVENT_QUEUE {
+            let want = if i < CDP_EVENT_QUEUE / 2 { "Network.requestWillBeSent" } else { "E" };
+            assert_eq!(ev.recv().await.unwrap().method, want, "event {i}");
+        }
+        assert!(c.network_gap() && !c.is_closed());
     }
 
     #[tokio::test]

@@ -19,7 +19,10 @@ use crate::limits;
 use crate::protocol::outcome::{Effect, ErrorCode};
 
 /// Contract revision. Changes whenever a schema, example or default changes.
-pub const SCHEMA_REVISION: &str = "2026-12-24.pre-s6";
+/// 2026-12-28: no argument added. Answers changed: table extraction
+/// (`unmatched`, header rows, toggle cells), similar elements for a missing
+/// target, and a `note` on deltas.
+pub const SCHEMA_REVISION: &str = "2026-12-28.s13-correctness";
 
 /// MCP behavior hints for a tool.
 #[derive(Debug, Clone, Copy)]
@@ -388,7 +391,7 @@ fn args_schema_inner(op: &str, d: Detail) -> Option<Value> {
         ),
         "observe" => closed(
             json!({
-                "view": {"type": "string", "enum": ["semantic", "structure", "text", "delta", "find"], "description": "semantic: controls and context with refs (`scroll`: a panel holds more that way). structure: plus landmarks, lists, tables, rows, depth. text: visible text. delta: changes since `since`. Omit with `cursor` or `find`."},
+                "view": {"type": "string", "enum": ["semantic", "structure", "text", "delta", "find"], "description": "semantic: controls and context with refs (`scroll`: a panel holds more that way). structure: plus landmarks, lists, tables, rows, depth. text: visible text. delta: changes since `since`. Omit with `cursor` or `find`; a `scope` still needs one."},
                 "find": {"type": "string", "minLength": 1, "maxLength": limits::MAX_NAME_BYTES, "description": "Text to find (any page size; case, spacing ignored): each place as its row or item, with refs. None drawn yet: `scrollable` panels, with a `scrollTo` act to send."},
                 "maxBytes": {"type": "integer", "minimum": limits::MIN_OBSERVE_BYTES, "maximum": limits::MAX_OBSERVE_BYTES, "description": "Output budget in UTF-8 bytes. Default 8192."},
                 "maxNodes": {"type": "integer", "minimum": 1, "maximum": limits::MAX_OBSERVE_NODES, "description": "Record views: records per answer. Default 100."},
@@ -437,7 +440,7 @@ fn args_schema_inner(op: &str, d: Detail) -> Option<Value> {
                 "rows": selector(d),
                 "fields": {"type": "array", "minItems": 1, "maxItems": limits::MAX_EXTRACT_FIELDS, "items": closed(json!({
                     "key": {"type": "string", "pattern": "^[A-Za-z0-9_]{1,64}$"},
-                    "column": {"type": "string", "minLength": 1, "maxLength": limits::MAX_NAME_BYTES, "description": "Table rows: use the cell under the column header with this exact name."},
+                    "column": {"type": "string", "minLength": 1, "maxLength": limits::MAX_NAME_BYTES, "description": "Table rows: the cell under the header with this name (letter case ignored). An unknown name is reported in `unmatched` with the table's headers. A cell holding only a checkbox, radio or switch reads as its checked state."},
                     "selector": selector_at(true, d),
                     "nth": {"type": "integer", "minimum": 0, "maximum": limits::MAX_FIELD_NTH, "description": "Take the n-th selector match (0-based) instead of reporting ambiguous."},
                     "read": {"type": "string", "enum": ["text", "href", "checked", "selected", "accessibleName"], "description": "Default text."},
@@ -464,7 +467,7 @@ fn args_schema_inner(op: &str, d: Detail) -> Option<Value> {
                     "type": "array", "minItems": 1, "maxItems": limits::MAX_BATCH_STEPS,
                     "items": closed(json!({
                         "op": {"type": "string", "enum": ["navigate", "observe", "act", "wait", "extract"]},
-                        "args": {"type": "object", "description": "Arguments of that operation, exactly as for the single operation."},
+                        "args": {"type": "object", "description": "Arguments of that operation, exactly as for the single operation. Steps take no `id`: it goes on the batch."},
                         // Compact (MCP) lists spell the condition out once, in `wait`
                         // and `act.expect`; a batch step points to that form instead of
                         // repeating it (S4c budget work, D10). The parser checks it fully.

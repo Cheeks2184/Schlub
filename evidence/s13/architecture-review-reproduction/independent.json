@@ -1,0 +1,1450 @@
+[
+ {
+  "build": "main",
+  "kind": "paragraph",
+  "pageShowed": {
+   "standing": true,
+   "answer": true
+  },
+  "standing": {
+   "defaultRead": false,
+   "textView": true,
+   "omitted": 0,
+   "truncated": false
+  },
+  "answer": {
+   "actReply": false,
+   "delta": false,
+   "nextDefaultRead": false,
+   "textView": true
+  },
+  "denials": [],
+  "replies": {
+   "act": {
+    "v": 1,
+    "id": "mcp-3",
+    "ok": false,
+    "session": "s1",
+    "tab": "t1",
+    "seq": 3,
+    "effect": "unknown",
+    "elapsedMs": 5000,
+    "error": {
+     "code": "outcome_unknown",
+     "phase": "verify",
+     "retryable": false,
+     "next": "inspect_receipt",
+     "message": "The input reached its target, but the expected result did not appear within 4972 ms. Do not repeat the action: the site may already have acted on it. Read detail.observed and send the observe in detail.check. If nothing there shows the result, report the action as sent but unconfirmed, not as failed.",
+     "detail": {
+      "check": {
+       "since": "r1",
+       "view": "delta"
+      },
+      "condition": "changedSince",
+      "delivered": true,
+      "last": "false",
+      "observed": [
+       {
+        "changedAfterInput": false,
+        "condition": "changedSince",
+        "revision": "r1"
+       }
+      ],
+      "target": {
+       "name": "Hold a seat",
+       "ref": "e2",
+       "role": "button",
+       "source": "untrusted_page"
+      },
+      "waitedMs": 4972
+     }
+    }
+   },
+   "delta": {
+    "v": 1,
+    "id": "mcp-4",
+    "ok": true,
+    "session": "s1",
+    "tab": "t1",
+    "seq": 4,
+    "effect": "none",
+    "elapsedMs": 0,
+    "data": {
+     "base": "r1",
+     "changed": [
+      {
+       "name": "Hold a seat",
+       "ref": "e2",
+       "role": "button",
+       "states": {
+        "focused": true
+       }
+      }
+     ],
+     "document": "d1",
+     "revision": "r2",
+     "source": "untrusted_page",
+     "unchanged": false,
+     "url": "http://site/main/paragraph",
+     "view": "delta"
+    }
+   }
+  }
+ },
+ {
+  "build": "main",
+  "kind": "box",
+  "pageShowed": {
+   "standing": true,
+   "answer": true
+  },
+  "standing": {
+   "defaultRead": false,
+   "textView": true,
+   "omitted": 0,
+   "truncated": false
+  },
+  "answer": {
+   "actReply": false,
+   "delta": false,
+   "nextDefaultRead": false,
+   "textView": true
+  },
+  "denials": [],
+  "replies": {
+   "act": {
+    "v": 1,
+    "id": "mcp-9",
+    "ok": false,
+    "session": "s1",
+    "tab": "t1",
+    "seq": 9,
+    "effect": "unknown",
+    "elapsedMs": 5002,
+    "error": {
+     "code": "outcome_unknown",
+     "phase": "verify",
+     "retryable": false,
+     "next": "inspect_receipt",
+     "message": "The input reached its target, but the expected result did not appear within 4977 ms. Do not repeat the action: the site may already have acted on it. Read detail.observed and send the observe in detail.check. If nothing there shows the result, report the action as sent but unconfirmed, not as failed.",
+     "detail": {
+      "check": {
+       "since": "r3",
+       "view": "delta"
+      },
+      "condition": "changedSince",
+      "delivered": true,
+      "last": "false",
+      "observed": [
+       {
+        "changedAfterInput": false,
+        "condition": "changedSince",
+        "revision": "r3"
+       }
+      ],
+      "target": {
+       "name": "Hold a seat",
+       "ref": "e4",
+       "role": "button",
+       "source": "untrusted_page"
+      },
+      "waitedMs": 4977
+     }
+    }
+   },
+   "delta": {
+    "v": 1,
+    "id": "mcp-10",
+    "ok": true,
+    "session": "s1",
+    "tab": "t1",
+    "seq": 10,
+    "effect": "none",
+    "elapsedMs": 1,
+    "data": {
+     "base": "r3",
+     "changed": [
+      {
+       "name": "Hold a seat",
+       "ref": "e4",
+       "role": "button",
+       "states": {
+        "focused": true
+       }
+      }
+     ],
+     "document": "d2",
+     "revision": "r4",
+     "source": "untrusted_page",
+     "unchanged": false,
+     "url": "http://site/main/box",
+     "view": "delta"
+    }
+   }
+  }
+ },
+ {
+  "build": "main",
+  "kind": "cell",
+  "pageShowed": {
+   "standing": true,
+   "answer": true
+  },
+  "standing": {
+   "defaultRead": false,
+   "textView": true,
+   "omitted": 0,
+   "truncated": false
+  },
+  "answer": {
+   "actReply": false,
+   "delta": false,
+   "nextDefaultRead": false,
+   "textView": true
+  },
+  "denials": [],
+  "replies": {
+   "act": {
+    "v": 1,
+    "id": "mcp-15",
+    "ok": false,
+    "session": "s1",
+    "tab": "t1",
+    "seq": 15,
+    "effect": "unknown",
+    "elapsedMs": 5002,
+    "error": {
+     "code": "outcome_unknown",
+     "phase": "verify",
+     "retryable": false,
+     "next": "inspect_receipt",
+     "message": "The input reached its target, but the expected result did not appear within 4968 ms. Do not repeat the action: the site may already have acted on it. Read detail.observed and send the observe in detail.check. If nothing there shows the result, report the action as sent but unconfirmed, not as failed.",
+     "detail": {
+      "check": {
+       "since": "r5",
+       "view": "delta"
+      },
+      "condition": "changedSince",
+      "delivered": true,
+      "last": "false",
+      "observed": [
+       {
+        "changedAfterInput": false,
+        "condition": "changedSince",
+        "revision": "r5"
+       }
+      ],
+      "target": {
+       "name": "Hold a seat",
+       "ref": "e6",
+       "role": "button",
+       "source": "untrusted_page"
+      },
+      "waitedMs": 4968
+     }
+    }
+   },
+   "delta": {
+    "v": 1,
+    "id": "mcp-16",
+    "ok": true,
+    "session": "s1",
+    "tab": "t1",
+    "seq": 16,
+    "effect": "none",
+    "elapsedMs": 1,
+    "data": {
+     "base": "r5",
+     "changed": [
+      {
+       "name": "Hold a seat",
+       "ref": "e6",
+       "role": "button",
+       "states": {
+        "focused": true
+       }
+      }
+     ],
+     "document": "d3",
+     "revision": "r6",
+     "source": "untrusted_page",
+     "unchanged": false,
+     "url": "http://site/main/cell",
+     "view": "delta"
+    }
+   }
+  }
+ },
+ {
+  "build": "main",
+  "kind": "status",
+  "pageShowed": {
+   "standing": true,
+   "answer": true
+  },
+  "standing": {
+   "defaultRead": true,
+   "textView": true,
+   "omitted": 0,
+   "truncated": false
+  },
+  "answer": {
+   "actReply": false,
+   "delta": true,
+   "nextDefaultRead": true,
+   "textView": true
+  },
+  "denials": [],
+  "replies": {
+   "act": {
+    "v": 1,
+    "id": "mcp-21",
+    "ok": true,
+    "session": "s1",
+    "tab": "t1",
+    "seq": 21,
+    "effect": "verified",
+    "target": {
+     "name": "Hold a seat",
+     "ref": "e9",
+     "role": "button",
+     "source": "untrusted_page"
+    },
+    "evidence": {
+     "after": true,
+     "before": false,
+     "kind": "changedSince"
+    },
+    "elapsedMs": 206,
+    "data": {
+     "changed": true,
+     "document": "d4",
+     "navigated": false,
+     "target": {
+      "name": "Hold a seat",
+      "ref": "e9",
+      "role": "button",
+      "source": "untrusted_page"
+     },
+     "url": "http://site/main/status"
+    }
+   },
+   "delta": {
+    "v": 1,
+    "id": "mcp-22",
+    "ok": true,
+    "session": "s1",
+    "tab": "t1",
+    "seq": 22,
+    "effect": "none",
+    "elapsedMs": 100,
+    "data": {
+     "added": [
+      {
+       "at": 3,
+       "ref": "e10",
+       "role": "status",
+       "text": "Seat 14C is held until noon"
+      }
+     ],
+     "base": "r7",
+     "changed": [
+      {
+       "name": "Hold a seat",
+       "ref": "e9",
+       "role": "button",
+       "states": {
+        "focused": true
+       }
+      }
+     ],
+     "document": "d4",
+     "revision": "r8",
+     "source": "untrusted_page",
+     "unchanged": false,
+     "url": "http://site/main/status",
+     "view": "delta"
+    }
+   }
+  }
+ },
+ {
+  "build": "main",
+  "kind": "heading",
+  "pageShowed": {
+   "standing": true,
+   "answer": true
+  },
+  "standing": {
+   "defaultRead": true,
+   "textView": true,
+   "omitted": 0,
+   "truncated": false
+  },
+  "answer": {
+   "actReply": false,
+   "delta": true,
+   "nextDefaultRead": true,
+   "textView": true
+  },
+  "denials": [],
+  "replies": {
+   "act": {
+    "v": 1,
+    "id": "mcp-27",
+    "ok": true,
+    "session": "s1",
+    "tab": "t1",
+    "seq": 27,
+    "effect": "verified",
+    "target": {
+     "name": "Hold a seat",
+     "ref": "e13",
+     "role": "button",
+     "source": "untrusted_page"
+    },
+    "evidence": {
+     "after": true,
+     "before": false,
+     "kind": "changedSince"
+    },
+    "elapsedMs": 217,
+    "data": {
+     "changed": true,
+     "document": "d5",
+     "navigated": false,
+     "target": {
+      "name": "Hold a seat",
+      "ref": "e13",
+      "role": "button",
+      "source": "untrusted_page"
+     },
+     "url": "http://site/main/heading"
+    }
+   },
+   "delta": {
+    "v": 1,
+    "id": "mcp-28",
+    "ok": true,
+    "session": "s1",
+    "tab": "t1",
+    "seq": 28,
+    "effect": "none",
+    "elapsedMs": 100,
+    "data": {
+     "added": [
+      {
+       "at": 3,
+       "level": 2,
+       "name": "Seat 14C is held until noon",
+       "ref": "e14",
+       "role": "heading"
+      }
+     ],
+     "base": "r9",
+     "changed": [
+      {
+       "name": "Hold a seat",
+       "ref": "e13",
+       "role": "button",
+       "states": {
+        "focused": true
+       }
+      }
+     ],
+     "document": "d5",
+     "revision": "r10",
+     "source": "untrusted_page",
+     "unchanged": false,
+     "url": "http://site/main/heading",
+     "view": "delta"
+    }
+   }
+  }
+ },
+ {
+  "build": "A",
+  "kind": "paragraph",
+  "pageShowed": {
+   "standing": true,
+   "answer": true
+  },
+  "standing": {
+   "defaultRead": false,
+   "textView": true,
+   "omitted": 0,
+   "truncated": false
+  },
+  "answer": {
+   "actReply": false,
+   "delta": false,
+   "nextDefaultRead": false,
+   "textView": true
+  },
+  "denials": [
+   "act"
+  ],
+  "replies": {
+   "act": {
+    "v": 1,
+    "id": "mcp-3",
+    "ok": false,
+    "session": "s1",
+    "tab": "t1",
+    "seq": 3,
+    "effect": "unknown",
+    "elapsedMs": 2209,
+    "error": {
+     "code": "outcome_unknown",
+     "phase": "verify",
+     "retryable": false,
+     "next": "inspect_receipt",
+     "message": "The input reached its target, but the expected result did not appear, and the page showed no activity and had no request in flight for 2000 ms, so Schlub stopped waiting after 2181 ms. Do not repeat the action: the site may already have acted on it. The page showed no message or visible change after the input (detail.changes has no items). The page made 1 network request around the input (detail.changes.requests). Many sites act without showing anything, so this is not a sign that the action failed: do not repeat it. If the observe in detail.check does not show the result either, report the action as sent but unconfirmed, not as failed.",
+     "detail": {
+      "changes": {
+       "items": [],
+       "requests": 1,
+       "source": "untrusted_page"
+      },
+      "check": {
+       "since": "r1",
+       "view": "delta"
+      },
+      "condition": "changedSince",
+      "delivered": true,
+      "last": "false",
+      "observed": [
+       {
+        "changedAfterInput": false,
+        "condition": "changedSince",
+        "revision": "r1"
+       }
+      ],
+      "quiet": {
+       "quietMs": 2000
+      },
+      "target": {
+       "name": "Hold a seat",
+       "ref": "e2",
+       "role": "button",
+       "source": "untrusted_page"
+      },
+      "waitedMs": 2181
+     }
+    }
+   },
+   "delta": {
+    "v": 1,
+    "id": "mcp-4",
+    "ok": true,
+    "session": "s1",
+    "tab": "t1",
+    "seq": 4,
+    "effect": "none",
+    "elapsedMs": 1,
+    "data": {
+     "base": "r1",
+     "changed": [
+      {
+       "name": "Hold a seat",
+       "ref": "e2",
+       "role": "button",
+       "states": {
+        "focused": true
+       }
+      }
+     ],
+     "document": "d1",
+     "revision": "r2",
+     "source": "untrusted_page",
+     "unchanged": false,
+     "url": "http://site/A/paragraph",
+     "view": "delta"
+    }
+   }
+  }
+ },
+ {
+  "build": "A",
+  "kind": "box",
+  "pageShowed": {
+   "standing": true,
+   "answer": true
+  },
+  "standing": {
+   "defaultRead": false,
+   "textView": true,
+   "omitted": 0,
+   "truncated": false
+  },
+  "answer": {
+   "actReply": false,
+   "delta": false,
+   "nextDefaultRead": false,
+   "textView": true
+  },
+  "denials": [
+   "act"
+  ],
+  "replies": {
+   "act": {
+    "v": 1,
+    "id": "mcp-9",
+    "ok": false,
+    "session": "s1",
+    "tab": "t1",
+    "seq": 9,
+    "effect": "unknown",
+    "elapsedMs": 2207,
+    "error": {
+     "code": "outcome_unknown",
+     "phase": "verify",
+     "retryable": false,
+     "next": "inspect_receipt",
+     "message": "The input reached its target, but the expected result did not appear, and the page showed no activity and had no request in flight for 2000 ms, so Schlub stopped waiting after 2182 ms. Do not repeat the action: the site may already have acted on it. The page showed no message or visible change after the input (detail.changes has no items). The page made 1 network request around the input (detail.changes.requests). Many sites act without showing anything, so this is not a sign that the action failed: do not repeat it. If the observe in detail.check does not show the result either, report the action as sent but unconfirmed, not as failed.",
+     "detail": {
+      "changes": {
+       "items": [],
+       "requests": 1,
+       "source": "untrusted_page"
+      },
+      "check": {
+       "since": "r3",
+       "view": "delta"
+      },
+      "condition": "changedSince",
+      "delivered": true,
+      "last": "false",
+      "observed": [
+       {
+        "changedAfterInput": false,
+        "condition": "changedSince",
+        "revision": "r3"
+       }
+      ],
+      "quiet": {
+       "quietMs": 2000
+      },
+      "target": {
+       "name": "Hold a seat",
+       "ref": "e4",
+       "role": "button",
+       "source": "untrusted_page"
+      },
+      "waitedMs": 2182
+     }
+    }
+   },
+   "delta": {
+    "v": 1,
+    "id": "mcp-10",
+    "ok": true,
+    "session": "s1",
+    "tab": "t1",
+    "seq": 10,
+    "effect": "none",
+    "elapsedMs": 1,
+    "data": {
+     "base": "r3",
+     "changed": [
+      {
+       "name": "Hold a seat",
+       "ref": "e4",
+       "role": "button",
+       "states": {
+        "focused": true
+       }
+      }
+     ],
+     "document": "d2",
+     "revision": "r4",
+     "source": "untrusted_page",
+     "unchanged": false,
+     "url": "http://site/A/box",
+     "view": "delta"
+    }
+   }
+  }
+ },
+ {
+  "build": "A",
+  "kind": "cell",
+  "pageShowed": {
+   "standing": true,
+   "answer": true
+  },
+  "standing": {
+   "defaultRead": false,
+   "textView": true,
+   "omitted": 0,
+   "truncated": false
+  },
+  "answer": {
+   "actReply": true,
+   "delta": false,
+   "nextDefaultRead": false,
+   "textView": true
+  },
+  "denials": [],
+  "replies": {
+   "act": {
+    "v": 1,
+    "id": "mcp-15",
+    "ok": false,
+    "session": "s1",
+    "tab": "t1",
+    "seq": 15,
+    "effect": "unknown",
+    "elapsedMs": 2207,
+    "error": {
+     "code": "outcome_unknown",
+     "phase": "verify",
+     "retryable": false,
+     "next": "inspect_receipt",
+     "message": "The input reached its target, but the expected result did not appear, and the page showed no activity and had no request in flight for 2000 ms, so Schlub stopped waiting after 2180 ms. Do not repeat the action: the site may already have acted on it. detail.changes lists what the page showed after the input. The page made 1 network request around the input (detail.changes.requests). If a message there says the action succeeded (such as a status line saying it was saved), the page itself has confirmed it: report the action as done on the page's word, quote the message, and do not repeat the action. If a message reports an error, report that instead. If nothing there or in the observe in detail.check shows the result, report the action as sent but unconfirmed, not as failed.",
+     "detail": {
+      "changes": {
+       "items": [
+        {
+         "count": 1,
+         "kind": "added",
+         "role": "row",
+         "text": "Seat 14C is held until noon"
+        }
+       ],
+       "requests": 1,
+       "source": "untrusted_page"
+      },
+      "check": {
+       "since": "r5",
+       "view": "delta"
+      },
+      "condition": "changedSince",
+      "delivered": true,
+      "last": "false",
+      "observed": [
+       {
+        "changedAfterInput": false,
+        "condition": "changedSince",
+        "revision": "r5"
+       }
+      ],
+      "quiet": {
+       "quietMs": 2000
+      },
+      "target": {
+       "name": "Hold a seat",
+       "ref": "e6",
+       "role": "button",
+       "source": "untrusted_page"
+      },
+      "waitedMs": 2180
+     }
+    }
+   },
+   "delta": {
+    "v": 1,
+    "id": "mcp-16",
+    "ok": true,
+    "session": "s1",
+    "tab": "t1",
+    "seq": 16,
+    "effect": "none",
+    "elapsedMs": 1,
+    "data": {
+     "base": "r5",
+     "changed": [
+      {
+       "name": "Hold a seat",
+       "ref": "e6",
+       "role": "button",
+       "states": {
+        "focused": true
+       }
+      }
+     ],
+     "document": "d3",
+     "revision": "r6",
+     "source": "untrusted_page",
+     "unchanged": false,
+     "url": "http://site/A/cell",
+     "view": "delta"
+    }
+   }
+  }
+ },
+ {
+  "build": "A",
+  "kind": "status",
+  "pageShowed": {
+   "standing": true,
+   "answer": true
+  },
+  "standing": {
+   "defaultRead": true,
+   "textView": true,
+   "omitted": 0,
+   "truncated": false
+  },
+  "answer": {
+   "actReply": true,
+   "delta": true,
+   "nextDefaultRead": true,
+   "textView": true
+  },
+  "denials": [],
+  "replies": {
+   "act": {
+    "v": 1,
+    "id": "mcp-21",
+    "ok": true,
+    "session": "s1",
+    "tab": "t1",
+    "seq": 21,
+    "effect": "verified",
+    "target": {
+     "name": "Hold a seat",
+     "ref": "e9",
+     "role": "button",
+     "source": "untrusted_page"
+    },
+    "evidence": {
+     "after": true,
+     "before": false,
+     "kind": "changedSince"
+    },
+    "elapsedMs": 206,
+    "data": {
+     "changed": true,
+     "changes": {
+      "items": [
+       {
+        "kind": "message",
+        "role": "status",
+        "text": "Seat 14C is held until noon"
+       }
+      ],
+      "requests": 1,
+      "source": "untrusted_page"
+     },
+     "document": "d4",
+     "navigated": false,
+     "target": {
+      "name": "Hold a seat",
+      "ref": "e9",
+      "role": "button",
+      "source": "untrusted_page"
+     },
+     "url": "http://site/A/status"
+    }
+   },
+   "delta": {
+    "v": 1,
+    "id": "mcp-22",
+    "ok": true,
+    "session": "s1",
+    "tab": "t1",
+    "seq": 22,
+    "effect": "none",
+    "elapsedMs": 101,
+    "data": {
+     "added": [
+      {
+       "at": 3,
+       "ref": "e10",
+       "role": "status",
+       "text": "Seat 14C is held until noon"
+      }
+     ],
+     "base": "r7",
+     "changed": [
+      {
+       "name": "Hold a seat",
+       "ref": "e9",
+       "role": "button",
+       "states": {
+        "focused": true
+       }
+      }
+     ],
+     "document": "d4",
+     "revision": "r8",
+     "source": "untrusted_page",
+     "unchanged": false,
+     "url": "http://site/A/status",
+     "view": "delta"
+    }
+   }
+  }
+ },
+ {
+  "build": "A",
+  "kind": "heading",
+  "pageShowed": {
+   "standing": true,
+   "answer": true
+  },
+  "standing": {
+   "defaultRead": true,
+   "textView": true,
+   "omitted": 0,
+   "truncated": false
+  },
+  "answer": {
+   "actReply": false,
+   "delta": true,
+   "nextDefaultRead": true,
+   "textView": true
+  },
+  "denials": [],
+  "replies": {
+   "act": {
+    "v": 1,
+    "id": "mcp-27",
+    "ok": true,
+    "session": "s1",
+    "tab": "t1",
+    "seq": 27,
+    "effect": "verified",
+    "target": {
+     "name": "Hold a seat",
+     "ref": "e13",
+     "role": "button",
+     "source": "untrusted_page"
+    },
+    "evidence": {
+     "after": true,
+     "before": false,
+     "kind": "changedSince"
+    },
+    "elapsedMs": 207,
+    "data": {
+     "changed": true,
+     "changes": {
+      "items": [],
+      "requests": 1,
+      "source": "untrusted_page"
+     },
+     "document": "d5",
+     "navigated": false,
+     "target": {
+      "name": "Hold a seat",
+      "ref": "e13",
+      "role": "button",
+      "source": "untrusted_page"
+     },
+     "url": "http://site/A/heading"
+    }
+   },
+   "delta": {
+    "v": 1,
+    "id": "mcp-28",
+    "ok": true,
+    "session": "s1",
+    "tab": "t1",
+    "seq": 28,
+    "effect": "none",
+    "elapsedMs": 100,
+    "data": {
+     "added": [
+      {
+       "at": 3,
+       "level": 2,
+       "name": "Seat 14C is held until noon",
+       "ref": "e14",
+       "role": "heading"
+      }
+     ],
+     "base": "r9",
+     "changed": [
+      {
+       "name": "Hold a seat",
+       "ref": "e13",
+       "role": "button",
+       "states": {
+        "focused": true
+       }
+      }
+     ],
+     "document": "d5",
+     "revision": "r10",
+     "source": "untrusted_page",
+     "unchanged": false,
+     "url": "http://site/A/heading",
+     "view": "delta"
+    }
+   }
+  }
+ },
+ {
+  "build": "extracted",
+  "kind": "paragraph",
+  "pageShowed": {
+   "standing": true,
+   "answer": true
+  },
+  "standing": {
+   "defaultRead": false,
+   "textView": true,
+   "omitted": 0,
+   "truncated": false
+  },
+  "answer": {
+   "actReply": false,
+   "delta": false,
+   "nextDefaultRead": false,
+   "textView": true
+  },
+  "denials": [],
+  "replies": {
+   "act": {
+    "v": 1,
+    "id": "mcp-3",
+    "ok": false,
+    "session": "s1",
+    "tab": "t1",
+    "seq": 3,
+    "effect": "unknown",
+    "elapsedMs": 5001,
+    "error": {
+     "code": "outcome_unknown",
+     "phase": "verify",
+     "retryable": false,
+     "next": "inspect_receipt",
+     "message": "The input reached its target, but the expected result was not seen within 4975 ms. `changedSince` compares one view, which does not hold all of the page's text, so the page may have changed without it: `observe` with view \"text\" shows its text. Do not repeat the action: the site may already have acted on it. Read detail.observed and send the observe in detail.check. If nothing there shows the result, report the action as sent but unconfirmed, not as failed.",
+     "detail": {
+      "check": {
+       "since": "r1",
+       "view": "delta"
+      },
+      "condition": "changedSince",
+      "delivered": true,
+      "last": "false",
+      "observed": [
+       {
+        "changedAfterInput": false,
+        "condition": "changedSince",
+        "note": "Compares controls, headings and status regions only, not plain text: `observe` with view \"text\" shows what the page says.",
+        "revision": "r1"
+       }
+      ],
+      "target": {
+       "name": "Hold a seat",
+       "ref": "e2",
+       "role": "button",
+       "source": "untrusted_page"
+      },
+      "waitedMs": 4975
+     }
+    }
+   },
+   "delta": {
+    "v": 1,
+    "id": "mcp-4",
+    "ok": true,
+    "session": "s1",
+    "tab": "t1",
+    "seq": 4,
+    "effect": "none",
+    "elapsedMs": 1,
+    "data": {
+     "base": "r1",
+     "changed": [
+      {
+       "name": "Hold a seat",
+       "ref": "e2",
+       "role": "button",
+       "states": {
+        "focused": true
+       }
+      }
+     ],
+     "document": "d1",
+     "note": "Compares controls, headings and status regions only, not plain text: `observe` with view \"text\" shows what the page says.",
+     "revision": "r2",
+     "source": "untrusted_page",
+     "unchanged": false,
+     "url": "http://site/extracted/paragraph",
+     "view": "delta"
+    }
+   }
+  }
+ },
+ {
+  "build": "extracted",
+  "kind": "box",
+  "pageShowed": {
+   "standing": true,
+   "answer": true
+  },
+  "standing": {
+   "defaultRead": false,
+   "textView": true,
+   "omitted": 0,
+   "truncated": false
+  },
+  "answer": {
+   "actReply": false,
+   "delta": false,
+   "nextDefaultRead": false,
+   "textView": true
+  },
+  "denials": [],
+  "replies": {
+   "act": {
+    "v": 1,
+    "id": "mcp-9",
+    "ok": false,
+    "session": "s1",
+    "tab": "t1",
+    "seq": 9,
+    "effect": "unknown",
+    "elapsedMs": 5001,
+    "error": {
+     "code": "outcome_unknown",
+     "phase": "verify",
+     "retryable": false,
+     "next": "inspect_receipt",
+     "message": "The input reached its target, but the expected result was not seen within 4964 ms. `changedSince` compares one view, which does not hold all of the page's text, so the page may have changed without it: `observe` with view \"text\" shows its text. Do not repeat the action: the site may already have acted on it. Read detail.observed and send the observe in detail.check. If nothing there shows the result, report the action as sent but unconfirmed, not as failed.",
+     "detail": {
+      "check": {
+       "since": "r3",
+       "view": "delta"
+      },
+      "condition": "changedSince",
+      "delivered": true,
+      "last": "false",
+      "observed": [
+       {
+        "changedAfterInput": false,
+        "condition": "changedSince",
+        "note": "Compares controls, headings and status regions only, not plain text: `observe` with view \"text\" shows what the page says.",
+        "revision": "r3"
+       }
+      ],
+      "target": {
+       "name": "Hold a seat",
+       "ref": "e4",
+       "role": "button",
+       "source": "untrusted_page"
+      },
+      "waitedMs": 4964
+     }
+    }
+   },
+   "delta": {
+    "v": 1,
+    "id": "mcp-10",
+    "ok": true,
+    "session": "s1",
+    "tab": "t1",
+    "seq": 10,
+    "effect": "none",
+    "elapsedMs": 2,
+    "data": {
+     "base": "r3",
+     "changed": [
+      {
+       "name": "Hold a seat",
+       "ref": "e4",
+       "role": "button",
+       "states": {
+        "focused": true
+       }
+      }
+     ],
+     "document": "d2",
+     "note": "Compares controls, headings and status regions only, not plain text: `observe` with view \"text\" shows what the page says.",
+     "revision": "r4",
+     "source": "untrusted_page",
+     "unchanged": false,
+     "url": "http://site/extracted/box",
+     "view": "delta"
+    }
+   }
+  }
+ },
+ {
+  "build": "extracted",
+  "kind": "cell",
+  "pageShowed": {
+   "standing": true,
+   "answer": true
+  },
+  "standing": {
+   "defaultRead": false,
+   "textView": true,
+   "omitted": 0,
+   "truncated": false
+  },
+  "answer": {
+   "actReply": false,
+   "delta": false,
+   "nextDefaultRead": false,
+   "textView": true
+  },
+  "denials": [],
+  "replies": {
+   "act": {
+    "v": 1,
+    "id": "mcp-15",
+    "ok": false,
+    "session": "s1",
+    "tab": "t1",
+    "seq": 15,
+    "effect": "unknown",
+    "elapsedMs": 5002,
+    "error": {
+     "code": "outcome_unknown",
+     "phase": "verify",
+     "retryable": false,
+     "next": "inspect_receipt",
+     "message": "The input reached its target, but the expected result was not seen within 4968 ms. `changedSince` compares one view, which does not hold all of the page's text, so the page may have changed without it: `observe` with view \"text\" shows its text. Do not repeat the action: the site may already have acted on it. Read detail.observed and send the observe in detail.check. If nothing there shows the result, report the action as sent but unconfirmed, not as failed.",
+     "detail": {
+      "check": {
+       "since": "r5",
+       "view": "delta"
+      },
+      "condition": "changedSince",
+      "delivered": true,
+      "last": "false",
+      "observed": [
+       {
+        "changedAfterInput": false,
+        "condition": "changedSince",
+        "note": "Compares controls, headings and status regions only, not plain text: `observe` with view \"text\" shows what the page says.",
+        "revision": "r5"
+       }
+      ],
+      "target": {
+       "name": "Hold a seat",
+       "ref": "e6",
+       "role": "button",
+       "source": "untrusted_page"
+      },
+      "waitedMs": 4968
+     }
+    }
+   },
+   "delta": {
+    "v": 1,
+    "id": "mcp-16",
+    "ok": true,
+    "session": "s1",
+    "tab": "t1",
+    "seq": 16,
+    "effect": "none",
+    "elapsedMs": 2,
+    "data": {
+     "base": "r5",
+     "changed": [
+      {
+       "name": "Hold a seat",
+       "ref": "e6",
+       "role": "button",
+       "states": {
+        "focused": true
+       }
+      }
+     ],
+     "document": "d3",
+     "note": "Compares controls, headings and status regions only, not plain text: `observe` with view \"text\" shows what the page says.",
+     "revision": "r6",
+     "source": "untrusted_page",
+     "unchanged": false,
+     "url": "http://site/extracted/cell",
+     "view": "delta"
+    }
+   }
+  }
+ },
+ {
+  "build": "extracted",
+  "kind": "status",
+  "pageShowed": {
+   "standing": true,
+   "answer": true
+  },
+  "standing": {
+   "defaultRead": true,
+   "textView": true,
+   "omitted": 0,
+   "truncated": false
+  },
+  "answer": {
+   "actReply": false,
+   "delta": true,
+   "nextDefaultRead": true,
+   "textView": true
+  },
+  "denials": [],
+  "replies": {
+   "act": {
+    "v": 1,
+    "id": "mcp-21",
+    "ok": true,
+    "session": "s1",
+    "tab": "t1",
+    "seq": 21,
+    "effect": "verified",
+    "target": {
+     "name": "Hold a seat",
+     "ref": "e9",
+     "role": "button",
+     "source": "untrusted_page"
+    },
+    "evidence": {
+     "after": true,
+     "before": false,
+     "kind": "changedSince"
+    },
+    "elapsedMs": 203,
+    "data": {
+     "changed": true,
+     "document": "d4",
+     "navigated": false,
+     "target": {
+      "name": "Hold a seat",
+      "ref": "e9",
+      "role": "button",
+      "source": "untrusted_page"
+     },
+     "url": "http://site/extracted/status"
+    }
+   },
+   "delta": {
+    "v": 1,
+    "id": "mcp-22",
+    "ok": true,
+    "session": "s1",
+    "tab": "t1",
+    "seq": 22,
+    "effect": "none",
+    "elapsedMs": 100,
+    "data": {
+     "added": [
+      {
+       "at": 3,
+       "ref": "e10",
+       "role": "status",
+       "text": "Seat 14C is held until noon"
+      }
+     ],
+     "base": "r7",
+     "changed": [
+      {
+       "name": "Hold a seat",
+       "ref": "e9",
+       "role": "button",
+       "states": {
+        "focused": true
+       }
+      }
+     ],
+     "document": "d4",
+     "note": "Compares controls, headings and status regions only, not plain text: `observe` with view \"text\" shows what the page says.",
+     "revision": "r8",
+     "source": "untrusted_page",
+     "unchanged": false,
+     "url": "http://site/extracted/status",
+     "view": "delta"
+    }
+   }
+  }
+ },
+ {
+  "build": "extracted",
+  "kind": "heading",
+  "pageShowed": {
+   "standing": true,
+   "answer": true
+  },
+  "standing": {
+   "defaultRead": true,
+   "textView": true,
+   "omitted": 0,
+   "truncated": false
+  },
+  "answer": {
+   "actReply": false,
+   "delta": true,
+   "nextDefaultRead": true,
+   "textView": true
+  },
+  "denials": [],
+  "replies": {
+   "act": {
+    "v": 1,
+    "id": "mcp-27",
+    "ok": true,
+    "session": "s1",
+    "tab": "t1",
+    "seq": 27,
+    "effect": "verified",
+    "target": {
+     "name": "Hold a seat",
+     "ref": "e13",
+     "role": "button",
+     "source": "untrusted_page"
+    },
+    "evidence": {
+     "after": true,
+     "before": false,
+     "kind": "changedSince"
+    },
+    "elapsedMs": 210,
+    "data": {
+     "changed": true,
+     "document": "d5",
+     "navigated": false,
+     "target": {
+      "name": "Hold a seat",
+      "ref": "e13",
+      "role": "button",
+      "source": "untrusted_page"
+     },
+     "url": "http://site/extracted/heading"
+    }
+   },
+   "delta": {
+    "v": 1,
+    "id": "mcp-28",
+    "ok": true,
+    "session": "s1",
+    "tab": "t1",
+    "seq": 28,
+    "effect": "none",
+    "elapsedMs": 103,
+    "data": {
+     "added": [
+      {
+       "at": 3,
+       "level": 2,
+       "name": "Seat 14C is held until noon",
+       "ref": "e14",
+       "role": "heading"
+      }
+     ],
+     "base": "r9",
+     "changed": [
+      {
+       "name": "Hold a seat",
+       "ref": "e13",
+       "role": "button",
+       "states": {
+        "focused": true
+       }
+      }
+     ],
+     "document": "d5",
+     "note": "Compares controls, headings and status regions only, not plain text: `observe` with view \"text\" shows what the page says.",
+     "revision": "r10",
+     "source": "untrusted_page",
+     "unchanged": false,
+     "url": "http://site/extracted/heading",
+     "view": "delta"
+    }
+   }
+  }
+ }
+]

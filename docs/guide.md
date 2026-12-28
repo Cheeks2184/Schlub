@@ -195,7 +195,7 @@ tool_timeout_sec = 90   # a batch may use up to 60 s plus browser start-up
 
 **OpenClaw** (unverified). In [MCP settings](https://docs.openclaw.ai/tools/mcp) choose Stdio. Use the absolute Schlub executable on the agent host with arguments `mcp`, `--allow-origin`, `http://127.0.0.1:8400` for the fixture. Check discovery, run the fixture and check cancellation before relying on this route. Host reset can end the session.
 
-**Other MCP clients.** Give the client the command and argument array above. `schlub schema mcp-tools` prints the exact tool definitions.
+**Other MCP clients.** Give the client the command and argument array above. `schlub schema mcp-tools` prints the exact tool definitions. Each result comes once, as JSON text in `content`. If your client reads only `structuredContent`, add `--experiment no-single-copy` to the arguments and Schlub sends both ([details](interface.md#s13-correctness-changes)).
 
 The [compatibility page](compatibility.md#agent-hosts) records which hosts and SDKs were tested, and how.
 

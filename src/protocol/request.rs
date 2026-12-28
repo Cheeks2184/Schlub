@@ -644,8 +644,15 @@ impl RequestError {
         RequestError { code: ErrorCode::Unsupported, message: message.into(), id: None, step: None }
     }
 
+    /// A batch is validated whole before its first step runs, so a refusal
+    /// at one step means no step ran. Said in the message: in S13's third
+    /// matched run Luna read `"step": 3` as "only step 3 failed", sent that
+    /// step alone, and saved a form whose fills had never been made.
     fn at_step(mut self, step: usize) -> Self {
         self.step = Some(step);
+        self.message.push_str(&format!(
+            " No step ran: the batch was refused whole because of step {step} (counted from 0). Send all its steps again once that one is fixed."
+        ));
         self
     }
 }
@@ -1019,7 +1026,14 @@ fn serde_message(e: &serde_json::Error) -> String {
         }
         _ => text,
     };
-    format!("The request is not valid JSON for this operation: {text}")
+    // S13 baseline: Luna put `id` inside batch steps six times; the field
+    // list alone did not say where an ID goes.
+    let hint = if text.starts_with("unknown field `id`") {
+        " An `id` goes only on the request itself (one per call), never inside its arguments or a batch step."
+    } else {
+        ""
+    };
+    format!("The request is not valid JSON for this operation: {text}.{hint}")
 }
 
 /// Session and tab handles look like `s1` and `t1`.
@@ -1458,7 +1472,11 @@ fn parse_revision(s: &str, field: &str) -> Result<u64, RequestError> {
     s.strip_prefix('r')
         .filter(|d| (1..=20).contains(&d.len()) && d.bytes().all(|b| b.is_ascii_digit()))
         .and_then(|d| d.parse().ok())
-        .ok_or_else(|| RequestError::invalid(format!("`{field}` must be a revision such as \"r12\".")))
+        .ok_or_else(|| {
+            RequestError::invalid(format!(
+                "`{field}` must be a revision such as \"r12\": copy the `revision` of an earlier observe answer."
+            ))
+        })
 }
 
 /// `<letter><digits>+<digits>`, e.g. `r12+100` (views) or `x3+50` (extractions).
@@ -1488,7 +1506,18 @@ fn parse_observe(w: WireObserve) -> Result<ObserveArgs, RequestError> {
         (Some(v), _) => return Err(RequestError::invalid(format!("Unknown view `{v}`."))),
         // The stored revision decides what kind of records come back.
         (None, Some(_)) => View::Semantic,
-        (None, None) => return Err(RequestError::invalid("`observe` needs a `view`, or a `cursor` from an earlier observation.")),
+        // S13 baseline: Opus left out `view` 19 times; name the usual choice.
+        // S13 targeted runs: 26 of 27 such refusals had a `scope` alone.
+        (None, None) if w.scope.is_some() => {
+            return Err(RequestError::invalid(
+                "A `scope` says which part to read; also give a `view` for it: \"semantic\" (controls, field values and status text, with refs) or \"text\".",
+            ));
+        }
+        (None, None) => {
+            return Err(RequestError::invalid(
+                "`observe` needs a `view` (usually \"semantic\": controls, field values and status text, with refs; or \"text\"), a `find` text, or a `cursor` from an earlier answer.",
+            ));
+        }
     };
     // A budget above the maximum is reduced to it rather than refused: the
     // answer still says what it left out (`truncated`, `cursor`), and the S4
@@ -1523,7 +1552,10 @@ fn parse_observe(w: WireObserve) -> Result<ObserveArgs, RequestError> {
             return Err(RequestError::invalid("`maxNodes`, `interactive` and `depth` apply only to record views."));
         }
         View::Text | View::Semantic | View::Structure if since.is_some() => {
-            return Err(RequestError::invalid("`since` applies only to the delta view."));
+            // S13 targeted runs: 8 refusals asked a semantic view `since` a revision.
+            return Err(RequestError::invalid(
+                "`since` applies only to the delta view: {\"view\": \"delta\", \"since\": \"r…\"} lists what changed since that revision. For a full read, leave out `since`.",
+            ));
         }
         View::Text if cursor.is_some() => {
             return Err(RequestError::invalid("`cursor` applies only to record views."));
@@ -1701,8 +1733,21 @@ fn parse_act(w: WireAct) -> Result<ActArgs, RequestError> {
                 return Err(RequestError::invalid(format!("`dx` and `dy` must be within ±{}.", limits::MAX_SCROLL_DELTA)));
             }
             let to = w.to.map(|t| parse_selector(t, true)).transpose()?;
-            if to.is_some() == (dx != 0 || dy != 0) {
-                return Err(RequestError::invalid("`scroll` needs either `to` (scroll until found) or a non-zero `dx`/`dy`, not both."));
+            match (to.is_some(), dx != 0 || dy != 0) {
+                // S13 baseline: Haiku sent both six times; say which to drop.
+                (true, true) => {
+                    return Err(RequestError::invalid(
+                        "`scroll` takes `to` or `dx`/`dy`, not both. With `to`, leave out `dx` and `dy`: Schlub scrolls until the element exists.",
+                    ));
+                }
+                // S13 targeted runs: Haiku sent a target with `dy: 0` 12 times,
+                // to bring the element into view before acting on it.
+                (false, false) => {
+                    return Err(RequestError::invalid(
+                        "`scroll` needs `to` (scroll until found) or a non-zero `dx`/`dy`. Other actions bring their target into view themselves, so a click or fill needs no scroll first.",
+                    ));
+                }
+                _ => {}
             }
             Action::Scroll { dx, dy, to }
         }
@@ -2045,6 +2090,26 @@ mod tests {
         parse_request(input.as_bytes()).expect_err("should fail")
     }
 
+    /// The request mistakes the S13 baseline and targeted runs saw most often
+    /// are still refused (no typed request changed), with a message that
+    /// names the fix.
+    #[test]
+    fn frequent_request_mistakes_name_their_fix() {
+        let one = |op: &str, args: &str| err(&format!(r#"{{"v":1,"id":"a","op":"{op}","args":{args}}}"#)).message;
+        let m = one("observe", r#"{"scope":{"role":"region","name":"Billing"}}"#);
+        assert!(m.contains("also give a `view`") && m.contains("semantic"), "{m}");
+        let m = one("observe", "{}");
+        assert!(m.contains("needs a `view`"), "{m}");
+        let m = one("observe", r#"{"view":"semantic","since":"r2"}"#);
+        assert!(m.contains(r#""view": "delta""#) && m.contains("leave out `since`"), "{m}");
+        let m = one("act", r#"{"kind":"scroll","target":{"ref":"e1"},"dy":0}"#);
+        assert!(m.contains("no scroll first"), "{m}");
+        let m = one("act", r#"{"kind":"scroll","to":{"text":"x"},"dy":300}"#);
+        assert!(m.contains("not both"), "{m}");
+        let m = err(&job(r#"{"op":"act","args":{"id":"x","kind":"click","target":{"ref":"e1"}}}"#)).message;
+        assert!(m.contains("An `id` goes only on the request itself"), "{m}");
+    }
+
     #[test]
     fn accepts_the_interface_fixture_request() {
         let input = r#"{
@@ -2107,6 +2172,26 @@ mod tests {
         assert_eq!(err(&job(r#"{"op":"navigate","args":{"kind":"stop","until":"load"}}"#)).code, ErrorCode::InvalidRequest);
         // Neither is a batch step.
         assert_eq!(err(&job(r#"{"op":"tab","args":{"kind":"list"}}"#)).code, ErrorCode::InvalidRequest);
+    }
+
+    /// A refusal at one step says that no step ran (S13: Luna read
+    /// `"step": 3` as "only step 3 failed" and sent it alone).
+    #[test]
+    fn a_refused_step_says_the_whole_batch_did_not_run() {
+        let fill = r#"{"op":"act","args":{"kind":"fill","target":{"label":"A"},"text":"x"}}"#;
+        let bad = r#"{"op":"act","args":{"kind":"click","target":{"label":"Save"},"id":"save"}}"#;
+        let e = err(&job(&format!("{fill},{fill},{bad}")));
+        assert_eq!((e.code, e.step), (ErrorCode::InvalidRequest, Some(2)));
+        assert!(
+            e.message.contains("unknown field `id`") && e.message.contains("never inside its arguments or a batch step"),
+            "{}",
+            e.message
+        );
+        assert!(
+            e.message.contains("No step ran") && e.message.contains("step 2") && e.message.contains("all its steps again"),
+            "{}",
+            e.message
+        );
     }
 
     #[test]
