@@ -45,13 +45,13 @@ The protocol has no option to leave the body out. `frameId` and `resourceType`, 
 
 ## Tests
 
-- **`tests/large_requests.rs`, six browser tests.** A small and a large body go through the same steps and must get the same answer: allowed bodies arrive whole and once, refused ones reach nothing and are reported, forms navigate or are refused, a long header and an 8 MB file from an upload grant work, and no answer carries the body. Five fail on the code before the fix. The sixth, that a large body does not cost the quiet stop, fails with `maxPostDataSize: 0`.
+- **`tests/large_requests.rs`, six browser tests.** A small and a large body go through the same steps and must get the same answer: allowed bodies arrive whole and once, refused ones reach nothing and are reported, forms navigate or are refused, a long header and an 8 MB file from an upload grant work, and no answer carries the body. All six fail on the code before the fix. The one about the quiet stop also fails with only `maxPostDataSize: 0` put back.
 - **`src/cdp/paused.rs`, unit tests.** 4,000 generated events, with field names and quotes placed to mislead at every depth and split at random points, must give the same six values as a full parse. Also every split of one event, every early end, and runs of backslashes.
 - **`src/cdp.rs`, unit tests.** Order is kept around bodies of 16 and 32 MiB, memory does not grow with the body, and other oversized events still close the connection.
 
 ## Checks
 
-On `3f1c2c9`, the last change under `src/`, `tests/` and `fixture/`. Later commits are documentation and evidence.
+The gates ran on `3f1c2c9`, the last change under `src/`. After it, only `tests/large_requests.rs` and its fixture page changed ([why](#the-tests-on-ci)), and the workspace tests were run again.
 
 | Check | Result |
 | --- | --- |
@@ -61,11 +61,20 @@ On `3f1c2c9`, the last change under `src/`, `tests/` and `fixture/`. Later commi
 | `scripts/s3-gate.sh` | Pass, 8 of 8 criteria |
 | `scripts/s5-gate.sh` (host boundary) | Pass |
 | `cargo test --workspace --locked`, inside each of the S1, S2 and S3 gates | 378 passed, 0 failed, three times |
+| The same, after the change to the new tests | 378 passed, 0 failed |
 | `npm test` in `bench` | 293 passed, 0 failed |
-| CI on the pull request | Pass |
-| Codex review | No finding |
+| CI on the pull request | Passed on `3f1c2c9` (both runs), failed on `e8c7f66` (both runs, below). For the last commit see the pull request |
+| Codex code and security review of `3f1c2c9` | No finding |
 
 Not run: the Playwright reference inside the S1 gate, the S5 install check (packaging did not change), and every model-driven run.
+
+## The tests on CI
+
+Both CI runs of `e8c7f66`, which changed only documentation, failed: one in `a_huge_header_does_not_end_the_session`, the other in the older `large_pages::a_part_revision_is_compared_in_its_part`. Both answered "could not confirm where the input landed", the limit in [issue #28](https://github.com/Cheeks2184/Schlub/issues/28).
+
+- **The new tests were changed, not repeated until they passed.** Their page started a large request in the same moment as the click, so Chrome's work on it competed with the check of where that click landed. Now the request starts a second after the click, or without one. What each test requires of requests is the same, except that the form test no longer compares the two answers to a click: the two `fetch` tests do that.
+- **Measured under more load than CI,** two copies of the file sharing two cores: an earlier version failed in 7 of 24 runs, the final one in 0 of 32.
+- **The older test is unchanged** and can fail again on a slow runner until issue #28 is resolved. The same click on the build before S13 and on this one takes the same time, and fails on both when two browsers share a core (4 of 30 and 9 of 30, in clusters). The three CI runs in which it failed were the slowest ones.
 
 ## Limits
 
@@ -81,4 +90,4 @@ Not run: the Playwright reference inside the S1 gate, the S5 install check (pack
 | `s4c_transfers::a_replaced_folder_does_not_redirect_collection` | A product limit: the 500 ms read after input. Also behind a CI failure in `large_pages::a_part_revision_is_compared_in_its_part`, and reproduced without load | Worth fixing in the product, [issue #28](https://github.com/Cheeks2184/Schlub/issues/28) |
 | `large_pages::a_busy_page_bounds_every_settle` | A race in the test: the page stops being busy when its timer stalls | Small, [issue #29](https://github.com/Cheeks2184/Schlub/issues/29) |
 
-No test was changed, retried or relaxed for this review.
+None of these tests was changed, retried or relaxed.

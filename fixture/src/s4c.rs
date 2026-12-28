@@ -108,7 +108,9 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx, shut
         ("GET", "send") => {
             let bytes = query_param(query, "bytes").and_then(|v| v.parse::<usize>().ok()).unwrap_or(1024).min(MAX_SEND);
             let to = if query_param(query, "to") == Some("denied") { ctx.denied_origin.as_str() } else { "" };
-            html(stream, &send_page(query_param(query, "kind").unwrap_or("text"), bytes, to)).await
+            let auto = query_param(query, "auto") == Some("1");
+            let delay = query_param(query, "delay").and_then(|v| v.parse().ok()).unwrap_or(0);
+            html(stream, &send_page(query_param(query, "kind").unwrap_or("text"), bytes, to, delay, auto)).await
         }
         ("GET", "downloads") => html(stream, &downloads_page()).await,
         ("GET", "print") => {
@@ -325,10 +327,12 @@ document.getElementById('send-framed').addEventListener('click', () => send(['fr
 /// with `to=denied`) and says "Sent" or "Not sent". Kinds: `text` (N times
 /// `A`), `binary` (N zero bytes, which the browser's request event writes in
 /// its longest form), `headers` (one header of N bytes instead of a body) and
-/// `form` (a form navigation with N times `A` in the field `t`). "Count" shows
-/// that the page still answers. The page reads the answer to its request: one
-/// left unread counts as in flight, so the page would never look quiet.
-fn send_page(kind: &str, bytes: usize, to: &str) -> String {
+/// `form` (a form navigation with N times `A` in the field `t`). With `delay=MS` the
+/// request (not a form) starts that long after the click. With `auto=1` the
+/// page sends by itself shortly after it loads. "Count" shows that the page still
+/// answers. The page reads the answer to its request: one left unread counts
+/// as in flight, so the page would never look quiet.
+fn send_page(kind: &str, bytes: usize, to: &str, delay: u32, auto: bool) -> String {
     let url = format!("{to}/s4c/upload?field=send");
     let send = match kind {
         "binary" => format!("fetch('{url}', {{ method: 'POST', body: new Uint8Array({bytes}) }})"),
@@ -349,11 +353,12 @@ fn send_page(kind: &str, bytes: usize, to: &str) -> String {
         )
     } else {
         format!(
-            "const say = (t) => {{ document.getElementById('status').textContent = t; }};\ndocument.getElementById('send').addEventListener('click', () => {{\n  {send}.then((r) => r.text().then(() => say(r.ok ? 'Sent' : 'Not sent')), () => say('Not sent'));\n}});"
+            "const say = (t) => {{ document.getElementById('status').textContent = t; }};\ndocument.getElementById('send').addEventListener('click', () => {{\n  setTimeout(() => {send}.then((r) => r.text().then(() => say(r.ok ? 'Sent' : 'Not sent')), () => say('Not sent')), {delay});\n}});"
         )
     };
     let count = "let n = 0;\ndocument.getElementById('count').addEventListener('click', () => { document.getElementById('counted').textContent = 'Counted ' + ++n; });";
-    shell("Send", &body, &format!("{script}\n{count}"))
+    let auto = if auto { "addEventListener('load', () => setTimeout(() => document.getElementById('send').click(), 300));" } else { "" };
+    shell("Send", &body, &format!("{script}\n{count}\n{auto}"))
 }
 
 /// `/s4c/downloads`: one link per download case, plus a script-made file.

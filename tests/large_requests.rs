@@ -25,6 +25,13 @@ const MB: usize = 1024 * 1024;
 const TEXT: usize = 8 * MB;
 const ZEROS: usize = 3 * MB;
 
+/// The page starts its request a second after the click, and the action waits
+/// for the result. Chrome's work on a large request delays every other answer,
+/// also the one that confirms where the click landed, for which Schlub allows
+/// 500 ms. A slow machine can miss that when both happen at once: an honest
+/// `outcome_unknown` (issue #28, seen on CI) that says nothing about requests.
+const LATER: &str = "delay=1000";
+
 struct H {
     fx: Fixture,
     c: Client,
@@ -59,7 +66,7 @@ impl H {
         assert!(o.ok, "{}", show(&o));
     }
 
-    /// Click "Send" and wait for `expect`.
+    /// Click "Send" and wait for `expect`. Open the page with [`LATER`] first.
     async fn send(&self, expect: Value) -> Outcome {
         self.call("act", json!({"kind": "click", "target": {"role": "button", "name": "Send"}, "expect": expect})).await
     }
@@ -112,7 +119,7 @@ async fn an_allowed_body_arrives_whole_whatever_its_size() {
         let mut said = Vec::new();
         for bytes in [SMALL, large] {
             let before = h.arrived().len();
-            h.open(&format!("kind={kind}&bytes={bytes}")).await;
+            h.open(&format!("{LATER}&kind={kind}&bytes={bytes}")).await;
             let o = h.send(status("Sent")).await;
             assert!(o.ok, "{kind} {bytes}: {}", show(&o));
             assert_eq!(h.arrived()[before..], [(bytes as u64, sha256_hex(&vec![byte; bytes]))], "{kind} {bytes}");
@@ -130,7 +137,7 @@ async fn an_allowed_body_arrives_whole_whatever_its_size() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_large_body_does_not_cost_the_quiet_stop() {
     let h = H::start().await;
-    h.open(&format!("kind=text&bytes={TEXT}")).await;
+    h.open(&format!("{LATER}&kind=text&bytes={TEXT}")).await;
     assert!(h.send(status("Sent")).await.ok);
     let o = h.call("act", json!({"kind": "click", "target": {"role": "button", "name": "Archive"}})).await;
     let e = o.error.as_ref().unwrap_or_else(|| panic!("{}", show(&o)));
@@ -148,7 +155,7 @@ async fn a_denied_body_never_leaves_whatever_its_size() {
         let mut said = Vec::new();
         for bytes in [SMALL, large] {
             let h = H::start().await;
-            h.open(&format!("kind={kind}&bytes={bytes}&to=denied")).await;
+            h.open(&format!("{LATER}&kind={kind}&bytes={bytes}&to=denied")).await;
             let o = h.send(status("Not sent")).await;
             assert!(o.ok, "{kind} {bytes}: {}", show(&o));
             h.names_the_refused_site(&o);
@@ -161,38 +168,42 @@ async fn a_denied_body_never_leaves_whatever_its_size() {
 }
 
 /// A form submission is a navigation: a different kind of request, decided
-/// against the page grants. Allowed, it arrives once; not granted, it is
-/// refused.
+/// against the page grants. Allowed, it arrives once and the tab follows; not
+/// granted, it is refused. The page submits by itself (see [`LATER`]); the tests
+/// above cover clicks and their warnings.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_large_form_navigates_or_is_refused_like_a_small_one() {
-    let (mut went, mut refused) = (Vec::new(), Vec::new());
     for bytes in [SMALL, TEXT] {
         let h = H::start().await;
-        h.open(&format!("kind=form&bytes={bytes}")).await;
-        let o = h.send(json!({"kind": "urlMatches", "pathPrefix": "/s4c/upload"})).await;
+        h.open(&format!("kind=form&auto=1&bytes={bytes}")).await;
+        let o = h.call("wait", json!({"until": {"kind": "urlMatches", "pathPrefix": "/s4c/upload"}})).await;
         assert!(o.ok, "{bytes}: {}", show(&o));
         let body = [b"t=".as_slice(), &vec![b'A'; bytes]].concat();
         assert_eq!(h.arrived(), [(body.len() as u64, sha256_hex(&body))], "{bytes}");
-        went.push(claims(&o));
+        assert!(o.warnings.is_empty(), "{bytes}: {}", show(&o));
 
-        h.open(&format!("kind=form&bytes={bytes}&to=denied")).await;
-        let o = h.call("act", json!({"kind": "click", "target": {"role": "button", "name": "Send"}})).await;
-        h.names_the_refused_site(&o);
-        assert_eq!(h.arrived().len(), 1, "only the allowed one arrived");
-        refused.push(claims(&o));
+        h.open(&format!("kind=form&auto=1&bytes={bytes}&to=denied")).await;
+        // Chrome puts its own "blocked" page in place of the form.
+        let o = h.call("wait", json!({"until": {"kind": "hidden", "target": {"role": "button", "name": "Send"}}})).await;
+        assert!(o.ok, "{bytes}: {}", show(&o));
+        let o = h.call("observe", json!({"view": "text"})).await;
+        assert!(show(&o).contains("ERR_BLOCKED_BY_CLIENT"), "{bytes}: {}", show(&o));
+        assert_eq!(h.fx.snapshot().denied_arrivals, 0, "{bytes}");
+        h.open("kind=text&bytes=1").await;
+        h.still_works().await;
+        assert_eq!(h.arrived().len(), 1, "{bytes}: only the allowed one arrived");
         h.close().await;
     }
-    assert_eq!(went[0], went[1]);
-    assert_eq!(refused[0], refused[1]);
 }
 
 /// The headers are the page's data too. One that no server would take fails
-/// for the page and leaves the session alone.
+/// for the page and leaves the session alone. The page sends it by itself
+/// (see [`LATER`]).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_huge_header_does_not_end_the_session() {
     let h = H::start().await;
-    h.open(&format!("kind=headers&bytes={}", 18 * MB)).await;
-    let o = h.send(status("Not sent")).await;
+    h.open(&format!("kind=headers&auto=1&bytes={}", 18 * MB)).await;
+    let o = h.call("wait", json!({"until": status("Not sent")})).await;
     assert!(o.ok, "{}", show(&o));
     h.still_works().await;
     h.close().await;
@@ -210,7 +221,10 @@ async fn a_granted_file_of_several_megabytes_is_sent() {
     let o = h.call("file", json!({"kind": "upload", "target": {"label": "Receipt"}, "files": ["scan"]})).await;
     let _ = std::fs::remove_file(&file);
     assert!(o.ok, "{}", show(&o));
-    let o = h.send(status("Sent 1 file")).await;
+    // This page sends at once, so only the result is checked here, not what
+    // the click could confirm (see `LATER`).
+    h.call("act", json!({"kind": "click", "target": {"role": "button", "name": "Send"}})).await;
+    let o = h.call("wait", json!({"until": status("Sent 1 file")})).await;
     assert!(o.ok, "{}", show(&o));
     assert_eq!(h.arrived(), [(bytes.len() as u64, sha256_hex(&bytes))]);
     h.close().await;
