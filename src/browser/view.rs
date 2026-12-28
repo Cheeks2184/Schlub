@@ -162,6 +162,20 @@ pub struct ViewSpec {
     pub depth: Option<u32>,
 }
 
+impl ViewSpec {
+    /// What a comparison of two such views leaves out, said in every delta and
+    /// every unmet `changedSince`. Without it "unchanged" reads as "the page
+    /// shows nothing new", which these records cannot support: a refusal in a
+    /// plain sentence changes no control, heading or status region.
+    pub fn not_compared(&self) -> &'static str {
+        if self.include_text {
+            "Compares this view's records only. Some page text, such as plain table cells, is not among them: `observe` with view \"text\" shows all visible text."
+        } else {
+            "Compares controls, headings and status regions only, not plain text: `observe` with view \"text\" shows what the page says."
+        }
+    }
+}
+
 /// One stored revision.
 #[derive(Debug, Clone)]
 pub struct Snapshot {

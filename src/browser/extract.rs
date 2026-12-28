@@ -20,13 +20,17 @@ use serde_json::{Value, json};
 use tokio::time::Instant;
 use url::Url;
 
-use super::index::{MAX_TEXT, PageIndex};
+use super::index::{ColumnMiss, MAX_TEXT, PageIndex};
 use super::locate::{Hit, fresh_index, is_page_too_large};
 use super::session::Session;
 use super::{BrowserError, Res};
 use crate::limits;
 use crate::protocol::outcome::ErrorCode;
 use crate::protocol::request::{ExtractArgs, Field, FieldRead, FieldType, Selector};
+
+/// The internal reason for a field whose column names no header; reported once
+/// per field as `unmatched`, never as a per-row issue.
+const UNKNOWN_COLUMN: &str = "unknown_column";
 
 /// Extractions kept per session (for cursors).
 const MAX_EXTRACTIONS: usize = 8;
@@ -47,6 +51,12 @@ pub struct Extraction {
     pub issues: Vec<(usize, String, &'static str)>,
     /// Rows missing a required field.
     pub invalid: Vec<usize>,
+    /// Fields whose `column` names no header of the table, for every row:
+    /// `(field key, column asked for, the table's header names)`, once per
+    /// field rather than one issue per row. Agents ignored a per-row `no_column` and read
+    /// the nulls as data (S13 T5); the header list lets them fix the name in
+    /// one call.
+    pub unmatched: Vec<(String, String, Vec<String>)>,
     /// More rows matched than are kept.
     pub capped: bool,
 }
@@ -119,12 +129,25 @@ impl Session {
             Err(e) if is_page_too_large(&e) => self.extract_parts(sel, e, deadline).await?,
             Err(e) => return Err(e),
         };
+        // A table's header row names the columns; it is not a data row. A row
+        // selector such as `{role: "row"}` matches it too, and agents then read
+        // "Order" as the first order (S13 T5: 10 of 14 such calls). Header rows
+        // are left out unless every row matched is one (the caller asked for
+        // the headers themselves).
+        let header = |(p, h): &(usize, Hit)| matches!(h, Hit::Node(i) if parts[*p].0.is_header_row(*i));
+        let hits = if hits.iter().all(header) { hits } else { hits.into_iter().filter(|h| !header(h)).collect() };
         let loader = parts[0].1.clone();
         let mut columns = vec!["ref".to_string()];
         columns.extend(a.fields.iter().map(|f| f.key.clone()));
         let mut rows = Vec::new();
         let mut issues = Vec::new();
         let mut invalid = Vec::new();
+        // Rows whose field named a column their table lacks, per field key,
+        // with the first such table's headers. Reported once as `unmatched`
+        // only when every row missed it (one table, a wrong name); when only
+        // some did (rows from several tables), each keeps a `no_column` issue.
+        let mut unknown: Vec<(String, String, Vec<String>, Vec<usize>)> = Vec::new();
+        let total_rows = hits.len();
         for (r, (p, hit)) in hits.into_iter().enumerate() {
             let (idx, row_loader) = &parts[p];
             let mut row = Vec::with_capacity(columns.len());
@@ -145,8 +168,22 @@ impl Session {
                     None => (Value::Null, Some("not_rendered")),
                     Some(i) => self.field(idx, i, f, deadline).await?,
                 };
-                if let Some(w) = why {
-                    issues.push((r, f.key.clone(), w));
+                match why {
+                    Some(UNKNOWN_COLUMN) => match unknown.iter_mut().find(|(k, ..)| k == &f.key) {
+                        Some(u) => u.3.push(r),
+                        None => {
+                            let heads = match (row_node, &f.column) {
+                                (Some(i), Some(c)) => match idx.cell_in_column(i, c) {
+                                    Err(ColumnMiss::Unknown(h)) => h,
+                                    _ => Vec::new(),
+                                },
+                                _ => Vec::new(),
+                            };
+                            unknown.push((f.key.clone(), f.column.clone().unwrap_or_default(), heads, vec![r]));
+                        }
+                    },
+                    Some(w) => issues.push((r, f.key.clone(), w)),
+                    None => {}
                 }
                 if v.is_null() && f.required {
                     bad = true;
@@ -158,7 +195,16 @@ impl Session {
             }
             rows.push(Value::Array(row));
         }
-        let x = Extraction { n: 0, loader, columns, rows, issues, invalid, capped };
+        let mut unmatched = Vec::new();
+        for (key, column, heads, missed) in unknown {
+            if missed.len() == total_rows {
+                unmatched.push((key, column, heads));
+            } else {
+                issues.extend(missed.into_iter().map(|r| (r, key.clone(), "no_column")));
+            }
+        }
+        issues.sort_by_key(|(r, ..)| *r);
+        let x = Extraction { n: 0, loader, columns, rows, issues, invalid, unmatched, capped };
         Ok(self.extracts.lock().expect("extracts poisoned").store(x))
     }
 
@@ -215,8 +261,9 @@ impl Session {
         let base = match &f.column {
             None => row,
             Some(c) => match idx.cell_in_column(row, c) {
-                Some(cell) => cell,
-                None => return Ok((Value::Null, Some("no_column"))),
+                Ok(cell) => cell,
+                Err(ColumnMiss::Unknown(_)) => return Ok((Value::Null, Some(UNKNOWN_COLUMN))),
+                Err(ColumnMiss::NoTable | ColumnMiss::NoCell) => return Ok((Value::Null, Some("no_column"))),
             },
         };
         let node = match &f.selector {
@@ -243,6 +290,25 @@ impl Session {
             },
         };
         let n = &idx.nodes[node];
+        // A column cell with no text but one checkbox, radio or switch reads
+        // as that control's state (`true`/`false`, or `"true"`/`"false"` as a
+        // string; `mixed` for a mixed box), as `read: "checked"` on it would:
+        // its text is always empty, whatever its state. The text view marks
+        // the same cells `[x]`/`[ ]`.
+        // Only for boolean and string fields: an integer or URL of a toggle
+        // has no meaning, and those keep the text path's `not_integer` or
+        // `not_url` (the empty cell text) rather than a state as a string.
+        if f.read == FieldRead::Text
+            && matches!(f.ty, FieldType::Boolean | FieldType::String)
+            && f.column.is_some()
+            && f.selector.is_none()
+            && let Some(t) = idx.lone_toggle(node)
+        {
+            return Ok(match idx.nodes[t].prop("checked").and_then(tristate) {
+                Some(b) => convert(Raw::Bool(b), f.ty),
+                None => (Value::Null, Some("mixed")),
+            });
+        }
         let raw = match f.read {
             FieldRead::Text => Raw::Text(n.text.clone(), n.text.len() >= MAX_TEXT),
             FieldRead::AccessibleName => Raw::Text(n.name.clone(), false),
@@ -370,6 +436,11 @@ fn page(x: &Extraction, offset: usize, limit: usize, document: &str) -> Value {
     if !invalid.is_empty() {
         out["invalid"] = json!(invalid);
     }
+    if !x.unmatched.is_empty() {
+        // Every page of the extraction carries it: no row had the column.
+        out["unmatched"] =
+            x.unmatched.iter().map(|(field, column, headers)| json!({"field": field, "column": column, "headers": headers})).collect();
+    }
     if let Some(n) = next {
         out["cursor"] = json!(format!("x{}+{n}", x.n));
     }
@@ -422,9 +493,11 @@ mod tests {
             rows: (0..5).map(|i| json!([format!("e{i}"), i])).collect(),
             issues: vec![(1, "a".into(), "missing"), (4, "a".into(), "missing")],
             invalid: vec![4],
+            unmatched: vec![("q".into(), "Quantity".into(), vec!["Order".into(), "Qty".into()])],
             capped: false,
         };
         let p = page(&x, 0, 2, "d1");
+        assert_eq!(p["unmatched"], json!([{"field": "q", "column": "Quantity", "headers": ["Order", "Qty"]}]));
         assert_eq!(p["rows"].as_array().unwrap().len(), 2);
         assert_eq!(p["cursor"], "x3+2");
         assert_eq!(p["issues"].as_array().unwrap().len(), 1);
@@ -433,5 +506,6 @@ mod tests {
         assert_eq!(p["invalid"], json!([4]));
         assert!(p.get("cursor").is_none());
         assert_eq!(p["total"], 5);
+        assert!(p.get("unmatched").is_some(), "every page of the extraction carries it");
     }
 }

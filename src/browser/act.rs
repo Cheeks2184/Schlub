@@ -63,6 +63,9 @@ const MODAL_PATIENCE: Duration = Duration::from_millis(1000);
 /// own element that is still rendering is waited for, a target that lives in
 /// a frame is reported without using up the deadline.
 const FRAME_ONLY_QUIET: Duration = Duration::from_millis(500);
+/// How close to its deadline a wait for a missing target starts looking for
+/// similar elements too, so the last answer before the deadline has them.
+const NEAR_MARGIN: Duration = Duration::from_millis(500);
 /// How long a dispatch whose guard could not be read waits for the tab's
 /// close to be reported before calling the input's destination unknown. A
 /// page that closes its own tab in answer to the input (`window.close()`)
@@ -661,7 +664,10 @@ enum Need {
 /// Why actionability is still pending, for the error if the deadline passes.
 #[derive(Debug, Clone)]
 enum Pending {
-    Missing(BrowserError),
+    /// Not there yet, with similar elements when they were looked for
+    /// (`Session::near_matches`): kept apart from the error's own candidates,
+    /// which end the wait sooner (`FRAME_ONLY_QUIET`).
+    Missing(BrowserError, Option<Vec<Value>>),
     Disabled,
     Readonly,
     Invisible,
@@ -781,7 +787,7 @@ impl<'a> Gate<'a> {
         if let Some(p) = self.expect
             && !self.mark.dispatched()
         {
-            let taken = s.sample(p, deadline).await.map_err(|e| e.phase("actionability"))?;
+            let taken = s.sample(p, deadline).await.map_err(|e| refused_by_expect(e).phase("actionability"))?;
             // An expectation that can never be decided (a revision never
             // issued or gone, a retired ref, a failed download) could only
             // turn the action into an unverifiable write: refuse it before any
@@ -882,7 +888,7 @@ impl Session {
                 }
                 Err(mut e) => {
                     e.retry = false;
-                    return Err(e);
+                    return Err(if gate.dispatched() { e } else { say_nothing_was_sent(e) });
                 }
                 Ok(d) => break d,
             }
@@ -907,7 +913,7 @@ impl Session {
                         err.detail = e.detail;
                         return Err(err);
                     }
-                    Err(e) => return Err(e.phase("verify")),
+                    Err(e) => return Err(refused_by_expect(e).phase("verify")),
                 }
                 evidence = json!({"kind": expect.kind_name(), "before": Value::Null, "after": true, "action": evidence});
                 verified = done.self_check != Some(false);
@@ -995,7 +1001,7 @@ impl Session {
                 "The page was still changing when the answer was prepared (animation, polling or a slow load).",
             ));
         }
-        let target = done.target.as_ref().map(Target::to_json);
+        let mut target = done.target.as_ref().map(Target::to_json);
         let mut data = json!({});
         if let Some(t) = &target {
             data["target"] = t.clone();
@@ -1036,14 +1042,14 @@ impl Session {
         if done.evidence["kind"] == "scrolledTo"
             && let Some(r) = done.target.as_ref().and_then(|t| t.r#ref.clone())
         {
-            let a = crate::protocol::request::ObserveArgs {
+            let found_args = |scope: Selector| crate::protocol::request::ObserveArgs {
                 view: crate::protocol::request::View::Semantic,
                 // The item's own text too: its controls alone ("Delete",
                 // "Open") do not say which item was found.
                 include_text: true,
                 max_bytes: FOUND_VIEW_BYTES,
                 max_nodes: FOUND_VIEW_NODES,
-                scope: Some(Selector::new(crate::protocol::request::SelectorKind::Ref(r))),
+                scope: Some(scope),
                 depth: None,
                 since: None,
                 cursor: None,
@@ -1051,7 +1057,34 @@ impl Session {
             };
             // Stored as implicit: it never becomes the default base of a
             // later delta (`return: "delta"`) or the page's reported revision.
-            if let Ok(v) = self.observe_implicit(&a, deadline).await {
+            let mut found =
+                self.observe_implicit(&found_args(Selector::new(crate::protocol::request::SelectorKind::Ref(r.clone()))), deadline).await;
+            // A virtual list draws its rows again once the scroll stops, so
+            // the item found at the end of the scroll is at once replaced by
+            // an identical one and its ref is stale before the answer goes out
+            // (S13 baseline: every scroll-to on T1's list answered a stale
+            // target and no found view, and Luna's next read failed in 7 of
+            // 10 sessions). Read the item again, once the page has settled, by
+            // the description the caller gave, inside the scrolled container.
+            if matches!(&found, Err(e) if e.code == ErrorCode::StaleRef)
+                && let Action::Scroll { to: Some(to), .. } = &args.action
+            {
+                self.settle_since(input_at, deadline).await;
+                let mut sel = to.clone();
+                if sel.within.is_none() {
+                    sel.within = args.target.clone().map(Box::new);
+                }
+                found = self.observe_implicit(&found_args(sel), deadline).await;
+                // The answer's target names the item as it is now.
+                if let Ok(v) = &found
+                    && let Some(fresh) = v["scope"].as_str()
+                {
+                    for t in [target.as_mut(), data.get_mut("target")].into_iter().flatten() {
+                        t["ref"] = json!(fresh);
+                    }
+                }
+            }
+            if let Ok(v) = found {
                 data["found"] = v;
             }
         }
@@ -1342,14 +1375,20 @@ impl Session {
         // cover by the same dialog, report it instead of using up the deadline.
         // Transient covers (spinners, toasts, animations) are still waited out.
         let mut modal_since: Option<(Value, Instant)> = None;
-        // A target found only inside frames, and the page's activity count
-        // when that was first seen: once the page has stayed quiet for
-        // FRAME_ONLY_QUIET the answer (with the frames' matches) is given
+        // A target not found but with candidates elsewhere (only inside
+        // frames, or in the section a `within` heading names), and the page's
+        // activity count when that was first seen: once the page has stayed
+        // quiet for FRAME_ONLY_QUIET the answer (with the candidates) is given
         // instead of waiting out the deadline.
         let mut frames_only: Option<(Instant, Option<u64>)> = None;
+        let started = Instant::now();
+        // Similar elements are looked for only when the wait is about to end:
+        // the search folds every name on the page.
+        let mut look_near = false;
         loop {
             self.check_alive().map_err(|e| e.phase("actionability"))?;
-            match self.ready_once(sel, need, false, &mut centered, deadline).await {
+            let near = look_near || Instant::now() + NEAR_MARGIN >= deadline;
+            match self.ready_once(sel, need, false, near, &mut centered, deadline).await {
                 Ok(Ok(r)) => return Ok(r),
                 Ok(Err(p)) => {
                     match &p {
@@ -1363,7 +1402,7 @@ impl Session {
                         },
                         _ => modal_since = None,
                     }
-                    if matches!(&p, Pending::Missing(e) if !e.candidates.is_empty()) {
+                    if matches!(&p, Pending::Missing(e, _) if !e.candidates.is_empty()) {
                         let now = self.activity_total(deadline).await.ok().flatten();
                         match frames_only {
                             Some((since, seen)) if seen == now => {
@@ -1375,6 +1414,27 @@ impl Session {
                         }
                     } else {
                         frames_only = None;
+                    }
+                    // Quiet stop (S13, on by default; `no-quiet-stop`): a
+                    // target that has not appeared while the page stayed quiet,
+                    // with no request in flight, is reported then instead of at
+                    // the deadline. Nothing has been sent, so stopping early is
+                    // safe: a target that comes later costs one more request
+                    // (S13 baseline: a target that was never coming waited the
+                    // full 10 s twelve times). Only a missing target stops
+                    // early. An action already sent always waits for its
+                    // `expect` until the deadline.
+                    if self.experiments.quiet_stop
+                        && let Pending::Missing(e, similar) = &p
+                        && e.candidates.is_empty()
+                        && self.quiet_stop_due(started).is_some_and(|due| Instant::now() >= due)
+                    {
+                        if similar.is_none() {
+                            // One more look, this time also for similar ones.
+                            look_near = true;
+                            continue;
+                        }
+                        return Err(stopped_quiet(p, started));
                     }
                     pending = p;
                 }
@@ -1394,12 +1454,14 @@ impl Session {
 
     /// One actionability attempt. `Ok(Err(pending))` means "not yet".
     /// `in_place`: measure without scrolling anything (`drag_ends`), so a
-    /// target outside the viewport stays pending.
+    /// target outside the viewport stays pending. `near`: when the target is
+    /// not there, also look for similar elements (`Session::near_matches`).
     async fn ready_once(
         &self,
         sel: &Selector,
         need: Need,
         in_place: bool,
+        near: bool,
         centered: &mut bool,
         deadline: Instant,
     ) -> Res<Result<Ready, Pending>> {
@@ -1414,7 +1476,9 @@ impl Session {
             // them): the page's own may still be rendering. `ready` stops
             // waiting once the page has been quiet for FRAME_ONLY_QUIET.
             Err(e) if e.code == ErrorCode::NotFound && !sel.is_ref() => {
-                return Ok(Err(Pending::Missing(e.phase("resolve"))));
+                let similar =
+                    if near && e.candidates.is_empty() { Some(self.near_matches(&idx, &loader, sel, deadline).await) } else { None };
+                return Ok(Err(Pending::Missing(e.phase("resolve"), similar)));
             }
             Err(e) => return Err(e.phase("resolve")),
         };
@@ -1501,7 +1565,7 @@ impl Session {
             let (idx2, loader2) = self.index_for(sel, deadline).await?;
             let again = match self.resolve_in(&idx2, &loader2, sel, deadline).await {
                 Ok(a) => a,
-                Err(e) if e.code == ErrorCode::NotFound && !sel.is_ref() => return Ok(Err(Pending::Missing(e.phase("resolve")))),
+                Err(e) if e.code == ErrorCode::NotFound && !sel.is_ref() => return Ok(Err(Pending::Missing(e.phase("resolve"), None))),
                 Err(e) => return Err(e.phase("resolve")),
             };
             if again.backend != t.backend || again.ctx != t.ctx || again.name != t.name || again.role != t.role {
@@ -2694,7 +2758,7 @@ impl Session {
     async fn ready_in_place(&self, sel: &Selector, need: Need, deadline: Instant) -> Res<Option<Ready>> {
         let mut centered = true;
         for _ in 0..IN_PLACE_SAMPLES {
-            match self.ready_once(sel, need, true, &mut centered, deadline).await? {
+            match self.ready_once(sel, need, true, false, &mut centered, deadline).await? {
                 Ok(r) => return Ok(Some(r)),
                 Err(Pending::Moving | Pending::Changing) if Instant::now() + SAMPLE < deadline => tokio::time::sleep(SAMPLE).await,
                 Err(_) => return Ok(None),
@@ -2874,6 +2938,15 @@ fn unmet(e: BrowserError, done: &Done, expect: &Predicate, loading: bool) -> Bro
         "will never appear: the download ended without completing (see detail.reason)".to_string()
     } else if permanent {
         "can never be checked (see detail.reason)".to_string()
+    } else if detail["observed"].as_array().is_some_and(|o| o.iter().any(|n| n["changedAfterInput"] == false)) {
+        // `changedSince` compares a stored view, and views leave text out: a
+        // page that answers in a plain sentence has changed without this
+        // seeing it (architecture review of S13, `silence.mjs`). So the
+        // message says what was compared, never that the page did not change.
+        format!(
+            "was not seen within {} ms. `changedSince` compares one view, which does not hold all of the page's text, so the page may have changed without it: `observe` with view \"text\" shows its text",
+            detail["waitedMs"].as_u64().unwrap_or(0)
+        )
     } else {
         format!("did not appear within {} ms", detail["waitedMs"].as_u64().unwrap_or(0))
     };
@@ -2893,9 +2966,75 @@ fn unmet(e: BrowserError, done: &Done, expect: &Predicate, loading: bool) -> Bro
     BrowserError::new(ErrorCode::OutcomeUnknown, message).phase("verify").detail(detail)
 }
 
+/// A missing target reported before the deadline because the page went quiet
+/// (`quiet_stop_due`). It says what Schlub saw, not what the page is doing: a
+/// timer with no activity before it looks the same (docs/s13.md).
+fn stopped_quiet(p: Pending, started: Instant) -> BrowserError {
+    let quiet = super::predicate::QUIET_STOP.as_millis() as u64;
+    let mut e = not_ready(p);
+    e.message = format!(
+        "{} Nothing was sent. Schlub stopped waiting after {} ms: for {quiet} ms it saw no page activity and no request in flight.",
+        e.message,
+        started.elapsed().as_millis()
+    );
+    let mut detail = e.detail.take().filter(Value::is_object).unwrap_or_else(|| json!({}));
+    detail["quiet"] = json!({"quietMs": quiet});
+    e.detail = Some(detail);
+    e
+}
+
+/// Refusals that say nothing about whether the action ran. Read on its own,
+/// "the part of the page you chose is too large to read" sounds like an answer
+/// about a read made after the action: in S13's final matched run GPT-6 Luna
+/// took it to mean its click had worked, and reported a false success
+/// (evidence/s13/increments, L4-visible seed 8).
+fn is_request_refusal(code: ErrorCode) -> bool {
+    matches!(code, ErrorCode::BudgetExceeded | ErrorCode::InvalidRequest | ErrorCode::Unsupported)
+}
+
+/// An action whose `expect` could not be read before its input, so the input
+/// was never sent. The message says that first, then which part of the request
+/// to change; `detail.in` is `"expect"`. Same code and effect (`none`).
+fn refused_by_expect(mut e: BrowserError) -> BrowserError {
+    if !is_request_refusal(e.code) {
+        return e;
+    }
+    let reason = e.detail.as_ref().and_then(|d| d["reason"].as_str()).unwrap_or_default();
+    e.message = if e.message == super::locate::TOO_LARGE_ADVICE {
+        // The general advice reads as if the action's own target were the
+        // problem. In the S13 targeted runs every one of 29 such refusals had
+        // a scoped target and an expectation naming a target with no `within`
+        // (usually the page's status line), and agents retried the target.
+        "Nothing was sent: the action's `expect` names a target with no `within`, and this page is too large \
+         to find it on the whole page. Give the expectation's target a `within` naming the part where the \
+         result will show (often the same part as the action; `detail.scopes` lists parts), or a ref from \
+         a read of that part."
+            .into()
+    } else if reason == "scope_too_large" {
+        "Nothing was sent, so the action has not happened: the part of the page its `expect` names is itself too large to read. \
+         Expect something smaller (a status message, one row, one button) and send the action again."
+            .into()
+    } else {
+        format!("Nothing was sent, so the action has not happened: its `expect` could not be checked. {}", e.message)
+    };
+    let mut detail = e.detail.take().filter(Value::is_object).unwrap_or_else(|| json!({}));
+    detail["in"] = json!("expect");
+    e.detail = Some(detail);
+    e
+}
+
+/// A page or part too large to read, met before the input: the refusal says
+/// that nothing was sent (see [`is_request_refusal`]).
+fn say_nothing_was_sent(mut e: BrowserError) -> BrowserError {
+    if e.code == ErrorCode::BudgetExceeded && !e.message.contains("Nothing was sent") {
+        e.message = format!("Nothing was sent, so the action has not happened. {}", e.message);
+    }
+    e
+}
+
 fn not_ready(p: Pending) -> BrowserError {
     match p {
-        Pending::Missing(e) => e,
+        Pending::Missing(e, similar) => super::locate::with_similar(e, similar.unwrap_or_default()),
         Pending::Disabled => {
             BrowserError::new(ErrorCode::NotActionable, "The target stayed disabled until the deadline.").phase("actionability")
         }

@@ -273,8 +273,10 @@ impl S {
                     )
                     .await;
                 let res = r.get("result").unwrap_or_else(|| panic!("tools/call failed at the protocol level: {r}"));
-                assert_eq!(res["isError"], json!(res["structuredContent"]["ok"] != json!(true)), "{res}");
-                res["structuredContent"].clone()
+                // The text copy: the only one by default since S13 (`single-copy`).
+                let o: Value = serde_json::from_str(res["content"][0]["text"].as_str().expect("text content")).unwrap();
+                assert_eq!(res["isError"], json!(o["ok"] != json!(true)), "{res}");
+                o
             }
         }
     }

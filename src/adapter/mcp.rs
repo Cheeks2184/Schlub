@@ -13,8 +13,9 @@
 //! Tools are projected from the operation registry: `schlub_<op>` takes the
 //! operation's `args` plus optional `id` (operation ID, generated when omitted)
 //! and `timeoutMs`. Each call runs through the same controller, ledger and policy
-//! as every other adapter. The result's text content is the compact JSON result;
-//! `structuredContent` carries the same object for clients that negotiate it.
+//! as every other adapter. The result's text content is the compact JSON result,
+//! sent once; with `--experiment no-single-copy`, `structuredContent` also
+//! carries the same object for clients that negotiate it.
 //! `isError` is `!ok`. `notifications/cancelled` cancels the matching call, whose
 //! response is then suppressed as the specification requires; its receipt stays
 //! available through `schlub_request`.
@@ -80,6 +81,9 @@ struct Server {
     /// never mistaken for one about an unknown request.
     calls: Mutex<HashMap<RpcId, watch::Sender<bool>>>,
     next_id: AtomicU64,
+    /// No `structuredContent` copy of a result (the default;
+    /// `no-single-copy` restores it).
+    single_copy: bool,
 }
 
 /// Serve until end of input or a termination signal.
@@ -93,6 +97,7 @@ where
         era: Mutex::new(Era::Unknown),
         calls: Mutex::default(),
         next_id: AtomicU64::new(1),
+        single_copy: controller.experiments().single_copy,
     });
     let (writer, mut out_closed, writer_task) = Writer::spawn(output);
     let mut reader = LineReader::new(input, limits::MAX_FRAME_BYTES);
@@ -304,6 +309,7 @@ impl Server {
         // Project the tool call onto the wire request. Envelope fields are lifted
         // out of the arguments; everything else is the operation's args and is
         // validated by the same parser as every other adapter.
+        let caller_id = args.contains_key("id");
         let op_id = match args.remove("id") {
             Some(Value::String(s)) => s,
             Some(other) => other.to_string(),
@@ -332,7 +338,7 @@ impl Server {
         request["args"] = Value::Object(args);
         let body = serde_json::to_vec(&request).expect("request serializes");
         let cancelled = cancel.clone();
-        let outcome = self.controller.call(&body, cancel).await;
+        let outcome = self.controller.call_as(&body, cancel, caller_id).await;
         if cancelled.is_some_and(|c| *c.borrow()) {
             // The client abandoned this call: send nothing further for it.
             return None;
@@ -343,11 +349,15 @@ impl Server {
             "content": [{"type": "text", "text": text}],
             "isError": !outcome.ok,
         });
-        let structured = modern
-            || match *self.era.lock().expect("era poisoned") {
-                Era::Legacy(v) => v >= "2025-06-18",
-                Era::Unknown => true,
-            };
+        // Optional without an output schema (MCP 2025-06-18), and a second
+        // copy of the same JSON: a host that hands a script the whole result
+        // sends the model both (S13, Codex code mode).
+        let structured = !self.single_copy
+            && (modern
+                || match *self.era.lock().expect("era poisoned") {
+                    Era::Legacy(v) => v >= "2025-06-18",
+                    Era::Unknown => true,
+                });
         if structured {
             result["structuredContent"] = value;
         }

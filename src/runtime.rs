@@ -28,20 +28,25 @@ pub struct RunConfig {
     /// Run every capability check even for builds the manifest vouches for
     /// (`doctor`). Otherwise checks run only for unverified builds.
     pub always_check: bool,
-    /// Measurement switches chosen by the operator (`--experiment`). All off
-    /// by default; never settable through a request.
+    /// Measurement switches chosen by the operator (`--experiment`). Never
+    /// settable through a request.
     pub experiments: Experiments,
     /// The operator's file grants (S4c, `--upload`, `--download-dir`). Empty
     /// by default: uploads and downloads are then refused.
     pub grants: Arc<crate::transfer::Grants>,
 }
 
-/// S4a measured experiments (docs/s4a.md#experiments). Each changes default
-/// behaviour only when the operator starts Schlub with `--experiment NAME`, so
-/// a benchmark can compare it with the default on identical tasks. Requests,
-/// tool lists and instructions are the same either way; `session info` reports
-/// which are on so results are never mistaken for the default.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+/// Operator switches (docs/s4a.md#experiments, docs/s13.md#correctness-changes).
+/// Each departs from the default only when the operator starts Schlub with
+/// `--experiment NAME`, so a benchmark can compare it with the default on
+/// identical tasks. Requests, tool lists and instructions are the same either
+/// way; `session info` reports every switch that departs from the default, so
+/// results are never mistaken for it.
+///
+/// Three turn a measured experiment on. The two `no-…` switches turn off a
+/// default taken from S13: `no-single-copy` is also the compatibility option
+/// for a client that reads only `structuredContent`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Experiments {
     /// #9: an action that can write and names no `return` answers with a delta
     /// of the newest view instead of a summary.
@@ -52,25 +57,43 @@ pub struct Experiments {
     /// Scale: a `scope` or `within` that can be counted over the whole document
     /// is read on its own (its subtree) even when the whole page would fit.
     pub scoped_reads: bool,
+    /// On by default: an action whose target is not on the page stops waiting
+    /// for it once the page has been quiet for a while, instead of at the
+    /// deadline. Nothing has been sent by then. Tracks the tab's requests
+    /// (`Network.enable`) to know. It never shortens the wait for an `expect`.
+    pub quiet_stop: bool,
+    /// On by default: an MCP result carries its JSON once, as text, without
+    /// the `structuredContent` copy. Other adapters are unaffected.
+    pub single_copy: bool,
+}
+
+impl Default for Experiments {
+    fn default() -> Self {
+        Experiments { write_delta: false, network_hints: false, scoped_reads: false, quiet_stop: true, single_copy: true }
+    }
 }
 
 impl Experiments {
-    pub const NAMES: &'static [&'static str] = &["write-delta", "network-hints", "scoped-reads"];
+    /// Every switch an operator can name, in report order.
+    pub const NAMES: &'static [&'static str] = &["write-delta", "network-hints", "scoped-reads", "no-quiet-stop", "no-single-copy"];
 
-    /// Turn one on by name. Unknown names are refused, never ignored.
+    /// Apply one switch by name. Unknown names are refused, never ignored.
     pub fn enable(&mut self, name: &str) -> Result<(), String> {
         match name {
             "write-delta" => self.write_delta = true,
             "network-hints" => self.network_hints = true,
             "scoped-reads" => self.scoped_reads = true,
+            "no-quiet-stop" => self.quiet_stop = false,
+            "no-single-copy" => self.single_copy = false,
             other => return Err(format!("unknown experiment {other:?} (known: {})", Self::NAMES.join(", "))),
         }
         Ok(())
     }
 
-    /// The names of those that are on.
+    /// The names of the switches that depart from the default.
     pub fn enabled(&self) -> Vec<&'static str> {
-        let on = [self.write_delta, self.network_hints, self.scoped_reads];
+        // Sized by NAMES: a switch added to one and not the other fails to compile.
+        let on: [bool; Self::NAMES.len()] = [self.write_delta, self.network_hints, self.scoped_reads, !self.quiet_stop, !self.single_copy];
         Self::NAMES.iter().zip(on).filter(|(_, b)| *b).map(|(n, _)| *n).collect()
     }
 }

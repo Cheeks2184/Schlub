@@ -106,10 +106,17 @@ fn unframe(transport: &Transport, line: &Value) -> Option<Value> {
     }
     let result = line.get("result")?;
     match transport {
+        // The text content is the result every MCP client reads. Since S13,
+        // Schlub sends it once by default (`single-copy`); with
+        // `--experiment no-single-copy` it also sends `structuredContent`,
+        // which must then be the same object. The outcome is graded the same
+        // way in both forms.
         Transport::Mcp => {
-            let structured = result.get("structuredContent")?.clone();
             let text: Value = serde_json::from_str(result.get("content")?.get(0)?.get("text")?.as_str()?).ok()?;
-            (text == structured).then_some(structured)
+            match result.get("structuredContent") {
+                None => Some(text),
+                Some(structured) => (*structured == text).then_some(text),
+            }
         }
         _ => Some(result.clone()),
     }
@@ -520,6 +527,25 @@ mod oracle_tests {
     //! Negative controls for the grader's own observations: each must detect the
     //! failure it exists to catch, or a passing S1 result would mean nothing.
     use super::*;
+
+    /// The MCP grader reads the text copy, with or without `structuredContent`
+    /// (S13 `single-copy` default), and refuses two copies that disagree or a
+    /// response that is not the expected one.
+    #[test]
+    fn mcp_outcomes_are_read_from_either_form_and_copies_must_agree() {
+        let outcome = serde_json::json!({"v": 1, "id": "a", "ok": true, "effect": "verified"});
+        let text = outcome.to_string();
+        let one = serde_json::json!({"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": text}], "isError": false}});
+        assert_eq!(unframe(&Transport::Mcp, &one), Some(outcome.clone()), "text only");
+        let both = serde_json::json!({"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": text}], "structuredContent": outcome, "isError": false}});
+        assert_eq!(unframe(&Transport::Mcp, &both), Some(outcome.clone()), "both copies");
+        let differ = serde_json::json!({"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": text}], "structuredContent": {"ok": false}}});
+        assert_eq!(unframe(&Transport::Mcp, &differ), None, "copies that disagree");
+        let other_id = serde_json::json!({"jsonrpc": "2.0", "id": 2, "result": {"content": [{"type": "text", "text": text}]}});
+        assert_eq!(unframe(&Transport::Mcp, &other_id), None);
+        let no_text = serde_json::json!({"jsonrpc": "2.0", "id": 1, "result": {"structuredContent": outcome}});
+        assert_eq!(unframe(&Transport::Mcp, &no_text), None, "the text copy is required");
+    }
 
     #[test]
     fn detects_a_listening_socket_in_the_tree() {

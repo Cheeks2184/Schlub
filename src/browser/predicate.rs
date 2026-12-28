@@ -56,6 +56,11 @@ const SAMPLE: Duration = Duration::from_millis(100);
 /// changes continuously cannot make a wait spin on full tree reads.
 const MIN_SPACING: Duration = Duration::from_millis(30);
 
+/// Quiet stop: how long a page must stay quiet before a target that is not
+/// there is reported as missing. Above every delayed control in the fixtures
+/// (at most 1.5 s), and short against the 10 s default deadline.
+pub const QUIET_STOP: Duration = Duration::from_millis(2000);
+
 /// Do two record lists match once the `focused` state is left out?
 fn same_ignoring_focus(a: &[Value], b: &[Value]) -> bool {
     fn strip(r: &Value) -> Value {
@@ -772,7 +777,7 @@ impl Session {
             // document then, or the scope was gone): the caller's revision decides.
             None => {
                 if !since_rev {
-                    pass.note(json!({"condition": "changedSince", "revision": format!("r{rev}"), "changed": false}));
+                    pass.note(json!({"condition": "changedSince", "revision": format!("r{rev}"), "changed": false, "note": base.spec.not_compared()}));
                 }
                 Tri::from_bool(since_rev)
             }
@@ -783,13 +788,13 @@ impl Session {
             Some(Some(pre)) => {
                 let after_input = !same_ignoring_focus(&records, &pre);
                 if !after_input {
-                    let mut n = json!({"condition": "changedSince", "revision": format!("r{rev}"), "changedAfterInput": false});
+                    let mut n = json!({"condition": "changedSince", "revision": format!("r{rev}"), "changedAfterInput": false, "note": base.spec.not_compared()});
                     if since_rev {
                         // T8 in the S3 baseline: the only difference from the
                         // caller's revision is the action's own preparation.
                         n["changedBeforeInput"] = json!(true);
                         n["why"] = json!(
-                            "The view differs from the revision only by changes made before the input (scrolling the target into view). Nothing changed after the input."
+                            "The view differs from the revision only by changes made before the input (scrolling the target into view)."
                         );
                     }
                     pass.note(n);
@@ -810,6 +815,26 @@ impl Session {
     /// against the views sampled just before the input ([`Session::sample`]).
     pub async fn verify_after_input(&self, p: &Predicate, sample: &Sample, deadline: Instant) -> Res<Value> {
         self.wait_in(p, None, Some(sample.bases.clone()), sample.downloads_mark, deadline).await
+    }
+
+    /// Quiet stop (S13 H6): when a wait for a target that is not there may
+    /// end. The page must have been quiet for [`QUIET_STOP`] since the later
+    /// of `from`, its last DOM activity report and its last request start or
+    /// end, with no navigation pending, no request of the tab in flight and no
+    /// dialog open. Returns the instant it may stop (in the future while quiet
+    /// so far) or None while the page is busy.
+    ///
+    /// What it cannot see, and so can stop too early on: a target that comes
+    /// from a timer longer than [`QUIET_STOP`] with no activity before it, and
+    /// requests made by out-of-process frames or workers.
+    pub(super) fn quiet_stop_due(&self, from: Instant) -> Option<Instant> {
+        self.state.with(|s| {
+            if s.nav_pending || s.dialog.is_some() || s.net_untracked || !s.net_inflight.is_empty() {
+                return None;
+            }
+            let since = [Some(from), s.last_change, s.net_last].into_iter().flatten().max().unwrap_or(from);
+            Some(since + QUIET_STOP)
+        })
     }
 
     async fn wait_in(

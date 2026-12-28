@@ -198,7 +198,7 @@ fn refusals_carry_the_same_detail_through_persistent_adapters() {
     assert_eq!((code, err.as_str()), (0, ""));
     let r: Value = serde_json::from_str(out.lines().next().unwrap()).unwrap();
     assert_eq!(r["result"]["isError"], true);
-    let mcp_o = r["result"]["structuredContent"].clone();
+    let mcp_o: Value = serde_json::from_str(r["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
 
     for (name, o) in [("stdio", &stdio_o), ("mcp", &mcp_o)] {
         assert_eq!(o["error"]["code"], "engine_incompatible", "{name}: {o}");
@@ -273,7 +273,8 @@ fn made_up_ids_never_collide_with_chosen_ones() {
         writeln!(input, "{tool}").unwrap();
         let mut line = String::new();
         output.read_line(&mut line).unwrap();
-        serde_json::from_str::<Value>(&line).unwrap()["result"]["structuredContent"].clone()
+        let r = serde_json::from_str::<Value>(&line).unwrap();
+        serde_json::from_str::<Value>(r["result"]["content"][0]["text"].as_str().unwrap()).unwrap()
     };
     let go = json!({"kind": "go", "url": "http://127.0.0.1:9/"});
     let mut chosen = go.clone();

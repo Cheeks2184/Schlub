@@ -303,6 +303,8 @@ pub fn page_html(name: &str, query: &str) -> Result<String, PageError> {
         "forms" => forms_page(seed),
         "cart" => cart_page(seed),
         "table" => table_page(seed),
+        "tables" => tables_page(seed),
+        "plain" => plain_page(seed),
         "settle" => settle_page(query, seed)?,
         "stale" => stale_page(seed),
         "nav" => nav_page(query, seed)?,
@@ -1678,6 +1680,72 @@ fn table_page(seed: u32) -> String {
     document("table", "Orders", seed, TABLE_CSS, &body, "")
 }
 
+/// `tables`: the hard cases for reading tables (S13 review of the text view's
+/// checkbox marks and of extraction). A hidden table whose row has the same
+/// text as a visible one but the opposite checkbox state; a "Team" table with
+/// a header row, two rows with an Active checkbox and a footer row of `th`
+/// cells (Chrome makes those column headers too, yet the row is data); two
+/// one-row tables with the identical line `Ann<TAB>`, one with an unchecked
+/// box and one without; a block row `Cy` (unchecked) and an inline table's row
+/// `Cy` (checked) whose text shares a line with "Note"; a "Contacts" table
+/// with a two-row header group; and a "Prices" table with other columns. A
+/// "Dues" table hides a checked box with `display:none`: in Eve's row it is
+/// the only one, in Fay's it sits beside a visible unchecked one (PR #21
+/// review: a hidden box is not the cell's state).
+/// Static: the page records nothing.
+fn tables_page(seed: u32) -> String {
+    let body = r##"<h1>Tables</h1>
+<div style="display:none"><table aria-label="Archive"><tr><td>Alice</td><td><input type="checkbox" aria-label="Alice archived" checked></td></tr></table></div>
+<table aria-label="Team">
+<thead><tr><th scope="col">Name</th><th scope="col">Active</th></tr></thead>
+<tbody><tr><td>Alice</td><td><input type="checkbox" aria-label="Alice active"></td></tr><tr><td>Bob</td><td><input type="checkbox" aria-label="Bob active" checked></td></tr></tbody>
+<tfoot><tr><th>Total</th><th>1</th></tr></tfoot>
+</table>
+<table aria-label="Notes"><tr><td>Ann</td><td></td></tr></table>
+<table aria-label="Flags"><tr><td>Ann</td><td><input type="checkbox" aria-label="Ann flagged"></td></tr></table>
+<table aria-label="People"><tr><td>Cy</td><td><input type="checkbox" aria-label="Cy invited"></td></tr></table>
+<div>Note <table aria-label="Inline" style="display:inline-table"><tr><td>Cy</td><td><input type="checkbox" aria-label="Cy inline" checked></td></tr></table></div>
+<table aria-label="Dues"><tr><td>Eve</td><td><input type="checkbox" aria-label="Eve dues" style="display:none" checked></td></tr><tr><td>Fay</td><td><input type="checkbox" aria-label="Fay old dues" style="display:none" checked><input type="checkbox" aria-label="Fay dues"></td></tr></table>
+<table aria-label="Contacts">
+<thead><tr><th scope="col">Name</th><th scope="colgroup" colspan="2">Contact</th></tr><tr><th scope="col">Who</th><th scope="col">Email</th><th scope="col">Phone</th></tr></thead>
+<tbody><tr><td>Dee</td><td>dee@example.test</td><td>555</td></tr></tbody>
+</table>
+<table aria-label="Prices">
+<thead><tr><th scope="col">Item</th><th scope="col">Price</th></tr></thead>
+<tbody><tr><td>Mug</td><td>4</td></tr></tbody>
+</table>"##;
+    document("tables", "Tables", seed, TABLE_CSS, body, "")
+}
+
+const PLAIN_JS: &str = r##"
+document.getElementById('supplier').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  setTimeout(() => { document.getElementById('problem').textContent = 'Tax code must have nine digits. Nothing was saved.'; }, 250);
+});
+document.getElementById('label').addEventListener('click', () => {
+  ledger('label', 'leith');
+  document.getElementById('made').textContent = 'Label ready. Tracking code QX-48213.';
+});
+"##;
+
+/// `plain`: a page that answers in plain paragraphs, with no live region, role
+/// or state change, as much of the web does (architecture review of S13). Save
+/// supplier refuses with an error 250 ms later and records nothing; Create
+/// label records `label leith` and shows a tracking code. Views of controls
+/// hold neither sentence, so no answer may claim that the page showed nothing.
+/// Its names are also the near misses of the missing-target tests.
+fn plain_page(seed: u32) -> String {
+    let body = r##"<h1>New supplier</h1>
+<form id="supplier"><label>Name <input value="Aldgate Paper"></label> <label>Tax code <input value="77-1"></label>
+<p id="problem"></p>
+<button>Save supplier</button></form>
+<section aria-label="Parcel"><button type="button" id="label">Create label</button> <button type="button">Print label 2</button>
+<p id="made"></p></section>
+<p>Terms were last changed on 3 May.</p>
+<a href="/s3/tables">Review order</a>"##;
+    document("plain", "New supplier", seed, "", body, PLAIN_JS)
+}
+
 const STALE_JS: &str = r##"
 const staleList = document.getElementById('items');
 let staleData = [{ key: 'A', name: 'Item A' }, { key: 'B', name: 'Item B' }, { key: 'C', name: 'Item C' }];
@@ -1882,6 +1950,8 @@ mod tests {
             "forms",
             "cart",
             "table",
+            "tables",
+            "plain",
             "stale",
             "nav",
             "settle",
