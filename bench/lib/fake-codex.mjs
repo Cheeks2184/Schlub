@@ -11,11 +11,12 @@
 // Default: it prints the minimal `codex exec --json` stream (thread, turn, a final message,
 // turn.completed with zero usage). BENCH_STANDIN_DRIVE=1: it drives the configured MCP server
 // (lib/standin.mjs) and prints each call as an mcp_tool_call item, as Codex does. Usage is
-// synthetic. It always reports failure: it never performs the task.
+// synthetic. It always reports failure: it never performs the task. BENCH_STANDIN_DRIVE=script: the
+// calls and the final message come from the session scripted for this prompt (lib/standin.mjs).
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { driveMcp, taskUrl, STANDIN_FINAL } from "./standin.mjs";
+import { driveMcp, scriptedSession, taskUrl, STANDIN_FINAL } from "./standin.mjs";
 import { CODEX_FEATURES_OFF, parseCodexConfig as parseConfig } from "../agent/harnesses.mjs";
 
 const argv = process.argv.slice(2);
@@ -51,11 +52,16 @@ if (servers.length > 1 || (servers.length === 1 && servers[0] !== "browser")) fa
 const usage = { input_tokens: 0, cached_input_tokens: 0, output_tokens: 0, reasoning_output_tokens: 0 };
 out({ type: "thread.started", thread_id: "standin" });
 out({ type: "turn.started" });
-if (process.env.BENCH_STANDIN_DRIVE === "1") {
+let final = STANDIN_FINAL;
+if (["1", "script"].includes(process.env.BENCH_STANDIN_DRIVE)) {
   const server = cfg.mcp_servers?.browser;
   if (!server) fail("drive mode needs an MCP server (CLI arms are not driven on Codex)");
   try {
-    const run = await driveMcp({ argv: [server.command, ...(server.args ?? [])], env: server.env ?? {}, url: taskUrl(argv[argv.length - 1]) });
+    const prompt = argv[argv.length - 1];
+    const session = scriptedSession(prompt);
+    final = session?.final ?? final;
+    const k = session?.tokens ?? 1;
+    const run = await driveMcp({ argv: [server.command, ...(server.args ?? [])], env: server.env ?? {}, url: taskUrl(prompt), session });
     // The layout codex-cli 0.180.0 emits for a code-mode model (seen in the pilot probe): one
     // exec cell (`tool_call`) that starts, the browser calls it makes, each started and then
     // completed, and the cell's completion.
@@ -69,10 +75,10 @@ if (process.env.BENCH_STANDIN_DRIVE === "1") {
       });
     });
     out({ type: "item.completed", item: { id: "cell_0", type: "tool_call", tool: "exec" } });
-    Object.assign(usage, { input_tokens: 8000 * run.steps.length, cached_input_tokens: 4000 * run.steps.length, output_tokens: 40 });
+    Object.assign(usage, { input_tokens: 8000 * run.steps.length * k, cached_input_tokens: 4000 * run.steps.length * k, output_tokens: 40 * k });
   } catch (e) {
     fail(`stand-in drive failed: ${e.stack ?? e}`);
   }
 }
-out({ type: "item.completed", item: { id: "item_final", type: "agent_message", text: STANDIN_FINAL } });
+out({ type: "item.completed", item: { id: "item_final", type: "agent_message", text: final } });
 out({ type: "turn.completed", usage, standin: true });

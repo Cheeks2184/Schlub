@@ -43,6 +43,9 @@ export function resumeConflict(first, next) {
     ["Schlub binary", first.binaries?.schlub?.sha256, next.binaries?.schlub?.sha256],
     ["fixture binary", first.binaries?.fixture?.sha256, next.binaries?.fixture?.sha256],
     ["held-out suite", first.heldout?.manifestSha256, next.heldout?.manifestSha256],
+    // The code that graded the first sessions grades the rest. The record itself may be newer.
+    ["held-out grading code", first.heldout?.preflight?.harnessSha256, next.heldout?.preflight?.harnessSha256],
+    ["held-out stand-in", first.heldout?.standIn, next.heldout?.standIn],
     // The conditions each session runs under.
     ["tool-call limit", first.maxTurns, next.maxTurns],
     ["time limit", first.timeoutMs, next.timeoutMs],
