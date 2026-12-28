@@ -156,6 +156,14 @@ The original T6, T7 and T8 pages are silent: the server records the write and th
 
 Any other value answers `400`. The benchmark's T6-visible, T7-visible and T8-visible tasks use `visible` ([bench](../bench/README.md#visible-result-variants)).
 
+### `tables`: hard cases for reading tables
+
+Static, records nothing (S13 review). A hidden table whose row reads like a visible one but with the opposite checkbox state; a "Team" table (header row, two rows with an Active checkbox, a footer row of `th` cells, which Chrome also exposes as column headers but which is data); two one-row tables whose rows have the identical text `Ann`, one with an unchecked box and one with none; a block row `Cy` and an inline table's row `Cy` that shares a line with other text; a "Contacts" table with a two-row header group; and a "Prices" table with other columns. The text view must mark only rows it can place without doubt, and extraction must skip only the row that names the columns.
+
+### `plain`: answers in plain paragraphs
+
+A supplier form and a parcel section with no live region, role or state change (S13 architecture review). `Save supplier` shows a refusal in a `<p>` 250 ms later and records nothing. `Create label` records `label leith` and shows a tracking code in a `<p>`. A view of controls holds neither sentence, so no answer may claim that the page showed nothing. The button names are also the near misses for the missing-target tests.
+
 ### `protected`: values a tool must never reveal
 
 `/s3/protected` (`Account`): `City` (`Springfield`) and `Passenger` (`Ada`) are ordinary fields. `Password`, `Code` (`autocomplete="one-time-code"`), `Card` (`cc-number`), `Answer` (masked with `-webkit-text-security`), `PIN` (by its label) and `Note` (a textarea named `api_token`) hold synthetic markers `MARKER-PW-1` … `MARKER-TOKEN-6`. A test fails if any marker appears in any answer, error, batch result or replay. `Save` records the two ordinary values.

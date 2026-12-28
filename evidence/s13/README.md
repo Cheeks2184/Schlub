@@ -152,3 +152,7 @@ The only production change against main is `src/protocol/outcome.rs` and `src/pr
 - **Codex nested calls** were observed in the pilot probes ([rules](../../docs/benchmarks.md#replacement-benchmark), "Pilot probes with a model"): the browser calls inside an `exec` script are reported as separate items, and the scripts are counted apart as `codeCells`.
 - **agent-browser on Codex** is dropped by the maintainer's decision (2026-12-25): its shell cannot run sandboxed on this host, and the host's sandbox restrictions stay as they are.
 - **Native integrations** (Claude in Chrome, the Codex app browser) are not testable on this host; reasons in the [probe record](../../docs/benchmarks.md#baselines).
+
+## Architectural review and correctness changes
+
+The review's two central findings, reproduced with its probes and with a separate one: [architecture-review-reproduction](architecture-review-reproduction/README.md). Checks on the correctness branch: [correctness-changes](correctness-changes/README.md).
