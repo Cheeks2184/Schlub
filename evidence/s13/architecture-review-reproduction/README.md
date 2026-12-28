@@ -12,7 +12,7 @@
 | Browser | Google Chrome 159.0.8154.112, headless, Linux x86-64 |
 | `main` | Release build of `82ff282` (same `src/` as the baseline `9ac3c8f`) |
 | `A` | Release build of `6284831`, candidate A (same `src/` as the sealed candidate `c4730b5`) |
-| `extracted` | Release build of `a1c616e`, the [correctness changes](../../../docs/s13.md#correctness-changes) |
+| `extracted` | Release build of `5bd660b`, the [correctness changes](../../../docs/s13.md#correctness-changes) |
 | Other tools | Chrome DevTools MCP 1.17.0, Playwright MCP 0.0.88 |
 
 ## 1. The review's own probes

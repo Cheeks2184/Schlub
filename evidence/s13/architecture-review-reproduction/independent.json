@@ -34,7 +34,7 @@
      "phase": "verify",
      "retryable": false,
      "next": "inspect_receipt",
-     "message": "The input reached its target, but the expected result did not appear within 4960 ms. Do not repeat the action: the site may already have acted on it. Read detail.observed and send the observe in detail.check. If nothing there shows the result, report the action as sent but unconfirmed, not as failed.",
+     "message": "The input reached its target, but the expected result did not appear within 4972 ms. Do not repeat the action: the site may already have acted on it. Read detail.observed and send the observe in detail.check. If nothing there shows the result, report the action as sent but unconfirmed, not as failed.",
      "detail": {
       "check": {
        "since": "r1",
@@ -56,7 +56,7 @@
        "role": "button",
        "source": "untrusted_page"
       },
-      "waitedMs": 4960
+      "waitedMs": 4972
      }
     }
    },
@@ -68,7 +68,7 @@
     "tab": "t1",
     "seq": 4,
     "effect": "none",
-    "elapsedMs": 1,
+    "elapsedMs": 0,
     "data": {
      "base": "r1",
      "changed": [
@@ -120,13 +120,13 @@
     "tab": "t1",
     "seq": 9,
     "effect": "unknown",
-    "elapsedMs": 5000,
+    "elapsedMs": 5002,
     "error": {
      "code": "outcome_unknown",
      "phase": "verify",
      "retryable": false,
      "next": "inspect_receipt",
-     "message": "The input reached its target, but the expected result did not appear within 4965 ms. Do not repeat the action: the site may already have acted on it. Read detail.observed and send the observe in detail.check. If nothing there shows the result, report the action as sent but unconfirmed, not as failed.",
+     "message": "The input reached its target, but the expected result did not appear within 4977 ms. Do not repeat the action: the site may already have acted on it. Read detail.observed and send the observe in detail.check. If nothing there shows the result, report the action as sent but unconfirmed, not as failed.",
      "detail": {
       "check": {
        "since": "r3",
@@ -148,7 +148,7 @@
        "role": "button",
        "source": "untrusted_page"
       },
-      "waitedMs": 4965
+      "waitedMs": 4977
      }
     }
    },
@@ -212,13 +212,13 @@
     "tab": "t1",
     "seq": 15,
     "effect": "unknown",
-    "elapsedMs": 5001,
+    "elapsedMs": 5002,
     "error": {
      "code": "outcome_unknown",
      "phase": "verify",
      "retryable": false,
      "next": "inspect_receipt",
-     "message": "The input reached its target, but the expected result did not appear within 4970 ms. Do not repeat the action: the site may already have acted on it. Read detail.observed and send the observe in detail.check. If nothing there shows the result, report the action as sent but unconfirmed, not as failed.",
+     "message": "The input reached its target, but the expected result did not appear within 4968 ms. Do not repeat the action: the site may already have acted on it. Read detail.observed and send the observe in detail.check. If nothing there shows the result, report the action as sent but unconfirmed, not as failed.",
      "detail": {
       "check": {
        "since": "r5",
@@ -240,7 +240,7 @@
        "role": "button",
        "source": "untrusted_page"
       },
-      "waitedMs": 4970
+      "waitedMs": 4968
      }
     }
    },
@@ -315,7 +315,7 @@
      "before": false,
      "kind": "changedSince"
     },
-    "elapsedMs": 205,
+    "elapsedMs": 206,
     "data": {
      "changed": true,
      "document": "d4",
@@ -408,7 +408,7 @@
      "before": false,
      "kind": "changedSince"
     },
-    "elapsedMs": 213,
+    "elapsedMs": 217,
     "data": {
      "changed": true,
      "document": "d5",
@@ -493,13 +493,13 @@
     "tab": "t1",
     "seq": 3,
     "effect": "unknown",
-    "elapsedMs": 2201,
+    "elapsedMs": 2209,
     "error": {
      "code": "outcome_unknown",
      "phase": "verify",
      "retryable": false,
      "next": "inspect_receipt",
-     "message": "The input reached its target, but the expected result did not appear, and the page showed no activity and had no request in flight for 2000 ms, so Schlub stopped waiting after 2182 ms. Do not repeat the action: the site may already have acted on it. The page showed no message or visible change after the input (detail.changes has no items). The page made 1 network request around the input (detail.changes.requests). Many sites act without showing anything, so this is not a sign that the action failed: do not repeat it. If the observe in detail.check does not show the result either, report the action as sent but unconfirmed, not as failed.",
+     "message": "The input reached its target, but the expected result did not appear, and the page showed no activity and had no request in flight for 2000 ms, so Schlub stopped waiting after 2181 ms. Do not repeat the action: the site may already have acted on it. The page showed no message or visible change after the input (detail.changes has no items). The page made 1 network request around the input (detail.changes.requests). Many sites act without showing anything, so this is not a sign that the action failed: do not repeat it. If the observe in detail.check does not show the result either, report the action as sent but unconfirmed, not as failed.",
      "detail": {
       "changes": {
        "items": [],
@@ -529,7 +529,7 @@
        "role": "button",
        "source": "untrusted_page"
       },
-      "waitedMs": 2182
+      "waitedMs": 2181
      }
     }
    },
@@ -595,13 +595,13 @@
     "tab": "t1",
     "seq": 9,
     "effect": "unknown",
-    "elapsedMs": 2206,
+    "elapsedMs": 2207,
     "error": {
      "code": "outcome_unknown",
      "phase": "verify",
      "retryable": false,
      "next": "inspect_receipt",
-     "message": "The input reached its target, but the expected result did not appear, and the page showed no activity and had no request in flight for 2000 ms, so Schlub stopped waiting after 2180 ms. Do not repeat the action: the site may already have acted on it. The page showed no message or visible change after the input (detail.changes has no items). The page made 1 network request around the input (detail.changes.requests). Many sites act without showing anything, so this is not a sign that the action failed: do not repeat it. If the observe in detail.check does not show the result either, report the action as sent but unconfirmed, not as failed.",
+     "message": "The input reached its target, but the expected result did not appear, and the page showed no activity and had no request in flight for 2000 ms, so Schlub stopped waiting after 2182 ms. Do not repeat the action: the site may already have acted on it. The page showed no message or visible change after the input (detail.changes has no items). The page made 1 network request around the input (detail.changes.requests). Many sites act without showing anything, so this is not a sign that the action failed: do not repeat it. If the observe in detail.check does not show the result either, report the action as sent but unconfirmed, not as failed.",
      "detail": {
       "changes": {
        "items": [],
@@ -631,7 +631,7 @@
        "role": "button",
        "source": "untrusted_page"
       },
-      "waitedMs": 2180
+      "waitedMs": 2182
      }
     }
    },
@@ -695,13 +695,13 @@
     "tab": "t1",
     "seq": 15,
     "effect": "unknown",
-    "elapsedMs": 2209,
+    "elapsedMs": 2207,
     "error": {
      "code": "outcome_unknown",
      "phase": "verify",
      "retryable": false,
      "next": "inspect_receipt",
-     "message": "The input reached its target, but the expected result did not appear, and the page showed no activity and had no request in flight for 2000 ms, so Schlub stopped waiting after 2181 ms. Do not repeat the action: the site may already have acted on it. detail.changes lists what the page showed after the input. The page made 1 network request around the input (detail.changes.requests). If a message there says the action succeeded (such as a status line saying it was saved), the page itself has confirmed it: report the action as done on the page's word, quote the message, and do not repeat the action. If a message reports an error, report that instead. If nothing there or in the observe in detail.check shows the result, report the action as sent but unconfirmed, not as failed.",
+     "message": "The input reached its target, but the expected result did not appear, and the page showed no activity and had no request in flight for 2000 ms, so Schlub stopped waiting after 2180 ms. Do not repeat the action: the site may already have acted on it. detail.changes lists what the page showed after the input. The page made 1 network request around the input (detail.changes.requests). If a message there says the action succeeded (such as a status line saying it was saved), the page itself has confirmed it: report the action as done on the page's word, quote the message, and do not repeat the action. If a message reports an error, report that instead. If nothing there or in the observe in detail.check shows the result, report the action as sent but unconfirmed, not as failed.",
      "detail": {
       "changes": {
        "items": [
@@ -738,7 +738,7 @@
        "role": "button",
        "source": "untrusted_page"
       },
-      "waitedMs": 2181
+      "waitedMs": 2180
      }
     }
    },
@@ -813,7 +813,7 @@
      "before": false,
      "kind": "changedSince"
     },
-    "elapsedMs": 204,
+    "elapsedMs": 206,
     "data": {
      "changed": true,
      "changes": {
@@ -846,7 +846,7 @@
     "tab": "t1",
     "seq": 22,
     "effect": "none",
-    "elapsedMs": 102,
+    "elapsedMs": 101,
     "data": {
      "added": [
       {
@@ -917,7 +917,7 @@
      "before": false,
      "kind": "changedSince"
     },
-    "elapsedMs": 208,
+    "elapsedMs": 207,
     "data": {
      "changed": true,
      "changes": {
@@ -944,7 +944,7 @@
     "tab": "t1",
     "seq": 28,
     "effect": "none",
-    "elapsedMs": 98,
+    "elapsedMs": 100,
     "data": {
      "added": [
       {
@@ -1005,13 +1005,13 @@
     "tab": "t1",
     "seq": 3,
     "effect": "unknown",
-    "elapsedMs": 5000,
+    "elapsedMs": 5001,
     "error": {
      "code": "outcome_unknown",
      "phase": "verify",
      "retryable": false,
      "next": "inspect_receipt",
-     "message": "The input reached its target, but the expected result was not seen within 4972 ms. `changedSince` compares one view, which does not hold all of the page's text, so the page may have changed without it: `observe` with view \"text\" shows its text. Do not repeat the action: the site may already have acted on it. Read detail.observed and send the observe in detail.check. If nothing there shows the result, report the action as sent but unconfirmed, not as failed.",
+     "message": "The input reached its target, but the expected result was not seen within 4975 ms. `changedSince` compares one view, which does not hold all of the page's text, so the page may have changed without it: `observe` with view \"text\" shows its text. Do not repeat the action: the site may already have acted on it. Read detail.observed and send the observe in detail.check. If nothing there shows the result, report the action as sent but unconfirmed, not as failed.",
      "detail": {
       "check": {
        "since": "r1",
@@ -1034,7 +1034,7 @@
        "role": "button",
        "source": "untrusted_page"
       },
-      "waitedMs": 4972
+      "waitedMs": 4975
      }
     }
    },
@@ -1099,13 +1099,13 @@
     "tab": "t1",
     "seq": 9,
     "effect": "unknown",
-    "elapsedMs": 5004,
+    "elapsedMs": 5001,
     "error": {
      "code": "outcome_unknown",
      "phase": "verify",
      "retryable": false,
      "next": "inspect_receipt",
-     "message": "The input reached its target, but the expected result was not seen within 4977 ms. `changedSince` compares one view, which does not hold all of the page's text, so the page may have changed without it: `observe` with view \"text\" shows its text. Do not repeat the action: the site may already have acted on it. Read detail.observed and send the observe in detail.check. If nothing there shows the result, report the action as sent but unconfirmed, not as failed.",
+     "message": "The input reached its target, but the expected result was not seen within 4964 ms. `changedSince` compares one view, which does not hold all of the page's text, so the page may have changed without it: `observe` with view \"text\" shows its text. Do not repeat the action: the site may already have acted on it. Read detail.observed and send the observe in detail.check. If nothing there shows the result, report the action as sent but unconfirmed, not as failed.",
      "detail": {
       "check": {
        "since": "r3",
@@ -1128,7 +1128,7 @@
        "role": "button",
        "source": "untrusted_page"
       },
-      "waitedMs": 4977
+      "waitedMs": 4964
      }
     }
    },
@@ -1140,7 +1140,7 @@
     "tab": "t1",
     "seq": 10,
     "effect": "none",
-    "elapsedMs": 3,
+    "elapsedMs": 2,
     "data": {
      "base": "r3",
      "changed": [
@@ -1193,7 +1193,7 @@
     "tab": "t1",
     "seq": 15,
     "effect": "unknown",
-    "elapsedMs": 5001,
+    "elapsedMs": 5002,
     "error": {
      "code": "outcome_unknown",
      "phase": "verify",
@@ -1234,7 +1234,7 @@
     "tab": "t1",
     "seq": 16,
     "effect": "none",
-    "elapsedMs": 1,
+    "elapsedMs": 2,
     "data": {
      "base": "r5",
      "changed": [
@@ -1298,7 +1298,7 @@
      "before": false,
      "kind": "changedSince"
     },
-    "elapsedMs": 206,
+    "elapsedMs": 203,
     "data": {
      "changed": true,
      "document": "d4",
@@ -1392,7 +1392,7 @@
      "before": false,
      "kind": "changedSince"
     },
-    "elapsedMs": 212,
+    "elapsedMs": 210,
     "data": {
      "changed": true,
      "document": "d5",
@@ -1414,7 +1414,7 @@
     "tab": "t1",
     "seq": 28,
     "effect": "none",
-    "elapsedMs": 100,
+    "elapsedMs": 103,
     "data": {
      "added": [
       {
