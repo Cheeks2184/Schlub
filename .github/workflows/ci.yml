@@ -40,3 +40,18 @@ jobs:
       - name: Doctor
         run: ./target/debug/schlub doctor
       - run: cargo test --workspace --locked
+
+  # The benchmark harness's unit tests: graders, reports, the held-out contract
+  # and the preflight's rules. No browser, tool, model or network is used. The
+  # end-to-end preflight (bench/README.md#grading-preflight) needs a systemd user
+  # manager and the other tools, so the evaluator runs it before each evaluation.
+  bench:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm test
+        working-directory: bench

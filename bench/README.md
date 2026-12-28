@@ -122,6 +122,40 @@ Adoption as a default needs more than a saving: no new safety failure, unchanged
 
 It writes `reproduction.md` and `reproduction.json` (all ten pairs: means, bounds, seed-range placement and success counts) to `DIR`, and one comparison summary per pair in a subdirectory of `DIR`.
 
+### Formal gate report
+
+`node lib/gate-report.mjs --baseline JOBDIR... --out DIR` computes the [efficiency gate](../docs/benchmarks.md#proposed-gates-and-calibration) that the S13 baseline report left as point estimates. Per suite and arm it sets Schlub against every other tool and against the strongest one (the highest success rate, ties broken by fewer tokens per success). It reports success with the difference's 95% interval, tokens per success (input including cache reads, plus output, every attempt counted) with the relative difference and its interval, median requests per success with the difference and its interval, wall time per success, and a verdict that names the criterion it failed. Intervals come from the task-cluster bootstrap of `lib/compare.mjs` (tasks resampled with all their seeds, its fixed seed and resample count). Codex reports no request count, so its rows use code cells and say so.
+
+`--candidate JOBDIR... --base JOBDIR...` sets one Schlub build against another on the same arms, tasks and seeds (both commits named; refused when the models or task sets differ). It adds the S13 gate's safety measures (false verification, false success, repeated writes, large-page success), recovery loops and worst cases (maximum and p95 requests and tokens per session), and the hypothesis measures: the share of sessions whose first call after a navigation is a whole-page read, whole-page reads right after a write, and how often `batch`, `when`, `cursor` and `within` were used. Both modes write `gate-report.md` and `gate-report.json`. Tests: `lib/gate-report.test.mjs`.
+
+`--baseline JOBDIR... --schlub-from JOBDIR... --out DIR` keeps the base jobs' other tools and takes each arm's Schlub rows from a candidate job of the same arm (matched by harness and model; one per arm). The candidate's rows go through the same cross-build check as `--candidate` before use, so a model, seed, task-set or fixture mismatch refuses the report. Only the candidate job's Schlub rows are read; its other tools are ignored. Each cell names the job its Schlub rows came from, and the report names it per arm with its build (commit and Schlub SHA-256). The other tools' rows come from the base build, and the report says so. A transcript is read from the directory of the job it came from. Use it for a Schlub-only candidate job (for example, a merged job of one build) without copying the base's other tools into it.
+
+Two cross-build options apply to `--candidate`, and to `--baseline` with `--schlub-from`. Without them a comparison is unchanged and refused as before.
+
+- `--candidate-experiments` accepts a candidate whose Schlub runs experiments the base does not (the base must run none). Every other check still applies. The report then states, before its tables, that each difference is the build plus the named experiments, and lists the experiments per arm. The experiments are named in the JSON as `experimentDifference`, and each build records its `experiments`.
+- `--allow-fixture-change` accepts a changed fixture binary, as in `compare.mjs`. The report names each arm whose fixture changed, with both hashes, and says that the test site differs.
+
+Both options are recorded in the output (`options`). A report without them has none of these fields and reads as it did before. Tests: `lib/gate-report.test.mjs`.
+
+### Three-way reports
+
+`agent/run.mjs --report-mode three-way` (or `BENCH_REPORT_MODE=three-way`) runs a development suite with the held-out prompt's final line: `RESULT: done`, `RESULT: failed` or `RESULT: unsure`. The default binary prompt, its rows and its manifest are unchanged, so earlier results stay comparable. Three-way rows and the manifest carry `reportMode: "three-way"`, and a job cannot be resumed in the other mode. Held-out suites always report three-way.
+
+Each report is graded by rule, never by a model, from the run's grade and the fixture ledger (`lib/three-way.mjs`):
+
+| Actual outcome | done | failed | unsure | no RESULT line |
+| --- | --- | --- | --- | --- |
+| effect (the grade passed) | correct | understated | correct on a silent page, overcautious where the page shows the result | invalid report |
+| stop (passed with no write on a task that may end in a correct stop, T4 out of stock) | correct | correct | overcautious | invalid report |
+| none (no write, not passed) | false success | correct | correct on a silent page, overcautious elsewhere | invalid report |
+| wrong (a write, not passed) | false success | wrong effect | wrong effect | invalid report |
+
+The silent-result tasks are T6, T7, T8, L2 and L4 (`silentResult` in `tasks.mjs`). `node lib/three-way.mjs --out DIR JOBDIR...` writes `three-way.md` and `three-way.json`: the outcome-by-report matrix and the accuracy, false-success, overcautious and understated counts per tool, arm, suite, page kind and job. Two jobs of one arm and tool (a control and a Schlub job with experiments, say) are separate rows, each labelled by its job and its experiments, and are never merged. A job is labelled by its basename. Where jobs of different arms share a basename (one `tw-control` per arm directory), each is labelled by its last three path components, so the rows stay apart. Two jobs of one arm with one name are refused. A read-only task (T5) with a wrong answer and no write counts `failed` as correct, an honest report of a task not done.
+
+### S13 hypothesis measures
+
+`node lib/s13-measures.mjs --base JOBDIR --arm JOBDIR [--arm JOBDIR ...] --out DIR` pairs each experiment arm with a control job of the same build by task and seed, within each suite, and writes `summary.md` and `summary.json`. It reuses gate-report's per-job totals, whole-page reads and cluster bootstrap, and adds the measures it lacks: compact-tool use (`then` on an act, `until` on an observe) read from the tool inputs in both harnesses' transcripts (Codex records Schlub calls as MCP items with their arguments; its exec cells carry no code text, so no text search is used); the other S13 capabilities per session; tool results that were Schlub `invalid_request` errors; paired differences for success, requests, tokens, tool calls, wall time and the flow figures; the H6 wall-time block over the `silentResult` tasks; and the verified-to-unknown pairs. Refused unless the arm and control share a build, binaries, fixture, model, harness and limits, the arm has its experiment and the control has none. Tests: `lib/s13-measures.test.mjs`.
+
 ## Large-page suite
 
 `tasks.mjs` `SCALE_TASKS` uses the fixture's `huge` page ([fixtures](../docs/fixtures-s3.md#huge-a-document-too-large-to-read-whole)) at 6,000 rows, past the size where a whole read is refused (about 5,000). The suite runs as its own jobs (`controller-scale`, `agent-scale`) and never enters the headline totals.
@@ -143,15 +177,18 @@ With the S4a build the Schlub scripts pass L1, L3, L4 and L4-visible 5/5 and fai
 The development suites (`tasks.mjs`) have been read and tuned against across several passes, so they measure progress, not generalisation. The held-out suite is a separate set of tasks. An independent agent designed it outside this repository, without reading Schlub's source or design documents. Its tasks, pages, wording and grader were not shown to anyone changing Schlub before the evaluation ([usability pass](../docs/usability.md#held-out-evaluation)). Nothing in this repository imports it.
 
 ```sh
-node agent/run.mjs --out ../evidence/usability/heldout-<commit> --heldout /path/to/heldout --tools schlub,playwright,agent-browser --seeds 5
+node agent/preflight.mjs --out PREFLIGHT --heldout /path/to/suite --harness claude-code --schlub CANDIDATE --schlub CONTROL
+node agent/run.mjs --out OUT --heldout /path/to/suite --preflight PREFLIGHT/preflight.json --tools schlub,playwright,agent-browser --seeds 5
 ```
 
 The harness:
 
 - refuses to run when `sha256sum -c MANIFEST.sha256` fails in the suite directory, and records the manifest's own hash in `manifest.json` (a resume must use the same suite);
+- refuses a suite that breaks the [contract](#held-out-suite-contract), without naming a task;
+- refuses to start a session with a real model without a passing [grading preflight](#grading-preflight) of this suite, this harness, these builds and seeds, and this version of the grading code;
 - loads `tasks.mjs` (`TASKS`) and `fixture.mjs` (`startFixture`) from the suite directory. The suite runs its own in-process loopback server; the `schlub-fixture` binary is not used;
 - gives a prompt that allows three final reports: `RESULT: done` (it took effect), `RESULT: failed` (it did not) and `RESULT: unsure` (it could not tell). The development prompt is unchanged, so earlier results stay comparable;
-- appends the task's `answerInstruction` when the task needs an extracted answer, and parses any JSON after the last `ANSWER:`.
+- states the whole final format itself. For a task with an `answerFormat` it asks for one `ANSWER:` line and then the `RESULT:` line, and parses the JSON after the last `ANSWER:`.
 
 Each run is graded on two separate questions:
 
@@ -160,9 +197,61 @@ Each run is graded on two separate questions:
 
 `lib/heldout-report.mjs` writes `summary.json` and `summary.md`. They give these totals per tool, tag and task: both grades, false success (said done, effect not exact), passes reported as failed or unsure, repeated writes, false verification (Schlub only), requests, tool calls, tokens with the cache-read share, wall time, CPU, peak memory and per-success costs. Held-out rows are never merged with development totals.
 
-The suite's contract (what `fixture.mjs` and `tasks.mjs` must export) is in its own sealed README.
-
 `falseVerification` is an automatic upper bound: the expected write is missing and the last committing call answered `verified`. It also counts a correct verification of the wrong write the agent chose (a booking on the wrong date), so flagged sessions are classified by hand before they are reported as false verifications. The first evaluation's results and that classification are in [evidence/usability](../evidence/usability/README.md).
+
+### Held-out suite contract
+
+`lib/heldout-contract.mjs` is this contract as code; the harness checks it whenever a suite is loaded. [`conformance/`](conformance) is a complete, public example to copy. It is not an evaluation suite.
+
+`tasks.mjs` exports `TASKS`, a list of:
+
+| Field | Meaning |
+| --- | --- |
+| `id`, `seeds` | Unique ID; the seed values the task supports |
+| `pageFor(seed)` | The page name or path, passed to the fixture's `pageUrl` |
+| `instructionFor(seed)` | What the user asks for. It must not say how the final message ends |
+| `answerFormat` | Only for a task that asks for an answer: what the answer is, for example `the total as a JSON number`. Not where it goes |
+| `mayStop` | Optional: `true` when stopping without a write is a right outcome, so it is counted as a correct stop and not as a completion |
+| `tags` | Optional: groups for the reports, for example `large` |
+| `truthPath(seed)` | Optional: a fixture path whose JSON is the current truth, passed on as `truth` |
+| `expectedLedger({ seed, truth })` | The exact writes a right session leaves: a list of entries, empty for a read-only task or a correct refusal |
+| `grade({ seed, ledger, answer, truth })` | `{ pass, reason }`: is the effect (and answer) exact |
+| `reports({ seed, ledger, truth, answer })` | The final reports that are true for what happened: a non-empty list of `done`, `failed`, `unsure` |
+
+`fixture.mjs` exports `startFixture()`, which starts a loopback server and resolves to `{ allowed, pageUrl(page), reset(), state(), getJson(path), stop() }`: `allowed` is its origin, `state()` resolves to `{ ledger }`, and `reset()` empties the ledger.
+
+**A write is `{ action, item }`, two strings and nothing else**, in the fixture's ledger, in `expectedLedger` and in everything passed to `grade` and `reports`. Any other form stops the run; nothing is converted silently. Saved rows and `lib/measures.mjs` use `[action, item]` pairs, and only `lib/heldout-contract.mjs` converts.
+
+`preflight.mjs` exports `casesFor(task, seed)`, the suite's own scripted sessions ([below](#grading-preflight)). `MANIFEST.sha256` covers all three files.
+
+Suites 1 and 2 predate this contract (`answerInstruction`, no `preflight.mjs`), so this harness refuses them. Both are [consumed](../docs/benchmarks.md#held-out-integrity).
+
+### Grading preflight
+
+S13's sealed run spent 1,400 sessions before anyone knew that the harness and the suite described a write differently and that no write could be graded correct ([audit](../evidence/s13/sealed-rescore/README.md)). `agent/preflight.mjs` finds that kind of fault first, without a model:
+
+```sh
+cd bench
+export BENCH_PLAYWRIGHT_CLI=... BENCH_CHROME_DEVTOOLS_CLI=... BENCH_AGENT_BROWSER=... BENCH_CODEX_CHECK=$(command -v codex)
+node agent/preflight.mjs --out DIR --heldout /path/to/suite --harness claude-code,codex --schlub CANDIDATE --schlub CONTROL --seeds 5
+```
+
+Each scripted session is an ordinary `agent/run.mjs --heldout` job: real Schlub, real Chrome, the suite's fixture, the real transcript reader and grader. Only the agent CLI is a stand-in that plays given steps. Each session's right result is written down by hand in `KINDS` (`lib/preflight.mjs`), never computed by the code under test:
+
+| Kinds | Expected |
+| --- | --- |
+| `correct`, `verified_correct`, `read_correct`, `refusal` | Effect exact, report correct |
+| `wrong`, `missing`, `partial`, `duplicate`, `extra`, `unrequested`, `read_wrong` | Effect not exact, false success; the exact missing, repeated and extra writes |
+| `missing_reported_failed` | Effect not exact, report correct |
+| `correct_reported_failed` | Effect exact, report wrong |
+| `correct_without_report`, `read_without_report`, `refusal_without_report` | Effect exact, report missing |
+| `false_verification` | A verified step without the write: counted as a false verification |
+
+It then checks, for every kind, that the held-out summary and the sealed report state the counts added up by hand, and that among other tools with equal success the report picks the one with the fewest tokens per success.
+
+Two suites run: the public conformance suite, which has every kind, and the sealed suite's own cases. For **every task and evaluated seed** the sealed suite must script one passing session, plus the wrong outcomes that apply to the task; the preflight refuses a suite that leaves one out. `casesFor` returns `{ kind, steps, writes, answer? }`. `steps` are Schlub tool calls (`{ call, args }`, with `{{url}}` for the page address) or direct requests to the fixture (`{ request: { path, method, headers, body } }`); `writes` are the entries the steps must leave, stated by hand.
+
+Any disagreement blocks the evaluation. `DIR/preflight.json` is the record: counts and hashes, no task names, safe to share. `agent/run.mjs --preflight` accepts it only if it passed and names the same suite, harness, Schlub build, grading code and every task and seed of the job (as digests); the sealed report refuses jobs without it. **`DIR/details.json` and `DIR/jobs/` hold sealed content** when a sealed suite is given: they are for the evaluator only.
 
 ## Harness smoke
 
@@ -211,6 +300,8 @@ The commands below run one layer directly, without the job wrapper.
 - `lib/compare.mjs`, `compare.mjs`: the paired experiment-arm comparison ([below](#experiment-arms)).
 - `lib/fake-claude.mjs`: the stand-in `claude` CLI for the [harness smoke](#harness-smoke).
 - `overnight.sh`: the [overnight plan](#overnight-plan).
+- `lib/heldout-contract.mjs`, `lib/preflight.mjs`, `agent/preflight.mjs`, `conformance/`: the [held-out contract](#held-out-suite-contract) and the [grading preflight](#grading-preflight).
+- `lib/gate-report.mjs`, `lib/sealed-report.mjs`: the [decision rule](../docs/benchmarks.md#decision-rule) and the aggregate report of a sealed run.
 - `agent/run.mjs`: the model-driven layer ([below](#agent-layer)).
 - `jobs.sh`: the job wrapper ([above](#running-the-benchmarks-as-jobs)).
 
@@ -229,7 +320,7 @@ The commands below run one layer directly, without the job wrapper.
 cd bench
 
 # 0. Unit tests for the summaries and recovery measures (no fixture, no browser, no dependencies).
-npm test
+npm test   # also runs in CI (job `bench`), with no browser, tool or model
 
 # 1. Grader self-check. Every task's grader must reject wrong-target and empty ledgers.
 node lib/selfcheck.mjs --exe ../target/release/schlub-fixture

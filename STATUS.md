@@ -82,7 +82,13 @@ S6 has not started. By [D17](docs/decisions/D17-replacement-readiness.md) it now
   - stale refs in a write reply on a virtualized list.
 - No default changed. The sealed suite was neither run nor read.
 
-**Next.** Increments 3 to 5, the sealed confirmation run, default changes and S14 wait for the maintainer's review of the baseline.
+**S13 sealed confirmation (2026-12-27): formal shortfall** ([independent audit](evidence/s13/sealed-rescore/README.md), PR #22). The one confirmation run, 1,400 sessions on suite 2, compared the S13 candidate on the unmerged PR #21 (`c4730b5`) with main (`9ac3c8f`) and three other tools. Its original grading was defective. An independent evaluator rescored the same sessions, and the maintainer accepted that result as official.
+
+- **The gate is not met on any arm.** Success against the control: −2.0 points on Haiku, −1.0 on Opus, +3.0 on Luna, each with an interval too wide for the −2 point floor. No arm met an efficiency criterion, and the wall-time gains seen in development did not appear.
+- **Suite 2 is consumed.** The run is not repeated. A changed candidate needs a fresh sealed suite, and none exists.
+- **Benchmark repairs** (no model session; [preflight](bench/README.md#grading-preflight), [contract](bench/README.md#held-out-suite-contract)). A write has one checked form between a suite and the harness. The strongest other tool is chosen by the published tie-break. The harness alone states the final format. Every later sealed evaluation must first pass a scripted check of the whole grading path, or it cannot start. That check passes on the repaired harness (292 scripted sessions) and blocked each of eight defects put in on purpose ([evidence](evidence/s13/grading-preflight/README.md)).
+
+**Next.** Waiting for the maintainer, informed by an independent architectural review: what happens to candidate A and PR #21, whether to commission a fresh sealed suite, and when S14 starts. No default has changed on main. Public release stays blocked by [issue #3](https://github.com/Cheeks2184/Schlub/issues/3) and the relay review.
 
 Still open in [D17](docs/decisions/D17-replacement-readiness.md#still-open): who performs the security review, whether S7b is built, and who writes the sealed tasks for later strata. The Opus and GPT arms were named on 2026-12-25, the native integrations probed and S13's sealed suite written.
 
@@ -102,7 +108,7 @@ S2 was approved by the maintainer on 2026-12-22 and merged in PR #4. S1 was appr
 | S10 Remote deployment | Retired, host responsibility | [D15](docs/decisions/D15-product-scope.md) |
 | S11 Paired phone | Retired, notification external | [D15](docs/decisions/D15-product-scope.md) |
 | S12 Stable public release | Pending S6–S8, S13–S15 and both S9 dispositions. Release also blocked by issue #3 | — |
-| S13 Turn economy | **In progress.** Increments 1 and 2 merged (PRs #18, #19); the development baseline is recorded and awaits the maintainer's review. Increments 3 to 5 not started | [D17](docs/decisions/D17-replacement-readiness.md), [roadmap](docs/roadmap.md#s13--turn-economy), [handoff](docs/s13.md#progress), [evidence](evidence/s13/README.md) |
+| S13 Turn economy | **In progress.** Increments 1 and 2 merged (PRs #18, #19); development baseline recorded (PR #20). Increments 3 to 5 are on PR #21, not merged. **Sealed confirmation: formal shortfall**, gate not met on any arm; the disposition is the maintainer's | [D17](docs/decisions/D17-replacement-readiness.md), [roadmap](docs/roadmap.md#s13--turn-economy), [handoff](docs/s13.md#progress), [evidence](evidence/s13/README.md) |
 | S14 Public web and blockers | **Approved in D17, not started.** Public mode is not enabled before a recorded independent security review | [D17](docs/decisions/D17-replacement-readiness.md), [roadmap](docs/roadmap.md#s14--public-web-and-blockers), [design](docs/security.md#public-web-mode-planned) |
 | S15 Forms, collections and page data | **Approved in D17, not started** | [D17](docs/decisions/D17-replacement-readiness.md), [roadmap](docs/roadmap.md#s15--forms-collections-and-page-data) |
 
