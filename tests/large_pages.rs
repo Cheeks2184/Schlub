@@ -352,6 +352,14 @@ async fn a_refusal_before_input_never_reads_as_a_done_action() {
             assert_eq!(e.detail.as_ref().unwrap()["in"], "expect", "{}", show(&o));
         }
     }
+    // A `when` that cannot be read: the refusal is about the condition, and
+    // says that the step did not run.
+    let when = json!({"kind": "visible", "target": {"role": "status"}});
+    let o = h.call("batch", json!({"steps": [{"op": "act", "args": {"kind": "click", "target": save}, "when": when}]})).await;
+    assert_eq!((code(&o), o.effect), ("budget_exceeded", Effect::None), "{}", show(&o));
+    let e = o.error.as_ref().unwrap();
+    assert!(e.message.starts_with("This step did not run: its `when` condition could not be checked."), "{}", e.message);
+    assert_eq!(e.detail.as_ref().unwrap()["in"], "when", "{}", show(&o));
     // The action's own target in a part too large to read.
     let o = h.call("act", json!({"kind": "click", "target": {"role": "button", "name": "Delete", "within": orders}})).await;
     assert_eq!((code(&o), o.effect), ("budget_exceeded", Effect::None), "{}", show(&o));

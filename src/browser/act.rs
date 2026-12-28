@@ -667,7 +667,7 @@ enum Pending {
     /// Not there yet, with similar elements when they were looked for
     /// (`Session::near_matches`): kept apart from the error's own candidates,
     /// which end the wait sooner (`FRAME_ONLY_QUIET`).
-    Missing(BrowserError, Option<Vec<Value>>),
+    Missing(BrowserError, Option<super::locate::Similar>),
     Disabled,
     Readonly,
     Invisible,
@@ -913,7 +913,17 @@ impl Session {
                         err.detail = e.detail;
                         return Err(err);
                     }
-                    Err(e) => return Err(refused_by_expect(e).phase("verify")),
+                    // Not `refused_by_expect`: there is nothing to send again.
+                    Err(mut e) => {
+                        e.message = format!(
+                            "Nothing needed to be sent: the control was already in the requested state. Its `expect` could not be checked. {}",
+                            e.message
+                        );
+                        let mut detail = e.detail.take().filter(Value::is_object).unwrap_or_else(|| json!({}));
+                        detail["in"] = json!("expect");
+                        e.detail = Some(detail);
+                        return Err(e.phase("verify"));
+                    }
                 }
                 evidence = json!({"kind": expect.kind_name(), "before": Value::Null, "after": true, "action": evidence});
                 verified = done.self_check != Some(false);
@@ -1066,7 +1076,8 @@ impl Session {
             // target and no found view, and Luna's next read failed in 7 of
             // 10 sessions). Read the item again, once the page has settled, by
             // the description the caller gave, inside the scrolled container.
-            if matches!(&found, Err(e) if e.code == ErrorCode::StaleRef)
+            // `not_found` is the same case for an item that was read on its own.
+            if matches!(&found, Err(e) if matches!(e.code, ErrorCode::StaleRef | ErrorCode::NotFound))
                 && let Action::Scroll { to: Some(to), .. } = &args.action
             {
                 self.settle_since(input_at, deadline).await;
@@ -1075,13 +1086,35 @@ impl Session {
                     sel.within = args.target.clone().map(Box::new);
                 }
                 found = self.observe_implicit(&found_args(sel), deadline).await;
-                // The answer's target names the item as it is now.
-                if let Ok(v) = &found
-                    && let Some(fresh) = v["scope"].as_str()
-                {
-                    for t in [target.as_mut(), data.get_mut("target")].into_iter().flatten() {
-                        t["ref"] = json!(fresh);
+                // The answer's target names the item as it is now, with the
+                // ref and the name read together. If it could not be read
+                // again (two rows now match, or none), the old ref is known to
+                // be dead and is left out rather than handed on.
+                let fresh = found.as_ref().ok().and_then(|v| v["scope"].as_str()).map(str::to_string);
+                let now = fresh.and_then(|r| {
+                    let refs = self.refs.lock().expect("refs poisoned");
+                    match refs.lookup(&r) {
+                        super::refs::Lookup::Live(e) => Some((r, e.role.clone(), e.name.clone())),
+                        _ => None,
                     }
+                });
+                for t in [target.as_mut(), data.get_mut("target")].into_iter().flatten() {
+                    match &now {
+                        Some((r, role, name)) => {
+                            t["ref"] = json!(r);
+                            t["role"] = json!(role);
+                            t["name"] = json!(name);
+                        }
+                        None => {
+                            t.as_object_mut().map(|o| o.remove("ref"));
+                        }
+                    }
+                }
+                if now.is_none() {
+                    warnings.push(Warning::new(
+                        "target_replaced",
+                        "The item was reached, but the page then drew it again and it could not be read. Observe it before acting on it.",
+                    ));
                 }
             }
             if let Ok(v) = found {
@@ -1375,11 +1408,10 @@ impl Session {
         // cover by the same dialog, report it instead of using up the deadline.
         // Transient covers (spinners, toasts, animations) are still waited out.
         let mut modal_since: Option<(Value, Instant)> = None;
-        // A target not found but with candidates elsewhere (only inside
-        // frames, or in the section a `within` heading names), and the page's
-        // activity count when that was first seen: once the page has stayed
-        // quiet for FRAME_ONLY_QUIET the answer (with the candidates) is given
-        // instead of waiting out the deadline.
+        // A target not found in the page but present inside frames, and the
+        // page's activity count when that was first seen: once the page has
+        // stayed quiet for FRAME_ONLY_QUIET the answer (with the candidates)
+        // is given instead of waiting out the deadline.
         let mut frames_only: Option<(Instant, Option<u64>)> = None;
         let started = Instant::now();
         // Similar elements are looked for only when the wait is about to end:
@@ -1402,7 +1434,15 @@ impl Session {
                         },
                         _ => modal_since = None,
                     }
-                    if matches!(&p, Pending::Missing(e, _) if !e.candidates.is_empty()) {
+                    // Candidates under a `within` heading are a guess at what
+                    // was meant, and the heading's own control may be on its
+                    // way: they wait for the quiet stop like any other
+                    // missing target (PR review), or for the deadline.
+                    let missing = |p: &Pending| match p {
+                        Pending::Missing(e, _) => Some((e.candidates.is_empty(), super::locate::is_under_heading(e))),
+                        _ => None,
+                    };
+                    if missing(&p) == Some((false, false)) {
                         let now = self.activity_total(deadline).await.ok().flatten();
                         match frames_only {
                             Some((since, seen)) if seen == now => {
@@ -1426,10 +1466,10 @@ impl Session {
                     // `expect` until the deadline.
                     if self.experiments.quiet_stop
                         && let Pending::Missing(e, similar) = &p
-                        && e.candidates.is_empty()
-                        && self.quiet_stop_due(started).is_some_and(|due| Instant::now() >= due)
+                        && (e.candidates.is_empty() || super::locate::is_under_heading(e))
+                        && self.quiet_stop_due(started, sel.frame.as_deref()).is_some_and(|due| Instant::now() >= due)
                     {
-                        if similar.is_none() {
+                        if similar.is_none() && e.candidates.is_empty() {
                             // One more look, this time also for similar ones.
                             look_near = true;
                             continue;
@@ -2973,7 +3013,7 @@ fn stopped_quiet(p: Pending, started: Instant) -> BrowserError {
     let quiet = super::predicate::QUIET_STOP.as_millis() as u64;
     let mut e = not_ready(p);
     e.message = format!(
-        "{} Nothing was sent. Schlub stopped waiting after {} ms: for {quiet} ms it saw no page activity and no request in flight.",
+        "{} Nothing was sent. Schlub stopped waiting after {} ms: for {quiet} ms it saw no page activity and none of the page's own requests in flight.",
         e.message,
         started.elapsed().as_millis()
     );
@@ -3005,10 +3045,12 @@ fn refused_by_expect(mut e: BrowserError) -> BrowserError {
         // problem. In the S13 targeted runs every one of 29 such refusals had
         // a scoped target and an expectation naming a target with no `within`
         // (usually the page's status line), and agents retried the target.
-        "Nothing was sent: the action's `expect` names a target with no `within`, and this page is too large \
-         to find it on the whole page. Give the expectation's target a `within` naming the part where the \
-         result will show (often the same part as the action; `detail.scopes` lists parts), or a ref from \
-         a read of that part."
+        // A `within` given as a ref from a read of the whole page is no
+        // narrower, so the message does not say there is no `within`.
+        "Nothing was sent, so the action has not happened: the action's `expect` names a target that can only \
+         be looked for on the whole page, and this page is too large for that. Give the expectation's target a \
+         `within` naming the part where the result will show (often the same part as the action; `detail.scopes` \
+         lists parts), or a ref from a read of that part."
             .into()
     } else if reason == "scope_too_large" {
         "Nothing was sent, so the action has not happened: the part of the page its `expect` names is itself too large to read. \

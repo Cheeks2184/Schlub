@@ -556,7 +556,8 @@ const TEXT_FN: &str = r#"function(max) {
     // Line index → the marked line, or null once two rows claim it.
     const claims = new Map();
     let seen = 0;
-    for (const tr of root.querySelectorAll('tr')) {
+    // The element read may itself be the row.
+    for (const tr of root.matches('tr') ? [root] : root.querySelectorAll('tr')) {
       if (seen >= 2000) break;
       if (!tr.cells || tr.cells.length < 2 || !tr.querySelector(controls)) continue;
       seen++;

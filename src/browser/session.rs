@@ -126,10 +126,10 @@ pub struct PageState {
     pub record_requests: bool,
     pub requests: std::collections::VecDeque<RequestNote>,
     /// Quiet stop: the tab's own requests that have started and not finished
-    /// (`Network.*`), and when one last started or ended. `net_untracked` is
-    /// set when more were in flight than are kept: the tab is then never
-    /// treated as quiet.
-    pub net_inflight: std::collections::HashSet<String>,
+    /// (`Network.*`), each with the frame that made it, and when one last
+    /// started or ended. `net_untracked` is set when more were in flight than
+    /// are kept: the tab is then never treated as quiet.
+    pub net_inflight: std::collections::HashMap<String, String>,
     pub net_last: Option<Instant>,
     pub net_untracked: bool,
     pub events: EventRing,
@@ -142,6 +142,12 @@ pub struct PageState {
 }
 
 impl PageState {
+    /// Stop counting a frame's requests: it was removed, or moved to another
+    /// process, and their ends are not reported on this session (quiet stop).
+    pub fn forget_requests_of(&mut self, frame_id: &str) {
+        self.net_inflight.retain(|_, f| f != frame_id);
+    }
+
     /// Short, session-stable handle of a document (`d1`, `d2`, ...).
     pub fn document_handle(&mut self, loader: &str) -> String {
         if let Some(n) = self.docs.get(loader) {
@@ -475,8 +481,15 @@ impl Session {
         // frame tree, whose reply must come last (`finish`).
         if experiments.quiet_stop {
             queued.push(
-                conn.enqueue("Network.enable", json!({"maxTotalBufferSize": 1 << 20, "maxResourceBufferSize": 1 << 16}), s, deadline)
-                    .await?,
+                conn.enqueue(
+                    "Network.enable",
+                    // No request bodies in the events either: an upload would
+                    // arrive whole in one.
+                    json!({"maxTotalBufferSize": 1 << 20, "maxResourceBufferSize": 1 << 16, "maxPostDataSize": 0}),
+                    s,
+                    deadline,
+                )
+                .await?,
             );
         }
         queued.push(conn.enqueue("Page.getFrameTree", json!({}), s, deadline).await?);
@@ -927,13 +940,14 @@ pub(crate) fn handle_event(ev: &Event, state: &StateHandle) {
         "Network.requestWillBeSent" => {
             let id = ev.params["requestId"].as_str().unwrap_or_default().to_string();
             let long_lived = matches!(ev.params["type"].as_str(), Some("EventSource" | "WebSocket"));
+            let frame = ev.params["frameId"].as_str().unwrap_or_default().to_string();
             if !id.is_empty() && !long_lived {
                 state.quietly(|s| {
                     s.net_last = Some(Instant::now());
                     if s.net_inflight.len() >= MAX_INFLIGHT {
                         s.net_untracked = true;
                     } else {
-                        s.net_inflight.insert(id);
+                        s.net_inflight.insert(id, frame);
                     }
                 });
             }
@@ -941,7 +955,7 @@ pub(crate) fn handle_event(ev: &Event, state: &StateHandle) {
         "Network.loadingFinished" | "Network.loadingFailed" => {
             let id = ev.params["requestId"].as_str().unwrap_or_default();
             state.quietly(|s| {
-                if s.net_inflight.remove(id) {
+                if s.net_inflight.remove(id).is_some() {
                     s.net_last = Some(Instant::now());
                 }
             });
@@ -963,8 +977,11 @@ pub(crate) fn handle_event(ev: &Event, state: &StateHandle) {
                     // need not report the end of one it left open (a beacon, a
                     // long poll), and one never reported would keep the tab
                     // from ever counting as quiet; a past overflow likewise.
-                    // The new document's requests start after this event.
-                    s.net_inflight.clear();
+                    // The new document's requests start after this event; its
+                    // own request (whose ID is its loader's) started before
+                    // it, and may still be streaming.
+                    let own = s.loader.clone().unwrap_or_default();
+                    s.net_inflight.retain(|id, _| *id == own);
                     s.net_untracked = false;
                 } else if s.loader.as_deref() == Some(loader.as_str()) {
                     let first = s.lifecycle.insert(name.clone());

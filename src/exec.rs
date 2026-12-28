@@ -216,6 +216,7 @@ pub async fn run_batch(
                 }
                 Err(mut body) => {
                     body.step = Some(index);
+                    in_a_batch(&mut body, &steps[..index], &effects);
                     let mut rec = record(false, Effect::None);
                     rec.error = Some(body.clone());
                     rec.elapsed_ms = ms(step_started.elapsed());
@@ -246,6 +247,7 @@ pub async fn run_batch(
             Err(f) => {
                 let mut body = f.error;
                 body.step = Some(index);
+                in_a_batch(&mut body, &steps[..index], &effects);
                 effects.push(f.effect);
                 let mut rec = record(false, f.effect);
                 rec.elapsed_ms = elapsed_ms;
@@ -267,6 +269,18 @@ pub async fn run_batch(
     BatchRun { ok, effect: combine(&effects, !ok), data, error: failure, warnings, steps_ms: ms(started.elapsed()) }
 }
 
+/// A failed step's message, as the message of its batch. "Nothing was sent" is
+/// true of the step only: when an earlier step sent input, a caller that read
+/// it as the whole batch's and sent the batch again would repeat that input
+/// (PR review). `before` and `effects` are the earlier steps and their effects.
+/// An earlier navigation alone is safe to repeat and is not mentioned.
+fn in_a_batch(body: &mut ErrorBody, before: &[Step], effects: &[Effect]) {
+    body.message = body.message.replace("Nothing was sent", "This step sent nothing");
+    if before.iter().zip(effects).any(|(s, e)| matches!(s.kind, StepKind::Act(_)) && *e != Effect::None) {
+        body.message = format!("Earlier steps of this batch already acted on the page: do not send them again. {}", body.message);
+    }
+}
+
 /// Decide a step's `when` condition: true, false, or a failure body (unknown,
 /// cancelled, or the page could not be read).
 async fn decide(session: &Session, cond: &Predicate, deadline: Instant, cancel: &mut watch::Receiver<bool>) -> Result<bool, ErrorBody> {
@@ -286,7 +300,16 @@ async fn decide(session: &Session, cond: &Predicate, deadline: Instant, cancel: 
         )
         .phase("when")
         .into_body()),
-        Err(e) => Err(e.phase("when").into_body()),
+        // The condition was read, not the step: the refusal of that read ("this
+        // page is too large to read whole") says nothing about the step, so
+        // the message does (the same misreading as for an `expect`, `act.rs`).
+        Err(mut e) => {
+            e.message = format!("This step did not run: its `when` condition could not be checked. {}", e.message);
+            let mut detail = e.detail.take().filter(Value::is_object).unwrap_or_else(|| json!({}));
+            detail["in"] = json!("when");
+            e.detail = Some(detail);
+            Err(e.phase("when").into_body())
+        }
     }
 }
 

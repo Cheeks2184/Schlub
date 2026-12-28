@@ -234,6 +234,15 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx, shut
             }
             respond_json(stream, &PollJson { version: (v + 1).min(POLL_VERSIONS) }).await
         }
+        // `/s3/hold?ms=N`: an answer that takes that long (the `late` page's request).
+        ("GET", "/s3/hold") => {
+            let Ok(ms) = param_u32(query, "ms", 0, MAX_LATE_MS) else { return bad_request(stream).await };
+            tokio::select! {
+                _ = tokio::time::sleep(Duration::from_millis(ms.into())) => {}
+                _ = shutdown.changed() => return Ok(()),
+            }
+            respond_no_content(stream).await
+        }
         ("GET", "/s3/cart.json") => match seed_param(query) {
             Ok(seed) => respond_json(stream, &cart_flags(seed)).await,
             Err(_) => bad_request(stream).await,
@@ -305,6 +314,7 @@ pub fn page_html(name: &str, query: &str) -> Result<String, PageError> {
         "table" => table_page(seed),
         "tables" => tables_page(seed),
         "plain" => plain_page(seed),
+        "late" => late_page(query, seed)?,
         "settle" => settle_page(query, seed)?,
         "stale" => stale_page(seed),
         "nav" => nav_page(query, seed)?,
@@ -1710,6 +1720,10 @@ fn tables_page(seed: u32) -> String {
 <thead><tr><th scope="col">Name</th><th scope="colgroup" colspan="2">Contact</th></tr><tr><th scope="col">Who</th><th scope="col">Email</th><th scope="col">Phone</th></tr></thead>
 <tbody><tr><td>Dee</td><td>dee@example.test</td><td>555</td></tr></tbody>
 </table>
+<table aria-label="Depots">
+<thead><tr><th scope="col">Depot</th><th scope="col">Qty</th></tr></thead>
+<tbody><tr><th scope="col" colspan="2">North</th></tr><tr><td>Leith</td><td>12</td></tr></tbody>
+</table>
 <table aria-label="Prices">
 <thead><tr><th scope="col">Item</th><th scope="col">Price</th></tr></thead>
 <tbody><tr><td>Mug</td><td>4</td></tr></tbody>
@@ -1744,6 +1758,40 @@ fn plain_page(seed: u32) -> String {
 <p>Terms were last changed on 3 May.</p>
 <a href="/s3/tables">Review order</a>"##;
     document("plain", "New supplier", seed, "", body, PLAIN_JS)
+}
+
+/// Longest answer `/s3/hold` may take.
+const MAX_LATE_MS: u32 = 6000;
+
+/// `late`: controls that exist only once a request answers, `ms` later
+/// (default 3000), with nothing else happening on the page meanwhile: longer
+/// than Schlub's quiet period, so only the request in flight shows that
+/// something is coming. "Pay now" records `pay late`; the Gamma heading gets
+/// its own Edit (`edit heading`), beside the section's (`edit section`).
+/// `data=N` (MiB, at most 24): the page first fetches a `data:` URL that long.
+fn late_page(query: &str, seed: u32) -> Result<String, PageError> {
+    let ms = param_u32(query, "ms", 3000, MAX_LATE_MS)?;
+    let data = param_u32(query, "data", 0, 24)?;
+    let body = r##"<h1>Checkout</h1>
+<section><h2 id="gamma" aria-label="Gamma">Gamma</h2><p>Terms</p><button type="button" id="edit">Edit</button></section>"##;
+    let script = format!(
+        r##"
+const add = (to, name, action, item) => {{
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = name;
+  b.addEventListener('click', () => ledger(action, item));
+  to.append(b);
+}};
+document.getElementById('edit').addEventListener('click', () => ledger('edit', 'section'));
+if ({data}) fetch('data:text/plain,' + 'A'.repeat({data} * 1024 * 1024)).catch(() => {{}});
+fetch('/s3/hold?ms={ms}').then(() => {{
+  add(document.body, 'Pay now', 'pay', 'late');
+  add(document.getElementById('gamma'), 'Edit', 'edit', 'heading');
+}});
+"##
+    );
+    Ok(document("late", "Checkout", seed, "", body, &script))
 }
 
 const STALE_JS: &str = r##"
@@ -1952,6 +2000,7 @@ mod tests {
             "table",
             "tables",
             "plain",
+            "late",
             "stale",
             "nav",
             "settle",

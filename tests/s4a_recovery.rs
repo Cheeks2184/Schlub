@@ -482,8 +482,8 @@ async fn closed_lists_offer_choices_not_dead_targets() {
     h.close().await;
 }
 
-/// S13: a target sought `within` a heading (which holds only its own text)
-/// is refused at once, not after the deadline, with the matches in the
+/// S13: a target sought `within` a heading (which does not hold the section
+/// below it) is refused once the page is quiet, not after the deadline, with the matches in the
 /// section that heading names as candidates; their ref is the right one.
 /// Nothing is sent before the caller chooses. A heading name the page lacks
 /// is still a plain `not_found`.
@@ -496,9 +496,9 @@ async fn a_target_inside_a_heading_offers_the_section_s_matches() {
         .call("act", json!({"kind": "click", "target": {"role": "button", "name": "Edit", "within": {"role": "heading", "name": "Gamma"}}, "timeoutMs": 8000}))
         .await;
     assert_eq!((code(&o), o.effect), ("not_found", Effect::None), "{}", show(&o));
-    assert!(started.elapsed() < Duration::from_secs(3), "answered once quiet: {:?}", started.elapsed());
+    assert!(started.elapsed() < Duration::from_secs(5), "answered once quiet: {:?}", started.elapsed());
     let e = o.error.as_ref().unwrap();
-    assert!(e.message.contains("a heading holds only its own text") && e.message.contains("Gamma"), "{}", show(&o));
+    assert!(e.message.contains("a heading does not contain the section below it") && e.message.contains("Gamma"), "{}", show(&o));
     assert_eq!(e.candidates.len(), 1, "{}", show(&o));
     let r = e.candidates[0]["ref"].as_str().unwrap().to_string();
     assert!(h.ledger().is_empty(), "nothing sent before the choice");
@@ -519,7 +519,7 @@ async fn a_target_inside_a_heading_offers_the_section_s_matches() {
         )
         .await;
     assert_eq!(code(&o), "not_found", "{}", show(&o));
-    assert!(!o.error.as_ref().unwrap().message.contains("a heading holds only its own text"), "{}", show(&o));
+    assert!(!o.error.as_ref().unwrap().message.contains("a heading does not contain the section below it"), "{}", show(&o));
     assert_eq!(entries(&h.ledger()), vec![pair("edit", "Gamma")], "nothing more sent");
     h.close().await;
 }

@@ -663,23 +663,47 @@ fn not_in_part(sel: &Selector) -> BrowserError {
     .detail(json!({"reason": "page_too_large"}))
 }
 
+/// Elements a missing target may have meant ([`Session::near_matches`]).
+#[derive(Debug, Clone, Default)]
+pub(super) struct Similar {
+    /// They are for the target's `within`, which itself matched nothing.
+    pub container: bool,
+    pub found: Vec<Value>,
+}
+
 /// A `not_found` refusal with similar elements as its candidates (none leaves
 /// it as it is). `detail.similar` tells them from the candidates of an
 /// ambiguous target, every one of which did match.
-pub(super) fn with_similar(mut e: BrowserError, similar: Vec<Value>) -> BrowserError {
+pub(super) fn with_similar(mut e: BrowserError, Similar { container, found: similar }: Similar) -> BrowserError {
     if similar.is_empty() {
         return e;
     }
     e.message = format!(
-        "{} Names match exactly; `candidates` lists {} with a similar name. None was used: take one's ref only if it is the element you mean.",
+        "{} Names match exactly; `candidates` lists {} None was used: take one's ref only if it is the element you mean.",
         e.message,
-        if similar.len() == 1 { "1 element".to_string() } else { format!("{} elements", similar.len()) },
+        match (container, similar.len()) {
+            // The `within` is what matched nothing: these are places to look
+            // in, not things to act on.
+            (true, 1) => "1 place its `within` may have meant.".to_string(),
+            (true, n) => format!("{n} places its `within` may have meant."),
+            (false, 1) => "1 similar element, which differs in name, kind or text.".to_string(),
+            (false, n) => format!("{n} similar elements, which differ in name, kind or text."),
+        },
     );
     let mut detail = e.detail.take().filter(Value::is_object).unwrap_or_else(|| json!({}));
     detail["similar"] = json!(true);
+    if container {
+        detail["in"] = json!("within");
+    }
     e.detail = Some(detail);
     e.candidates = similar;
     e
+}
+
+/// Are these candidates from the section below a `within` heading
+/// (`Session::under_heading`)?
+pub(super) fn is_under_heading(e: &BrowserError) -> bool {
+    e.detail.as_ref().is_some_and(|d| d["under"] == "heading")
 }
 
 /// Text as compared for similarity: one space between words, lower case.
@@ -1099,8 +1123,8 @@ impl Session {
     /// 71 `not_found` answers for a button inside a heading, most followed by
     /// a give-up or another guess. The refusal is unchanged (`not_found`,
     /// nothing sent) and nothing is resolved for the caller: it chooses a ref.
-    /// With candidates, an action stops waiting once the page is quiet
-    /// (`act.rs`, as for matches only inside frames).
+    /// `detail.under` marks them ([`is_under_heading`]): an action waits for
+    /// the heading's own match as for any missing target.
     async fn under_heading(&self, idx: &PageIndex, loader: &str, sel: &Selector, deadline: Instant) -> Option<BrowserError> {
         let w = sel.within.as_deref()?;
         // A heading narrowed by `hasText` names one of several: not handled here.
@@ -1122,13 +1146,14 @@ impl Session {
         let mut e = BrowserError::new(
             ErrorCode::NotFound,
             format!(
-                "No {} was found: a heading holds only its own text. {} {what} {} in the section under the heading named {heading:?}. Choose one by its ref from `candidates`, or give `within` the row, card or region around it.",
+                "No {} was found: a heading does not contain the section below it. {} {what} {} in the section under the heading named {heading:?}. Choose one by its ref from `candidates`, or give `within` the row, card or region around it.",
                 Self::describe(sel),
                 under.len(),
                 if under.len() == 1 { "is" } else { "are" },
             ),
         );
         e.candidates = under.iter().take(MAX_CANDIDATES).map(|h| self.candidate(idx, loader, *h)).collect();
+        e.detail = Some(json!({"under": "heading"}));
         Some(e)
     }
 
@@ -1145,8 +1170,9 @@ impl Session {
     /// Searched where the target was sought (its `within` and frame, or the
     /// part that was read). When the `within` itself matches nothing, the
     /// similar elements are for that.
-    pub(super) async fn near_matches(&self, idx: &PageIndex, loader: &str, sel: &Selector, deadline: Instant) -> Vec<Value> {
+    pub(super) async fn near_matches(&self, idx: &PageIndex, loader: &str, sel: &Selector, deadline: Instant) -> Similar {
         let mut sel = sel;
+        let mut container = false;
         let mut scope = None;
         if let Some(w) = sel.within.as_deref() {
             let mut in_frame = w.clone();
@@ -1154,26 +1180,29 @@ impl Session {
             match &idx.subtree {
                 Some(sub) if anchor_key(w) == sub.anchor => scope = Some(sub.root),
                 // A part that was read says nothing about a container outside it.
-                Some(_) => return Vec::new(),
+                Some(_) => return Similar::default(),
                 None => match Box::pin(self.resolve_in(idx, loader, &in_frame, deadline)).await {
                     Ok(t) if t.node.is_some() => scope = t.node,
-                    Err(e) if e.code == ErrorCode::NotFound && !w.is_ref() && w.within.is_none() => sel = w,
-                    _ => return Vec::new(),
+                    Err(e) if e.code == ErrorCode::NotFound && !w.is_ref() && w.within.is_none() => {
+                        sel = w;
+                        container = true;
+                    }
+                    _ => return Similar::default(),
                 },
             }
         } else if idx.subtree.is_some() {
-            return Vec::new();
+            return Similar::default();
         }
         if scope.is_none()
             && let Some(f) = &sel.frame
         {
             match self.frame_root(idx, f) {
                 Ok(r) => scope = Some(r),
-                Err(_) => return Vec::new(),
+                Err(_) => return Similar::default(),
             }
         }
         let hits = near_hits(idx, &sel.kind, scope);
-        hits.into_iter().map(|i| self.candidate(idx, loader, Hit::Node(i))).collect()
+        Similar { container, found: hits.into_iter().map(|i| self.candidate(idx, loader, Hit::Node(i))).collect() }
     }
 
     /// A target for a hit, issuing or reusing its ref.

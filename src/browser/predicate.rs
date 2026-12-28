@@ -826,9 +826,16 @@ impl Session {
     ///
     /// What it cannot see, and so can stop too early on: a target that comes
     /// from a timer longer than [`QUIET_STOP`] with no activity before it, and
-    /// requests made by out-of-process frames or workers.
-    pub(super) fn quiet_stop_due(&self, from: Instant) -> Option<Instant> {
+    /// requests made by out-of-process frames or workers. A target sought in
+    /// such a frame (`frame`, a handle) is therefore never due.
+    pub(super) fn quiet_stop_due(&self, from: Instant, frame: Option<&str>) -> Option<Instant> {
+        if self.conn.network_gap() {
+            return None;
+        }
         self.state.with(|s| {
+            if frame.is_some_and(|f| s.frames.may_be_out_of_process(f)) {
+                return None;
+            }
             if s.nav_pending || s.dialog.is_some() || s.net_untracked || !s.net_inflight.is_empty() {
                 return None;
             }

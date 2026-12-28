@@ -21,9 +21,10 @@ struct H {
 }
 
 impl H {
+    /// Both fixture sites are granted: pages may hold a cross-site frame.
     async fn start(experiments: &[&str]) -> H {
         let fx = Fixture::start().await.expect("fixture starts");
-        let mut b = Client::builder(exe()).allow_origin(&fx.allowed_origin());
+        let mut b = Client::builder(exe()).allow_origin(&fx.allowed_origin()).allow_origin(&fx.second_origin());
         if let Ok(e) = std::env::var("SCHLUB_TEST_ENGINE")
             && !e.is_empty()
         {
@@ -96,6 +97,10 @@ async fn text_view_shows_checkbox_states_in_table_rows() {
         // Scoped to the table, the same marks.
         let part = h.ok("observe", json!({"view": "text", "scope": {"role": "table", "name": "Orders"}})).await;
         assert_eq!(part["text"].as_str().unwrap().matches("[x]").count(), text.matches("[x]").count(), "{part}");
+        // Scoped to one row, its own mark.
+        let row = &schlub_fixture::s3::table_rows(seed)[0];
+        let one = h.ok("observe", json!({"view": "text", "scope": {"role": "row", "hasText": format!("#{}", row.number)}})).await;
+        assert!(one["text"].as_str().unwrap().ends_with(if row.paid { "\t[x]" } else { "\t[ ]" }), "{one}");
         let after = h.ok("observe", json!({"view": "semantic", "maxNodes": 500, "maxBytes": 32768})).await;
         assert_eq!(before["nodes"], after["nodes"], "reading the text changes nothing on the page");
     }
@@ -215,9 +220,18 @@ async fn extraction_keeps_footer_rows_and_reports_columns_per_table() {
     assert_eq!(names, [&json!("Alice"), &json!("Bob"), &json!("Total")], "header skipped, footer kept: {d}");
     // A two-row header group is skipped whole.
     let d = h
-        .ok("extract", json!({"rows": {"role": "row", "within": {"role": "table", "name": "Contacts"}}, "fields": [{"key": "who"}]}))
+        .ok(
+            "extract",
+            json!({"rows": {"role": "row", "within": {"role": "table", "name": "Contacts"}}, "fields": [{"key": "email", "column": "Email"}]}),
+        )
         .await;
     assert_eq!(d["total"], 1, "{d}");
+    assert_eq!(d["rows"][0][1], "dee@example.test", "the lower header row lines up with the cells: {d}");
+    assert!(d.get("unmatched").is_none(), "{d}");
+    // The title of a group of rows, a lone `th`, is data.
+    let d =
+        h.ok("extract", json!({"rows": {"role": "row", "within": {"role": "table", "name": "Depots"}}, "fields": [{"key": "text"}]})).await;
+    assert_eq!((d["total"].clone(), d["rows"][0][1].clone()), (json!(2), json!("North")), "{d}");
     assert_eq!((rows[0][2].clone(), rows[1][2].clone()), (json!(false), json!(true)), "{d}");
 
     let d = h.ok("extract", json!({"rows": {"role": "row"}, "fields": [{"key": "price", "column": "Price", "type": "integer"}]})).await;
@@ -279,6 +293,73 @@ async fn a_missing_target_is_reported_once_the_page_is_quiet() {
     let o = h.call("act", json!({"kind": "click", "target": {"role": "button", "name": "Confirm payment"}})).await;
     assert!(o.ok, "{}", show(&o));
     assert_eq!(h.ledger(), ["place ", "confirm "], "one of each");
+    h.close().await;
+}
+
+/// The quiet stop waits for a request in flight: the button comes with the
+/// answer, 3 s after the page last did anything. A target in a frame of
+/// another process, whose requests are not seen, is never stopped early; nor
+/// is one sought in a heading, where candidates below it are only a guess.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_target_that_a_request_will_bring_is_waited_for() {
+    let h = H::start(&[]).await;
+    let pay = json!({"role": "button", "name": "Pay now"});
+    h.go("late?ms=3000").await;
+    let o = h.call("act", json!({"kind": "click", "target": pay})).await;
+    assert!(o.ok, "{}", show(&o));
+    h.go("late?ms=3000").await;
+    let o = h
+        .call("act", json!({"kind": "click", "target": {"role": "button", "name": "Edit", "within": {"role": "heading", "name": "Gamma"}}}))
+        .await;
+    assert!(o.ok, "{}", show(&o));
+    h.ok("navigate", json!({"kind": "go", "url": h.fx.s4_url("late-frame")})).await;
+    let mut framed = pay.clone();
+    framed["frame"] = json!("f1");
+    let o = h.call("act", json!({"kind": "click", "target": framed})).await;
+    assert!(o.ok, "{}", show(&o));
+    assert_eq!(h.ledger(), ["pay late", "edit heading", "pay late"]);
+    // The frame's own request does not keep the page around it from ever
+    // counting as quiet: it moved to the frame's process.
+    let o = h.call("act", json!({"kind": "click", "target": {"role": "button", "name": "Archive"}})).await;
+    assert_eq!(detail(&o)["quiet"]["quietMs"], 2000, "{}", show(&o));
+    h.close().await;
+}
+
+/// The quiet stop listens to the page's requests, and a request for a `data:`
+/// URL carries all of its data. One larger than a browser message may be must
+/// not end the session (it did); Schlub then no longer knows what is in
+/// flight, so nothing is stopped early.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_huge_data_url_costs_the_quiet_stop_and_not_the_session() {
+    let h = H::start(&[]).await;
+    h.go("late?ms=0&data=18").await;
+    let o = h.call("act", json!({"kind": "click", "target": {"role": "button", "name": "Pay now"}})).await;
+    assert!(o.ok, "{}", show(&o));
+    let t0 = Instant::now();
+    let o = h.call_for("act", json!({"kind": "click", "target": {"role": "button", "name": "Archive"}}), Duration::from_secs(4)).await;
+    assert_eq!(code(&o), "not_found", "{}", show(&o));
+    assert!(t0.elapsed() >= Duration::from_millis(3500) && detail(&o).get("quiet").is_none(), "{:?} {}", t0.elapsed(), show(&o));
+    h.close().await;
+}
+
+/// A batch whose earlier step acted never says that nothing was sent: a
+/// caller that sent the whole batch again would repeat that step.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_failed_batch_says_what_its_earlier_steps_did() {
+    let h = H::start(&[]).await;
+    h.go("plain").await;
+    let missing = json!({"op": "act", "args": {"kind": "click", "target": {"role": "button", "name": "Archive"}}});
+    let label = json!({"op": "act", "args": {"kind": "click", "target": {"role": "button", "name": "Create label"}}});
+    let o = h.call("batch", json!({"steps": [label, missing]})).await;
+    let e = o.error.as_ref().unwrap();
+    assert_eq!((code(&o), e.step), ("not_found", Some(1)), "{}", show(&o));
+    assert!(e.message.starts_with("Earlier steps of this batch already acted on the page: do not send them again."), "{}", e.message);
+    assert!(!show(&o).contains("Nothing was sent") && e.message.contains("This step sent nothing"), "{}", show(&o));
+    assert_eq!(h.ledger(), ["label leith"]);
+    // Nothing acted before: no such warning.
+    let look = json!({"op": "observe", "args": {"view": "semantic"}});
+    let o = h.call("batch", json!({"steps": [look, missing]})).await;
+    assert!(!o.error.as_ref().unwrap().message.contains("Earlier steps"), "{}", show(&o));
     h.close().await;
 }
 
@@ -350,7 +431,13 @@ async fn a_missing_target_names_similar_elements_and_uses_none() {
         assert_eq!(names(&o), want, "{target}: {}", show(&o));
         assert_eq!(detail(&o).get("similar").is_some(), !want.is_empty(), "{target}: {}", show(&o));
         if !want.is_empty() {
-            assert!(o.error.as_ref().unwrap().message.contains("None was used"), "{}", show(&o));
+            let m = &o.error.as_ref().unwrap().message;
+            assert!(m.contains("None was used"), "{m}");
+            // A missing container is said to be that: its candidates are
+            // places to look in, not the control to act on.
+            let container = want[0].0 == "region";
+            assert_eq!(m.contains("its `within` may have meant"), container, "{m}");
+            assert_eq!(detail(&o)["in"] == "within", container, "{}", show(&o));
         }
     }
     let o = h.call("act", click(json!({"text": "Terms were last"}))).await;
