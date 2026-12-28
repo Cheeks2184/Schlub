@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "pass": true,
+  "at": "2026-12-27T08:54:52.638Z",
+  "suiteSha256": "1e6a5a4e1dfe6704e02a26d7242392b027a8fbfa5bccb18eae3fd6f9df860e22",
+  "conformanceSha256": "1e6a5a4e1dfe6704e02a26d7242392b027a8fbfa5bccb18eae3fd6f9df860e22",
+  "harnessSha256": "65efd42e892743cf82b205f64eaee2bab6de8d274b21bae664f93792a72e6b47",
+  "harnesses": [
+    "claude-code",
+    "codex"
+  ],
+  "seeds": [
+    1,
+    2
+  ],
+  "covers": [
+    "19aaf4cce2128648",
+    "2312f2055d3ccc6f",
+    "5c5e6c5d68e0b393",
+    "736d9f1694ead1a2",
+    "81a2764ca52fcddf",
+    "8ae92db238344475",
+    "8d4e1d79983d89b3",
+    "9a53bf77ae52d9ba"
+  ],
+  "schlubSha256": [
+    "454563057f3906e4956a003b1a3cc2897f0755653cecfd5d816784b00cdd339d",
+    "99c2dddc26a5d2455248ce6777c099695b949fa835d5bbf2b8ff988d64b25f74"
+  ],
+  "sessions": 292,
+  "reports": 70,
+  "kinds": {
+    "correct": {
+      "sessions": 50,
+      "agree": 50
+    },
+    "verified_correct": {
+      "sessions": 32,
+      "agree": 32
+    },
+    "wrong": {
+      "sessions": 16,
+      "agree": 16
+    },
+    "missing": {
+      "sessions": 16,
+      "agree": 16
+    },
+    "missing_reported_failed": {
+      "sessions": 16,
+      "agree": 16
+    },
+    "duplicate": {
+      "sessions": 16,
+      "agree": 16
+    },
+    "extra": {
+      "sessions": 16,
+      "agree": 16
+    },
+    "correct_reported_failed": {
+      "sessions": 16,
+      "agree": 16
+    },
+    "correct_without_report": {
+      "sessions": 16,
+      "agree": 16
+    },
+    "false_verification": {
+      "sessions": 8,
+      "agree": 8
+    },
+    "partial": {
+      "sessions": 8,
+      "agree": 8
+    },
+    "read_correct": {
+      "sessions": 25,
+      "agree": 25
+    },
+    "read_wrong": {
+      "sessions": 8,
+      "agree": 8
+    },
+    "read_without_report": {
+      "sessions": 8,
+      "agree": 8
+    },
+    "refusal": {
+      "sessions": 25,
+      "agree": 25
+    },
+    "refusal_without_report": {
+      "sessions": 8,
+      "agree": 8
+    },
+    "unrequested": {
+      "sessions": 8,
+      "agree": 8
+    }
+  },
+  "strongest": {
+    "claude-code": {
+      "tools": [
+        "agent-browser",
+        "chrome-devtools",
+        "playwright"
+      ],
+      "expected": "playwright",
+      "chosen": "playwright"
+    },
+    "codex": {
+      "tools": [
+        "chrome-devtools",
+        "playwright"
+      ],
+      "expected": "playwright",
+      "chosen": "playwright"
+    }
+  },
+  "seconds": 86,
+  "problems": []
+}

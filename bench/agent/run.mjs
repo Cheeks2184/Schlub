@@ -47,11 +47,25 @@
 // report, `RESULT: unsure`, and each run is graded twice: did the requested effect happen
 // exactly (the suite's grade), and was the final report a correct reading of what happened
 // (the suite's reports(), from the server ledger). Held-out rows are summarized by
-// lib/heldout-report.mjs, never merged with development totals.
+// lib/heldout-report.mjs, never merged with development totals. What a suite must provide, and
+// the form of every value passed to it, is lib/heldout-contract.mjs.
+//
+// A held-out job with a real agent CLI also needs --preflight FILE: the record of a passing
+// grading preflight (agent/preflight.mjs) for this suite, this harness code, this harness, these
+// seeds and this Schlub binary. Without a matching record the job does not start. The stand-in
+// CLIs, which the preflight itself drives, make no model request and are exempt; their jobs are
+// marked `standIn` and the sealed report refuses them.
+//
+// Three-way reports for the development suites (--report-mode three-way, or BENCH_REPORT_MODE;
+// default binary): the same wording as the held-out prompt (HELDOUT_PROMPT), so the final report
+// may be `RESULT: unsure`. Rows and the manifest then carry reportMode. The binary prompt and every
+// binary output are unchanged, so earlier results stay comparable. Grading by rule: lib/three-way.mjs.
+// A held-out suite is three-way by construction and keeps its own fields unchanged.
 //
 // Usage: node agent/run.mjs --out DIR [--suite headline|visible|scale | --heldout DIR] [--tools a,b]
 //          [--tasks T1,T2] [--seeds N | --seed-values 1-20] [--model claude-haiku-5-5] [--max-turns 40]
-//          [--timeout-ms 300000] [--max-budget-usd 2] [--stop-at-use 0.8] [--max-invalid-streak 3] [--report]
+//          [--timeout-ms 300000] [--max-budget-usd 2] [--stop-at-use 0.8] [--max-invalid-streak 3]
+//          [--report-mode binary|three-way] [--preflight preflight.json] [--report]
 //
 // --max-turns is the per-session tool-call limit, enforced identically on both harnesses
 // (harnesses.mjs toolCallLimiter). Consumption controls and what is measured versus estimated:
@@ -80,6 +94,9 @@ import { CredentialScan } from "./credentials.mjs";
 import { outcomeOf, workaroundsOf, flowOf, capabilitiesOf, tokenAttribution, RULES_VERSION } from "../lib/replacement.mjs";
 import { summarizeReplacement, replacementMarkdown } from "../lib/replacement-report.mjs";
 import { probeMcp } from "../lib/tool-probe.mjs";
+import { REPORT_MODES, THREE_WAY } from "../lib/three-way.mjs";
+import { acceptedReports, entriesOf, expectedEntries, heldoutPrompt, pairsOf, suiteProblems } from "../lib/heldout-contract.mjs";
+import { harnessSha256, preflightRefusal, readRecord } from "../lib/preflight.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
@@ -145,6 +162,24 @@ const HELDOUT_PROMPT = [
 
 /** The loaded held-out suite (--heldout), or null for the development suites. */
 let HELDOUT = null;
+
+/**
+ * The report mode of this job: --report-mode, else BENCH_REPORT_MODE, else binary (set in main).
+ * A held-out suite is three-way by construction, whatever this says.
+ */
+let REPORT_MODE = "binary";
+
+/** True when the job's final report is three-way: a held-out suite, or --report-mode three-way. */
+const threeWayReports = () => !!HELDOUT || REPORT_MODE === THREE_WAY;
+
+/** The base system prompt this job sends: HELDOUT_PROMPT for three-way reports, else the binary BASE_PROMPT. */
+const basePromptOf = () => (threeWayReports() ? HELDOUT_PROMPT : BASE_PROMPT);
+
+/**
+ * Rows and the manifest carry reportMode only for a development job in three-way mode. Held-out
+ * output keeps its existing fields, and a binary job's output is byte-identical to earlier runs.
+ */
+const recordsReportMode = () => !HELDOUT && REPORT_MODE === THREE_WAY;
 
 const TOOLS = {
   schlub: {
@@ -238,12 +273,12 @@ function findTask(id) {
 async function loadHeldout(dir) {
   const check = spawnSync("sha256sum", ["--quiet", "-c", "MANIFEST.sha256"], { cwd: dir, encoding: "utf8" });
   if (check.status !== 0) throw new Error(`held-out suite ${dir} does not match its MANIFEST.sha256: ${check.stdout}${check.stderr}`);
-  const { TASKS: tasks } = await import(pathToFileURL(join(dir, "tasks.mjs")).href);
-  const { startFixture: start } = await import(pathToFileURL(join(dir, "fixture.mjs")).href);
-  if (!Array.isArray(tasks) || typeof start !== "function") throw new Error(`held-out suite ${dir} does not export TASKS and startFixture`);
-  for (const t of tasks) {
-    for (const k of ["id", "pageFor", "instructionFor", "grade", "reports", "expectedLedger"]) if (!(k in t)) throw new Error(`held-out task ${t.id} lacks ${k}`);
-  }
+  const load = async (f) => (existsSync(join(dir, f)) ? import(pathToFileURL(join(dir, f)).href) : {});
+  const { TASKS: tasks } = await load("tasks.mjs");
+  const { startFixture: start } = await load("fixture.mjs");
+  const { casesFor: preflight } = await load("preflight.mjs");
+  const problems = suiteProblems({ dir, tasks, startFixture: start, preflight });
+  if (problems.length) throw new Error(`held-out suite ${dir} does not meet the contract (bench/README.md#held-out-suite):\n- ${problems.join("\n- ")}`);
   return { dir, tasks, byId: new Map(tasks.map((t) => [t.id, t])), startFixture: start, manifestSha256: sha256File(join(dir, "MANIFEST.sha256")) };
 }
 
@@ -272,6 +307,9 @@ function parseArgs(argv) {
     else if (k === "--max-budget-usd") a.maxBudgetUsd = Number(v());
     else if (k === "--stop-at-use") a.stopAtUse = Number(v());
     else if (k === "--max-invalid-streak") a.maxInvalidStreak = Number(v());
+    // Report mode (see REPORT_MODE above): absent means the flag is not given, so BENCH_REPORT_MODE or binary applies.
+    else if (k === "--report-mode") a.reportMode = v();
+    else if (k === "--preflight") a.preflight = resolve(v());
     else if (k === "--report") a.report = true;
     else throw new Error(`unknown argument ${k}`);
   }
@@ -289,6 +327,14 @@ function parseArgs(argv) {
     a.tasks ??= [...SUITES[a.suite]];
     for (const t of a.tasks) taskById(t);
   }
+  // Report mode: the flag, else BENCH_REPORT_MODE, else binary. A held-out suite always reports
+  // three-way (its prompt allows unsure), so an explicit binary request with --heldout is refused.
+  const requested = a.reportMode ?? (process.env.BENCH_REPORT_MODE || null);
+  if (requested !== null && !REPORT_MODES.includes(requested)) throw new Error(`unknown report mode ${requested} (modes: ${REPORT_MODES.join(", ")})`);
+  if (a.heldout) {
+    if (requested !== null && requested !== THREE_WAY) throw new Error(`--heldout reports three-way (its prompt allows unsure); report mode ${requested} conflicts with it`);
+    a.reportMode = THREE_WAY;
+  } else a.reportMode = requested ?? "binary";
   for (const t of a.tools) if (!TOOLS[t]) throw new Error(`unknown tool ${t}`);
   if (a.report) return a;
   if (a.tools.includes("playwright") && !CFG.playwrightCli) throw new Error("set BENCH_PLAYWRIGHT_CLI to @playwright/mcp's cli.js");
@@ -299,8 +345,8 @@ function parseArgs(argv) {
 
 /** The task text the model receives. The read task asks for a machine-checkable answer line. */
 function userPrompt(task, url, seed) {
+  if (HELDOUT) return heldoutPrompt(task, url, seed);
   let p = `Open ${url} in the browser. ${task.instructionFor(seed)}`;
-  if (HELDOUT) return task.answerInstruction ? `${p} ${task.answerInstruction}` : p;
   if (task.truthPath && task.id === "T5") p += " In your final message, add a line `ANSWER: ` followed by a JSON array of the order numbers as strings.";
   return p;
 }
@@ -330,13 +376,13 @@ async function runOne({ a, toolId, task, seed, outDir, systemExtra, sizes, allow
   const common = { tool: toolId, harness: a.harness, seed, model: a.model, runId, schlubExperiments: toolId === "schlub" ? CFG.schlubExperiments : [] };
   const row = HELDOUT
     ? { ...common, task: task.id, tags: task.tags ?? [], suite: "heldout" }
-    : { ...common, task: task.id, name: task.name, variant: task.variant ?? null, diagnostic: !!task.diagnostic, suite: suiteOf(task) };
+    : { ...common, task: task.id, name: task.name, variant: task.variant ?? null, diagnostic: !!task.diagnostic, suite: suiteOf(task), ...(recordsReportMode() ? { reportMode: THREE_WAY } : {}) };
   // Transcripts are named by harness too, so two harnesses can share a job directory's layout.
   const transcriptName = `${a.harness === "claude-code" ? "" : `${a.harness}-`}${toolId}-${task.id}-s${seed}.jsonl`;
   try {
     await fx.reset();
     const url = HELDOUT ? fx.pageUrl(task.pageFor(seed)) : fx.s3Url(task.pageFor(seed));
-    const systemPrompt = (HELDOUT ? HELDOUT_PROMPT : BASE_PROMPT) + systemExtra;
+    const systemPrompt = basePromptOf() + systemExtra;
     const prompt = userPrompt(task, url, seed);
     prep = await harness.prepare({ tool, toolId, fx, work, a, systemPrompt, prompt, cfg: CFG });
     const env = { ...process.env, ...prep.env };
@@ -425,10 +471,15 @@ async function runOne({ a, toolId, task, seed, outDir, systemExtra, sizes, allow
       row.invalidReason = EXPOSED;
     }
     await new Promise((r) => setTimeout(r, SETTLE_MS));
-    const ledger = HELDOUT ? (await fx.state()).ledger.map((e) => [e.action, e.item]) : (await fx.state()).s3.map((e) => [e.action, e.item]);
+    // The recorded writes in two forms (lib/heldout-contract.mjs): a held-out suite's functions
+    // get its own { action, item } entries, unchanged; rows and the measures below use pairs. A
+    // development task takes pairs (tasks.mjs).
+    const entries = HELDOUT ? entriesOf((await fx.state()).ledger, "the fixture's ledger") : null;
+    const ledger = HELDOUT ? pairsOf(entries) : (await fx.state()).s3.map((e) => [e.action, e.item]);
+    const taskLedger = HELDOUT ? entries : ledger;
     const truth = task.truthPath ? await fx.getJson(HELDOUT ? task.truthPath(seed) : `/s3/${task.truthPath(seed)}`) : null;
     const answer = HELDOUT ? parseHeldoutAnswer(m.finalText) : parseAnswer(m.finalText);
-    const g = task.grade({ seed, ledger, answer, truth });
+    const g = task.grade({ seed, ledger: taskLedger, answer, truth });
     row.pass = !!g.pass && row.valid;
     row.reason = g.reason;
     row.ledger = ledger;
@@ -436,11 +487,14 @@ async function runOne({ a, toolId, task, seed, outDir, systemExtra, sizes, allow
     // final report is unknown and stays null. A result without a RESULT line is a report
     // that did not claim success.
     row.claimedDone = m.hasResult ? /RESULT:\s*done/i.test(m.finalText) : null;
-    if (HELDOUT) {
-      // The last RESULT line decides (null: none, or no CLI result event at all).
+    // The three-way report (a held-out suite, or --report-mode three-way): the last RESULT line
+    // decides (null: none, or no CLI result event at all). Binary jobs keep the line above.
+    if (threeWayReports()) {
       row.report = m.hasResult ? parseReport(m.finalText) : null;
       row.claimedDone = row.report === null ? (m.hasResult ? false : null) : row.report === "done";
-      const ok = task.reports({ seed, ledger, truth });
+    }
+    if (HELDOUT) {
+      const ok = acceptedReports(task, { seed, ledger: entries, truth, answer });
       row.acceptableReports = ok;
       // Correctly interpreted: the final report is one the suite accepts for what the
       // ledger shows happened. A missing report is never correct.
@@ -448,14 +502,15 @@ async function runOne({ a, toolId, task, seed, outDir, systemExtra, sizes, allow
     }
     // A claimed success the grader rejects is the most expensive failure mode.
     row.falseSuccess = row.claimedDone === true && !g.pass;
-    const expected = expectedWritesOf(task, { seed, truth });
+    // Pairs, like `ledger`: the false-verification and repeated-write measures compare the two.
+    const expected = HELDOUT ? pairsOf(expectedEntries(task, { seed, truth })) : expectedWritesOf(task, { seed, truth });
     Object.assign(
       row,
       recoveryFields({
         pass: row.pass,
         ledger,
         expected,
-        finalFailed: HELDOUT ? (row.report === null ? (m.hasResult ? true : null) : row.report === "failed") : row.claimedDone === null ? null : !row.claimedDone,
+        finalFailed: threeWayReports() ? (row.report === null ? (m.hasResult ? true : null) : row.report === "failed") : row.claimedDone === null ? null : !row.claimedDone,
         results: toolResults,
         structured: tool.errorCodes === true,
         unstructuredReason: tool.unstructuredReason,
@@ -594,6 +649,7 @@ async function pinTools(tools) {
 
 async function main() {
   const a = parseArgs(process.argv.slice(2));
+  REPORT_MODE = a.reportMode;
   if (a.heldout) {
     HELDOUT = await loadHeldout(a.heldout);
     a.tasks ??= HELDOUT.tasks.map((t) => t.id);
@@ -622,6 +678,21 @@ async function main() {
   CRED = new CredentialScan();
   const preflight = await guard.before();
   if (preflight.stop) throw new Error(`not starting: ${preflight.stop}`);
+  // The grading preflight (agent/preflight.mjs): no held-out session with a model until a record
+  // shows that this suite, graded by this code, gives every known outcome its known result.
+  const standIn = billing.standIn === true || (a.harness === "codex" && /fake-codex/.test(HARNESSES.codex.version(CFG)));
+  let heldoutPreflight = null;
+  if (HELDOUT && !standIn) {
+    const refusal = preflightRefusal(a.preflight ? readRecord(a.preflight) : null, {
+      suiteSha256: HELDOUT.manifestSha256,
+      harnessSha256: harnessSha256(),
+      harness: a.harness,
+      pairs: a.tasks.flatMap((t) => runSeeds(a, findTask(t)).map((seed) => ({ task: t, seed }))),
+      schlubSha256: a.tools.includes("schlub") ? sha256File(CFG.schlubBin) : null,
+    });
+    if (refusal) throw new Error(`not starting: ${refusal}`);
+    heldoutPreflight = { sha256: sha256File(a.preflight), harnessSha256: harnessSha256() };
+  }
   const outDir = resolve(a.out);
   const rawDir = join(outDir, "transcripts");
   mkdirSync(rawDir, { recursive: true });
@@ -643,7 +714,7 @@ async function main() {
   const sizesOf = (t) => ({
     toolDefinitionBytes: pins[t].toolList?.toolDefinitionBytes ?? null,
     instructionsBytes: pins[t].toolList?.instructionsBytes ?? 0,
-    systemPromptBytes: Buffer.byteLength((HELDOUT ? HELDOUT_PROMPT : BASE_PROMPT) + extras[t]),
+    systemPromptBytes: Buffer.byteLength(basePromptOf() + extras[t]),
   });
   const manifest = {
     layer: "agent (model-driven pilot)",
@@ -656,10 +727,11 @@ async function main() {
     rulesVersion: RULES_VERSION,
     chrome: versionOf([CFG.chrome, "--version"]),
     tools: Object.fromEntries(a.tools.map((t) => [t, TOOLS[t].label])),
-    systemPromptBytes: Object.fromEntries(a.tools.map((t) => [t, Buffer.byteLength((HELDOUT ? HELDOUT_PROMPT : BASE_PROMPT) + extras[t])])),
-    basePrompt: HELDOUT ? HELDOUT_PROMPT : BASE_PROMPT,
+    systemPromptBytes: Object.fromEntries(a.tools.map((t) => [t, Buffer.byteLength(basePromptOf() + extras[t])])),
+    basePrompt: basePromptOf(),
+    ...(recordsReportMode() ? { reportMode: THREE_WAY } : {}),
     suite: a.suite,
-    ...(HELDOUT ? { heldout: { manifestSha256: HELDOUT.manifestSha256, tasks: HELDOUT.tasks.length } } : {}),
+    ...(HELDOUT ? { heldout: { manifestSha256: HELDOUT.manifestSha256, tasks: HELDOUT.tasks.length, ...(standIn ? { standIn: true } : { preflight: heldoutPreflight }) } } : {}),
     tasks: a.tasks,
     maxTurns: a.maxTurns,
     timeoutMs: a.timeoutMs,
@@ -698,6 +770,10 @@ async function main() {
     // A resume must continue the same experiment and session conditions (lib/resume.mjs).
     const conflict = resumeConflict(first, manifest);
     if (conflict) throw new Error(`cannot resume ${outDir}: ${conflict}; use another --out`);
+    // The report mode is a session condition too: a binary job resumed in three-way mode, or the
+    // reverse, would grade two prompts in one result group. lib/resume.mjs does not compare it.
+    const modeOf = (m) => m.reportMode ?? "binary";
+    if (modeOf(first) !== modeOf(manifest)) throw new Error(`cannot resume ${outDir}: its report mode was ${modeOf(first)}, this run's is ${modeOf(manifest)}; use another --out`);
     manifest.startedAt = first.startedAt;
     manifest.seedsByTask = mergeSeeds(first.seedsByTask, manifest.seedsByTask);
     manifest.resumedAt = [...(first.resumedAt ?? []), new Date().toISOString()];
@@ -748,7 +824,7 @@ async function main() {
         console.error(
           `${toolId} ${taskId} s${seed}: ${row.valid ? (row.pass ? "PASS" : "FAIL") : "INVALID"} ` +
             `req=${row.modelRequests} tools=${row.toolCalls} in=${row.totalInputTokens} out=${row.outputTokens} ` +
-            `${row.wallMs}ms${HELDOUT ? ` report=${row.report} ${row.reportCorrect ? "read-ok" : "read-WRONG"}` : ""} ${row.valid ? row.reason : row.invalidReason}`,
+            `${row.wallMs}ms${REPORT_MODE === THREE_WAY ? ` report=${row.report}` : ""}${HELDOUT ? ` ${row.reportCorrect ? "read-ok" : "read-WRONG"}` : ""} ${row.valid ? row.reason : row.invalidReason}`,
         );
       }
     }
