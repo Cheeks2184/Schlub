@@ -352,15 +352,16 @@ Between the two: revise once on the open half, freeze again and measure on newly
 | Sessions | 40 × 3 × 3 arms × 2 models = 720, plus 40 × 3 = 120 on Opus. 840 in all, after a pilot of 40 × 2 tools = 80 |
 | First measure | [Calls per success](#the-first-measure) |
 | Also | Tokens per success. Refused and malformed calls per session. Correct reports. Every repeated write, examined by hand |
-| If E1 reported below 25% | The maintainer may run E4 before E3. A1 as built is then the control, and A0 and both rivals run too, so that A is still tested: five arms, 1,400 sessions and a pilot of 160 |
+| If E1 reported below 25% | The maintainer may run E4 before E3. A1 as built is then the control, and A0 and both rivals run too, so that A is still tested: five arms, 1,400 sessions and a pilot of 160 with A0, A1 and both rivals. Both lists of [bench work](s13b.md#5--bench-support) come first |
 
 ### The first measure
 
-**Browser calls per success:** every browser tool call in every session, failed sessions included, divided by successes. It is the one measure of effort that both harnesses report. Codex gives no count of model requests, so requests per success exist only on the Claude models.
+**Browser calls per success:** every call to the browser tool under test, in every session, failed sessions included, divided by successes. Shell calls, searches and file changes are left out and reported beside it. Today's count on Codex includes them. It is the one measure of effort that both harnesses can report. Codex gives no count of model requests, so requests per success exist only on the Claude models.
 
-- Work out the relative change for each model on its own. The combined figure is the plain average of Haiku's and Luna's, with its interval from the task-cluster bootstrap.
+- Work out the relative change for each model on its own. The combined figure is the plain average of Haiku's and Luna's, with its interval from the task-cluster bootstrap. Each draw uses the same resampled tasks for both models.
 - Report requests per success beside it where they exist, and tokens per success everywhere.
 - **Tokens are a guard.** Larger answers could save calls and still cost more. If tokens per success are shown to rise on either model, the outcome is "undecided" at best.
+- **The guard must be measured to hold.** Codex gives no tokens for a session stopped at a limit. Leave such a pair out of both sides and show how many are missing per arm. If more than 5% of an arm's sessions on a model lack tokens, the guard does not hold.
 
 ### How E3 and E4 are decided
 
@@ -373,10 +374,12 @@ The difference is always the new arm minus its control, in the same run. **Read 
 | **3. No useful effect** | The interval rules out a saving of 10% or more | Hold the checkpoint. Keep A's corrections | Decline B. Removing a surface that does not help is a good result |
 | **4. Undecided** | Anything else | The maintainer decides | The maintainer decides |
 
+- **A fault in Schlub comes first.** If Schlub itself repeats a write or makes a false claim in any arm, no arm is accepted until the cause is found, fixed and the affected arms are rerun together. A2 holds A1's code, so a clean A2 does not clear A1.
 - **Undecided** allows one extension with newly written tasks, if its size and analysis are fixed first. No default changes.
 - **A2** never triggers the checkpoint. If A1 is accepted, A2 is judged against A1: accepted, it becomes the E3 arm that goes on, otherwise it is dropped. If A1 is not accepted, A2 is judged against A0, and if that is an accept, A2 goes on and the checkpoint is not held.
+- **In an early E4,** B must also show no harm against A0, by the same first row. Beating a harmful A1 is not enough.
 - **If B is declined,** A goes on alone only if E3 accepted it, or the matched arms of an early E4 show the same against A0.
-- **A default** needs more than this: calls per success better on at least two model arms, each read alone with its interval excluding zero, and success and tokens not shown to be worse on the third.
+- **A default** needs more than this: calls per success better on at least two model arms, each read alone with its interval excluding zero, and success, calls and tokens not shown to be worse on the third.
 - **No rule here rests on an estimate alone, except the 10-point alarm.** Two equally good builds differ in the wrong direction about half the time.
 
 ### E5 · Is short wording safe?
@@ -409,6 +412,7 @@ From S13b on. Published S13 figures stay as they are.
 
 | Measure | Change | Needs work in `bench/` |
 | --- | --- | --- |
+| Browser calls per success | The [first measure](#the-first-measure): calls to the tool under test only, as a relative change per model and averaged, with the token guard | Yes, before E3 |
 | Page script | Counted on its own as "used page script" and reported neutrally. No longer part of the workaround rate, since it is a normal feature of the rivals | Yes, before E3 |
 | Tokens of a session stopped at a limit | Summed from each request's own report where the harness gives one. Still a lower bound on Codex. S13 could not measure tokens per success on Haiku without this | Yes, before E3 |
 | Visibility | Share of needed facts and results that some answer showed the agent before it needed them, per tool | Yes, before E3 |

@@ -55,7 +55,7 @@ The review proposed to stop building an agent interface if Schlub stayed more th
 
 **When it is held.** Always after S13b's sealed run. Earlier if:
 
-- E3 shows harm or no useful effect from the page view ([how it is decided](../benchmarks.md#how-e3-and-e4-are-decided));
+- E3 shows harm or no useful effect from the page view, and does not accept the page view with changes after actions either ([how it is decided](../benchmarks.md#how-e3-and-e4-are-decided));
 - one round of changes after a missed gate does not help; or
 - the maintainer asks for it.
 
