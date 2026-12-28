@@ -47,7 +47,7 @@ S13 tuned the present interface and missed its sealed gate on every arm. Should 
 - The complete page is a **new view**, `page`. The existing views keep their meaning, so a program that asks for `semantic` still gets controls and context.
 - Only the MCP projection changes what it recommends. A request without `view` is refused today, so giving it a default breaks no valid caller.
 - One registry, parser, policy and ledger serve every surface. Surface B translates into the same typed requests and cannot do anything they cannot.
-- Existing views must still stop claiming completeness they do not have. That correction only adds a field. It waits behind the switch until E3 is read, so that the control stays today's build, and then joins the default whatever E3 shows.
+- Existing views must still stop claiming completeness they do not have. That correction only adds a field. It waits behind the switch until the first model run is read, so that the control stays today's build, and then joins the default whatever that run shows.
 
 ### Reconsideration checkpoint
 
@@ -55,7 +55,7 @@ The review proposed to stop building an agent interface if Schlub stayed more th
 
 **When it is held.** Always after S13b's sealed run. Earlier if:
 
-- E3 shows harm or no useful effect ([how it is decided](../benchmarks.md#how-e3-and-e4-are-decided));
+- E3 shows harm or no useful effect from the page view ([how it is decided](../benchmarks.md#how-e3-and-e4-are-decided));
 - one round of changes after a missed gate does not help; or
 - the maintainer asks for it.
 
@@ -66,7 +66,7 @@ The review proposed to stop building an agent interface if Schlub stayed more th
 | How certain is the result? | Estimates, 95% intervals, number of tasks, chance of detecting the margin | Inconclusive is neither parity nor failure. Say whether more tasks could settle it, and at what cost |
 | Does it hold across models? | Every arm, never pooled into one verdict | A gap on one arm limits the claim to the others. The same gap on two or more arms, on independent suites, is a pattern |
 | Do agents finish tasks? | Success, correct reports, false success | Comes first. Efficiency never offsets a real loss of success |
-| What does a success cost? | Requests, tokens and time per success, recovery loops, worst cases | Compare with the best rival and with the previous build |
+| What does a success cost? | Calls, tokens and time per success, recovery loops, worst cases | Compare with the best rival and with the previous build |
 | Is it reliable? | Crashes, refusals, repeated writes, false verification, gates | A safety regression blocks adoption whatever the other rows say |
 | What does it consume? | Browser and controller memory, CPU, install size, upkeep per browser release | Measured in the same run |
 | What does Schlub do that others do not? | No repeated writes, honest effects, stale-handle refusal, origin limits, one local binary | Count a difference only where a run or a named user need shows that it matters |

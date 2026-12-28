@@ -469,7 +469,7 @@ Maintain golden requests, results and the [agent guide](agent-guide.md) with eac
 | --- | --- | --- |
 | [S13b](roadmap.md#s13b--page-interface) | A `page` view with all rendered text and a handle on each operable element. Every view says what it left out | Behind an operator switch. [Requirements](s13b.md#requirements) |
 | S13b | The change after an action, or the new page, in the action's answer, `delta` and `changedSince` | Behind an operator switch |
-| S13b | A second MCP tool list with a few flat tools and plain-text replies over the same requests. Typed clients are unaffected | Experiment, only after the page view is accepted |
+| S13b | A second MCP tool list with a few flat tools and plain-text replies over the same requests. Typed clients are unaffected | Experiment, in the order the [handoff](s13b.md#6--surface-b-only-after-e3-is-accepted) gives |
 | [S13](roadmap.md#s13--turn-economy), done | Every `next` value the code can return is listed in the result schema | Fixed: `resolve_dialog`, `list_tabs`, `focus_tab` and `list_downloads` were returned and not listed |
 | S13, not adopted | `navigate` answers with an orientation: title, address, counts, heading outline and the first part of the semantic view, within a budget, with a cursor | Adopted only if the forced second read goes away in paired runs |
 | S13, not adopted | Sequences as `steps` in `act`, a wait condition as `until` in `observe`, dialog resolution in `act`, and a smaller default tool list over the same registry | Hypotheses. The full list stays as a preset. `batch` and `wait` keep working there. The list never changes during a session |

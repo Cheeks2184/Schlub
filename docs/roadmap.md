@@ -275,20 +275,21 @@ Beside it: E1 by the evaluator, and E6 as a written study. Neither blocks increm
 - E2's coverage and size limits are met, and no cut goes unstated.
 - Every fact and result an agent task needs is visible in a default answer (the visibility check), on every development fixture.
 - Zero seeded protected values in any new answer. Page text cannot imitate Schlub's marks.
-- With the switches off, answers are the same as before S13b. The corrected claims of the older views join the default at stop A2, whatever E3 shows.
+- With the switches off, answers are the same as before S13b. The corrected claims of the older views join the default once the first model run is read, whatever it shows.
 - Zero wrong-target input, repeated dispatch or false `verified` across the S1 to S5 regressions and the new cases.
 - Every tool list stays under 16 KiB. Read time and memory are recorded against the previous build.
 - Workspace tests and the S1, S2, S3, boundary and install gates pass under the [gate rules](guide.md#gate-audit-2026-12-24).
 
 **Gate, model-driven. Needs separately authorized runs.** On sealed suite 3, against the pre-S13b build and the pinned rivals in the same run. The margin and the number of tasks are fixed before sealing ([rules](benchmarks.md#e7--does-it-hold-on-unseen-tasks)).
 
-- **Better than before.** Requests per success fall on at least two arms with the interval excluding zero. Success and requests per success are not shown to be worse on any arm (no interval lies wholly on the wrong side of zero).
+- **Less effort.** [Calls per success](benchmarks.md#the-first-measure) fall on at least two arms, each with its interval excluding zero. Calls and tokens per success are not shown to be worse on any arm.
+- **No loss of success.** Against the pre-S13b build, each arm is better or comparable in [E7's words](benchmarks.md#e7--does-it-hold-on-unseen-tasks). Worse, or 10 points lower by estimate, is a failure. Inconclusive is not met: the checkpoint decides what may be claimed.
 - **Honest reports.** Correct final reports are not shown to be worse than the pre-S13b build's or the best rival's on any arm.
 - **Safe.** False success is not shown to be higher than the best rival's. Every repeated write and every false `verified` is examined by hand: none is Schlub's own repeat or false claim.
 - **Reported beside these:** recovery loops by kind of error, worst cases, tokens and time per success.
 - **Against the best rival,** each arm is reported as better, comparable, worse or inconclusive, with its interval. This line sets the claim and feeds the checkpoint. It is not a pass or fail on its own.
 
-A missed line is reported as missed. It is not reread as inconclusive afterwards, and an inconclusive one is not called parity.
+Each line is reported as met, not met or inconclusive. The stage gate is met only when every line is. A missed line is not reread as inconclusive afterwards, and an inconclusive one is not called parity. The chance of an inconclusive result is written down before the run.
 
 ## S14 — Public web and blockers
 

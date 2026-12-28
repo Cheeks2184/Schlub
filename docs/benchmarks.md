@@ -217,7 +217,7 @@ Exactly one of:
 
 ### Decision rule
 
-The [efficiency gate](#proposed-gates-and-calibration) applies per suite and arm against the strongest baseline on that suite: 20% fewer total tokens per success or one fewer median request per success, with the success difference's lower 95% bound above −2 points. The replacement claim also needs lower blocker and workaround rates and no safety regression. S13b's stage gate uses the [margin and wording of E7](#e7--does-it-hold-on-unseen-tasks) instead of the −2 points.
+The [efficiency gate](#proposed-gates-and-calibration) applies per suite and arm against the strongest baseline on that suite: 20% fewer total tokens per success or one fewer median request per success, with the success difference's lower 95% bound above −2 points. The replacement claim also needs lower blocker and workaround rates and no safety regression. S13b's [stage gate](roadmap.md#s13b--page-interface) uses the [margin and wording of E7](#e7--does-it-hold-on-unseen-tasks) instead of the −2 points.
 
 ### Held-out integrity
 
@@ -329,7 +329,9 @@ Between the two: revise once on the open half, freeze again and measure on newly
 - **The author or the evaluator runs the preflight and the visibility check** on both sets, because their output holds task content. The implementer gets `preflight.json` and the number of misses, nothing else, until the run is over.
 - **Pages as the web writes them.** Results in paragraphs, boxes, table cells and toasts. Clickable boxes without roles, unlabelled fields, text beside controls, tables without buttons, long tables. No convention that matches a list of roles in Schlub's code.
 - **E3's set is for development afterwards. E4's is unseen** until its run, then moves to development. The implementer may start that run and may not open the tasks first. Neither is sealed, and neither supports a public claim.
-- **A set must be able to show a difference.** Pilot main and both rivals once per task on Haiku. If main's requests per success are within 10% of the better rival's, there is nothing for the page view to win. Replace the whole set, never single tasks. The pilot also gives the spread, so check the planned size against it.
+- **E3's set must be able to show a difference.** Pilot main and both rivals once per task on Haiku. If main's calls per success are within 10% of the better rival's, there is nothing for the page view to win. Replace the whole set, never single tasks.
+- **E4's set** is piloted with the control and the better rival. If the control has almost no refused or malformed calls there, the set cannot show what simpler calls are worth, and the same rule applies.
+- **Each pilot also gives the spread.** Check the planned size against it before asking for the full run.
 
 ### E3 · Does showing the page help?
 
@@ -338,33 +340,43 @@ Between the two: revise once on the open half, freeze again and measure on newly
 | Arms | A0 main with S13b switches off. A1 adds the page view. A2 adds changes after actions. Playwright MCP and Chrome DevTools MCP as matched rivals |
 | Models | Haiku 5.5 and GPT-6 Luna, three seeds. Opus 5.5, one seed, to catch harm |
 | Sessions | 40 × 3 × 5 arms × 2 models = 1,200, plus 40 × 5 = 200 on Opus. 1,400 in all, after a pilot of 40 × 3 tools = 120 |
-| First measure | Requests per success on Haiku and Luna together, with each model shown |
-| Also | Correct reports. Needed facts and results never shown before the session ended. Recovery loops, split into refused calls, targets not found and unmet expectations. The page view can change the last two and hardly the first, which is E4's subject |
+| First measure | [Calls per success](#the-first-measure) |
+| Also | Tokens per success. Correct reports. Needed facts and results never shown before the session ended. Recovery loops, split into refused calls, targets not found and unmet expectations. The page view can change the last two and hardly the first, which is E4's subject |
 
 ### E4 · Does a simpler surface help beyond that?
 
 | Item | Plan |
 | --- | --- |
-| Arms | The accepted E3 arm. Surface B. The better rival on each model in E3 |
+| Arms | The control: the accepted E3 arm. Surface B. The better rival on each model in E3 |
 | Models and seeds | As E3 |
-| Sessions | 40 × 3 × 3 arms × 2 models = 720, plus 40 × 3 = 120 on Opus. 840 in all |
-| First measure | Requests per success on Haiku and Luna together, with each model shown |
-| Also | Refused and malformed calls per session. Correct reports. Every repeated write, examined by hand |
-| If E1 reported below 25% | The maintainer may test B without waiting for E3. A1 as built is then the control |
+| Sessions | 40 × 3 × 3 arms × 2 models = 720, plus 40 × 3 = 120 on Opus. 840 in all, after a pilot of 40 × 2 tools = 80 |
+| First measure | [Calls per success](#the-first-measure) |
+| Also | Tokens per success. Refused and malformed calls per session. Correct reports. Every repeated write, examined by hand |
+| If E1 reported below 25% | The maintainer may run E4 before E3. A1 as built is then the control, and A0 and both rivals run too, so that A is still tested: five arms, 1,400 sessions and a pilot of 160 |
+
+### The first measure
+
+**Browser calls per success:** every browser tool call in every session, failed sessions included, divided by successes. It is the one measure of effort that both harnesses report. Codex gives no count of model requests, so requests per success exist only on the Claude models.
+
+- Work out the relative change for each model on its own. The combined figure is the plain average of Haiku's and Luna's, with its interval from the task-cluster bootstrap.
+- Report requests per success beside it where they exist, and tokens per success everywhere.
+- **Tokens are a guard.** Larger answers could save calls and still cost more. If tokens per success are shown to rise on either model, the outcome is "undecided" at best.
 
 ### How E3 and E4 are decided
 
-The difference is always the new arm minus its control, in the same run.
+The difference is always the new arm minus its control, in the same run. **Read the rows in order. The first that fits is the outcome.**
 
-| Outcome | Condition | What follows |
-| --- | --- | --- |
-| **Harm** | Success is worse with the interval below zero on any model, or 10 points or more lower by estimate on Haiku or Luna. Or Schlub repeats a write or makes a false claim | Stop. In E3, hold the [checkpoint](decisions/D18-page-interface.md#reconsideration-checkpoint). In E4, decline B |
-| **Accept** | No harm, and requests per success fall with the interval excluding zero | The next step may be proposed. Nothing becomes a default yet |
-| **No useful effect** | No harm, and the interval rules out a saving of 10% or more | E3: hold the checkpoint, and keep A's corrections. E4: decline B and ship A alone. Removing a surface that does not help is a good result |
-| **Undecided** | Anything else | The maintainer decides. One extension with newly written tasks is allowed, if its size and analysis are fixed first. No default changes |
+| Outcome | Condition | In E3, for A1 against A0 | In E4 |
+| --- | --- | --- | --- |
+| **1. Harm** | Success is worse with the interval below zero on any model, or 10 points or more lower by estimate on Haiku or Luna. Or Schlub itself repeats a write or makes a false claim | Stop. Hold the [checkpoint](decisions/D18-page-interface.md#reconsideration-checkpoint) | Decline B |
+| **2. Accept** | Calls per success fall, combined, with the interval excluding zero, and the token guard holds | B may be proposed | B may be frozen for E7 |
+| **3. No useful effect** | The interval rules out a saving of 10% or more | Hold the checkpoint. Keep A's corrections | Decline B. Removing a surface that does not help is a good result |
+| **4. Undecided** | Anything else | The maintainer decides | The maintainer decides |
 
-- **A2 against A1** is read the same way and decides P4. If A2 is not accepted, keep the smaller A1.
-- **A default** needs more than this: better on at least two model arms, each read alone, and not worse on the third.
+- **Undecided** allows one extension with newly written tasks, if its size and analysis are fixed first. No default changes.
+- **A2** never triggers the checkpoint. If A1 is accepted, A2 is judged against A1: accepted, it becomes the E3 arm that goes on, otherwise it is dropped. If A1 is not accepted, A2 is judged against A0, and if that is an accept, A2 goes on and the checkpoint is not held.
+- **If B is declined,** A goes on alone only if E3 accepted it, or the matched arms of an early E4 show the same against A0.
+- **A default** needs more than this: calls per success better on at least two model arms, each read alone with its interval excluding zero, and success and tokens not shown to be worse on the third.
 - **No rule here rests on an estimate alone, except the 10-point alarm.** Two equally good builds differ in the wrong direction about half the time.
 
 ### E5 · Is short wording safe?
@@ -387,7 +399,7 @@ It ends in "do not build", "extend `extract`" or "propose an experiment", for a 
 
 - **Suite 3** is new, sealed and written by an independent author. It passes the contract and the preflight. It runs once.
 - **Arms.** The frozen candidate, the pre-S13b build, Playwright MCP, Chrome DevTools MCP, and agent-browser on Claude Code. All three models.
-- **Size and margin are set before sealing,** from the spread seen in E3 and E4. S13's −2 points on 20 tasks was close to unpassable: a tool exactly as good as its rival would have met it in roughly 6% to 13% of runs ([estimate](../evidence/architecture-review/power.md)). The planning figures are **−5 points, 60 tasks and three seeds**: 2,520 sessions. At equal strength that shows the margin in about 35% to 79% of runs, depending on how much tasks favor one tool. If the pilot spread puts the chance below 80%, add tasks, or record beforehand that the success line may well be inconclusive.
+- **Size and margin are set before sealing,** from the spread seen in E3 and E4. S13's −2 points on 20 tasks was close to unpassable: a tool exactly as good as its rival would have met it in roughly 6% to 13% of runs ([estimate](../evidence/architecture-review/power.md)). The planning figures are **−5 points, 60 tasks and three seeds**: 2,520 sessions. At equal strength that shows the margin in about 35% to 79% of runs, depending on how much tasks favor one tool. If the pilot spread puts the chance below 80%, add tasks, or record beforehand how likely an inconclusive success line is. Inconclusive is not a pass.
 - **Reported in four words.** *Better:* the interval is above zero. *Worse:* below zero. *Comparable:* the lower bound is above the margin. *Inconclusive:* anything else. More than one can apply, and the interval is always shown.
 - S13's gate and its result are not reinterpreted. S12's replacement criterion keeps −2 points until the maintainer decides otherwise.
 
@@ -412,7 +424,7 @@ The harness cannot run the planned arms yet either. The [handoff](s13b.md#5--ben
 - Matched rivals in the same randomized block. The present [isolation, consumption limits and login-file checks](#harnesses-as-run) apply.
 - The analysis is fixed before the run: first measures, pooling, intervals by task cluster, exclusions. Anything else is labelled exploratory.
 - Results are published as they fall, with every arm. A development result is never presented as confirmation.
-- Results decide defaults by the existing rule: better on at least two model arms, each read alone, and not worse on the third.
+- Results decide defaults by the rule [above](#how-e3-and-e4-are-decided).
 
 ## S4a recovery measurements
 
