@@ -47,7 +47,7 @@ S13 tuned the present interface and missed its sealed gate on every arm. Should 
 - The complete page is a **new view**, `page`. The existing views keep their meaning, so a program that asks for `semantic` still gets controls and context.
 - Only the MCP projection changes what it recommends. A request without `view` is refused today, so giving it a default breaks no valid caller.
 - One registry, parser, policy and ledger serve every surface. Surface B translates into the same typed requests and cannot do anything they cannot.
-- Existing views must still stop claiming completeness they do not have. That correction is additive.
+- Existing views must still stop claiming completeness they do not have. That correction only adds a field. It waits behind the switch until E3 is read, so that the control stays today's build, and then joins the default whatever E3 shows.
 
 ### Reconsideration checkpoint
 
@@ -55,7 +55,7 @@ The review proposed to stop building an agent interface if Schlub stayed more th
 
 **When it is held.** Always after S13b's sealed run. Earlier if:
 
-- E3 or E4 meets its stopping condition ([experiments](../benchmarks.md#s13b-experiments));
+- E3 shows harm or no useful effect ([how it is decided](../benchmarks.md#how-e3-and-e4-are-decided));
 - one round of changes after a missed gate does not help; or
 - the maintainer asks for it.
 
@@ -115,7 +115,7 @@ Outcomes 3 to 5 need consistent evidence from at least two model arms and an ans
 ## Still open
 
 1. Who writes the E2 pages, the new development tasks and sealed suite 3. They must not be the implementer or the reviewer.
-2. When the evaluator runs E1.
+2. When the evaluator runs E1, who lists the needed facts without having read a transcript, and who the second reader is.
 3. Who performs the public-web security review (open since D17).
 4. How many sealed tasks to commission, once a pilot has measured the spread.
 5. Whether S12's −2 point margin can stay. At two tools of equal strength it needs roughly 400 to 1,200 tasks to show ([estimate](../../evidence/architecture-review/power.md)). Unchanged here. Decide before S12.
@@ -123,6 +123,6 @@ Outcomes 3 to 5 need consistent evidence from at least two model arms and an ans
 ## Revisit when
 
 - E1 reports. Below 25% it removes the main reason for this order.
-- E2, E3 or E4 meets a stopping condition.
+- E2 is rejected, or E3 or E4 shows harm or no useful effect.
 - The checkpoint is held.
 - A rival adds verified effects, or an upstream change makes the page view unnecessary.

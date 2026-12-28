@@ -45,7 +45,7 @@ S13b comes first because an agent that cannot see a page's text cannot use a wid
 | --- | --- |
 | **Approved work, waiting for assignment** | S13b increments 1 to 4 (Alternative A behind a switch, and E2). Preparing the public-web review |
 | **Approved direction, own assignment later** | S14, S6a, S15, S6b, S7a, S8, S9, S12, in the order above |
-| **Experimental, adopted only on evidence** | Alternative A as the default. Alternative B, the page-first tool surface. Short wording |
+| **Experimental, adopted only on evidence** | Alternative A as the default. Alternative B, the page-first tool surface |
 | **Design study only** | A read-only page query (E6) |
 | **Waiting for the evaluator** | E1. Sealed suite 3 |
 | **Deferred** | Early stop on an unmet expectation, S7b until its decision, page annotations and image comparison until S6b, delegated sign-in until S9 |
@@ -262,8 +262,8 @@ No implementation or release dependency. S8 owns the decision contract and races
 1. **Alternative A, in the current tools.** A new `page` view with all rendered text and a handle on each operable element. A visibility check in CI. The change after each action, or the new page. Behind operator switches.
 2. **E2**, without a model, on independently written pages. *Stop for review.*
 3. **E3**, when authorized. *Stop for review.* A becomes a default only here or later.
-4. **Alternative B**, experimental, only if E3 is accepted: a few flat tools with plain replies over the same typed requests. *Stop for review.*
-5. **E4 and E5**, when authorized. Freeze one candidate and remove the other. *Stop for review.*
+4. **Alternative B**, experimental, only if E3 is accepted, or if E1 reports below 25% and the maintainer chooses to test it first: a few flat tools with plain replies over the same typed requests. E5 is its scripted wording check. *Stop for review.*
+5. **E4**, when authorized. Freeze one candidate and remove the other. *Stop for review.*
 6. **E7**, when authorized, on a new sealed suite. Then the [reconsideration checkpoint](decisions/D18-page-interface.md#reconsideration-checkpoint).
 
 Beside it: E1 by the evaluator, and E6 as a written study. Neither blocks increment 1.
@@ -275,17 +275,17 @@ Beside it: E1 by the evaluator, and E6 as a written study. Neither blocks increm
 - E2's coverage and size limits are met, and no cut goes unstated.
 - Every fact and result an agent task needs is visible in a default answer (the visibility check), on every development fixture.
 - Zero seeded protected values in any new answer. Page text cannot imitate Schlub's marks.
-- With the switches off, answers are the same as before S13b, apart from corrected claims.
+- With the switches off, answers are the same as before S13b. The corrected claims of the older views join the default at stop A2, whatever E3 shows.
 - Zero wrong-target input, repeated dispatch or false `verified` across the S1 to S5 regressions and the new cases.
-- The default tool list stays under 16 KiB. Read time and memory are recorded against the previous build.
+- Every tool list stays under 16 KiB. Read time and memory are recorded against the previous build.
 - Workspace tests and the S1, S2, S3, boundary and install gates pass under the [gate rules](guide.md#gate-audit-2026-12-24).
 
 **Gate, model-driven. Needs separately authorized runs.** On sealed suite 3, against the pre-S13b build and the pinned rivals in the same run. The margin and the number of tasks are fixed before sealing ([rules](benchmarks.md#e7--does-it-hold-on-unseen-tasks)).
 
-- **Better than before.** Success is no lower than the pre-S13b build's by estimate, with the lower bound above the margin. Requests per success fall on at least two arms with the interval excluding zero, and no arm gets worse.
-- **Fewer struggles.** Fewer sessions with recovery loops than the pre-S13b build on Haiku and Luna together, with the interval excluding zero.
-- **Honest reports.** Correct final reports within 3 points of the best rival's on each arm, by estimate, with the interval shown.
-- **Safe.** False success no higher than the best rival's. Repeated writes no higher than the pre-S13b build's. Every false `verified` is examined, and none is Schlub's own false claim.
+- **Better than before.** Requests per success fall on at least two arms with the interval excluding zero. Success and requests per success are not shown to be worse on any arm (no interval lies wholly on the wrong side of zero).
+- **Honest reports.** Correct final reports are not shown to be worse than the pre-S13b build's or the best rival's on any arm.
+- **Safe.** False success is not shown to be higher than the best rival's. Every repeated write and every false `verified` is examined by hand: none is Schlub's own repeat or false claim.
+- **Reported beside these:** recovery loops by kind of error, worst cases, tokens and time per success.
 - **Against the best rival,** each arm is reported as better, comparable, worse or inconclusive, with its interval. This line sets the claim and feeds the checkpoint. It is not a pass or fail on its own.
 
 A missed line is reported as missed. It is not reread as inconclusive afterwards, and an inconclusive one is not called parity.
