@@ -1,0 +1,128 @@
+# D18: Keep the engine, redesign the agent interface
+
+**Status: direction approved by the maintainer on 2026-12-27, recorded 2026-12-28.** It approves a plan. It authorizes no implementation, no model-driven run, no public-web mode and no release: each needs its own assignment. It amends the order and three stage contents of [D17](D17-replacement-readiness.md), and closes [S13](../roadmap.md#s13--turn-economy) with its gate not met. Everything else in D17 stands. Owner stages: S13, S13b, S14, S6, S15, S12.
+
+## Question
+
+S13 tuned the present interface and missed its sealed gate on every arm. Should Schlub keep tuning it, change it, or stop building one?
+
+## Context
+
+- **The result.** Success against the pre-S13 build: Haiku 90 against 92 of 100, Opus 97 against 98, Luna 68 against 65. Chrome DevTools MCP reached 99, 98 and 83, Playwright MCP 98, 98 and 79. The shortfall predates S13 ([official audit](../../evidence/s13/sealed-rescore/README.md)).
+- **The cause proposed.** The [architecture review](../s13-architecture-review.md) found that the default view leaves out ordinary text while reporting `omitted: 0`, and that a plain-text result of a click appears neither in the answer nor in the reads that follow.
+- **Reproduced.** The implementation agent confirmed both findings with the review's probes and with a separately written one, on main, on PR #21 and on PR #26 ([record](https://github.com/Cheeks2184/Schlub/blob/98f2da8/evidence/s13/architecture-review-reproduction/README.md)).
+- **Not known.** How much of the sealed gap those faults explain, and how often real sites trigger them. The pages were written to show a suspected fault.
+
+## Decision
+
+| # | Decision | State |
+| --- | --- | --- |
+| 1 | Keep the browser engine, the policy layer, the dispatch guard, effect states and the ledger. Redesign what an agent sees and calls | **Approved direction** |
+| 2 | Add stage [S13b · Page interface](../roadmap.md#s13b--page-interface) before S14's agent-facing work. Alternative A (a complete, honest page) comes first. Alternative B (a simple page-first tool surface) is then tested against A | **Approved plan.** A and B are experiments until their evidence is accepted. Neither is a default |
+| 3 | Judge the work on visible context, ordinary text, evidence after an action, truthful omission, simple calls and whole-task effort. JSON-RPC, the CLI and the Rust client keep the typed contract | **Approved requirement** |
+| 4 | E1: the independent evaluator may publish aggregate totals on whether needed text ever reached the agent | **Approved in principle.** The evaluator alone runs it. Implementers and the reviewer read totals only |
+| 5 | E2 and the experiments after it, with independently written pages and matched runs against existing tools | **Approved for planning.** Each model-driven run needs its own authorization |
+| 6 | A read-only page query, as a design study | **Study only.** No code in Schlub, no commitment to ship. D17's ban on agent script stands |
+| 7 | New order: S13b, S14, S6a, S15, S6b, S7, S8, S9, S12. Preparation of the public-web security review may run beside S13b | **Approved plan** |
+| 8 | A [reconsideration checkpoint](#reconsideration-checkpoint) replaces the review's automatic five-point stop rule | **Approved** |
+
+### What became of S13
+
+| Item | Disposition |
+| --- | --- |
+| S13 gate | **Not met, final.** Its criteria are unchanged and the run is not repeated. Sealed suites 1 and 2 are consumed |
+| PR #21 | **Not merged.** Its branch and evidence are kept |
+| Correctness changes from PR #21 | [PR #26](https://github.com/Cheeks2184/Schlub/pull/26), open for the maintainer's review |
+| H1 orientation (`orient`) | Not adopted as built. The idea returns in S13b on a page view that holds text |
+| H2 to H4 smaller surface (`compact-tools`) | Declined. S13b tests a different surface |
+| H5 server-chosen answers (`outcome-evidence`) | Not adopted as built. S13b records changed text instead of chosen roles |
+| H6 early stop (`quiet-stop`) | For a target that was never found: in PR #26. For an unmet expectation: deferred until the answer can show plain text |
+| `single-copy` | In PR #26 |
+| `strict-expect` | Declined |
+| Benchmark repairs, sealed-suite contract, grading preflight | Merged in [PR #24](https://github.com/Cheeks2184/Schlub/pull/24) |
+| Intermittent dialog failure | A product defect, fixed in [PR #25](https://github.com/Cheeks2184/Schlub/pull/25) |
+
+### How typed clients are protected
+
+- The complete page is a **new view**, `page`. The existing views keep their meaning, so a program that asks for `semantic` still gets controls and context.
+- Only the MCP projection changes what it recommends. A request without `view` is refused today, so giving it a default breaks no valid caller.
+- One registry, parser, policy and ledger serve every surface. Surface B translates into the same typed requests and cannot do anything they cannot.
+- Existing views must still stop claiming completeness they do not have. That correction is additive.
+
+### Reconsideration checkpoint
+
+The review proposed to stop building an agent interface if Schlub stayed more than 5 points behind the best rival on Haiku. That is too blunt: one model decides it, and an equally good tool would often fail such a margin by chance ([estimate](../../evidence/architecture-review/power.md)). A formal checkpoint replaces it. **It never decides on its own. It ends in a recorded maintainer decision.**
+
+**When it is held.** Always after S13b's sealed run. Earlier if:
+
+- E3 or E4 meets its stopping condition ([experiments](../benchmarks.md#s13b-experiments));
+- one round of changes after a missed gate does not help; or
+- the maintainer asks for it.
+
+**What it weighs.** All seven, side by side, for every model arm:
+
+| Question | Evidence | Read it like this |
+| --- | --- | --- |
+| How certain is the result? | Estimates, 95% intervals, number of tasks, chance of detecting the margin | Inconclusive is neither parity nor failure. Say whether more tasks could settle it, and at what cost |
+| Does it hold across models? | Every arm, never pooled into one verdict | A gap on one arm limits the claim to the others. The same gap on two or more arms, on independent suites, is a pattern |
+| Do agents finish tasks? | Success, correct reports, false success | Comes first. Efficiency never offsets a real loss of success |
+| What does a success cost? | Requests, tokens and time per success, recovery loops, worst cases | Compare with the best rival and with the previous build |
+| Is it reliable? | Crashes, refusals, repeated writes, false verification, gates | A safety regression blocks adoption whatever the other rows say |
+| What does it consume? | Browser and controller memory, CPU, install size, upkeep per browser release | Measured in the same run |
+| What does Schlub do that others do not? | No repeated writes, honest effects, stale-handle refusal, origin limits, one local binary | Count a difference only where a run or a named user need shows that it matters |
+
+**Who prepares it.** The evaluator supplies the aggregates. The implementer supplies costs. Someone who built neither drafts the recommendation.
+
+**Possible outcomes**
+
+1. **Continue** with a named cause, the change that addresses it and the result that would show it worked.
+2. **Continue with a narrower claim**, for the models or tasks where the evidence holds.
+3. **Narrow the product** to a safe engine for programs through the CLI, JSON-RPC and Rust.
+4. **Test Alternative D**: Schlub's guards in front of an existing tool. This needs its own proposal.
+5. **Stop** work on agent interfaces.
+
+Outcomes 3 to 5 need consistent evidence from at least two model arms and an answer to the certainty question. Choosing outcome 1 at two checkpoints in a row for the same unresolved cause requires a written reason why the third attempt differs.
+
+## Changes to D17
+
+| D17 said | Now |
+| --- | --- |
+| Order S13, S14, S15, S6, S7, S8, S9, S12 | S13b, S14, S6a, S15, S6b, S7, S8, S9, S12 |
+| S14's reader view | A "main content first" option on S13b's page view, not a separate format |
+| S15's form facts and form input | The basic parts (labels, values, errors, one call for several fields) move to S13b. Constraints, comboboxes and native date inputs stay in S15 |
+| S6 as one stage after S15 | S6a, one basic screenshot, before S15. S6b, the rest, in its old place |
+| No agent-supplied script | Unchanged in force. One read-only form may be studied on paper |
+| Public-web review after the build | Preparation may start now. The mode still cannot be enabled before a recorded review and acceptance |
+| Any page script counts as a workaround | Reported on its own, neutrally ([measures](../benchmarks.md#measures-that-change)) |
+
+## Alternatives considered
+
+- **Merge PR #21 and keep tuning.** Rejected. Its parts were tested only as a package, the package missed the gate, and two of them hid the fault better.
+- **Make `semantic` itself return the whole page.** Simpler, and it would change what every program receives. Rejected for decision 3.
+- **Build B directly.** Faster if it works. A failure would not say whether the page or the calls were at fault. A first, then B, separates them.
+- **S14 first.** Reach is the largest missing capability. Public pages hold more plain text and fewer proper roles than the fixtures, so the present view would do worst there.
+- **Wrap an existing tool now (Alternative D).** The quickest route to parity. It gives up the single binary, honest effects and control of the view. Kept as an outcome of the checkpoint.
+
+## Consequences and risks
+
+- **Larger answers.** Published results show that much richer input hurts weaker models. E2 caps the size and E3 measures the effect.
+- **More shown is not always better read.** When S13 tried showing a 61-row table whole on arrival, Luna answered from that one look and was wrong in 7 of 20 sessions, against 1 of 10 with a cut view ([record](https://github.com/Cheeks2184/Schlub/blob/6284831/docs/s13.md)). That view listed loose controls, not rows. Rows as single lines may fix it, and E3 must include long tables to find out.
+- **Two agent surfaces for a while.** B replaces the old list or is removed. Both do not stay past one release.
+- **Delay to public reach,** softened by preparing its review now.
+- **More benchmark work.** Conclusive sealed runs need about 60 tasks or more, against 20 before.
+- **Self-confirmation.** The reviewer's pages target the reviewer's hypothesis. Independent authorship is a condition of E2, E3, E4 and E7.
+
+## Still open
+
+1. Who writes the E2 pages, the new development tasks and sealed suite 3. They must not be the implementer or the reviewer.
+2. When the evaluator runs E1.
+3. Who performs the public-web security review (open since D17).
+4. How many sealed tasks to commission, once a pilot has measured the spread.
+5. Whether S12's −2 point margin can stay. At two tools of equal strength it needs roughly 400 to 1,200 tasks to show ([estimate](../../evidence/architecture-review/power.md)). Unchanged here. Decide before S12.
+
+## Revisit when
+
+- E1 reports. Below 25% it removes the main reason for this order.
+- E2, E3 or E4 meets a stopping condition.
+- The checkpoint is held.
+- A rival adds verified effects, or an upstream change makes the page view unnecessary.

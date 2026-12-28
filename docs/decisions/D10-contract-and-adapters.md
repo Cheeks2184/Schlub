@@ -143,3 +143,7 @@ Stdio (through the Rust client) and MCP ran the mandatory transfer flows five se
 - A host needs a schema construct the portable dialect lacks, or a client limit forces smaller tool lists. Then introduce presets.
 - The MCP surface grows beyond tools over stdio: Streamable HTTP at S10, resources, prompts or elicitation. Then re-measure rmcp.
 - Several sessions per lifetime exist (several tabs arrived in S4b, above). Then extend the optional-handle rule to sessions.
+
+## Planned: page surface (D18, not in effect)
+
+[D18](D18-page-interface.md) plans a `page` view in the one registry and, as an experiment, a second MCP projection with a few flat tools and plain-text replies. JSON-RPC, the CLI and the Rust client keep the typed contract. Both sit behind operator switches until their evidence is accepted, and the 16 KiB ceiling applies to each list. Nothing in the current contract changes before that.

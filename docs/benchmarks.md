@@ -101,8 +101,9 @@ The agent receives the task, the tool list and the server's own instructions. No
 
 | Suite | Content | Role |
 | --- | --- | --- |
-| R0 Development | The existing T1–T8 and L1–L4 tasks and their visible variants | Continuity with [D12](decisions/D12-whole-task-comparison.md) and day-to-day tuning. Never a claim on its own |
-| R1 Held-out | Suite 2, sealed on the benchmark host on 2026-12-25: 20 loopback tasks, five seeds (100 task-seeds), written by an independent agent outside this repository. Manifest SHA-256 `ccdb60ade42961992ad77f386a8473eb0ff4b2f7f5a941a7a8cb45462fd37e04`. Run through `bench/agent/run.mjs --heldout`. Suites 1 (18 tasks) and 2 are consumed (below); the next confirmation needs a fresh one | Confirmation, once per stage. See [integrity](#held-out-integrity) |
+| R0 Development | The existing T1–T8 and L1–L4 tasks and their visible variants | Continuity with [D12](decisions/D12-whole-task-comparison.md) and regressions. Never a claim on its own. Its visible variants answer in a status line, which Schlub's default view happens to show, so the suite could not reveal the fault S13b corrects |
+| R0b Page development | Independently written pages and tasks whose text and results sit in ordinary elements ([E2 and E3](#s13b-experiments)). To be written | Development of S13b. Unseen parts move here once used |
+| R1 Held-out | Suite 2, sealed on the benchmark host on 2026-12-25: 20 loopback tasks, five seeds (100 task-seeds), written by an independent agent outside this repository. Manifest SHA-256 `ccdb60ade42961992ad77f386a8473eb0ff4b2f7f5a941a7a8cb45462fd37e04`. Run through `bench/agent/run.mjs --heldout`. Suites 1 (18 tasks) and 2 are consumed (below); the next confirmation, S13b's [E7](#e7--does-it-hold-on-unseen-tasks), needs suite 3, not yet commissioned | Confirmation, once per stage. See [integrity](#held-out-integrity) |
 | R2 Site replicas | A stratified sample of [WebArena-Verified](https://github.com/ServiceNow/webarena-verified) self-hosted sites with deterministic graders | Long tasks on applications this project did not write |
 | R3 Archived public pages | Recorded pages (articles, documentation, search results, product and listing pages, consent banners, challenge interstitials) replayed from a local server under stand-in public addresses | Reading, extraction, obstruction and public-mode tasks without the live web |
 | R4 Capability strata | Small fixture families for forms, collections, page data, visual and debugging tasks, each added with the stage that claims it | Paired before and after each stage |
@@ -216,7 +217,7 @@ Exactly one of:
 
 ### Decision rule
 
-The [efficiency gate](#proposed-gates-and-calibration) applies per suite and arm against the strongest baseline on that suite: 20% fewer total tokens per success or one fewer median request per success, with the success difference's lower 95% bound above −2 points. The replacement claim also needs lower blocker and workaround rates and no safety regression.
+The [efficiency gate](#proposed-gates-and-calibration) applies per suite and arm against the strongest baseline on that suite: 20% fewer total tokens per success or one fewer median request per success, with the success difference's lower 95% bound above −2 points. The replacement claim also needs lower blocker and workaround rates and no safety regression. S13b's stage gate uses the [margin and wording of E7](#e7--does-it-hold-on-unseen-tasks) instead of the −2 points.
 
 ### Held-out integrity
 
@@ -227,7 +228,7 @@ The sealed suite is only useful while nobody tunes against it.
 - **Once per stage.** Develop and tune on R0 and R4. Run R1 once as confirmation at a stage's close and record the result as it falls. A disappointing result is not a reason to rerun after changes.
 - **Consumption is recorded.** Once per-task held-out results have informed a change, that suite is a development suite from then on, and the record says so. A fresh sealed suite, written by an agent that has not read Schlub's source or plans, replaces it before the next claim.
 - **Consumption so far.** The usability pass ran the suite once and then read per-task transcripts to find three fixes (`240da6c` on `t3/schlub-usability`: modal dialogs, closed sections, number fields). That commit is on main (PR #17). On 2026-12-25 the maintainer directed that the first suite be treated as development evidence from then on, for every claim. S13's confirmation run needs a fresh sealed suite.
-- **Suite 2 is consumed** (2026-12-27). It served S13's one sealed confirmation: 1,400 sessions, [rescored independently](../evidence/s13/sealed-rescore/README.md) after a grading fault, with the gate not met on any arm. The run is not repeated, and a changed candidate needs a fresh sealed suite. No sealed suite is available now.
+- **Suite 2 is consumed** (2026-12-27). It served S13's one sealed confirmation: 1,400 sessions, [rescored independently](../evidence/s13/sealed-rescore/README.md) after a grading fault, with the gate not met on any arm. The run is not repeated, and a changed candidate needs a fresh sealed suite. No sealed suite is available now. One further use of its transcripts is approved in principle: the evaluator may count [E1](#e1--did-the-text-reach-the-agent)'s totals. Implementers and reviewers see those totals only.
 - **Preflight before every sealed run.** The [grading preflight](../bench/README.md#grading-preflight) must pass for that suite, harness, builds, seeds and version of the grading code before the first session with a model: scripted sessions with known results go through the real harness, grader and reports. Any disagreement blocks the evaluation; `bench/agent/run.mjs` refuses to start without the record. Only its `preflight.json` may be shared. The evaluator runs it, because the other output holds sealed content.
 - **One contract.** What a suite must export, and the one form of a recorded write, are [public and checked in code](../bench/README.md#held-out-suite-contract). The harness alone says how the final message ends.
 - **New strata need new sealed tasks.** The current suite covers ordinary, dynamic, multi-step, large and ambiguous pages. Reading, public-mode, collection, form and page-data claims need independently written additions before their stages close.
@@ -262,6 +263,140 @@ Dollar figures are Claude Code's estimates at list prices; on the subscription t
 ### Known threats to validity
 
 Replayed pages lack live timing, personalization and bot defenses. Self-hosted replicas are older application versions. A sealed suite written for one pass can share blind spots with it. Three arms are a sample, not the population. State each beside the result.
+
+## S13b experiments
+
+**Approved for planning in [D18](decisions/D18-page-interface.md) on 2026-12-27. Nothing here has run, and no model run is authorized.** The stage is in the [roadmap](roadmap.md#s13b--page-interface), the build order in the [handoff](s13b.md). E numbers come from the [architecture review](s13-architecture-review.md#7-experiments). Where the two differ, this page applies.
+
+| | Question | Model | Who runs it | State |
+| --- | --- | --- | --- | --- |
+| E1 | Did needed text fail to reach the agent in the sealed run? | No new session | Independent evaluator only | Approved in principle. Not started |
+| E2 | Is the page view complete and affordable? | No | Implementer, on independently written pages | Approved work, once S13b is assigned |
+| E3 | Does showing the page, then the change, help? | Yes | Implementer | Needs authorization after E2 |
+| E4 | Does a simpler tool surface help beyond that? | Yes | Implementer | Needs authorization after E3 |
+| E5 | Is short wording as safe? | Yes | Inside E4 | Needs authorization with E4 |
+| E6 | Can a read-only page query be made safe? | No | A written study | Study only. No code in Schlub |
+| E7 | Does it hold on unseen tasks? | Yes | Independent evaluator | Needs authorization, a new sealed suite and a passed preflight |
+
+### Who does what
+
+One agent never holds two of the first four roles for the same evidence.
+
+| Role | May see | Must not see |
+| --- | --- | --- |
+| Implementer | Code, development tasks, the open half of the E2 pages, all aggregates | The unseen half of E2 until the build is frozen, unseen tasks before their run, anything sealed |
+| Page and task author | A neutral brief: what kinds of pages, the file format, the rules for ground truth | Schlub's source, the review, its probe pages, this section's hypotheses |
+| Evaluator | Sealed suites, transcripts, the frozen build | – |
+| Reviewer of the plan | What the implementer sees | The same as the implementer |
+| Maintainer | Everything they choose | – |
+
+The brief is published with the evidence, so anyone can check that it does not lead the author. Record each author's model or name and what they were given.
+
+### E1 · Did the text reach the agent?
+
+For the evaluator. It uses the consumed suite 2 and adds no session.
+
+1. **Fix the list first.** For each task, list the facts and results a correct session needs, from the suite's own pages, before opening any transcript.
+2. **Count, per model arm and Schlub build:**
+   - *Struggling sessions:* failed, stopped at a limit, or with a recovery loop (two or more tool errors in a row).
+   - *Of those, uninformed sessions:* a listed fact or result was on a page the agent had open, and appeared in no Schlub answer before the failure or the first loop.
+3. **Decide by text match.** Two readers who do not see each other's answers settle what the match cannot. Report how often they agreed.
+4. **Publish only the two totals per cell.** Merge cells with fewer than five struggling sessions. Name no task, page or wording.
+
+**Reading it.** At least 50%: hidden text is a main cause (P1 supported). Below 25%: it is not, and the order of S13b is reconsidered. Between: a contributor.
+
+**Proposed addition, for the maintainer to confirm:** the same two counts for sessions that did *not* struggle. Without them a high share may only mean that text is often hidden and rarely matters. This would publish four totals per cell where two were approved.
+
+### E2 · Is the page complete and affordable?
+
+- **Pages.** At least 40, written by the independent author from the brief: articles, forms with errors, tables and lists, dashboards, search results, shop and account pages, documentation, widgets without roles, frames, toasts and long pages. At least 10 hold a result that appears after an action. The implementer sees half. The rest open after the freeze.
+- **Ground truth.** The author lists each page's operable elements and results by hand. Visible text comes from a page oracle written without Schlub's code: rendered text, not hidden, not covered by a protected field. Disagreements between the oracle and the author are fixed before any tool runs.
+- **Tools.** The frozen build, main, Playwright MCP and Chrome DevTools MCP, at pinned versions with recommended defaults.
+- **Measures.** Share of visible text and of operable elements with a handle, per page, over the first answer and over all parts together. Every cut and whether it was stated. Results shown after an action. Bytes, time and memory.
+
+| Accept | Reject |
+| --- | --- |
+| Over all parts: at least 98% of visible text and 95% of operable elements with a handle, as the median, and no page below 90% without a recorded cause | Median size above 1.5 times Playwright MCP's snapshot |
+| Every cut stated, on every page | Any silent cut that cannot be fixed |
+| Median size of a full read no larger than Playwright MCP's snapshot | |
+| At least 90% of results shown by the action's answer or the next recommended read | |
+
+Between the two: revise once on the open half, freeze again and measure on newly written pages.
+
+### Tasks for E3 and E4
+
+- **Independently written, 40 for each experiment,** under the [suite contract](../bench/README.md#held-out-suite-contract), with their own fixture and passed through the [preflight](../bench/README.md#grading-preflight).
+- **Pages as the web writes them.** Results in paragraphs, boxes, table cells and toasts. Clickable boxes without roles, unlabelled fields, text beside controls, tables without buttons, long tables. No convention that matches a list of roles in Schlub's code.
+- **E3's set is for development afterwards. E4's is unseen** until its run, then moves to development. The implementer may start that run and may not open the tasks first. Neither is sealed, and neither supports a public claim.
+- **A set must be able to show a difference.** Pilot main and the best rival once per task on Haiku. If main loops in fewer than 10% of sessions *and* is within 5 points of the rival, the set is too easy to test P3. Replace the whole set, never single tasks.
+- **Every fact and result passes the [visibility check](s13b.md#2--the-visibility-check)** on the build under test, or the miss is listed.
+
+### E3 · Does showing the page help?
+
+| Item | Plan |
+| --- | --- |
+| Arms | A0 main with S13b switches off. A1 adds the page view. A2 adds changes after actions. Playwright MCP and Chrome DevTools MCP as matched rivals |
+| Models | Haiku 5.5 and GPT-6 Luna, three seeds. Opus 5.5, one seed, to catch harm |
+| Sessions | 40 × 3 × 5 arms × 2 models = 1,200, plus 40 × 5 = 200 on Opus. 1,400 in all, after a pilot |
+| First measures | Sessions with a recovery loop, Haiku and Luna together. Requests per success, per model |
+| Accept | Loops fall by at least half against A0, interval excluding zero. Requests per success fall on both models, interval excluding zero on at least one. Success no lower by estimate on any model |
+| Stop | Loops fall by less than a quarter, or success falls on two models. Hold the [checkpoint](decisions/D18-page-interface.md#reconsideration-checkpoint) |
+| Then | A2 against A1 decides P4. If they do not differ, keep the smaller one |
+
+### E4 and E5 · Does a simpler surface help?
+
+| Item | Plan |
+| --- | --- |
+| Arms | The accepted E3 arm. Surface B with short wording. Surface B with long wording. The best rival on each model from E3 |
+| Models and seeds | As E3 |
+| Sessions | 40 × 3 × 4 arms × 2 models = 960, plus 160 on Opus. 1,120 in all |
+| First measures | Calls refused or malformed per session. Requests per success |
+| Accept B | Refusals halve and requests per success fall, interval excluding zero, on Haiku and Luna together. No arm worse in success |
+| Decline B | No difference. Ship A alone. Removing a surface that does not help is a good result |
+| E5 | Short wording needs correct reports no worse, and no more repeated writes or false successes. Any rise in repeated writes declines it |
+
+### E6 · A read-only page query, on paper
+
+The review ran 22 cases against Chrome's own check for side effects, all as hoped. That is not a security argument. The study answers, in one document for the public-web reviewer:
+
+- what the browser's check covers, and what its authors promise about it;
+- how a query could still read what Schlub withholds (protected fields, hidden text, cookies, frames) and how that would be enforced;
+- limits on time, memory and output, and what happens at each;
+- how it behaves in authenticated and public sessions; and
+- whether extending `extract` serves the same tasks with less risk.
+
+It ends in "do not build", "extend `extract`" or "propose an experiment", for a separate decision.
+
+### E7 · Does it hold on unseen tasks?
+
+- **Suite 3** is new, sealed and written by an independent author. It passes the contract and the preflight. It runs once.
+- **Arms.** The frozen candidate, the pre-S13b build, Playwright MCP, Chrome DevTools MCP, and agent-browser on Claude Code. All three models.
+- **Size and margin are set before sealing,** from the spread seen in E3 and E4. S13's −2 points on 20 tasks was close to unpassable: a tool exactly as good as its rival would have met it in roughly 6% to 13% of runs ([estimate](../evidence/architecture-review/power.md)). The planning figures are **−5 points, 60 tasks and three seeds**: 2,520 sessions. At equal strength that shows the margin in about 35% to 79% of runs, depending on how much tasks favor one tool. If the pilot spread puts the chance below 80%, add tasks, or record beforehand that the success line may well be inconclusive.
+- **Reported in four words.** *Better:* the interval is above zero. *Worse:* below zero. *Comparable:* the lower bound is above the margin. *Inconclusive:* anything else. More than one can apply, and the interval is always shown.
+- S13's gate and its result are not reinterpreted. S12's replacement criterion keeps −2 points until the maintainer decides otherwise.
+
+### Measures that change
+
+From S13b on. Published S13 figures stay as they are.
+
+| Measure | Change | Needs work in `bench/` |
+| --- | --- | --- |
+| Page script | Counted on its own as "used page script" and reported neutrally. No longer part of the workaround rate, since it is a normal feature of the rivals | Yes, before E3 |
+| Tokens of a session stopped at a limit | Summed from each request's own report where the harness gives one. Still a lower bound on Codex. S13 could not measure tokens per success on Haiku without this | Yes, before E3 |
+| Visibility | Share of needed facts and results that some answer showed the agent before it needed them, per tool | Yes, before E3 |
+| Refused and malformed calls | Per session, by kind | Yes, before E4 |
+| Correct reports | Shown next to success in every table, and split by read-only and write tasks | Check the existing report |
+| Resources | Browser and controller memory, CPU and answer time per arm in every model run | Already recorded |
+
+The bench changes need their own assignment, tests, and a new preflight, since they touch reporting code.
+
+### Rules for every model-driven run
+
+- A published run plan first: arms, tasks, seeds, sessions, limits, expected use and the chance of detecting the effect sought.
+- Matched rivals in the same randomized block. The present [isolation, consumption limits and login-file checks](#harnesses-as-run) apply.
+- The analysis is fixed before the run: first measures, pooling, intervals by task cluster, exclusions. Anything else is labelled exploratory.
+- Results are published as they fall, with every arm. A development result is never presented as confirmation.
+- Results decide defaults by the existing rule: better on at least two model arms and not worse on the third.
 
 ## S4a recovery measurements
 

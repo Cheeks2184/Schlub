@@ -1,6 +1,8 @@
 # Architecture review after the S13 sealed confirmation
 
-**Status: recommendation for the maintainer's decision, 2026-12-27.** An independent review of main `82ff282` and of [PR #21](https://github.com/Cheeks2184/Schlub/pull/21) at `6284831`. It changes no code, benchmark, gate, roadmap or existing PR. No model was run. Of the sealed evaluation, only the [published aggregates](../evidence/s13/sealed-rescore/README.md) were read.
+**Status: approved by the maintainer on 2026-12-27, with changes.** [D18](decisions/D18-page-interface.md) records the decisions, and the plan now lives in the [roadmap](roadmap.md#s13b--page-interface), the [S13b handoff](s13b.md) and the [benchmark page](benchmarks.md#s13b-experiments). Where they differ from this page, they apply. Sections 1 to 10 are the review as submitted. [Section 11](#11-after-the-review) lists what was confirmed, corrected and changed.
+
+An independent review of main `82ff282` and of [PR #21](https://github.com/Cheeks2184/Schlub/pull/21) at `6284831`. It changes no code, benchmark, gate, roadmap or existing PR. No model was run. Of the sealed evaluation, only the [published aggregates](../evidence/s13/sealed-rescore/README.md) were read.
 
 ## 1. The short answer
 
@@ -395,6 +397,8 @@ These are proposals for the next stage. They leave S13's gate and record alone, 
 
 ### Stop rule
 
+*Not adopted. D18 replaces it with a [reconsideration checkpoint](decisions/D18-page-interface.md#reconsideration-checkpoint).*
+
 If B, after one round of development, is still behind the best rival on Haiku by more than 5 points on a fresh unseen set, stop investing in a separate agent interface. Then choose between Alternative D and a narrower product: a safe engine for programs through the CLI, JSON-RPC and Rust client.
 
 ## 9. Handoff to the implementation agent
@@ -433,3 +437,38 @@ Nothing here is authorized until the maintainer approves it. Finish the infrastr
 - Whether JSON or plain text is easier for weaker models is assumed here, not shown. No controlled comparison was found.
 - Only headless Chrome 159 on one Linux host was used.
 - No confidence figure in section 4 is a measured probability.
+
+## 11. After the review
+
+Added 2026-12-28, after the maintainer's decision.
+
+**Confirmed.** The implementation agent reproduced both central findings on main `82ff282`, on PR #21 and on PR #26: every page and step gave the same number of facts. A second probe, sharing nothing with this one, found the same with one sentence in one kind of element at a time ([record](https://github.com/Cheeks2184/Schlub/blob/98f2da8/evidence/s13/architecture-review-reproduction/README.md)).
+
+**Corrected**
+
+| This review said | Correction |
+| --- | --- |
+| "Default read" | `observe` has no default view and refuses a call without one. The probes use `semantic`, which Schlub's instructions recommend |
+| The false "no message or visible change" is a defect of Candidate A | Main has a quieter form: `unchanged: true` with no caveat on a page that had just answered. PR #26 adds the caveat |
+| Neither build shows a plain result in the action's reply | Candidate A does show a changed table cell there. The five result pages had no such case |
+| "Almost no false verification: 1 session in 300 and 4 in 300" | The audit examined all five. Each had correctly verified an earlier step and never reached its write. None was a false claim by Schlub |
+| A −5 point margin on at least 40 tasks is a gate a good tool can pass (section 7) | Not reliably. A tool equal to its rival would pass in about 25% to 62% of runs. About 61 to 188 tasks are needed for 80% ([estimate](../evidence/architecture-review/power.md)) |
+| E3 accepts "loops from 20 to 10 or fewer" | Those are figures from the sealed suite. E3 uses other tasks, so it compares with the control in its own run |
+| E1 needs two totals | It also needs the same share among sessions that did *not* struggle. Otherwise hidden text may look like a cause when it is only common |
+| "Below 25%, run E4 before building B" | E4 needs B. The [handoff](s13b.md#stopping-points) now says: finish A's corrections, then test a thin version of B |
+
+**Changed in planning**
+
+- The complete page becomes a new view, `page`. This review would have changed what `semantic` returns, which would have surprised programs.
+- Plain text needs its own protection against page text that imitates Schlub's lines. This review missed that ([R8](s13b.md#requirements)).
+- `isClickable` can miss lists where one parent handles every click. A comparison with the pointer-cursor rule comes first.
+- Surface B is built without `query`.
+
+**Already done elsewhere**
+
+| Recommendation | Where |
+| --- | --- |
+| Correctness changes, honest notes, near matches, early stop for a missing target, one copy of each result | [PR #26](https://github.com/Cheeks2184/Schlub/pull/26), open |
+| Grading repairs, one suite contract, preflight before any sealed run, bench tests in CI | [PR #24](https://github.com/Cheeks2184/Schlub/pull/24), merged |
+| The intermittent dialog failure, which was a product defect | [PR #25](https://github.com/Cheeks2184/Schlub/pull/25), merged |
+| S13's gate recorded as not met | [Audit](../evidence/s13/sealed-rescore/README.md) and main's status page |

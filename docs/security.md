@@ -152,6 +152,19 @@ S5 implements the [policy enforcement](#policy-enforcement) rules for broader br
 
 **Enabling conditions.** The mode and the resource option may be built and gated on stand-in addresses. Until the review is recorded and accepted they sit behind a non-default build option and are absent from discovery, the guide and release packages. The review answers first: is the relay's isolation adequate for ordinary public browsing without root? If not, public-web mode requires the boundary variant. The review also covers the address classifier, name resolution and connect ordering, every bypass path (WebSocket, workers, downloads, redirects, speculative connections), the output policy, and the relay review already owed with issue #3.
 
+### Preparing the review
+
+**Approved in [D18](decisions/D18-page-interface.md) to run beside S13b, once assigned. Documents only: no code, no build option, no public connection.** Finding a reviewer takes time and does not depend on the page interface. The package holds:
+
+1. **Threat model:** who attacks, what they can reach, and what root-free mode does not stop, starting from the list above.
+2. **Address matrix:** every class, in every notation, with the expected answer.
+3. **Connection paths:** each way a browser can open one, how the relay covers it, and the test that would show it.
+4. **Test design** on stand-in addresses, with the evidence a reviewer should ask for.
+5. **Questions for the reviewer,** the first being whether the relay is adequate without root.
+6. **Candidates and scope** for the reviewer, together with issue #3 and the relay review already owed. The maintainer chooses.
+
+A review of this design does not enable the mode. The reviewer must also see the code and gate evidence that S14 produces.
+
 ## Information release and retention
 
 - Suppress input values by default, including accessible names derived from sensitive fields. Minimize URLs, titles, query strings, fragments, request data, console output, errors and file metadata. A protected interval produces no screenshots, recordings, DOM exports, downloads, trace bodies, logs of page state, model prompts or network diagnostics for agents. No preview thumbnails or comparison baselines either.

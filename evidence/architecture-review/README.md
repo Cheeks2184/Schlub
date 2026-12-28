@@ -2,6 +2,8 @@
 
 Model-free evidence for the [architecture review](../../docs/s13-architecture-review.md). No model, no account and no public site was used. These are not benchmark results.
 
+The implementation agent reproduced the two central findings with these probes and with a separate one ([record](https://github.com/Cheeks2184/Schlub/blob/98f2da8/evidence/s13/architecture-review-reproduction/README.md)). Corrections to the review are in its [section 11](../../docs/s13-architecture-review.md#11-after-the-review).
+
 | File | Content |
 | --- | --- |
 | [probes/pages.mjs](probes/pages.mjs) | Eleven synthetic pages (and two destination or frame pages), with the facts a person can read, the controls, and for five of them one action and its result |
@@ -11,6 +13,7 @@ Model-free evidence for the [architecture review](../../docs/s13-architecture-re
 | [probes/silence.mjs](probes/silence.mjs), [silence.md](silence.md) | A visible error that Candidate A reports as "no message or visible change" |
 | [probes/mock-page-view.mjs](probes/mock-page-view.mjs), [mock-page-view.md](mock-page-view.md), [mock-page-view.json](mock-page-view.json) | A throwaway renderer of the proposed view, and its output. Not product code |
 | [probes/readonly-script.mjs](probes/readonly-script.mjs), [readonly-script.md](readonly-script.md) | Whether Chrome refuses scripts with side effects |
+| [probes/power.mjs](probes/power.mjs), [power.md](power.md) | How many tasks a sealed run needs, estimated from published intervals. Added 2026-12-28 for the plan |
 
 ## Setup
 

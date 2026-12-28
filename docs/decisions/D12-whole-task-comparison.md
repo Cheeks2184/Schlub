@@ -37,6 +37,10 @@ Keep building Schlub's own action and observation layer. On ordinary pages, the 
 
 The [replacement benchmark](../benchmarks.md#replacement-benchmark) is the approved primary measure of the product claim ([D17](D17-replacement-readiness.md)). Results lead with successful task completion, then blockers and workarounds, then total inference per successful outcome with failed attempts included. Per-session figures are reported separately. The planned arms are Claude Code with Claude Haiku, Claude Code with Claude Opus, and Codex with a GPT model, with native browser integrations where a repeatable run is practical. No run is authorized by this entry. Comparisons from different runs are context, and no claim of superiority is made without matched evidence. Every entry above already reports per success where it compares tools.
 
+## After S13 (D18, 2026-12-27)
+
+The [corrected sealed run](../../evidence/s13/sealed-rescore/README.md) shows Schlub behind Chrome DevTools MCP on Haiku and Luna, before and after S13, and level on Opus. That replaces the reading above, which came from development tasks. Keep the engine and redesign the agent interface ([D18](D18-page-interface.md)). If the evidence of S13b does not support that, the [reconsideration checkpoint](D18-page-interface.md#reconsideration-checkpoint) weighs a narrower product or reuse of an existing tool. Efficiency margins are now set together with the number of tasks needed to show them ([E7](../benchmarks.md#e7--does-it-hold-on-unseen-tasks)).
+
 ## Revisit when
 
 - A stage changes agent-facing behavior (add an entry with a paired run).
