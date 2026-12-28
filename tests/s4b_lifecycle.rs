@@ -1562,6 +1562,89 @@ async fn dialogs_in_background_tabs_do_not_unsettle_the_foreground() {
     h.close().await;
 }
 
+/// A dialog in the tab in front does not stop the agent from leaving that tab
+/// (issue #23). The dialog pauses the page, so the page cannot answer the
+/// command that takes its focus. Every switch away used to wait for that
+/// answer, fail after 3 s and leave no confirmed foreground. The page sees its
+/// blur once the dialog is answered.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_dialog_in_front_does_not_block_leaving_the_tab() {
+    let h = H::start().await;
+    let quick = Duration::from_millis(1500); // Well inside the 3 s switch budget.
+    let dismiss = async |tab: &str| {
+        let d = h.ok_on(Some(tab), "dialog", json!({"kind": "info"})).await;
+        h.ok_on(Some(tab), "dialog", json!({"kind": "dismiss", "dialog": d["dialog"]})).await;
+    };
+    h.go(None, "tabs?name=a").await;
+    h.settled_mark(&["a script", "a focusin note"]).await;
+
+    // `tab new` while the alert is open in front.
+    assert!(h.click(None, "Alert soon").await.ok);
+    let l = h.tabs_until(|l| l["tabs"][0]["dialog"] == true).await;
+    assert_eq!((&l["tabs"][0]["dialog"], &l["foreground"]), (&json!(true), &json!("t1")), "{l}");
+    let from = h.ledger().len();
+    let t = Instant::now();
+    let d = h.ok("tab", json!({"kind": "new", "url": h.fx.s4_url("tabs?name=b")})).await;
+    assert!(t.elapsed() < quick, "not after the switch budget: {:?}", t.elapsed());
+    let b = d["tab"]["tab"].as_str().unwrap().to_string();
+    assert_eq!(d["foreground"], json!(b), "{d}");
+    h.ok_on(Some(&b), "act", json!({"kind": "fill", "target": {"role": "textbox", "name": "Note"}, "text": "front"})).await;
+    // The paused tab learns that it lost the focus once it runs again, and it
+    // never gains it back by itself.
+    dismiss("t1").await;
+    let log = h.focus_log(from).await;
+    assert!(log.iter().any(|l| l == "a window blur"), "the old tab saw its blur: {log:?}");
+    assert!(!log.iter().any(|l| l == "a window focus"), "{log:?}");
+    assert_eq!(h.tabs().await["foreground"], json!(b));
+
+    // `tab focus` between open tabs, away from an alert.
+    h.ok_on(Some("t1"), "tab", json!({"kind": "focus"})).await;
+    assert!(h.click(Some("t1"), "Alert soon").await.ok);
+    h.tabs_until(|l| l["tabs"][0]["dialog"] == true).await;
+    let t = Instant::now();
+    let f = h.ok_on(Some(&b), "tab", json!({"kind": "focus"})).await;
+    assert!(t.elapsed() < quick, "{:?}", t.elapsed());
+    assert_eq!(f["foreground"], json!(b), "{f}");
+
+    // The tab in front closes and the only other tab has an alert open: no tab
+    // is in front, and a new one can still be opened.
+    h.ok_on(Some(&b), "tab", json!({"kind": "close"})).await;
+    let l = h.tabs().await;
+    assert_eq!(l["foreground"], Value::Null, "{l}");
+    let t = Instant::now();
+    let d = h.ok("tab", json!({"kind": "new", "url": h.fx.s4_url("tabs?name=c")})).await;
+    assert!(t.elapsed() < quick, "{:?}", t.elapsed());
+    assert_eq!(d["foreground"], d["tab"]["tab"], "{d}");
+    dismiss("t1").await;
+    h.close().await;
+}
+
+/// The same, with the alert opening *during* the switch: `tab new` is sent at
+/// several offsets around the alert's timer (200 ms after the click's page
+/// time). Wherever the alert lands, the new tab is in front.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_dialog_opening_during_a_switch_does_not_break_it() {
+    let h = H::start().await;
+    h.go(None, "tabs?name=a").await;
+    for ms in [0, 20, 40, 60, 80, 100, 130, 160] {
+        assert!(h.click(Some("t1"), "Alert soon").await.ok);
+        tokio::time::sleep(Duration::from_millis(ms)).await;
+        let t = Instant::now();
+        let o = h.on(None, "tab", json!({"kind": "new"})).await;
+        assert!(o.ok, "{ms} ms: {}", show(&o));
+        assert!(t.elapsed() < Duration::from_millis(1500), "{ms} ms: {:?}", t.elapsed());
+        let d = o.data.unwrap();
+        let b = d["tab"]["tab"].as_str().unwrap().to_string();
+        assert_eq!(d["foreground"], json!(b), "{ms} ms: {d}");
+        h.tabs_until(|l| l["tabs"][0]["dialog"] == true).await;
+        let g = h.ok_on(Some("t1"), "dialog", json!({"kind": "info"})).await;
+        h.ok_on(Some("t1"), "dialog", json!({"kind": "dismiss", "dialog": g["dialog"]})).await;
+        h.ok_on(Some(&b), "tab", json!({"kind": "close"})).await;
+        h.tabs_until(|l| l["foreground"] == "t1").await;
+    }
+    h.close().await;
+}
+
 /// `tab new` in a new window without `focus` leaves that window in the
 /// background: its page sees itself hidden and unfocused, and the tab in
 /// front keeps its focus (D14: one focused tab).

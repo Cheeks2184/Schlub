@@ -48,6 +48,7 @@ use crate::cdp::{CdpError, Connection, Event};
 use crate::policy::{Access, OriginPolicy, origin_of, redact_url};
 use crate::protocol::outcome::ErrorCode;
 
+use super::dialog::OpenDialog;
 use super::frames::{Child, MAX_CHILD_SESSIONS, handle_child_event, set_up_child};
 use super::session::{Session, StateHandle, handle_event, policy_decision};
 use super::{BrowserError, Res};
@@ -303,6 +304,29 @@ const BLUR_WAIT: Duration = Duration::from_millis(1000);
 /// read in our world. A count is `-1` in a document without our early script
 /// (the first blank page): see `act::GUARD_PRE`.
 const FOCUS_PROBE: &str = "JSON.stringify([document.hasFocus(), document.visibilityState, typeof globalThis.__schlubVis === 'number' ? globalThis.__schlubVis : -1, typeof globalThis.__schlubBlur === 'number' ? globalThis.__schlubBlur : -1])";
+
+/// Wait for a reply that a tab's own process gives, or for a page dialog open
+/// in that tab, whichever comes first (`Some(dialog)`): the dialog pauses the
+/// process, so the reply would only come once it is answered.
+async fn reply_or_dialog(q: crate::cdp::Queued, state: &StateHandle, deadline: Instant) -> Result<Option<OpenDialog>, CdpError> {
+    let mut rx = state.subscribe();
+    let reply = q.reply(deadline);
+    tokio::pin!(reply);
+    loop {
+        rx.borrow_and_update();
+        if let Some(d) = state.with(|s| s.dialog.clone()) {
+            return Ok(Some(d));
+        }
+        tokio::select! {
+            r = &mut reply => return r.map(|_| None),
+            changed = rx.changed() => {
+                if changed.is_err() {
+                    return reply.await.map(|_| None);
+                }
+            }
+        }
+    }
+}
 
 /// A parsed [`FOCUS_PROBE`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -945,14 +969,18 @@ impl Tabs {
                 Foreground::Stable(h) | Foreground::Switching { to: h } if h != to => r
                     .by_handle(&h)
                     .filter(|t| t.status == Status::Open)
-                    .map(|t| (t.handle.clone(), t.sid.clone(), t.window, t.page.clone())),
+                    .map(|t| (t.handle.clone(), t.sid.clone(), t.state.clone(), t.window, t.page.clone())),
                 _ => None,
             };
             // After an uncertain switch (or none) it is not known which tab
             // the browser presents focused: every other tab is backgrounded.
             let unknown = matches!(r.fg(), Foreground::Uncertain(_) | Foreground::None);
-            let others: Vec<(String, Option<i64>)> = if unknown {
-                r.tabs.iter().filter(|t| t.status == Status::Open && t.handle != to).map(|t| (t.sid.clone(), t.window)).collect()
+            let others: Vec<(String, String, StateHandle, Option<i64>)> = if unknown {
+                r.tabs
+                    .iter()
+                    .filter(|t| t.status == Status::Open && t.handle != to)
+                    .map(|t| (t.handle.clone(), t.sid.clone(), t.state.clone(), t.window))
+                    .collect()
             } else {
                 Vec::new()
             };
@@ -962,11 +990,8 @@ impl Tabs {
         let Some(((new_sid, new_win), old, others)) = plan else {
             return Err(BrowserError::tab_closed(format!("Tab {to} closed before it could be brought to the front.")));
         };
-        for (sid, win) in &others {
-            match self.conn.call("Emulation.setFocusEmulationEnabled", json!({"enabled": false}), Some(sid), deadline).await {
-                Ok(_) | Err(CdpError::Detached) => {}
-                Err(e) => return Err(BrowserError::from(e)),
-            }
+        for (h, sid, state, win) in &others {
+            self.unfocus(h, sid, state, deadline).await?;
             if let Some(w) = win
                 && *win != new_win
                 && !self.with(|r| r.minimized.contains(w))
@@ -974,11 +999,8 @@ impl Tabs {
                 self.set_window(*w, true, deadline).await?;
             }
         }
-        if let Some((_, old_sid, old_win, _)) = &old {
-            match self.conn.call("Emulation.setFocusEmulationEnabled", json!({"enabled": false}), Some(old_sid), deadline).await {
-                Ok(_) | Err(CdpError::Detached) => {}
-                Err(e) => return Err(BrowserError::from(e)),
-            }
+        if let Some((h, old_sid, state, old_win, _)) = &old {
+            self.unfocus(h, old_sid, state, deadline).await?;
             // Headless keeps each window's own focus: blur another window by
             // minimizing it, and the shared window too with `blur_old`.
             if let (Some(ow), true) = (old_win, blur_old || *old_win != new_win)
@@ -988,7 +1010,34 @@ impl Tabs {
             }
         }
         let restore = new_win.filter(|w| self.with(|r| r.minimized.contains(w)));
-        Ok(SwitchPlan { new_sid, old: old.map(|(h, _, _, p)| (h, p)), restore })
+        Ok(SwitchPlan { new_sid, old: old.map(|(h, _, _, _, p)| (h, p)), restore })
+    }
+
+    /// Turn focus emulation off in a tab that is sent to the background.
+    ///
+    /// The page's own process answers this command, and a page dialog (an
+    /// `alert` from a timer, say) pauses that process: with one open, or one
+    /// that opens while this waits, the reply comes only once the dialog is
+    /// answered. Waiting for it made every switch away from such a tab fail
+    /// at the switch budget and left the foreground uncertain (issue #23).
+    /// So the command is then only *sent*. It keeps its place in the tab's
+    /// queue: the paused page runs nothing before the dialog is answered, and
+    /// it sees its blur right after, as in a person's browser. `confirm` and
+    /// `await_blur` treat a tab with a dialog the same way. A dialog in a
+    /// related tab can pause this one too; it is noticed after `PROBE_STEP`,
+    /// and `confirm` then names it.
+    async fn unfocus(&self, handle: &str, sid: &str, state: &StateHandle, deadline: Instant) -> Res<()> {
+        let q = self.conn.enqueue("Emulation.setFocusEmulationEnabled", json!({"enabled": false}), Some(sid), deadline).await?;
+        let answered = reply_or_dialog(q, state, deadline);
+        tokio::pin!(answered);
+        loop {
+            match tokio::time::timeout(PROBE_STEP, &mut answered).await {
+                Ok(Ok(_)) | Ok(Err(CdpError::Detached)) => return Ok(()),
+                Ok(Err(e)) => return Err(BrowserError::from(e)),
+                Err(_) if self.dialog_elsewhere(handle, false).is_some() => return Ok(()),
+                Err(_) => {}
+            }
+        }
     }
 
     /// Switch, part 2: bring the new tab to the front and present it focused.
@@ -1093,7 +1142,19 @@ impl Tabs {
         deadline: Instant,
     ) -> Res<()> {
         for q in presented {
-            q.reply(deadline).await?;
+            match &new_page {
+                // A dialog the new tab opens meanwhile holds this reply too.
+                // The tab cannot be confirmed in front with it open
+                // (`confirm`): say so now, naming the dialog.
+                Some(p) => {
+                    if let Some(d) = reply_or_dialog(q, &p.state, deadline).await? {
+                        return Err(d.pending_error().phase("focus"));
+                    }
+                }
+                None => {
+                    q.reply(deadline).await?;
+                }
+            }
         }
         if let Some(p) = &new_page {
             self.confirm(p, true, deadline).await.map_err(|e| e.phase("focus"))?;
