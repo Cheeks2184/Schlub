@@ -553,12 +553,15 @@ fn dispatch(frame: &[u8], shared: &Shared, events: &mpsc::Sender<Event>) -> Resu
             }
         }
     }
+    // Request events never take the last half of the queue: a page that starts
+    // thousands of requests would otherwise leave no room for the next
+    // lifecycle or policy event, whose loss does close the connection.
+    if network && events.capacity() <= CDP_EVENT_QUEUE / 2 {
+        shared.network_gap.store(true, Ordering::Relaxed);
+        return Ok(());
+    }
     match events.try_send(ev) {
         Ok(()) => Ok(()),
-        Err(mpsc::error::TrySendError::Full(_)) if network => {
-            shared.network_gap.store(true, Ordering::Relaxed);
-            Ok(())
-        }
         Err(mpsc::error::TrySendError::Full(_)) => Err(CloseReason::EventOverflow),
         // Nobody is listening any more (shutdown in progress); dropping is harmless.
         Err(mpsc::error::TrySendError::Closed(_)) => Ok(()),
@@ -799,10 +802,14 @@ mod tests {
         for _ in 0..(CDP_EVENT_QUEUE + 1) {
             burst.extend_from_slice(b"{\"method\":\"Network.requestWillBeSent\",\"params\":{}}\0");
         }
-        burst.extend_from_slice(b"{\"id\":999,\"result\":{}}\0");
+        // The burst leaves half the queue to the events that must not be lost.
+        for _ in 0..(CDP_EVENT_QUEUE / 2) {
+            burst.extend_from_slice(b"{\"method\":\"E\",\"params\":{}}\0");
+        }
         fake.send_raw(&burst).await;
-        for _ in 0..CDP_EVENT_QUEUE {
-            assert_eq!(ev.recv().await.unwrap().method, "Network.requestWillBeSent");
+        for i in 0..CDP_EVENT_QUEUE {
+            let want = if i < CDP_EVENT_QUEUE / 2 { "Network.requestWillBeSent" } else { "E" };
+            assert_eq!(ev.recv().await.unwrap().method, want, "event {i}");
         }
         assert!(c.network_gap() && !c.is_closed());
     }
