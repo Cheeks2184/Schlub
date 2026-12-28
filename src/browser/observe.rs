@@ -290,7 +290,11 @@ impl Session {
         let mut out = self.header("delta", &loader);
         out.insert("base".into(), json!(format!("r{since}")));
         out.insert("revision".into(), json!(format!("r{}", snap.rev)));
+        // `unchanged` is about the records compared, and a page that answers a
+        // click in a plain sentence changes none of them (architecture review
+        // of S13): every delta says what it did not compare.
         out.insert("unchanged".into(), json!(d.is_empty()));
+        out.insert("note".into(), json!(base.spec.not_compared()));
         if let Value::Object(m) = wire {
             out.extend(m);
         }
@@ -483,18 +487,14 @@ impl Session {
         let v = match scope {
             None => {
                 let ctx = self.world(deadline).await?;
-                let expr = format!(
-                    "(() => {{ const t = document.body ? document.body.innerText : ''; return {{len: t.length, text: t.slice(0, {})}}; }})()",
-                    max_bytes + 1
-                );
+                let expr = format!("({TEXT_FN}).call(document.body, {})", max_bytes + 1);
                 let r =
                     self.page("Runtime.evaluate", json!({"expression": expr, "contextId": ctx, "returnByValue": true}), deadline).await?;
                 r["result"]["value"].clone()
             }
             Some(sel) => {
                 let (t, _) = self.resolve(sel, deadline).await?;
-                let f = "function(max) { const t = (typeof this.innerText === 'string' ? this.innerText : this.textContent) || ''; return {len: t.length, text: t.slice(0, max)}; }";
-                self.call_on(t.backend, f, vec![json!({"value": max_bytes + 1})], deadline).await?.ok_or_else(|| {
+                self.call_on(t.backend, TEXT_FN, vec![json!({"value": max_bytes + 1})], deadline).await?.ok_or_else(|| {
                     BrowserError::new(ErrorCode::StaleRef, "The element was removed while it was being read. Observe again.")
                 })?
             }
@@ -509,6 +509,80 @@ impl Session {
         Ok(Value::Object(out))
     }
 }
+
+/// The text view's reader, called on the element read (`this`; the body for
+/// the whole page). It returns the element's `innerText`, sliced in the page so
+/// a huge document never crosses the pipe whole (`max` UTF-16 units; `len` is
+/// the full length).
+///
+/// `innerText` leaves a cell holding only a checkbox, radio button or switch
+/// blank, so a table's "Paid" or "Done" column read as empty in every row
+/// (S13: 570 of 570 rows in one task's transcripts). Rows of HTML tables that
+/// hold such a control get its state written into the cell: `[x]` checked,
+/// `[ ]` not checked (also a checkbox role with no state), `[-]` mixed, after
+/// any text the cell has. The page is never changed: the marks go into the
+/// text that was read. A mark must never land on the wrong line, so a row is
+/// marked only when all of these hold, and is otherwise left as `innerText`
+/// wrote it (no mark, never a wrong one):
+///
+/// * the row is rendered (a hidden row's `innerText` is its raw text, which
+///   can equal a visible row's), laid out as a block table row (an inline
+///   table's row shares its line with other text) and has at least two cells;
+/// * its cells joined by tabs are exactly its own line;
+/// * that line occurs exactly once, as a whole line, in the text read, so
+///   an identical heading, row or line elsewhere can never take its mark,
+///   and no other row claims the same line.
+///
+/// Only rendered controls are marked: a hidden checkbox in a visible cell
+/// adds nothing, so a cell that looks empty reads as empty.
+///
+/// Bounded: at most 2000 rows holding a control are examined, rows whose
+/// line starts past the returned slice are not, and the text is split into
+/// lines once (no repeated searches).
+const TEXT_FN: &str = r#"function(max) {
+  const root = this;
+  let t = (root && (typeof root.innerText === 'string' ? root.innerText : root.textContent)) || '';
+  const controls = 'input[type=checkbox], input[type=radio], [role=checkbox], [role=radio], [role=switch]';
+  const mark = (c) => {
+    const st = c.matches('input') ? (c.indeterminate ? 'mixed' : String(c.checked)) : c.getAttribute('aria-checked');
+    return st === 'true' ? '[x]' : st === 'mixed' ? '[-]' : '[ ]';
+  };
+  const shown = (c) => c.checkVisibility({ visibilityProperty: true });
+  if (root && root.querySelectorAll && t.length) {
+    const lines = t.split('\n');
+    const count = new Map(), first = new Map();
+    let at = 0;
+    lines.forEach((l, k) => { count.set(l, (count.get(l) || 0) + 1); if (!first.has(l)) first.set(l, [k, at]); at += l.length + 1; });
+    // Line index → the marked line, or null once two rows claim it.
+    const claims = new Map();
+    let seen = 0;
+    // The element read may itself be the row.
+    for (const tr of root.matches('tr') ? [root] : root.querySelectorAll('tr')) {
+      if (seen >= 2000) break;
+      if (!tr.cells || tr.cells.length < 2 || !tr.querySelector(controls)) continue;
+      seen++;
+      const table = tr.closest('table');
+      if (!tr.getClientRects().length || !table || getComputedStyle(table).display !== 'table' || getComputedStyle(tr).display !== 'table-row') continue;
+      const cells = [...tr.cells].map((c) => c.innerText);
+      const line = tr.innerText;
+      if (!line.trim() || cells.join('\t') !== line || count.get(line) !== 1) continue;
+      const [k, off] = first.get(line);
+      if (off > max) continue;
+      const marked = [...tr.cells].map((c, i) => {
+        // Only controls that are rendered: a `display:none` or hidden box
+        // in a visible cell is not on screen, and its state is not the
+        // cell's (PR #21 review). A box made transparent to show a styled
+        // one in its place is still rendered and still marked.
+        const ms = [...c.querySelectorAll(controls)].filter(shown).map(mark).join(' ');
+        return ms ? (cells[i] ? cells[i] + ' ' + ms : ms) : cells[i];
+      }).join('\t');
+      claims.set(k, claims.has(k) ? null : marked);
+    }
+    for (const [k, m] of claims) if (m !== null) lines[k] = m;
+    if (claims.size) t = lines.join('\n');
+  }
+  return {len: t.length, text: t.slice(0, max)};
+}"#;
 
 /// Most scroll containers reported per read (document order). Pages rarely
 /// have more than a handful; a cap keeps one read bounded on pathological ones.

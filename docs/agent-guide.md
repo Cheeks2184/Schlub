@@ -50,12 +50,14 @@ Observe once, act by meaning, check a specific visible result when available and
  "data":{"view":{"view":"delta","base":"r1","revision":"r2","unchanged":false,
   "removed":["e3"],
   "added":[{"at":2,"ref":"e8","role":"button","name":"Like","in":"Item B2"}],
-  "changed":[{"ref":"e6","role":"button","name":"Rename B","states":{"focused":true}}]}}}
+  "changed":[{"ref":"e6","role":"button","name":"Rename B","states":{"focused":true}}],
+  "note":"Compares controls, headings and status regions only, not plain text: `observe` with view \"text\" shows what the page says."}}}
 ```
 
 - `verified` means the expectation was false before and true after. A click without an expectation reports dispatch. Some other actions, such as fill, check their own effect.
 - The delta is against the newest view of this page, or the revision in `since`. Apply it in order: drop `removed`, replace `changed`, then place `added` and `moved` at their `at` positions. The result is exactly what a fresh read with the same filters would show. The S3 gate checks this on 160 deltas.
 - Row B was renamed, so the Like button in row B got a new ref (`e3` → `e8`). Its old ref now fails instead of pressing whatever row B has become. The other rows' buttons, the heading and the toolbar kept their refs: a ref's identity covers its own list item or row, or else its section, not the whole page.
+- The `note` is on every delta. A page often answers in a plain paragraph, which a delta does not hold, so an empty or `unchanged` delta never shows that nothing happened. Read the text view before you conclude that.
 - `focused` appears in `changed` here because the click focused the button. Focus alone never satisfies a `changedSince` expectation, and neither does the scrolling Schlub does to reach the button: the expectation is compared with the page as it was immediately before the click. A specific result, such as a status line naming the order, is still stronger evidence than "something changed".
 
 `return: "summary"` (the default) is enough when you only need to know whether the page changed or navigated: `{"changed": true, "navigated": false, "url": ...}`.
@@ -346,7 +348,7 @@ The answer lists the download under `data.downloads` (`handle` `d1`, `name`, `st
 | Answer | What happened | Do |
 | --- | --- | --- |
 | `ambiguous` | Several matches; nothing sent | Pick a candidate ref or add `within`/`hasText` |
-| `not_found` | No match before the deadline; nothing sent | Observe; check the name or label |
+| `not_found` | No match, by the deadline or once the page had been quiet for 2 s; nothing sent | Look at `candidates` if there are any: with `detail.similar` they are near matches, and none was used. Else observe; check the name or label |
 | `stale_ref` with `effect: none` | The element was replaced or now shows other data; nothing sent | Use a semantic target or observe again |
 | `stale_ref` in phase `dispatch`, `effect: unknown` | Some input may have reached the page | Reconcile or stop |
 | `stale_view` | The delta base, cursor or scope no longer exists | Observe again without `since` |
@@ -358,7 +360,7 @@ The answer lists the download under `data.downloads` (`handle` `d1`, `name`, `st
 | `dialog_pending` | A dialog blocks the tab (`detail` has it) | Answer it with `dialog` |
 | `transfer_failed` | A download ended without completing, or could not be kept | `file downloads` for the state and reason; do not repeat the click |
 | `denied`, `reason: not_granted / expired / changed` | No such file grant, the grants ended, or the file changed | Report it; only the operator can grant files |
-| `budget_exceeded`, `reason: page_too_large` | The page is too large to read whole; nothing sent | `find` a text, or observe a suggested `scope`, then act on its refs or with `within` |
+| `budget_exceeded`, `reason: page_too_large` | The page is too large to read whole; nothing sent | `find` a text, or observe a suggested `scope`, then act on its refs or with `within`. With `detail.in: "expect"`, it is the expectation's target that needs a `within` (often the part the action is in) |
 | `budget_exceeded`, `reason: text_too_common` | Too many places hold that text to check them all; nothing sent | Use a longer text, or name a part with `within` |
 | `deadline` | Ran out of time; `effect` says whether anything was sent | Check `effect` before retrying |
 | warning `expectation_already_met` / `expectation_unchecked` | The expectation proves nothing | Use an expectation that is false before the action |

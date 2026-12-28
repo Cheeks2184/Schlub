@@ -191,6 +191,13 @@ impl Frames {
         self.handles.iter().find(|(_, v)| **v == n).map(|(k, _)| k.as_str())
     }
 
+    /// May the frame a handle names run in another process? Its requests and
+    /// their ends are then not seen (quiet stop). An unknown handle may.
+    pub fn may_be_out_of_process(&self, handle: &str) -> bool {
+        let Some(id) = self.frame_of_handle(handle) else { return true };
+        self.children.iter().any(|c| c.frame_id == id) || self.docs.iter().any(|d| d.frame_id == id && d.sid.is_some())
+    }
+
     /// A frame committed a document: its earlier documents are gone.
     pub fn navigated(&mut self, frame_id: &str, loader: &str, url: &str) {
         self.docs.retain(|d| d.frame_id != frame_id || d.loader == loader);
@@ -977,7 +984,10 @@ pub(crate) fn note_top_frame_event(ev: &Event, state: &StateHandle) {
         }
         "Page.frameDetached" => {
             let id = ev.params["frameId"].as_str().unwrap_or_default().to_string();
-            state.update(|s| s.frames.detached(&id));
+            state.update(|s| {
+                s.frames.detached(&id);
+                s.forget_requests_of(&id);
+            });
         }
         "Page.frameAttached" => state.quietly(|s| s.frames.changes += 1),
         _ => {}

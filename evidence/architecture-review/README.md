@@ -2,7 +2,7 @@
 
 Model-free evidence for the [architecture review](../../docs/s13-architecture-review.md). No model, no account and no public site was used. These are not benchmark results.
 
-The implementation agent reproduced the two central findings with these probes and with a separate one ([record](https://github.com/Cheeks2184/Schlub/blob/98f2da8/evidence/s13/architecture-review-reproduction/README.md)). Corrections to the review are in its [section 11](../../docs/s13-architecture-review.md#11-after-the-review).
+The implementation agent reproduced the two central findings with these probes and with a separate one ([record](../../evidence/s13/architecture-review-reproduction/README.md)). Corrections to the review are in its [section 11](../../docs/s13-architecture-review.md#11-after-the-review).
 
 | File | Content |
 | --- | --- |

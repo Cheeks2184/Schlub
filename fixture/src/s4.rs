@@ -57,6 +57,11 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx, shut
         "dialogs" => Some(dialogs_page()),
         "history" => query_param(query, "n").and_then(|n| n.parse::<u32>().ok()).filter(|n| (1..=3).contains(n)).map(history_page),
         "frames" => Some(frames_page(&ctx.second_origin, &ctx.allowed_origin, FramesVariant::of(query))),
+        "late-frame" => Some(shell(
+            "Late frame",
+            &format!("<h1>Late frame</h1>\n<iframe title=\"Checkout\" src=\"{}/s3/late\"></iframe>", ctx.second_origin),
+            "",
+        )),
         "frame" => name_param(query, "f").map(|n| frame_page(&n, FrameVariant::of(query))),
         "pickers" => Some(pickers_page()),
         "slow" => return slow_page(stream, shutdown, query_param(query, "close") == Some("1")).await,

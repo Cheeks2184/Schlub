@@ -1622,6 +1622,10 @@ impl Tabs {
         }
         state.update(|s| {
             s.frames.children.push(Child { sid: sid.clone(), frame_id: frame_id.clone(), parent_sid: parent.clone(), ready: false });
+            // Its document's request started on the tab's session and may end
+            // on the frame's own, which is not listened to (quiet stop). A
+            // precaution: Chrome 159 reported the end on the tab's session.
+            s.forget_requests_of(&frame_id);
             s.frames.changes += 1;
         });
         self.update(|r| {

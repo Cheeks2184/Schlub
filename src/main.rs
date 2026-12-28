@@ -64,8 +64,10 @@ Options:
                          chrome-canary, chromium, chromium-browser) or a path to the binary.
                          Defaults to $SCHLUB_ENGINE, then the first installed stable browser.
                          `schlub doctor` lists what is installed and compatible.
-  --experiment NAME      Operator-only measurement switch, off by default: write-delta,
-                         network-hints or scoped-reads (docs/s4a.md#experiments). Repeatable.
+  --experiment NAME      Operator-only switch. write-delta, network-hints and scoped-reads turn
+                         an experiment on (docs/s4a.md#experiments). no-quiet-stop and
+                         no-single-copy turn a default off; use no-single-copy for an MCP
+                         client that reads only structuredContent. Repeatable.
 
 File grants (S4c; off by default, docs/file-grants.md):
   --upload NAME=PATH     Let the agent upload this one file, named NAME (a-z, 0-9, . _ -).

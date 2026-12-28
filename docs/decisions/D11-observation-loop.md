@@ -104,4 +104,4 @@ The constraints that shaped the answer:
 
 ## Planned: the complete page (D18, not in effect)
 
-[D18](D18-page-interface.md) plans a view that holds all rendered text, counts what every view leaves out, and serves as the one comparison behind an action's answer, `delta` and `changedSince`. It answers a [reproduced fault](https://github.com/Cheeks2184/Schlub/blob/98f2da8/evidence/s13/architecture-review-reproduction/README.md): today's record views omit plain text and still report `omitted: 0`. The [handoff](../s13b.md) holds the requirements. The exact-delta guarantee stays.
+[D18](D18-page-interface.md) plans a view that holds all rendered text, counts what every view leaves out, and serves as the one comparison behind an action's answer, `delta` and `changedSince`. It answers a [reproduced fault](../../evidence/s13/architecture-review-reproduction/README.md): today's record views omit plain text and still report `omitted: 0`. The [handoff](../s13b.md) holds the requirements. The exact-delta guarantee stays.

@@ -25,8 +25,8 @@ Approved in [D17](decisions/D17-replacement-readiness.md). They apply from S13 o
 
 | Order | Stage | Requires | Also needs |
 | --- | --- | --- | --- |
-| 1 | [S13 Turn economy](#s13--turn-economy) | S5 | **Ended, gate not met.** Closes when [PR #26](https://github.com/Cheeks2184/Schlub/pull/26) is decided |
-| 2 | [S13b Page interface](#s13b--page-interface) | S13 closed | Authorized model runs for its evidence |
+| 1 | [S13 Turn economy](#s13--turn-economy) | S5 | **Closed, gate not met** |
+| 2 | [S13b Page interface](#s13b--page-interface) | S13 closed (done) | Authorized model runs for its evidence |
 | 2, beside S13b | [Preparing the public-web review](security.md#preparing-the-review) | — | Documents only. Its own assignment and a named reviewer |
 | 3 | [S14 Public web and blockers](#s14--public-web-and-blockers) | S13b closed, for its agent-facing work | An independent security review before public-web mode is enabled |
 | 4 | [S6a Basic screenshot](#s6a--basic-screenshot) | S5, S4, S13b | — |
@@ -204,7 +204,7 @@ No implementation or release dependency. S8 owns the decision contract and races
 
 ## S13 — Turn economy
 
-**Ended on 2026-12-27 with its gate not met** ([official audit](../evidence/s13/sealed-rescore/README.md), [dispositions](decisions/D18-page-interface.md#what-became-of-s13)). Increments 1 and 2 are on main. Increments 3 to 5 stay unmerged on PR #21, except the correctness changes proposed in [PR #26](https://github.com/Cheeks2184/Schlub/pull/26). The text below is the stage as specified and is not changed. The work continues in [S13b](#s13b--page-interface).
+**Closed on 2026-12-27 with its gate not met** ([official audit](../evidence/s13/sealed-rescore/README.md), [dispositions](decisions/D18-page-interface.md#what-became-of-s13)). Increments 1 and 2 are on main. Increments 3 to 5 stay unmerged on PR #21, except the [correctness changes](s13.md#correctness-changes) merged in [PR #26](https://github.com/Cheeks2184/Schlub/pull/26). The text below is the stage as specified and is not changed. The work continues in [S13b](#s13b--page-interface).
 
 **Objective and prerequisites.** Requires S5 and [D17](decisions/D17-replacement-readiness.md). Start from main after the usability pass (`t3/schlub-usability`) is merged or its disposition is recorded, because both edit the server instructions, results and tool descriptions. Reduce the model requests and the per-request overhead of an agent that has never seen Schlub. Change no effect state, refusal or typed request. Add no browser surface. Start with the [S13 handoff](s13.md).
 
@@ -255,7 +255,7 @@ No implementation or release dependency. S8 owns the decision contract and races
 
 ## S13b — Page interface
 
-**Objective and prerequisites.** Requires S13 closed, [D18](decisions/D18-page-interface.md) and an assignment. Show an agent the whole page and what its actions changed, state every omission, and make calls simple. Change no effect state, guard, origin rule or ledger rule. Start with the [handoff](s13b.md).
+**Objective and prerequisites.** Requires [D18](decisions/D18-page-interface.md) and an assignment. Show an agent the whole page and what its actions changed, state every omission, and make calls simple. Change no effect state, guard, origin rule or ledger rule. Start with the [handoff](s13b.md).
 
 **Build in order**
 

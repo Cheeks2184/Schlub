@@ -10,7 +10,7 @@ S13 tuned the present interface and missed its sealed gate on every arm. Should 
 
 - **The result.** Success against the pre-S13 build: Haiku 90 against 92 of 100, Opus 97 against 98, Luna 68 against 65. Chrome DevTools MCP reached 99, 98 and 83, Playwright MCP 98, 98 and 79. The shortfall predates S13 ([official audit](../../evidence/s13/sealed-rescore/README.md)).
 - **The cause proposed.** The [architecture review](../s13-architecture-review.md) found that the default view leaves out ordinary text while reporting `omitted: 0`, and that a plain-text result of a click appears neither in the answer nor in the reads that follow.
-- **Reproduced.** The implementation agent confirmed both findings with the review's probes and with a separately written one, on main, on PR #21 and on PR #26 ([record](https://github.com/Cheeks2184/Schlub/blob/98f2da8/evidence/s13/architecture-review-reproduction/README.md)).
+- **Reproduced.** The implementation agent confirmed both findings with the review's probes and with a separately written one, on main, on PR #21 and on the code of PR #26 ([record](../../evidence/s13/architecture-review-reproduction/README.md)).
 - **Not known.** How much of the sealed gap those faults explain, and how often real sites trigger them. The pages were written to show a suspected fault.
 
 ## Decision
@@ -31,13 +31,13 @@ S13 tuned the present interface and missed its sealed gate on every arm. Should 
 | Item | Disposition |
 | --- | --- |
 | S13 gate | **Not met, final.** Its criteria are unchanged and the run is not repeated. Sealed suites 1 and 2 are consumed |
-| PR #21 | **Not merged.** Its branch and evidence are kept |
-| Correctness changes from PR #21 | [PR #26](https://github.com/Cheeks2184/Schlub/pull/26), open for the maintainer's review |
+| PR #21 | **Closed without merging** on 2026-12-28. Its branch and evidence are kept |
+| Correctness changes from PR #21 | Merged in [PR #26](https://github.com/Cheeks2184/Schlub/pull/26) ([what was taken](../s13.md#correctness-changes)) |
 | H1 orientation (`orient`) | Not adopted as built. The idea returns in S13b on a page view that holds text |
 | H2 to H4 smaller surface (`compact-tools`) | Declined. S13b tests a different surface |
 | H5 server-chosen answers (`outcome-evidence`) | Not adopted as built. S13b records changed text instead of chosen roles |
-| H6 early stop (`quiet-stop`) | For a target that was never found: in PR #26. For an unmet expectation: deferred until the answer can show plain text |
-| `single-copy` | In PR #26 |
+| H6 early stop (`quiet-stop`) | For a target that was never found: merged in PR #26. For an unmet expectation: deferred until the answer can show plain text |
+| `single-copy` | Merged in PR #26 |
 | `strict-expect` | Declined |
 | Benchmark repairs, sealed-suite contract, grading preflight | Merged in [PR #24](https://github.com/Cheeks2184/Schlub/pull/24) |
 | Intermittent dialog failure | A product defect, fixed in [PR #25](https://github.com/Cheeks2184/Schlub/pull/25) |

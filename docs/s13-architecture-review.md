@@ -442,7 +442,7 @@ Nothing here is authorized until the maintainer approves it. Finish the infrastr
 
 Added 2026-12-28, after the maintainer's decision.
 
-**Confirmed.** The implementation agent reproduced both central findings on main `82ff282`, on PR #21 and on PR #26: every page and step gave the same number of facts. A second probe, sharing nothing with this one, found the same with one sentence in one kind of element at a time ([record](https://github.com/Cheeks2184/Schlub/blob/98f2da8/evidence/s13/architecture-review-reproduction/README.md)).
+**Confirmed.** The implementation agent reproduced both central findings on main `82ff282`, on PR #21 and on PR #26: every page and step gave the same number of facts. A second probe, sharing nothing with this one, found the same with one sentence in one kind of element at a time ([record](../evidence/s13/architecture-review-reproduction/README.md)).
 
 **Corrected**
 
@@ -468,7 +468,7 @@ Added 2026-12-28, after the maintainer's decision.
 
 | Recommendation | Where |
 | --- | --- |
-| Correctness changes, honest notes, near matches, early stop for a missing target, one copy of each result | [PR #26](https://github.com/Cheeks2184/Schlub/pull/26), open |
+| Correctness changes, honest notes, near matches, early stop for a missing target, one copy of each result | [PR #26](https://github.com/Cheeks2184/Schlub/pull/26), merged |
 | Grading repairs, one suite contract, preflight before any sealed run, bench tests in CI | [PR #24](https://github.com/Cheeks2184/Schlub/pull/24), merged |
 | The intermittent dialog failure, which was a product defect | [PR #25](https://github.com/Cheeks2184/Schlub/pull/25), merged |
 | S13's gate recorded as not met | [Audit](../evidence/s13/sealed-rescore/README.md) and main's status page |

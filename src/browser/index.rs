@@ -36,8 +36,29 @@ pub const MAX_INDEX_NODES: usize = 50_000;
 /// user types, which must not change identities).
 const VALUE_ROLES: &[&str] = &["textbox", "searchbox", "combobox", "spinbutton", "slider"];
 
+/// Why a table column could not be read for one row ([`PageIndex::cell_in_column`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ColumnMiss {
+    /// The row is not in a table with a header row.
+    NoTable,
+    /// No header has the name; the table's header names, for the caller.
+    Unknown(Vec<String>),
+    /// The row's cells do not line up with the header's (spanning cells).
+    NoCell,
+}
+
+/// Header names reported for an unknown column, and characters per name.
+const MAX_HEADERS: usize = 32;
+const MAX_HEADER_CHARS: usize = 80;
+
+fn cut_chars(s: &str, max: usize) -> String {
+    s.chars().take(max).collect()
+}
+
 /// Table structure roles used by column lookups.
 const TABLE_ROLES: &[&str] = &["table", "grid", "treegrid"];
+/// Controls whose state a textless table cell reads as ([`PageIndex::lone_toggle`]).
+const TOGGLE_ROLES: &[&str] = &["checkbox", "radio", "switch"];
 const ROW_ROLES: &[&str] = &["row"];
 const CELL_ROLES: &[&str] = &["cell", "gridcell", "columnheader", "rowheader"];
 
@@ -440,28 +461,119 @@ impl PageIndex {
         i >= ancestor && i < self.nodes[ancestor].end
     }
 
-    /// The cell of row `row` under the column whose header is named `column`
-    /// (exactly), for table extraction. Columns are matched by position: the
-    /// header row is the first row of the same table that has a `columnheader`,
-    /// and a row's cells are its outermost cell-like descendants in order.
-    /// Spanning cells (`colspan`) are not modelled; a row whose cell count
-    /// differs from the header's answers `None` rather than guess.
-    pub fn cell_in_column(&self, row: usize, column: &str) -> Option<usize> {
-        let mut table = self.nodes[row].parent;
-        while let Some(t) = table {
-            if TABLE_ROLES.contains(&self.nodes[t].role.as_str()) {
-                break;
-            }
-            table = self.nodes[t].parent;
+    /// The cell of row `row` under the column whose header is named `column`,
+    /// for table extraction. Columns are matched by position in the table's
+    /// header rows ([`PageIndex::header_rows`]), and a row's cells are its
+    /// outermost cell-like descendants in order. A header matches when its
+    /// name is `column` exactly or, failing that, when exactly one column's
+    /// header equals it ignoring letter case and surrounding spaces ("paid" for
+    /// "Paid"); nothing looser ("Quantity" never matches "Qty"). Spanning cells
+    /// (`colspan`) are not modelled: only a header row with as many cells as
+    /// the row places a column, the lowest one first. A name that only another
+    /// header row has is [`ColumnMiss::NoCell`] rather than a guess.
+    pub fn cell_in_column(&self, row: usize, column: &str) -> Result<usize, ColumnMiss> {
+        let heads: Vec<Vec<usize>> = self.header_rows(row).into_iter().map(|h| self.cells(h)).collect();
+        if heads.is_empty() {
+            return Err(ColumnMiss::NoTable);
         }
-        let table = table?;
-        let header = (table + 1..self.nodes[table].end).find(|&i| {
-            ROW_ROLES.contains(&self.nodes[i].role.as_str()) && self.cells(i).iter().any(|&c| self.nodes[c].role == "columnheader")
-        })?;
-        let heads = self.cells(header);
-        let pos = heads.iter().position(|&c| self.nodes[c].name == column)?;
         let cells = self.cells(row);
-        (cells.len() == heads.len()).then(|| cells[pos])
+        let name = |c: &usize| self.nodes[*c].name.as_str();
+        let want = column.trim().to_lowercase();
+        let close = |c: &usize| name(c).trim().to_lowercase() == want;
+        let aligned: Vec<&Vec<usize>> = heads.iter().rev().filter(|h| h.len() == cells.len()).collect();
+        if let Some(p) = aligned.iter().find_map(|h| h.iter().position(|c| name(c) == column)) {
+            return Ok(cells[p]);
+        }
+        let mut at: Vec<usize> =
+            aligned.iter().flat_map(|h| h.iter().enumerate().filter(|(_, c)| close(c)).map(|(p, _)| p).collect::<Vec<_>>()).collect();
+        at.sort_unstable();
+        at.dedup();
+        if let [p] = at[..] {
+            return Ok(cells[p]);
+        }
+        if at.is_empty() && heads.iter().flatten().any(close) {
+            return Err(ColumnMiss::NoCell);
+        }
+        // The names that can be asked for; every header when none lines up.
+        // Bounded: a header list is reported once per field, not per row.
+        let list: Vec<&Vec<usize>> = if aligned.is_empty() { heads.iter().collect() } else { aligned };
+        Err(ColumnMiss::Unknown(list.into_iter().flatten().map(name).take(MAX_HEADERS).map(|n| cut_chars(n, MAX_HEADER_CHARS)).collect()))
+    }
+
+    /// The one checkbox, radio or switch in a table cell that has no text of
+    /// its own, if there is exactly one. Such a cell's text is empty, so a
+    /// column read of it would answer `""` whatever its state: S13's orders
+    /// table read that way gave GPT-6 Luna a blank Paid column, and it
+    /// answered from guesses. Extraction reads the control's state instead.
+    /// A cell with text, with no or several such controls, or with anything
+    /// else in it that carries meaning without text (a field, a button, a
+    /// named image) is left to its text.
+    pub fn lone_toggle(&self, cell: usize) -> Option<usize> {
+        if !self.nodes[cell].text.trim().is_empty() {
+            return None;
+        }
+        // Same document only: a framed document spliced under an iframe in
+        // the cell is not the cell's content (text and locators never cross
+        // documents either).
+        let doc = self.nodes[cell].doc;
+        let mut found = (cell + 1..self.nodes[cell].end).filter(|&i| {
+            let n = &self.nodes[i];
+            let image = matches!(n.role.as_str(), "image" | "img") && !n.name.trim().is_empty();
+            n.doc == doc && !n.ignored && (image || super::view::INTERACTIVE.contains(&n.role.as_str()))
+        });
+        let (only, None) = (found.next()?, found.next()) else { return None };
+        let n = &self.nodes[only];
+        (TOGGLE_ROLES.contains(&n.role.as_str()) && n.prop("checked").is_some()).then_some(only)
+    }
+
+    /// The rows that name the columns of the table holding `row`: its first
+    /// row with a `columnheader` cell, and the rows of nothing but headers
+    /// right below it (a two-level header). A row of `th` with fewer cells than
+    /// the first is the title of a group of rows, which is data. Empty when the
+    /// table has none, and when only part of the table was read: a row read on
+    /// its own would otherwise be taken for its own header, and a total row of
+    /// `th` cells dropped (PR review).
+    fn header_rows(&self, row: usize) -> Vec<usize> {
+        let Some(table) = self.table_of(row) else { return Vec::new() };
+        if self.subtree.as_ref().is_some_and(|s| !self.within(table, s.root)) {
+            return Vec::new();
+        }
+        let mut rows = (table + 1..self.nodes[table].end)
+            .filter(|&i| ROW_ROLES.contains(&self.nodes[i].role.as_str()) && self.table_of(i) == Some(table))
+            .skip_while(|&i| !self.cells(i).iter().any(|&c| self.nodes[c].role == "columnheader"));
+        let Some(first) = rows.next() else { return Vec::new() };
+        let width = self.cells(first).len();
+        let mut out = vec![first];
+        if self.all_headers(first) {
+            out.extend(rows.take_while(|&i| self.all_headers(i) && self.cells(i).len() >= width));
+        }
+        out
+    }
+
+    /// Does row `r` hold nothing but column headers?
+    fn all_headers(&self, r: usize) -> bool {
+        let cells = self.cells(r);
+        !cells.is_empty() && cells.iter().all(|&c| self.nodes[c].role == "columnheader")
+    }
+
+    /// Is `i` a row that names its table's columns and holds nothing else?
+    /// Extraction does not count those as data rows. A later row of `th` cells
+    /// (a subtotal, a total, which Chrome also exposes as column headers) is
+    /// data.
+    pub fn is_header_row(&self, i: usize) -> bool {
+        ROW_ROLES.contains(&self.nodes[i].role.as_str()) && self.all_headers(i) && self.header_rows(i).contains(&i)
+    }
+
+    /// The table, grid or treegrid holding `i`.
+    fn table_of(&self, i: usize) -> Option<usize> {
+        let mut p = self.nodes[i].parent;
+        while let Some(t) = p {
+            if TABLE_ROLES.contains(&self.nodes[t].role.as_str()) {
+                return Some(t);
+            }
+            p = self.nodes[t].parent;
+        }
+        None
     }
 
     /// Outermost cell-like descendants of a row, in document order.
@@ -822,10 +934,10 @@ pub mod tests {
 
     #[test]
     fn column_lookup_matches_header_positions() {
-        // table > [header row: Order | Qty], [row: #1 | 3 (inside a wrapper)], [short row: #2]
+        // table > [header row: Order | Qty], [row: #1 | 3 (inside a wrapper)], [short row: #2], [footer: Total | 3]
         let raw = vec![
             ax("1", "RootWebArea", "", &["t"], Some(1)),
-            with_parent(ax("t", "table", "Orders", &["h", "r1", "r2"], Some(2)), "1"),
+            with_parent(ax("t", "table", "Orders", &["h", "r1", "r2", "f"], Some(2)), "1"),
             with_parent(ax("h", "row", "", &["h1", "h2"], Some(3)), "t"),
             with_parent(ax("h1", "columnheader", "Order", &[], Some(4)), "h"),
             with_parent(ax("h2", "columnheader", "Qty", &[], Some(5)), "h"),
@@ -836,14 +948,137 @@ pub mod tests {
             with_parent(ax("c2b", "cell", "nested", &[], Some(10)), "c2"),
             with_parent(ax("r2", "row", "", &["c3"], Some(11)), "t"),
             with_parent(ax("c3", "cell", "#2", &[], Some(12)), "r2"),
+            // A footer row of `th` cells (Chrome makes them column headers too).
+            with_parent(ax("f", "row", "", &["f1", "f2"], Some(13)), "t"),
+            with_parent(ax("f1", "columnheader", "Total", &[], Some(14)), "f"),
+            with_parent(ax("f2", "columnheader", "3", &[], Some(15)), "f"),
         ];
         let idx = PageIndex::from_ax(&raw).unwrap();
         let r1 = idx.by_backend(6).unwrap();
         let r2 = idx.by_backend(11).unwrap();
-        assert_eq!(idx.cell_in_column(r1, "Qty"), idx.by_backend(9), "outermost cell, through wrappers");
-        assert_eq!(idx.cell_in_column(r1, "Order"), idx.by_backend(7));
-        assert_eq!(idx.cell_in_column(r1, "Price"), None, "unknown header");
-        assert_eq!(idx.cell_in_column(r2, "Order"), None, "a row that does not line up is not guessed");
+        let foot = idx.by_backend(13).unwrap();
+        assert_eq!(idx.cell_in_column(r1, "Qty").ok(), idx.by_backend(9), "outermost cell, through wrappers");
+        assert_eq!(idx.cell_in_column(r1, "Order").ok(), idx.by_backend(7));
+        assert_eq!(idx.cell_in_column(r1, " qty ").ok(), idx.by_backend(9), "case and surrounding spaces are not significant");
+        assert_eq!(
+            idx.cell_in_column(r1, "Quantity"),
+            Err(ColumnMiss::Unknown(vec!["Order".into(), "Qty".into()])),
+            "an unknown header names the table's headers, and nothing looser matches"
+        );
+        assert_eq!(idx.cell_in_column(r2, "Order"), Err(ColumnMiss::NoCell), "a row that does not line up is not guessed");
+        assert!(idx.is_header_row(idx.by_backend(3).unwrap()), "a row of column headers names the columns");
+        assert!(!idx.is_header_row(r1) && !idx.is_header_row(r2));
+        assert!(!idx.is_header_row(foot), "a total row of th cells is data, not the header");
+        assert_eq!(idx.cell_in_column(foot, "Qty").ok(), idx.by_backend(15), "and it reads by column");
+
+        // Only one row was read (a page too large to read whole): the table
+        // above it is known, its header row is not. The row is never taken
+        // for its own header, so a total is not dropped.
+        let part = |row: &str, cells: &[usize]| {
+            let mut kept = vec![raw[0].clone(), raw[1].clone()];
+            kept[1]["childIds"] = json!([row]);
+            kept.extend(cells.iter().map(|&i| raw[i].clone()));
+            let mut idx = PageIndex::from_ax(&kept).unwrap();
+            let backend = kept[2]["backendDOMNodeId"].as_i64().unwrap();
+            let root = idx.by_backend(backend).unwrap();
+            idx.subtree = Some(Subtree { root, backend, anchor: "ref".into() });
+            (idx, root)
+        };
+        let (idx, foot) = part("f", &[12, 13, 14]);
+        assert!(!idx.is_header_row(foot), "a total row read on its own is data");
+        assert_eq!(idx.cell_in_column(foot, "Qty"), Err(ColumnMiss::NoTable), "its table's headers were not read");
+        // A part that holds the table has its header row.
+        let mut idx = PageIndex::from_ax(&raw).unwrap();
+        idx.subtree = Some(Subtree { root: idx.by_backend(2).unwrap(), backend: 2, anchor: "ref".into() });
+        assert!(idx.is_header_row(idx.by_backend(3).unwrap()));
+    }
+
+    /// Header rows of several levels, and the title of a group of rows.
+    #[test]
+    fn columns_of_a_two_level_header_are_found_where_they_line_up() {
+        // [Name | Contact (spans 2)], [Who | Email | Phone], [Dee | d@ | 555]; then a
+        // group title of one `th`, which is data.
+        let raw = vec![
+            ax("1", "RootWebArea", "", &["t"], Some(1)),
+            with_parent(ax("t", "table", "Contacts", &["h", "g", "u", "r"], Some(2)), "1"),
+            with_parent(ax("h", "row", "", &["h1", "h2"], Some(3)), "t"),
+            with_parent(ax("h1", "columnheader", "Name", &[], Some(4)), "h"),
+            with_parent(ax("h2", "columnheader", "Contact", &[], Some(5)), "h"),
+            with_parent(ax("g", "row", "", &["g1", "g2", "g3"], Some(6)), "t"),
+            with_parent(ax("g1", "columnheader", "Who", &[], Some(7)), "g"),
+            with_parent(ax("g2", "columnheader", "Email", &[], Some(8)), "g"),
+            with_parent(ax("g3", "columnheader", "Phone", &[], Some(9)), "g"),
+            with_parent(ax("u", "row", "", &["u1"], Some(10)), "t"),
+            with_parent(ax("u1", "columnheader", "North", &[], Some(11)), "u"),
+            with_parent(ax("r", "row", "", &["r1", "r2", "r3"], Some(12)), "t"),
+            with_parent(ax("r1", "cell", "Dee", &[], Some(13)), "r"),
+            with_parent(ax("r2", "cell", "dee@example.test", &[], Some(14)), "r"),
+            with_parent(ax("r3", "cell", "555", &[], Some(15)), "r"),
+        ];
+        let idx = PageIndex::from_ax(&raw).unwrap();
+        let at = |b: i64| idx.by_backend(b).unwrap();
+        assert!(idx.is_header_row(at(3)) && idx.is_header_row(at(6)));
+        assert!(!idx.is_header_row(at(10)), "a group title is data");
+        assert_eq!(idx.cell_in_column(at(12), "Email").ok(), idx.by_backend(14));
+        assert_eq!(idx.cell_in_column(at(12), "phone").ok(), idx.by_backend(15));
+        assert_eq!(idx.cell_in_column(at(12), "Contact"), Err(ColumnMiss::NoCell), "it spans two columns: not guessed");
+        assert_eq!(
+            idx.cell_in_column(at(12), "Fax"),
+            Err(ColumnMiss::Unknown(vec!["Who".into(), "Email".into(), "Phone".into()])),
+            "the names that can be asked for"
+        );
+    }
+
+    /// A textless cell with one toggle reads as that toggle; a cell with
+    /// text, two toggles or none is left to its text.
+    #[test]
+    fn a_textless_cell_names_its_lone_toggle() {
+        let checked = |v: Value, on: &str| {
+            let mut v = v;
+            v["properties"] = json!([{"name": "checked", "value": {"type": "tristate", "value": on}}]);
+            v
+        };
+        let framed = |v: Value| {
+            let mut v = v;
+            v["schlubDoc"] = json!(1);
+            v
+        };
+        let raw = vec![
+            ax("1", "RootWebArea", "", &["r"], Some(1)),
+            with_parent(ax("r", "row", "", &["a", "b", "c", "d", "e", "g", "k"], Some(2)), "1"),
+            // A checkbox beside a field, and beside a named image: the cell
+            // says more than the box.
+            with_parent(ax("g", "cell", "", &["g1", "g2"], Some(20)), "r"),
+            with_parent(checked(ax("g1", "checkbox", "Order", &[], Some(21)), "true"), "g"),
+            with_parent(ax("g2", "textbox", "Quantity", &[], Some(22)), "g"),
+            with_parent(ax("k", "cell", "", &["k1", "k2"], Some(23)), "r"),
+            with_parent(checked(ax("k1", "checkbox", "Order", &[], Some(24)), "true"), "k"),
+            with_parent(ax("k2", "image", "Overdue", &[], Some(25)), "k"),
+            with_parent(ax("a", "cell", "", &["a1"], Some(3)), "r"),
+            with_parent(checked(ax("a1", "checkbox", "Paid #1", &[], Some(4)), "true"), "a"),
+            with_parent(ax("b", "cell", "", &["b1", "b2"], Some(5)), "r"),
+            with_parent(checked(ax("b1", "checkbox", "Yes", &[], Some(6)), "false"), "b"),
+            with_parent(checked(ax("b2", "checkbox", "No", &[], Some(7)), "false"), "b"),
+            with_parent(ax("c", "cell", "", &["c1", "c2"], Some(8)), "r"),
+            with_parent(checked(ax("c1", "checkbox", "Paid", &[], Some(9)), "true"), "c"),
+            with_parent(ax("c2", "StaticText", "paid in full", &[], Some(10)), "c"),
+            with_parent(ax("d", "cell", "", &["d1"], Some(11)), "r"),
+            with_parent(ax("d1", "button", "Open", &[], Some(12)), "d"),
+            // A cell holding a frame whose document has one checkbox.
+            with_parent(ax("e", "cell", "", &["e1"], Some(13)), "r"),
+            with_parent(ax("e1", "Iframe", "", &["e2"], Some(14)), "e"),
+            framed(with_parent(ax("e2", "RootWebArea", "", &["e3"], Some(15)), "e1")),
+            framed(with_parent(checked(ax("e3", "checkbox", "Agree", &[], Some(16)), "true"), "e2")),
+        ];
+        let idx = PageIndex::from_ax(&raw).unwrap();
+        let cell = |b| idx.by_backend(b).unwrap();
+        assert_eq!(idx.lone_toggle(cell(3)), idx.by_backend(4));
+        assert_eq!(idx.lone_toggle(cell(5)), None, "two toggles: which one is the cell's is a guess");
+        assert_eq!(idx.lone_toggle(cell(8)), None, "a cell with text reads as text");
+        assert_eq!(idx.lone_toggle(cell(20)), None, "a field's value is not text, but it is content");
+        assert_eq!(idx.lone_toggle(cell(23)), None, "nor is a named image");
+        assert_eq!(idx.lone_toggle(cell(11)), None, "a button has no state to read");
+        assert_eq!(idx.lone_toggle(cell(13)), None, "a framed document's checkbox is not the cell's");
     }
 
     #[test]
