@@ -324,6 +324,7 @@ pub fn page_html(name: &str, query: &str) -> Result<String, PageError> {
         "findedge" => findedge_page(query, seed)?,
         "covered" => covered_page(query, seed)?,
         "covered-help" => covered_help_page(seed),
+        "moving" => moving_page(seed),
         _ => return Err(PageError::NotFound),
     };
     Ok(html)
@@ -1512,6 +1513,30 @@ document.getElementById('ok').addEventListener('click', () => tip.close());
 }
 
 // ---------------------------------------------------------------------------------------
+// moving: shows the site that an action is under way (issue #29)
+// ---------------------------------------------------------------------------------------
+
+/// A button below the fold that never stops moving. An action on it scrolls it
+/// into view and then waits for it to hold still, until its deadline, without
+/// sending input. The first scroll is recorded as `scrolled`: from then on a
+/// test knows that the action is running and has done nothing, which the
+/// one-shot CLI has no other way to tell.
+fn moving_page(seed: u32) -> String {
+    let css = r##"
+#gap { height: 3000px; }
+#go { animation: slide 0.5s linear infinite alternate; }
+@keyframes slide { from { transform: translateX(0); } to { transform: translateX(200px); } }
+"##;
+    let body = r##"<h1>Moving</h1>
+<div id="gap"></div>
+<button type="button" id="go">Go</button>"##;
+    let script = r##"document.addEventListener('scroll', () => ledger('scrolled'), { once: true });
+document.getElementById('go').addEventListener('click', () => ledger('go'));
+"##;
+    document("moving", "Moving", seed, css, body, script)
+}
+
+// ---------------------------------------------------------------------------------------
 // huge: S4a scale coverage
 // ---------------------------------------------------------------------------------------
 
@@ -1615,7 +1640,10 @@ fn huge_page(query: &str, seed: u32) -> Result<String, PageError> {
     let rebuild = param_u32(query, "rebuild", 0, 1)? == 1;
     let remove = param_u32(query, "remove", 0, 1)? == 1;
     // `busy=1`: a counter that changes every 30 ms, so the page never goes
-    // quiet and every settle reaches its bound (pre-S6 settling tests).
+    // quiet and every settle reaches its bound (pre-S6 settling tests). On a
+    // loaded machine the page itself can stall, and is then really quiet. It
+    // lists every pause of 60 ms or more since the last click as `start+length`
+    // in ms, so a test can tell that from a settle that ended too soon (#29).
     let busy = param_u32(query, "busy", 0, 1)? == 1;
     let details = param_u32(query, "details", 0, 1)? == 1;
     let result = ResultMode::from_query(query)?;
@@ -1633,7 +1661,7 @@ fn huge_page(query: &str, seed: u32) -> Result<String, PageError> {
         ""
     };
     let twin = if twin { "\n<section aria-label=\"Billing \"><h2>Old billing</h2></section>" } else { "" };
-    let ticker = if busy { "\n<p id=\"ticker\">0</p>" } else { "" };
+    let ticker = if busy { "\n<p id=\"ticker\">0</p>\n<p role=\"note\" aria-label=\"Pauses\" id=\"pauses\">none</p>" } else { "" };
     let details = if details {
         "\n<details><summary>Older orders</summary><label><input type=\"checkbox\" id=\"older\"> Include older orders</label></details>"
     } else {
@@ -1649,7 +1677,22 @@ fn huge_page(query: &str, seed: u32) -> Result<String, PageError> {
     let rebuild = if rebuild { "const REBUILD = true;\n" } else { "" };
     let remove = if remove { "const REMOVE = true;\n" } else { "" };
     let busy = if busy {
-        "let ticks = 0;\nsetInterval(() => { document.getElementById('ticker').textContent = String(++ticks); }, 30);\n"
+        r##"let ticks = 0;
+let clicked = performance.now();
+let last = clicked;
+let pauses = [];
+const pausesEl = document.getElementById('pauses');
+document.addEventListener('click', () => { clicked = last = performance.now(); pauses = []; pausesEl.textContent = 'none'; }, true);
+setInterval(() => {
+  const now = performance.now();
+  if (now - last >= 60) {
+    pauses.push(Math.round(last - clicked) + '+' + Math.round(now - last));
+    pausesEl.textContent = pauses.join(' ');
+  }
+  last = now;
+  document.getElementById('ticker').textContent = String(++ticks);
+}, 30);
+"##
     } else {
         ""
     };
