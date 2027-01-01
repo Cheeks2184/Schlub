@@ -27,7 +27,7 @@ Approved in [D17](decisions/D17-replacement-readiness.md). They apply from S13 o
 | --- | --- | --- | --- |
 | 1 | [S13 Turn economy](#s13--turn-economy) | S5 | **Closed, gate not met** |
 | 2 | [S13b Page interface](#s13b--page-interface) | S13 closed (done) | Authorized model runs for its evidence |
-| 2, beside S13b | [Preparing the public-web review](security.md#preparing-the-review) | — | Documents only. Its own assignment and a named reviewer |
+| 2, beside S13b | [Preparing the public-web review](security.md#preparing-the-review) | — | Documents only, assigned 2026-12-28. The reviewer is named separately |
 | 3 | [S14 Public web and blockers](#s14--public-web-and-blockers) | S13b closed, for its agent-facing work | An independent security review before public-web mode is enabled |
 | 4 | [S6a Basic screenshot](#s6a--basic-screenshot) | S5, S4, S13b | — |
 | 5 | [S15 Forms, collections and page data](#s15--forms-collections-and-page-data) | S13b. S14 for traversal on public sites | — |
@@ -43,11 +43,12 @@ S13b comes first because an agent that cannot see a page's text cannot use a wid
 
 | State | Items |
 | --- | --- |
-| **Approved work, waiting for assignment** | S13b increments 1 to 4 (Alternative A behind a switch, and E2). Preparing the public-web review |
+| **Assigned** | S13b increments 1 to 4 (Alternative A behind a switch, and E2), once this plan is merged. E2's pages. The documents for the public-web review |
 | **Approved direction, own assignment later** | S14, S6a, S15, S6b, S7a, S8, S9, S12, in the order above |
 | **Experimental, adopted only on evidence** | Alternative A as the default. Alternative B, the page-first tool surface |
 | **Design study only** | A read-only page query (E6) |
-| **Waiting for the evaluator** | E1. Sealed suite 3 |
+| **Approved, run by the evaluator** | E1 |
+| **Commissioned when the stage approaches** | The tasks of E3 and E4, and sealed suite 3, each by an independent author |
 | **Deferred** | Early stop on an unmet expectation, S7b until its decision, page annotations and image comparison until S6b, delegated sign-in until S9 |
 | **Declined** | PR #21 as it stands, `compact-tools`, `strict-expect`, any script that can change a page, an embedded model or planner |
 | **Only after a [checkpoint](decisions/D18-page-interface.md#reconsideration-checkpoint)** | Wrapping an existing tool (Alternative D), narrowing the product to programs |
@@ -200,7 +201,7 @@ No implementation or release dependency. S8 owns the decision contract and races
 
 **Requires S1–S8, S13b, S14, S15 and recorded dispositions for S9a and S9b.** S13 ended without meeting its gate and claims nothing here. Freeze the v1 contract, default discovery budget, capability matrix, supported protocols and deprecation policy. Produce a signed candidate, checksums, provenance, SBOM, notices, locked source build, changelog, contributor and private reporting routes, maintenance owners, upgrade, rollback and uninstall instructions. Publish D10/D12/D13 decisions and a comparison including failures and maintenance cost. Publish the [replacement benchmark](benchmarks.md#replacement-benchmark) with every arm, failures included.
 
-**Gate.** Pass the [release matrix](validation.md#compatibility-and-ci) on oldest and newest supported systems, previous supported clients, all advertised host recipes and browser builds. Independently rebuild and explain differences. Verify clean install, offline first task, upgrade, rollback or forward recovery, uninstall, full isolation regressions and a 24-hour mixed soak. Replay deterministic benchmarks and publish limits on agent claims. **Replacement criterion ([D17](decisions/D17-replacement-readiness.md)):** on the held-out and external suites, given only the tool list and server instructions, on every planned harness and model, Schlub's success is no lower than the strongest baseline's (lower 95% bound above −2 points), its blocker and workaround rates are lower, and total inference per success meets the efficiency gate. Where an arm falls short, publish the gap and limit the claim to what was shown. Require independent security sign-off including [issue #3](https://github.com/Cheeks2184/Schlub/issues/3), no open safety or data-loss blocker and explicit maintainer approval. Publication is a separate action.
+**Gate.** Pass the [release matrix](validation.md#compatibility-and-ci) on oldest and newest supported systems, previous supported clients, all advertised host recipes and browser builds. Independently rebuild and explain differences. Verify clean install, offline first task, upgrade, rollback or forward recovery, uninstall, full isolation regressions and a 24-hour mixed soak. Replay deterministic benchmarks and publish limits on agent claims. **Replacement criterion ([D17](decisions/D17-replacement-readiness.md)):** on the held-out and external suites, given only the tool list and server instructions, on every planned harness and model, Schlub's success is no lower than the strongest baseline's (lower 95% bound above −2 points, kept provisionally and [to be reconsidered before S12](decisions/D18-page-interface.md#still-open)), its blocker and workaround rates are lower, and total inference per success meets the efficiency gate. Where an arm falls short, publish the gap and limit the claim to what was shown. Require independent security sign-off including [issue #3](https://github.com/Cheeks2184/Schlub/issues/3), no open safety or data-loss blocker and explicit maintainer approval. Publication is a separate action.
 
 ## S13 — Turn economy
 
