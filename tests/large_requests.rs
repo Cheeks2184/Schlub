@@ -27,9 +27,10 @@ const ZEROS: usize = 3 * MB;
 
 /// The page starts its request a second after the click, and the action waits
 /// for the result. Chrome's work on a large request delays every other answer,
-/// also the one that confirms where the click landed, for which Schlub allows
-/// 500 ms. A slow machine can miss that when both happen at once: an honest
-/// `outcome_unknown` (issue #28, seen on CI) that says nothing about requests.
+/// also the one that confirms where the click landed. When that had a limit of
+/// 500 ms, a slow machine could miss it: an honest `outcome_unknown` that says
+/// nothing about requests (issue #28, seen on CI, since fixed). The two are
+/// still kept apart, so that a failure here is about the request.
 const LATER: &str = "delay=1000";
 
 struct H {

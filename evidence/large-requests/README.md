@@ -76,6 +76,8 @@ Both CI runs of `e8c7f66`, which changed only documentation, failed: one in `a_h
 - **Measured under more load than CI,** two copies of the file sharing two cores: an earlier version failed in 7 of 24 runs, the final one in 0 of 32.
 - **The older test is unchanged** and can fail again on a slow runner until issue #28 is resolved. The same click on the build before S13 and on this one takes the same time, and fails on both when two browsers share a core (4 of 30 and 9 of 30, in clusters). The three CI runs in which it failed were the slowest ones.
 
+**Since then (2027-01-01):** #28 and #29 are fixed on main. The read after input now waits until the action's deadline, and the two racing tests no longer depend on the machine's speed. The sections below are as they were on 2026-12-28.
+
 ## Limits
 
 - **Chrome's own work delays other answers.** Writing the event for 60 MB of text holds up unrelated replies for about 0.45 s, and 18 MB of zero bytes for 0.4 s. Past roughly that size the read that confirms where input landed can run out of its fixed 500 ms, and the answer is then an honest `outcome_unknown` ([issue #28](https://github.com/Cheeks2184/Schlub/issues/28)).

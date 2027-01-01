@@ -680,15 +680,47 @@ async fn a_busy_page_bounds_every_settle() {
         let o = h.call_within("observe", json!({"view": "text", "scope": {"role": "region", "name": "Billing"}}), 1500).await;
         assert!(o.ok, "the owed settle left the read its time: {}", show(&o));
     }
-    // An unconfirmed click waits for the page, at most its bound, and says
-    // the page was still busy.
+    // The page's changes reach Schlub: that is what holds a settle. How long
+    // they hold it, no less and no more, is tested without a browser, against a
+    // clock of the test's own (`settle_tests` in `src/browser/session.rs`). Here
+    // a loaded machine decides too (issue #29): the page's timer can stall, and
+    // the page is then quiet for real, and every other part of the click slows.
+    let e = h.ok("events", json!({"after": 0})).await;
+    assert!(e["events"].as_array().unwrap().iter().any(|v| v["type"] == "changed"), "changes are reported: {e}");
     let t = Instant::now();
     let o = h.call("act", json!({"kind": "click", "target": {"text": "Orders archive"}})).await;
     assert!(o.ok && o.effect == Effect::Dispatched, "{}", show(&o));
-    assert!(t.elapsed() < Duration::from_millis(3000), "settling is bounded: {:?} {}", t.elapsed(), show(&o));
-    assert!(t.elapsed() >= Duration::from_millis(1400), "it waited for quiet: {:?}", t.elapsed());
-    assert!(o.warnings.iter().any(|w| w.code == "page_busy"), "{}", show(&o));
+    let took = t.elapsed();
+    if o.warnings.iter().any(|w| w.code == "page_busy") {
+        assert!(took >= Duration::from_millis(1400), "only a wait to the bound says so: {took:?} {}", show(&o));
+    }
     assert_eq!(o.data.as_ref().unwrap()["changed"], true, "the counter kept changing: {}", show(&o));
+    h.close().await;
+}
+
+/// An answer that could not wait for the page to settle says so. The page here
+/// is not ready for 6 s because the server keeps it waiting, four times the
+/// bound on settling, so a slow machine does not decide whether it is (issue
+/// #29: the counter of `busy=1` can stall, so the test above cannot demand it).
+/// It is reached by going back: after a link, Schlub takes a page that is
+/// still loading for a finished one (issue #35).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_answer_given_while_the_page_loads_says_so() {
+    let h = H::start().await;
+    let first = json!({"kind": "go", "url": h.fx.s3_url("loading")});
+    let o = h.call("navigate", first.clone()).await;
+    assert!(o.ok, "{}", show(&o));
+    let part_two = json!({"kind": "visible", "target": {"role": "heading", "name": "Part two"}});
+    let o = h.call("act", json!({"kind": "click", "target": {"role": "link", "name": "Next part"}, "expect": part_two})).await;
+    assert!(o.ok && o.effect == Effect::Verified, "{}", show(&o));
+    // Leave before it is ready, so that going back has to load it again.
+    let o = h.call("navigate", first).await;
+    assert!(o.ok, "{}", show(&o));
+    let t = Instant::now();
+    let o = h.call("act", json!({"kind": "click", "target": {"role": "button", "name": "Back"}})).await;
+    assert!(o.ok && o.effect == Effect::Dispatched, "{}", show(&o));
+    assert!(o.warnings.iter().any(|w| w.code == "page_busy"), "{}", show(&o));
+    assert!(t.elapsed() >= Duration::from_millis(1400), "it waited to the bound first: {:?} {}", t.elapsed(), show(&o));
     h.close().await;
 }
 

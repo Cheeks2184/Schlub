@@ -62,6 +62,10 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx, shut
             &format!("<h1>Late frame</h1>\n<iframe title=\"Checkout\" src=\"{}/s3/late\"></iframe>", ctx.second_origin),
             "",
         )),
+        "drag" => Some(drag_page(query_param(query, "from"), query_param(query, "leave"), &ctx.second_origin)),
+        "drag-part" => {
+            Some(drag_part(query_param(query, "item") == Some("1"), query_param(query, "leave") == Some("1"), &ctx.allowed_origin))
+        }
         "frame" => name_param(query, "f").map(|n| frame_page(&n, FrameVariant::of(query))),
         "pickers" => Some(pickers_page()),
         "slow" => return slow_page(stream, shutdown, query_param(query, "close") == Some("1")).await,
@@ -122,6 +126,55 @@ fn shell(title: &str, body: &str, script: &str) -> String {
     format!(
         "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>{title}</title>\n<link rel=\"icon\" href=\"data:,\">\n<style>body{{font:16px/1.4 system-ui,sans-serif;margin:16px}} iframe{{width:420px;height:160px;border:1px solid #888;display:block;margin:8px 0}}</style>\n</head>\n<body>\n{body}\n<script>\n{POST_JS}{script}\n</script>\n</body>\n</html>\n"
     )
+}
+
+/// Every page of the `drag` group takes drops anywhere and records each one as
+/// `dropped` with the page's name. Starting to drag `Parcel` records `dragstart`.
+fn drag_script(page: &str, leave: &str) -> String {
+    format!(
+        r#"
+for (const type of ['dragenter', 'dragover']) document.addEventListener(type, (e) => e.preventDefault());
+document.addEventListener('drop', (e) => {{ e.preventDefault(); post('{page}', 'dropped', ''); }});
+document.getElementById('parcel')?.addEventListener('dragstart', (e) => {{
+  e.dataTransfer.setData('text/plain', 'parcel');
+  post('{page}', 'dragstart', '');
+  {leave}
+}});
+"#
+    )
+}
+
+const PARCEL: &str = r#"<button type="button" id="parcel" draggable="true">Parcel</button>"#;
+const SHELF: &str = r#"<button type="button">Shelf</button>"#;
+
+/// `/s4/drag`: `Parcel` on the page and `Shelf` in a frame from the second
+/// site, or with `from=frame` the other way round. With `leave=1` the frame
+/// goes to another page as the drag starts.
+/// With the parcel on the page, the page is then busy for 1 s, so the frame's
+/// new page is there before the drag can go on.
+fn drag_page(from: Option<&str>, leave: Option<&str>, second: &str) -> String {
+    let in_frame = from == Some("frame");
+    let leaving = leave == Some("1");
+    let here = if in_frame { SHELF } else { PARCEL };
+    let src = format!("{second}/s4/drag-part?item={}&amp;leave={}", u8::from(in_frame), u8::from(leaving));
+    let go = if leaving && !in_frame {
+        format!(
+            "document.querySelector('iframe').src = '{second}/s4/drag-part?item=0'; const end = performance.now() + 1000; while (performance.now() < end) {{}}"
+        )
+    } else {
+        String::new()
+    };
+    shell("Drag", &format!("<h1>Drag</h1>\n{here}\n<iframe title=\"Part\" src=\"{src}\"></iframe>"), &drag_script("top", &go))
+}
+
+/// The framed half of [`drag_page`]. A parcel that leaves goes to a page of the
+/// main site: another process, so the frame's own browser session ends. The
+/// server takes 1.5 s to send it, so that the pointer has arrived by then:
+/// Chrome never answers a mouse move whose frame goes away under it, and the
+/// drag would end at its deadline, before the part under test.
+fn drag_part(item: bool, leave: bool, main: &str) -> String {
+    let go = if leave { format!("location.href = '{main}/s3/hold?ms=1500&page=1';") } else { String::new() };
+    shell("Part", if item { PARCEL } else { SHELF }, &drag_script("part", &go))
 }
 
 /// `/s4/tabs?name=N`: a tab that logs every focus change it sees and can open
