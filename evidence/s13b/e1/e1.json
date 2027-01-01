@@ -1,0 +1,339 @@
+{
+  "experiment": "S13b E1",
+  "plan": "PR #27 bbed508",
+  "sessions": 600,
+  "struggling": [
+    {
+      "cell": "haiku/control",
+      "struggling": 24,
+      "failed": 8,
+      "flaggedByMatch": 2,
+      "uninformedEvaluator": 2,
+      "uninformedSecondReader": 1,
+      "uninformedBoth": 1
+    },
+    {
+      "cell": "haiku/candidate",
+      "struggling": 30,
+      "failed": 10,
+      "flaggedByMatch": 5,
+      "uninformedEvaluator": 4,
+      "uninformedSecondReader": 4,
+      "uninformedBoth": 4
+    },
+    {
+      "cell": "opus/control",
+      "struggling": 16,
+      "failed": 2,
+      "flaggedByMatch": 0,
+      "uninformedEvaluator": 0,
+      "uninformedSecondReader": 0,
+      "uninformedBoth": 0
+    },
+    {
+      "cell": "opus/candidate",
+      "struggling": 16,
+      "failed": 3,
+      "flaggedByMatch": 1,
+      "uninformedEvaluator": 1,
+      "uninformedSecondReader": 1,
+      "uninformedBoth": 1
+    },
+    {
+      "cell": "luna/control",
+      "struggling": 39,
+      "failed": 35,
+      "flaggedByMatch": 4,
+      "uninformedEvaluator": 4,
+      "uninformedSecondReader": 2,
+      "uninformedBoth": 2
+    },
+    {
+      "cell": "luna/candidate",
+      "struggling": 41,
+      "failed": 32,
+      "flaggedByMatch": 9,
+      "uninformedEvaluator": 5,
+      "uninformedSecondReader": 4,
+      "uninformedBoth": 4
+    },
+    {
+      "cell": "all",
+      "struggling": 166,
+      "failed": 90,
+      "flaggedByMatch": 21,
+      "uninformedEvaluator": 16,
+      "uninformedSecondReader": 12,
+      "uninformedBoth": 12
+    }
+  ],
+  "contribution": {
+    "evaluator": {
+      "plausible": 12,
+      "merely_absent": 4
+    },
+    "secondReader": {
+      "plausible": 11,
+      "merely_absent": 1
+    },
+    "plausibleBoth": 10,
+    "plausibleAmongFailed": {
+      "evaluator": 7,
+      "secondReader": 6
+    }
+  },
+  "notStruggling": [
+    {
+      "cell": "haiku/control",
+      "sessions": 76,
+      "flaggedByMatch": 16,
+      "flaggedRead": 7,
+      "confirmedEvaluator": 4,
+      "confirmedSecondReader": 0,
+      "estimateEvaluator": 8.5,
+      "estimateSecondReader": 0.0
+    },
+    {
+      "cell": "haiku/candidate",
+      "sessions": 70,
+      "flaggedByMatch": 16,
+      "flaggedRead": 7,
+      "confirmedEvaluator": 4,
+      "confirmedSecondReader": 2,
+      "estimateEvaluator": 10.0,
+      "estimateSecondReader": 5.0
+    },
+    {
+      "cell": "opus/control",
+      "sessions": 84,
+      "flaggedByMatch": 26,
+      "flaggedRead": 10,
+      "confirmedEvaluator": 2,
+      "confirmedSecondReader": 0,
+      "estimateEvaluator": 4.7,
+      "estimateSecondReader": 0.0
+    },
+    {
+      "cell": "opus/candidate",
+      "sessions": 84,
+      "flaggedByMatch": 19,
+      "flaggedRead": 7,
+      "confirmedEvaluator": 0,
+      "confirmedSecondReader": 0,
+      "estimateEvaluator": 0.0,
+      "estimateSecondReader": 0.0
+    },
+    {
+      "cell": "luna/control",
+      "sessions": 61,
+      "flaggedByMatch": 19,
+      "flaggedRead": 7,
+      "confirmedEvaluator": 3,
+      "confirmedSecondReader": 2,
+      "estimateEvaluator": 9.0,
+      "estimateSecondReader": 6.0
+    },
+    {
+      "cell": "luna/candidate",
+      "sessions": 59,
+      "flaggedByMatch": 21,
+      "flaggedRead": 10,
+      "confirmedEvaluator": 4,
+      "confirmedSecondReader": 3,
+      "estimateEvaluator": 7.7,
+      "estimateSecondReader": 4.8
+    },
+    {
+      "cell": "all",
+      "sessions": 434,
+      "flaggedByMatch": 117,
+      "flaggedRead": 48,
+      "confirmedEvaluator": 17,
+      "confirmedSecondReader": 7,
+      "estimateEvaluator": 39.8,
+      "estimateSecondReader": 15.8
+    }
+  ],
+  "clearedStrugglingAudit": {
+    "read": 30,
+    "overruled": 0,
+    "upperBound95Additional": 11
+  },
+  "neededItemDisplayedBeforeCutoff": {
+    "struggling": 60,
+    "notStruggling": 434,
+    "postHoc": true
+  },
+  "checks": {
+    "endOfSessionOrPrimary": {
+      "A": 18,
+      "B": 14
+    },
+    "closedPartsCounted": {
+      "A": 44,
+      "B": 40
+    },
+    "failedOnly": {
+      "A": 8,
+      "B": 6
+    },
+    "withoutArguable": {
+      "A": 6,
+      "B": 4
+    },
+    "facts": {
+      "A": 16,
+      "B": 11
+    },
+    "results": {
+      "A": 1,
+      "B": 1
+    }
+  },
+  "matchedWindowTextMatchOnlyPct": {
+    "haiku/control": {
+      "notStruggling": 51.8,
+      "struggling": 8.3
+    },
+    "haiku/candidate": {
+      "notStruggling": 54.4,
+      "struggling": 16.7
+    },
+    "opus/control": {
+      "notStruggling": 53.2,
+      "struggling": 0.0
+    },
+    "opus/candidate": {
+      "notStruggling": 50.6,
+      "struggling": 6.2
+    },
+    "luna/control": {
+      "notStruggling": 37.9,
+      "struggling": 10.3
+    },
+    "luna/candidate": {
+      "notStruggling": 43.9,
+      "struggling": 22.0
+    }
+  },
+  "taskMixTextMatchOnlyPct": {
+    "haiku/control": {
+      "notStrugglingReweighted": 13.9,
+      "coverage": "9/24"
+    },
+    "haiku/candidate": {
+      "notStrugglingReweighted": 27.2,
+      "coverage": "15/30"
+    },
+    "opus/control": {
+      "notStrugglingReweighted": 25.0,
+      "coverage": "1/16"
+    },
+    "opus/candidate": {
+      "notStrugglingReweighted": 12.5,
+      "coverage": "6/16"
+    },
+    "luna/control": {
+      "notStrugglingReweighted": 37.3,
+      "coverage": "19/39"
+    },
+    "luna/candidate": {
+      "notStrugglingReweighted": 26.9,
+      "coverage": "26/41"
+    }
+  },
+  "taskBootstrap95Pct": {
+    "evaluator": [
+      1.6,
+      25.7
+    ],
+    "secondReader": [
+      1.0,
+      19.8
+    ]
+  },
+  "agreement": {
+    "round1": {
+      "on_page": {
+        "n": 136,
+        "percent": 97.8,
+        "kappa": 0.95
+      },
+      "shown": {
+        "n": 136,
+        "percent": 95.6,
+        "kappa": 0.91
+      },
+      "item": {
+        "n": 136,
+        "percent": 93.4,
+        "kappa": 0.77
+      },
+      "session": {
+        "n": 56,
+        "percent": 89.3,
+        "kappa": 0.77
+      },
+      "contribution": {
+        "n": 40,
+        "percent": 87.5,
+        "kappa": 0.77
+      }
+    },
+    "round2": {
+      "on_page": {
+        "n": 173,
+        "percent": 98.3,
+        "kappa": 0.96
+      },
+      "shown": {
+        "n": 173,
+        "percent": 90.8,
+        "kappa": 0.79
+      },
+      "item": {
+        "n": 173,
+        "percent": 91.3,
+        "kappa": 0.25
+      },
+      "session": {
+        "n": 54,
+        "percent": 77.8,
+        "kappa": 0.23
+      },
+      "contribution": {
+        "n": 18,
+        "percent": 100.0,
+        "kappa": null
+      }
+    },
+    "all": {
+      "on_page": {
+        "n": 309,
+        "percent": 98.1,
+        "kappa": 0.96
+      },
+      "shown": {
+        "n": 309,
+        "percent": 92.9,
+        "kappa": 0.86
+      },
+      "item": {
+        "n": 309,
+        "percent": 92.2,
+        "kappa": 0.6
+      },
+      "session": {
+        "n": 110,
+        "percent": 83.6,
+        "kappa": 0.58
+      },
+      "contribution": {
+        "n": 58,
+        "percent": 91.4,
+        "kappa": 0.8
+      }
+    }
+  },
+  "note": "A = evaluator, B = second reader. Luna figures are lower bounds on missing information."
+}
