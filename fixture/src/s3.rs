@@ -324,6 +324,7 @@ pub fn page_html(name: &str, query: &str) -> Result<String, PageError> {
         "findedge" => findedge_page(query, seed)?,
         "covered" => covered_page(query, seed)?,
         "covered-help" => covered_help_page(seed),
+        "busy" => busy_page(query, seed)?,
         _ => return Err(PageError::NotFound),
     };
     Ok(html)
@@ -1509,6 +1510,58 @@ tip.showModal();
 document.getElementById('ok').addEventListener('click', () => tip.close());
 "##;
     document("covered-help", "Help", seed, "", body, script)
+}
+
+// ---------------------------------------------------------------------------------------
+// busy: a page that works for a known time right after its input (issue #28)
+// ---------------------------------------------------------------------------------------
+
+/// The browser reports the input as handled at once, and the page's main thread
+/// is then busy for `ms` (default 2000, at most 20,000), so no read of the page
+/// is answered meanwhile. It stands for laying out thousands of rows on a slow
+/// machine, without depending on how fast the machine is. `Save` records
+/// `save`; typing in `Name` is not recorded and works for at most 2 s. Both show their result at once,
+/// so it is on the page before the work starts. `then` is what the page does
+/// when the work ends: nothing, `alert`, `leave` (loads `plain`) or `close`
+/// (closes its own tab).
+fn busy_page(query: &str, seed: u32) -> Result<String, PageError> {
+    let ms = param_u32(query, "ms", 2000, 20_000)?;
+    let then = match query_param(query, "then") {
+        None => "",
+        Some("alert") => "alert('Saved');",
+        Some("leave") => "location.href = '/s3/plain';",
+        Some("close") => "window.close();",
+        Some(_) => return Err(PageError::BadRequest),
+    };
+    let body = r##"<h1>Busy</h1>
+<label for="name">Name</label> <input id="name" type="text">
+<button type="button" id="save">Save</button>
+<p role="status" id="result"></p>"##;
+    let script = format!(
+        r##"const resultEl = document.getElementById('result');
+let saves = 0;
+const spin = (ms) => {{ const end = performance.now() + ms; while (performance.now() < end) {{}} }};
+// The work runs in the frame after the input, as laying out new rows does. The
+// input's own handler takes 50 ms first: that makes a frame due, and Chrome
+// then draws it before anything else, so no read slips in between the input
+// and the work (0 of 96 tries; a timer or a message alone let every click's
+// read through, because Chrome puts such tasks off after input).
+const work = (ms) => {{
+  requestAnimationFrame(() => {{ spin(ms); {then} }});
+  spin(50);
+}};
+document.getElementById('save').addEventListener('click', () => {{
+  ledger('save');
+  resultEl.textContent = 'Saved ' + (++saves);
+  work({ms});
+}});
+document.getElementById('name').addEventListener('input', (e) => {{
+  resultEl.textContent = 'Name is ' + e.target.value;
+  work(Math.min({ms}, 2000));
+}});
+"##
+    );
+    Ok(document("busy", "Busy", seed, "", body, &script))
 }
 
 // ---------------------------------------------------------------------------------------

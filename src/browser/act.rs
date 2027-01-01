@@ -74,6 +74,8 @@ const NEAR_MARGIN: Duration = Duration::from_millis(500);
 /// input was sent either way: the wait only decides between "sent, then the
 /// tab closed" and "unknown", and never repeats anything.
 const CLOSE_REPORT_WAIT: Duration = Duration::from_millis(500);
+/// Shortest read of the dispatch guard, for input that ended at the deadline.
+const LAST_GUARD_READ: Duration = Duration::from_millis(100);
 /// How long a drag waits for the page to start an HTML drag-and-drop.
 const DRAG_START_WAIT: Duration = Duration::from_millis(250);
 /// Samples of an in-place actionability check (`ready_in_place`).
@@ -1858,6 +1860,7 @@ impl Session {
         mark.sample(self, deadline).await?;
         self.revalidate(&r.t, deadline).await?;
         let expect = r.info.get("sig").cloned().unwrap_or(Value::Null);
+        self.note_guard(&r.t);
         let armed = self
             .call_on(
                 r.t.backend,
@@ -1871,6 +1874,10 @@ impl Session {
                 deadline,
             )
             .await?;
+        if armed != Some(Value::Bool(true)) {
+            // It answered without arming anything: no guard is left to read.
+            self.state.quietly(|s| s.guard_unread = None);
+        }
         if armed == Some(json!("changed")) {
             // The element now reads differently (e.g. a recycled row now shows
             // another item). Nothing was sent: check again from the start.
@@ -1969,15 +1976,73 @@ impl Session {
 
     /// Read and remove the dispatch guard armed for `t`, in the document
     /// that holds it.
+    ///
+    /// The read waits for as long as the action may still take. It used to
+    /// give up after 500 ms, so input that made the page work for longer
+    /// (laying out thousands of rows on a slow machine) was answered as
+    /// unknown with most of the deadline left and the result already on the
+    /// page (issue #28). A page that stays busy past the deadline still leaves
+    /// the destination unknown, and nothing is sent again.
     async fn read_guard(&self, t: &Target, deadline: Instant) -> GuardRead {
-        let Some((sid, ctx)) = self.guard_world(t.backend) else {
-            return GuardRead::Gone;
+        // Input that ended right at the deadline still gets one short read;
+        // the guard outlives the deadline for it (`GUARD_EXPIRY_MARGIN_MS`).
+        self.take_guard(&t.loader, t.backend, deadline.max(Instant::now() + LAST_GUARD_READ)).await
+    }
+
+    /// Read and remove the guard armed in the document `loader` that holds
+    /// `backend`, waiting for a busy page until `deadline`. A verdict or proof
+    /// that the guard is gone also clears `guard_unread`.
+    ///
+    /// Waiting ends early on anything after which no answer can come:
+    /// - the tab closed or crashed;
+    /// - the document was replaced, and its guard with it;
+    /// - a dialog is open. It pauses the page, so the guard stays unread until
+    ///   the dialog is answered. This includes one that was open before the
+    ///   read began (a click whose handler calls `alert`), which
+    ///   [`Session::page_in_raw`] on its own would wait behind.
+    async fn take_guard(&self, loader: &str, backend: i64, deadline: Instant) -> GuardRead {
+        let read = match self.guard_world(backend) {
+            Some((sid, ctx)) => self.guard_reply(loader, backend, &sid, ctx, deadline).await,
+            None => GuardRead::Gone,
         };
-        let d = (Instant::now() + Duration::from_millis(500)).min(deadline.max(Instant::now() + Duration::from_millis(100)));
-        match self
-            .page_in_raw(&sid, "Runtime.evaluate", json!({"expression": GUARD_READ, "contextId": ctx, "returnByValue": true}), d)
-            .await
-        {
+        if !matches!(read, GuardRead::Failed) {
+            self.state.quietly(|s| s.guard_unread = None);
+        }
+        read
+    }
+
+    async fn guard_reply(&self, loader: &str, backend: i64, sid: &str, ctx: i64, deadline: Instant) -> GuardRead {
+        let replaced = || {
+            self.current_loader().as_deref() != Some(loader)
+                || self.guard_world(backend).as_ref().map(|(s, c)| (s.as_str(), *c)) != Some((sid, ctx))
+        };
+        let mut rx = self.state.subscribe();
+        let no_answer_will_come = async {
+            loop {
+                rx.borrow_and_update();
+                let (lost, dialog) = self.state.with(|s| (s.lost, s.dialog.is_some()));
+                if lost {
+                    return GuardRead::Closed;
+                }
+                if replaced() {
+                    return GuardRead::Gone;
+                }
+                // A closed state channel is the browser going away: the read
+                // itself reports that.
+                if dialog || rx.changed().await.is_err() {
+                    return GuardRead::Failed;
+                }
+            }
+        };
+        let params = json!({"expression": GUARD_READ, "contextId": ctx, "returnByValue": true});
+        let reply = tokio::select! {
+            // The answer first: a verdict that arrived together with a
+            // navigation or a dialog is still the verdict.
+            biased;
+            r = self.page_in_raw(sid, "Runtime.evaluate", params, deadline) => r,
+            why = no_answer_will_come => return why,
+        };
+        match reply {
             Ok(r) => {
                 let v = r["result"]["value"].clone();
                 if v.is_null() { GuardRead::Gone } else { GuardRead::Read(v) }
@@ -1992,44 +2057,39 @@ impl Session {
             // A context that went away with its document is expected after a
             // navigating click; anything else leaves the guard's verdict, and
             // so the input's destination, unknown.
-            Err(_)
-                if self.current_loader().as_deref() != Some(t.loader.as_str())
-                    || self.guard_world(t.backend) != Some((sid.clone(), ctx)) =>
-            {
-                GuardRead::Gone
-            }
-            Err(_) => {
-                self.state.quietly(|s| s.guard_unread = Some((t.loader.clone(), t.backend)));
-                GuardRead::Failed
-            }
+            Err(_) if replaced() => GuardRead::Gone,
+            Err(_) => GuardRead::Failed,
         }
     }
 
-    /// A guard whose read failed may still be armed in its document; remove it
-    /// before any further input, which it would otherwise judge (or stop).
-    /// Nothing has been sent yet, so a page that does not answer is reported
-    /// without an effect.
+    /// Record a guard as armed and unread, before the call that arms it: an
+    /// action cancelled or abandoned from here on leaves the record behind,
+    /// and the next action removes the guard before it sends anything.
+    fn note_guard(&self, t: &Target) {
+        self.state.quietly(|s| s.guard_unread = Some((t.loader.clone(), t.backend)));
+    }
+
+    /// A guard that was never read (the page stayed busy past the deadline, or
+    /// the action was cancelled first) may still be armed in its document;
+    /// remove it before any further input, which it would otherwise judge (or
+    /// stop). Nothing has been sent yet, so a page that does not answer before
+    /// the deadline is reported without an effect.
     async fn disarm_unread_guard(&self, deadline: Instant) -> Res<()> {
         let Some((loader, backend)) = self.state.with(|s| s.guard_unread.clone()) else { return Ok(()) };
-        // Gone with its document (top or frame): nothing left to remove.
-        if self.current_loader().as_deref() == Some(loader.as_str())
-            && let Some((sid, ctx)) = self.guard_world(backend)
-        {
-            let d = (Instant::now() + Duration::from_millis(500)).min(deadline);
-            if self
-                .page_in(&sid, "Runtime.evaluate", json!({"expression": GUARD_READ, "contextId": ctx, "returnByValue": true}), d)
-                .await
-                .is_err()
-            {
-                return Err(BrowserError::new(
+        match self.take_guard(&loader, backend, deadline).await {
+            // Gone with its document (top or frame): nothing left to remove.
+            GuardRead::Read(_) | GuardRead::Gone => Ok(()),
+            GuardRead::Closed | GuardRead::Failed => {
+                // A tab that closed or a dialog that opened meanwhile says so
+                // itself; neither is a page that does not respond.
+                self.check_alive().map_err(|e| e.phase("actionability"))?;
+                Err(BrowserError::new(
                     ErrorCode::NotActionable,
                     "The page is not responding, so no input was sent. Wait or reload the page.",
                 )
-                .phase("actionability"));
+                .phase("actionability"))
             }
         }
-        self.state.quietly(|s| s.guard_unread = None);
-        Ok(())
     }
 
     /// Let the page settle after input sent inside an action, and record the
@@ -2175,6 +2235,7 @@ impl Session {
 
     /// Arm the guard for keyboard input on an editable target.
     async fn arm_keys(&self, t: &Target, deadline: Instant) -> Res<()> {
+        self.note_guard(t);
         if self
             .call_on(
                 t.backend,

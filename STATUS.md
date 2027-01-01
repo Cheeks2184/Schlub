@@ -95,6 +95,13 @@ S6 has not started. By [D17](docs/decisions/D17-replacement-readiness.md) it now
 - **A defect found in PR #21:** one request for a large `data:` URL ended the browser session. Fixed in PR #26. Main is not affected, but on main a request body over 16 MiB does the same. That is older and still open ([limits](docs/s13.md#correctness-changes)).
 - **No model-driven run was made**, and no sealed content was read.
 
+**Confirmation on busy pages (2027-01-01, branch `t3/confirm-within-deadline`, [issue #28](https://github.com/Cheeks2184/Schlub/issues/28)).** After input, Schlub reads back where it landed. That read gave up after 500 ms, so a click that kept the page busy for longer was answered `outcome_unknown` with most of its deadline left. It now waits until the action's deadline ([design](docs/actionability.md#the-dispatch-guard)). Effect states, retries and the ledger are unchanged: without a verdict the destination is still unknown, and nothing is sent again.
+
+- The wait ends at once on a cancel, a closed tab, a replaced document or an open dialog. A guard left unread by a cancelled action is now recorded, so the next action removes it first. Before, it was not.
+- `tests/busy_pages.rs` covers each case with a page that is busy for a chosen time, so it needs no loaded machine. All four tests fail on `465a078`.
+- **Under deliberate load** (debug builds, one browser of each build on the same core, four cores): `a_part_revision_is_compared_in_its_part`, the test that failed in CI, failed with the #28 message in 3 of 4 runs on `465a078` and passed in 4 of 4 with the fix. A first round of four pairs gave no comparison: in three, the browser of both builds did not start in time.
+- **Not changed:** starting a browser (15 s, its first tab 5 s) and switching tabs (3 s) have their own fixed limits. On a machine loaded that heavily they still fail, without an effect.
+
 **Next.** The maintainer's review of the correctness pull request. The interface redesign (S13b in the review), a fresh sealed suite and S14 each need their own authorization, and none has started. Public release stays blocked by [issue #3](https://github.com/Cheeks2184/Schlub/issues/3) and the relay review.
 
 Still open in [D17](docs/decisions/D17-replacement-readiness.md#still-open): who performs the security review, whether S7b is built, and who writes the sealed tasks for later strata. The Opus and GPT arms were named on 2026-12-25, the native integrations probed and S13's sealed suite written.

@@ -168,6 +168,10 @@ A supplier form and a parcel section with no live region, role or state change (
 
 "Pay now", and an Edit button inside the "Gamma" heading, exist only once `/s3/hold` answers, `ms` later (default 3000, at most 6000), with no other activity meanwhile. The request in flight is the only sign that something is coming. They record `pay late` and `edit heading`; the section's own Edit records `edit section`. `data=N` (MiB, at most 24) first fetches a `data:` URL that long. `/s4/late-frame` shows the page in a frame from the second site.
 
+### `busy`: a page that works right after its input
+
+`/s3/busy?ms=N` (default 2000, at most 20,000). The browser reports the input as handled, and the page's main thread is then busy for `ms`, so no read of the page is answered. It stands for laying out thousands of rows on a slow machine, without depending on the machine. `Save` records `save` and shows `Saved N`; typing in `Name` shows `Name is <value>` and works for at most 2 s. Both results are on the page before the work starts. `then=` is what happens when the work ends: `alert`, `leave` (loads `plain`) or `close` (closes its own tab). Used by `tests/busy_pages.rs`.
+
 ### `protected`: values a tool must never reveal
 
 `/s3/protected` (`Account`): `City` (`Springfield`) and `Passenger` (`Ada`) are ordinary fields. `Password`, `Code` (`autocomplete="one-time-code"`), `Card` (`cc-number`), `Answer` (masked with `-webkit-text-security`), `PIN` (by its label) and `Note` (a textarea named `api_token`) hold synthetic markers `MARKER-PW-1` … `MARKER-TOKEN-6`. A test fails if any marker appears in any answer, error, batch result or replay. `Save` records the two ordinary values.

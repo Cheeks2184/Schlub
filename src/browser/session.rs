@@ -104,8 +104,10 @@ pub struct PageState {
     /// (`act::settle_input`): the instant that settle was measured from.
     pub input_settled_from: Option<Instant>,
     /// Document (top loader, and the target's node key, which names its frame
-    /// document) whose dispatch guard could not be read back after input: it
-    /// is removed before the next action (`act::disarm_unread_guard`).
+    /// document) whose dispatch guard was armed and has not been read back:
+    /// set before arming, cleared by the read. One that stays (the page was
+    /// busy past the deadline, or the action was cancelled) is removed before
+    /// the next action sends anything (`act::disarm_unread_guard`).
     pub guard_unread: Option<(String, i64)>,
     /// Document (loader) whose accessibility tree was too large to read whole
     /// (S4a scale), with its element count at the time. Later whole-page reads
