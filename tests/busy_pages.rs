@@ -8,6 +8,7 @@
 //! | busy past the deadline | `a_page_busy_past_the_deadline_stays_unknown` |
 //! | cancelled while the read waits | `a_cancel_during_the_read_is_answered_at_once` |
 //! | what a cancelled action leaves in the page | `a_cancelled_action_leaves_no_guard_behind`, `a_cancelled_drag_lets_go` |
+//! | the browser dies meanwhile | `a_browser_lost_during_the_read_is_not_a_closed_tab` |
 //! | the page closes, leaves or opens a dialog meanwhile | `the_read_ends_when_no_answer_can_come` |
 //!
 //! The page is busy for a time the test chooses, so nothing here depends on how
@@ -21,7 +22,7 @@ use std::time::{Duration, Instant};
 
 use schlub::client::{Call, Client};
 use schlub::protocol::outcome::{Effect, Outcome};
-use schlub_fixture::Fixture;
+use schlub_fixture::{Fixture, procs};
 use serde_json::{Value, json};
 
 struct H {
@@ -201,6 +202,37 @@ async fn a_cancelled_drag_lets_go() {
     let o = h.call("act", fill("Ada"), 60_000).await;
     assert!(o.ok, "{}", show(&o));
     assert_eq!(h.recorded("released", 1).await, 1, "let go, once");
+    h.close().await;
+}
+
+/// The browser going away ends the wait at once. Every tab is gone with it, but
+/// that is not the page closing its tab in answer to the click, which is
+/// answered as sent: here nobody knows what became of the click.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_browser_lost_during_the_read_is_not_a_closed_tab() {
+    let h = H::start().await;
+    h.go("ms=10000").await;
+    let call = Call::new("act", save(None)).with_timeout(Duration::from_secs(60));
+    let c = h.c.clone();
+    let run = tokio::spawn(async move { c.call(call).await });
+    assert_eq!(h.recorded("working", 1).await, 1, "the page is busy");
+    // Several tests share this process, so this test's controller is the child
+    // that was given this fixture's address. Its first process is the browser.
+    let cmdline = |pid: i32| String::from_utf8_lossy(&std::fs::read(format!("/proc/{pid}/cmdline")).unwrap_or_default()).into_owned();
+    let controller = procs::descendants(std::process::id() as i32)
+        .into_iter()
+        .find(|p| cmdline(p.pid).contains(&h.fx.allowed_origin()))
+        .expect("the controller runs");
+    let browser = procs::descendants(controller.pid)
+        .into_iter()
+        .find(|p| cmdline(p.pid).contains("--remote-debugging-pipe") && !cmdline(p.pid).contains("--type="))
+        .expect("the browser runs");
+    let started = Instant::now();
+    // SAFETY: plain kill(2) on a process of this test's own controller.
+    unsafe { libc::kill(browser.pid, libc::SIGKILL) };
+    let o = run.await.unwrap().unwrap();
+    assert_eq!((code(&o), o.effect), ("session_lost", Effect::Unknown), "{}", show(&o));
+    assert!(started.elapsed() < Duration::from_secs(30), "{:?}", started.elapsed());
     h.close().await;
 }
 

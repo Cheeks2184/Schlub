@@ -553,13 +553,11 @@ impl Session {
         tokio::pin!(reply);
         loop {
             rx.borrow_and_update();
-            let dialog = self.state.with(|s| s.dialog.is_some() && s.dialogs > opened_before);
+            if self.state.with(|s| s.dialog.is_some() && s.dialogs > opened_before) {
+                return Err(CdpError::DialogOpened);
+            }
             tokio::select! {
-                // The reply first: one that came before the dialog is the
-                // answer, and a new dialog is reported by whatever runs next.
-                biased;
                 r = &mut reply => return r,
-                () = std::future::ready(()), if dialog => return Err(CdpError::DialogOpened),
                 changed = rx.changed() => {
                     if changed.is_err() {
                         return reply.await;

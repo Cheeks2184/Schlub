@@ -828,7 +828,7 @@ impl<'a> Gate<'a> {
 struct HeldDrag<'a> {
     session: &'a Session,
     release: Value,
-    /// Set once the press may have been sent and until the release is: only
+    /// True from the moment the press is on its way until the release is: only
     /// then can a button be held. A release when nothing was pressed would
     /// itself be unrecorded input.
     pressed: std::sync::atomic::AtomicBool,
@@ -887,7 +887,17 @@ impl Session {
         let mut attempts = 0u32;
         let done = loop {
             attempts += 1;
-            match self.dispatch_action(args, &gate, deadline).await {
+            // A browser that goes away marks every tab as closed. That is not a
+            // page closing its own tab in answer to the input: whether the
+            // input arrived is unknown, and the answer must not say it was sent.
+            let ended = self.dispatch_action(args, &gate, deadline).await.map_err(|e| {
+                if e.code == ErrorCode::TabClosed && self.conn.is_closed() {
+                    BrowserError::session_lost().phase(e.phase.unwrap_or("dispatch"))
+                } else {
+                    e
+                }
+            });
+            match ended {
                 Err(e) if e.retry && !gate.dispatched() && Instant::now() + SAMPLE < deadline => {
                     let mut rx = self.state.subscribe();
                     rx.borrow_and_update();
@@ -2026,8 +2036,7 @@ impl Session {
     /// - the document was replaced, and its guard with it;
     /// - a dialog is open. It pauses the page, so the guard stays unread until
     ///   the dialog is answered. This includes one that was open before the
-    ///   read began (a click whose handler calls `alert`), which
-    ///   [`Session::page_in_raw`] on its own would wait behind.
+    ///   read began (a click whose handler calls `alert`).
     async fn take_guard(&self, loader: &str, backend: i64, deadline: Instant) -> GuardRead {
         let read = match self.guard_world(backend) {
             Some((sid, ctx)) => self.guard_reply(loader, backend, &sid, ctx, deadline).await,
@@ -2065,9 +2074,10 @@ impl Session {
         let params = json!({"expression": GUARD_READ, "contextId": ctx, "returnByValue": true});
         let reply = tokio::select! {
             // The answer first: a verdict that arrived together with a
-            // navigation or a dialog is still the verdict.
+            // navigation or a dialog is still the verdict. So the connection is
+            // asked directly; `page_in_raw` may prefer the dialog.
             biased;
-            r = self.page_in_raw(sid, "Runtime.evaluate", params, deadline) => r,
+            r = self.conn.call("Runtime.evaluate", params, Some(sid), deadline) => r,
             why = no_answer_will_come => return why,
         };
         match reply {
@@ -2797,9 +2807,12 @@ impl Session {
                 let pressed = &held.pressed;
                 async move {
                     s.mouse(json!({"type": "mouseMoved", "x": ax, "y": ay}), deadline).await?;
-                    pressed.store(true, std::sync::atomic::Ordering::SeqCst);
-                    s.mouse(json!({"type": "mousePressed", "x": ax, "y": ay, "button": "left", "buttons": 1, "clickCount": 1}), deadline)
-                        .await?;
+                    let press = json!({"type": "mousePressed", "x": ax, "y": ay, "button": "left", "buttons": 1, "clickCount": 1});
+                    s.page_sent(&s.sid, "Input.dispatchMouseEvent", press, deadline, || {
+                        pressed.store(true, std::sync::atomic::Ordering::SeqCst);
+                    })
+                    .await
+                    .map_err(|e| dispatch_err(e.into()))?;
                     // Move in a few steps so drag thresholds and hover effects trigger.
                     for k in 1..=5 {
                         let f = f64::from(k) / 5.0;

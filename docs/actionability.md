@@ -52,6 +52,8 @@ After the input, Schlub reads the guard's verdict back. A page busy with the inp
 
 If there is still no verdict and the document stays, the action fails with `outcome_unknown`: where the input landed is unknown, and it is never sent again. The guard may then still be armed. The next action removes it before it sends anything, within its own deadline. If the page does not answer by then, that action fails with `not_actionable`, effect `none`.
 
+A tab that closes in answer to the input counts as sent ([S5](s5.md)). A browser that goes away does not: every tab is gone with it, so the answer is `session_lost`, effect `unknown`.
+
 A drag reads its guard with the mouse button still down. However the drag ends, cancelled or past its deadline included, Schlub lets the button go and stops intercepting drags before anything later is sent. Tests: `tests/busy_pages.rs`.
 
 The section is the nearest heading before the target or a labelled container around it, so a clock or status message next to a button does not trip the guard. A host element of a closed shadow root is accepted as the target's stand-in, since events from inside a closed root reach `window` retargeted to it. Keyboard input is checked by focus identity only.
