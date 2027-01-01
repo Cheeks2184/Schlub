@@ -261,6 +261,7 @@ Any of them except `ref` may add `within` (another target, one level). Matching 
 | Field value in a record / listed options | 100 bytes / 20 options of 60 bytes |
 | Observed value in an unmet expectation | 256 bytes, 8 notes |
 | One browser answer | 16 MiB (larger: `budget_exceeded`, the session continues) |
+| Request a page sends | No limit of Schlub's own (tested up to 60 MB). The body is never kept or returned. While Chrome prepares a very large one, other answers wait |
 | Text for `type` | 2 KiB |
 | Scroll-to-find | 100 steps |
 

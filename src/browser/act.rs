@@ -74,6 +74,8 @@ const NEAR_MARGIN: Duration = Duration::from_millis(500);
 /// input was sent either way: the wait only decides between "sent, then the
 /// tab closed" and "unknown", and never repeats anything.
 const CLOSE_REPORT_WAIT: Duration = Duration::from_millis(500);
+/// Shortest read of the dispatch guard, for input that ended at the deadline.
+const LAST_GUARD_READ: Duration = Duration::from_millis(100);
 /// How long a drag waits for the page to start an HTML drag-and-drop.
 const DRAG_START_WAIT: Duration = Duration::from_millis(250);
 /// Samples of an in-place actionability check (`ready_in_place`).
@@ -815,6 +817,34 @@ impl<'a> Gate<'a> {
     }
 }
 
+/// A drag under way. While it lasts, a mouse button may be held down and the
+/// browser hands HTML drags to Schlub instead of running them. Dropping this
+/// ends both, on every way out of the drag: done, failed, past its deadline, or
+/// cancelled while it waits for a busy page (review of the issue #28 fix; the
+/// action's future is then dropped and cannot clean up after itself).
+///
+/// The commands are queued without waiting for their answers. The connection
+/// keeps their order, so they run before anything a later action sends.
+struct HeldDrag<'a> {
+    session: &'a Session,
+    release: Value,
+    /// True from the moment the press is on its way until the release is: only
+    /// then can a button be held. A release when nothing was pressed would
+    /// itself be unrecorded input.
+    pressed: std::sync::atomic::AtomicBool,
+}
+
+impl Drop for HeldDrag<'_> {
+    fn drop(&mut self) {
+        let s = self.session;
+        if *self.pressed.get_mut() {
+            s.conn.send_detached("Input.dispatchMouseEvent", self.release.take(), Some(&s.sid));
+        }
+        s.conn.send_detached("Input.setInterceptDrags", json!({"enabled": false}), Some(&s.sid));
+        s.state.quietly(|s| s.drag = None);
+    }
+}
+
 impl Session {
     /// Perform one action, verify it and shape its answer.
     pub async fn act(&self, args: &ActArgs, mark: &DispatchMark, deadline: Instant) -> Res<ActResult> {
@@ -857,7 +887,17 @@ impl Session {
         let mut attempts = 0u32;
         let done = loop {
             attempts += 1;
-            match self.dispatch_action(args, &gate, deadline).await {
+            // A browser that goes away marks every tab as closed. That is not a
+            // page closing its own tab in answer to the input: whether the
+            // input arrived is unknown, and the answer must not say it was sent.
+            let ended = self.dispatch_action(args, &gate, deadline).await.map_err(|e| {
+                if e.code == ErrorCode::TabClosed && self.conn.is_closed() {
+                    BrowserError::session_lost().phase(e.phase.unwrap_or("dispatch"))
+                } else {
+                    e
+                }
+            });
+            match ended {
                 Err(e) if e.retry && !gate.dispatched() && Instant::now() + SAMPLE < deadline => {
                     let mut rx = self.state.subscribe();
                     rx.borrow_and_update();
@@ -1858,6 +1898,7 @@ impl Session {
         mark.sample(self, deadline).await?;
         self.revalidate(&r.t, deadline).await?;
         let expect = r.info.get("sig").cloned().unwrap_or(Value::Null);
+        self.note_guard(&r.t);
         let armed = self
             .call_on(
                 r.t.backend,
@@ -1871,6 +1912,10 @@ impl Session {
                 deadline,
             )
             .await?;
+        if armed != Some(Value::Bool(true)) {
+            // It answered without arming anything: no guard is left to read.
+            self.state.quietly(|s| s.guard_unread = None);
+        }
         if armed == Some(json!("changed")) {
             // The element now reads differently (e.g. a recycled row now shows
             // another item). Nothing was sent: check again from the start.
@@ -1969,15 +2014,73 @@ impl Session {
 
     /// Read and remove the dispatch guard armed for `t`, in the document
     /// that holds it.
+    ///
+    /// The read waits for as long as the action may still take. It used to
+    /// give up after 500 ms, so input that made the page work for longer
+    /// (laying out thousands of rows on a slow machine) was answered as
+    /// unknown with most of the deadline left and the result already on the
+    /// page (issue #28). A page that stays busy past the deadline still leaves
+    /// the destination unknown, and nothing is sent again.
     async fn read_guard(&self, t: &Target, deadline: Instant) -> GuardRead {
-        let Some((sid, ctx)) = self.guard_world(t.backend) else {
-            return GuardRead::Gone;
+        // Input that ended right at the deadline still gets one short read;
+        // the guard outlives the deadline for it (`GUARD_EXPIRY_MARGIN_MS`).
+        self.take_guard(&t.loader, t.backend, deadline.max(Instant::now() + LAST_GUARD_READ)).await
+    }
+
+    /// Read and remove the guard armed in the document `loader` that holds
+    /// `backend`, waiting for a busy page until `deadline`. A verdict or proof
+    /// that the guard is gone also clears `guard_unread`.
+    ///
+    /// Waiting ends early on anything after which no answer can come:
+    /// - the tab closed or crashed;
+    /// - the document was replaced, and its guard with it;
+    /// - a dialog is open. It pauses the page, so the guard stays unread until
+    ///   the dialog is answered. This includes one that was open before the
+    ///   read began (a click whose handler calls `alert`).
+    async fn take_guard(&self, loader: &str, backend: i64, deadline: Instant) -> GuardRead {
+        let read = match self.guard_world(backend) {
+            Some((sid, ctx)) => self.guard_reply(loader, backend, &sid, ctx, deadline).await,
+            None => GuardRead::Gone,
         };
-        let d = (Instant::now() + Duration::from_millis(500)).min(deadline.max(Instant::now() + Duration::from_millis(100)));
-        match self
-            .page_in_raw(&sid, "Runtime.evaluate", json!({"expression": GUARD_READ, "contextId": ctx, "returnByValue": true}), d)
-            .await
-        {
+        if !matches!(read, GuardRead::Failed) {
+            self.state.quietly(|s| s.guard_unread = None);
+        }
+        read
+    }
+
+    async fn guard_reply(&self, loader: &str, backend: i64, sid: &str, ctx: i64, deadline: Instant) -> GuardRead {
+        let replaced = || {
+            self.current_loader().as_deref() != Some(loader)
+                || self.guard_world(backend).as_ref().map(|(s, c)| (s.as_str(), *c)) != Some((sid, ctx))
+        };
+        let mut rx = self.state.subscribe();
+        let no_answer_will_come = async {
+            loop {
+                rx.borrow_and_update();
+                let (lost, dialog) = self.state.with(|s| (s.lost, s.dialog.is_some()));
+                if lost {
+                    return GuardRead::Closed;
+                }
+                if replaced() {
+                    return GuardRead::Gone;
+                }
+                // A closed state channel is the browser going away: the read
+                // itself reports that.
+                if dialog || rx.changed().await.is_err() {
+                    return GuardRead::Failed;
+                }
+            }
+        };
+        let params = json!({"expression": GUARD_READ, "contextId": ctx, "returnByValue": true});
+        let reply = tokio::select! {
+            // The answer first: a verdict that arrived together with a
+            // navigation or a dialog is still the verdict. So the connection is
+            // asked directly; `page_in_raw` may prefer the dialog.
+            biased;
+            r = self.conn.call("Runtime.evaluate", params, Some(sid), deadline) => r,
+            why = no_answer_will_come => return why,
+        };
+        match reply {
             Ok(r) => {
                 let v = r["result"]["value"].clone();
                 if v.is_null() { GuardRead::Gone } else { GuardRead::Read(v) }
@@ -1987,49 +2090,46 @@ impl Session {
             // is the tab closing. A frame's session detaching is its document
             // going away (the frame navigated or was removed): like any
             // replaced document, the guard went with it.
+            // The whole browser going away is told apart by `act`.
+            Err(_) if self.conn.is_closed() => GuardRead::Closed,
             Err(CdpError::Detached) if sid == self.sid => GuardRead::Closed,
             Err(CdpError::Detached) => GuardRead::Gone,
             // A context that went away with its document is expected after a
             // navigating click; anything else leaves the guard's verdict, and
             // so the input's destination, unknown.
-            Err(_)
-                if self.current_loader().as_deref() != Some(t.loader.as_str())
-                    || self.guard_world(t.backend) != Some((sid.clone(), ctx)) =>
-            {
-                GuardRead::Gone
-            }
-            Err(_) => {
-                self.state.quietly(|s| s.guard_unread = Some((t.loader.clone(), t.backend)));
-                GuardRead::Failed
-            }
+            Err(_) if replaced() => GuardRead::Gone,
+            Err(_) => GuardRead::Failed,
         }
     }
 
-    /// A guard whose read failed may still be armed in its document; remove it
-    /// before any further input, which it would otherwise judge (or stop).
-    /// Nothing has been sent yet, so a page that does not answer is reported
-    /// without an effect.
+    /// Record a guard as armed and unread, before the call that arms it: an
+    /// action cancelled or abandoned from here on leaves the record behind,
+    /// and the next action removes the guard before it sends anything.
+    fn note_guard(&self, t: &Target) {
+        self.state.quietly(|s| s.guard_unread = Some((t.loader.clone(), t.backend)));
+    }
+
+    /// A guard that was never read (the page stayed busy past the deadline, or
+    /// the action was cancelled first) may still be armed in its document;
+    /// remove it before any further input, which it would otherwise judge (or
+    /// stop). Nothing has been sent yet, so a page that does not answer before
+    /// the deadline is reported without an effect.
     async fn disarm_unread_guard(&self, deadline: Instant) -> Res<()> {
         let Some((loader, backend)) = self.state.with(|s| s.guard_unread.clone()) else { return Ok(()) };
-        // Gone with its document (top or frame): nothing left to remove.
-        if self.current_loader().as_deref() == Some(loader.as_str())
-            && let Some((sid, ctx)) = self.guard_world(backend)
-        {
-            let d = (Instant::now() + Duration::from_millis(500)).min(deadline);
-            if self
-                .page_in(&sid, "Runtime.evaluate", json!({"expression": GUARD_READ, "contextId": ctx, "returnByValue": true}), d)
-                .await
-                .is_err()
-            {
-                return Err(BrowserError::new(
+        match self.take_guard(&loader, backend, deadline).await {
+            // Gone with its document (top or frame): nothing left to remove.
+            GuardRead::Read(_) | GuardRead::Gone => Ok(()),
+            GuardRead::Closed | GuardRead::Failed => {
+                // A tab that closed or a dialog that opened meanwhile says so
+                // itself; neither is a page that does not respond.
+                self.check_alive().map_err(|e| e.phase("actionability"))?;
+                Err(BrowserError::new(
                     ErrorCode::NotActionable,
                     "The page is not responding, so no input was sent. Wait or reload the page.",
                 )
-                .phase("actionability"));
+                .phase("actionability"))
             }
         }
-        self.state.quietly(|s| s.guard_unread = None);
-        Ok(())
     }
 
     /// Let the page settle after input sent inside an action, and record the
@@ -2175,16 +2275,18 @@ impl Session {
 
     /// Arm the guard for keyboard input on an editable target.
     async fn arm_keys(&self, t: &Target, deadline: Instant) -> Res<()> {
-        if self
+        self.note_guard(t);
+        let armed = self
             .call_on(
                 t.backend,
                 GUARD_FN,
                 vec![json!({"value": KEY_EVENTS}), json!({"value": null}), json!({"value": null}), json!({"value": guard_ms(deadline)})],
                 deadline,
             )
-            .await?
-            != Some(Value::Bool(true))
-        {
+            .await?;
+        if armed != Some(Value::Bool(true)) {
+            // As in `guarded`: nothing was armed, so nothing is left to read.
+            self.state.quietly(|s| s.guard_unread = None);
             return Err(
                 BrowserError::new(ErrorCode::StaleRef, "The target was removed just before the action. Observe again.").phase("dispatch")
             );
@@ -2697,19 +2799,33 @@ impl Session {
         let (ax, ay) = src.pt;
         let (bx, by) = dest.pt;
         self.state.quietly(|s| s.drag = None);
+        let release = json!({"type": "mouseReleased", "x": bx, "y": by, "button": "left", "buttons": 0, "clickCount": 1});
+        // Undoes the press and the interception on every way out, this future
+        // being dropped included.
+        let held = HeldDrag { session: self, release: release.clone(), pressed: std::sync::atomic::AtomicBool::new(false) };
+        // Waiting for the guard can take as long as the action may (issue #28),
+        // and either end's page may leave meanwhile: what was picked up here
+        // must not be dropped on whatever page came next. An end that left
+        // while the other was being measured is refused before anything is sent.
+        let Some(ends) = self.drag_documents(&src.t, &dest.t) else {
+            return Err(BrowserError::new(
+                ErrorCode::StaleRef,
+                "The page changed just before the drag, so nothing was dragged. Observe again.",
+            )
+            .phase("actionability"));
+        };
         self.page("Input.setInterceptDrags", json!({"enabled": true}), deadline).await.map_err(|e| dispatch_err(e.into()))?;
-        // Set once the press may have been sent: only then can a button be
-        // held, and only then is a release sent (a stray release when nothing
-        // was pressed would itself be unrecorded input).
-        let pressed = std::sync::atomic::AtomicBool::new(false);
         let result = self
             .guarded(&src, PRESS_EVENTS, Proof::PressOnly, mark, deadline, |s| {
-                let pressed = &pressed;
+                let pressed = &held.pressed;
                 async move {
                     s.mouse(json!({"type": "mouseMoved", "x": ax, "y": ay}), deadline).await?;
-                    pressed.store(true, std::sync::atomic::Ordering::SeqCst);
-                    s.mouse(json!({"type": "mousePressed", "x": ax, "y": ay, "button": "left", "buttons": 1, "clickCount": 1}), deadline)
-                        .await?;
+                    let press = json!({"type": "mousePressed", "x": ax, "y": ay, "button": "left", "buttons": 1, "clickCount": 1});
+                    s.page_sent(&s.sid, "Input.dispatchMouseEvent", press, deadline, || {
+                        pressed.store(true, std::sync::atomic::Ordering::SeqCst);
+                    })
+                    .await
+                    .map_err(|e| dispatch_err(e.into()))?;
                     // Move in a few steps so drag thresholds and hover effects trigger.
                     for k in 1..=5 {
                         let f = f64::from(k) / 5.0;
@@ -2737,7 +2853,27 @@ impl Session {
         let mut dropped: Res<()> = Ok(());
         if let (Ok(_), Some(data)) = (&result, &intercepted) {
             mode = "html";
+            // A dialog that is already open pauses the page: a call to it would
+            // wait for the deadline, because calls only notice dialogs that open
+            // while they wait.
+            let can_go_on = || {
+                if self.state.with(|s| s.dialog.is_some()) {
+                    return Err(dispatch_err(BrowserError::dialog()));
+                }
+                if self.drag_documents(&src.t, &dest.t).as_ref() != Some(&ends) {
+                    return Err(replaced_during_drag());
+                }
+                Ok(())
+            };
+            dropped = can_go_on();
+            if dropped.is_ok() {
+                dropped = self.still_in(&ends, deadline).await;
+            }
             for kind in ["dragEnter", "dragOver", "drop"] {
+                dropped = dropped.and_then(|()| can_go_on());
+                if dropped.is_err() {
+                    break;
+                }
                 if let Err(e) = self.page("Input.dispatchDragEvent", json!({"type": kind, "x": bx, "y": by, "data": data}), deadline).await
                 {
                     dropped = Err(dispatch_err(e.into()));
@@ -2745,25 +2881,50 @@ impl Session {
                 }
             }
         }
-        // Cleanup runs on every path: never leave a button held or drags
-        // intercepted, whatever failed above.
-        let release = json!({"type": "mouseReleased", "x": bx, "y": by, "button": "left", "buttons": 0, "clickCount": 1});
-        let released = if !pressed.load(std::sync::atomic::Ordering::SeqCst) {
-            Ok(())
-        } else if result.is_err() || dropped.is_err() {
-            self.release_safely(release).await;
-            Ok(())
+        // After an error `held` sends the release. Here it is sent once and its
+        // answer awaited: the page's handlers for it belong to this action.
+        let released = if result.is_ok() && dropped.is_ok() {
+            self.page_sent(&self.sid, "Input.dispatchMouseEvent", release, deadline, || {
+                held.pressed.store(false, std::sync::atomic::Ordering::SeqCst);
+            })
+            .await
+            .map(|_| ())
+            .map_err(|e| dispatch_err(e.into()))
         } else {
-            self.mouse(release, deadline).await
+            Ok(())
         };
-        if !self.conn.is_closed() {
-            let _ = self.page("Input.setInterceptDrags", json!({"enabled": false}), Instant::now() + Duration::from_millis(500)).await;
-        }
-        self.state.quietly(|s| s.drag = None);
+        drop(held);
         let delivered = result?;
         dropped?;
         released?;
         Ok(Done::sent(Some(src.t), json!({"kind": "dispatch", "input": "drag", "mode": mode, "to": dest.t.to_json()}), delivered))
+    }
+
+    /// The documents that hold the two ends of a drag, as Schlub knows them:
+    /// `None` once either was replaced or removed.
+    fn drag_documents(&self, src: &Target, dest: &Target) -> Option<[(String, i64); 2]> {
+        let now = self.current_loader()?;
+        if src.loader != now || dest.loader != now {
+            return None;
+        }
+        Some([self.guard_world(src.backend)?, self.guard_world(dest.backend)?])
+    }
+
+    /// Ask both documents whether they are still there. What Schlub knows of
+    /// them can be a moment old: a frame's calls fail as soon as it goes away,
+    /// before the event saying so is handled.
+    async fn still_in(&self, ends: &[(String, i64); 2], deadline: Instant) -> Res<()> {
+        let [src, dest] = ends;
+        let ask = |(sid, ctx): &(String, i64)| {
+            let (sid, params) = (sid.clone(), json!({"expression": "1", "contextId": ctx, "returnByValue": true}));
+            async move { self.page_in(&sid, "Runtime.evaluate", params, deadline).await.map(|_| ()) }
+        };
+        let asked = if src == dest { ask(src).await } else { tokio::try_join!(ask(src), ask(dest)).map(|_| ()) };
+        asked.map_err(|e| match e {
+            // The browser no longer knows the document.
+            CdpError::Protocol { .. } => replaced_during_drag(),
+            e => dispatch_err(e.into()),
+        })
     }
 
     /// Ready both ends of a drag so that both are on screen at once. Making one
@@ -2829,6 +2990,14 @@ fn bbox(q: &[f64; 8]) -> (f64, f64, f64, f64) {
 
 fn same_quad(a: &[f64; 8], b: &[f64; 8]) -> bool {
     a.iter().zip(b.iter()).all(|(x, y)| (x - y).abs() <= STILL)
+}
+
+fn replaced_during_drag() -> BrowserError {
+    BrowserError::new(
+        ErrorCode::OutcomeUnknown,
+        "The page was replaced during the drag, so Schlub did not drop the item. Check the page before retrying.",
+    )
+    .phase("dispatch")
 }
 
 fn dispatch_err(e: BrowserError) -> BrowserError {

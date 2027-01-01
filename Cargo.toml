@@ -37,7 +37,7 @@ url = "=2.5.9"
 [dev-dependencies]
 # Test-only: the fixture, grader and black-box runner. Never linked into the binary.
 schlub-fixture = { path = "fixture" }
-tokio = { version = "=1.54.1", default-features = false, features = ["rt", "rt-multi-thread", "macros", "time"] }
+tokio = { version = "=1.54.1", default-features = false, features = ["rt", "rt-multi-thread", "macros", "time", "test-util"] }
 
 [profile.release]
 # Small, self-contained controller. Measurements in evidence/s1 use this profile.
