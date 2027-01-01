@@ -38,6 +38,10 @@
 //!   attribute, for a choice, or of what is typed.
 //! * `/s13b/scrolled`, `/s13b/rows`, `/s13b/aside`, `/s13b/app`: boxes and lists that were scrolled to their end.
 //! * `/s13b/reach?kind=K`: one box that scrolls, before and after it was scrolled.
+//! * `/s13b/result?in=W`: an action whose result is shown in ordinary text:
+//!   `paragraph`, `box` (a changed amount), `cell` of a table, or a `toast`
+//!   that goes away by itself. None has a role that announces it. Used by the
+//!   visibility check (`fixture/visibility.json`).
 //! * `/s13b/large?kind=K`: `rows`, `row` (one line of buttons), `text` (one
 //!   5 MB paragraph), `deep`, `frames`, `table`, `busy` (never stops changing).
 
@@ -132,6 +136,10 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx) -> i
         "inline" => INLINE.to_string(),
         "grown" => GROWN.replace("VALUE", query_param(&req.query, "value").unwrap_or("")),
         "typed" => TYPED.to_string(),
+        "result" => match result(query_param(&req.query, "in").unwrap_or("")) {
+            Some(page) => page.to_string(),
+            None => return respond(stream, "404 Not Found", "text/plain", "", b"not found").await,
+        },
         "large" => large(query_param(&req.query, "kind").unwrap_or("rows")),
         _ => return respond(stream, "404 Not Found", "text/plain", "", b"not found").await,
     };
@@ -683,6 +691,33 @@ const DRAWN: &str = r##"<style>.rate::after{content:"%"} .price::before{content:
 <button onclick="product.href = '/apple?t=2'">New token</button>
 <button onclick="order.textContent = 'Order 42'; product.href = '/pear'; gear.title = 'Delete 42'">Swap</button>
 <script>const t = new DataTransfer(); t.items.add(new File(['x'], 'receipt.pdf')); file.files = t.files;</script>"##;
+
+/// Pages that answer an action in plain text, as most of the web does.
+fn result(shown_in: &str) -> Option<&'static str> {
+    Some(match shown_in {
+        "paragraph" => {
+            r##"<h1>Your loans</h1><p>The Salt Path</p><p id="due">Due back on 24 May.</p><button id="b">Renew</button>
+<script>b.onclick = () => { due.textContent = 'Renewed until 14 June.'; b.disabled = true; };</script>"##
+        }
+        "box" => {
+            r##"<h1>Account</h1><div><div>Balance</div><div id="sum">1,284.00</div></div><button id="b">Pay 250.00</button>
+<script>b.onclick = () => { sum.textContent = '1,034.00'; };</script>"##
+        }
+        "cell" => {
+            r##"<h1>Invoices</h1><table><tr><th>Number</th><th>From</th><th>State</th><th></th></tr>
+<tr><td>INV-203</td><td>Harbour</td><td>Waiting</td><td><button>Approve</button></td></tr>
+<tr><td>INV-204</td><td>Northgate</td><td>Waiting</td><td><button>Approve</button></td></tr></table>
+<script>for (const b of document.querySelectorAll('button')) b.onclick = () => { b.parentNode.previousElementSibling.textContent = 'Approved by you'; b.remove(); };</script>"##
+        }
+        // Gone after ten seconds: long enough for one read on a busy machine.
+        "toast" => {
+            r##"<h1>Notes</h1><p>3 notes, none shared.</p><button id="b">Share all</button>
+<script>b.onclick = () => { const t = document.createElement('div'); t.textContent = '3 notes shared with Depot team';
+t.style = 'position:fixed;right:16px;bottom:16px;padding:12px;background:#222;color:#fff'; document.body.append(t); setTimeout(() => t.remove(), 10000); };</script>"##
+        }
+        _ => return None,
+    })
+}
 
 fn large(kind: &str) -> String {
     let write = match kind {
