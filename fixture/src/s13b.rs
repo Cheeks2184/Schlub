@@ -102,6 +102,7 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx) -> i
         "drawn" => DRAWN.to_string(),
         "same" => SAME.to_string(),
         "told" => TOLD.to_string(),
+        "edges" => EDGES.to_string(),
         "large" => large(query_param(&req.query, "kind").unwrap_or("rows")),
         _ => return respond(stream, "404 Not Found", "text/plain", "", b"not found").await,
     };
@@ -280,6 +281,19 @@ const TOLD: &str = r##"<style>button,div,a{margin:4px} #euro{display:list-item;l
 el('tale').textContent = 'あ'.repeat(1200);
 small.onclick = () => { tip.title = 'Delete  17'; clock.srcdoc = '<p>10:02'; note.value = 'ring twice'; way.textContent = 'Air'; memo.textContent = 'Glass'; };
 other.onclick = () => { euro.className = 'new'; dot.textContent = tiny.textContent = '1 23'; before.textContent = ' 23 USD'; row.cells[0].textContent = 'Bay'; row.cells[1].textContent = '1 2 mugs'; };</script>"##;
+
+/// Where a line and its handle, or a part of the page and the whole, once differed.
+const EDGES: &str = r##"<style>button,div{margin:4px} .gap{margin-left:16px} .point{cursor:pointer}</style><h1>Edges</h1>
+<div id="empty" onclick="void 0">Pay 1<span role="status"></span>23 USD</div><div id="blank" onclick="void 0">Buy 1<i role="heading"></i>23 USD</div>
+<table><tr id="bar" onclick="void 0"><td>A | B</td><td>C</td></tr></table><div id="sign" onclick="void 0">⚙</div>
+<div id="bag" onclick="void 0">Bag <label for="wrap">Wrap1<span class="point" tabindex="-1">99</span>USD</label></div><input id="wrap" type="checkbox" aria-label="Wrap199USD">
+<label for="two">Pay 1<span class="gap">99</span> USD</label> <label for="two">Was 1 99 USD</label> <input id="two" type="checkbox">
+<p id="kept">Keep <input autocomplete="cc-number" value="SECRET-in-a-choice"> on file</p>
+<select aria-label="Colour"><option>Blue</option><option aria-labelledby="kept">Red</option></select>
+<button id="own" aria-label="Order 17">Order 17</button><button id="pic" aria-label="Show">Buy <img id="price" alt="Price 17" width="60" height="20"></button>
+<button id="small">Small things</button><button id="other">Other things</button>
+<script>small.onclick = () => own.removeAttribute('aria-label');
+other.onclick = () => { empty.textContent = 'Pay 1 23 USD'; blank.textContent = 'Buy 1 23 USD'; bar.cells[0].textContent = 'A'; bar.cells[1].textContent = 'B | C'; sign.title = 'Delete order 17'; price.alt = 'Price 42'; };</script>"##;
 
 const SAME: &str = r##"<style>button,a,div{margin:4px} .badge{margin-left:12px} #step::marker{content:"Step 1: "} #backup::marker{content:"⚠ "} #item{counter-reset:item 17} #item::before{content:"Order…" counter(item) ": "}</style><h1>Same</h1>
 <button id="inbox" aria-label="Inbox" title="1 unread">Inbox</button><div id="reports" title="3 new" onclick="void 0">Reports</div>

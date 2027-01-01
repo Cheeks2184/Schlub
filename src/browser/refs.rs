@@ -243,7 +243,7 @@ mod tests {
             name: String::new(),
             ctx: 0,
             root: None,
-            text: Some(super::super::told::Told { text: Some(super::super::index::digest(words)), ..Default::default() }),
+            text: Some(super::super::told::Told { text: super::super::index::digest(words), named: false }),
             to: None,
             said: None,
         };

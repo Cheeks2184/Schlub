@@ -7,34 +7,28 @@
 //! snapshot by rules of its own; four reviews in a row found a place where the
 //! two disagreed, and each was a handle that outlived its line.
 
-/// What an element's line says. A handle holds those digests that matter for
-/// what its line said, and a fresh reading has all.
+/// What an element's line says of it beside its role and name.
+///
+/// It is made in the same way when a line is written and when a handle is
+/// checked, and the two are compared whole. Earlier versions kept several
+/// digests and left some out, by one rule here and another there.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Told {
-    /// Of the text that the line shows for it.
-    pub text: Option<u64>,
-    /// The same, but any text without a letter or digit counts as none: beside
-    /// a name, a tick that comes and goes is a state and not another control.
-    pub words: Option<u64>,
-    /// Of its own `aria-label` or `title`, where the line tells a symbol or an
-    /// empty box by it. A tooltip that no line shows may change ("2 unread") and
-    /// the element is still what its line said.
-    pub label: Option<u64>,
+    /// Digest of the words: what the line shows for the element, or its name
+    /// where that says it all, with the tooltip or label where the line tells a
+    /// symbol or an empty box by it. A tooltip that no line shows may change
+    /// ("2 unread"). 0 for a field or an editor, which stays what it is while its
+    /// value changes.
+    pub text: u64,
     /// Role and name, which every use of a handle compares, are all that the line
     /// says: the element need not be read again for it.
     pub named: bool,
 }
 
 impl Told {
-    /// Do two lines tell an element by the same?
+    /// Do two readings say the same?
     pub fn same(self, o: Told) -> bool {
-        (self.text, self.words, self.label) == (o.text, o.words, o.label)
-    }
-
-    /// Does a fresh reading, which has all digests, say the same?
-    pub fn fits(self, o: Told) -> bool {
-        let same = |a: Option<u64>, b: Option<u64>| a.zip(b).is_none_or(|(a, b)| a == b);
-        same(self.text, o.text) && same(self.words, o.words) && same(self.label, o.label)
+        self.text == o.text
     }
 }
 
@@ -132,8 +126,19 @@ impl Words {
         Words::SPACE.then(self).then(Words::SPACE)
     }
 
-    pub fn told(self) -> Told {
-        Told { text: Some(self.hash), words: Some(if self.worded { self.hash } else { 0 }), label: None, named: false }
+    /// One character that no page text has.
+    pub const fn sign(c: char) -> Words {
+        Words { hash: c as u64 + 1, power: Words::BASE, any: true, ..Words::NONE }
+    }
+
+    /// 0 if there is nothing in it.
+    pub fn digest(self) -> u64 {
+        self.hash
+    }
+
+    /// Is there a letter or a digit?
+    pub fn worded(self) -> bool {
+        self.worded
     }
 }
 
@@ -166,7 +171,8 @@ mod tests {
             assert_eq!(w.hash, of("1 23").hash);
         }
         assert_eq!(a.then(b).hash, of("12").then(of("3")).hash);
-        assert!(of("✓").told().words == Some(0) && of("✓").told().text != of("").told().text);
+        assert!(!of("✓").worded() && of("✓").digest() != 0 && of("").digest() == 0);
+        assert_eq!(Words::sign('\u{1}').then(a).digest(), of("\u{1}1").digest());
     }
 
     /// The fast reduction against the plain one.

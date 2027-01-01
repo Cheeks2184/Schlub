@@ -601,23 +601,28 @@ pub fn shown_value<'a>(idx: &'a PageIndex, i: usize, backend: i64, marks: &PageM
     }
 }
 
-/// The choices of a closed drop-down list: up to [`MAX_LISTED_OPTIONS`] names
+/// The choices of a closed drop-down list: up to [`MAX_LISTED_OPTIONS`] nodes
 /// and how many more there are.
-pub fn listed_options(idx: &PageIndex, i: usize) -> (Vec<String>, usize) {
-    let (mut names, mut more) = (Vec::new(), 0usize);
+pub fn options_of(idx: &PageIndex, i: usize) -> (Vec<usize>, usize) {
+    let (mut found, mut more) = (Vec::new(), 0usize);
     for k in i + 1..idx.nodes[i].end {
         let o = &idx.nodes[k];
         if o.role != "option" || o.ignored || closed_list(idx, k) != Some(i) {
             continue;
         }
-        if names.len() < MAX_LISTED_OPTIONS {
-            let name = cap(&o.name, MAX_OPTION_NAME);
-            names.push(if name.len() < o.name.len() { format!("{name}…") } else { name });
+        if found.len() < MAX_LISTED_OPTIONS {
+            found.push(k);
         } else {
             more += 1;
         }
     }
-    (names, more)
+    (found, more)
+}
+
+/// The name of a choice as a list of them has it.
+pub fn option_name(name: &str) -> String {
+    let short = cap(name, MAX_OPTION_NAME);
+    if short.len() < name.len() { format!("{short}…") } else { short }
 }
 
 /// Field state the accessible name leaves out (S4a #5): the current `value`
@@ -644,7 +649,8 @@ fn annotate_field(idx: &PageIndex, i: usize, role: &str, backend: i64, marks: &P
         }
     }
     if role == "combobox" && !n.flag("expanded") {
-        let (names, more) = listed_options(idx, i);
+        let (found, more) = options_of(idx, i);
+        let names: Vec<String> = found.iter().map(|o| option_name(&idx.nodes[*o].name)).collect();
         if !names.is_empty() {
             m.insert("options".into(), json!(names));
             if more > 0 {

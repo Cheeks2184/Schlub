@@ -1,5 +1,6 @@
-// node probe.mjs <schlub> [seed]: five rules of the page view, tried on pages made by machine.
-// Exits with 1 when one is broken. Takes about half a minute. Run it inside a memory limit.
+// node probe.mjs <schlub> [seed] [names,marks,count,same,labels,parts]: six rules of the page view, tried on pages made by machine.
+// Exits with 1 when one is broken. Takes about a minute. Run it inside a memory limit. A debug
+// build of Schlub also compares the digest of every control with its finished line.
 //
 //  names  a withheld value in every place a name can be made from it: each kind of field,
 //         inside each kind of label, content or reference. It must not be in a page, an
@@ -14,7 +15,10 @@
 //         element is read by its own, which checks it as an action does.
 //  labels fields with a name of their author's beside a label that is nearly that. The
 //         label's words, as a paragraph with the same content shows them, must be in the
-//         name to the letter, or on the page.
+//         name to the letter, or on the page. And fields that the browser names by two labels:
+//         either has its words and whole numbers in the name, or is on the page.
+//  parts  clickable cards with the labels of fields elsewhere in them. Read on its own, a card
+//         has the handle and the lines that it has on the whole page.
 import { createServer } from "node:http";
 import { start } from "./mcp.mjs";
 
@@ -37,6 +41,8 @@ const whole = async () => {
   while (d.cursor) { d = await ok("observe", { cursor: d.cursor, maxBytes: 60000 }); out += d.page + "\n"; }
   return out;
 };
+const chosen = process.argv[4]?.split(",");
+const on = (part) => !chosen || chosen.includes(part);
 let wrong = 0;
 const say = (...what) => { if (++wrong <= 30) console.log(...what); };
 
@@ -93,10 +99,12 @@ const NAMED = {
   inAHeading: apart((i) => `<h2><button aria-labelledby="${i}">R</button></h2>`),
   status: (f) => `<div role="status">A ${f} b</div>`,
   title: (f) => `<button title="T">${f}</button>`,
+  closedOption: apart((i) => `<select aria-label="S"><option>k</option><option aria-labelledby="${i}">X</option></select>`),
+  closedList: (f) => `<div role="combobox" aria-expanded="false" aria-label="S" tabindex="0"><div role="option">A ${f} b</div></div>`,
   deep: (f) => "<div>".repeat(210) + f + "</div>".repeat(210),
 };
 let cases = 0;
-for (const [set, framed] of [[PROTECTED, false], [FRAMED, true]]) {
+for (const [set, framed] of on("names") ? [[PROTECTED, false], [FRAMED, true]] : []) {
   for (const [name, make] of Object.entries(NAMED)) {
     const html = Object.entries(set).map(([field, f]) => { cases++; return make(f(`QZ${name}x${field}ZQ`)); }).join("\n");
     if (framed) pages.set(`/${name}-inner`, html);
@@ -106,11 +114,11 @@ for (const [set, framed] of [[PROTECTED, false], [FRAMED, true]]) {
     for (const r of refs) answers.act += JSON.stringify(await schlub.call("act", { kind: "hover", target: { ref: r[1] }, timeoutMs: 3000 })) + "\n";
     for (const [where, text] of Object.entries(answers)) {
       // The choices of a closed list are listed by design, without saying which is chosen.
-      for (const l of text.replace(/ options \(.*?\)/g, "").split("\n")) if (/QZ\w+ZQ/.test(l)) say("names:", name, framed ? "framed" : "", where, l.slice(0, 300));
+      for (const l of text.replace(/ options \(.*?\)/g, (o) => o.replace(/QZ[A-Za-z]*xselectZQ/g, "")).split("\n")) if (/QZ\w+ZQ/.test(l)) say("names:", name, framed ? "framed" : "", where, l.slice(0, 300));
     }
   }
 }
-console.log(`names: ${cases} cases, ${wrong} shown`);
+if (on("names")) console.log(`names: ${cases} cases, ${wrong} shown`);
 
 // ---- marks
 
@@ -130,7 +138,7 @@ const spread = (d) => {
   ])();
 };
 const before = wrong;
-for (let i = 0; i < 60; i++) {
+for (let i = 0; i < 60 && on("marks"); i++) {
   const html = Array.from({ length: 8 }, () => spread(4)).join("\n");
   await open(`/marks-${i}`, html);
   for (const l of (await ok("observe", { maxBytes: 60000 })).page.split("\n")) {
@@ -140,7 +148,7 @@ for (let i = 0; i < 60; i++) {
     if (/^##?(\s|$)/.test(l) || (/^###(\s|$)/.test(l) && !html.includes("<h3>"))) say("heading:", i, l);
   }
 }
-console.log(`marks: 60 pages, ${wrong - before} copied`);
+if (on("marks")) console.log(`marks: 60 pages, ${wrong - before} copied`);
 
 // ---- count
 
@@ -158,7 +166,7 @@ const content = (d) => {
   ])();
 };
 const until = wrong;
-for (let i = 0; i < 150; i++) {
+for (let i = 0; i < 150 && on("count"); i++) {
   await open(`/count-${i}`, Array.from({ length: 6 }, () => content(3)).join("\n"));
   const page = await whole();
   const all = new Set([...page.matchAll(/tk\d+q/g)].map((m) => m[0]));
@@ -170,7 +178,7 @@ for (let i = 0; i < 150; i++) {
     if ((d.leftOut?.texts ?? 0) < missing.length) say("count:", i, view, "said", d.leftOut?.texts, "missing", missing.length);
   }
 }
-console.log(`count: 150 pages in two views, ${wrong - until} too low`);
+if (on("count")) console.log(`count: 150 pages in two views, ${wrong - until} too low`);
 
 // ---- same
 
@@ -179,11 +187,11 @@ let state = Number(process.argv[3] ?? 11);
 const upto = (n) => { state = (state + 0x6d2b79f5) | 0; let x = Math.imul(state ^ (state >>> 15), 1 | state); x ^= x + Math.imul(x ^ (x >>> 7), 61 | x); return ((x ^ (x >>> 14)) >>> 0) % n; };
 const any = (a) => a[upto(a.length)];
 
-const PARTS = ["1", "2", "3", "23", "12", "Order", "USD", "a", "✓", "é", "1,5"];
+const PARTS = ["1", "2", "3", "23", "12", "Order", "USD", "a", "✓", "é", "1,5", "|"];
 const JOINS = [
   "", "", " ", " ", "&nbsp;", "<br>", "<wbr>", "<img hidden>", "<input hidden>", "<i style='display:none'>9</i>", "<i style='visibility:hidden'>9</i>", 
   "<i></i>", "<i> </i>", "<i style='display:inline-block'></i>", "<i style='display:inline-block;width:20px'></i>", "<svg width=9 height=9><rect width=9 height=9 /></svg>", "<img width=9 height=9>", "<!-- -->", "<div></div>",
-  "<img width=1 height=1 alt=''>", "<i style='font-size:0'>&nbsp;</i>", "<canvas width=1 height=1></canvas>", "<i class='gone'></i>", "<i class='box'></i>",
+  "<span role=status></span>", "<i role=heading aria-level=3></i>", "<img width=9 height=9 alt=12>", "<img width=1 height=1 alt=''>", "<i style='font-size:0'>&nbsp;</i>", "<canvas width=1 height=1></canvas>", "<i class='gone'></i>", "<i class='box'></i>",
 ];
 // Nobody sees these, but the browser puts them in a name that it makes of the text, and a
 // changed name ends a handle in every view. So only where the name is the author's.
@@ -198,31 +206,39 @@ const html = (c) => c.map(([j, w, t]) => j + w(t)).join("");
 const HOLDERS = [
   (w, c) => `<button aria-label="Open" class="t" style="width:${w}px">${c}</button>`, (w, c) => `<button class="t" style="width:${w}px">${c}</button>`,
   (w, c) => `<div onclick="1" class="t" style="width:${w}px">${c}</div>`, (w, c) => `<div onclick="1" style="cursor:pointer;width:${w}px" class="t">${c}<input type=checkbox></div>`, (w, c) => `<a href="/go" aria-label="Open" class="t" style="display:block;width:${w}px">${c}</a>`,
+  // A row of cells, each with one of the parts.
+  Object.assign((w, c) => `<table><tr onclick="1" class="t">${c}</tr></table>`, { cells: true }),
 ];
+const filled = (hold, c) => (hold.cells ? c.map((p) => `<td>${html([p])}</td>`).join("") : html(c));
+// What a tooltip may say. Only a symbol or an empty box is told by it.
+const TITLES = [null, null, null, "Delete 17", "Delete 42", "Delete  17"];
 const from = wrong;
 let [lived, ended, renamed] = [0, 0, 0];
-for (let i = 0; i < 60; i++) {
-  const now = [], next = [];
+for (let i = 0; i < 60 && on("same"); i++) {
+  const now = [], next = [], titles = [];
   for (let k = 0; k < 30; k++) {
     const hold = any(HOLDERS), named = hold(0, "").includes("aria-label");
     const c = Array.from({ length: 2 + upto(3) }, () => piece(named)), d = c.map((p) => [...p]);
     // One thing changes, or nothing but the elements are made anew.
     const [at, what] = [upto(c.length), upto(4)];
     if (what < 3) d[at][what] = piece(named)[what];
-    now.push(hold(40 + 20 * upto(12), html(c)));
-    next.push(html(d));
+    const title = any(TITLES);
+    // The tooltip of a row is its name to the browser.
+    titles.push(upto(3) || hold.cells ? title : any(TITLES));
+    now.push(hold(40 + 20 * upto(12), filled(hold, c)).replace('class="t"', title ? `class="t" title="${title}"` : 'class="t"'));
+    next.push(filled(hold, d));
   }
   const style = `<style>.pre::before{content:"Nr. "} .post::after{content:"%"} .count{counter-increment:n} .count::before{content:"(" counter(n) ") "}
     .gone::before{content:" ";font-size:0} .box::before{content:"";display:inline-block;width:9px;height:9px} .one::before{content:"1";display:inline-block}
     .euro,.dollar{display:inline list-item;list-style-position:inside} .euro::marker{content:"€"} .dollar::marker{content:"$"}</style>`;
-  const swap = `<button id="swap">Swap</button><script>swap.onclick = () => document.querySelectorAll(".t").forEach((e, k) => { const box = e.querySelector(":scope > input[type=checkbox]"); e.innerHTML = ${JSON.stringify(next)}[k]; if (box) e.append(box); });</script>`;
+  const swap = `<button id="swap">Swap</button><script>swap.onclick = () => document.querySelectorAll(".t").forEach((e, k) => { const box = e.querySelector(":scope > input[type=checkbox]"); e.innerHTML = ${JSON.stringify(next)}[k]; if (box) e.append(box); const title = ${JSON.stringify(titles)}[k]; title ? (e.title = title) : e.removeAttribute("title"); });</script>`;
   await open(`/same-${i}`, style + swap + now.map((h, k) => `<h3>At ${k}</h3>${h}`).join("\n"));
   const read = async () => (await whole()).split(/^### At \d+$/m).slice(1).map((part) => {
     const at = part.match(/\[(e\d+) (button|clickable|link)/);
     // What the line says, without its number. Beside a name a mere symbol is a state, and
     // the same words may stand in the mark or after it.
     // A guess at what an unnamed box is for is not what the element says.
-    const said = part.replace(/\[e\d+ /g, "").replace(/, perhaps for "[^"]*"/g, "").replace(/ shows "[^"a-zé0-9]*"/gi, "").replace(/ shows "([^"]*)"(.*?\])/, "$2 $1")
+    const said = part.replace(/\[e\d+ /g, "").replaceAll("[image ", "").replace(/, perhaps for "[^"]*"/g, "").replace(/("[^"]*[a-zé0-9][^"]*") shows "[^"a-zé0-9]*"/gi, "$1").replace(/ shows "([^"]*)"(.*?\])/, "$2 $1")
       .replace(/["\]]/g, " ").replace(/\s+/g, " ").trim();
     return { ref: at?.[1], said };
   });
@@ -235,10 +251,11 @@ for (let i = 0; i < 60; i++) {
   };
   const a = await read(), before = await names(a);
   await ok("act", { kind: "click", target: { role: "button", name: "Swap" } });
-  // What a line says beside its name. Nothing but symbols there is a state ("✓").
+  // What a line says beside its name. Nothing but symbols there is a state ("✓"), unless
+  // the name is no more than that.
   const beside = (x, name) => {
     const own = (name ?? "").replace(/\s+/g, " ").trim(), rest = own ? x.said.replace(/ \/go/, "").replace(` ${own}`, "") : x.said;
-    return own && !/[a-z0-9é]/i.test(rest.replace(/^\w+/, "")) ? rest.match(/^\w+/)[0] : rest;
+    return /[a-z0-9é]/i.test(own) && !/[a-z0-9é]/i.test(rest.replace(/^\w+/, "")) ? rest.match(/^\w+/)[0] : rest;
   };
   const used = [];
   if (i % 3 === 0) for (const x of a) used.push(x.ref && (await schlub.call("observe", { scope: { ref: x.ref } })));
@@ -256,13 +273,13 @@ for (let i = 0; i < 60; i++) {
     kept ? lived++ : ended++;
   });
 }
-console.log(`same: ${lived} handles lived and ${ended} ended (${renamed} with the browser's name), ${wrong - from} wrongly`);
+if (on("same")) console.log(`same: ${lived} handles lived and ${ended} ended (${renamed} with the browser's name), ${wrong - from} wrongly`);
 
 // ---- labels
 
 const since = wrong;
 let [left, both] = [0, 0];
-for (let i = 0; i < 20; i++) {
+for (let i = 0; i < 20 && on("labels"); i++) {
   const style = `<style>.pre::before{content:"Nr. "} .post::after{content:"%"} .euro{display:inline list-item;list-style-position:inside} .euro::marker{content:"€"}</style>`;
   const some = Array.from({ length: 30 }, () => Array.from({ length: 2 + upto(3) }, () => piece(true)).map(([j, w, t]) => [j.includes("input") ? "" : j, w, t]));
   // The names: the words of the label with or without its spaces, its capitals, its signs.
@@ -278,6 +295,63 @@ for (let i = 0; i < 20; i++) {
     label ? both++ : left++;
   }
 }
-console.log(`labels: ${left} left to the name of the field and ${both} shown, ${wrong - since} wrongly`);
+// Two labels make one name. Spaces and capitals may differ in it, and nothing else.
+let [within, beside2] = [0, 0];
+const like = (shown) => {
+  const parts = shown.trim().split(" ").map((w) => [...w].map((c) => c.replace(/[$()*+./?[\\\]^{|}]/, "\\$&")).join("\\s*").replace(/(\d)\\s\*(?=\d)/g, "$1"));
+  const body = parts.reduce((a, p) => a + (/\d$/.test(a) && /^\d/.test(p) ? "\\s+" : "\\s*") + p);
+  return new RegExp(`(?<!${/^\d/.test(body) ? "\\d" : "[]"})${body}(?!${/\d$/.test(body) ? "\\d" : "[]"})`, "iu");
+};
+for (let i = 0; i < 20 && on("labels"); i++) {
+  const some = Array.from({ length: 30 }, () => {
+    const c = Array.from({ length: 2 + upto(3) }, () => piece(false)).map(([j, w, t]) => [j.includes("input") ? "" : j, w, t]);
+    // The second is the first with one other space, so that either may hide the other.
+    const d = c.map((p) => [...p]);
+    d[upto(d.length)][0] = any(["", " ", "&nbsp;", "<i style='display:inline-block;width:20px'></i>"]);
+    return [html(c), html(d)];
+  });
+  await open(`/two-${i}`, some.map(([c, d], k) => `<h3>P ${k}</h3><p>${c}</p><h3>P ${k}</h3><p>${d}</p><h3>L ${k}</h3><label for="f${k}">${c}</label><hr><label for="f${k}">${d}</label><hr><input type="checkbox" id="f${k}">`).join("\n"));
+  const parts = (await whole()).split(/^### [PL] \d+$/m).slice(1).map((t) => t.trim().replace(/\[image "(.*?)"\]/g, "$1").replace(/\s+/g, " "));
+  for (let k = 0; k < 30; k++) {
+    const [one, two, all] = parts.slice(3 * k, 3 * k + 3), at = all.search(/\[e\d+ checkbox/);
+    const label = all.slice(0, at), name = all.slice(at).match(/checkbox "(.*?)" unchecked/)?.[1] ?? "";
+    for (const shown of [one, two]) {
+      if (label.includes(shown)) beside2++;
+      else if (like(shown).test(name)) within++;
+      else say("labels: two", i, k, JSON.stringify({ shown, label, name }), some[k]);
+    }
+  }
+}
+if (on("labels")) {
+  console.log(`labels: ${left} left to the name of the field and ${both} shown, ${wrong - since} wrongly`);
+  console.log(`        of two for one field ${within} are in its name and ${beside2} shown`);
+}
+
+// ---- parts
+
+const earlier = wrong;
+let cards = 0;
+for (let i = 0; i < 20 && on("parts"); i++) {
+  const card = (k) => {
+    const bits = Array.from({ length: 2 + upto(4) }, (_, n) => {
+      const c = html(Array.from({ length: 1 + upto(2) }, () => piece(true))).replaceAll("<input hidden>", "");
+      const label = `<label for="o${i}x${k}x${n}"${upto(4) ? "" : ' style="cursor:pointer"'}>${c}${any(["", `<span style="cursor:pointer" tabindex="-1">${html([piece(true)])}</span>`, "<button>Go</button>"])}</label>`;
+      return any([c, label, label, `<p>${label}</p>`, `<button aria-label="Open">${c}</button>`, `<div onclick="1" style="cursor:pointer">${label}</div>`]);
+    });
+    // Each label names a field that stands outside the card, by the same words or by its own.
+    const fields = bits.map((_, n) => `<input type="checkbox" id="o${i}x${k}x${n}"${upto(3) ? "" : ' aria-label="Other"'}>`).join("");
+    return `<h3>At ${k}</h3><div onclick="1" id="c${k}" style="cursor:pointer">${bits.join(any(["", " ", "<br>"]))}</div><h3>Fields</h3>${fields}`;
+  };
+  await open(`/parts-${i}`, Array.from({ length: 10 }, (_, k) => card(k)).join("\n"));
+  const all = (await whole()).split(/^### At \d+$/m).slice(1).map((t) => t.split("### Fields")[0].trim());
+  for (let k = 0; k < 10; k++, cards++) {
+    const part = (await ok("observe", { scope: { css: `#c${k}` }, maxBytes: 60000 })).page.trim();
+    if (part !== all[k]) say("parts:", i, k, JSON.stringify(all[k]), "alone", JSON.stringify(part));
+  }
+  // None of it is another element for having been read twice.
+  const again = (await whole()).split(/^### At \d+$/m).slice(1).map((t) => t.split("### Fields")[0].trim());
+  all.forEach((t, k) => t === again[k] || say("parts:", i, k, JSON.stringify(t), "later", JSON.stringify(again[k])));
+}
+if (on("parts")) console.log(`parts: ${cards} cards, ${wrong - earlier} differ when read alone`);
 await schlub.close();
 process.exit(wrong ? 1 : 0);

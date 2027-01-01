@@ -22,29 +22,29 @@ The first column is the [review's own probe](../../architecture-review/README.md
 
 | Page | A0 | Page view | Answer, bytes: A0, page | Peak memory: A0, page |
 | --- | --- | --- | --- | --- |
-| booking | 1.7 / 2.7 | 2.2 / 3.1 | 739, 624 | 7 MB, 6 MB |
-| dashboard | 1.5 / 2.1 | 1.4 / 2.2 | 393, 502 | 6 MB, 6 MB |
-| table | 8 / 9.6 | 10.1 / 11.5 | 2,618, 2,172 | 10 MB, 9 MB |
-| plainTable | 1.1 / 1.9 | 1.4 / 2.6 | 334, 331 | 6 MB, 6 MB |
-| article | 3.7 / 4.8 | 4.8 / 5.8 | 2,126, 6,783 | 8 MB, 8 MB |
-| widgets | 1.1 / 2 | 1.4 / 2.1 | 347, 464 | 6 MB, 6 MB |
-| inlineError | 1.3 / 2.6 | 1.4 / 2.6 | 532, 408 | 6 MB, 6 MB |
-| inlineResult | 1 / 1.5 | 0.9 / 2.2 | 401, 353 | 6 MB, 6 MB |
-| toast | 1.2 / 1.6 | 1.3 / 2.2 | 450, 365 | 6 MB, 6 MB |
-| newPage | 1 / 1.7 | 1.1 / 1.8 | 387, 353 | 6 MB, 6 MB |
-| frame | 1.1 / 2 | 1.6 / 2.6 | 537, 438 | 6 MB, 6 MB |
-| 1,000 rows | 180.6 / 208.2 | 220.5 / 246.7 | 4,987, 7,573 | 81 MB, 79 MB |
-| 3,000 plain rows | 313.2 / 350.5 | 381.6 / 414.4 | 444, 7,586 | 132 MB, 133 MB |
-| 50,000 nodes | 2.2 / 814.3 (refused) | 285.8 / 1051 | 575, 7,676 | 22 MB, 99 MB |
-| 10,000 buttons in a line | 532 / 598.2 | 635.5 / 699.5 | 4,629, 6,892 | 228 MB, 229 MB |
-| one 5 MB text | 0.5 / 2269.4 (refused) | 90.4 / 2333.7 | 575, 6,506 | 22 MB, 47 MB |
-| nested 400 deep | 5.3 / 11.8 | 8.5 / 16 | 482, 449 | 8 MB, 8 MB |
-| changes without end | 10.3 / 14.6 | 47.8 / 61.6 | 5,257, 5,796 | 10 MB, 13 MB |
-| 1,000 frames | 168.4 / 375.8 | 252 / 490.3 | 5,599, 7,542 | 19 MB, 36 MB |
+| booking | 1.7 / 3.1 | 2.1 / 3.5 | 739, 624 | 7 MB, 7 MB |
+| dashboard | 1.3 / 1.8 | 1.6 / 3.5 | 393, 502 | 6 MB, 7 MB |
+| table | 8.1 / 10.3 | 10.7 / 13.3 | 2,618, 2,173 | 10 MB, 10 MB |
+| plainTable | 1.3 / 2.1 | 1.5 / 2.1 | 334, 331 | 6 MB, 6 MB |
+| article | 3.9 / 5.2 | 4.8 / 6.1 | 2,126, 6,783 | 8 MB, 8 MB |
+| widgets | 1.2 / 1.9 | 1.1 / 1.9 | 347, 464 | 6 MB, 6 MB |
+| inlineError | 1.1 / 1.7 | 1.3 / 2.9 | 532, 408 | 6 MB, 7 MB |
+| inlineResult | 0.9 / 1.4 | 1.4 / 2 | 401, 353 | 6 MB, 6 MB |
+| toast | 0.9 / 1.7 | 1 / 2.3 | 450, 365 | 6 MB, 6 MB |
+| newPage | 1 / 1.6 | 1.2 / 2 | 387, 353 | 6 MB, 6 MB |
+| frame | 1.2 / 2.3 | 1.7 / 3 | 537, 438 | 6 MB, 7 MB |
+| 1,000 rows | 182 / 207.2 | 242.1 / 258.8 | 4,987, 7,573 | 81 MB, 79 MB |
+| 3,000 plain rows | 317.5 / 350 | 384.1 / 424.1 | 444, 7,586 | 132 MB, 133 MB |
+| 50,000 nodes | 1.9 / 767.8 (refused) | 283.9 / 1049.9 | 575, 7,676 | 22 MB, 100 MB |
+| 10,000 buttons in a line | 534.1 / 603.8 | 633.1 / 702.5 | 4,629, 6,892 | 229 MB, 229 MB |
+| one 5 MB text | 0.4 / 2253.6 (refused) | 94.3 / 2339.6 | 575, 6,506 | 22 MB, 48 MB |
+| nested 400 deep | 4.9 / 11.2 | 8.9 / 13 | 482, 449 | 8 MB, 9 MB |
+| changes without end | 12.8 / 14.9 | 53.7 / 68.9 | 5,298, 5,890 | 11 MB, 13 MB |
+| 1,000 frames | 179.4 / 389.3 | 251.5 / 459.4 | 5,599, 7,542 | 20 MB, 37 MB |
 
-- **Slower by up to 2 ms on ordinary pages, and by 19% to 50% on the large tables, the long line and the many frames.** The deeply nested page takes 3 ms more, the one that never stops changing 38 ms more. That is above the 10% at which the plan asks for a reason. The view reads two things where A0 reads one: the accessibility tree and the layout snapshot. The snapshot is the smaller part, about a quarter of the tree's time and a sixth of its size. On the page that never stops changing it reads up to three times, to give as many controls a handle as it can.
+- **Slower by up to 3 ms on ordinary pages, and by 19% to 40% on the large tables, the long line and the many frames.** The deeply nested page takes 4 ms more, the one that never stops changing 41 ms more. That is above the 10% at which the plan asks for a reason. The view reads two things where A0 reads one: the accessibility tree and the layout snapshot. The snapshot is the smaller part, about a quarter of the tree's time and a sixth of its size. On the page that never stops changing it reads up to three times, to give as many controls a handle as it can.
 - **Two of the large pages were refused before** (`budget_exceeded`) and are now read, without handles. Most of their first read is the attempt to read the tree, in both builds.
-- **Memory** of Schlub's own process is A0's on ordinary pages and on large tables. It is 17 MB more with 1,000 frames and 25 to 78 MB more where A0 refuses.
+- **Memory** of Schlub's own process is A0's on ordinary pages and on large tables. It is 17 MB more with 1,000 frames and 26 to 78 MB more where A0 refuses.
 
 ## A defect found on the way
 
@@ -88,9 +88,9 @@ The rule is written at `roleless` in `src/browser/page.rs`. It costs nothing bey
 
 ## Tests
 
-`tests/s13b_page_view.rs` (18, with Chrome) and unit tests in `browser::page`, `browser::told`, `browser::refs` and `adapter::mcp`. Checked that they fail without the code they cover. For the first version the escape for page text, the withholding of a value without an accessibility node, the row count at a cut and the count of undrawn text were each removed. For the second review's fixes eight were: withholding by place, names made without values, the surroundings of a scoped read, the comparison of drawn words, rows that hold lines of their own, the cut at the page limit, the count of `aria-hidden` text and of repeated labels. For the third review's fixes thirteen were, one for each rule that changed, ten for the fourth's and thirteen for the fifth's, six for its re-check's and fourteen for the last look's. Each time the matching test failed.
+`tests/s13b_page_view.rs` (19, with Chrome) and unit tests in `browser::page`, `browser::told`, `browser::refs` and `adapter::mcp`. Checked that they fail without the code they cover. For the first version the escape for page text, the withholding of a value without an accessibility node, the row count at a cut and the count of undrawn text were each removed. For the second review's fixes eight were: withholding by place, names made without values, the surroundings of a scoped read, the comparison of drawn words, rows that hold lines of their own, the cut at the page limit, the count of `aria-hidden` text and of repeated labels. For the third review's fixes thirteen were, one for each rule that changed, ten for the fourth's and thirteen for the fifth's, six for its re-check's, fourteen for the third look's and sixteen for the fourth's. Each time the matching test failed, or the check in the debug build stopped it.
 
-`node probe.mjs <schlub>` tries five rules on pages made by machine, in under a minute: a withheld value in 459 combinations of field and label, pieces of marks spread over random elements, the count of what a record view leaves out, the life of a handle while the content around it changes, and labels beside fields with almost the same name. On the build the third review read it found 51 names with a value in them and 193 copied headings or marks, and counts that were too low. On this one it finds none.
+`node probe.mjs <schlub>` tries six rules on pages made by machine, in about a minute: a withheld value in 493 combinations of field and label, pieces of marks spread over random elements, the count of what a record view leaves out, the life of a handle while the content around it changes, labels beside fields with almost the same name, and cards read alone and with the whole page. On the build the third review read it found 51 names with a value in them and 193 copied headings or marks, and counts that were too low. On this one it finds none.
 
 The tool list with the switch is within its ceiling of 16,384 bytes with a file grant, and the instructions within 1,024.
 
@@ -217,13 +217,33 @@ Found with them by the stricter probe and by reading the writer again: a browser
 
 The probe has a fifth part now, 600 labels beside fields with almost the same name, and uses a third of the handles before the page is read again. In four runs with different seeds it tried 7,200 handles and 2,400 labels and found nothing wrong. In the build of the fifth round it finds 89 and 214.
 
+### Fourth look, eight more
+
+Six blockers and two smaller ones. Most came from comparing only a part of what a line says, by one rule when it was written and by another when it was checked. A handle now has one digest of all that its line says beside the role and name, made by the same code both times and compared whole.
+
+| Defect | Now |
+| --- | --- |
+| An empty message in the middle of a number counted as a space: `Pay 123 USD` and `Pay 1 23 USD` were the same | What has no content leaves no trace |
+| `A \| B` and `C` in two cells were the same as `A` and `B \| C` | The edge of a cell is counted as a sign that page text cannot have |
+| `⚙` got the tooltip `Delete order 17` and kept its handle | A tooltip that the line gains or loses counts |
+| A card with a field's label in it read one way with the page and another way alone, and each reading ended the handle of the other | In something clickable a label is always written. What a card says no longer depends on what else is read |
+| `Pay 1 99 USD`, one of two labels of a box, was left out because the browser's name had the words in one place and the numbers in another | One place must have both, each number whole |
+| A choice in a closed list, named by a paragraph with a card number in it, was listed with the number | Choices are named under the rule for all names |
+| A button lost its handle when a name equal to its text was taken away, though its line stayed | The same line is the same digest, whoever gave the name |
+| The price in a button, as the name of a picture, was missing when the author had named the button | The content follows: `[e4 button "Show"] Buy [image "Price 17"]` |
+
+Found while fixing them: a name that its author gave and that says more than the content was left out when the content took several lines.
+
+Debug builds now read the digest off the finished lines of every control and box, wherever nothing but text, pictures and cells stands in them, and stop when it differs. All browser tests and two runs of the probe ran under that check. The probe changes tooltips, uses table rows and empty messages, no longer skips the lists of choices, tries two labels for one field, and has a sixth part: 200 cards with labels in them, read alone and with the page. Six runs with different seeds tried 10,800 handles, 3,600 single labels, 7,200 labels in pairs and 1,200 cards, and found nothing wrong. In the build before, one run finds 11 choices with a value, 14 handles and 216 differences between a card and its page. It does not find the pair of labels there, which a test covers.
+
 One thing is accepted: a button that is known by the name the browser made of its text is checked by that name alone, as in every other view. If only a space that the name does not have appears on the page, its handle stays until the page is read again.
 
 ## Found on main, not changed here
 
 A button is refused as covered by itself when the click would land on text from a stylesheet ([issue #40](https://github.com/Cheeks2184/Schlub/issues/40)). Nothing is sent.
 
-The semantic view shows a card number in two places where the page view withholds it. Changing the older view changes a default answer, so both wait for the maintainer.
+The semantic view shows a card number in three places where the page view withholds it. Changing the older view changes a default answer, so all three wait for the maintainer.
 
 - A field in a **closed** shadow root: the search for protected fields cannot look there.
 - A protected field that stands **in the label of another control**: the browser makes the control's name from the label, the typed number included.
+- A protected field in a paragraph **that names a choice** of a closed list: the list has the choice by that name.

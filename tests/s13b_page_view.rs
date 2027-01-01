@@ -622,6 +622,54 @@ async fn a_handle_is_checked_by_writing_its_line_again() {
     h.close().await;
 }
 
+/// R1, R2, R4, R5: the places where a line and its handle, or the whole page and a
+/// part of it, once said different things.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_line_its_handle_and_a_part_of_the_page_agree() {
+    let h = H::page_view().await;
+    h.go("edges").await;
+    let d = h.read().await;
+    let page = text(&d);
+    for words in [
+        // A message without content parts no number.
+        "clickable \"Pay 123 USD\"]",
+        "clickable \"Buy 123 USD\"]",
+        "clickable] A \\| B | C",
+        // A name that two labels make says "1 99" of the other one.
+        "Pay 1 99 USD [e",
+        "checkbox \"Pay 199 USD Was 1 99 USD\"",
+        // A choice that is named by a paragraph with a card number in it.
+        "options (\"Blue\", \"Keep on file\")",
+        // Its author names the button and not the price in it.
+        "button \"Show\"] Buy [image \"Price 17\"]",
+    ] {
+        assert!(page.contains(words), "{words}: {page}");
+    }
+    assert!(!page.contains("SECRET"), "{page}");
+    // A card has the words of a label whether its field is read too or not, and
+    // is the same card in both.
+    let bag = card(page, "] Bag Wrap1 [");
+    let part = h.ok("observe", json!({"scope": {"css": "#bag"}})).await;
+    let line = page.lines().find(|l| l.contains("] Bag ")).expect("found above");
+    assert_eq!(text(&part).lines().next(), Some(line), "{part}");
+    let of = |w: &str| handle(page, w).unwrap_or_else(|| panic!("{w}: {page}"));
+    let own = of("\"Order 17\"");
+    let go = ["\"Pay 123 USD\"", "\"Buy 123 USD\"", "] A \\| B | C", "clickable \"⚙\"", "button \"Show\""].map(of);
+    h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Small things"}})).await;
+    for r in go.iter().chain([&bag, &own]) {
+        h.ok("act", json!({"kind": "click", "target": {"ref": r}})).await;
+    }
+    // Who gave the name makes no difference to a line that reads the same.
+    let again = h.read().await;
+    assert_eq!(handle(text(&again), "\"Order 17\""), Some(own), "{again}");
+    h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Other things"}})).await;
+    for r in &go {
+        let o = h.call("act", json!({"kind": "click", "target": {"ref": r}})).await;
+        assert_eq!((code(&o), o.effect), ("stale_ref", Effect::None), "{}", show(&o));
+    }
+    h.close().await;
+}
+
 /// R1, R2: what a label shows is left to its field's name only if that says it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_label_is_shown_unless_the_name_of_its_field_says_it() {
