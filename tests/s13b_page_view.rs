@@ -463,6 +463,10 @@ async fn what_a_line_says_holds_for_its_handle_and_its_field() {
     let shown = text(&wide).lines().filter(|l| l.contains(".39")).count();
     assert!(text(&wide).contains(&format!("[+ {} more rows of this table; ", 60 - shown)), "{wide}");
     assert!(text(&wide).lines().next().unwrap().contains("c0.0 | c0.1 | c0.2"), "{wide}");
+    // And one whose cell holds lines of its own, here those of a frame.
+    let tall = h.ok("observe", json!({"scope": {"css": "#tall"}, "maxNodes": 50})).await;
+    assert!(text(&tall).starts_with("r0\n[f"), "{tall}");
+    assert!(text(&tall).contains("[+ the rest of this row and 3 more rows of this table; "), "{tall}");
     h.close().await;
 }
 

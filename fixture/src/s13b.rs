@@ -226,11 +226,12 @@ const ODD: &str = r##"<h1>Odd</h1>
 <button onclick="document.getElementById('end').lastChild.data = ' bin 42'">Swap end</button>
 <section><label>Town <input></label><p>Town</p><p aria-hidden="true">Drawn, and hidden from assistive software</p></section>
 <div id="nested"></div><p>After the nested lists</p>
-<table id="wide"></table>
+<table id="wide"></table><table id="tall"></table>
 <script>document.getElementById('hint').placeholder = 'hint '.repeat(6600);
 document.getElementById('end').append('word '.repeat(300), ' bin 17');
 document.getElementById('nested').innerHTML = Array(40).fill('<div role="combobox" aria-expanded="true" aria-label="' + 'L'.repeat(950) + '">').join('') + '<button>Innermost</button>' + '</div>'.repeat(40);
-document.getElementById('wide').innerHTML = Array.from({length: 60}, (_, i) => '<tr>' + Array.from({length: 40}, (_, k) => `<td>c${i}.${k}</td>`).join('') + '</tr>').join('');</script>"##;
+document.getElementById('wide').innerHTML = Array.from({length: 60}, (_, i) => '<tr>' + Array.from({length: 40}, (_, k) => `<td>c${i}.${k}</td>`).join('') + '</tr>').join('');
+document.getElementById('tall').innerHTML = Array.from({length: 5}, (_, i) => `<tr><td>r${i}</td><td><iframe height="40" srcdoc="${'<p>a line of its own</p>'.repeat(40)}"></iframe></td></tr>`).join('');</script>"##;
 
 fn large(kind: &str) -> String {
     let write = match kind {

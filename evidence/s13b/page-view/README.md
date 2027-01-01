@@ -88,7 +88,7 @@ The rule is written at `roleless` in `src/browser/page.rs`. It costs nothing bey
 
 ## Tests
 
-`tests/s13b_page_view.rs` (13, with Chrome) and unit tests in `browser::page`, `browser::refs` and `adapter::mcp`. Checked that they fail without the code they cover: the escape for page text, the withholding of values, the row count at a cut, and the count of undrawn text were each removed, and the matching test failed.
+`tests/s13b_page_view.rs` (13, with Chrome) and unit tests in `browser::page`, `browser::refs` and `adapter::mcp`. Checked that they fail without the code they cover. For the first version the escape for page text, the withholding of a value without an accessibility node, the row count at a cut and the count of undrawn text were each removed. For the second review's fixes eight were: withholding by place, names made without values, the surroundings of a scoped read, the comparison of drawn words, rows that hold lines of their own, the cut at the page limit, the count of `aria-hidden` text and of repeated labels. Each time the matching test failed.
 
 The tool list with the switch is within its ceiling of 16,384 bytes with a file grant, and the instructions within 1,024.
 
