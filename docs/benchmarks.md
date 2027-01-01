@@ -102,7 +102,7 @@ The agent receives the task, the tool list and the server's own instructions. No
 | Suite | Content | Role |
 | --- | --- | --- |
 | R0 Development | The existing T1–T8 and L1–L4 tasks and their visible variants | Continuity with [D12](decisions/D12-whole-task-comparison.md) and regressions. Never a claim on its own. Its visible variants answer in a status line, which Schlub's default view happens to show, so the suite could not reveal the fault S13b corrects |
-| R0b Page development | Independently written pages and tasks whose text and results sit in ordinary elements ([E2 and E3](#s13b-experiments)). To be written | Development of S13b. Unseen parts move here once used |
+| R0b Page development | Independently written pages ([E2](#s13b-experiments)), and tasks with their own pages (E3), to be written when E3 approaches | Development of S13b. Unseen parts move here once used |
 | R1 Held-out | Suite 2, sealed on the benchmark host on 2026-12-25: 20 loopback tasks, five seeds (100 task-seeds), written by an independent agent outside this repository. Manifest SHA-256 `ccdb60ade42961992ad77f386a8473eb0ff4b2f7f5a941a7a8cb45462fd37e04`. Run through `bench/agent/run.mjs --heldout`. Suites 1 (18 tasks) and 2 are consumed (below); the next confirmation, S13b's [E7](#e7--does-it-hold-on-unseen-tasks), needs suite 3, not yet commissioned | Confirmation, once per stage. See [integrity](#held-out-integrity) |
 | R2 Site replicas | A stratified sample of [WebArena-Verified](https://github.com/ServiceNow/webarena-verified) self-hosted sites with deterministic graders | Long tasks on applications this project did not write |
 | R3 Archived public pages | Recorded pages (articles, documentation, search results, product and listing pages, consent banners, challenge interstitials) replayed from a local server under stand-in public addresses | Reading, extraction, obstruction and public-mode tasks without the live web |
@@ -266,11 +266,11 @@ Replayed pages lack live timing, personalization and bot defenses. Self-hosted r
 
 ## S13b experiments
 
-**Approved for planning in [D18](decisions/D18-page-interface.md) on 2026-12-27. E1 and the preparation of E2 were approved on 2026-12-28. Nothing here has run, and no model run is authorized.** The stage is in the [roadmap](roadmap.md#s13b--page-interface), the build order in the [handoff](s13b.md). E numbers come from the [architecture review](s13-architecture-review.md#7-experiments). Where the two differ, this page applies.
+**Approved for planning in [D18](decisions/D18-page-interface.md) on 2026-12-27. E1 is done, and E2's pages are being prepared. Nothing else here has run, and no model run is authorized.** The stage is in the [roadmap](roadmap.md#s13b--page-interface), the build order in the [handoff](s13b.md). E numbers come from the [architecture review](s13-architecture-review.md#7-experiments). Where the two differ, this page applies.
 
 | | Question | Model | Who runs it | State |
 | --- | --- | --- | --- | --- |
-| E1 | Did needed text fail to reach the agent in the sealed run? | No new session | Independent evaluator only | **Approved 2026-12-28,** comparison totals included. Not started |
+| E1 | Did needed text fail to reach the agent in the sealed run? | No new session | Independent evaluator only | **Done 2027-01-01. P1 rejected:** 7% to 10% of struggling sessions |
 | E2 | Is the page view complete and affordable? | No | Implementer, on independently written pages | Approved. Pages being prepared by an independent author |
 | E3 | Does showing the page, then the change, help? | Yes | Implementer | Needs authorization after E2 |
 | E4 | Does a simpler tool surface help beyond that? | Yes | Implementer | Needs authorization after E3 |
@@ -295,26 +295,30 @@ The brief is published with the evidence, so anyone can check that it does not l
 
 ### E1 · Did the text reach the agent?
 
-**Approved on 2026-12-28.** For the evaluator, who runs it separately. It uses the consumed suite 2 and adds no session.
+**Done on 2027-01-01 by the independent evaluator ([record](https://github.com/Cheeks2184/Schlub/blob/t3/s13b-e1-needed-information/evidence/s13b/e1/README.md), on its own branch, not merged yet).** It used the consumed suite 2 and added no session. Approved on 2026-12-28, with the same totals for sessions that did not struggle.
 
-1. **Fix the list first.** For each task, list the facts and results a correct session needs, from the suite's own pages. S13's evaluator has already read transcripts, so the list comes from someone who has not: the suite's author, or another person the maintainer gives sealed access. Record its hash before counting.
-2. **Count, per model arm and Schlub build:**
-   - *Struggling sessions:* failed, stopped at a limit, or with a recovery loop (two or more tool errors in a row).
-   - *Of those, uninformed sessions:* a listed fact or result was on a page the agent had open, and appeared in no Schlub answer before the failure or the first loop.
-   - *The same two counts for the other sessions,* as a comparison. They have no failure or loop to stop at, and counting to their end would give text more time to appear and make the two groups look more different than they are. So stop each at the number of tool calls at which that cell's struggling sessions failed or first looped, taken as the median, or at its end if that comes first.
-3. **Decide by text match.** Two readers who do not see each other's answers settle what the match cannot: the evaluator and a second reader the maintainer names, neither of them an implementer or the reviewer. Report how often they agreed.
-4. **Publish only the four totals per cell.** Merge cells with fewer than five sessions in either group. Name no task, page or wording.
+**The method, as fixed before the count:**
 
-**Reading it.** Fixed before any total is known, over all cells together and then per arm:
+1. **The list first.** For each task, the facts and results a correct session needs, from the suite's own pages, by someone who has read no transcript. Hashed before counting.
+2. **The count,** per model and Schlub build. *Struggling sessions* failed, stopped at a limit, or had a recovery loop (two or more tool errors in a row). Of those, *uninformed sessions* had a listed fact or result on an open page that no Schlub answer gave before the failure or the first loop.
+3. **Text match, then two readers** who do not see each other's answers. Neither is an implementer or the reviewer.
+4. **Totals only.** No task, page or wording is named.
 
-| Uninformed share of the struggling sessions | Reading |
-| --- | --- |
-| At least 50%, and at least 20 points above the other sessions | Missing text and trouble go together (P1 supported) |
-| At least 50%, without that lead | Text is often missing, whether or not the session struggles. P1 is not supported |
-| 25% to 50% | Unclear. S13b continues as planned |
-| Below 25% | P1 is rejected, and the order of S13b is reconsidered |
+**The rule, published before the count:** at least 50%, P1 supported. Below 25%, P1 rejected and the order of S13b reconsidered. Between, unclear.
 
-**This is evidence of association, not proof of a cause.** Nobody assigned sessions to see or miss text. Harder tasks may both hide more text and cause more failures, sessions on one task resemble each other, and a missing fact need not be the one the agent stumbled over. E3 tests the cause, because there only the view differs.
+**The result: P1 is rejected.**
+
+| | Evaluator | Second reader |
+| --- | --- | --- |
+| Uninformed, of 166 struggling sessions | 16 (10%) | 12 (7%) |
+| Uninformed, of 434 other sessions (estimate) | 9% | 4% |
+
+- **The review's leading explanation does not hold for that run.** Text missing from Schlub's answers was rare among struggling sessions, and about as common among the others.
+- **In 106 of the 166, nothing needed had been on the screen yet.** Of 113 loops, 68 began at the second or third call. E1 cannot say why. It does point away from what answers leave out, and toward what happens in the first calls.
+- **Limits.** The uninformed sessions come from five tasks (95% interval 2% to 26%, or 1% to 20%). Counting text in closed parts of a page would give 27% or 24%. Where something needed was on the page, 27% or 20% were uninformed, a split made after the count.
+- **Association, not cause.** Nobody assigned sessions to see or miss text. The low share does not show that a complete page would not help, just as a high one would not have shown that it would. E3 tests that.
+
+What follows for the order is the [maintainer's decision](decisions/D18-page-interface.md#after-e1).
 
 ### E2 · Is the page complete and affordable?
 
@@ -365,7 +369,7 @@ Between the two: revise once on the open half, freeze again and measure on newly
 | Sessions | 40 × 3 × 3 arms × 2 models = 720, plus 40 × 3 = 120 on Opus. 840 in all, after a pilot of 40 × 2 tools = 80 |
 | First measure | [Calls per success](#the-first-measure) |
 | Also | Tokens per success. Refused and malformed calls per session. Correct reports. Every repeated write, examined by hand |
-| If E1 reported below 25% | The maintainer may run E4 before E3. A1 as built is then the control, and A0 and both rivals run too, so that A is still tested: five arms, 1,400 sessions and a pilot of 160 with A0, A1 and both rivals. Both lists of [bench work](s13b.md#5--bench-support) come first |
+| E1 reported below 25% | The maintainer may run E4 before E3. A1 as built is then the control, and A0 and both rivals run too, so that A is still tested: five arms, 1,400 sessions and a pilot of 160 with A0, A1 and both rivals. Both lists of [bench work](s13b.md#5--bench-support) come first |
 
 ### The first measure
 

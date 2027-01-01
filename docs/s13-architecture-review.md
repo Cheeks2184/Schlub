@@ -1,6 +1,6 @@
 # Architecture review after the S13 sealed confirmation
 
-**Status: approved by the maintainer on 2026-12-27, with changes.** [D18](decisions/D18-page-interface.md) records the decisions, and the plan now lives in the [roadmap](roadmap.md#s13b--page-interface), the [S13b handoff](s13b.md) and the [benchmark page](benchmarks.md#s13b-experiments). Where they differ from this page, they apply. Sections 1 to 10 are the review as submitted. [Section 11](#11-after-the-review) lists what was confirmed, corrected and changed.
+**Status: approved by the maintainer on 2026-12-27, with changes.** [D18](decisions/D18-page-interface.md) records the decisions, and the plan now lives in the [roadmap](roadmap.md#s13b--page-interface), the [S13b handoff](s13b.md) and the [benchmark page](benchmarks.md#s13b-experiments). Where they differ from this page, they apply. Sections 1 to 10 are the review as submitted. [Section 11](#11-after-the-review) lists what was confirmed, corrected and changed. **The ranking in section 4 did not hold:** E1 found that hidden text (H1, H2) explains little of the sealed gap.
 
 An independent review of main `82ff282` and of [PR #21](https://github.com/Cheeks2184/Schlub/pull/21) at `6284831`. It changes no code, benchmark, gate, roadmap or existing PR. No model was run. Of the sealed evaluation, only the [published aggregates](../evidence/s13/sealed-rescore/README.md) were read.
 
@@ -457,6 +457,7 @@ Added 2026-12-28, after the maintainer's decision.
 | E3 judges the page view by recovery loops, "from 20 to 10 or fewer" | Those figures come from the sealed suite, and a loop is two refused calls in a row, which the call format affects more than the view. E3 now looks first at browser calls per success, against the control in its own run |
 | E5 compares two wordings with a model | Repeated writes are too rare for that. It is now a scripted check |
 | E1 needs two totals | It also needs the same share among sessions that did *not* struggle. Otherwise hidden text may look like a cause when it is only common |
+| H1 and H2 explain a "medium to high" share of the gap (section 4) | Not in the sealed run. [E1](benchmarks.md#e1--did-the-text-reach-the-agent) found needed text missing in 7% to 10% of struggling sessions. The faults are real. Their share is low. Added 2027-01-01 |
 | "Below 25%, run E4 before building B" | E4 needs B. The [handoff](s13b.md#stopping-points) now says: finish A's corrections, then test a thin version of B |
 
 **Changed in planning**
