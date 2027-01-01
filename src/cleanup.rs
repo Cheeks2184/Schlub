@@ -458,6 +458,17 @@ mod tests {
             assert!(std::time::Instant::now() < deadline, "the stand-in browser never led its session");
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
+        // And the helper must have its command line: `spawn` returns when the
+        // child has let go of this process's memory, and the kernel fills in
+        // `/proc/PID/cmdline` up to some milliseconds later.
+        let names_profile = || {
+            let line = std::fs::read(format!("/proc/{}/cmdline", helper.id())).unwrap_or_default();
+            line.split(|b| *b == 0).any(|a| a == profile_arg.as_bytes())
+        };
+        while !names_profile() {
+            assert!(std::time::Instant::now() < deadline, "the stand-in helper never got its command line");
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
         // A recorded browser whose number now belongs to a process that
         // started at another time (a reused pid): its session is left alone,
         // and only the helper naming the profile is the root's.
