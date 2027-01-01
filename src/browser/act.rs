@@ -2803,6 +2803,11 @@ impl Session {
         // Undoes the press and the interception on every way out, this future
         // being dropped included.
         let held = HeldDrag { session: self, release: release.clone(), pressed: std::sync::atomic::AtomicBool::new(false) };
+        // The documents both ends are in. Waiting for the guard can take as long
+        // as the action may (issue #28), and the page may leave meanwhile: what
+        // was picked up here must not be dropped on whatever page came next.
+        let documents = || (self.current_loader(), self.guard_world(src.t.backend), self.guard_world(dest.t.backend));
+        let picked_up_in = documents();
         self.page("Input.setInterceptDrags", json!({"enabled": true}), deadline).await.map_err(|e| dispatch_err(e.into()))?;
         let result = self
             .guarded(&src, PRESS_EVENTS, Proof::PressOnly, mark, deadline, |s| {
@@ -2843,6 +2848,14 @@ impl Session {
         if let (Ok(_), Some(data)) = (&result, &intercepted) {
             mode = "html";
             for kind in ["dragEnter", "dragOver", "drop"] {
+                if documents() != picked_up_in {
+                    dropped = Err(BrowserError::new(
+                        ErrorCode::OutcomeUnknown,
+                        "The page was replaced during the drag, so Schlub did not drop the item. Check the page before retrying.",
+                    )
+                    .phase("dispatch"));
+                    break;
+                }
                 if let Err(e) = self.page("Input.dispatchDragEvent", json!({"type": kind, "x": bx, "y": by, "data": data}), deadline).await
                 {
                     dropped = Err(dispatch_err(e.into()));

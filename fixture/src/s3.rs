@@ -243,7 +243,7 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx, shut
                 _ = shutdown.changed() => return Ok(()),
             }
             if query_param(query, "page") == Some("1") {
-                let html = document("hold", "Statement", 1, "", "<h1>Statement</h1>", "");
+                let html = document("hold", "Statement", 1, "", "<h1>Statement</h1>", HOLD_JS);
                 return respond(stream, "200 OK", "text/html; charset=utf-8", "", html.as_bytes()).await;
             }
             respond_no_content(stream).await
@@ -1535,6 +1535,7 @@ document.getElementById('ok').addEventListener('click', () => tip.close());
 /// in a tab that a page opened: follow `Another tab` first). `during=input` works inside
 /// the input's own handler instead, so the browser has not yet reported the
 /// input as handled. `Statement` leads to a page the server takes 2 s to send.
+/// Starting to drag `Parcel` leads there too, with the drag still under way.
 fn busy_page(query: &str, seed: u32) -> Result<String, PageError> {
     let ms = param_u32(query, "ms", 2000, 20_000)?;
     let typing = param_u32(query, "typing", ms.min(2000), 20_000)?;
@@ -1555,6 +1556,7 @@ fn busy_page(query: &str, seed: u32) -> Result<String, PageError> {
 <button type="button" id="save">Save</button>
 <button type="button" id="handle">Handle</button>
 <button type="button" id="shelf">Shelf</button>
+<button type="button" id="parcel" draggable="true">Parcel</button>
 <p><a href="" target="_blank" rel="opener">Another tab</a> <a href="/s3/hold?ms=2000&amp;page=1">Statement</a></p>
 <p role="status" id="result"></p>"##;
     let script = format!(
@@ -1589,10 +1591,24 @@ let dragging = false;
 document.getElementById('handle').addEventListener('mousedown', () => {{ dragging = true; }});
 document.getElementById('shelf').addEventListener('mousemove', () => {{ if (dragging) {{ dragging = false; work({ms}); }} }});
 document.getElementById('shelf').addEventListener('mouseup', () => ledger('released'));
+document.getElementById('parcel').addEventListener('dragstart', (e) => {{
+  e.dataTransfer.setData('text/plain', 'parcel');
+  ledger('dragstart');
+  location.href = '/s3/hold?ms=2000&page=1';
+}});
 "##
     );
     Ok(document("busy", "Busy", seed, "", body, &script))
 }
+
+/// The page `/s3/hold?page=1` sends takes a drop anywhere and records each
+/// drag event it receives as `dragged`: a drag that began on the page before it
+/// must not end here.
+const HOLD_JS: &str = r##"
+for (const type of ['dragenter', 'dragover', 'drop']) {
+  document.addEventListener(type, (e) => { e.preventDefault(); ledger('dragged', type); });
+}
+"##;
 
 // ---------------------------------------------------------------------------------------
 // huge: S4a scale coverage

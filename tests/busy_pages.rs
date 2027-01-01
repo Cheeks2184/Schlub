@@ -9,6 +9,7 @@
 //! | busy past the deadline | `a_page_busy_past_the_deadline_stays_unknown` |
 //! | cancelled while the read waits | `a_cancel_during_the_read_is_answered_at_once` |
 //! | what a cancelled action leaves in the page | `a_cancelled_action_leaves_no_guard_behind`, `a_cancelled_drag_lets_go` |
+//! | the page is replaced during a drag | `a_drag_never_drops_on_the_page_that_came_next` |
 //! | the browser dies meanwhile | `a_browser_lost_during_the_read_is_not_a_closed_tab` |
 //! | the page closes, leaves or opens a dialog meanwhile | `the_read_ends_when_no_answer_can_come` |
 //!
@@ -223,6 +224,28 @@ async fn a_cancelled_drag_lets_go() {
     let o = h.call("act", fill("Ada"), 60_000).await;
     assert!(o.ok, "{}", show(&o));
     assert_eq!(h.recorded("released", 1).await, 1, "let go, once");
+    h.close().await;
+}
+
+/// The page leaves while it is being dragged from, and the drag waits for its
+/// guard until the next page is there. That page takes drops, in the same
+/// place, and must receive nothing: the item was picked up on another page.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_drag_never_drops_on_the_page_that_came_next() {
+    let h = H::start().await;
+    h.go("ms=0").await;
+    let button = |name: &str| json!({"role": "button", "name": name});
+    let o = h.call("act", json!({"kind": "drag", "target": button("Parcel"), "to": button("Shelf")}), 30_000).await;
+    assert_eq!(h.recorded("dragstart", 1).await, 1, "the page's own drag began: {}", show(&o));
+    // The next page is there, and another action on it works: whatever it was
+    // sent before that, it has recorded.
+    let heading = json!({"kind": "visible", "target": {"role": "heading", "name": "Statement"}});
+    let w = h.call("wait", json!({"until": heading}), 10_000).await;
+    assert!(w.ok, "{}", show(&w));
+    let next = h.call("act", json!({"kind": "key", "key": "Tab"}), 10_000).await;
+    assert!(next.ok, "{}", show(&next));
+    assert_eq!(h.recorded("dragged", 0).await, 0, "nothing was dropped on it: {:?}", h.fx.snapshot().s3);
+    assert_eq!((code(&o), o.effect), ("outcome_unknown", Effect::Unknown), "{}", show(&o));
     h.close().await;
 }
 
