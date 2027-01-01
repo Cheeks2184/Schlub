@@ -1,0 +1,473 @@
+//! S13b increment 1: the page view (`docs/s13b.md`, `--experiment page-view`).
+//!
+//! | requirement | test |
+//! |---|---|
+//! | R1 the page is there | `all_visible_text_is_shown_in_reading_order`, `every_control_has_a_handle_that_operates_it`, `a_dialog_is_read_before_the_page_behind_it`, `parts_the_browser_has_not_laid_out_are_read` |
+//! | R2 nothing disappears silently | `a_cut_says_what_is_left_and_every_cursor_works`, `record_views_say_what_they_leave_out` |
+//! | R4 withheld values stay withheld | `no_withheld_value_is_shown_on_any_path` |
+//! | R5 a handle means what a ref means | `a_handle_is_stale_once_its_words_changed` |
+//! | R6 typed clients are not surprised | `without_the_switch_nothing_changes`, `every_adapter_offers_the_same_page_view` and the golden transcripts |
+//! | R7 bounded | `hostile_sizes_stay_bounded` (and `browser::page`'s unit tests for memory) |
+//! | R8 page text is data | `page_text_cannot_imitate_marks` |
+
+use std::io::{BufRead, BufReader, Write};
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+use schlub::client::{Call, Client};
+use schlub::protocol::outcome::{Effect, Outcome};
+use schlub_fixture::{Fixture, s13b};
+use serde_json::{Value, json};
+
+fn exe() -> PathBuf {
+    PathBuf::from(env!("CARGO_BIN_EXE_schlub"))
+}
+
+struct H {
+    fx: Fixture,
+    c: Client,
+}
+
+impl H {
+    async fn start(experiments: &[&str]) -> H {
+        let fx = Fixture::start().await.expect("fixture starts");
+        let mut b = Client::builder(exe()).allow_origin(&fx.allowed_origin()).allow_origin(&fx.second_origin());
+        if let Ok(e) = std::env::var("SCHLUB_TEST_ENGINE")
+            && !e.is_empty()
+        {
+            b = b.engine(&e);
+        }
+        for x in experiments {
+            b = b.experiment(x);
+        }
+        H { fx, c: b.spawn().await.expect("controller starts") }
+    }
+
+    async fn page_view() -> H {
+        H::start(&["page-view"]).await
+    }
+
+    async fn call(&self, op: &str, args: Value) -> Outcome {
+        self.c.call(Call::new(op, args).with_timeout(Duration::from_secs(20))).await.expect("transport works")
+    }
+
+    async fn ok(&self, op: &str, args: Value) -> Value {
+        let o = self.call(op, args.clone()).await;
+        assert!(o.ok, "{op} {args} failed: {}", show(&o));
+        o.data.unwrap_or(Value::Null)
+    }
+
+    async fn go(&self, page: &str) {
+        self.ok("navigate", json!({"kind": "go", "url": self.fx.s13b_url(page)})).await;
+    }
+
+    /// The default read, with room for the whole of an ordinary page.
+    async fn read(&self) -> Value {
+        self.ok("observe", json!({"maxBytes": 32768})).await
+    }
+
+    async fn close(self) {
+        self.c.close().await.expect("controller exits cleanly");
+    }
+}
+
+fn show(o: &Outcome) -> String {
+    serde_json::to_string(o).unwrap_or_default()
+}
+
+fn code(o: &Outcome) -> &str {
+    o.error.as_ref().map_or("", |e| e.code.as_str())
+}
+
+fn text(d: &Value) -> &str {
+    d["page"].as_str().unwrap_or_else(|| panic!("a page: {d}"))
+}
+
+/// The handle written just before `words`, on the same line.
+fn handle(page: &str, words: &str) -> Option<String> {
+    let line = page.lines().find(|l| l.contains(words))?;
+    let before = &line[..line.find(words)?];
+    let at = before.rfind("[e")?;
+    Some(before[at + 1..].split(' ').next()?.to_string())
+}
+
+/// Marks that carry a handle or are Schlub's own words: an opening bracket
+/// without a backslash, followed by what `is` accepts.
+fn marks(page: &str, is: impl Fn(&str) -> bool) -> usize {
+    page.match_indices('[').filter(|(i, _)| !page[..*i].ends_with('\\') && is(&page[i + 1..])).count()
+}
+
+fn is_handle(rest: &str) -> bool {
+    rest.strip_prefix('e').is_some_and(|r| r.starts_with(|c: char| c.is_ascii_digit()))
+}
+
+/// R1: every visible text, generated text, list numbers, `aria-hidden` text,
+/// both kinds of shadow root and frames included, in the order it is read.
+/// What nobody can see is counted, not shown.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn all_visible_text_is_shown_in_reading_order() {
+    let h = H::page_view().await;
+    h.go("page").await;
+    let d = h.read().await;
+    let page = text(&d);
+    let mut from = 0;
+    for words in s13b::SEEN {
+        let at = page[from..].find(words).unwrap_or_else(|| panic!("{words:?} after byte {from}: {page}"));
+        from += at;
+    }
+    assert!(!page.contains("UNSEEN"), "{page}");
+    // Hidden, transparent, for screen readers, clipped and far to the left.
+    // Without a box (not displayed, in a closed section) is not counted.
+    assert_eq!(d["undrawn"], 5, "{d}");
+    assert_eq!((d["view"].as_str(), d["truncated"].as_bool(), d["omitted"].as_u64()), (Some("page"), Some(false), Some(0)), "{d}");
+    assert!(page.contains("Zone | Price") && page.contains("Harbour | 41.20"), "a table keeps its rows: {page}");
+    // The address as the output policy allows: a query is there, and withheld.
+    assert!(page.contains("link \"returns\" /s13b/help?…"), "{page}");
+    assert!(!page.contains("token") && !page.contains("abc"), "{page}");
+    assert!(page.contains(&format!("frame {}]", h.fx.second_origin())), "{page}");
+    assert_eq!(page.matches("[end of frame f").count(), 2, "{page}");
+    assert_eq!(page.matches("button \"Framed button\"").count(), 2, "{page}");
+    // Reading again changes nothing, and one part alone reads the same way.
+    assert_eq!(h.read().await["revision"], d["revision"]);
+    let part = h.ok("observe", json!({"scope": {"role": "table"}})).await;
+    assert_eq!(text(&part), "Zone | Price\nHarbour | 41.20", "{part}");
+    h.close().await;
+}
+
+/// R1, R5: each control, with a role or without one, has a handle, and input
+/// through the handle reaches it. What does nothing has none.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn every_control_has_a_handle_that_operates_it() {
+    let h = H::page_view().await;
+    h.go("controls").await;
+    for name in s13b::CONTROLS {
+        let d = h.read().await;
+        let page = text(&d);
+        let words = match *name {
+            n if n.starts_with("served") => format!("S{}", &n[1..]),
+            "pressed by key" => "The one pressed by key".into(),
+            n => format!("The {n}"),
+        };
+        let r = handle(page, &words).unwrap_or_else(|| panic!("a handle for {words:?}: {page}"));
+        let act = match *name {
+            "pressed by key" => json!({"kind": "key", "target": {"ref": r}, "key": "Enter"}),
+            _ => json!({"kind": "click", "target": {"ref": r}}),
+        };
+        let o = h.call("act", act).await;
+        assert!(o.ok, "{name}: {}", show(&o));
+        // The one read the answer recommends shows the result, a plain paragraph.
+        let check = o.data.as_ref().map(|d| d["check"].clone()).unwrap_or_default();
+        assert_eq!(check, json!({"view": "page"}), "{}", show(&o));
+        let after = h.ok("observe", check).await;
+        assert!(text(&after).contains(&format!("did {name}")), "{name}: {}", text(&after));
+    }
+    let d = h.read().await;
+    let page = text(&d);
+    assert!(page.lines().any(|l| l == "Nothing happens here"), "{page}");
+    assert!(page.lines().any(|l| l == "A section that counts clicks"), "{page}");
+    h.close().await;
+}
+
+/// An open modal dialog is read first, and the page behind it is still there,
+/// without handles: nothing behind a modal dialog can be operated.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_dialog_is_read_before_the_page_behind_it() {
+    let h = H::page_view().await;
+    h.go("dialog").await;
+    let d = h.read().await;
+    let page = text(&d);
+    let at = |w: &str| page.find(w).unwrap_or_else(|| panic!("{w:?}: {page}"));
+    assert!(page.starts_with("[dialog \"Confirm\" over the page]"), "{page}");
+    assert!(at("This cannot be undone.") < at("[page behind the dialog]") && at("[page behind the dialog]") < at("Order 17"), "{page}");
+    assert!(at("Written on the page behind.") < at("[button \"Cancel order\"]"), "{page}");
+    assert_eq!(marks(page, is_handle), 1, "{page}");
+    // The record views do not show what is behind it, and say so.
+    let s = h.ok("observe", json!({"view": "semantic"})).await;
+    assert_eq!(s["leftOut"]["behindDialog"], true, "{s}");
+    let keep = handle(page, "button \"Keep it\"").unwrap();
+    h.ok("act", json!({"kind": "click", "target": {"ref": keep}})).await;
+    let d = h.read().await;
+    assert!(handle(text(&d), "button \"Cancel order\"").is_some() && !text(&d).contains("dialog"), "{d}");
+    h.close().await;
+}
+
+/// Parts far outside the window whose layout the browser skips: their text is
+/// read, nothing scrolls, and their controls are reached by scrolling there.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn parts_the_browser_has_not_laid_out_are_read() {
+    let h = H::page_view().await;
+    h.go("lazy").await;
+    let d = h.read().await;
+    let page = text(&d);
+    for i in 0..30 {
+        assert!(page.contains(&format!("Text of part {i}\n")), "part {i}: {page}");
+    }
+    let far = page.lines().rfind(|l| l.contains("part further down")).unwrap_or_else(|| panic!("{page}"));
+    let r = far[1..].split(' ').next().unwrap();
+    h.ok("act", json!({"kind": "scroll", "to": {"ref": r}})).await;
+    let d = h.read().await;
+    let b = handle(text(&d), "button \"Press 29\"").unwrap_or_else(|| panic!("{d}"));
+    h.ok("act", json!({"kind": "click", "target": {"ref": b}})).await;
+    assert!(text(&h.read().await).contains("Pressed 29"));
+    h.close().await;
+}
+
+/// R4: neither a whole read, a read of one part, a page too large for handles
+/// nor a page behind a dialog shows a value that other views withhold. Each
+/// field says so instead.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn no_withheld_value_is_shown_on_any_path() {
+    let h = H::page_view().await;
+    for query in ["", "?dialog=1", "?rows=12500", "?rows=12500&dialog=1"] {
+        let large = query.contains("rows");
+        h.go(&format!("secrets{query}")).await;
+        let mut d = h.ok("observe", json!({"maxBytes": 32768})).await;
+        let first = text(&d).to_string();
+        // Behind a dialog the accessibility tree is small, however long the page.
+        assert_eq!(d.get("note").is_some(), query == "?rows=12500", "{query}: {}", d["note"]);
+        let mut parts = 0;
+        loop {
+            let s = d.to_string();
+            assert!(!s.contains("SECRET"), "{query}: {}", &s[s.find("SECRET").unwrap().saturating_sub(300)..][..400]);
+            let Some(c) = d.get("cursor") else { break };
+            d = h.ok("observe", json!({"cursor": c, "maxBytes": 32768})).await;
+            parts += 1;
+        }
+        assert_eq!(parts > 0, large, "{query}");
+        for field in ["Password", "Card", "Code"] {
+            assert!(
+                first.contains(&format!("\"{field}\" protected")) || first.contains("textbox without a name"),
+                "{query} {field}: {first}"
+            );
+        }
+        assert!(first.matches(" protected]").count() >= 3, "{query}: {first}");
+        assert!(first.contains("\"Plainville\""), "an ordinary value is shown: {first}");
+        // Chrome keeps the error page of a refused frame in a process of its own.
+        let refused = if query.is_empty() { "blocked or failed to load]" } else { "[frame, not read]" };
+        assert_eq!(first.matches(refused).count(), 1, "the refused frame: {first}");
+        assert!(first.contains("A frame with fields"), "a frame is read with or without handles: {first}");
+        if query.is_empty() {
+            assert!(first.contains("Framed note\" value withheld"), "{first}");
+            assert!(first.contains("editable value withheld"), "a frame that is an editor: {first}");
+            assert!(first.contains("\"Framed choice\" value withheld"), "{first}");
+            assert!(first.contains("\"Inner\" value withheld"), "a closed root is not searched: {first}");
+        }
+    }
+    h.go("secrets").await;
+    for scope in [json!({"label": "Password"}), json!({"role": "textbox", "name": "Card"}), json!({"role": "textbox", "name": "Code"})] {
+        let d = h.ok("observe", json!({"scope": scope})).await;
+        assert!(text(&d).contains(" protected") && !d.to_string().contains("SECRET"), "{d}");
+    }
+    h.close().await;
+}
+
+/// R8: page text that copies a handle, a cut mark, a frame or a heading is
+/// told apart from Schlub's own, in text, names, values, rows and lines.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn page_text_cannot_imitate_marks() {
+    let h = H::page_view().await;
+    h.go("imitate").await;
+    let d = h.read().await;
+    let page = text(&d);
+    assert_eq!(marks(page, is_handle), 2, "the button and the field: {page}");
+    assert_eq!(marks(page, |r| r.starts_with(['+', 'f', 'p']) || r.starts_with("end")), 0, "{page}");
+    for c in ['［', '\u{200b}'] {
+        assert!(!page.contains(&format!("\n{c}")), "{c:?}: {page}");
+    }
+    assert!(page.contains("\n\\# Not a heading"), "{page}");
+    assert!(page.contains("See note [1] and [edit], and a[0]."), "ordinary brackets stay: {page}");
+    assert!(page.contains("a \\|"), "a bar in a cell is not a cell border: {page}");
+    // Nothing ends a quoted name or value early: on each control's line, the
+    // quotes that are not escaped come in pairs, and the mark closes after them.
+    for l in page.lines().filter(|l| l.starts_with("[e")) {
+        let bare = l.replace("\\\\", "").replace("\\\"", "");
+        assert_eq!(bare.matches('"').count() % 2, 0, "{l}");
+        assert!(bare.ends_with("\"]"), "{l}");
+    }
+    h.close().await;
+}
+
+/// R2: a cut says how many lines and table rows are left and where later
+/// sections begin. Reading on from each cursor gives exactly the whole page.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_cut_says_what_is_left_and_every_cursor_works() {
+    let h = H::page_view().await;
+    h.go("large?kind=table").await;
+    let mut d = h.ok("observe", json!({})).await;
+    let first = text(&d).to_string();
+    let shown = first.lines().filter(|l| l.contains(" | Name ")).count();
+    assert!(first.contains(&format!("[+ {} more rows of this table; ", 1500 - shown)), "{first}");
+    let after = first.split("\"After the table\" ").nth(1).and_then(|r| r.split([';', ']']).next()).unwrap_or_else(|| panic!("{first}"));
+    let section = h.ok("observe", json!({"cursor": after})).await;
+    assert!(text(&section).starts_with("## After the table\nAFTER"), "{section}");
+    let mut lines: Vec<String> = Vec::new();
+    loop {
+        let t = text(&d);
+        assert!(serde_json::to_string(t).unwrap().len() <= 8192 + 256, "within the default budget: {}", t.len());
+        let own: Vec<&str> = t.lines().filter(|l| !l.starts_with("[+ ")).collect();
+        lines.extend(own.iter().map(|l| l.to_string()));
+        let Some(c) = d.get("cursor").cloned() else { break };
+        assert_eq!(d["truncated"], true);
+        assert!(t.contains(&format!("observe with cursor {}]", c.as_str().unwrap())), "{t}");
+        d = h.ok("observe", json!({"cursor": c})).await;
+        if let Some(c) = d.get("cursor") {
+            let at: u64 = c.as_str().unwrap().split('+').nth(1).unwrap().parse().unwrap();
+            assert_eq!(d["omitted"], 1506 - at, "{c}");
+        }
+    }
+    assert_eq!(lines.len(), 1506, "heading, header, 1500 rows, two sections");
+    assert!((0..1500).all(|i| lines[i + 2] == format!("{i} | Name {i}")), "no row twice, none missing");
+    // A page view is not a base for changes, and a cursor ends with its page.
+    let since = d["revision"].as_str().unwrap().to_string();
+    assert_eq!(code(&h.call("observe", json!({"view": "delta", "since": since})).await), "stale_view");
+    h.go("tile").await;
+    assert_eq!(code(&h.call("observe", json!({"cursor": after})).await), "stale_view");
+    h.close().await;
+}
+
+/// R2: the record views list controls, headings and messages by design. With
+/// the switch they say how many texts that leaves out, and what shows them.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn record_views_say_what_they_leave_out() {
+    let h = H::page_view().await;
+    h.go("page").await;
+    for view in ["semantic", "structure"] {
+        let d = h.ok("observe", json!({"view": view, "maxBytes": 32768})).await;
+        assert!(d["leftOut"]["texts"].as_u64().is_some_and(|n| n >= 8), "{d}");
+        assert_eq!(d["leftOut"]["see"], json!({"view": "page"}), "{d}");
+        h.ok("observe", d["leftOut"]["see"].clone()).await;
+    }
+    h.go("tile").await;
+    let d = h.ok("observe", json!({"view": "semantic", "scope": {"role": "button"}})).await;
+    assert!(d.get("leftOut").is_none(), "nothing is left out of a button: {d}");
+    h.close().await;
+}
+
+/// A box without a role is known by its words: once they change, its handle is
+/// refused before anything is sent.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_handle_is_stale_once_its_words_changed() {
+    let h = H::page_view().await;
+    h.go("tile").await;
+    let d = h.read().await;
+    let tile = handle(text(&d), "clickable \"Order 17\"").unwrap();
+    h.ok("act", json!({"kind": "click", "target": {"name": "Swap", "role": "button"}})).await;
+    let o = h.call("act", json!({"kind": "click", "target": {"ref": tile}})).await;
+    assert_eq!((code(&o), o.effect), ("stale_ref", Effect::None), "{}", show(&o));
+    let d = h.read().await;
+    assert_eq!(d["title"], "S13b", "nothing was clicked: {d}");
+    let tile = handle(text(&d), "clickable \"Order 42\"").unwrap();
+    h.ok("act", json!({"kind": "click", "target": {"ref": tile}})).await;
+    assert_eq!(h.read().await["title"], "opened Order 42");
+    h.close().await;
+}
+
+/// R7: sizes no ordinary page has are answered in time and within the budget,
+/// and the answer says what is missing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn hostile_sizes_stay_bounded() {
+    let h = H::page_view().await;
+    for (kind, says) in [
+        ("rows", "observe with cursor"),
+        ("row", "observe with cursor"),
+        ("text", "observe with cursor"),
+        ("deep", "nested too deeply"),
+        ("frames", "frame 199\n"),
+        ("busy", "[e"),
+    ] {
+        h.go(&format!("large?kind={kind}")).await;
+        let t = Instant::now();
+        let d = h.ok("observe", json!({})).await;
+        assert!(t.elapsed() < Duration::from_secs(15), "{kind} took {:?}", t.elapsed());
+        let page = text(&d);
+        assert!(serde_json::to_string(page).unwrap().len() <= 8192 + 256, "{kind}: {} bytes", page.len());
+        // 200 frames: the limit is far down the page.
+        let mut all = page.to_string();
+        if kind == "frames" {
+            let mut c = d.get("cursor").cloned();
+            while let Some(k) = c {
+                let d = h.ok("observe", json!({"cursor": k, "maxBytes": 32768})).await;
+                all.push_str(text(&d));
+                c = d.get("cursor").cloned();
+            }
+        }
+        assert!(all.contains(says), "{kind}: {all}");
+        assert!(all.starts_with("# Large"), "{kind}: {all}");
+    }
+    h.close().await;
+}
+
+/// R6: without the switch the view does not exist, nothing mentions it, and
+/// the default read is the one it was.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn without_the_switch_nothing_changes() {
+    let h = H::start(&[]).await;
+    h.go("page").await;
+    let o = h.call("observe", json!({"view": "page"})).await;
+    assert_eq!(code(&o), "invalid_request", "{}", show(&o));
+    assert!(!show(&o).contains("structure, page") && !show(&o).contains("\"page\","), "{}", show(&o));
+    assert!(!show(&o).contains("page (default)"), "{}", show(&o));
+    let o = h.call("observe", json!({})).await;
+    assert_eq!(code(&o), "invalid_request", "a view is still asked for: {}", show(&o));
+    let d = h.ok("observe", json!({"view": "semantic"})).await;
+    assert!(d.get("leftOut").is_none(), "{d}");
+    assert!(h.ok("session", json!({"kind": "info"})).await.get("experiments").is_none());
+    assert!(!h.ok("describe", json!({"op": "observe"})).await.to_string().contains("\"page\""));
+    h.close().await;
+    let h = H::page_view().await;
+    h.go("page").await;
+    assert_eq!(h.ok("session", json!({"kind": "info"})).await["experiments"], json!(["page-view"]));
+    assert!(h.ok("describe", json!({"op": "observe"})).await.to_string().contains("\"page\""));
+    h.close().await;
+}
+
+/// The same page through the library's transport, MCP and the command line.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn every_adapter_offers_the_same_page_view() {
+    let h = H::page_view().await;
+    h.go("tile").await;
+    let by_client = text(&h.read().await).to_string();
+    let (origin, url) = (h.fx.allowed_origin(), h.fx.s13b_url("tile"));
+    let engine: Vec<String> = match std::env::var("SCHLUB_TEST_ENGINE") {
+        Ok(e) if !e.is_empty() => vec!["--engine".into(), e],
+        _ => vec![],
+    };
+    let (by_mcp, tools) = tokio::task::spawn_blocking(move || {
+        let mut p = Command::new(exe())
+            .args(["mcp", "--allow-origin", &origin, "--experiment", "page-view"])
+            .args(engine)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .expect("runs");
+        let mut to = p.stdin.take().unwrap();
+        let mut from = BufReader::new(p.stdout.take().unwrap()).lines();
+        let mut rpc = |id: u32, method: &str, params: Value| -> Value {
+            writeln!(to, "{}", json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params})).unwrap();
+            loop {
+                let m: Value = serde_json::from_str(&from.next().expect("an answer").unwrap()).unwrap();
+                if m["id"] == id {
+                    return m["result"].clone();
+                }
+            }
+        };
+        let i =
+            rpc(1, "initialize", json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "0"}}));
+        assert!(i["instructions"].as_str().unwrap().contains("the page as text"), "{i}");
+        let tools = rpc(2, "tools/list", json!({}));
+        rpc(3, "tools/call", json!({"name": "schlub_navigate", "arguments": {"kind": "go", "url": url}}));
+        let r = rpc(4, "tools/call", json!({"name": "schlub_observe", "arguments": {}}));
+        let o: Value = serde_json::from_str(r["content"][0]["text"].as_str().unwrap()).unwrap();
+        drop(to);
+        p.wait().unwrap();
+        (o["data"]["page"].as_str().unwrap_or_else(|| panic!("{o}")).to_string(), tools.to_string())
+    })
+    .await
+    .unwrap();
+    assert!(tools.contains("\"page\",\"semantic\""), "{tools}");
+    // Handles are numbered per process; the rest is the same.
+    let plain = |s: &str| s.split('[').map(|p| p.split_once(' ').map_or(p, |(_, r)| r).to_string()).collect::<Vec<_>>();
+    assert_eq!(plain(&by_mcp), plain(&by_client));
+    h.close().await;
+}

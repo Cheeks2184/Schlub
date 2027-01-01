@@ -37,6 +37,13 @@ const MAX_LIVE_REFS: usize = 4096;
 /// report as undecided: losing the memory costs certainty, never correctness.
 const MAX_GONE_REFS: usize = 4096;
 
+/// [`RefEntry::ctx`] of a part of the page whose surroundings the browser has
+/// not laid out (`content-visibility: auto`, page view). The headings that
+/// would place it appear one by one as the page is scrolled, which says nothing
+/// about the part itself: it is known by its node alone, and its handle is
+/// offered for scrolling there.
+pub const ANY_PLACE: u64 = u64::MAX;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RefEntry {
     pub backend: i64,
@@ -49,6 +56,16 @@ pub struct RefEntry {
     /// node whose subtree was read. Resolving the ref reads that subtree again,
     /// so its identity is checked the same way it was computed (S4a scale).
     pub root: Option<i64>,
+    /// Digest of the element's text, for one that has neither a role nor a
+    /// name of its own (a clickable box, page view). Such an element has
+    /// nothing else that would change when a page reuses it for another
+    /// record.
+    pub text: Option<u64>,
+}
+
+/// Digest of an element's text for [`RefEntry::text`].
+pub fn text_digest(s: &str) -> u64 {
+    super::index::digest(s)
 }
 
 #[derive(Debug, Default)]
@@ -86,15 +103,29 @@ pub enum Lookup<'a> {
 impl RefTable {
     /// Alias for a node, reusing an existing ref when the node and fingerprint match.
     pub fn alias(&mut self, loader: &str, backend: i64, role: &str, name: &str, ctx: u64, root: Option<i64>) -> String {
-        let key = (loader.to_string(), backend, root);
+        let e = RefEntry { backend, loader: loader.to_string(), role: role.to_string(), name: name.to_string(), ctx, root, text: None };
+        self.alias_as(e, true)
+    }
+
+    /// [`RefTable::alias`] for a full entry. With `fresh` false the entry comes
+    /// from an earlier reading (a later part of a stored page): if the node
+    /// has a ref with another meaning by now, that one is newer and stays, and
+    /// the number given out here is a retired one, which answers `stale_ref`.
+    pub fn alias_as(&mut self, new: RefEntry, fresh: bool) -> String {
+        let key = (new.loader.clone(), new.backend, new.root);
         if let Some(&n) = self.by_node.get(&key) {
-            if let Some(e) = self.by_ref.get(&n)
-                && e.role == role
-                && e.name == name
-                && e.ctx == ctx
-                && e.root == root
+            if let Some(e) = self.by_ref.get_mut(&n)
+                && e.role == new.role
+                && e.name == new.name
+                && e.ctx == new.ctx
+                && (e.text.is_none() || new.text.is_none() || e.text == new.text)
             {
+                // Once an identity includes the text, it keeps it.
+                e.text = e.text.or(new.text);
                 return format!("e{n}");
+            }
+            if !fresh {
+                return format!("e{}", LAST_REF.fetch_add(1, Ordering::Relaxed) + 1);
             }
             // Same node, different semantics: retire the old alias.
             self.by_ref.remove(&n);
@@ -106,7 +137,7 @@ impl RefTable {
             self.by_node.remove(&(e.loader, e.backend, e.root));
         }
         let n = LAST_REF.fetch_add(1, Ordering::Relaxed) + 1;
-        self.by_ref.insert(n, RefEntry { backend, loader: loader.to_string(), role: role.to_string(), name: name.to_string(), ctx, root });
+        self.by_ref.insert(n, new);
         self.by_node.insert(key, n);
         format!("e{n}")
     }
@@ -175,6 +206,31 @@ mod tests {
         let b = t.alias("L1", 10, "button", "Saving", 0, None);
         assert_ne!(a, b);
         assert_eq!(t.lookup(&a), Lookup::Retired(Retirement::Other));
+        assert!(matches!(t.lookup(&b), Lookup::Live(_)));
+    }
+
+    #[test]
+    fn a_box_known_by_its_text_is_stale_once_the_text_changes() {
+        let mut t = RefTable::default();
+        let tile = |words: &str| RefEntry {
+            backend: 10,
+            loader: "L1".into(),
+            role: "generic".into(),
+            name: String::new(),
+            ctx: 0,
+            root: None,
+            text: Some(text_digest(words)),
+        };
+        let a = t.alias_as(tile("Order 17"), true);
+        assert_eq!(t.alias_as(tile("Order 17"), true), a);
+        // Another view of the same node does not know the text and keeps the ref.
+        assert_eq!(t.alias("L1", 10, "generic", "", 0, None), a);
+        let b = t.alias_as(tile("Order 42"), true);
+        assert_ne!(a, b);
+        assert_eq!(t.lookup(&a), Lookup::Retired(Retirement::Other));
+        // An earlier reading never replaces a newer one: its number is dead.
+        let old = t.alias_as(tile("Order 17"), false);
+        assert_eq!(t.lookup(&old), Lookup::Retired(Retirement::Other));
         assert!(matches!(t.lookup(&b), Lookup::Live(_)));
     }
 

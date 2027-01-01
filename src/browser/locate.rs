@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 use tokio::time::Instant;
 
 use super::index::{Held, PageIndex, Subtree};
-use super::refs::{Lookup, Retirement};
+use super::refs::{ANY_PLACE, Lookup, Retirement, text_digest};
 use super::session::Session;
 use super::{BrowserError, Res};
 use crate::cdp::CdpError;
@@ -1319,7 +1319,11 @@ impl Session {
                 if n.ignored && n.held != Held::No && idx.covers(n.doc) {
                     return Ok(live(None));
                 }
-                if n.role != entry.role || n.name != entry.name || idx.context(i) != entry.ctx {
+                if n.role != entry.role
+                    || n.name != entry.name
+                    || (entry.ctx != ANY_PLACE && idx.context(i) != entry.ctx)
+                    || entry.text.is_some_and(|t| t != text_digest(&n.text))
+                {
                     return retire(RefState::Changed);
                 }
                 Ok(live((!n.ignored).then_some(i)))

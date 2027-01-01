@@ -39,11 +39,14 @@ pub struct RunConfig {
 /// Operator switches (docs/s4a.md#experiments, docs/s13.md#correctness-changes).
 /// Each departs from the default only when the operator starts Schlub with
 /// `--experiment NAME`, so a benchmark can compare it with the default on
-/// identical tasks. Requests, tool lists and instructions are the same either
-/// way; `session info` reports every switch that departs from the default, so
-/// results are never mistaken for it.
+/// identical tasks. `session info` reports every switch that departs from the
+/// default, so results are never mistaken for it.
 ///
-/// Three turn a measured experiment on. The two `no-…` switches turn off a
+/// One switch changes what an agent is offered: `page-view` (S13b) adds a view
+/// and makes it the default one, so the tool list, the instructions and
+/// `describe` differ while it is on. With every other switch they are the same.
+///
+/// Four turn a measured experiment on. The two `no-…` switches turn off a
 /// default taken from S13: `no-single-copy` is also the compatibility option
 /// for a client that reads only `structuredContent`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -65,17 +68,22 @@ pub struct Experiments {
     /// On by default: an MCP result carries its JSON once, as text, without
     /// the `structuredContent` copy. Other adapters are unaffected.
     pub single_copy: bool,
+    /// S13b: `observe` offers the page view (`view: "page"`, `browser::page`)
+    /// and uses it when no view is named, and the record views say how many
+    /// texts they leave out (docs/s13b.md).
+    pub page_view: bool,
 }
 
 impl Default for Experiments {
     fn default() -> Self {
-        Experiments { write_delta: false, network_hints: false, scoped_reads: false, quiet_stop: true, single_copy: true }
+        Experiments { write_delta: false, network_hints: false, scoped_reads: false, quiet_stop: true, single_copy: true, page_view: false }
     }
 }
 
 impl Experiments {
     /// Every switch an operator can name, in report order.
-    pub const NAMES: &'static [&'static str] = &["write-delta", "network-hints", "scoped-reads", "no-quiet-stop", "no-single-copy"];
+    pub const NAMES: &'static [&'static str] =
+        &["write-delta", "network-hints", "scoped-reads", "no-quiet-stop", "no-single-copy", "page-view"];
 
     /// Apply one switch by name. Unknown names are refused, never ignored.
     pub fn enable(&mut self, name: &str) -> Result<(), String> {
@@ -85,6 +93,7 @@ impl Experiments {
             "scoped-reads" => self.scoped_reads = true,
             "no-quiet-stop" => self.quiet_stop = false,
             "no-single-copy" => self.single_copy = false,
+            "page-view" => self.page_view = true,
             other => return Err(format!("unknown experiment {other:?} (known: {})", Self::NAMES.join(", "))),
         }
         Ok(())
@@ -93,7 +102,8 @@ impl Experiments {
     /// The names of the switches that depart from the default.
     pub fn enabled(&self) -> Vec<&'static str> {
         // Sized by NAMES: a switch added to one and not the other fails to compile.
-        let on: [bool; Self::NAMES.len()] = [self.write_delta, self.network_hints, self.scoped_reads, !self.quiet_stop, !self.single_copy];
+        let on: [bool; Self::NAMES.len()] =
+            [self.write_delta, self.network_hints, self.scoped_reads, !self.quiet_stop, !self.single_copy, self.page_view];
         Self::NAMES.iter().zip(on).filter(|(_, b)| *b).map(|(n, _)| *n).collect()
     }
 }

@@ -1099,6 +1099,7 @@ impl Session {
                 include_text: true,
                 max_bytes: FOUND_VIEW_BYTES,
                 max_nodes: FOUND_VIEW_NODES,
+                nodes_given: true,
                 scope: Some(scope),
                 depth: None,
                 since: None,
@@ -1176,7 +1177,16 @@ impl Session {
     /// else the changes since this document's latest whole-page revision;
     /// else the semantic view of the page. Arguments only: Schlub never reads
     /// it on the caller's behalf.
+    ///
+    /// With the page view offered (S13b) it is that view: the other two do not
+    /// carry a result that a page writes into a plain paragraph.
     pub fn check_read(&self, target: Option<&Target>) -> Value {
+        if self.experiments.page_view {
+            return match target.and_then(|t| t.part.clone()) {
+                Some(p) => json!({"view": "page", "scope": {"ref": p}}),
+                None => json!({"view": "page"}),
+            };
+        }
         if let Some(p) = target.and_then(|t| t.part.clone()) {
             return json!({"view": "semantic", "scope": {"ref": p}});
         }
@@ -1346,6 +1356,7 @@ impl Session {
                             include_text: false,
                             max_bytes: limits::DEFAULT_OBSERVE_BYTES,
                             max_nodes: limits::DEFAULT_OBSERVE_NODES,
+                            nodes_given: false,
                             scope: None,
                             depth: None,
                             since: None,

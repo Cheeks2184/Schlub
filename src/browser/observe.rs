@@ -7,6 +7,8 @@
 //!   each with its nesting `depth`, so an agent can see which row a button is in.
 //! * `text`: visible rendered text (`innerText`) of the page or of one element.
 //! * `delta`: only what changed since an earlier revision of a record view.
+//! * `page` (S13b, `--experiment page-view`): the whole page as lines of text in
+//!   reading order, with a ref on everything that can be operated (`page.rs`).
 //! * `find` (pre-S6): the places that hold a text, each as its row or item
 //!   with refs, found by a whole-document text search (`find.rs`), so it works
 //!   on pages too large to read whole.
@@ -24,11 +26,13 @@ use serde_json::{Map, Value, json};
 use tokio::time::Instant;
 
 use super::find::{MAX_COUNTED, MAX_FIND_PANELS, MAX_FIND_SHOWN, search_key};
+use super::frames::slot_of;
 use super::index::PageIndex;
-use super::locate::{Hit, RefState, Target, anchor_key, fresh_index, truncate};
+use super::locate::{Hit, RefState, Target, anchor_key, fresh_index, is_page_too_large, truncate};
 use super::session::Session;
-use super::view::{self, PageMarks, Scrollers, Snapshot, Unusable, ViewKind, ViewSpec};
-use super::{BrowserError, Res};
+use super::view::{self, PageMarks, Scrollers, Snapshot, StoredPage, Unusable, ViewKind, ViewSpec};
+use super::{BrowserError, Res, drawn, page};
+use crate::cdp::CdpError;
 use crate::policy::redact_url;
 use crate::protocol::outcome::ErrorCode;
 use crate::protocol::request::{ObserveArgs, Selector, SelectorKind, View};
@@ -113,7 +117,8 @@ impl Session {
                 let since = a.since.expect("validated: delta has since");
                 self.observe_delta(since, a.max_bytes, a.max_nodes, deadline).await
             }
-            (_, Some((rev, offset))) => self.observe_page(rev, offset, a.max_bytes, a.max_nodes),
+            (_, Some((rev, offset))) => self.observe_page(rev, offset, a, a.max_nodes),
+            (View::Page, None) => self.observe_whole(a, deadline).await,
             (View::Semantic | View::Structure, None) => {
                 let kind = if a.view == View::Structure { ViewKind::Structure } else { ViewKind::Semantic };
                 // With a scope, a page too large to read whole is read only in
@@ -131,7 +136,20 @@ impl Session {
                 };
                 let spec = ViewSpec { kind, include_text: a.include_text, scope: scope_ref, depth: a.depth };
                 let marks = self.page_marks(deadline).await?;
-                let snap = self.store_view(&idx, &loader, &spec, scope, &marks, implicit);
+                let mut snap = self.store_view(&idx, &loader, &spec, scope, &marks, implicit);
+                if self.experiments.page_view && !implicit {
+                    // Say what this view leaves out by design (S13b, R2).
+                    let texts = view::texts_left_out(&idx, &spec, scope, &marks);
+                    let behind = idx.covers(0);
+                    if texts > 0 || behind {
+                        let mut what = json!({"texts": texts, "see": {"view": "page"}});
+                        if behind {
+                            what["behindDialog"] = json!(true);
+                        }
+                        self.views.lock().expect("views poisoned").note_left_out(snap.rev, what.clone());
+                        snap.left_out = Some(what);
+                    }
+                }
                 let mut out = self.record_page(&snap, 0, a.max_bytes, a.max_nodes)?;
                 out.insert("title".into(), json!(truncate(idx.title(), MAX_TITLE)));
                 Ok(Value::Object(out))
@@ -214,13 +232,182 @@ impl Session {
             // than any cursor can reach. Narrow it with `scope`.
             out.insert("complete".into(), json!(false));
         }
+        if let Some(what) = snap.left_out.as_ref().filter(|_| offset == 0) {
+            out.insert("leftOut".into(), what.clone());
+        }
+        Ok(out)
+    }
+
+    /// The page view: the whole page, or one element, as lines with handles
+    /// (`page.rs`). On a page whose accessibility tree is too large to read
+    /// whole, the lines come without handles and the answer says so.
+    async fn observe_whole(&self, a: &ObserveArgs, deadline: Instant) -> Res<Value> {
+        const ATTEMPTS: usize = 3;
+        for attempt in 1..=ATTEMPTS {
+            self.check_alive()?;
+            // First the accessibility tree, then what is drawn, then the
+            // protected fields. In this order a handle is never newer than
+            // the text beside it, and a field is never searched for secrets
+            // before its value was read.
+            let (idx, loader) = match &a.scope {
+                Some(sel) => self.scope_index(sel, deadline).await.map(|(i, l)| (Some(i), l))?,
+                None => match fresh_index(self, deadline).await {
+                    Ok((i, l)) => (Some(i), l),
+                    Err(e) if is_page_too_large(&e) => match self.current_loader() {
+                        Some(l) => (None, l),
+                        None => return Err(e),
+                    },
+                    Err(e) => return Err(e),
+                },
+            };
+            let (scope_ref, scope) = match (&a.scope, &idx) {
+                (Some(sel), Some(idx)) => {
+                    let (r, i) = self.scope_node(idx, &loader, sel, deadline).await?;
+                    (Some(r), idx.nodes[i].backend)
+                }
+                _ => (None, None),
+            };
+            let mut snaps = self.drawn(idx.as_ref(), deadline).await?;
+            // Parts far outside the window that the browser has not laid out.
+            if drawn::documents(&snaps[0].1).iter().any(|d| (0..d.len()).any(|i| d.unlaid(i))) {
+                let ctx = self.world(deadline).await?;
+                let expr = format!("({})({})", drawn::LAY_OUT_FN, drawn::MAX_LAID_OUT);
+                self.page("Runtime.evaluate", json!({"expression": expr, "contextId": ctx, "returnByValue": true}), deadline).await?;
+                snaps = self.drawn(idx.as_ref(), deadline).await?;
+            }
+            let marks = self.page_marks(deadline).await?;
+            if self.current_loader().as_deref() != Some(loader.as_str()) {
+                continue;
+            }
+            let main = self.state.with(|s| s.main_frame.clone());
+            let mut docs = Vec::new();
+            for (k, (_, snap)) in snaps.iter().enumerate() {
+                let base = docs.len();
+                for mut doc in drawn::documents(snap) {
+                    doc.base = base;
+                    // The slot of the frame document the index read, which its
+                    // node keys carry. One the index did not read has none.
+                    let slot = if k == 0 && doc.frame_id == main {
+                        Some(0)
+                    } else {
+                        idx.as_ref().and_then(|idx| {
+                            let slots = idx.frames.iter().filter_map(|f| Some(slot_of(idx.nodes[f.root].backend?)));
+                            self.state.with(|s| slots.into_iter().find(|n| s.frames.doc(*n).is_some_and(|d| d.frame_id == doc.frame_id)))
+                        })
+                    };
+                    docs.push((slot, doc));
+                }
+            }
+            let page = page::build(&page::Sources { docs: &docs, idx: idx.as_ref(), marks: &marks, scope });
+            // The page changed between the two readings: read again, unless it
+            // keeps changing. Its text is right either way; only handles of
+            // elements that came in between are missing.
+            if page.unmatched > 0 && attempt < ATTEMPTS {
+                continue;
+            }
+            let unmatched = page.unmatched;
+            let undrawn = page.undrawn;
+            let title = match &idx {
+                Some(i) if i.subtree.is_none() => i.title().to_string(),
+                _ => docs.iter().find(|d| d.0 == Some(0)).map(|d| d.1.title.to_string()).unwrap_or_default(),
+            };
+            let stored = self.views.lock().expect("views poisoned").store_page(&loader, scope_ref, page);
+            let mut out = self.page_part(&stored, 0, a, true)?;
+            out.insert("title".into(), json!(truncate(&title, MAX_TITLE)));
+            if undrawn > 0 {
+                // Laid out but not to be seen: text for screen readers only,
+                // content clipped away or transparent.
+                out.insert("undrawn".into(), json!(undrawn));
+            }
+            if idx.is_none() {
+                out.insert(
+                    "note".into(),
+                    json!("This page is too large for handles. To act on something, observe with `find` and a text it holds, or with a `scope`: both return handles."),
+                );
+            } else if unmatched > 0 {
+                out.insert(
+                    "note".into(),
+                    json!("The page kept changing while it was read, so some controls have no handle. Observe again when it has settled."),
+                );
+            }
+            return Ok(Value::Object(out));
+        }
+        Err(BrowserError::new(
+            ErrorCode::NotActionable,
+            "The page kept loading new documents while it was being read. Try again when it has settled.",
+        ))
+    }
+
+    /// Layout snapshots of the tab and of each out-of-process frame the index
+    /// read, the tab's own first, with the session each came from.
+    async fn drawn(&self, idx: Option<&PageIndex>, deadline: Instant) -> Res<Vec<(String, Value)>> {
+        let params = || json!({"computedStyles": drawn::STYLES, "includePaintOrder": false, "includeDOMRects": false});
+        let top = match self.page("DOMSnapshot.captureSnapshot", params(), deadline).await {
+            Ok(v) => v,
+            Err(CdpError::TooLarge) => return Err(self.page_too_large(deadline).await),
+            Err(e) => return Err(e.into()),
+        };
+        let mut out = vec![(self.sid.clone(), top)];
+        let slots: Vec<u32> =
+            idx.map(|i| i.frames.iter().filter_map(|f| Some(slot_of(i.nodes[f.root].backend?))).collect()).unwrap_or_default();
+        for slot in slots {
+            let Some(sid) = self.state.with(|s| s.frames.doc(slot).and_then(|d| d.sid.clone())) else { continue };
+            if out.iter().any(|(s, _)| *s == sid) {
+                continue;
+            }
+            match self.page_in(&sid, "DOMSnapshot.captureSnapshot", params(), deadline).await {
+                Ok(v) => out.push((sid, v)),
+                // Gone, or too large on its own: its place says "not read".
+                Err(CdpError::Protocol { .. } | CdpError::Detached | CdpError::TooLarge) => {}
+                Err(e) => return Err(e.into()),
+            }
+        }
+        Ok(out)
+    }
+
+    /// Lines of a stored page from `offset` on.
+    fn page_part(&self, p: &StoredPage, offset: usize, a: &ObserveArgs, fresh: bool) -> Res<Map<String, Value>> {
+        if offset > p.page.lines.len() {
+            return Err(BrowserError::new(ErrorCode::InvalidRequest, "The cursor is past the end of its view."));
+        }
+        let want = page::Want {
+            offset,
+            rev: p.rev,
+            max_bytes: a.max_bytes,
+            max_lines: if a.nodes_given { a.max_nodes } else { usize::MAX },
+            loader: &p.loader,
+            fresh,
+        };
+        let part = page::render(&p.page.lines, want, &mut self.refs.lock().expect("refs poisoned")).ok_or_else(|| {
+            BrowserError::new(ErrorCode::BudgetExceeded, "Not even one line fits in maxBytes. Ask for a larger maxBytes.")
+        })?;
+        let mut out = self.header("page", &p.loader);
+        out.insert("revision".into(), json!(format!("r{}", p.rev)));
+        if let Some(scope) = &p.scope {
+            out.insert("scope".into(), json!(scope));
+        }
+        out.insert("page".into(), json!(part.text));
+        out.insert("truncated".into(), json!(part.next.is_some()));
+        // Lines of this page after the ones here.
+        out.insert("omitted".into(), json!(part.next.map_or(0, |n| p.page.lines.len() - n)));
+        if let Some(n) = part.next {
+            out.insert("cursor".into(), json!(format!("r{}+{n}", p.rev)));
+        }
         Ok(out)
     }
 
     /// Continue a stored revision. Only revisions of the current document can be
     /// paged: refs in an old document's pages would all be stale.
-    fn observe_page(&self, rev: u64, offset: usize, max_bytes: usize, max_nodes: usize) -> Res<Value> {
+    fn observe_page(&self, rev: u64, offset: usize, a: &ObserveArgs, max_nodes: usize) -> Res<Value> {
+        let max_bytes = a.max_bytes;
         let loader = self.current_loader().ok_or_else(|| BrowserError::new(ErrorCode::NotFound, "No page is loaded yet."))?;
+        let whole = self.views.lock().expect("views poisoned").page(rev).cloned();
+        if let Some(p) = whole {
+            if p.loader != loader {
+                return Err(stale_view(rev, Unusable::OtherDocument, true));
+            }
+            return Ok(Value::Object(self.page_part(&p, offset, a, false)?));
+        }
         let snap = {
             let views = self.views.lock().expect("views poisoned");
             match views.get(rev) {
@@ -243,6 +430,12 @@ impl Session {
         // partial read) is compared in that part again, so a delta works on a
         // page too large to read whole (pre-S6). Its records are built the
         // same way as the base's were.
+        if self.views.lock().expect("views poisoned").page(since).is_some() {
+            return Err(BrowserError::new(
+                ErrorCode::StaleView,
+                format!("r{since} is a page view, which changes cannot be computed from. Observe the page again to see it as it is now."),
+            ));
+        }
         let part = self.part_of_revision(since);
         let (idx, loader) = match &part {
             Some(sel) => self.index_for(sel, deadline).await?,

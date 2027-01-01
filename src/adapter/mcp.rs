@@ -36,6 +36,7 @@ use super::{
 use crate::controller::Controller;
 use crate::limits;
 use crate::protocol::registry::{self, OPS};
+use crate::protocol::request::Offered;
 
 /// Modern revisions (per-request metadata, no handshake).
 pub const MODERN_VERSIONS: &[&str] = &["2026-07-28"];
@@ -62,6 +63,16 @@ Give writes an `id` and an `expect` naming the specific result you need, such as
 Read `effect`: verified = evidence seen; dispatched = sent, outcome unproven; unknown = may have happened. \
 Never resend an unconfirmed write. Send the observe in its `check` (data.check or error.detail.check) once; if nothing there confirms it, report it as sent but unconfirmed, not as failed. \
 If an answer never arrived (a timeout or a lost connection), ask schlub_request about its `id` before anything else.";
+
+/// How the loop's reading step is described by default, and where the page
+/// view is offered (`--experiment page-view`). Nothing else differs.
+const READ_RECORDS: &str = "schlub_observe (semantic view: refs, field values, status text)";
+const READ_PAGE: &str = "schlub_observe (the page as text, each control with its ref)";
+
+/// The guidance for a connection whose lifetime offers `offered`.
+pub fn instructions(offered: Offered) -> String {
+    if offered.page_view { INSTRUCTIONS.replace(READ_RECORDS, READ_PAGE) } else { INSTRUCTIONS.to_string() }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Era {
@@ -255,7 +266,7 @@ impl Server {
                         "protocolVersion": chosen,
                         "capabilities": {"tools": {"listChanged": false}},
                         "serverInfo": server_info(),
-                        "instructions": INSTRUCTIONS,
+                        "instructions": instructions(self.controller.offered()),
                     }),
                 ))
             }
@@ -270,7 +281,7 @@ impl Server {
                         "supportedVersions": MODERN_VERSIONS,
                         "capabilities": {"tools": {"listChanged": false}},
                         "_meta": {"io.modelcontextprotocol/serverInfo": server_info()},
-                        "instructions": INSTRUCTIONS,
+                        "instructions": instructions(self.controller.offered()),
                         "ttlMs": LIST_TTL_MS,
                         "cacheScope": "public",
                     }),
@@ -282,7 +293,11 @@ impl Server {
             "ping" => Some(rpc_result(&id, json!({}))),
             "tools/list" => {
                 // A single page holds every tool; any cursor is past the end.
-                let tools = if params.get("cursor").is_some() { Vec::new() } else { tools_for(self.controller.files_granted()) };
+                let tools = if params.get("cursor").is_some() {
+                    Vec::new()
+                } else {
+                    tools_for(self.controller.files_granted(), self.controller.offered())
+                };
                 Some(rpc_result(&id, complete(json!({"tools": tools, "ttlMs": LIST_TTL_MS, "cacheScope": "public"}))))
             }
             "tools/call" => self.call_tool(id, &params, modern, cancel).await,
@@ -385,18 +400,18 @@ fn takes_tab(op: &str) -> bool {
 /// file group is added only for an operator who granted files
 /// ([`tools_for`]), so hosts without grants never pay for its schema.
 pub fn tools() -> Vec<Value> {
-    tools_for(false)
+    tools_for(false, Offered::default())
 }
 
 /// The tool list for a server whose operator did (`files`) or did not grant
 /// files. Deterministic for a given launch (docs/interface.md#adapters).
-pub fn tools_for(files: bool) -> Vec<Value> {
+pub fn tools_for(files: bool, offered: Offered) -> Vec<Value> {
     OPS.iter()
         .filter(|o| o.available)
         .filter(|o| files || !FILE_GROUP.contains(&o.name))
         .filter_map(|o| {
             let hints = o.mcp?;
-            let mut schema = registry::args_schema_with(o.name, registry::Detail::Compact)?;
+            let mut schema = registry::args_schema_as(o.name, registry::Detail::Compact, offered)?;
             let props = schema["properties"].as_object_mut().expect("args schemas are objects");
             props.insert(
                 "id".into(),
@@ -415,7 +430,7 @@ pub fn tools_for(files: bool) -> Vec<Value> {
             Some(json!({
                 "name": format!("schlub_{}", o.name),
                 "title": title(o.name),
-                "description": o.summary,
+                "description": registry::summary_as(o, offered),
                 "inputSchema": schema,
                 "annotations": annotations(hints),
             }))
@@ -468,9 +483,23 @@ fn title(op: &str) -> &'static str {
 mod tests {
     use super::*;
 
+    /// The list and the guidance are paid for in every conversation
+    /// (docs/s13b.md): the page view must fit the same ceilings.
+    #[test]
+    fn the_page_view_keeps_the_tool_list_within_its_ceiling() {
+        let on = Offered { page_view: true };
+        for files in [false, true] {
+            let n = json!({"tools": tools_for(files, on)}).to_string().len();
+            assert!(n <= 16_384, "files {files}: {n} bytes");
+        }
+        assert!(instructions(on).len() <= 1024 && instructions(on) != INSTRUCTIONS, "{}", instructions(on).len());
+        assert_eq!(instructions(Offered::default()), INSTRUCTIONS);
+        assert!(!json!(tools_for(true, Offered::default())).to_string().contains("\"page\""));
+    }
+
     #[test]
     fn tools_cover_every_available_operation() {
-        let t = tools_for(true);
+        let t = tools_for(true, Offered::default());
         let names: Vec<&str> = t.iter().map(|t| t["name"].as_str().unwrap()).collect();
         for o in OPS.iter().filter(|o| o.available && o.mcp.is_some()) {
             assert!(names.contains(&format!("schlub_{}", o.name).as_str()));
@@ -509,7 +538,7 @@ mod tests {
     fn annotations_mean_the_registry_hints() {
         for o in OPS.iter().filter(|o| o.available) {
             let Some(h) = o.mcp else { continue };
-            let t = tools_for(true).into_iter().find(|t| t["name"] == format!("schlub_{}", o.name)).unwrap();
+            let t = tools_for(true, Offered::default()).into_iter().find(|t| t["name"] == format!("schlub_{}", o.name)).unwrap();
             let a = &t["annotations"];
             let read_only = a["readOnlyHint"].as_bool().unwrap_or(false);
             assert_eq!(read_only, h.read_only, "{}", o.name);

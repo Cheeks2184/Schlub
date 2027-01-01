@@ -39,6 +39,7 @@ macro_rules! sensitive_js {
 
 pub mod act;
 pub mod dialog;
+pub mod drawn;
 pub mod events;
 pub mod extract;
 pub mod files;
@@ -49,6 +50,7 @@ pub mod keys;
 pub mod locate;
 pub mod navigate;
 pub mod observe;
+pub mod page;
 pub mod predicate;
 pub mod refs;
 pub mod session;

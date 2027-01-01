@@ -19,10 +19,12 @@
 //! an addition, never as a silent change of meaning.
 
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::Arc;
 
 use serde_json::{Map, Value, json};
 
 use super::index::{PageIndex, cap};
+use super::page::Page;
 use super::refs::RefTable;
 
 /// Scroll containers that hide content, by DOM backend node: the directions in
@@ -131,7 +133,8 @@ pub const STRUCTURE: &[&str] = &[
     "figure",
 ];
 /// States reported when set. `false` states are omitted.
-const STATES: &[&str] = &["disabled", "checked", "selected", "expanded", "required", "readonly", "focused", "invalid", "pressed", "busy"];
+pub const STATES: &[&str] =
+    &["disabled", "checked", "selected", "expanded", "required", "readonly", "focused", "invalid", "pressed", "busy"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ViewKind {
@@ -193,7 +196,27 @@ pub struct Snapshot {
     /// so an answer the caller did not ask for never changes what its later
     /// requests compare against.
     pub implicit: bool,
+    /// What the view leaves out by design, when it says so (S13b, behind
+    /// `page-view`): see [`texts_left_out`].
+    pub left_out: Option<Value>,
 }
+
+/// A stored page view: the whole page as lines (S13b, `super::page`).
+#[derive(Debug, Clone)]
+pub struct StoredPage {
+    pub rev: u64,
+    pub loader: String,
+    /// Ref of the element it was limited to.
+    pub scope: Option<String>,
+    pub page: Arc<Page>,
+    /// Roughly what it holds in memory.
+    bytes: usize,
+}
+
+/// Page views kept per session, and the most they may hold together. The
+/// newest is always kept: [`super::page::MAX_PAGE_BYTES`] bounds it.
+const MAX_PAGES: usize = 4;
+const MAX_PAGES_BYTES: usize = 24 * 1024 * 1024;
 
 /// Decide whether node `i` is a record of `spec`, and with which role label.
 fn wanted(idx: &PageIndex, i: usize, spec: &ViewSpec, marks: &PageMarks) -> Option<&'static str> {
@@ -336,6 +359,54 @@ pub fn build(
     (out, complete)
 }
 
+/// How many texts on the page (or in the scope) a record view does not carry:
+/// neither as records of their own nor in the words of a record it shows. The
+/// record views list controls, headings and messages by design, and saying
+/// `omitted: 0` beside an unmentioned paragraph read as "that is all there is"
+/// (the architecture review, finding 1).
+pub fn texts_left_out(idx: &PageIndex, spec: &ViewSpec, scope: Option<usize>, marks: &PageMarks) -> usize {
+    let range = match scope {
+        Some(s) => s..idx.nodes[s].end,
+        None => 0..idx.len(),
+    };
+    let mut shown: HashSet<usize> = HashSet::new();
+    let mut names: HashSet<&str> = HashSet::new();
+    for i in range.clone() {
+        if wanted(idx, i, spec, marks).is_some() {
+            shown.insert(i);
+            if idx.nodes[i].label_named {
+                names.insert(idx.nodes[i].name.as_str());
+            }
+        }
+    }
+    range
+        .filter(|&i| {
+            let n = &idx.nodes[i];
+            if !n.is_text() || n.ignored || !n.name.chars().any(char::is_alphanumeric) || shown.contains(&i) {
+                return false;
+            }
+            // A field's label is the field's name, and what is typed into a
+            // field is its value, not text.
+            if names.contains(n.name.as_str()) || idx.inside_value(i) {
+                return false;
+            }
+            // Said by a record around it, within what a record shows.
+            let mut p = n.parent;
+            while let Some(a) = p {
+                if shown.contains(&a) {
+                    let r = &idx.nodes[a];
+                    let words = if r.name.is_empty() && MESSAGE_ROLES.contains(&r.role.as_str()) { &r.text } else { &r.name };
+                    if cap(words, MAX_RECORD_NAME).contains(n.name.as_str()) {
+                        return false;
+                    }
+                }
+                p = idx.nodes[a].parent;
+            }
+            true
+        })
+        .count()
+}
+
 /// Longest `in` hint on a record (bytes, cut with an ellipsis).
 const MAX_PLACE: usize = 60;
 
@@ -457,6 +528,63 @@ fn annotate_frame(idx: &PageIndex, i: usize, rec: &mut Value) {
     }
 }
 
+/// What a view may say about a field's current value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FieldValue<'a> {
+    Empty,
+    Shown(&'a str),
+    /// A protected field: its value is never shown.
+    Protected,
+    /// There is a value, and whether it is protected cannot be told.
+    Withheld,
+}
+
+/// The one rule for showing a field's value, for every view.
+///
+/// Protected fields are found in the top document only (`page_marks`), so a
+/// value inside a frame is withheld: an unmarked password field there must not
+/// show its value (fail closed, S4b). So is every value when the protected
+/// fields could not all be identified.
+pub fn shown_value<'a>(idx: &'a PageIndex, i: usize, backend: i64, marks: &PageMarks) -> FieldValue<'a> {
+    let n = &idx.nodes[i];
+    // Chrome reports no value for a native drop-down list: its value is the
+    // selected option's name.
+    let value = match n.value.as_str() {
+        "" if n.role == "combobox" => (i + 1..n.end)
+            .find(|&k| idx.nodes[k].role == "option" && idx.nodes[k].flag("selected"))
+            .map_or("", |k| idx.nodes[k].name.as_str()),
+        v => v,
+    };
+    if marks.protected.contains(&backend) {
+        FieldValue::Protected
+    } else if value.is_empty() {
+        FieldValue::Empty
+    } else if marks.withhold_values || n.doc != 0 {
+        FieldValue::Withheld
+    } else {
+        FieldValue::Shown(value)
+    }
+}
+
+/// The choices of a closed drop-down list: up to [`MAX_LISTED_OPTIONS`] names
+/// and how many more there are.
+pub fn listed_options(idx: &PageIndex, i: usize) -> (Vec<String>, usize) {
+    let (mut names, mut more) = (Vec::new(), 0usize);
+    for k in i + 1..idx.nodes[i].end {
+        let o = &idx.nodes[k];
+        if o.role != "option" || o.ignored || closed_list(idx, k) != Some(i) {
+            continue;
+        }
+        if names.len() < MAX_LISTED_OPTIONS {
+            let name = cap(&o.name, MAX_OPTION_NAME);
+            names.push(if name.len() < o.name.len() { format!("{name}…") } else { name });
+        } else {
+            more += 1;
+        }
+    }
+    (names, more)
+}
+
 /// Field state the accessible name leaves out (S4a #5): the current `value`
 /// of a text field or list, or `protected: true` instead for a protected field
 /// (whose value is never read into a view); and for a closed drop-down list,
@@ -466,40 +594,22 @@ fn annotate_field(idx: &PageIndex, i: usize, role: &str, backend: i64, marks: &P
     let n = &idx.nodes[i];
     let m = rec.as_object_mut().expect("records are objects");
     if VALUE_ROLES.contains(&role) {
-        // Chrome reports no value for a native drop-down list: its value is
-        // the selected option's name.
-        let value = match n.value.as_str() {
-            "" if role == "combobox" => (i + 1..n.end)
-                .find(|&k| idx.nodes[k].role == "option" && idx.nodes[k].flag("selected"))
-                .map_or("", |k| idx.nodes[k].name.as_str()),
-            v => v,
-        };
-        // Protected fields are found in the top document only (`page_marks`),
-        // so a value inside a frame is withheld: an unmarked password field
-        // there must not show its value (fail closed, S4b).
-        if marks.protected.contains(&backend) {
-            m.insert("protected".into(), json!(true));
-        } else if !value.is_empty() && !marks.withhold_values && n.doc == 0 {
-            let v = cap(value, MAX_RECORD_VALUE);
-            let v = if v.len() < value.len() { format!("{v}…") } else { v };
-            m.insert("value".into(), json!(v));
+        match shown_value(idx, i, backend, marks) {
+            FieldValue::Protected => {
+                m.insert("protected".into(), json!(true));
+            }
+            FieldValue::Shown(value) => {
+                let v = cap(value, MAX_RECORD_VALUE);
+                let v = if v.len() < value.len() { format!("{v}…") } else { v };
+                m.insert("value".into(), json!(v));
+            }
+            // Records have never said that a value was left out here; the
+            // page view does.
+            FieldValue::Withheld | FieldValue::Empty => {}
         }
     }
     if role == "combobox" && !n.flag("expanded") {
-        let mut names = Vec::new();
-        let mut more = 0usize;
-        for k in i + 1..n.end {
-            let o = &idx.nodes[k];
-            if o.role != "option" || o.ignored || closed_list(idx, k) != Some(i) {
-                continue;
-            }
-            if names.len() < MAX_LISTED_OPTIONS {
-                let name = cap(&o.name, MAX_OPTION_NAME);
-                names.push(if name.len() < o.name.len() { format!("{name}…") } else { name });
-            } else {
-                more += 1;
-            }
-        }
+        let (names, more) = listed_options(idx, i);
         if !names.is_empty() {
             m.insert("options".into(), json!(names));
             if more > 0 {
@@ -728,6 +838,7 @@ pub enum Unusable {
 pub struct ViewCache {
     last_rev: u64,
     snaps: VecDeque<Snapshot>,
+    pages: VecDeque<StoredPage>,
 }
 
 impl ViewCache {
@@ -769,8 +880,46 @@ impl ViewCache {
         {
             self.snaps.remove(i);
         }
-        self.snaps.push_back(Snapshot { rev: self.last_rev, loader: loader.to_string(), spec: spec.clone(), records, complete, implicit });
+        self.snaps.push_back(Snapshot {
+            rev: self.last_rev,
+            loader: loader.to_string(),
+            spec: spec.clone(),
+            records,
+            complete,
+            implicit,
+            left_out: None,
+        });
         self.last_rev
+    }
+
+    /// Note on a stored view what it leaves out.
+    pub fn note_left_out(&mut self, rev: u64, what: Value) {
+        if let Some(s) = self.snaps.iter_mut().find(|s| s.rev == rev) {
+            s.left_out = Some(what);
+        }
+    }
+
+    /// Store a page view. Reading an unchanged page again keeps its revision,
+    /// as for the record views.
+    pub fn store_page(&mut self, loader: &str, scope: Option<String>, page: Page) -> StoredPage {
+        if let Some(s) = self.pages.iter().rev().find(|s| s.loader == loader && s.scope == scope)
+            && *s.page == page
+        {
+            return s.clone();
+        }
+        self.last_rev += 1;
+        let bytes = page.size();
+        let s = StoredPage { rev: self.last_rev, loader: loader.to_string(), scope, page: Arc::new(page), bytes };
+        self.pages.push_back(s.clone());
+        while self.pages.len() > 1 && (self.pages.len() > MAX_PAGES || self.pages.iter().map(|p| p.bytes).sum::<usize>() > MAX_PAGES_BYTES)
+        {
+            self.pages.pop_front();
+        }
+        s
+    }
+
+    pub fn page(&self, rev: u64) -> Option<&StoredPage> {
+        self.pages.iter().find(|p| p.rev == rev)
     }
 
     /// Make room for one more of the caller's views: while `MAX_REVISIONS` or

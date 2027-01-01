@@ -14,6 +14,7 @@
 pub mod grader;
 pub mod procs;
 pub mod runner;
+pub mod s13b;
 pub mod s3;
 pub mod s4;
 pub mod s4c;

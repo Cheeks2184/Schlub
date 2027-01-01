@@ -308,6 +308,9 @@ pub struct ObserveArgs {
     pub include_text: bool,
     pub max_bytes: usize,
     pub max_nodes: usize,
+    /// The caller named `maxNodes`. The page view counts bytes only, unless
+    /// asked for a number of lines.
+    pub nodes_given: bool,
     /// Limit the view to one element's subtree.
     pub scope: Option<Selector>,
     /// Structure view: deepest nesting level included (0 = top level).
@@ -326,6 +329,9 @@ pub enum View {
     Structure,
     Text,
     Delta,
+    /// The whole page as lines of text with handles (S13b, `browser::page`).
+    /// Parsed only where [`Offered::page_view`] says so.
+    Page,
     /// The places on the page that hold a text, each with its row or item
     /// and refs (pre-S6). Works at any page size.
     Find,
@@ -1041,8 +1047,23 @@ fn valid_handle(h: &str, prefix: char) -> bool {
     h.len() >= 2 && h.len() <= 21 && h.starts_with(prefix) && h[1..].bytes().all(|b| b.is_ascii_digit())
 }
 
-/// Parse and validate one request document.
+/// Which parts of the request language this lifetime offers beyond the
+/// default, chosen by the operator's switches (`runtime::Experiments`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Offered {
+    /// `observe` takes `view: "page"`, which is also the view when none is
+    /// named. Otherwise the word is refused like any unknown view.
+    pub page_view: bool,
+}
+
+/// Parse and validate one request document, as every lifetime without
+/// experiments reads it.
 pub fn parse_request(input: &[u8]) -> Result<Request, RequestError> {
+    parse_request_as(input, Offered::default())
+}
+
+/// [`parse_request`] for a lifetime that offers more.
+pub fn parse_request_as(input: &[u8], offered: Offered) -> Result<Request, RequestError> {
     if input.len() > limits::MAX_REQUEST_BYTES {
         return Err(RequestError {
             code: ErrorCode::BudgetExceeded,
@@ -1097,7 +1118,7 @@ pub fn parse_request(input: &[u8]) -> Result<Request, RequestError> {
             return Err(tag(RequestError::invalid(format!("`timeoutMs` must be between 1 and {}.", limits::MAX_JOB_TIMEOUT.as_millis()))));
         }
     };
-    let op = parse_op(&env.op, env.args, timeout).map_err(tag)?;
+    let op = parse_op(&env.op, env.args, timeout, offered).map_err(tag)?;
     if matches!(op, Op::Describe(_) | Op::Request(_)) && (env.session.is_some() || env.tab.is_some()) {
         return Err(tag(RequestError::invalid(format!("`{}` does not take `session` or `tab`.", env.op))));
     }
@@ -1107,11 +1128,11 @@ pub fn parse_request(input: &[u8]) -> Result<Request, RequestError> {
     Ok(Request { v: env.v, id: env.id, timeout, session: env.session, tab: env.tab, op })
 }
 
-fn parse_op(op: &str, args: &RawValue, timeout: Option<Duration>) -> Result<Op, RequestError> {
+fn parse_op(op: &str, args: &RawValue, timeout: Option<Duration>, offered: Offered) -> Result<Op, RequestError> {
     Ok(match op {
-        "batch" => Op::Batch(parse_batch(parse_args(args)?, timeout.unwrap_or(limits::MAX_JOB_TIMEOUT))?),
+        "batch" => Op::Batch(parse_batch(parse_args(args)?, timeout.unwrap_or(limits::MAX_JOB_TIMEOUT), offered)?),
         "navigate" => Op::Page(Box::new(StepKind::Navigate(parse_navigate(parse_args(args)?)?))),
-        "observe" => Op::Page(Box::new(StepKind::Observe(parse_observe(parse_args(args)?)?))),
+        "observe" => Op::Page(Box::new(StepKind::Observe(parse_observe(parse_args(args)?, offered)?))),
         "act" => Op::Page(Box::new(StepKind::Act(Box::new(parse_act(parse_args(args)?)?)))),
         "wait" => Op::Page(Box::new(StepKind::Wait(parse_wait(parse_args(args)?)?))),
         "extract" => Op::Page(Box::new(StepKind::Extract(parse_extract(parse_args(args)?)?))),
@@ -1385,7 +1406,7 @@ fn parse_dialog(w: WireDialog) -> Result<DialogArgs, RequestError> {
     }
 }
 
-fn parse_batch(batch: WireBatch<'_>, budget: Duration) -> Result<BatchArgs, RequestError> {
+fn parse_batch(batch: WireBatch<'_>, budget: Duration, offered: Offered) -> Result<BatchArgs, RequestError> {
     let return_mode = match batch.return_mode.as_deref() {
         None | Some("last") => ReturnMode::Last,
         Some("summary") => ReturnMode::Summary,
@@ -1399,7 +1420,7 @@ fn parse_batch(batch: WireBatch<'_>, budget: Duration) -> Result<BatchArgs, Requ
     }
     let mut steps = Vec::with_capacity(batch.steps.len());
     for (i, ws) in batch.steps.into_iter().enumerate() {
-        steps.push(parse_step(ws, budget).map_err(|e| e.at_step(i))?);
+        steps.push(parse_step(ws, budget, offered).map_err(|e| e.at_step(i))?);
     }
     Ok(BatchArgs { return_mode, steps })
 }
@@ -1408,7 +1429,7 @@ fn parse_args<'a, T: Deserialize<'a>>(raw: &'a RawValue) -> Result<T, RequestErr
     serde_json::from_str(raw.get()).map_err(|e| RequestError::invalid(serde_message(&e)))
 }
 
-fn parse_step(ws: WireStep<'_>, job_timeout: Duration) -> Result<Step, RequestError> {
+fn parse_step(ws: WireStep<'_>, job_timeout: Duration, offered: Offered) -> Result<Step, RequestError> {
     let timeout = match ws.timeout_ms {
         None => None,
         Some(ms) if ms >= 1 && u128::from(ms) <= job_timeout.as_millis() => Some(Duration::from_millis(ms)),
@@ -1418,7 +1439,7 @@ fn parse_step(ws: WireStep<'_>, job_timeout: Duration) -> Result<Step, RequestEr
     };
     let kind = match ws.op.as_str() {
         "navigate" => StepKind::Navigate(parse_navigate(parse_args(ws.args)?)?),
-        "observe" => StepKind::Observe(parse_observe(parse_args(ws.args)?)?),
+        "observe" => StepKind::Observe(parse_observe(parse_args(ws.args)?, offered)?),
         "act" => StepKind::Act(Box::new(parse_act(parse_args(ws.args)?)?)),
         "wait" => StepKind::Wait(parse_wait(parse_args(ws.args)?)?),
         "extract" => StepKind::Extract(parse_extract(parse_args(ws.args)?)?),
@@ -1488,7 +1509,7 @@ fn parse_cursor(s: &str, prefix: char) -> Result<(u64, usize), RequestError> {
     Ok((n, off))
 }
 
-fn parse_observe(w: WireObserve) -> Result<ObserveArgs, RequestError> {
+fn parse_observe(w: WireObserve, offered: Offered) -> Result<ObserveArgs, RequestError> {
     // `find` names its own view, so `view` may be left out or be "find".
     // "semantic" is accepted too: a find answers in semantic records, and
     // agents often send both (benchmark: 17 of 178 finds), so refusing it
@@ -1503,9 +1524,11 @@ fn parse_observe(w: WireObserve) -> Result<ObserveArgs, RequestError> {
         (Some("structure"), _) => View::Structure,
         (Some("text"), _) => View::Text,
         (Some("delta"), _) => View::Delta,
+        (Some("page"), _) if offered.page_view => View::Page,
         (Some(v), _) => return Err(RequestError::invalid(format!("Unknown view `{v}`."))),
         // The stored revision decides what kind of records come back.
         (None, Some(_)) => View::Semantic,
+        (None, None) if offered.page_view => View::Page,
         // S13 baseline: Opus left out `view` 19 times; name the usual choice.
         // S13 targeted runs: 26 of 27 such refusals had a `scope` alone.
         (None, None) if w.scope.is_some() => {
@@ -1551,7 +1574,10 @@ fn parse_observe(w: WireObserve) -> Result<ObserveArgs, RequestError> {
         View::Text if w.max_nodes.is_some() || w.interactive.is_some() || w.depth.is_some() => {
             return Err(RequestError::invalid("`maxNodes`, `interactive` and `depth` apply only to record views."));
         }
-        View::Text | View::Semantic | View::Structure if since.is_some() => {
+        View::Page if w.interactive.is_some() || w.depth.is_some() => {
+            return Err(RequestError::invalid("The page view shows everything: leave out `interactive` and `depth`."));
+        }
+        View::Text | View::Semantic | View::Structure | View::Page if since.is_some() => {
             // S13 targeted runs: 8 refusals asked a semantic view `since` a revision.
             return Err(RequestError::invalid(
                 "`since` applies only to the delta view: {\"view\": \"delta\", \"since\": \"r…\"} lists what changed since that revision. For a full read, leave out `since`.",
@@ -1576,7 +1602,18 @@ fn parse_observe(w: WireObserve) -> Result<ObserveArgs, RequestError> {
         return Err(RequestError::invalid("A `cursor` continues its stored view; do not repeat `scope`, `interactive` or `depth`."));
     }
     let scope = w.scope.map(|s| parse_selector(s, true)).transpose()?;
-    Ok(ObserveArgs { view, include_text: w.interactive == Some(false), max_bytes, max_nodes, scope, depth, since, cursor, find })
+    Ok(ObserveArgs {
+        view,
+        include_text: w.interactive == Some(false),
+        max_bytes,
+        max_nodes,
+        nodes_given: w.max_nodes.is_some(),
+        scope,
+        depth,
+        since,
+        cursor,
+        find,
+    })
 }
 
 /// Like [`bounded`], but a value above `max` is reduced to `max` (budgets,
