@@ -2,7 +2,7 @@
 
 **Status: direction approved by the maintainer on 2026-12-27, recorded 2026-12-28.** It approves a plan. It authorizes no implementation, no model-driven run, no public-web mode and no release: each needs its own assignment. It amends the order and three stage contents of [D17](D17-replacement-readiness.md), and closes [S13](../roadmap.md#s13--turn-economy) with its gate not met. Everything else in D17 stands. Owner stages: S13, S13b, S14, S6, S15, S12.
 
-**2026-12-28: the revised direction and its plan (PR #27) are approved.** S13b's increments 1 to 4 are assigned to the implementation agent, to start once the plan is merged and to stop at [stop A](../s13b.md#stopping-points). E1 is approved with its comparison totals, E2's pages and the documents for the public-web review are assigned, and the rest is as listed [below](#still-open). Model runs, public-web mode and releases stay unauthorized.
+**2026-12-28: the revised direction and its plan (PR #27) are approved.** S13b's increments 1 to 4 are assigned to the implementation agent, to start once the plan is merged and to stop at [stop A](../s13b.md#stopping-points). E1 was approved with its comparison totals and [has reported](#after-e1), E2's pages and the documents for the public-web review are assigned, and the rest is as listed [below](#still-open). Model runs, public-web mode and releases stay unauthorized.
 
 ## Question
 
@@ -22,7 +22,7 @@ S13 tuned the present interface and missed its sealed gate on every arm. Should 
 | 1 | Keep the browser engine, the policy layer, the dispatch guard, effect states and the ledger. Redesign what an agent sees and calls | **Approved direction** |
 | 2 | Add stage [S13b · Page interface](../roadmap.md#s13b--page-interface) before S14's agent-facing work. Alternative A (a complete, honest page) comes first. Alternative B (a simple page-first tool surface) is then tested against A | **Approved plan.** A and B are experiments until their evidence is accepted. Neither is a default |
 | 3 | Judge the work on visible context, ordinary text, evidence after an action, truthful omission, simple calls and whole-task effort. JSON-RPC, the CLI and the Rust client keep the typed contract | **Approved requirement** |
-| 4 | E1: the independent evaluator may publish aggregate totals on whether needed text ever reached the agent | **Approved 2026-12-28,** with the same totals for sessions that did not struggle. Read as association, not proof of a cause. The evaluator alone runs it. Implementers and the reviewer read totals only |
+| 4 | E1: the independent evaluator may publish aggregate totals on whether needed text ever reached the agent | **Approved 2026-12-28,** with the same totals for sessions that did not struggle. Read as association, not proof of a cause. **Done 2027-01-01** ([result](#after-e1)). The evaluator alone runs it. Implementers and the reviewer read totals only |
 | 5 | E2 and the experiments after it, with independently written pages and matched runs against existing tools | **Approved for planning.** Each model-driven run needs its own authorization |
 | 6 | A read-only page query, as a design study | **Study only.** No code in Schlub, no commitment to ship. D17's ban on agent script stands |
 | 7 | New order: S13b, S14, S6a, S15, S6b, S7, S8, S9, S12. Preparation of the public-web security review may run beside S13b | **Approved plan** |
@@ -114,17 +114,31 @@ Outcomes 3 to 5 need consistent evidence from at least two model arms and an ans
 - **More benchmark work.** Conclusive sealed runs need about 60 tasks or more, against 20 before.
 - **Self-confirmation.** The reviewer's pages target the reviewer's hypothesis. Independent authorship is a condition of E2, E3, E4 and E7.
 
+## After E1
+
+**E1 reported on 2027-01-01 ([record](https://github.com/Cheeks2184/Schlub/blob/t3/s13b-e1-needed-information/evidence/s13b/e1/README.md), [summary](../benchmarks.md#e1--did-the-text-reach-the-agent)): 7% to 10% of struggling sessions lacked needed text that was on an open page. That is below the 25% at which P1 is rejected and this order is reconsidered.** The approvals above were given before the result.
+
+**What changes in the argument.** The review ranked the incomplete view as the likeliest cause of the sealed gap. For that run it was not. Both faults are still real and still make Schlub's answers untrue, but fixing them should not be expected to close the gap. Most loops began by the third call, before the needed text was on any screen. That points to refused and malformed calls (P5) as the next candidate. Nobody has measured it yet.
+
+**What stays.** Increments 1 to 4 need no model and correct what Schlub claims. The plan said before the count that they are worth finishing in this case.
+
+**What the maintainer decides, at [stop A](../s13b.md#stopping-points) at the latest:**
+
+1. Whether to test the simple calls first: a thin B, with E4 before E3, as [planned for this case](../benchmarks.md#e4--does-a-simpler-surface-help-beyond-that). **Recommended.**
+2. Whether the evaluator should first count, from the same transcripts and in totals only, what kinds of errors began the loops. **Recommended,** because it costs no session and tests P5 before B is built.
+3. Whether increments 1 to 4 should be made smaller. Not recommended: E4 needs A as its control.
+
 ## Still open
 
-1. Who writes the tasks for E3, E4 and sealed suite 3. Deferred on 2026-12-28 until each stage approaches. They must not be the implementer or the reviewer. *E2's pages: an independent author and a checker, fresh agents that know nothing of Schlub ([record](../../evidence/e2/README.md)).*
-2. When the evaluator runs E1, who lists the needed facts without having read a transcript, and who the second reader is.
+1. Who writes the tasks for E3, E4 and sealed suite 3. Deferred on 2026-12-28 until each stage approaches. They must not be the implementer or the reviewer. *E2's pages: an independent author and a checker, fresh agents that were given nothing about Schlub ([record](../../evidence/e2/README.md)).*
+2. What follows from [E1](#after-e1).
 3. Who performs the public-web security review (open since D17). *The maintainer will name them separately. The [package](../public-web-review.md) for them is drafted.*
 4. How many sealed tasks to commission, once a pilot has measured the spread.
 5. Whether S12's −2 point margin can stay. At two tools of equal strength it needs roughly 400 to 1,200 tasks to show ([estimate](../../evidence/architecture-review/power.md)). **Kept provisionally on 2026-12-28.** To be reconsidered with the statistical evidence before S12.
 
 ## Revisit when
 
-- E1 reports. Below 25% it removes the main reason for this order.
+- E1 reports. Below 25% it removes the main reason for this order. ***Met on 2027-01-01,** see [After E1](#after-e1).*
 - E2 is rejected, or E3 or E4 shows harm or no useful effect.
 - The checkpoint is held.
 - A rival adds verified effects, or an upstream change makes the page view unnecessary.

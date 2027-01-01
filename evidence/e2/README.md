@@ -4,7 +4,7 @@
 
 | File | For |
 | --- | --- |
-| [`brief.md`](brief.md) | The page author. The only thing they are given |
+| [`brief.md`](brief.md) | The page author. All they are told about the task, with a short message on where and how to work |
 | [`check.md`](check.md) | The checker, with the brief and the finished set |
 | [`pack.py`](pack.py) | The split, and the encrypted archive of the closed half |
 | [`open/`](open/PLAN.md) | The open half: pages, answer sheets, the checker's records and logs |
@@ -39,24 +39,26 @@ After the split, **no page, sheet or record changes because of what a tool showe
 
 - **Tools:** the frozen build with `page-view` and `page-changes` on, main with no switches, Playwright MCP and Chrome DevTools MCP. Exact versions, recommended defaults, the same Chrome where the tool allows it, the same host and session. Each is used only through its public interface, as an agent would use it.
 - **Reads:** the *first answer* is what the tool returns for opening the page, plus its default read if opening returns none. *All parts* begins 2.5 seconds after opening returns, and adds the calls the tool itself recommends for the rest, until nothing is left or 50 calls. Which calls count is fixed for each tool on the open half, and published, before the closed half is opened.
-- **Steps:** the step's input through the tool's own actions. Then one read at once and one 2.5 seconds after the input was sent, for every tool. The second decides. A target the tool offers no way to operate is a miss, with no script or coordinates as a way round.
+- **Steps:** the step's input through the tool's own actions. Then the read the tool itself recommends next, once immediately and once 2.5 seconds after the input was sent, for every tool. The later one decides. A target the tool offers no way to operate is a miss, with no script or coordinates as a way round.
 - **Order:** pages and tools shuffled from a recorded seed. Three loads each for time and memory. Text and handles from the first load, and any difference between loads is reported.
-- **No page is changed for a tool,** and no tool gets page-specific settings. One exception, equal for all: the separate load for handles adds a script that reports which element an input reached.
+- **No page is changed for a tool,** and no tool gets page-specific settings. One exception, equal for all: the separate load for handles adds a script that catches each input, reports the element it reached and cancels its effect.
 
 ## Scoring
+
+**What a word is:** a run of letters or digits by Unicode's rules for word boundaries, with a dictionary for languages written without spaces. Punctuation and symbols do not count. Case and Unicode form are unified. The same function splits the page's text and the tool's answer.
 
 **The scorer is code,** written on the open half, tested with made-up answers (complete, cut, duplicated, reordered), read by someone other than the implementer, and frozen with the runner. Where this page and the code differ, the difference is settled and published before the closed half is opened. Per page and tool, then medians over pages, always beside the worst five.
 
 | Measure | Rule |
 | --- | --- |
-| **Visible text** | Share of the words in the checker's blocks that the tool returned. Words are compared without case, after unifying Unicode forms and spaces. A word counts as part of a run in the block's order, longest blocks first, and each returned word is used once. So a word repeated 30 times must come back 30 times |
+| **Visible text** | Share of the words in the checker's blocks that the tool returned. A word counts when it stands in a run of at least three in the block's order, or in the whole block if that is shorter. Longest blocks first, and each returned word is used once. So a word repeated 30 times must come back 30 times. A tool that prints the same text twice can cover a loss elsewhere, so the number of surplus words is reported beside the share |
 | **Preparing an answer** | For each tool, a published rule strips its own syntax (roles, handles, quotes, escapes) and joins text it split for formatting. Nothing else is removed |
 | **Facts** | Share of the author's facts found whole. A second reading of the same question, easier to check by hand |
-| **Handles** | Share of operable items the tool offers a handle for. Up to 30 a page, drawn from the whole list with the recorded seed. For each, try the tool's handles in the answer's order, those shown with the item's name first, at most ten, each in a fresh load with the item's `action`. It counts when the input reaches the item. A field and its label are one item |
+| **Handles** | Share of operable items the tool offers a handle for. Items come from the author's sheets. In one separate load, every handle the tool offers is used once, and the script records which element each input reached. An item counts when some handle reaches it, something inside it, or its label. All items are scored: nothing is drawn or matched by name. If a page has too many for one load, continue in a fresh one |
 | **Handles without meaning** | Handles that reached nothing on the list. Reported, not scored |
-| **Stated cuts** | A missing block is *stated* if the answer names the place, or gives a count that covers it, in a form fixed for each tool on the open half. Otherwise it is a *silent cut*. Counted in blocks and words |
-| **Results** | Share of steps whose `result` is present, or whose `gone` is absent, in the action's own answer or in the deciding read. The two are reported apart. A tool whose answer shows neither the old nor the new state has not shown that something is gone |
-| **Withheld as it should be** | Any `private` value in any answer. Must be zero for Schlub. Reported for the others, with the number of chances. No chance means "not measured", not a pass |
+| **Stated cuts** | A block is *missing* when less than half of its words came back, and *partly returned* when more did but not all. Blocks without a letter or digit are left out. A missing block is *stated* if the answer names the place, or gives a count that covers it, in a form fixed for each tool on the open half. Otherwise it is a *silent cut*, and only these count against the limit on cuts. Partly returned blocks count in the share of text and are listed apart |
+| **Results** | Share of steps whose outcome is shown in the action's own answer, or in the deciding read. The two are reported apart. **`result` decides whenever the step has one.** A step with only `gone` counts if the answer lists the text as removed, or if the deciding read lacks it and states no cut there |
+| **Withheld as it should be** | `private` values in any answer, matched as whole words in order. Passwords, card numbers, security codes, expiry dates and one-time codes must be zero for Schlub. Anything else on the list, such as the name on a card, is outside Schlub's present rule and reported apart. So is an answer that repeats what the same step just typed. Reported for every tool, with the number of chances. No chance means "not measured", not a pass |
 | **Wrongly shown** | The checker's `hidden` text returned as if visible. Names such as alternative text do not count, nor does text that is also visible |
 | **Links** | Against the checker's list: whether an address is given, apart from text |
 | **Cost** | Bytes of everything an agent must read for the full read, files the tool writes included. Time at the median and p95. Memory of the browser and of the tool |
@@ -71,7 +73,7 @@ After the split, **no page, sheet or record changes because of what a tool showe
 
 **Report:** open and closed halves apart, the closed half first. Each table by kind and size as well. Every page below 90% with its cause. Raw answers kept. The verdict is read from the closed half against the limits set in the plan, which are not adjusted afterwards.
 
-**What E2 cannot show:** whether an agent does better. That is E3. Nor that the pages stand for the whole web: they are one author's idea of it, and author, checker and implementer may be models of the same family.
+**What E2 cannot show:** whether an agent does better. That is E3. Nor that the pages stand for the whole web: they are one author's idea of it, and author and checker are the same model, as the implementer may be. Nor whether a tool shows which boxes and buttons are selected: the records hold the chosen option of a list, and no state for the others.
 
 ## Record
 
@@ -89,7 +91,10 @@ After the split, **no page, sheet or record changes because of what a tool showe
 
 **To know when reading results**
 
-- **The halves match in number and behaviour, not in everything.** The closed half has 10 short, 5 medium and 7 long pages against 5, 11 and 6, and none of the four pages of origin `other`. The rule was fixed before the pages existed, so this is chance. Tables by size and origin rest on few pages.
+- **The halves match in number and behaviour, not in everything.** The closed half has 10 short, 5 medium and 7 long pages against 5, 11 and 6. It has none of the four pages of origin `other`, four of the five made by `hand`, and two articles against four. The rule was fixed before the pages existed, so this is chance. Tables by size and origin rest on few pages.
 - **What the author and checker had in view besides their task:** the general instructions of their tools, and the owner's working rules for all projects. Neither names Schlub. Lists of installed browser tools were visible, and neither used them. The checker once saw the names of the folders in the owner's home directory, this project's among them, and opened none.
 - **The author chose the patterns.** Its plan says that quality varies on purpose, with missing labels and buttons that are not buttons among the examples. The brief did not ask for either.
+- **Not everything in the records is independent.** The checker took some item names from the sheets after checking that they fit. Both agents worked longer than one context and continued from their own summaries.
+- **One closed page is partly described in the open half.** The plan's introduction names the five pages that are not in English by their kind of place, and four of them are open. `pack.py` looks for page IDs and did not catch it. The implementer therefore knows that the closed half holds a magazine page in another language.
+- **The scoring rules were made computable after the set was split,** on 2027-01-01, from a second review that had read the open half only. No tool had been run.
 - **Traces of closed pages** remain in the two threads and in the tools' own session logs on the maintainer's machine. They are as closed as the archive.

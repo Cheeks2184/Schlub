@@ -37,7 +37,7 @@ Approved in [D17](decisions/D17-replacement-readiness.md). They apply from S13 o
 | 9 | [S9 Authenticated browsing](#s9--authenticated-browsing) | S8 | [D16](decisions/D16-authenticated-browsing.md) conditions |
 | 10 | [S12 Stable public release](#s12--stable-public-release) | Every stage above, with S9a and S9b dispositions | [Issue #3](https://github.com/Cheeks2184/Schlub/issues/3) and the relay review |
 
-S13b comes first because an agent that cannot see a page's text cannot use a wider reach, and public pages hold more plain text than the fixtures. S6a comes before S15 because some pages cannot be read without pixels, and every surveyed rival has a screenshot. The earlier reasons for S14 and S15 ahead of the rest of S6 stand ([review](agent-native-review.md)). Each assignment still needs authorization.
+S13b comes first because an agent that cannot see a page's text cannot use a wider reach, and public pages hold more plain text than the fixtures. [E1](benchmarks.md#e1--did-the-text-reach-the-agent) has since shown that missing text explains little of S13's sealed gap, so this rests on those two reasons and on making Schlub's answers true. S6a comes before S15 because some pages cannot be read without pixels, and every surveyed rival has a screenshot. The earlier reasons for S14 and S15 ahead of the rest of S6 stand ([review](agent-native-review.md)). Each assignment still needs authorization.
 
 ### State of the plan
 
@@ -48,7 +48,7 @@ S13b comes first because an agent that cannot see a page's text cannot use a wid
 | **Approved direction, own assignment later** | S14, S6a, S15, S6b, S7a, S8, S9, S12, in the order above |
 | **Experimental, adopted only on evidence** | Alternative A as the default. Alternative B, the page-first tool surface |
 | **Design study only** | A read-only page query (E6) |
-| **Approved, run by the evaluator** | E1 |
+| **Done** | E1: P1 rejected. It reopens [what follows increments 1 to 4](decisions/D18-page-interface.md#after-e1) |
 | **Commissioned when the stage approaches** | The tasks of E3 and E4, and sealed suite 3, each by an independent author |
 | **Deferred** | Early stop on an unmet expectation, S7b until its decision, page annotations and image comparison until S6b, delegated sign-in until S9 |
 | **Declined** | PR #21 as it stands, `compact-tools`, `strict-expect`, any script that can change a page, an embedded model or planner |
@@ -264,11 +264,11 @@ No implementation or release dependency. S8 owns the decision contract and races
 1. **Alternative A, in the current tools.** A new `page` view with all rendered text and a handle on each operable element. A visibility check in CI. The change after each action, or the new page. Behind operator switches.
 2. **E2**, without a model, on independently written pages. *Stop for review.*
 3. **E3**, when authorized. *Stop for review.* A becomes a default only here or later.
-4. **Alternative B**, experimental, only if E3 is accepted, or if E1 reports below 25% and the maintainer chooses to test it first: a few flat tools with plain replies over the same typed requests. E5 is its scripted wording check. *Stop for review.*
+4. **Alternative B**, experimental, only if E3 is accepted, or if the maintainer chooses to test it first, as E1's result now allows: a few flat tools with plain replies over the same typed requests. E5 is its scripted wording check. *Stop for review.*
 5. **E4**, when authorized. Freeze one candidate and remove the other. *Stop for review.*
 6. **E7**, when authorized, on a new sealed suite. Then the [reconsideration checkpoint](decisions/D18-page-interface.md#reconsideration-checkpoint).
 
-Beside it: E1 by the evaluator, and E6 as a written study. Neither blocks increment 1.
+Beside it: E1 by the evaluator (done), and E6 as a written study.
 
 **Automated tests.** The [requirements R1 to R8](s13b.md#requirements), each with a test that fails without the change, through every adapter that exposes it.
 

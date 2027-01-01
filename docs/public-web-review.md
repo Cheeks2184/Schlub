@@ -41,7 +41,7 @@ Each guarantee needs a test that fails when it is broken, and a counter outside 
 | G7 | Nothing is carried in or out: no cookies, sign-in, history or cache after the session | Disposable profile, removal at the end | Today, with two exceptions: a killed controller leaves its data until the next cleanup, and a cache of the machine's installed fonts stays by design |
 | G8 | Agent, page and model cannot turn the mode on or widen it | Launch option only | Today for all grants |
 | G9 | Whole addresses are shown only in this mode. Everywhere else they are shortened as today | Output policy | Planned |
-| G10 | Every refused connection is counted, and refused destinations are named for the operator within a limit | Relay and blocked report | Partly today: refused *destinations* are. Clients of another user, connections over the limit and broken handshakes are dropped without a record, and a killed process writes no report. Full counting is planned |
+| G10 | Every refused connection is counted, and refused destinations are named for the operator within a limit | Relay and blocked report | Partly today: refused *destinations* are. Clients of another user, connections over the limit and broken handshakes are dropped without a record, and a killed process writes no report. Full counting is proposed |
 
 **What it does not promise.** These need plain words in the operator guide:
 
@@ -63,7 +63,7 @@ For the reviewer to confirm, not to take on trust. Read on main at `465a078`.
 | At most 256 connections, 5 s for the handshake and 5 s to connect to each address of a name. **No idle limit and no byte limit afterwards** | `serve`, `tunnel` |
 | `--host-resolver-rules` sends every name to "not found" except grants and the relay's own address | `host_resolver_rules` in [`src/policy.rs`](../src/policy.rs) |
 | QUIC is off, network prediction is off, WebRTC may use only proxied connections | `browser_args`, `write_profile_preferences` |
-| Every request of a page, frame or worker passes a check in the browser (`Fetch` interception) before it is sent. **WebSockets and the browser's own background requests do not** | `policy_decision` in [`src/browser/session.rs`](../src/browser/session.rs), [S5](s5.md#websocket-gap-closed) |
+| Every request of a page, frame or worker is meant to pass a check in the browser (`Fetch` interception) before it is sent. **WebSockets and the browser's own background requests do not,** and [some kinds have not been shown to](#every-way-out-of-the-browser) | `policy_decision` in [`src/browser/session.rs`](../src/browser/session.rs), [S5](s5.md#websocket-gap-closed) |
 | Beyond loopback, Schlub refuses to start without a root-prepared network namespace | [`src/boundary.rs`](../src/boundary.rs) |
 | At least **one** sandboxed browser process with its own network namespace is required at launch. Its tests show a GPU process that is filtered but in the machine's network | [`src/engine/sandbox.rs`](../src/engine/sandbox.rs), review owed in [issue #3](https://github.com/Cheeks2184/Schlub/issues/3) |
 
@@ -104,13 +104,13 @@ Classes from the [IANA IPv4](https://www.iana.org/assignments/iana-ipv4-special-
 | Benchmarking | `198.18.0.0/15` | `2001:2::/48` | Refuse |
 | Multicast | `224.0.0.0/4` | `ff00::/8` | Refuse |
 | Reserved, broadcast | `240.0.0.0/4` | `100::/64`, `100:0:0:1::/64`, `5f00::/16` | Refuse |
-| Old transition anycast | `192.88.99.0/24` | – | Refuse |
-| Special but globally reachable (AS112, AMT) | `192.31.196.0/24`, `192.52.193.0/24`, `192.175.48.0/24` | `2620:4f:8000::/48` | Refuse. No website lives there |
+| Old transition anycast | `192.88.99.0/24` | – | Refuse, proposed |
+| Special but globally reachable (AS112, AMT) | `192.31.196.0/24`, `192.52.193.0/24`, `192.175.48.0/24` | `2620:4f:8000::/48` | Refuse, proposed. No website lives there |
 | **IPv4 inside IPv6** | – | `::ffff:0:0/96`, `::/96`, `64:ff9b::/96`, `2002::/16`, `2001::/32`, `64:ff9b:1::/48` | Refuse mapped, compatible, 6to4, Teredo and local NAT64. `64:ff9b::/96` (public NAT64) lies outside `2000::/3`, so it is refused unless added by name and judged by the IPv4 address inside: [decision 4](#decisions-still-open) |
-| **A network's own NAT64 prefix** | – | Any prefix, also inside `2000::/3` | It hides an IPv4 address from every range rule. It can be found by looking up `ipv4only.arpa`. Refuse addresses in a prefix found that way |
-| **Neighbours on global addresses** | A server's own public subnet, public ranges reached through a VPN | Printers, routers and servers of an IPv6 network usually have global addresses | **Refuse by route, proposed:** any destination that is on a local link, or whose route is not the default route, asked of the kernel at connect time. A page would otherwise reach them from behind the router's firewall |
+| **A network's own NAT64 prefix** | – | Any prefix, also inside `2000::/3` | It hides an IPv4 address from every range rule. It can be found by looking up `ipv4only.arpa`. Proposed: refuse addresses in a prefix found that way |
+| **Neighbours on global addresses** | A server's own public subnet, public ranges reached through a VPN | Printers, routers and servers of an IPv6 network usually have global addresses | **Refuse by route, proposed:** any destination on a local link, or reached by a route narrower than the default one, asked of the kernel at connect time. A page would otherwise reach them from behind the router's firewall. **Exception needed:** some VPNs replace the default route by two halves, `0.0.0.0/1` and `128.0.0.0/1`. The plain rule would then refuse the whole web. Treat routes that together cover everything as the default. Which narrower VPN routes lead to the public web cannot be known: [decision 16](#decisions-still-open) |
 | **Cloud services at special addresses** | `169.254.169.254` and others in link-local, `100.100.100.200` in carrier-grade NAT, `192.0.0.192` | `fd00:ec2::254` | Refused by the classes above. Only the `169.254.169.254` and `fd00:ec2::254` pair was [checked](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instancedata-data-retrieval.html) for this page |
-| **Azure's host service** | `168.63.129.16` | – | **Refuse by name.** Microsoft calls it a ["virtual public IP address"](https://learn.microsoft.com/en-us/azure/virtual-network/what-is-ip-address-168-63-129-16) and it answers on port 80, so no class catches it. [`scripts/boundary.sh`](../scripts/boundary.sh) does not refuse it today either |
+| **Azure's host service** | `168.63.129.16` | – | **Refuse by name, proposed.** Microsoft calls it a ["virtual public IP address"](https://learn.microsoft.com/en-us/azure/virtual-network/what-is-ip-address-168-63-129-16) and it answers on port 80, so no class catches it. [`scripts/boundary.sh`](../scripts/boundary.sh) does not refuse it today either |
 | **This machine's own public addresses** | Any address on a local interface | The same | Proposed: refuse. Otherwise a page reaches services on a server's own public address, from inside |
 | **The network's own public address** | The router's outside address, public ranges inside a company that are reached by the default route | The same | **Cannot be recognised.** Document it. An operator list of further refusals would help |
 | **Sites that trust the user's address** | Services that admit an office or VPN address without sign-in | The same | **Cannot be recognised.** Document it |
@@ -120,12 +120,12 @@ Classes from the [IANA IPv4](https://www.iana.org/assignments/iana-ipv4-special-
 **Names.**
 
 - Refuse without a lookup: `localhost` and everything under it, names without a dot, `.local`, `.internal`, `.home.arpa`, `.onion`. Proposed.
-- Look up the name as absolute. Otherwise the system's search domains turn `intranet` or `a.b` into a company's own names.
+- Look up the name as absolute. Otherwise the system's search domains turn `intranet` or `a.b` into a company's own names. Proposed.
 - `/etc/hosts` and other local name sources can answer too. The class check covers private results. A public result from them is trusted like DNS.
 - If any answer is refused, refuse the name. One rule is easier to get right than a choice between answers. Proposed.
 - Give the page the same reply, at the same speed as far as possible, for "refused" and "not found". Otherwise a page learns which internal names exist. Proposed.
-- Bound the lookup: time, number of answers, lookups at once, and one total limit for connecting to all answers. The system call blocks a thread.
-- Check again after connecting that the peer is the address that was judged.
+- Bound the lookup: time, number of answers, lookups at once, and one total limit for connecting to all answers. The system call blocks a thread. Proposed.
+- Check again after connecting that the peer is the address that was judged. Proposed.
 
 ## Every way out of the browser
 
@@ -196,19 +196,19 @@ For the maintainer, with the reviewer's advice. None is settled by this page.
 | 13 | Limits on time, bytes and idle connections | Set them. Today a page can hold 256 connections for as long as the session lives |
 | 14 | Machines that reach the web only through a company proxy | Not supported at first. Fail at launch with a clear reason |
 | 15 | Machines with a browser policy (A9) | Refuse to launch this mode |
-| 16 | Destinations that are not on the default route | Refuse, and let the operator list further ranges. Other clouds may have service addresses like Azure's |
+| 16 | Destinations that are not on the default route, and how a VPN that splits it is recognised | Refuse, treat a split default route as one, and say at launch which routes are refused. Let the operator list further ranges. Other clouds may have service addresses like Azure's |
 | 17 | What the operator's record holds | Refused destinations by name. Whether to record admitted ones is a privacy choice |
 
 ## Tests that need no public connection
 
-Everything runs in a network namespace with no way out. Public-looking addresses are put on an interface inside it, with listeners the tests own. A resolver under the test's control answers names. No packet leaves the machine.
+Everything runs in two connected network namespaces with no way out. Schlub and the browser run in the first. The second stands for the internet: it holds public-looking addresses with listeners the tests own, and is reached only through the first one's default route. Addresses inside the first would be local, and the rules above refuse those. A resolver under the test's control answers names. No packet leaves the machine.
 
 - **Matrix:** every class, notation and name rule above, on the parser alone and through a real browser.
 - **Rebinding:** 100 trials with a resolver that changes its answer between lookups, and names with mixed answers.
 - **Paths:** each row of the table above, with a listener on a private address counting arrivals. Zero is required.
 - **Controls:** the same page with the check disabled in a test build must arrive. Without that, zero proves nothing.
 - **Capture:** all traffic in the namespace for the whole run. Browser connections only to the relay, relay connections only to judged addresses, no UDP and no DNS from the browser's processes, lookups of the controller only to the test's resolver. The capture must be shown to cover the run.
-- **Policy and route:** a machine policy that changes the proxy, a neighbour on a global address, a route that is not the default.
+- **Policy and route:** a machine policy that changes the proxy, a neighbour on a global address, a narrower route, and a default route split in two, which must still work.
 - **Failure:** relay cannot start, relay dies mid-page, resolver hangs, 256 connections held, slow and endless answers.
 - **Mode:** mixed launch options refused, no request or page can turn it on, a default build contains no way to do so.
 - **Versions:** the settings the guarantees rest on, checked at every supported Chrome version.
@@ -219,12 +219,12 @@ Approved already: the review comes before enabling, its first question, its scop
 
 **Who.** Someone who wrote neither the relay, the boundary, the S14 code nor this page, and who takes no part in the project's other reviews of this design. A different model from the same family does not count as independent for this purpose: the maintainer names a person or a firm. Experience wanted: browser networking or proxies, attacks through server-side requests and DNS rebinding, Linux sandboxing.
 
-**Candidates.** None are named here. The maintainer said a reviewer will be assigned separately. A candidate should be asked for earlier published work in one of these fields, and for any tie to the project.
+**Candidates.** None are named here. [Security](security.md#preparing-the-review) asks this package for them, and that part is **still owed.** The maintainer will assign a reviewer separately. A candidate should be asked for earlier published work in one of these fields, and for any tie to the project.
 
 **Two parts.**
 
 1. **Design, best before building.** D17 allows building behind an off switch before any review. An early opinion is cheaper than a rebuilt relay. This page, D4, D16, D17, the relay and the launch settings. Outcome: an answer to the first question, changes to the design, and which open decisions must be settled before code.
-2. **Code and evidence, before enabling.** S14's code, tests, captures and gate record, on a frozen commit, with a build the reviewer makes themselves.
+2. **Code and evidence, before enabling,** once S14 has been assigned and built. S14's code, tests, captures and gate record, on a frozen commit, with a build the reviewer makes themselves.
 
 Part 1 does not enable anything, and part 2 cannot be skipped because part 1 went well. Issue #3 (the sandbox check) and the relay review owed since S5 belong to the same assignment.
 
@@ -234,7 +234,7 @@ Part 1 does not enable anything, and part 2 cannot be skipped because part 1 wen
 
 **When it lapses.** The record names one commit. Changes to the relay, the address rules, name resolution, launch settings, the request check or the sandbox check need a further look before the next release. So does a Chrome version in which a setting the guarantees rest on changed.
 
-**What enabling takes.** All of: S14's gate passed, part 2 recorded, no open finding the reviewer calls blocking, the open decisions settled, and the maintainer's written decision. Until then the mode sits behind a build option that is off, and appears in no tool list, guide or package.
+**What enabling takes.** All of: S14's gate passed, part 2 recorded, no open finding the reviewer calls blocking, the open decisions settled, and the maintainer's written decision. Until then the mode, if built, would sit behind a build option that is off, and appear in no tool list, guide or package.
 
 ### Questions for the reviewer
 
