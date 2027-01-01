@@ -677,31 +677,7 @@ impl Session {
     /// that an action already waited for, or one owed by an earlier answer
     /// (`settle_owed`), costs nothing once the page is quiet.
     pub async fn settle_since(&self, start: Instant, deadline: Instant) -> bool {
-        let limit = (start + limits::SETTLE_MAX).min(deadline);
-        let mut rx = self.state.subscribe();
-        loop {
-            rx.borrow_and_update();
-            let now = Instant::now();
-            let (pending, last, lost, dialog) = self.state.with(|s| (s.nav_pending, s.last_change, s.lost, s.dialog.is_some()));
-            // A dialog blocks the page: nothing more will happen until it closes.
-            if lost || dialog {
-                return false;
-            }
-            // Quiet is measured from the later of the start and the last report:
-            // reports caused by the input can arrive a few milliseconds after it,
-            // so a page is never declared settled sooner than the quiet period.
-            let since = last.map_or(start, |t| t.max(start));
-            if !pending && now.saturating_duration_since(since) >= limits::SETTLE_QUIET {
-                return true;
-            }
-            if now >= limit {
-                return false;
-            }
-            let wake = if pending { now + std::time::Duration::from_millis(50) } else { since + limits::SETTLE_QUIET }
-                .max(now + std::time::Duration::from_millis(5))
-                .min(limit);
-            let _ = tokio::time::timeout_at(wake, rx.changed()).await;
-        }
+        settled(&self.state, start, deadline).await
     }
 
     /// Record that the input sent at `at` was answered without settling.
@@ -731,6 +707,36 @@ impl Session {
     /// Release remote objects created during a step.
     pub async fn release_objects(&self, deadline: Instant) {
         let _ = self.page("Runtime.releaseObjectGroup", json!({"objectGroup": "schlub"}), deadline).await;
+    }
+}
+
+/// [`Session::settle_since`]. It reads nothing but the page's state and the
+/// clock, so its timing is tested without a browser (`settle_tests`).
+async fn settled(state: &StateHandle, start: Instant, deadline: Instant) -> bool {
+    let limit = (start + limits::SETTLE_MAX).min(deadline);
+    let mut rx = state.subscribe();
+    loop {
+        rx.borrow_and_update();
+        let now = Instant::now();
+        let (pending, last, lost, dialog) = state.with(|s| (s.nav_pending, s.last_change, s.lost, s.dialog.is_some()));
+        // A dialog blocks the page: nothing more will happen until it closes.
+        if lost || dialog {
+            return false;
+        }
+        // Quiet is measured from the later of the start and the last report:
+        // reports caused by the input can arrive a few milliseconds after it,
+        // so a page is never declared settled sooner than the quiet period.
+        let since = last.map_or(start, |t| t.max(start));
+        if !pending && now.saturating_duration_since(since) >= limits::SETTLE_QUIET {
+            return true;
+        }
+        if now >= limit {
+            return false;
+        }
+        let wake = if pending { now + std::time::Duration::from_millis(50) } else { since + limits::SETTLE_QUIET }
+            .max(now + std::time::Duration::from_millis(5))
+            .min(limit);
+        let _ = tokio::time::timeout_at(wake, rx.changed()).await;
     }
 }
 
@@ -1217,5 +1223,70 @@ mod route_tests {
         assert_eq!(route_class("http://a.test/s/deadbeefcafe"), "/:x/:x");
         assert_eq!(route_class("http://a.test/api/order-items/zxcvb"), "/api/order-items/:x");
         assert_eq!(route_class("http://a.test/checkout/payment"), "/checkout/payment");
+    }
+}
+
+/// Settling against a clock that only moves when everything waits, so a page's
+/// changes arrive exactly when the test says, however loaded the machine is
+/// (issue #29). That changes really are reported from a page is shown by
+/// `a_busy_page_bounds_every_settle` in `tests/large_pages.rs`.
+#[cfg(test)]
+mod settle_tests {
+    use super::*;
+    use std::time::Duration;
+
+    fn page() -> StateHandle {
+        StateHandle::new("main".into(), Some("doc".into()), "http://a.test/".into())
+    }
+
+    /// Settle while the page reports a change every `every` for `during`.
+    /// Answers whether it settled, and after how long.
+    async fn settle_while_changing(every: Duration, during: Duration, deadline: Duration) -> (bool, Duration) {
+        let st = page();
+        let start = Instant::now();
+        let changes = async {
+            while start.elapsed() + every <= during {
+                tokio::time::sleep(every).await;
+                note_activity(&st, &json!({"name": NOTIFY_BINDING, "payload": "{\"m\":1}"}));
+            }
+            std::future::pending::<()>().await;
+        };
+        tokio::select! {
+            r = settled(&st, start, start + deadline) => (r, start.elapsed()),
+            () = changes => unreachable!("it never ends"),
+        }
+    }
+
+    const MIN: Duration = Duration::from_secs(60);
+
+    #[tokio::test(start_paused = true)]
+    async fn a_page_that_keeps_changing_is_waited_for_up_to_the_bound() {
+        // 99 ms apart: just too close together to be quiet.
+        for every in [5, 30, 99] {
+            let (ok, took) = settle_while_changing(Duration::from_millis(every), MIN, MIN).await;
+            assert!(!ok, "a change every {every} ms is not quiet");
+            assert!(took >= limits::SETTLE_MAX && took < limits::SETTLE_MAX + Duration::from_millis(10), "every {every} ms: {took:?}");
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_page_that_stops_changing_settles_after_the_quiet_time() {
+        let (ok, took) = settle_while_changing(Duration::from_millis(30), Duration::from_millis(600), MIN).await;
+        let quiet = Duration::from_millis(600) + limits::SETTLE_QUIET;
+        assert!(ok && took >= quiet && took < quiet + Duration::from_millis(10), "{ok} {took:?}");
+        // Never sooner than the quiet time, even if nothing changes at all.
+        let (ok, took) = settle_while_changing(MIN, Duration::ZERO, MIN).await;
+        assert!(ok && took >= limits::SETTLE_QUIET && took < limits::SETTLE_QUIET + Duration::from_millis(10), "{ok} {took:?}");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_navigation_under_way_and_the_deadline_bound_it_too() {
+        let st = page();
+        st.update(|s| s.nav_pending = true);
+        let start = Instant::now();
+        assert!(!settled(&st, start, start + MIN).await, "quiet, but a page is loading");
+        assert!(start.elapsed() >= limits::SETTLE_MAX, "{:?}", start.elapsed());
+        let (ok, took) = settle_while_changing(Duration::from_millis(30), MIN, Duration::from_millis(400)).await;
+        assert!(!ok && took >= Duration::from_millis(400) && took < Duration::from_millis(410), "{ok} {took:?}");
     }
 }

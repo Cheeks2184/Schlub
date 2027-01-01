@@ -680,25 +680,19 @@ async fn a_busy_page_bounds_every_settle() {
         let o = h.call_within("observe", json!({"view": "text", "scope": {"role": "region", "name": "Billing"}}), 1500).await;
         assert!(o.ok, "the owed settle left the read its time: {}", show(&o));
     }
-    // An unconfirmed click waits for the page, at most its bound, and says
-    // the page was still busy.
+    // The page's changes reach Schlub: that is what holds a settle. How long
+    // they hold it, no less and no more, is tested without a browser, against a
+    // clock of the test's own (`settle_tests` in `src/browser/session.rs`). Here
+    // a loaded machine decides too (issue #29): the page's timer can stall, and
+    // the page is then quiet for real, and every other part of the click slows.
+    let e = h.ok("events", json!({"after": 0})).await;
+    assert!(e["events"].as_array().unwrap().iter().any(|v| v["type"] == "changed"), "changes are reported: {e}");
     let t = Instant::now();
     let o = h.call("act", json!({"kind": "click", "target": {"text": "Orders archive"}})).await;
     assert!(o.ok && o.effect == Effect::Dispatched, "{}", show(&o));
     let took = t.elapsed();
-    assert!(took < Duration::from_millis(3000), "settling is bounded: {took:?} {}", show(&o));
-    let busy = o.warnings.iter().any(|w| w.code == "page_busy");
-    if took < Duration::from_millis(1400) || !busy {
-        // Right only if the page really was quiet: on a loaded machine its
-        // timer can stall (issue #29). The page lists its own pauses since the
-        // click. 60 ms is the least that can look quiet: quiet is 100 ms
-        // without a report, and a change is reported up to 25 ms late.
-        let note = h.ok("observe", json!({"view": "text", "scope": {"role": "note", "name": "Pauses"}})).await.to_string();
-        let stalled = note
-            .split(|c: char| !c.is_ascii_digit() && c != '+')
-            .filter_map(|p| p.split_once('+'))
-            .any(|(start, _)| start.parse::<u128>().is_ok_and(|at| at <= took.as_millis()));
-        assert!(stalled, "it stopped waiting while the page kept changing: {took:?} {} {note}", show(&o));
+    if o.warnings.iter().any(|w| w.code == "page_busy") {
+        assert!(took >= Duration::from_millis(1400), "only a wait to the bound says so: {took:?} {}", show(&o));
     }
     assert_eq!(o.data.as_ref().unwrap()["changed"], true, "the counter kept changing: {}", show(&o));
     h.close().await;

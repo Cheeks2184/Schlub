@@ -95,11 +95,11 @@ S6 has not started. By [D17](docs/decisions/D17-replacement-readiness.md) it now
 - **A defect found in PR #21:** one request for a large `data:` URL ended the browser session. Fixed in PR #26. Main is not affected, but on main a request body over 16 MiB does the same. That is older and still open ([limits](docs/s13.md#correctness-changes)).
 - **No model-driven run was made**, and no sealed content was read.
 
-**Two tests no longer race a loaded machine (2027-01-01, branch `t3/deterministic-timing-tests`, [issue #29](https://github.com/Cheeks2184/Schlub/issues/29)).** Tests and fixture pages only. The golden files, the limits and the comparison are unchanged, and nothing is retried or skipped.
+**Two tests no longer race a loaded machine (2027-01-01, branch `t3/deterministic-timing-tests`, [issue #29](https://github.com/Cheeks2184/Schlub/issues/29)).** The golden files, the limits and the comparison are unchanged, and nothing is retried or skipped. The product's only change is that the settle loop is now a function of its own, so that it can be tested.
 
-- `golden_cli`: the timeout and the cancellation of a one-shot command now run as the second step of a batch. The timeout counts once the page is open, and the signal goes out when the page itself shows that the step is running, not after 1.5 s. The step's answer must still match the same golden files exactly.
-- `a_busy_page_bounds_every_settle`: an early end is accepted only if the page's own list shows that it had stalled. With the product's limit shortened on purpose, the test fails.
-- **Under deliberate load** (five or six busy loops and two browsers on each core used): `golden_cli` failed 6 of 6 runs before and 0 of 6 after. The settle test failed 1 of 10 before and 0 of 10 after.
+- `golden_cli`: the timeout and the cancellation of a one-shot command now run as the second step of a batch. The timeout counts once the page is open, and the signal goes out when the page itself shows that the step is running, not after 1.5 s. The step's answer must still match the same golden files exactly, and the rest of the batch's answer is compared whole.
+- `a_busy_page_bounds_every_settle`: how long a changing page holds a settle is now tested without a browser, against a clock the test controls (`settle_tests`). With a browser, the test checks that the page's changes are reported, that a short request after a busy action still gets its time, and that `page_busy` is said only after a wait to the bound. A page whose own timer stalls on a loaded machine is quiet for real, so no browser test can time that.
+- **Under deliberate load** (six busy loops and two browsers on each core used): `golden_cli` failed 4 of 4 runs before and 0 of 4 after. The settle test failed 1 of 12 before and 0 of 12 after.
 
 **Next.** The maintainer's review of the correctness pull request. The interface redesign (S13b in the review), a fresh sealed suite and S14 each need their own authorization, and none has started. Public release stays blocked by [issue #3](https://github.com/Cheeks2184/Schlub/issues/3) and the relay review.
 
