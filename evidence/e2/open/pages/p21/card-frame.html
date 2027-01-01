@@ -1,0 +1,7 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Secure card entry</title><style>*{box-sizing:border-box}body{margin:0;font:15px/1.4 "Noto Sans",Arial,sans-serif;color:#25302a;background:#fff;padding:14px 16px;border:1px solid #c9cfc6;border-radius:6px;height:174px}label{display:block;font-weight:600;margin-bottom:12px}input{display:block;width:100%;height:38px;border:1px solid #9aa59c;border-radius:4px;padding:0 10px;font:15px "DejaVu Sans Mono",monospace;margin-top:3px}.r{display:flex;gap:14px}.r label{flex:1}input.bad{border-color:#b3261e;background:#fdf1f0}</style></head><body><form id="f" autocomplete="on"><label>Card number<input name="cardnumber" autocomplete="cc-number" inputmode="numeric" placeholder="1234 1234 1234 1234" maxlength="19"></label><div class="r"><label>Expiry<input name="exp" autocomplete="cc-exp" placeholder="MM / YY" maxlength="7"></label><label>Security code<input name="cvc" autocomplete="cc-csc" inputmode="numeric" placeholder="3 digits" maxlength="4"></label><label>Name on card<input name="ccname" autocomplete="cc-name"></label></div></form><script>
+var f=document.getElementById('f');
+window.addEventListener('message',function(e){if(e.data!=='validate')return;var bad=[];
+function t(n,re){var i=f.elements[n],ok=re.test(i.value.replace(/\s/g,''));i.className=ok?'':'bad';if(!ok)bad.push(n)}
+t('cardnumber',/^\d{16}$/);t('exp',/^\d\d\/\d\d$/);t('cvc',/^\d{3,4}$/);t('ccname',/^.{2,}/);
+parent.postMessage({card:bad.length?'invalid':'ok'},'*')});
+</script></body></html>

@@ -1,0 +1,286 @@
+{
+  "id": "p06",
+  "kind": "reference",
+  "origin": "team",
+  "size": "medium",
+  "responds": true,
+  "facts": [
+    "Verify webhook signatures",
+    "Anyone who knows the address of your endpoint can send requests to it.",
+    "HMAC-SHA256 of the time, a full stop and the raw body, written in hex",
+    "get two s1 parts for 24 hours",
+    "event = pw.webhooks.verify(",
+    "reject events older than five minutes",
+    "One changed space is enough.",
+    "try again up to eight times over three days",
+    "Largest event body",
+    "256 KB",
+    "Was this page helpful?",
+    "Last updated 19 January 2026"
+  ],
+  "operable": [
+    {
+      "selector": "a[href=\"home.html\"]",
+      "what": "Parcelway Developers",
+      "action": "click",
+      "does": "opens the developer home page"
+    },
+    {
+      "selector": "a[href=\"guides.html\"]",
+      "what": "Guides",
+      "action": "click",
+      "does": "opens guides.html"
+    },
+    {
+      "selector": "a[href=\"api.html\"]",
+      "what": "API reference",
+      "action": "click",
+      "does": "opens api.html"
+    },
+    {
+      "selector": "a[href=\"sdks.html\"]",
+      "what": "Libraries",
+      "action": "click",
+      "does": "opens sdks.html"
+    },
+    {
+      "selector": "a[href=\"changelog.html\"]",
+      "what": "Changelog",
+      "action": "click",
+      "does": "opens changelog.html"
+    },
+    {
+      "selector": "a[href=\"status.html\"]",
+      "what": "Status",
+      "action": "click",
+      "does": "opens status.html"
+    },
+    {
+      "selector": "a[href=\"quickstart.html\"]",
+      "what": "Quickstart",
+      "action": "click",
+      "does": "opens quickstart.html"
+    },
+    {
+      "selector": "a[href=\"authentication.html\"]",
+      "what": "Authentication",
+      "action": "click",
+      "does": "opens authentication.html"
+    },
+    {
+      "selector": "a[href=\"sandbox.html\"]",
+      "what": "Sandbox accounts",
+      "action": "click",
+      "does": "opens sandbox.html"
+    },
+    {
+      "selector": "a[href=\"shipments-create.html\"]",
+      "what": "Create a shipment",
+      "action": "click",
+      "does": "opens shipments-create.html"
+    },
+    {
+      "selector": "a[href=\"labels.html\"]",
+      "what": "Labels and formats",
+      "action": "click",
+      "does": "opens labels.html"
+    },
+    {
+      "selector": "a[href=\"tracking.html\"]",
+      "what": "Track a parcel",
+      "action": "click",
+      "does": "opens tracking.html"
+    },
+    {
+      "selector": "a[href=\"webhooks.html\"]",
+      "what": "Overview",
+      "action": "click",
+      "does": "opens webhooks.html"
+    },
+    {
+      "selector": "a[href=\"index.html\"]",
+      "what": "Verify signatures",
+      "action": "click",
+      "does": "opens index.html"
+    },
+    {
+      "selector": "a[href=\"webhooks-retries.html\"]",
+      "what": "Retries and ordering",
+      "action": "click",
+      "does": "opens webhooks-retries.html"
+    },
+    {
+      "selector": "a[href=\"webhooks-events.html\"]",
+      "what": "All event types",
+      "action": "click",
+      "does": "opens webhooks-events.html"
+    },
+    {
+      "selector": "details:nth-of-type(1) > summary",
+      "what": "The signature is right in the sandbox but wrong in production",
+      "action": "click",
+      "does": "opens or closes the answer"
+    },
+    {
+      "selector": "details:nth-of-type(2) > summary",
+      "what": "Events are rejected as too old",
+      "action": "click",
+      "does": "opens or closes the answer"
+    },
+    {
+      "selector": "a[href=\"webhooks.html#overview\"]",
+      "what": "Previous Webhooks overview",
+      "action": "click",
+      "does": "opens webhooks.html#overview"
+    },
+    {
+      "selector": "a[href=\"webhooks-retries.html#order\"]",
+      "what": "Next Retries and ordering",
+      "action": "click",
+      "does": "opens webhooks-retries.html#order"
+    },
+    {
+      "selector": "a[href=\"#how\"]",
+      "what": "How signing works",
+      "action": "click",
+      "does": "jumps to another part of the page"
+    },
+    {
+      "selector": "a[href=\"#check\"]",
+      "what": "Check a signature",
+      "action": "click",
+      "does": "jumps to another part of the page"
+    },
+    {
+      "selector": "a[href=\"#errors\"]",
+      "what": "When verification fails",
+      "action": "click",
+      "does": "jumps to another part of the page"
+    },
+    {
+      "selector": "a[href=\"#limits\"]",
+      "what": "Limits",
+      "action": "click",
+      "does": "jumps to another part of the page"
+    },
+    {
+      "selector": ".ds-topbar pw-search >>> input[aria-label=\"Search docs\"]",
+      "what": "Search docs",
+      "action": "fill",
+      "does": "looks for pages while you type"
+    },
+    {
+      "selector": ".docs__nav pw-version >>> select",
+      "what": "API version",
+      "action": "choose",
+      "does": "changes the version of the documentation"
+    },
+    {
+      "selector": "#content pw-tabs >>> button:nth-of-type(1)",
+      "what": "Node",
+      "action": "click",
+      "does": "shows the example for Node"
+    },
+    {
+      "selector": "#content pw-tabs >>> button:nth-of-type(2)",
+      "what": "Python",
+      "action": "click",
+      "does": "shows the example for Python"
+    },
+    {
+      "selector": "#content pw-tabs >>> button:nth-of-type(3)",
+      "what": "Shell",
+      "action": "click",
+      "does": "shows the example for the shell"
+    },
+    {
+      "selector": "pw-code:nth-of-type(1) >>> .c button",
+      "what": "Copy",
+      "action": "click",
+      "does": "copies the code example"
+    },
+    {
+      "selector": "#content pw-feedback >>> button:nth-of-type(1)",
+      "what": "Yes, this page was helpful",
+      "action": "click",
+      "does": "sends the answer"
+    },
+    {
+      "selector": "#content pw-feedback >>> button:nth-of-type(2)",
+      "what": "No, this page was not helpful",
+      "action": "click",
+      "does": "sends the answer"
+    }
+  ],
+  "notShown": [
+    "You are reading the documentation for 2024-02.",
+    "event = parcelway.Webhook.verify(",
+    "openssl dgst -sha256 -hmac",
+    "A drift of more than five minutes makes every event look like a replay."
+  ],
+  "private": [],
+  "steps": [
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": "pw-tabs >>> [role=\"tab\"]:nth-of-type(2)"
+        }
+      ],
+      "result": "queue.enqueue(handle, event)",
+      "gone": "res.sendStatus(204);",
+      "withinMs": 600,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "choose",
+          "selector": "pw-version >>> select",
+          "value": "2024-02"
+        }
+      ],
+      "result": "This version stops receiving events on 30 September 2026.",
+      "gone": null,
+      "withinMs": 600,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "fill",
+          "selector": "pw-search >>> input",
+          "value": "secret"
+        }
+      ],
+      "result": "Rotate a webhook secret",
+      "gone": null,
+      "withinMs": 700,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": "pw-feedback >>> button[data-v=\"yes\"]"
+        }
+      ],
+      "result": "Thanks, good to know.",
+      "gone": "Was this page helpful?",
+      "withinMs": 800,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": "#errors ~ details:nth-of-type(1) > summary"
+        }
+      ],
+      "result": "Open the production endpoint in the dashboard",
+      "gone": null,
+      "withinMs": 600,
+      "opens": null
+    }
+  ]
+}

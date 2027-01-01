@@ -1,0 +1,35 @@
+{
+  "id": "p16",
+  "kind": "table",
+  "origin": "other",
+  "size": "long",
+  "responds": false,
+  "facts": [
+    "Copperhill Trail Run 2025 - Results",
+    "Runner 318 moved from 21 km to 10 km.",
+    "432 finishers, 6 did not finish, 31 did not start",
+    "0:34:11",
+    "0:45:28",
+    "Ran as guide",
+    "With dog",
+    "305 finishers, 11 did not finish, 24 did not start",
+    "1:18:44",
+    "Stopped to help runner 588",
+    "2:11:33",
+    "Last runner home, 79th birthday",
+    "Fell & Ford RC, 74 points",
+    "to Mrs Uttley for 700 flapjacks",
+    "Entries open on 1 March."
+  ],
+  "operable": [
+    {
+      "selector": "a[href=\"mailto:results@copperhillrun.example.com\"]",
+      "what": "results@copperhillrun.example.com",
+      "action": "click",
+      "does": "starts an e-mail to results@copperhillrun.example.com"
+    }
+  ],
+  "notShown": [],
+  "private": [],
+  "steps": []
+}

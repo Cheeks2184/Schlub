@@ -1,0 +1,490 @@
+{
+ "id": "p43",
+ "blocks": [
+  {
+   "text": "Summer camp at Ottermere 2026",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Consent and information. Takes about six minutes. Please send one form for each child by 15 May.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Everything you need to pack is on the packing list. Questions? Write to camp@ottermere.example.com, we answer in the evening.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Name of the child *",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "First name",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Last name",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Date of birth *",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "DD-MM-YYYY",
+   "type": "placeholder",
+   "frame": false
+  },
+  {
+   "text": "Which week? *",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Please select",
+   "type": "value",
+   "frame": false
+  },
+  {
+   "text": "Week 3 has eleven names on the waiting list.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "T-shirt size",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Child 128",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Child 152",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Adult S",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Adult M",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "About you",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "We call the first number if anything happens, also at night.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Your name *",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "E-mail *",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "you@example.com",
+   "type": "placeholder",
+   "frame": false
+  },
+  {
+   "text": "Phone number during camp *",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Somebody else we can call",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Name and number",
+   "type": "placeholder",
+   "frame": false
+  },
+  {
+   "text": "Health and food",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Only the camp leader and the nurse read these answers. We delete them on 30 September.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "How well does your child swim? *",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Not yet",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "25 metres",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "200 metres or more",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "We ask because there is a lake, twelve steps from the kitchen tent.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Food",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Vegetarian",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "No pork",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "No nuts",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "No milk",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "No gluten",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Does your child take medicine? *",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Yes",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "No",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "May we remove ticks?",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Yes, at once",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Please call me first",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "What we may do",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Please tick what you agree to. Nothing here is a condition for taking part.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "My child may …",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "go to the village in groups of three",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "sleep in the open when the weather is good",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "be seen in photographs on the camp website",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "go home alone from the bus stop",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Anything else we should know?",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Fears, friends, sleepwalking, a favourite blanket …",
+   "type": "placeholder",
+   "frame": false
+  },
+  {
+   "text": "Type your full name as your signature *",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Send form",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Now create your own form, it is free. Formkiln",
+   "type": "text",
+   "frame": false
+  }
+ ],
+ "operable": [
+  {
+   "selector": "#text_2 > p > a:nth-of-type(1)",
+   "what": "the packing list",
+   "action": "click"
+  },
+  {
+   "selector": "#text_2 > p > a:nth-of-type(2)",
+   "what": "camp@ottermere.example.com",
+   "action": "click"
+  },
+  {
+   "selector": "#first_3",
+   "what": "First name",
+   "action": "fill"
+  },
+  {
+   "selector": "#last_3",
+   "what": "Last name",
+   "action": "fill"
+  },
+  {
+   "selector": "#input_4",
+   "what": "Date of birth *",
+   "action": "fill"
+  },
+  {
+   "selector": "#input_5",
+   "what": "Which week? *",
+   "action": "choose"
+  },
+  {
+   "selector": "#input_6_0",
+   "what": "Child 128",
+   "action": "check"
+  },
+  {
+   "selector": "#input_6_1",
+   "what": "Child 152",
+   "action": "check"
+  },
+  {
+   "selector": "#input_6_2",
+   "what": "Adult S",
+   "action": "check"
+  },
+  {
+   "selector": "#input_6_3",
+   "what": "Adult M",
+   "action": "check"
+  },
+  {
+   "selector": "#input_8",
+   "what": "Your name *",
+   "action": "fill"
+  },
+  {
+   "selector": "#input_9",
+   "what": "E-mail *",
+   "action": "fill"
+  },
+  {
+   "selector": "#input_10",
+   "what": "Phone number during camp *",
+   "action": "fill"
+  },
+  {
+   "selector": "#input_11",
+   "what": "Somebody else we can call",
+   "action": "fill"
+  },
+  {
+   "selector": "#input_13_0",
+   "what": "Not yet",
+   "action": "check"
+  },
+  {
+   "selector": "#input_13_1",
+   "what": "25 metres",
+   "action": "check"
+  },
+  {
+   "selector": "#input_13_2",
+   "what": "200 metres or more",
+   "action": "check"
+  },
+  {
+   "selector": "#input_14_0",
+   "what": "Vegetarian",
+   "action": "check"
+  },
+  {
+   "selector": "#input_14_1",
+   "what": "No pork",
+   "action": "check"
+  },
+  {
+   "selector": "#input_14_2",
+   "what": "No nuts",
+   "action": "check"
+  },
+  {
+   "selector": "#input_14_3",
+   "what": "No milk",
+   "action": "check"
+  },
+  {
+   "selector": "#input_14_4",
+   "what": "No gluten",
+   "action": "check"
+  },
+  {
+   "selector": "#input_15_0",
+   "what": "Yes",
+   "action": "check"
+  },
+  {
+   "selector": "#input_15_1",
+   "what": "No",
+   "action": "check"
+  },
+  {
+   "selector": "#input_17_0",
+   "what": "Yes, at once",
+   "action": "check"
+  },
+  {
+   "selector": "#input_17_1",
+   "what": "Please call me first",
+   "action": "check"
+  },
+  {
+   "selector": "#input_19_0",
+   "what": "go to the village in groups of three",
+   "action": "check"
+  },
+  {
+   "selector": "#input_19_1",
+   "what": "sleep in the open when the weather is good",
+   "action": "check"
+  },
+  {
+   "selector": "#input_19_2",
+   "what": "be seen in photographs on the camp website",
+   "action": "check"
+  },
+  {
+   "selector": "#input_19_3",
+   "what": "go home alone from the bus stop",
+   "action": "check"
+  },
+  {
+   "selector": "#input_20",
+   "what": "Anything else we should know?",
+   "action": "fill"
+  },
+  {
+   "selector": "#input_21",
+   "what": "Type your full name as your signature *",
+   "action": "fill"
+  },
+  {
+   "selector": "#input_99",
+   "what": "Send form",
+   "action": "click"
+  },
+  {
+   "selector": "#\\32 40417731955 > div:nth-of-type(2) > a",
+   "what": "Formkiln",
+   "action": "click"
+  }
+ ],
+ "links": [
+  {
+   "text": "the packing list",
+   "address": "packing-list.pdf"
+  },
+  {
+   "text": "camp@ottermere.example.com",
+   "address": "mailto:camp@ottermere.example.com"
+  },
+  {
+   "text": "Formkiln",
+   "address": "https://formkiln.example.com/signup?utm_source=formfooter"
+  }
+ ],
+ "hidden": [
+  "240417731955",
+  "Week 1: 18 to 25 July",
+  "Week 2: 25 July to 1 August",
+  "Week 3: 1 to 8 August (full, waiting list)",
+  "Which medicine, how much and when?",
+  "Hand it to the nurse in the original box, with the name of the child on it.",
+  "Should be Empty:",
+  "Summer camp at Ottermere 2026: consent and information",
+  "note_99",
+  "input_99",
+  "\"]:checked",
+  "This field is required.",
+  "Enter a valid e-mail address",
+  "There are errors on the form. Please fix them before continuing.",
+  "Please wait...",
+  "Thank you!",
+  "We have the form for {first}. A copy is on its way to {email}.",
+  "The letter with bus times comes in the last week of June.",
+  "first_3",
+  "input_9"
+ ],
+ "names": [],
+ "private": []
+}

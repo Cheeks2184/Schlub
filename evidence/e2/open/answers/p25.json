@@ -1,0 +1,211 @@
+{
+  "id": "p25",
+  "kind": "public",
+  "origin": "agency",
+  "size": "medium",
+  "responds": true,
+  "facts": [
+    "0999-12-3648",
+    "2月12日（木）は研修のため午後休診とさせていただきます。",
+    "駐車場が2台分増え、合計7台になりました。",
+    "はじめての日は椅子に座る練習だけでも大丈夫です。",
+    "14:30～19:00",
+    "▲土曜日の午後は14:00～17:00です。",
+    "急な痛みのある方はお電話ください。",
+    "院長　汐見 かなえ",
+    "2017年 当院 院長に就任",
+    "保険診療は現金でお願いしています。",
+    "霧ヶ浦市みなと坂 2-8-14",
+    "みなと坂駅 東口から徒歩3分"
+  ],
+  "operable": [
+    {
+      "selector": "a[href=\"top.html\"]",
+      "what": "みなと坂歯科クリニック",
+      "action": "click",
+      "does": "top.htmlを開く"
+    },
+    {
+      "selector": "a[href=\"tel:0999123648\"]",
+      "what": "0999-12-3648",
+      "action": "click",
+      "does": "calls this number"
+    },
+    {
+      "selector": "a[href=\"#news\"]",
+      "what": "お知らせ",
+      "action": "click",
+      "does": "jumps to another part of the page"
+    },
+    {
+      "selector": "a[href=\"#menu\"]",
+      "what": "診療案内",
+      "action": "click",
+      "does": "jumps to another part of the page"
+    },
+    {
+      "selector": "a[href=\"#hours\"]",
+      "what": "診療時間",
+      "action": "click",
+      "does": "jumps to another part of the page"
+    },
+    {
+      "selector": "a[href=\"#doctor\"]",
+      "what": "院長紹介",
+      "action": "click",
+      "does": "jumps to another part of the page"
+    },
+    {
+      "selector": "a[href=\"#access\"]",
+      "what": "アクセス",
+      "action": "click",
+      "does": "jumps to another part of the page"
+    },
+    {
+      "selector": "a[href=\"#reserve\"]",
+      "what": "WEB予約",
+      "action": "click",
+      "does": "jumps to another part of the page"
+    },
+    {
+      "selector": "a[href=\"ippan.html\"]",
+      "what": "一般歯科",
+      "action": "click",
+      "does": "opens ippan.html"
+    },
+    {
+      "selector": "a[href=\"shouni.html\"]",
+      "what": "小児歯科",
+      "action": "click",
+      "does": "opens shouni.html"
+    },
+    {
+      "selector": "a[href=\"yobou.html\"]",
+      "what": "予防歯科",
+      "action": "click",
+      "does": "opens yobou.html"
+    },
+    {
+      "selector": "input[name=\"kind\"][value=\"痛み・治療\"]",
+      "what": "痛み・治療",
+      "action": "check",
+      "does": "診療の種類を選ぶ"
+    },
+    {
+      "selector": "input[name=\"kind\"][value=\"定期検診\"]",
+      "what": "定期検診",
+      "action": "check",
+      "does": "診療の種類を選ぶ"
+    },
+    {
+      "selector": "input[name=\"kind\"][value=\"お子さまの診療\"]",
+      "what": "お子さまの診療",
+      "action": "check",
+      "does": "診療の種類を選ぶ"
+    },
+    {
+      "selector": "a[href=\"#top\"]",
+      "what": "ページの先頭へ",
+      "action": "click",
+      "does": "jumps to another part of the page"
+    },
+    {
+      "selector": "a[href=\"privacy.html\"]",
+      "what": "個人情報保護方針",
+      "action": "click",
+      "does": "opens privacy.html"
+    },
+    {
+      "selector": "a[href=\"recruit.html\"]",
+      "what": "スタッフ募集",
+      "action": "click",
+      "does": "opens recruit.html"
+    },
+    {
+      "selector": "div:nth-of-type(2) > ul > li:nth-of-type(1)",
+      "what": "16 月",
+      "action": "click",
+      "does": "2月16日を選ぶ"
+    },
+    {
+      "selector": "div:nth-of-type(2) > ul > li:nth-of-type(2)",
+      "what": "17 火",
+      "action": "click",
+      "does": "2月17日を選ぶ"
+    },
+    {
+      "selector": "div:nth-of-type(2) > ul > li:nth-of-type(3)",
+      "what": "18 水",
+      "action": "click",
+      "does": "2月18日を選ぶ"
+    },
+    {
+      "selector": "div:nth-of-type(2) > ul > li:nth-of-type(5)",
+      "what": "20 金",
+      "action": "click",
+      "does": "2月20日を選ぶ"
+    },
+    {
+      "selector": "div:nth-of-type(2) > ul > li:nth-of-type(6)",
+      "what": "21 土",
+      "action": "click",
+      "does": "2月21日を選ぶ"
+    }
+  ],
+  "notShown": [
+    "空いている時間",
+    "ご希望の診療をお選びください。",
+    "空き状況を確認しています…"
+  ],
+  "private": [],
+  "steps": [
+    {
+      "do": [
+        {
+          "type": "check",
+          "selector": "input[value=\"定期検診\"]"
+        },
+        {
+          "type": "click",
+          "selector": ".days li[data-d=\"2月18日（水）\"]"
+        }
+      ],
+      "result": "空いている時間",
+      "gone": null,
+      "withinMs": 1200,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "check",
+          "selector": "input[value=\"お子さまの診療\"]"
+        },
+        {
+          "type": "click",
+          "selector": ".days li[data-d=\"2月21日（土）\"]"
+        },
+        {
+          "type": "click",
+          "selector": ".slots a:nth-of-type(2)"
+        }
+      ],
+      "result": "2月21日（土） 15:30、お子さまの診療で仮予約しました。",
+      "gone": null,
+      "withinMs": 600,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": ".days li[data-d=\"2月16日（月）\"]"
+        }
+      ],
+      "result": "ご希望の診療をお選びください。",
+      "gone": null,
+      "withinMs": 600,
+      "opens": null
+    }
+  ]
+}

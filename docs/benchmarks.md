@@ -266,12 +266,12 @@ Replayed pages lack live timing, personalization and bot defenses. Self-hosted r
 
 ## S13b experiments
 
-**Approved for planning in [D18](decisions/D18-page-interface.md) on 2026-12-27. E1 is done, and E2's pages are being prepared. Nothing else here has run, and no model run is authorized.** The stage is in the [roadmap](roadmap.md#s13b--page-interface), the build order in the [handoff](s13b.md). E numbers come from the [architecture review](s13-architecture-review.md#7-experiments). Where the two differ, this page applies.
+**Approved for planning in [D18](decisions/D18-page-interface.md) on 2026-12-27. E1 is done, and E2's pages are ready. Nothing else here has run, and no model run is authorized.** The stage is in the [roadmap](roadmap.md#s13b--page-interface), the build order in the [handoff](s13b.md). E numbers come from the [architecture review](s13-architecture-review.md#7-experiments). Where the two differ, this page applies.
 
 | | Question | Model | Who runs it | State |
 | --- | --- | --- | --- | --- |
 | E1 | Did needed text fail to reach the agent in the sealed run? | No new session | Independent evaluator only | **Done 2027-01-01. P1 rejected:** 7% to 10% of struggling sessions |
-| E2 | Is the page view complete and affordable? | No | Implementer, on independently written pages | Approved. Pages being prepared by an independent author |
+| E2 | Is the page view complete and affordable? | No | Implementer, on independently written pages | Approved. [Pages ready](../evidence/e2/README.md), not run |
 | E3 | Does showing the page, then the change, help? | Yes | Implementer | Needs authorization after E2 |
 | E4 | Does a simpler tool surface help beyond that? | Yes | Implementer | Needs authorization after E3 |
 | E5 | Is short wording as safe? | No | Implementer, scripted cases | Part of building surface B |
@@ -325,7 +325,7 @@ What follows for the order is the [maintainer's decision](decisions/D18-page-int
 - **Pages.** 44, written by an independent author from a neutral brief that names kinds of pages, origins and sizes, and no markup. At least 16 respond to an action. An earlier version of this plan listed particular patterns to include. That list is withdrawn, because it pointed at faults already known. What the author thinks typical decides.
 - **Two halves.** Split by a fixed rule. The implementer sees one. The other is encrypted, its key kept by the maintainer, and opens after the freeze.
 - **Ground truth.** The author lists each page's facts, operable items and results. A second independent agent, the checker, records the visible text and operable items without seeing any tool. They settle differences before any tool runs. Link addresses are scored apart from text, against what the [output policy](security.md) allows: Schlub shows that a query exists and withholds its content.
-- **Brief, custody and scoring rules** are in `evidence/e2/`, added in a separate pull request.
+- **Brief, custody, scoring rules and the open half** are in [`evidence/e2/`](../evidence/e2/README.md). The set is complete. No tool has seen it.
 - **Tools.** The frozen build, main, Playwright MCP and Chrome DevTools MCP, at pinned versions with recommended defaults.
 - **Measures.** Share of visible text and of operable elements with a handle, per page, over the first answer and over all parts together. Every cut and whether it was stated. Results shown after an action. Bytes, time and memory.
 
@@ -334,7 +334,7 @@ What follows for the order is the [maintainer's decision](decisions/D18-page-int
 | Over all parts: at least 98% of visible text and 95% of operable elements with a handle, as the median, and no page below 90% without a recorded cause | Median size above 1.5 times Playwright MCP's snapshot |
 | Every cut stated, on every page | Any silent cut that cannot be fixed |
 | Median size of a full read no larger than Playwright MCP's snapshot | Median coverage below 90% of text or 80% of operable elements |
-| At least 90% of results shown by the action's answer or the next recommended read | |
+| At least 90% of results shown by the action's answer or the next recommended read, [issued 2.5 seconds after the input](../evidence/e2/README.md#running-it) | |
 
 Between the two: revise once on the open half, freeze again and measure on newly written pages. If that is not an accept either, stop there. The maintainer decides with both results in hand.
 

@@ -1,0 +1,333 @@
+{
+  "id": "p27",
+  "kind": "table",
+  "origin": "team",
+  "size": "short",
+  "responds": true,
+  "facts": [
+    "Wick & Linen",
+    "All 18",
+    "To pack 4",
+    "Tomasz Gryko, Arlen",
+    "€312.00",
+    "24 × Beeswax candle",
+    "9 Feb, 20:18",
+    "Café Zwölf, Arlen",
+    "#4410",
+    "€67.30",
+    "1 to 10 of 18"
+  ],
+  "operable": [
+    {
+      "selector": "a[href=\"home.html\"]",
+      "what": "Home",
+      "action": "click",
+      "does": "opens home.html"
+    },
+    {
+      "selector": "a[href=\"index.html\"]",
+      "what": "Orders",
+      "action": "click",
+      "does": "opens index.html"
+    },
+    {
+      "selector": "a[href=\"products.html\"]",
+      "what": "Products",
+      "action": "click",
+      "does": "opens products.html"
+    },
+    {
+      "selector": "a[href=\"customers.html\"]",
+      "what": "Customers",
+      "action": "click",
+      "does": "opens customers.html"
+    },
+    {
+      "selector": "a[href=\"discounts.html\"]",
+      "what": "Discounts",
+      "action": "click",
+      "does": "opens discounts.html"
+    },
+    {
+      "selector": "a[href=\"settings.html\"]",
+      "what": "Settings",
+      "action": "click",
+      "does": "opens settings.html"
+    },
+    {
+      "selector": "div:nth-of-type(1) > button:nth-of-type(1)",
+      "what": "Export",
+      "action": "click",
+      "does": "sends the list of orders by e-mail"
+    },
+    {
+      "selector": "button._pri_1a",
+      "what": "New order",
+      "action": "click",
+      "does": "opens order-new.html"
+    },
+    {
+      "selector": "div:nth-of-type(2) > button:nth-of-type(1)",
+      "what": "All 18",
+      "action": "click",
+      "does": "shows all orders"
+    },
+    {
+      "selector": "div:nth-of-type(2) > button:nth-of-type(2)",
+      "what": "To pack 4",
+      "action": "click",
+      "does": "shows the orders with this status"
+    },
+    {
+      "selector": "button:nth-of-type(3)",
+      "what": "On its way 4",
+      "action": "click",
+      "does": "shows the orders with this status"
+    },
+    {
+      "selector": "button:nth-of-type(4)",
+      "what": "Delivered 8",
+      "action": "click",
+      "does": "shows the orders with this status"
+    },
+    {
+      "selector": "button:nth-of-type(5)",
+      "what": "Returned 2",
+      "action": "click",
+      "does": "shows the orders with this status"
+    },
+    {
+      "selector": "._bar_1a input",
+      "what": "Search by name, town or item",
+      "action": "fill",
+      "does": "filters the orders while you type"
+    },
+    {
+      "selector": "input[aria-label=\"Select all on this page\"]",
+      "what": "Select all on this page",
+      "action": "check",
+      "does": "selects every order on this page"
+    },
+    {
+      "selector": "input[aria-label=\"Select order 4418\"]",
+      "what": "Select order 4418",
+      "action": "check",
+      "does": "selects the order"
+    },
+    {
+      "selector": "a[href=\"order-4418.html\"]",
+      "what": "#4418",
+      "action": "click",
+      "does": "opens order-4418.html"
+    },
+    {
+      "selector": "input[aria-label=\"Select order 4417\"]",
+      "what": "Select order 4417",
+      "action": "check",
+      "does": "selects the order"
+    },
+    {
+      "selector": "a[href=\"order-4417.html\"]",
+      "what": "#4417",
+      "action": "click",
+      "does": "opens order-4417.html"
+    },
+    {
+      "selector": "input[aria-label=\"Select order 4416\"]",
+      "what": "Select order 4416",
+      "action": "check",
+      "does": "selects the order"
+    },
+    {
+      "selector": "a[href=\"order-4416.html\"]",
+      "what": "#4416",
+      "action": "click",
+      "does": "opens order-4416.html"
+    },
+    {
+      "selector": "input[aria-label=\"Select order 4415\"]",
+      "what": "Select order 4415",
+      "action": "check",
+      "does": "selects the order"
+    },
+    {
+      "selector": "a[href=\"order-4415.html\"]",
+      "what": "#4415",
+      "action": "click",
+      "does": "opens order-4415.html"
+    },
+    {
+      "selector": "input[aria-label=\"Select order 4414\"]",
+      "what": "Select order 4414",
+      "action": "check",
+      "does": "selects the order"
+    },
+    {
+      "selector": "a[href=\"order-4414.html\"]",
+      "what": "#4414",
+      "action": "click",
+      "does": "opens order-4414.html"
+    },
+    {
+      "selector": "input[aria-label=\"Select order 4413\"]",
+      "what": "Select order 4413",
+      "action": "check",
+      "does": "selects the order"
+    },
+    {
+      "selector": "a[href=\"order-4413.html\"]",
+      "what": "#4413",
+      "action": "click",
+      "does": "opens order-4413.html"
+    },
+    {
+      "selector": "input[aria-label=\"Select order 4412\"]",
+      "what": "Select order 4412",
+      "action": "check",
+      "does": "selects the order"
+    },
+    {
+      "selector": "a[href=\"order-4412.html\"]",
+      "what": "#4412",
+      "action": "click",
+      "does": "opens order-4412.html"
+    },
+    {
+      "selector": "input[aria-label=\"Select order 4411\"]",
+      "what": "Select order 4411",
+      "action": "check",
+      "does": "selects the order"
+    },
+    {
+      "selector": "a[href=\"order-4411.html\"]",
+      "what": "#4411",
+      "action": "click",
+      "does": "opens order-4411.html"
+    },
+    {
+      "selector": "input[aria-label=\"Select order 4410\"]",
+      "what": "Select order 4410",
+      "action": "check",
+      "does": "selects the order"
+    },
+    {
+      "selector": "a[href=\"order-4410.html\"]",
+      "what": "#4410",
+      "action": "click",
+      "does": "opens order-4410.html"
+    },
+    {
+      "selector": "input[aria-label=\"Select order 4409\"]",
+      "what": "Select order 4409",
+      "action": "check",
+      "does": "selects the order"
+    },
+    {
+      "selector": "a[href=\"order-4409.html\"]",
+      "what": "#4409",
+      "action": "click",
+      "does": "opens order-4409.html"
+    },
+    {
+      "selector": "div:nth-of-type(5) > button:nth-of-type(2)",
+      "what": "Next",
+      "action": "click",
+      "does": "shows the next page"
+    },
+    {
+      "selector": "div:nth-of-type(1) > div:nth-of-type(2)",
+      "what": "Order",
+      "action": "click",
+      "does": "sorts the orders by this column"
+    },
+    {
+      "selector": "div:nth-of-type(1) > div:nth-of-type(3)",
+      "what": "Customer",
+      "action": "click",
+      "does": "sorts the orders by this column"
+    },
+    {
+      "selector": "div:nth-of-type(1) > div:nth-of-type(4)",
+      "what": "Placed",
+      "action": "click",
+      "does": "sorts the orders by this column"
+    },
+    {
+      "selector": "div:nth-of-type(1) > div:nth-of-type(5)",
+      "what": "Status",
+      "action": "click",
+      "does": "sorts the orders by this column"
+    },
+    {
+      "selector": "._hd_1a div._num_1a",
+      "what": "Total",
+      "action": "click",
+      "does": "sorts the orders by this column"
+    }
+  ],
+  "notShown": [
+    "Little Haven Inn",
+    "Packing slips are ready to print",
+    "No orders match"
+  ],
+  "private": [],
+  "steps": [
+    {
+      "do": [
+        {
+          "type": "check",
+          "selector": "input[aria-label=\"Select order 4418\"]"
+        },
+        {
+          "type": "check",
+          "selector": "input[aria-label=\"Select order 4416\"]"
+        },
+        {
+          "type": "click",
+          "selector": "._bulk_1a button:nth-of-type(1)"
+        }
+      ],
+      "result": "2 orders marked as on its way",
+      "gone": null,
+      "withinMs": 1100,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": "._ft_1a button:nth-of-type(2)"
+        }
+      ],
+      "result": "Bookshop Lantern, Kelso Bay",
+      "gone": "Tomasz Gryko, Arlen",
+      "withinMs": 600,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "fill",
+          "selector": "input[type=\"search\"]",
+          "value": "thornley"
+        }
+      ],
+      "result": "1 to 2 of 2",
+      "gone": null,
+      "withinMs": 600,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": "._tabs_1a button:nth-of-type(5)"
+        }
+      ],
+      "result": "Marisol Quint, Arlen",
+      "gone": "Ravi Menon, Thornley",
+      "withinMs": 600,
+      "opens": null
+    }
+  ]
+}

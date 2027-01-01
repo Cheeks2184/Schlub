@@ -1,0 +1,170 @@
+{
+  "id": "p23",
+  "kind": "account",
+  "origin": "internal",
+  "size": "short",
+  "responds": true,
+  "facts": [
+    "300M Wireless Router",
+    "Firmware 1.3.11 Build 140612",
+    "Wireless Settings",
+    "Network name (SSID)",
+    "Hide network name",
+    "All devices have to connect again after a change.",
+    "Serial no. 2146F00391",
+    "For local access only"
+  ],
+  "operable": [
+    {
+      "selector": "a[href=\"logout.html\"]",
+      "what": "Logout",
+      "action": "click",
+      "does": "opens logout.html"
+    },
+    {
+      "selector": "#m_status",
+      "what": "Status",
+      "action": "click",
+      "does": "shows the status page"
+    },
+    {
+      "selector": "#m_wan",
+      "what": "Internet",
+      "action": "click",
+      "does": "shows the internet settings"
+    },
+    {
+      "selector": "#m_wlan",
+      "what": "Wireless",
+      "action": "click",
+      "does": "shows the wireless settings"
+    },
+    {
+      "selector": "#m_dhcp",
+      "what": "Connected devices",
+      "action": "click",
+      "does": "shows the list of devices"
+    },
+    {
+      "selector": "#m_sys",
+      "what": "System tools",
+      "action": "click",
+      "does": "shows the system tools"
+    },
+    {
+      "selector": "input[name=\"en\"][value=\"1\"]",
+      "what": "Wireless radio: On",
+      "action": "check",
+      "does": "turns the wireless network on"
+    },
+    {
+      "selector": "input[name=\"en\"][value=\"0\"]",
+      "what": "Wireless radio: Off",
+      "action": "check",
+      "does": "turns the wireless network off"
+    },
+    {
+      "selector": "input[name=\"ssid\"]",
+      "what": "Network name (SSID)",
+      "action": "fill",
+      "does": "takes the name of the network"
+    },
+    {
+      "selector": "input[name=\"hide\"]",
+      "what": "Hide network name",
+      "action": "check",
+      "does": "hides the name of the network"
+    },
+    {
+      "selector": "select[name=\"ch\"]",
+      "what": "Channel",
+      "action": "choose",
+      "does": "selects the channel"
+    },
+    {
+      "selector": "select[name=\"sec\"]",
+      "what": "Security",
+      "action": "choose",
+      "does": "selects the type of security"
+    },
+    {
+      "selector": "input[name=\"psk\"]",
+      "what": "Password",
+      "action": "fill",
+      "does": "takes the password of the network"
+    },
+    {
+      "selector": "input[name=\"showpsk\"]",
+      "what": "show (password)",
+      "action": "check",
+      "does": "shows the password in clear text"
+    },
+    {
+      "selector": "div:nth-of-type(2) > input:nth-of-type(1)",
+      "what": "Save",
+      "action": "click",
+      "does": "saves the wireless settings"
+    },
+    {
+      "selector": "input:nth-of-type(2)",
+      "what": "Help",
+      "action": "click",
+      "does": "shows or hides an explanation"
+    }
+  ],
+  "notShown": [
+    "203.0.113.77",
+    "192.168.1.117",
+    "Last backup of the settings: 03.05.2024",
+    "Choose channel 1, 6 or 11.",
+    "dsl88213@isp.example.com"
+  ],
+  "private": [
+    "Kettlewharf!2214",
+    "q7Vt-dsl-0093",
+    "otter slide 9 pines"
+  ],
+  "steps": [
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": "#m_dhcp"
+        }
+      ],
+      "result": "printer-hall",
+      "gone": "Wireless Settings",
+      "withinMs": 600,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "fill",
+          "selector": "input[name=\"psk\"]",
+          "value": "otter slide 9 pines"
+        },
+        {
+          "type": "click",
+          "selector": "#p_wlan input[type=\"submit\"]"
+        }
+      ],
+      "result": "Settings saved. The wireless network restarts now.",
+      "gone": null,
+      "withinMs": 1700,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": "#p_wlan input[value=\"Help\"]"
+        }
+      ],
+      "result": "picks the quietest channel at every start",
+      "gone": null,
+      "withinMs": 600,
+      "opens": null
+    }
+  ]
+}

@@ -1,0 +1,260 @@
+{
+  "id": "p29",
+  "kind": "everyday",
+  "origin": "other",
+  "size": "short",
+  "responds": true,
+  "facts": [
+    "Housing co-op Elm Yard",
+    "Garden group",
+    "9 – 15 February 2026",
+    "Wed 11",
+    "Boiler inspection",
+    "18:00–19:30",
+    "Money group",
+    "Film night",
+    "Pruning the pear trees",
+    "11:00–13:00",
+    "Subscribe from your phone:"
+  ],
+  "operable": [
+    {
+      "selector": "a[href=\"files.html\"]",
+      "what": "Files",
+      "action": "click",
+      "does": "opens files.html"
+    },
+    {
+      "selector": "a[href=\"index.html\"]",
+      "what": "Calendar",
+      "action": "click",
+      "does": "opens index.html"
+    },
+    {
+      "selector": "a[href=\"contacts.html\"]",
+      "what": "Contacts",
+      "action": "click",
+      "does": "opens contacts.html"
+    },
+    {
+      "selector": "a[href=\"tasks.html\"]",
+      "what": "Tasks",
+      "action": "click",
+      "does": "opens tasks.html"
+    },
+    {
+      "selector": "a[href=\"profile.html\"]",
+      "what": "wiebke",
+      "action": "click",
+      "does": "opens profile.html"
+    },
+    {
+      "selector": "#newEvent",
+      "what": "+ New event",
+      "action": "click",
+      "does": "opens a form for a new event"
+    },
+    {
+      "selector": "#sidebar > label:nth-of-type(1) > input",
+      "what": "House",
+      "action": "check",
+      "does": "shows or hides the events of the house"
+    },
+    {
+      "selector": "label:nth-of-type(2) > input",
+      "what": "Garden group",
+      "action": "check",
+      "does": "shows or hides the events of the garden group"
+    },
+    {
+      "selector": "label:nth-of-type(3) > input",
+      "what": "Laundry room",
+      "action": "check",
+      "does": "shows or hides the laundry bookings"
+    },
+    {
+      "selector": "a[href=\"calendar.ics\"]",
+      "what": "calendar.ics",
+      "action": "click",
+      "does": "opens calendar.ics"
+    },
+    {
+      "selector": "#today",
+      "what": "Today",
+      "action": "click",
+      "does": "goes back to this week"
+    },
+    {
+      "selector": "#prev",
+      "what": "Previous week (‹)",
+      "action": "click",
+      "does": "shows the week before"
+    },
+    {
+      "selector": "#next",
+      "what": "Next week (›)",
+      "action": "click",
+      "does": "shows the week after"
+    },
+    {
+      "selector": "div:nth-of-type(10) > div:nth-of-type(1)",
+      "what": "Flat 3",
+      "action": "click",
+      "does": "shows the details of the event"
+    },
+    {
+      "selector": "div:nth-of-type(10) > div:nth-of-type(2)",
+      "what": "Boiler inspection",
+      "action": "click",
+      "does": "shows the details of the event"
+    },
+    {
+      "selector": "div:nth-of-type(11) > div",
+      "what": "Seed order",
+      "action": "click",
+      "does": "shows the details of the event"
+    },
+    {
+      "selector": ".now div.laundry",
+      "what": "Flat 7",
+      "action": "click",
+      "does": "shows the details of the event"
+    },
+    {
+      "selector": ".now div.house",
+      "what": "Money group",
+      "action": "click",
+      "does": "shows the details of the event"
+    },
+    {
+      "selector": "div:nth-of-type(13) > div",
+      "what": "Flat 1",
+      "action": "click",
+      "does": "shows the details of the event"
+    },
+    {
+      "selector": "div:nth-of-type(14) > div",
+      "what": "Film night",
+      "action": "click",
+      "does": "shows the details of the event"
+    },
+    {
+      "selector": "div:nth-of-type(15) > div:nth-of-type(1)",
+      "what": "Pruning the pear trees",
+      "action": "click",
+      "does": "shows the details of the event"
+    },
+    {
+      "selector": "div:nth-of-type(15) > div:nth-of-type(2)",
+      "what": "Flat 9",
+      "action": "click",
+      "does": "shows the details of the event"
+    },
+    {
+      "selector": "div:nth-of-type(16) > div",
+      "what": "Brunch",
+      "action": "click",
+      "does": "shows the details of the event"
+    }
+  ],
+  "notShown": [
+    "Key is with Oda.",
+    "Chimney sweep",
+    "Please say what it is.",
+    "Needs four people."
+  ],
+  "private": [],
+  "steps": [
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": "#newEvent"
+        },
+        {
+          "type": "fill",
+          "selector": "input[name=\"what\"]",
+          "value": "Fix the gate"
+        },
+        {
+          "type": "choose",
+          "selector": "select[name=\"day\"]",
+          "value": "Thursday"
+        },
+        {
+          "type": "choose",
+          "selector": "select[name=\"from\"]",
+          "value": "10:00"
+        },
+        {
+          "type": "click",
+          "selector": "#evf button[type=\"submit\"]"
+        }
+      ],
+      "result": "10:00–11:00",
+      "gone": null,
+      "withinMs": 900,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": "#newEvent"
+        },
+        {
+          "type": "fill",
+          "selector": "input[name=\"what\"]",
+          "value": "Flat 4"
+        },
+        {
+          "type": "choose",
+          "selector": "select[name=\"day\"]",
+          "value": "Wednesday"
+        },
+        {
+          "type": "choose",
+          "selector": "select[name=\"from\"]",
+          "value": "9:00"
+        },
+        {
+          "type": "choose",
+          "selector": "select[name=\"cal\"]",
+          "value": "Laundry room"
+        },
+        {
+          "type": "click",
+          "selector": "#evf button[type=\"submit\"]"
+        }
+      ],
+      "result": "The laundry room is taken at that time.",
+      "gone": null,
+      "withinMs": 600,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": "#next"
+        }
+      ],
+      "result": "Chimney sweep",
+      "gone": "Film night",
+      "withinMs": 600,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "uncheck",
+          "selector": "input[data-cal=\"laundry\"]"
+        }
+      ],
+      "result": null,
+      "gone": "Flat 7",
+      "withinMs": 600,
+      "opens": null
+    }
+  ]
+}

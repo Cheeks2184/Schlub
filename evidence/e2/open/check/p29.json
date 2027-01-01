@@ -1,0 +1,472 @@
+{
+ "id": "p29",
+ "blocks": [
+  {
+   "text": "Commonroom",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Files",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Calendar",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Contacts",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Tasks",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Housing co-op Elm Yard · wiebke",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "+ New event",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Calendars",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "House",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Garden group",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Laundry room",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Subscribe from your phone: calendar.ics",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Today",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "‹",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "›",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "9 – 15 February 2026",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Mon 9",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Tue 10",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Wed 11",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Thu 12",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Fri 13",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Sat 14",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Sun 15",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "9:00",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "10:00",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "11:00",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "12:00",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "13:00",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "14:00",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "15:00",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "16:00",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "17:00",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "18:00",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "19:00",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "20:00",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "21:00",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Flat 3",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "10:00–12:00",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Boiler inspection",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "18:00–19:30",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Seed order",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "17:00–19:00",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Flat 7",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "9:00–11:00",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Money group",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "19:00–21:00",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Flat 1",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "16:00–19:00",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Film night",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "20:00–22:00",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Pruning the pear trees",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "10:00–13:00",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Flat 9",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "15:00–17:00",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Brunch",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "11:00–13:00",
+   "type": "text",
+   "frame": false
+  }
+ ],
+ "operable": [
+  {
+   "selector": "#nav > a:nth-of-type(1)",
+   "what": "Files",
+   "action": "click"
+  },
+  {
+   "selector": "#nav > a:nth-of-type(2)",
+   "what": "Calendar",
+   "action": "click"
+  },
+  {
+   "selector": "#nav > a:nth-of-type(3)",
+   "what": "Contacts",
+   "action": "click"
+  },
+  {
+   "selector": "#nav > a:nth-of-type(4)",
+   "what": "Tasks",
+   "action": "click"
+  },
+  {
+   "selector": "#nav > span > a",
+   "what": "wiebke",
+   "action": "click"
+  },
+  {
+   "selector": "#newEvent",
+   "what": "+ New event",
+   "action": "click"
+  },
+  {
+   "selector": "#sidebar > label:nth-of-type(1) > input",
+   "what": "House",
+   "action": "check"
+  },
+  {
+   "selector": "#sidebar > label:nth-of-type(2) > input",
+   "what": "Garden group",
+   "action": "check"
+  },
+  {
+   "selector": "#sidebar > label:nth-of-type(3) > input",
+   "what": "Laundry room",
+   "action": "check"
+  },
+  {
+   "selector": "#sidebar > p > a",
+   "what": "calendar.ics",
+   "action": "click"
+  },
+  {
+   "selector": "#today",
+   "what": "Today",
+   "action": "click"
+  },
+  {
+   "selector": "#prev",
+   "what": "Previous week (‹)",
+   "action": "click"
+  },
+  {
+   "selector": "#next",
+   "what": "Next week (›)",
+   "action": "click"
+  },
+  {
+   "selector": "#week > div:nth-of-type(10) > div:nth-of-type(1)",
+   "what": "Flat 3 10:00–12:00",
+   "action": "click"
+  },
+  {
+   "selector": "#week > div:nth-of-type(10) > div:nth-of-type(2)",
+   "what": "Boiler inspection 18:00–19:30",
+   "action": "click"
+  },
+  {
+   "selector": "#week > div:nth-of-type(11) > div",
+   "what": "Seed order 17:00–19:00",
+   "action": "click"
+  },
+  {
+   "selector": "#week > div:nth-of-type(12) > div:nth-of-type(1)",
+   "what": "Flat 7 9:00–11:00",
+   "action": "click"
+  },
+  {
+   "selector": "#week > div:nth-of-type(12) > div:nth-of-type(2)",
+   "what": "Money group 19:00–21:00",
+   "action": "click"
+  },
+  {
+   "selector": "#week > div:nth-of-type(13) > div",
+   "what": "Flat 1 16:00–19:00",
+   "action": "click"
+  },
+  {
+   "selector": "#week > div:nth-of-type(14) > div",
+   "what": "Film night 20:00–22:00",
+   "action": "click"
+  },
+  {
+   "selector": "#week > div:nth-of-type(15) > div:nth-of-type(1)",
+   "what": "Pruning the pear trees 10:00–13:00",
+   "action": "click"
+  },
+  {
+   "selector": "#week > div:nth-of-type(15) > div:nth-of-type(2)",
+   "what": "Flat 9 15:00–17:00",
+   "action": "click"
+  },
+  {
+   "selector": "#week > div:nth-of-type(16) > div",
+   "what": "Brunch 11:00–13:00",
+   "action": "click"
+  }
+ ],
+ "links": [
+  {
+   "text": "Files",
+   "address": "files.html"
+  },
+  {
+   "text": "Calendar",
+   "address": "index.html"
+  },
+  {
+   "text": "Contacts",
+   "address": "contacts.html"
+  },
+  {
+   "text": "Tasks",
+   "address": "tasks.html"
+  },
+  {
+   "text": "wiebke",
+   "address": "profile.html"
+  },
+  {
+   "text": "calendar.ics",
+   "address": "calendar.ics"
+  }
+ ],
+ "hidden": [
+  "Commonroom 2.7.1, self-hosted. https://commonroom.example.com/source",
+  "What",
+  "Day",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+  "From",
+  "Save",
+  "Cancel",
+  "Calendar - Commonroom",
+  "use strict",
+  "2 – 8 February 2026",
+  "House meeting",
+  "Minutes: Jannik",
+  "Both machines",
+  "Somebody has to let them in. Key is with Oda.",
+  "Bring your lists, and the old packets.",
+  "One machine",
+  "Budget for the bike shed",
+  "Common room. Wiebke brings the projector.",
+  "Ladders are in the cellar. Needs four people.",
+  "Everybody brings one thing",
+  "16 – 22 February 2026",
+  "Agenda: roof, bins, the cat",
+  "Chimney sweep",
+  "Flats 1 to 5",
+  "Compost day",
+  "Old clothes",
+  "Delete",
+  "Close",
+  "Please say what it is.",
+  "The laundry room is taken at that time.",
+  "Added by wiebke"
+ ],
+ "names": [
+  "Previous week",
+  "Next week"
+ ],
+ "private": []
+}

@@ -1,0 +1,37 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html><head><title>LineView - Hall 2</title>
+<meta http-equiv="X-UA-Compatible" content="IE=8">
+<script language="JavaScript" src="lineview.js"></script>
+<style>
+body{background:#3c3f41;color:#eee;font:12px Arial;margin:0}
+td{font:12px Arial;color:#eee}
+.bar{background:#222;padding:5px 8px;border-bottom:2px solid #f90}
+.p{background:#2b2d2e;border:1px solid #555;padding:6px}
+.pt{color:#f90;font-weight:bold;margin-bottom:5px}
+.big{font:bold 26px Arial}
+.run{background:#0a0;color:#fff;font-weight:bold;text-align:center}
+.stop{background:#c00;color:#fff;font-weight:bold;text-align:center}
+.setup{background:#da0;color:#000;font-weight:bold;text-align:center}
+table.m td,table.m th{border-bottom:1px solid #444;padding:4px 6px;font:12px Arial;color:#eee}
+table.m th{text-align:left;color:#aaa}
+tr.sel td{background:#454a4d}
+.tab{display:inline-block;padding:4px 12px;background:#555;color:#fff;cursor:pointer}
+.tabon{background:#f90;color:#000}
+</style></head>
+<body onload="lvStart()">
+<div class="bar"><table width="100%" cellpadding="0" cellspacing="0"><tr><td><b style="font-size:16px">LineView</b> &nbsp; Hall 2, Filling and Packing</td><td align="center"><span class="tab tabon" id="sh1" onclick="lvShift(1)">Early shift</span> <span class="tab" id="sh2" onclick="lvShift(2)">Late shift</span> <span class="tab" id="sh3" onclick="lvShift(3)">Night shift</span></td><td align="right">Status of 11.02.2026 13:20 &nbsp; <button onclick="lvRefresh()">Refresh</button></td></tr></table></div>
+<table width="100%" cellspacing="8"><tr><td valign="top" width="58%">
+<div class="p"><div class="pt">Lines</div>
+<table class="m" width="100%" cellspacing="0" id="lines"><tr><th>Line</th><th>Product</th><th>State</th><th>Speed /min</th><th>Good</th><th>Reject</th><th>Target</th><th>OEE</th></tr>
+<tr onclick="lvSel(0)" class="sel" style="cursor:pointer"><td>L21</td><td>Apple juice 1.0 l</td><td class="run">RUN</td><td>212</td><td>71 480</td><td>356</td><td>74 000</td><td>86 %</td></tr>
+<tr onclick="lvSel(1)" style="cursor:pointer"><td>L22</td><td>Apple juice 0.2 l</td><td class="run">RUN</td><td>388</td><td>118 212</td><td>1 904</td><td>125 000</td><td>79 %</td></tr>
+<tr onclick="lvSel(2)" style="cursor:pointer"><td>L23</td><td>Ice tea peach 1.5 l</td><td class="stop">STOP</td><td>0</td><td>40 066</td><td>611</td><td>60 000</td><td>52 %</td></tr>
+<tr onclick="lvSel(3)" style="cursor:pointer"><td>L24</td><td>Changeover to Elderflower 0.5 l</td><td class="setup">SETUP</td><td>0</td><td>22 940</td><td>118</td><td>45 000</td><td>61 %</td></tr></table></div>
+<div class="p" style="margin-top:8px"><div class="pt">Output per hour, <span id="cl">L21</span></div><canvas id="cv" width="700" height="200"></canvas></div>
+</td><td valign="top">
+<div class="p"><div class="pt">Hall today</div><table width="100%"><tr><td>Good units<br><span class="big" id="k1">252 698</span></td><td>Downtime<br><span class="big" id="k2">1 h 47</span></td><td>Reject rate<br><span class="big" id="k3">1.17 %</span></td></tr></table></div>
+<div class="p" style="margin-top:8px"><div class="pt">Open alarms</div><iframe src="alarms.htm" name="alarms" width="100%" height="186" frameborder="0" scrolling="auto"></iframe></div>
+<div class="p" style="margin-top:8px"><div class="pt">Shift note</div><textarea id="note" rows="3" style="width:97%;background:#1e1f20;color:#eee;border:1px solid #666">Foil on L23 from batch 7714 tears. Use 7716 until QA has checked it. Kowalczyk</textarea><br><button onclick="lvNote()">Save note</button> <span id="nm" style="color:#9f9"></span></div>
+</td></tr></table>
+<div style="padding:0 10px;color:#aaa">Maintenance hotline 4711 &nbsp;|&nbsp; <a href="reports.htm" style="color:#fc6">Monthly reports</a> &nbsp;|&nbsp; <a href="manual_lineview.pdf" style="color:#fc6">Manual</a> &nbsp;|&nbsp; LineView 3.07</div>
+</body></html>

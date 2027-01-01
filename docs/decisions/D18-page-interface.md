@@ -134,9 +134,9 @@ Outcomes 3 to 5 need consistent evidence from at least two model arms and an ans
 
 ## Still open
 
-1. Who writes the tasks for E3, E4 and sealed suite 3. Deferred on 2026-12-28 until each stage approaches. They must not be the implementer or the reviewer. *E2's pages: an independent author and a checker, fresh agents that know nothing of Schlub.*
+1. Who writes the tasks for E3, E4 and sealed suite 3. Deferred on 2026-12-28 until each stage approaches. They must not be the implementer or the reviewer. *E2's pages: an independent author and a checker, fresh agents that were given nothing about Schlub ([record](../../evidence/e2/README.md)).*
 2. What follows from [E1](#after-e1).
-3. Who performs the public-web security review (open since D17). *The maintainer will name them separately. The documents are being prepared.*
+3. Who performs the public-web security review (open since D17). *The maintainer will name them separately. The [package](../public-web-review.md) for them is drafted.*
 4. How many sealed tasks to commission, once a pilot has measured the spread.
 5. Whether S12's −2 point margin can stay. At two tools of equal strength it needs roughly 400 to 1,200 tasks to show ([estimate](../../evidence/architecture-review/power.md)). **Kept provisionally on 2026-12-28.** To be reconsidered with the statistical evidence before S12.
 

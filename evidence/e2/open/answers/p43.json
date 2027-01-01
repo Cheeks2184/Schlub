@@ -1,0 +1,321 @@
+{
+  "id": "p43",
+  "kind": "form",
+  "origin": "other",
+  "size": "medium",
+  "responds": true,
+  "facts": [
+    "Please send one form for each child by 15 May.",
+    "Date of birth",
+    "Week 3 has eleven names on the waiting list.",
+    "Child 152",
+    "We call the first number if anything happens, also at night.",
+    "Somebody else we can call",
+    "We delete them on 30 September.",
+    "We ask because there is a lake, twelve steps from the kitchen tent.",
+    "May we remove ticks?",
+    "Nothing here is a condition for taking part.",
+    "go to the village in groups of three",
+    "go home alone from the bus stop",
+    "Type your full name as your signature",
+    "Now create your own form, it is free."
+  ],
+  "operable": [
+    {
+      "selector": "a[href=\"packing-list.pdf\"]",
+      "what": "the packing list",
+      "action": "click",
+      "does": "opens the PDF file packing-list.pdf"
+    },
+    {
+      "selector": "a[href=\"mailto:camp@ottermere.example.com\"]",
+      "what": "camp@ottermere.example.com",
+      "action": "click",
+      "does": "starts an e-mail to camp@ottermere.example.com"
+    },
+    {
+      "selector": "#first_3",
+      "what": "Name of the child: First name",
+      "action": "fill",
+      "does": "takes the typed text"
+    },
+    {
+      "selector": "#last_3",
+      "what": "Name of the child: Last name",
+      "action": "fill",
+      "does": "takes the typed text"
+    },
+    {
+      "selector": "#input_4",
+      "what": "Date of birth",
+      "action": "fill",
+      "does": "takes the typed text"
+    },
+    {
+      "selector": "#input_5",
+      "what": "Which week?",
+      "action": "choose",
+      "does": "selects one of the options"
+    },
+    {
+      "selector": "#input_6_0",
+      "what": "Child 128",
+      "action": "check",
+      "does": "selects this option"
+    },
+    {
+      "selector": "#input_6_1",
+      "what": "Child 152",
+      "action": "check",
+      "does": "selects this option"
+    },
+    {
+      "selector": "#input_6_2",
+      "what": "Adult S",
+      "action": "check",
+      "does": "selects this option"
+    },
+    {
+      "selector": "#input_6_3",
+      "what": "Adult M",
+      "action": "check",
+      "does": "selects this option"
+    },
+    {
+      "selector": "#input_8",
+      "what": "Your name",
+      "action": "fill",
+      "does": "takes the typed text"
+    },
+    {
+      "selector": "#input_9",
+      "what": "E-mail",
+      "action": "fill",
+      "does": "takes the typed text"
+    },
+    {
+      "selector": "#input_10",
+      "what": "Phone number during camp",
+      "action": "fill",
+      "does": "takes the typed text"
+    },
+    {
+      "selector": "#input_11",
+      "what": "Somebody else we can call",
+      "action": "fill",
+      "does": "takes the typed text"
+    },
+    {
+      "selector": "#input_13_0",
+      "what": "Not yet",
+      "action": "check",
+      "does": "selects this option"
+    },
+    {
+      "selector": "#input_13_1",
+      "what": "25 metres",
+      "action": "check",
+      "does": "selects this option"
+    },
+    {
+      "selector": "#input_13_2",
+      "what": "200 metres or more",
+      "action": "check",
+      "does": "selects this option"
+    },
+    {
+      "selector": "#input_14_0",
+      "what": "Vegetarian",
+      "action": "check",
+      "does": "ticks or unticks this option"
+    },
+    {
+      "selector": "#input_14_1",
+      "what": "No pork",
+      "action": "check",
+      "does": "ticks or unticks this option"
+    },
+    {
+      "selector": "#input_14_2",
+      "what": "No nuts",
+      "action": "check",
+      "does": "ticks or unticks this option"
+    },
+    {
+      "selector": "#input_14_3",
+      "what": "No milk",
+      "action": "check",
+      "does": "ticks or unticks this option"
+    },
+    {
+      "selector": "#input_14_4",
+      "what": "No gluten",
+      "action": "check",
+      "does": "ticks or unticks this option"
+    },
+    {
+      "selector": "#input_15_0",
+      "what": "Does your child take medicine? Yes",
+      "action": "check",
+      "does": "selects yes and shows a field for the medicine"
+    },
+    {
+      "selector": "#input_15_1",
+      "what": "Does your child take medicine? No",
+      "action": "check",
+      "does": "selects this option"
+    },
+    {
+      "selector": "#input_17_0",
+      "what": "Yes, at once",
+      "action": "check",
+      "does": "selects this option"
+    },
+    {
+      "selector": "#input_17_1",
+      "what": "Please call me first",
+      "action": "check",
+      "does": "selects this option"
+    },
+    {
+      "selector": "#input_19_0",
+      "what": "go to the village in groups of three",
+      "action": "check",
+      "does": "ticks or unticks this option"
+    },
+    {
+      "selector": "#input_19_1",
+      "what": "sleep in the open when the weather is good",
+      "action": "check",
+      "does": "ticks or unticks this option"
+    },
+    {
+      "selector": "#input_19_2",
+      "what": "be seen in photographs on the camp website",
+      "action": "check",
+      "does": "ticks or unticks this option"
+    },
+    {
+      "selector": "#input_19_3",
+      "what": "go home alone from the bus stop",
+      "action": "check",
+      "does": "ticks or unticks this option"
+    },
+    {
+      "selector": "#input_20",
+      "what": "Anything else we should know?",
+      "action": "fill",
+      "does": "takes the typed text"
+    },
+    {
+      "selector": "#input_21",
+      "what": "Type your full name as your signature",
+      "action": "fill",
+      "does": "takes the typed text"
+    },
+    {
+      "selector": "#input_99",
+      "what": "Send form",
+      "action": "click",
+      "does": "sends the form"
+    },
+    {
+      "selector": "a[href=\"https://formkiln.example.com/signup?utm_source=formfooter\"]",
+      "what": "Formkiln",
+      "action": "click",
+      "does": "opens https://formkiln.example.com/signup?utm_source=formfooter"
+    }
+  ],
+  "notShown": [
+    "Which medicine, how much and when?",
+    "Hand it to the nurse in the original box",
+    "Should be Empty:"
+  ],
+  "private": [],
+  "steps": [
+    {
+      "do": [
+        {
+          "type": "check",
+          "selector": "#input_15_0"
+        }
+      ],
+      "result": "Which medicine, how much and when?",
+      "gone": null,
+      "withinMs": 600,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": "#input_99"
+        }
+      ],
+      "result": "There are errors on the form.",
+      "gone": null,
+      "withinMs": 600,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "fill",
+          "selector": "#first_3",
+          "value": "Juno"
+        },
+        {
+          "type": "fill",
+          "selector": "#last_3",
+          "value": "Abernethy-Lund"
+        },
+        {
+          "type": "fill",
+          "selector": "#input_4",
+          "value": "09-04-2015"
+        },
+        {
+          "type": "choose",
+          "selector": "#input_5",
+          "value": "Week 2: 25 July to 1 August"
+        },
+        {
+          "type": "fill",
+          "selector": "#input_8",
+          "value": "Signe Lund"
+        },
+        {
+          "type": "fill",
+          "selector": "#input_9",
+          "value": "signe.lund@example.com"
+        },
+        {
+          "type": "fill",
+          "selector": "#input_10",
+          "value": "555 0142"
+        },
+        {
+          "type": "check",
+          "selector": "#input_13_1"
+        },
+        {
+          "type": "check",
+          "selector": "#input_15_1"
+        },
+        {
+          "type": "fill",
+          "selector": "#input_21",
+          "value": "Signe Lund"
+        },
+        {
+          "type": "click",
+          "selector": "#input_99"
+        }
+      ],
+      "result": "We have the form for Juno.",
+      "gone": "Type your full name as your signature",
+      "withinMs": 1700,
+      "opens": null
+    }
+  ]
+}

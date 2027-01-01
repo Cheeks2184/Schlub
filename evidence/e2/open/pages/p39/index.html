@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html>
+<!-- This is an automatically generated file.  Do not edit.
+   $Id: mothbox.1,v 1.212 2026/01/19 20:04:11 uma Exp $ -->
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link rel="stylesheet" href="man.css" type="text/css" media="all"/>
+  <title>MOTHBOX(1)</title>
+</head>
+<body>
+<table class="head">
+  <tr>
+    <td class="head-ltitle">MOTHBOX(1)</td>
+    <td class="head-vol">General Commands Manual</td>
+    <td class="head-rtitle">MOTHBOX(1)</td>
+  </tr>
+</table>
+<div class="manual-text">
+<section class="Sh">
+<h1 class="Sh" id="NAME"><a class="permalink" href="#NAME">NAME</a></h1>
+<p class="Pp"><code class="Nm">mothbox</code> &#x2014; <span class="Nd">keep old versions of files in an encrypted store</span></p>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="SYNOPSIS"><a class="permalink" href="#SYNOPSIS">SYNOPSIS</a></h1>
+<table class="Nm"><tr><td><code class="Nm">mothbox</code></td><td><code class="Cm">init</code> [<code class="Fl">-k</code> <var class="Ar">keyfile</var>] [<code class="Fl">--chunk</code> <var class="Ar">size</var>] <var class="Ar">store</var></td></tr><tr><td><code class="Nm">mothbox</code></td><td><code class="Cm">put</code> [<code class="Fl">-nqv</code>] [<code class="Fl">-t</code> <var class="Ar">label</var>] [<code class="Fl">-x</code> <var class="Ar">pattern</var>] <var class="Ar">store</var> <var class="Ar">path</var> ...</td></tr><tr><td><code class="Nm">mothbox</code></td><td><code class="Cm">get</code> [<code class="Fl">-f</code>] [<code class="Fl">-C</code> <var class="Ar">dir</var>] [<code class="Fl">-b</code> <var class="Ar">box</var>] <var class="Ar">store</var> [<var class="Ar">path</var> ...]</td></tr><tr><td><code class="Nm">mothbox</code></td><td><code class="Cm">ls</code> [<code class="Fl">-lR</code>] [<code class="Fl">-b</code> <var class="Ar">box</var>] <var class="Ar">store</var> [<var class="Ar">path</var>]</td></tr><tr><td><code class="Nm">mothbox</code></td><td><code class="Cm">log</code> [<code class="Fl">-n</code> <var class="Ar">count</var>] [<code class="Fl">--since</code> <var class="Ar">date</var>] <var class="Ar">store</var></td></tr><tr><td><code class="Nm">mothbox</code></td><td><code class="Cm">diff</code> [<code class="Fl">-s</code>] <var class="Ar">store</var> <var class="Ar">box</var> [<var class="Ar">box</var>]</td></tr><tr><td><code class="Nm">mothbox</code></td><td><code class="Cm">thin</code> [<code class="Fl">-n</code>] [<code class="Fl">--keep</code> <var class="Ar">rule</var>] <var class="Ar">store</var></td></tr><tr><td><code class="Nm">mothbox</code></td><td><code class="Cm">sweep</code> [<code class="Fl">--max-time</code> <var class="Ar">minutes</var>] <var class="Ar">store</var></td></tr><tr><td><code class="Nm">mothbox</code></td><td><code class="Cm">check</code> [<code class="Fl">--read</code>] [<code class="Fl">--sample</code> <var class="Ar">percent</var>] <var class="Ar">store</var></td></tr><tr><td><code class="Nm">mothbox</code></td><td><code class="Cm">mount</code> [<code class="Fl">-o</code> <var class="Ar">option</var>] <var class="Ar">store</var> <var class="Ar">dir</var></td></tr><tr><td><code class="Nm">mothbox</code></td><td><code class="Cm">key</code> <var class="Ar">add</var> | <var class="Ar">list</var> | <var class="Ar">remove</var> <var class="Ar">store</var> [<var class="Ar">name</var>]</td></tr><tr><td><code class="Nm">mothbox</code></td><td><code class="Cm">unlock</code> <var class="Ar">store</var></td></tr></table>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="DESCRIPTION"><a class="permalink" href="#DESCRIPTION">DESCRIPTION</a></h1>
+<p class="Pp">The mothbox utility copies files into a store and keeps older versions of them. Each run makes a <var class="Ar">box</var>, which looks like a complete copy of all files at that moment. Files are cut into pieces called <var class="Ar">chunks</var>, and a chunk that is already in the store is not stored again. A box of files that did not change therefore needs almost no space.</p>
+<p class="Pp">The store may be a directory on the same computer, on an external disk, or on another computer that can be reached with ssh(1). It is encrypted before it leaves mothbox. Whoever can read the store but has no key learns how much data there is and when it was written, and nothing else.</p>
+<p class="Pp">If you lose all keys and passphrases, the data is lost. There is no other way in, and the authors cannot help you.</p>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="COMMANDS"><a class="permalink" href="#COMMANDS">COMMANDS</a></h1>
+<p class="Pp">The first word after the options is the command. It may be shortened as long as it remains unique, except in scripts, where you should not.</p>
+<section class="Ss">
+<h2 class="Ss" id="mothbox_init"><a class="permalink" href="#mothbox_init">mothbox init</a></h2>
+<p class="Pp">Creates a new, empty store in the directory <var class="Ar">store</var>. The directory must not exist or must be empty. Unless <code class="Fl">-k</code> is given, mothbox asks for a passphrase twice.</p>
+<p class="Pp">The chunk size cannot be changed afterwards. The default suits documents, photographs and source code; for a collection of large films 8M saves some memory.</p>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="mothbox_put"><a class="permalink" href="#mothbox_put">mothbox put</a></h2>
+<p class="Pp">Reads every <var class="Ar">path</var> and adds a new box to the store. Files that have not changed since the last box are not read again. Symbolic links are stored as links and never followed.</p>
+<p class="Pp">A file that changes while it is being read is stored as it was at the end of reading and is reported with the letter C.</p>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="mothbox_get"><a class="permalink" href="#mothbox_get">mothbox get</a></h2>
+<p class="Pp">Brings files back. Without <var class="Ar">path</var> the whole box is unpacked. Existing files are not overwritten unless <code class="Fl">-f</code> is given; they are counted and the exit status is 1.</p>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="mothbox_ls"><a class="permalink" href="#mothbox_ls">mothbox ls</a></h2>
+<p class="Pp">Lists the contents of a box. With <code class="Fl">-l</code> the mode, owner, size and date are shown as well.</p>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="mothbox_log"><a class="permalink" href="#mothbox_log">mothbox log</a></h2>
+<p class="Pp">Lists the boxes of a store, the youngest first. Each line shows the box number, the date, the label, the number of files and the space the box needs for itself alone.</p>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="mothbox_diff"><a class="permalink" href="#mothbox_diff">mothbox diff</a></h2>
+<p class="Pp">Compares two boxes, or a box with the files on the disk. Lines begin with + for new, - for missing and ~ for changed.</p>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="mothbox_thin"><a class="permalink" href="#mothbox_thin">mothbox thin</a></h2>
+<p class="Pp">Removes boxes that are not covered by any rule. See <code class="Fl">KEEPING RULES</code>. The space is not given back before the next <code class="Fl">sweep</code>.</p>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="mothbox_sweep"><a class="permalink" href="#mothbox_sweep">mothbox sweep</a></h2>
+<p class="Pp">Deletes chunks that are no longer used by any box. This may take long on slow disks. It can be stopped at any time with an interrupt and goes on from there the next time.</p>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="mothbox_check"><a class="permalink" href="#mothbox_check">mothbox check</a></h2>
+<p class="Pp">Checks that every chunk a box needs is present. With <code class="Fl">--read</code> the chunks are also read, decrypted and compared with their names.</p>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="mothbox_mount"><a class="permalink" href="#mothbox_mount">mothbox mount</a></h2>
+<p class="Pp">Shows all boxes as directories below <var class="Ar">dir</var>. The file system is read only. It is unmounted with umount(8).</p>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="mothbox_key"><a class="permalink" href="#mothbox_key">mothbox key</a></h2>
+<p class="Pp">Manages the keys of a store. Each key opens the whole store. The last key cannot be removed.</p>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="mothbox_unlock"><a class="permalink" href="#mothbox_unlock">mothbox unlock</a></h2>
+<p class="Pp">Removes the lock of a mothbox that was killed. Make sure that it really is dead, and not only slow.</p>
+</section>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="OPTIONS"><a class="permalink" href="#OPTIONS">OPTIONS</a></h1>
+<p class="Pp">Options may be given before or after the command. Options that make no sense for a command are refused.</p>
+<dl class="Bl-tag">
+<dt><a class="permalink" href="#b"><code class="Fl" id="b">-b</code></a>, <code class="Fl">--box</code> <var class="Ar">box</var></dt>
+<dd>Use this box instead of the youngest one. A box may be given by its number, by its label, or by a date, in which case the last box before that date is used.</dd>
+<dt><a class="permalink" href="#C"><code class="Fl" id="C">-C</code></a>, <code class="Fl">--directory</code> <var class="Ar">dir</var></dt>
+<dd>Change to <var class="Ar">dir</var> before unpacking. The directory is created if it does not exist.</dd>
+<dt><a class="permalink" href="#f"><code class="Fl" id="f">-f</code></a>, <code class="Fl">--force</code></dt>
+<dd>Overwrite existing files. Files that are identical are left alone even then, so that their dates do not change.</dd>
+<dt><a class="permalink" href="#h"><code class="Fl" id="h">-h</code></a>, <code class="Fl">--help</code></dt>
+<dd>Print a short summary of the command and exit.</dd>
+<dt><a class="permalink" href="#i"><code class="Fl" id="i">-i</code></a>, <code class="Fl">--interactive</code></dt>
+<dd>Ask before each file is overwritten. The answers y, n, a for all and q for quit are understood.</dd>
+<dt><a class="permalink" href="#k"><code class="Fl" id="k">-k</code></a>, <code class="Fl">--key</code> <var class="Ar">keyfile</var></dt>
+<dd>Read the key from <var class="Ar">keyfile</var> and do not ask for a passphrase. A file that can be read by other users is refused.</dd>
+<dt><a class="permalink" href="#l"><code class="Fl" id="l">-l</code></a>, <code class="Fl">--long</code></dt>
+<dd>Use the long format in lists.</dd>
+<dt><a class="permalink" href="#n"><code class="Fl" id="n">-n</code></a>, <code class="Fl">--dry-run</code></dt>
+<dd>Say what would be done, but do not do it. With <code class="Fl">log</code> this option takes a number and limits the list.</dd>
+<dt><a class="permalink" href="#o"><code class="Fl" id="o">-o</code></a>, <code class="Fl">--option</code> <var class="Ar">option</var></dt>
+<dd>Pass an option to the file system when mounting. Known options are allow_other and owner_root.</dd>
+<dt><a class="permalink" href="#q"><code class="Fl" id="q">-q</code></a>, <code class="Fl">--quiet</code></dt>
+<dd>Print errors only. Given twice, print nothing at all and use only the exit status.</dd>
+<dt><a class="permalink" href="#R"><code class="Fl" id="R">-R</code></a>, <code class="Fl">--recursive</code></dt>
+<dd>Descend into directories when listing.</dd>
+<dt><a class="permalink" href="#s"><code class="Fl" id="s">-s</code></a>, <code class="Fl">--summary</code></dt>
+<dd>Print totals only.</dd>
+<dt><a class="permalink" href="#t"><code class="Fl" id="t">-t</code></a>, <code class="Fl">--label</code> <var class="Ar">label</var></dt>
+<dd>Give the new box a label. Labels may contain letters, digits, dots and dashes, and do not need to be unique.</dd>
+<dt><a class="permalink" href="#v"><code class="Fl" id="v">-v</code></a>, <code class="Fl">--verbose</code></dt>
+<dd>Print each file as it is handled, with a letter in front: N for new, M for modified, C for changed while reading, and E for an error. Unchanged files are shown only if the option is given twice.</dd>
+<dt><a class="permalink" href="#x"><code class="Fl" id="x">-x</code></a>, <code class="Fl">--exclude</code> <var class="Ar">pattern</var></dt>
+<dd>Leave out files matching <var class="Ar">pattern</var>. The option may be given several times. See <code class="Fl">PATTERNS</code>.</dd>
+<dt><a class="permalink" href="#X"><code class="Fl" id="X">-X</code></a>, <code class="Fl">--exclude-from</code> <var class="Ar">file</var></dt>
+<dd>Read patterns from <var class="Ar">file</var>, one on each line. Empty lines and lines beginning with # are ignored.</dd>
+<dt><a class="permalink" href="#bandwidth"><code class="Fl" id="bandwidth">--bandwidth</code></a> <var class="Ar">rate</var></dt>
+<dd>Do not send more than <var class="Ar">rate</var> bytes per second to a remote store. The suffixes K and M are allowed. A time may be added, as in 2M@08:00-18:00, and outside that time there is no limit.</dd>
+<dt><a class="permalink" href="#cache"><code class="Fl" id="cache">--cache</code></a> <var class="Ar">dir</var></dt>
+<dd>Keep the list of known files in <var class="Ar">dir</var> instead of <span class="Pa">~/.cache/mothbox</span>. The cache may be deleted at any time; the next <code class="Fl">put</code> will then be slow.</dd>
+<dt><a class="permalink" href="#checkpoint"><code class="Fl" id="checkpoint">--checkpoint</code></a> <var class="Ar">minutes</var></dt>
+<dd>Write a partial box every so many minutes while a <code class="Fl">put</code> is running. A partial box can be used like any other and is replaced by the finished one. The default is 15.</dd>
+<dt><a class="permalink" href="#chunk"><code class="Fl" id="chunk">--chunk</code></a> <var class="Ar">size</var></dt>
+<dd>Set the average size of chunks for a new store. Values from 64K to 16M are allowed, and only powers of two. The default is 1M.</dd>
+<dt><a class="permalink" href="#color"><code class="Fl" id="color">--color</code></a> <var class="Ar">when</var></dt>
+<dd>Colour the output always, never, or auto, which is the default and means only on a terminal.</dd>
+<dt><a class="permalink" href="#compress"><code class="Fl" id="compress">--compress</code></a> <var class="Ar">method</var></dt>
+<dd>Compress new chunks with none, lz4 or zstd. With zstd a level from 1 to 19 may be added after a colon. Chunks that do not become smaller are stored as they are.</dd>
+<dt><a class="permalink" href="#exclude-caches"><code class="Fl" id="exclude-caches">--exclude-caches</code></a></dt>
+<dd>Leave out directories that contain a file called <span class="Pa">CACHEDIR.TAG</span>.</dd>
+<dt><a class="permalink" href="#exclude-larger"><code class="Fl" id="exclude-larger">--exclude-larger</code></a> <var class="Ar">size</var></dt>
+<dd>Leave out files larger than <var class="Ar">size</var>. Their names are written into the box all the same, so that <code class="Fl">ls</code> can show what is missing.</dd>
+<dt><a class="permalink" href="#files-from"><code class="Fl" id="files-from">--files-from</code></a> <var class="Ar">file</var></dt>
+<dd>Read the names of the files to store from <var class="Ar">file</var>, or from standard input if <var class="Ar">file</var> is a dash.</dd>
+<dt><a class="permalink" href="#ignore-owner"><code class="Fl" id="ignore-owner">--ignore-owner</code></a></dt>
+<dd>Do not restore owner and group. This is the default unless mothbox is run by root.</dd>
+<dt><a class="permalink" href="#json"><code class="Fl" id="json">--json</code></a></dt>
+<dd>Print one JSON object on each line instead of text. The fields are described in mothbox-json(5) and will not change within a major version.</dd>
+<dt><a class="permalink" href="#keep"><code class="Fl" id="keep">--keep</code></a> <var class="Ar">rule</var></dt>
+<dd>Add a rule for <code class="Fl">thin</code>. May be given several times; a box stays if at least one rule wants it.</dd>
+<dt><a class="permalink" href="#limit-memory"><code class="Fl" id="limit-memory">--limit-memory</code></a> <var class="Ar">size</var></dt>
+<dd>Try to use no more memory than <var class="Ar">size</var>. Below 64M mothbox works, but it complains.</dd>
+<dt><a class="permalink" href="#lock-wait"><code class="Fl" id="lock-wait">--lock-wait</code></a> <var class="Ar">seconds</var></dt>
+<dd>Wait for the lock of a busy store instead of giving up at once. The default is 0.</dd>
+<dt><a class="permalink" href="#log-file"><code class="Fl" id="log-file">--log-file</code></a> <var class="Ar">file</var></dt>
+<dd>Append messages to <var class="Ar">file</var> as well.</dd>
+<dt><a class="permalink" href="#max-time"><code class="Fl" id="max-time">--max-time</code></a> <var class="Ar">minutes</var></dt>
+<dd>Stop after this time in an orderly way. Used with <code class="Fl">sweep</code> and <code class="Fl">check</code> for work in the night.</dd>
+<dt><a class="permalink" href="#no-cache"><code class="Fl" id="no-cache">--no-cache</code></a></dt>
+<dd>Do not read or write the list of known files. Every file is read again completely.</dd>
+<dt><a class="permalink" href="#no-xattrs"><code class="Fl" id="no-xattrs">--no-xattrs</code></a></dt>
+<dd>Do not store extended attributes and access control lists.</dd>
+<dt><a class="permalink" href="#numeric-owner"><code class="Fl" id="numeric-owner">--numeric-owner</code></a></dt>
+<dd>Show and restore user and group numbers, not names.</dd>
+<dt><a class="permalink" href="#one-file-system"><code class="Fl" id="one-file-system">--one-file-system</code></a></dt>
+<dd>Do not cross into other file systems. Mount points are stored as empty directories.</dd>
+<dt><a class="permalink" href="#parallel"><code class="Fl" id="parallel">--parallel</code></a> <var class="Ar">number</var></dt>
+<dd>Read, compress and send this many chunks at the same time. The default is the number of processors, but not more than 8.</dd>
+<dt><a class="permalink" href="#passphrase-command"><code class="Fl" id="passphrase-command">--passphrase-command</code></a> <var class="Ar">command</var></dt>
+<dd>Run <var class="Ar">command</var> and take the first line of its output as the passphrase. The command is run without a shell.</dd>
+<dt><a class="permalink" href="#progress"><code class="Fl" id="progress">--progress</code></a></dt>
+<dd>Show a line with the current file and the remaining time. This is the default on a terminal.</dd>
+<dt><a class="permalink" href="#rate-every"><code class="Fl" id="rate-every">--rate-every</code></a> <var class="Ar">seconds</var></dt>
+<dd>Write a progress line at this interval when the output is not a terminal. Useful in logs.</dd>
+<dt><a class="permalink" href="#read"><code class="Fl" id="read">--read</code></a></dt>
+<dd>Read all data during <code class="Fl">check</code>. Takes as long as reading the whole store does.</dd>
+<dt><a class="permalink" href="#reset-access-time"><code class="Fl" id="reset-access-time">--reset-access-time</code></a></dt>
+<dd>Put back the access time of files after reading them. This costs one more system call for each file and annoys some other backup programs.</dd>
+<dt><a class="permalink" href="#retry"><code class="Fl" id="retry">--retry</code></a> <var class="Ar">number</var></dt>
+<dd>Try this many times when a remote store does not answer. The pause is doubled each time, up to five minutes. The default is 6.</dd>
+<dt><a class="permalink" href="#sample"><code class="Fl" id="sample">--sample</code></a> <var class="Ar">percent</var></dt>
+<dd>Together with <code class="Fl">--read</code>, read only a part of the data, and a different part on each day of the year. With a value of 4 the whole store has been read after 25 days.</dd>
+<dt><a class="permalink" href="#since"><code class="Fl" id="since">--since</code></a> <var class="Ar">date</var></dt>
+<dd>Show only boxes made on or after <var class="Ar">date</var>, written as 2026-02-14 or as a number of days, for instance 30d.</dd>
+<dt><a class="permalink" href="#sparse"><code class="Fl" id="sparse">--sparse</code></a></dt>
+<dd>Create files with holes where the data is zero. Recommended for images of virtual machines.</dd>
+<dt><a class="permalink" href="#strip"><code class="Fl" id="strip">--strip</code></a> <var class="Ar">number</var></dt>
+<dd>Remove this many leading parts of each path when unpacking.</dd>
+<dt><a class="permalink" href="#tags-only"><code class="Fl" id="tags-only">--tags-only</code></a></dt>
+<dd>Show labels and nothing else in <code class="Fl">log</code>. Meant for scripts and for completion in the shell.</dd>
+<dt><a class="permalink" href="#time"><code class="Fl" id="time">--time</code></a> <var class="Ar">date</var></dt>
+<dd>Pretend that the box was made at <var class="Ar">date</var>. Meant for importing old backups.</dd>
+<dt><a class="permalink" href="#umask"><code class="Fl" id="umask">--umask</code></a> <var class="Ar">mask</var></dt>
+<dd>Use this mask for files created in the store. The default is 077.</dd>
+<dt><a class="permalink" href="#upload-limit"><code class="Fl" id="upload-limit">--upload-limit</code></a></dt>
+<dd>Old name of <code class="Fl">--bandwidth</code>. Still accepted, and will be removed in version 4.</dd>
+<dt><a class="permalink" href="#verify"><code class="Fl" id="verify">--verify</code></a></dt>
+<dd>Read every new chunk back after writing. On remote stores this doubles the time, but not the cost of sleeping badly.</dd>
+<dt><a class="permalink" href="#version"><code class="Fl" id="version">--version</code></a></dt>
+<dd>Print the version and the supported store formats.</dd>
+<dt><a class="permalink" href="#wait-for-network"><code class="Fl" id="wait-for-network">--wait-for-network</code></a></dt>
+<dd>Delay the start until the host of a remote store can be reached, for at most ten minutes.</dd>
+<dt><a class="permalink" href="#yes"><code class="Fl" id="yes">--yes</code></a></dt>
+<dd>Assume yes for all questions, except for those which cannot be undone.</dd>
+</dl>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="PATTERNS"><a class="permalink" href="#PATTERNS">PATTERNS</a></h1>
+<p class="Pp">Patterns are compared with the whole path of a file. They are not regular expressions.</p>
+<dl class="Bl-tag">
+<dt><code class="Li">*</code></dt>
+<dd>Any number of characters, but not a slash.</dd>
+<dt><code class="Li">**</code></dt>
+<dd>Any number of characters, slashes included.</dd>
+<dt><code class="Li">?</code></dt>
+<dd>Exactly one character, but not a slash.</dd>
+<dt><code class="Li">[a-z]</code></dt>
+<dd>One character out of the set.</dd>
+<dt><code class="Li">/name</code></dt>
+<dd>A pattern with a slash at the beginning matches only at the top of a <var class="Ar">path</var> given on the command line.</dd>
+<dt><code class="Li">name/</code></dt>
+<dd>A pattern with a slash at the end matches directories only.</dd>
+<dt><code class="Li">!name</code></dt>
+<dd>An exclamation mark brings back what an earlier pattern has left out. The last matching pattern decides.</dd>
+</dl>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="KEEPING_RULES"><a class="permalink" href="#KEEPING_RULES">KEEPING RULES</a></h1>
+<p class="Pp">The command <code class="Fl">thin</code> goes through all boxes, from the youngest to the oldest, and asks each rule whether it wants the box. Rules have the form name:number. Without any rule nothing is removed.</p>
+<dl class="Bl-tag">
+<dt><code class="Li">last:n</code></dt>
+<dd>The last <var class="Ar">n</var> boxes, whatever their age.</dd>
+<dt><code class="Li">hourly:n</code></dt>
+<dd>The last box of each of the last <var class="Ar">n</var> hours in which there was one.</dd>
+<dt><code class="Li">daily:n</code></dt>
+<dd>The last box of each of the last <var class="Ar">n</var> days.</dd>
+<dt><code class="Li">weekly:n</code></dt>
+<dd>The same for weeks. A week begins on Monday.</dd>
+<dt><code class="Li">monthly:n</code></dt>
+<dd>The same for months.</dd>
+<dt><code class="Li">yearly:n</code></dt>
+<dd>The same for years. The word all may be used in place of the number.</dd>
+<dt><code class="Li">label:pattern</code></dt>
+<dd>All boxes whose label matches. A box with the label keep is never removed, with or without a rule.</dd>
+<dt><code class="Li">within:time</code></dt>
+<dd>Every box younger than <var class="Ar">time</var>, for example within:10d.</dd>
+</dl>
+<p class="Pp">A good set for a private computer is daily:14, weekly:8, monthly:12 and yearly:all.</p>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="REMOTE_STORES"><a class="permalink" href="#REMOTE_STORES">REMOTE STORES</a></h1>
+<p class="Pp">A store on another computer is written as ssh://user@host/path. mothbox must be installed there too, in the same major version. It is started through ssh(1) and speaks over its standard input and output, so that no port has to be opened.</p>
+<p class="Pp">If the connection breaks during a <code class="Fl">put</code>, run the same command again. Everything that had arrived is found and not sent twice. A lock left behind by a broken connection disappears by itself after ten minutes.</p>
+<p class="Pp">To allow a computer to add boxes but not to remove any, put this line into <span class="Pa">~/.ssh/authorized_keys</span> on the other side:</p>
+<div class="Bd Pp Bd-indent Li"><pre>command="mothbox serve --append-only /srv/moth",restrict ssh-ed25519 AAAA... uma@kitchen</pre></div>
+<p class="Pp">Commands that would delete something are then answered with a polite refusal. Somebody who breaks into the first computer can fill up your disk, but cannot destroy old versions.</p>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="CONFIGURATION"><a class="permalink" href="#CONFIGURATION">CONFIGURATION</a></h1>
+<p class="Pp">The configuration file contains one option on each line, without dashes and with an equals sign in front of the argument. Options that may be given several times may be repeated. Text after # is a comment. Sections in square brackets apply to one store or one command only:</p>
+<div class="Bd Pp Bd-indent Li"><pre># ~/.config/mothbox/config
+compress = zstd:6
+exclude = *.tmp
+exclude = /Downloads/
+exclude-caches
+
+[store ssh://vault.example.com/srv/moth]
+bandwidth = 2M@08:00-18:00
+lock-wait = 120
+
+[command thin]
+keep = daily:14
+keep = weekly:8
+keep = monthly:12
+keep = yearly:all</pre></div>
+<p class="Pp">Options on the command line win over the file of the user, which wins over the file of the system. To switch off an option that is set in a file, write no- in front of it, as in --no-exclude-caches. The command <code class="Fl">mothbox config</code> prints what is in force and which file it comes from.</p>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="SECURITY"><a class="permalink" href="#SECURITY">SECURITY</a></h1>
+<p class="Pp">Every chunk is compressed, encrypted and then named after a keyed checksum of its contents. The names therefore do not tell anybody which files you have, even if they own the same files.</p>
+<p class="Pp">The size of chunks is visible. To make guesses harder, each one is padded by up to five per cent.</p>
+<p class="Pp">A passphrase should be long. mothbox spends about one second on turning it into a key, on purpose. Ten random letters are good, five random words are better, and the name of the dog is known to everybody.</p>
+<p class="Pp">Removing a key does not help if somebody has already copied the store together with it. In that case make a new store.</p>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="ENVIRONMENT"><a class="permalink" href="#ENVIRONMENT">ENVIRONMENT</a></h1>
+<dl class="Bl-tag">
+<dt><code class="Ev">MOTHBOX_STORE</code></dt>
+<dd>The store to use when none is given on the command line.</dd>
+<dt><code class="Ev">MOTHBOX_PASSPHRASE</code></dt>
+<dd>The passphrase. Other programs of the same user may be able to read it, <code class="Fl">--passphrase-command</code> is the better way.</dd>
+<dt><code class="Ev">MOTHBOX_CACHE</code></dt>
+<dd>Same as <code class="Fl">--cache</code>.</dd>
+<dt><code class="Ev">MOTHBOX_CONFIG</code></dt>
+<dd>Path of the configuration file.</dd>
+<dt><code class="Ev">NO_COLOR</code></dt>
+<dd>If set, output is not coloured.</dd>
+<dt><code class="Ev">TMPDIR</code></dt>
+<dd>Place for temporary files. About 40 megabytes are needed there.</dd>
+</dl>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="FILES"><a class="permalink" href="#FILES">FILES</a></h1>
+<dl class="Bl-tag">
+<dt><span class="Pa">~/.config/mothbox/config</span></dt>
+<dd>Settings of the user. Every long option can be written there without the two dashes, one on each line.</dd>
+<dt><span class="Pa">/etc/mothbox/config</span></dt>
+<dd>Settings of the system, read first.</dd>
+<dt><span class="Pa">~/.cache/mothbox</span></dt>
+<dd>Names, sizes and dates of known files, one directory for each store.</dd>
+<dt><span class="Pa">store/LOCK</span></dt>
+<dd>Exists while somebody writes to the store. Contains the name of the host and the process number.</dd>
+<dt><span class="Pa">store/boxes</span></dt>
+<dd>The descriptions of the boxes, encrypted.</dd>
+<dt><span class="Pa">store/chunks</span></dt>
+<dd>The data, in 256 directories.</dd>
+<dt><span class="Pa">store/keys</span></dt>
+<dd>The keys, each encrypted with its passphrase.</dd>
+</dl>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="EXIT_STATUS"><a class="permalink" href="#EXIT_STATUS">EXIT STATUS</a></h1>
+<dl class="Bl-tag">
+<dt>0</dt>
+<dd>Everything went well.</dd>
+<dt>1</dt>
+<dd>The command was carried out, but something deserves your attention, for example a file that could not be read.</dd>
+<dt>2</dt>
+<dd>The command was wrong and nothing was done.</dd>
+<dt>3</dt>
+<dd>The store could not be opened.</dd>
+<dt>4</dt>
+<dd>The store is damaged.</dd>
+<dt>130</dt>
+<dd>Interrupted from the keyboard. The store is in good order.</dd>
+</dl>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="EXAMPLES"><a class="permalink" href="#EXAMPLES">EXAMPLES</a></h1>
+<p class="Pp">Make a store on an external disk and fill it for the first time:</p>
+<div class="Bd Pp Bd-indent Li"><pre>$ mothbox init /media/disk/home.moth
+$ mothbox put -v /media/disk/home.moth ~/Documents ~/Pictures</pre></div>
+<p class="Pp">Back up the whole home directory every night, without the cache directories, and keep a sensible number of boxes:</p>
+<div class="Bd Pp Bd-indent Li"><pre>30 1 * * * mothbox put -q --exclude-caches -t nightly ~/home.moth ~
+50 1 * * * mothbox thin -q --keep daily:14 --keep monthly:12 ~/home.moth</pre></div>
+<p class="Pp">Find out what happened to a letter and bring back the version of last Friday:</p>
+<div class="Bd Pp Bd-indent Li"><pre>$ mothbox log --since 14d ~/home.moth
+$ mothbox ls -l -b 2026-02-13 ~/home.moth Documents/letters
+$ mothbox get -C /tmp/old -b 2026-02-13 ~/home.moth Documents/letters/landlord.odt</pre></div>
+<p class="Pp">Send a box to another machine, using at most two megabytes a second during the day:</p>
+<div class="Bd Pp Bd-indent Li"><pre>$ mothbox put --bandwidth 2M@08:00-18:00 ssh://vault.example.com/srv/moth ~/work</pre></div>
+<p class="Pp">Check one twenty-fifth of the data every night, but for no more than an hour:</p>
+<div class="Bd Pp Bd-indent Li"><pre>$ mothbox check --read --sample 4 --max-time 60 ~/home.moth</pre></div>
+<p class="Pp">Look around in old boxes with a file manager:</p>
+<div class="Bd Pp Bd-indent Li"><pre>$ mkdir ~/old &amp;&amp; mothbox mount ~/home.moth ~/old
+$ ls ~/old/2026-01-31T013004/home/uma/Pictures
+$ umount ~/old</pre></div>
+<p class="Pp">Print the size of every box for a spreadsheet:</p>
+<div class="Bd Pp Bd-indent Li"><pre>$ mothbox log --json ~/home.moth | jq -r '[.number,.bytes]|@csv'</pre></div>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="DIAGNOSTICS"><a class="permalink" href="#DIAGNOSTICS">DIAGNOSTICS</a></h1>
+<p class="Pp">Messages begin with the name of the program and are written to standard error. These need an explanation:</p>
+<dl class="Bl-diag">
+<dt>store is locked by host (pid number)</dt>
+<dd>Another mothbox is writing. Wait, use <code class="Fl">--lock-wait</code>, or see <code class="Fl">unlock</code>.</dd>
+<dt>wrong passphrase or damaged key</dt>
+<dd>The key could not be opened. If you are certain about the passphrase, restore <span class="Pa">store/keys</span> from the copy that <code class="Fl">init</code> advised you to make.</dd>
+<dt>chunk name: does not match its name</dt>
+<dd>A chunk was changed on the disk. Run <code class="Fl">check --read</code> to see which files are concerned, and replace the disk.</dd>
+<dt>no space left, box not written</dt>
+<dd>The store is as it was before. Chunks that were already written are used by the next <code class="Fl">put</code>.</dd>
+<dt>clock went backwards</dt>
+<dd>The new box would be older than the last one. Correct the clock or use <code class="Fl">--time</code>.</dd>
+<dt>too many open files, going on with fewer</dt>
+<dd>A warning only. Raise the limit of the shell or lower <code class="Fl">--parallel</code>.</dd>
+</dl>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="SEE_ALSO"><a class="permalink" href="#SEE_ALSO">SEE ALSO</a></h1>
+<p class="Pp"><a class="Xr" href="cp.1.html">cp(1)</a>, <a class="Xr" href="ssh.1.html">ssh(1)</a>, <a class="Xr" href="tar.1.html">tar(1)</a>, <a class="Xr" href="crontab.5.html">crontab(5)</a>, <a class="Xr" href="mothbox-json.5.html">mothbox-json(5)</a>, <a class="Xr" href="mothbox-store.5.html">mothbox-store(5)</a>, <a class="Xr" href="umount.8.html">umount(8)</a></p>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="HISTORY"><a class="permalink" href="#HISTORY">HISTORY</a></h1>
+<dl class="Bl-tag">
+<dt>Version 3.4, 2026-01</dt>
+<dd>Added <code class="Fl">--sample</code> and <code class="Fl">--passphrase-command</code>. <code class="Fl">check</code> is about four times faster on disks.</dd>
+<dt>Version 3.2, 2024-08</dt>
+<dd>Added partial boxes and <code class="Fl">--checkpoint</code>.</dd>
+<dt>Version 3.0, 2023-03</dt>
+<dd>New store format with chunks of variable size. Stores of version 2 can be read, but not written.</dd>
+<dt>Version 2.1, 2020-11</dt>
+<dd>Added <code class="Fl">mount</code>.</dd>
+<dt>Version 1.0, 2017-05</dt>
+<dd>First release that did not eat anything.</dd>
+</dl>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="AUTHORS"><a class="permalink" href="#AUTHORS">AUTHORS</a></h1>
+<p class="Pp"><span class="An">Uma Thistlewood</span> &lt;<a class="Mt" href="mailto:uma@mothbox.example.com">uma@mothbox.example.com</a>&gt; and 31 others. The name was the idea of somebody who had just opened a wardrobe.</p>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="CAVEATS"><a class="permalink" href="#CAVEATS">CAVEATS</a></h1>
+<p class="Pp">File names that are not valid text in the current locale are stored correctly, but shown with question marks.</p>
+<p class="Pp">Hard links between files of different <var class="Ar">path</var> arguments are not recognised, and the files come back as separate ones.</p>
+<p class="Pp">Do not put a store inside a directory that is being stored. mothbox notices this and leaves the store out, but it is rude.</p>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="BUGS"><a class="permalink" href="#BUGS">BUGS</a></h1>
+<p class="Pp">The remaining time shown by <code class="Fl">--progress</code> is optimistic during the first two minutes and insulting after that.</p>
+<p class="Pp">Please report others at <a class="Lk" href="https://bugs.mothbox.example.com/">https://bugs.mothbox.example.com/</a>.</p>
+</section>
+</div>
+<table class="foot">
+  <tr>
+    <td class="foot-date">January 19, 2026</td>
+    <td class="foot-os">mothbox 3.4.1</td>
+  </tr>
+</table>
+</body>
+</html>

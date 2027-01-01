@@ -1,0 +1,605 @@
+{
+  "id": "p39",
+  "kind": "reference",
+  "origin": "generated",
+  "size": "long",
+  "responds": false,
+  "facts": [
+    "keep old versions of files in an encrypted store",
+    "There is no other way in, and the authors cannot help you.",
+    "for a collection of large films 8M saves some memory",
+    "The last key cannot be removed.",
+    "A file that can be read by other users is refused.",
+    "Values from 64K to 16M are allowed, and only powers of two.",
+    "Below 64M mothbox works, but it complains.",
+    "With a value of 4 the whole store has been read after 25 days.",
+    "The last matching pattern decides.",
+    "A week begins on Monday.",
+    "disappears by itself after ten minutes",
+    "Ten random letters are good, five random words are better",
+    "About 40 megabytes are needed there.",
+    "The store is damaged.",
+    "Correct the clock or use"
+  ],
+  "operable": [
+    {
+      "selector": "a[href=\"#NAME\"]",
+      "what": "NAME",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#SYNOPSIS\"]",
+      "what": "SYNOPSIS",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#DESCRIPTION\"]",
+      "what": "DESCRIPTION",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#COMMANDS\"]",
+      "what": "COMMANDS",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#mothbox_init\"]",
+      "what": "mothbox init",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#mothbox_put\"]",
+      "what": "mothbox put",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#mothbox_get\"]",
+      "what": "mothbox get",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#mothbox_ls\"]",
+      "what": "mothbox ls",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#mothbox_log\"]",
+      "what": "mothbox log",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#mothbox_diff\"]",
+      "what": "mothbox diff",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#mothbox_thin\"]",
+      "what": "mothbox thin",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#mothbox_sweep\"]",
+      "what": "mothbox sweep",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#mothbox_check\"]",
+      "what": "mothbox check",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#mothbox_mount\"]",
+      "what": "mothbox mount",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#mothbox_key\"]",
+      "what": "mothbox key",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#mothbox_unlock\"]",
+      "what": "mothbox unlock",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#OPTIONS\"]",
+      "what": "OPTIONS",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#b\"]",
+      "what": "-b",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#C\"]",
+      "what": "-C",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#f\"]",
+      "what": "-f",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#h\"]",
+      "what": "-h",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#i\"]",
+      "what": "-i",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#k\"]",
+      "what": "-k",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#l\"]",
+      "what": "-l",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#n\"]",
+      "what": "-n",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#o\"]",
+      "what": "-o",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#q\"]",
+      "what": "-q",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#R\"]",
+      "what": "-R",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#s\"]",
+      "what": "-s",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#t\"]",
+      "what": "-t",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#v\"]",
+      "what": "-v",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#x\"]",
+      "what": "-x",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#X\"]",
+      "what": "-X",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#bandwidth\"]",
+      "what": "--bandwidth",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#cache\"]",
+      "what": "--cache",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#checkpoint\"]",
+      "what": "--checkpoint",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#chunk\"]",
+      "what": "--chunk",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#color\"]",
+      "what": "--color",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#compress\"]",
+      "what": "--compress",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#exclude-caches\"]",
+      "what": "--exclude-caches",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#exclude-larger\"]",
+      "what": "--exclude-larger",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#files-from\"]",
+      "what": "--files-from",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#ignore-owner\"]",
+      "what": "--ignore-owner",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#json\"]",
+      "what": "--json",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#keep\"]",
+      "what": "--keep",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#limit-memory\"]",
+      "what": "--limit-memory",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#lock-wait\"]",
+      "what": "--lock-wait",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#log-file\"]",
+      "what": "--log-file",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#max-time\"]",
+      "what": "--max-time",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#no-cache\"]",
+      "what": "--no-cache",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#no-xattrs\"]",
+      "what": "--no-xattrs",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#numeric-owner\"]",
+      "what": "--numeric-owner",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#one-file-system\"]",
+      "what": "--one-file-system",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#parallel\"]",
+      "what": "--parallel",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#passphrase-command\"]",
+      "what": "--passphrase-command",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#progress\"]",
+      "what": "--progress",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#rate-every\"]",
+      "what": "--rate-every",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#read\"]",
+      "what": "--read",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#reset-access-time\"]",
+      "what": "--reset-access-time",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#retry\"]",
+      "what": "--retry",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#sample\"]",
+      "what": "--sample",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#since\"]",
+      "what": "--since",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#sparse\"]",
+      "what": "--sparse",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#strip\"]",
+      "what": "--strip",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#tags-only\"]",
+      "what": "--tags-only",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#time\"]",
+      "what": "--time",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#umask\"]",
+      "what": "--umask",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#upload-limit\"]",
+      "what": "--upload-limit",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#verify\"]",
+      "what": "--verify",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#version\"]",
+      "what": "--version",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#wait-for-network\"]",
+      "what": "--wait-for-network",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#yes\"]",
+      "what": "--yes",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#PATTERNS\"]",
+      "what": "PATTERNS",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#KEEPING_RULES\"]",
+      "what": "KEEPING RULES",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#REMOTE_STORES\"]",
+      "what": "REMOTE STORES",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#CONFIGURATION\"]",
+      "what": "CONFIGURATION",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#SECURITY\"]",
+      "what": "SECURITY",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#ENVIRONMENT\"]",
+      "what": "ENVIRONMENT",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#FILES\"]",
+      "what": "FILES",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#EXIT_STATUS\"]",
+      "what": "EXIT STATUS",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#EXAMPLES\"]",
+      "what": "EXAMPLES",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#DIAGNOSTICS\"]",
+      "what": "DIAGNOSTICS",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#SEE_ALSO\"]",
+      "what": "SEE ALSO",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"cp.1.html\"]",
+      "what": "cp(1)",
+      "action": "click",
+      "does": "opens cp.1.html"
+    },
+    {
+      "selector": "a[href=\"ssh.1.html\"]",
+      "what": "ssh(1)",
+      "action": "click",
+      "does": "opens ssh.1.html"
+    },
+    {
+      "selector": "a[href=\"tar.1.html\"]",
+      "what": "tar(1)",
+      "action": "click",
+      "does": "opens tar.1.html"
+    },
+    {
+      "selector": "a[href=\"crontab.5.html\"]",
+      "what": "crontab(5)",
+      "action": "click",
+      "does": "opens crontab.5.html"
+    },
+    {
+      "selector": "a[href=\"mothbox-json.5.html\"]",
+      "what": "mothbox-json(5)",
+      "action": "click",
+      "does": "opens mothbox-json.5.html"
+    },
+    {
+      "selector": "a[href=\"mothbox-store.5.html\"]",
+      "what": "mothbox-store(5)",
+      "action": "click",
+      "does": "opens mothbox-store.5.html"
+    },
+    {
+      "selector": "a[href=\"umount.8.html\"]",
+      "what": "umount(8)",
+      "action": "click",
+      "does": "opens umount.8.html"
+    },
+    {
+      "selector": "a[href=\"#HISTORY\"]",
+      "what": "HISTORY",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#AUTHORS\"]",
+      "what": "AUTHORS",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"mailto:uma@mothbox.example.com\"]",
+      "what": "uma@mothbox.example.com",
+      "action": "click",
+      "does": "starts an e-mail to uma@mothbox.example.com"
+    },
+    {
+      "selector": "a[href=\"#CAVEATS\"]",
+      "what": "CAVEATS",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"#BUGS\"]",
+      "what": "BUGS",
+      "action": "click",
+      "does": "jumps to this part of the manual"
+    },
+    {
+      "selector": "a[href=\"https://bugs.mothbox.example.com/\"]",
+      "what": "https://bugs.mothbox.example.com/",
+      "action": "click",
+      "does": "opens https://bugs.mothbox.example.com/"
+    }
+  ],
+  "notShown": [],
+  "private": [],
+  "steps": []
+}

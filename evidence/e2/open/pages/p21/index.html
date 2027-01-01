@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Book: Two days of basket weaving — Hedgerow School</title>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header class="top"><a class="top__logo" href="home.html">Hedgerow<br>School</a><nav><a href="courses.html">Courses</a><a href="teachers.html">Teachers</a><a href="stay.html">Stay over</a><a href="journal.html">Journal</a></nav><a class="top__gift" href="gift-cards.html">Gift cards</a></header>
+<div class="booking">
+<div class="booking__main">
+<p class="back"><a href="course-basket-weaving.html">← Back to the course</a></p>
+<h1>Two days of basket weaving</h1>
+<p class="intro">With Idonea Pratt, in the long barn. You start with a pile of willow and leave with a basket that holds potatoes. No experience needed.</p>
+<form id="book" novalidate>
+<section><h2><span>1</span>Choose your dates</h2><div class="dates">
+<label class="date"><input type="radio" name="date" value="Sat 11 – Sun 12 April" data-left="5"><div><b>Sat 11 – Sun 12 April</b><small>5 places left</small></div></label>
+<label class="date"><input type="radio" name="date" value="Sat 9 – Sun 10 May" data-left="2"><div><b>Sat 9 – Sun 10 May</b><small>2 places left</small></div></label>
+<label class="date date--full"><input type="radio" name="date" disabled><div><b>Sat 6 – Sun 7 June</b><small>Full</small></div></label></div></section>
+<section><h2><span>2</span>Who is coming?</h2>
+<div class="stepper"><span>Number of people</span><button type="button" class="js-less" aria-label="One person fewer">–</button><output id="n">1</output><button type="button" class="js-more" aria-label="One person more">+</button></div>
+<div class="fields"><p><label for="first">First name</label><input id="first" autocomplete="given-name"></p><p><label for="last">Last name</label><input id="last" autocomplete="family-name"></p><p><label for="mail">Email</label><input id="mail" type="email" autocomplete="email"></p><p><label for="tel">Phone <i>optional</i></label><input id="tel" type="tel"></p></div>
+<label class="tick"><input type="checkbox" id="diet"><span></span>Somebody has an allergy or a special diet</label>
+<div class="diet" id="dietBox" hidden><label for="dietText">What should the kitchen know?</label><textarea id="dietText" rows="3"></textarea></div></section>
+<section><h2><span>3</span>Extras</h2>
+<label class="tick tick--price"><input type="checkbox" class="js-extra" data-p="68" data-n="Room in the farmhouse"><span></span>Room in the farmhouse, Saturday night, breakfast included <b>£68</b></label>
+<label class="tick tick--price"><input type="checkbox" class="js-extra" data-p="24" data-n="Tool roll"><span></span>Tool roll with knife, bodkin and secateurs to keep <b>£24</b></label></section>
+<section><h2><span>4</span>Payment</h2><p>Your card details go straight to our payment partner and are never stored by us.</p>
+<iframe id="card" title="Card details" src="card-frame.html" width="100%" height="176" scrolling="no"></iframe>
+<label class="tick"><input type="checkbox" id="terms"><span></span>I have read the <a href="terms.html">booking terms</a></label>
+<p class="problem" id="problem" role="alert"></p>
+<button type="submit" class="pay">Pay £165.00</button></section>
+</form></div>
+<aside class="summary"><img src="assets/img/willow.jpg" alt="" width="330" height="200"><h2>Your booking</h2><dl><dt>Dates</dt><dd id="sDate">Not chosen yet</dd><dt>Course</dt><dd><span id="sN">1</span> × £165.00</dd></dl><ul id="sEx"></ul><p class="total">Total <b id="sum">£165.00</b></p><ul class="good"><li>Materials, lunch and tea are included</li><li>Free to cancel until 14 days before</li><li>Groups of eight at most</li></ul></aside>
+</div>
+<section class="faq"><h2>Before you come</h2><div><h3>What should I wear?</h3><p>Something that can get wet. Willow is soaked for a week before we use it.</p></div><div><h3>Is the barn heated?</h3><p>There is a stove at one end. Bring a jumper for the other end.</p></div><div><h3>How do I get there?</h3><p>We collect people from Thornley station at 9.15am on the first day.</p></div></section>
+<footer class="foot"><p>Hedgerow School, Pound Lane, Little Thornley</p><p><a href="mailto:hello@hedgerowschool.example.com">hello@hedgerowschool.example.com</a> · 01632 960271</p></footer>
+<script src="assets/booking.js"></script>
+</body></html>

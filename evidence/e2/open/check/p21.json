@@ -1,0 +1,507 @@
+{
+ "id": "p21",
+ "blocks": [
+  {
+   "text": "Hedgerow",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "School",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Courses",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Teachers",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Stay over",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Journal",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Gift cards",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "← Back to the course",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Two days of basket weaving",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "With Idonea Pratt, in the long barn. You start with a pile of willow and leave with a basket that holds potatoes. No experience needed.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "1 Choose your dates",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Sat 11 – Sun 12 April",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "5 places left",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Sat 9 – Sun 10 May",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2 places left",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Sat 6 – Sun 7 June",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Full",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2 Who is coming?",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Number of people",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "–",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "1",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "+",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "First name",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Last name",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Email",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Phone optional",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Somebody has an allergy or a special diet",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "3 Extras",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Room in the farmhouse, Saturday night, breakfast included",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "£68",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Tool roll with knife, bodkin and secateurs to keep",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "£24",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "4 Payment",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Your card details go straight to our payment partner and are never stored by us.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Card number",
+   "type": "text",
+   "frame": true
+  },
+  {
+   "text": "1234 1234 1234 1234",
+   "type": "placeholder",
+   "frame": true
+  },
+  {
+   "text": "Expiry",
+   "type": "text",
+   "frame": true
+  },
+  {
+   "text": "MM / YY",
+   "type": "placeholder",
+   "frame": true
+  },
+  {
+   "text": "Security code",
+   "type": "text",
+   "frame": true
+  },
+  {
+   "text": "3 digits",
+   "type": "placeholder",
+   "frame": true
+  },
+  {
+   "text": "Name on card",
+   "type": "text",
+   "frame": true
+  },
+  {
+   "text": "I have read the booking terms",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Pay £165.00",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Your booking",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Dates",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Not chosen yet",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Course",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "1 × £165.00",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Total",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "£165.00",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Materials, lunch and tea are included",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Free to cancel until 14 days before",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Groups of eight at most",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Before you come",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "What should I wear?",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Something that can get wet. Willow is soaked for a week before we use it.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Is the barn heated?",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "There is a stove at one end. Bring a jumper for the other end.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "How do I get there?",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "We collect people from Thornley station at 9.15am on the first day.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Hedgerow School, Pound Lane, Little Thornley",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "hello@hedgerowschool.example.com · 01632 960271",
+   "type": "text",
+   "frame": false
+  }
+ ],
+ "operable": [
+  {
+   "selector": "#card >>> #f > label > input",
+   "what": "Card number",
+   "action": "fill"
+  },
+  {
+   "selector": "#card >>> #f > div > label:nth-of-type(1) > input",
+   "what": "Expiry",
+   "action": "fill"
+  },
+  {
+   "selector": "#card >>> #f > div > label:nth-of-type(2) > input",
+   "what": "Security code",
+   "action": "fill"
+  },
+  {
+   "selector": "#card >>> #f > div > label:nth-of-type(3) > input",
+   "what": "Name on card",
+   "action": "fill"
+  },
+  {
+   "selector": "html > body > header > a:nth-of-type(1)",
+   "what": "Hedgerow School",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > header > nav > a:nth-of-type(1)",
+   "what": "Courses",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > header > nav > a:nth-of-type(2)",
+   "what": "Teachers",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > header > nav > a:nth-of-type(3)",
+   "what": "Stay over",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > header > nav > a:nth-of-type(4)",
+   "what": "Journal",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > header > a:nth-of-type(2)",
+   "what": "Gift cards",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > div > p:nth-of-type(1) > a",
+   "what": "← Back to the course",
+   "action": "click"
+  },
+  {
+   "selector": "#book > section:nth-of-type(1) > div > label:nth-of-type(1) > input",
+   "what": "Sat 11 – Sun 12 April 5 places left",
+   "action": "check"
+  },
+  {
+   "selector": "#book > section:nth-of-type(1) > div > label:nth-of-type(2) > input",
+   "what": "Sat 9 – Sun 10 May 2 places left",
+   "action": "check"
+  },
+  {
+   "selector": "#book > section:nth-of-type(2) > div:nth-of-type(1) > button:nth-of-type(1)",
+   "what": "One person fewer",
+   "action": "click"
+  },
+  {
+   "selector": "#book > section:nth-of-type(2) > div:nth-of-type(1) > button:nth-of-type(2)",
+   "what": "One person more",
+   "action": "click"
+  },
+  {
+   "selector": "#first",
+   "what": "First name",
+   "action": "fill"
+  },
+  {
+   "selector": "#last",
+   "what": "Last name",
+   "action": "fill"
+  },
+  {
+   "selector": "#mail",
+   "what": "Email",
+   "action": "fill"
+  },
+  {
+   "selector": "#tel",
+   "what": "Phone optional",
+   "action": "fill"
+  },
+  {
+   "selector": "#diet",
+   "what": "Somebody has an allergy or a special diet",
+   "action": "check"
+  },
+  {
+   "selector": "#book > section:nth-of-type(3) > label:nth-of-type(1) > input",
+   "what": "Room in the farmhouse, Saturday night, breakfast included £68",
+   "action": "check"
+  },
+  {
+   "selector": "#book > section:nth-of-type(3) > label:nth-of-type(2) > input",
+   "what": "Tool roll with knife, bodkin and secateurs to keep £24",
+   "action": "check"
+  },
+  {
+   "selector": "#terms",
+   "what": "I have read the booking terms",
+   "action": "check"
+  },
+  {
+   "selector": "#book > section:nth-of-type(4) > label > a",
+   "what": "booking terms",
+   "action": "click"
+  },
+  {
+   "selector": "#book > section:nth-of-type(4) > button",
+   "what": "Pay £165.00",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > footer > p:nth-of-type(2) > a",
+   "what": "hello@hedgerowschool.example.com",
+   "action": "click"
+  }
+ ],
+ "links": [
+  {
+   "text": "Hedgerow School",
+   "address": "home.html"
+  },
+  {
+   "text": "Courses",
+   "address": "courses.html"
+  },
+  {
+   "text": "Teachers",
+   "address": "teachers.html"
+  },
+  {
+   "text": "Stay over",
+   "address": "stay.html"
+  },
+  {
+   "text": "Journal",
+   "address": "journal.html"
+  },
+  {
+   "text": "Gift cards",
+   "address": "gift-cards.html"
+  },
+  {
+   "text": "← Back to the course",
+   "address": "course-basket-weaving.html"
+  },
+  {
+   "text": "booking terms",
+   "address": "terms.html"
+  },
+  {
+   "text": "hello@hedgerowschool.example.com",
+   "address": "mailto:hello@hedgerowschool.example.com"
+  }
+ ],
+ "hidden": [
+  "What should the kitchen know?",
+  "Book: Two days of basket weaving — Hedgerow School",
+  "There are no more places on these dates.",
+  "Please choose your dates.",
+  "Please tell us your name and email.",
+  "Please accept the booking terms.",
+  "Please check your card details.",
+  "One moment…",
+  "Secure card entry",
+  "See you soon — Hedgerow School",
+  "You are booked. See you in the barn!",
+  "Your booking number is HS-2206. We have sent the details and a map to your email address.",
+  "Please be at Thornley station by 9.10am if you need a lift.",
+  "See what you will make"
+ ],
+ "names": [
+  "One person fewer",
+  "One person more",
+  "Card details"
+ ],
+ "private": []
+}

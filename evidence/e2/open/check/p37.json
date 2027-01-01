@@ -1,0 +1,2255 @@
+{
+ "id": "p37",
+ "blocks": [
+  {
+   "text": "1 Summary",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2 Data",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "3 Results by place",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "3.1 Overview",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "3.2 Course of the season",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "4 Rain and temperature",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "5 Highest values",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "6 All samples",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "7 Notes on method",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "8 Session information",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Show all code",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Bathing water 2025: season report",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Monitoring group, County Environment Laboratory",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2 October 2025",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "1 Summary",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Between 5 May and 15 September 2025 we took 160 samples at 8 bathing places. 13 of them were above the action value of 500 E. coli per 100 ml. 6 places meet the standard for the season. Tiddon Weir and Arrow Mouth do not, as in the two years before.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Samples of week 9 from Ferry Strand were analysed 26 hours after they had been taken. They are included, but marked in the data.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2 Data",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Samples were taken on Mondays between 9 and 12 o’clock, 30 cm below the surface, and analysed in the county laboratory on the same day. Rain is the sum of the 48 hours before, measured at the nearest gauge.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Show",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Rows: 160",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Columns: 7",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "$ date <date> 2025-05-05, 2025-05-12, 2025-05-19, 2025-05-26, …",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "$ site <chr> \"Kelso Bay North\", \"Kelso Bay North\", \"Kelso Bay …",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "$ type <chr> \"sea\", \"sea\", \"sea\", \"sea\", \"sea\", \"sea\", \"sea\", …",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "$ ecoli <int> 62, 48, 15, 227, 74, 23, 55, 50, 69, 131, …",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "$ enteroc <int> 25, 15, 3, 104, 20, 7, 18, 17, 17, 60, …",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "$ temp <dbl> 13.2, 15.3, 16.3, 17.3, 16.6, 18.5, 18.4, 19.4, …",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "$ rain48 <dbl> 2, 0, 14, 31, 3, 0, 0, 8, 22, 41, …",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "3 Results by place",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "3.1 Overview",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Show",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "E. coli per 100 ml, all samples of the season",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Place",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Water",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "n",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Median",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Maximum",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "95th percentile",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Above 500",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Class",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Kelso Bay North",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "sea",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "20",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "52",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "501",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "248",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "1",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "excellent",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Kelso Bay Pier",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "sea",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "20",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "110",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "488",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "370",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "0",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "good",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Ferry Strand",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "sea",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "20",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "57",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "294",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "184",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "0",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "excellent",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Little Haven",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "sea",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "20",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "112",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "240",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "220",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "0",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "excellent",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Ottermere Lido",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "lake",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "20",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "24",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "53",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "53",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "0",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "excellent",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Tiddon Weir",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "river",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "20",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "473",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "3857",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "1798",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "9",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "poor",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Sele Reservoir",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "lake",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "20",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "12",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "40",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "37",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "0",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "excellent",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Arrow Mouth",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "river",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "20",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "324",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "1195",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "966",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "3",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "poor",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The class follows the 95th percentile: below 250 is excellent, below 500 good, below 900 sufficient.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "3.2 Course of the season",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Show",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Figure 1: E. coli at the eight places. The red line is the action value.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The peaks at the beginning of July and in the middle of August follow heavy rain. At the lakes the same rain hardly shows.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "4 Rain and temperature",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Select the view:",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Rain",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Temperature",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Model",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Figure 2: Rain before sampling and E. coli",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "On average, ten millimetres of rain raise the count by 29 per cent. We therefore recommend to stay out of the rivers for two days after a thunderstorm.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "5 Highest values",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Date",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Place",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "E. coli",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Enterococci",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Water °C",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Rain, mm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025-08-18",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Tiddon Weir",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "3857",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "1245",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "14.7",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "55",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025-06-30",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Arrow Mouth",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "1195",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "466",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "18.7",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "22",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025-08-11",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Tiddon Weir",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "1164",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "323",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "15.6",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "12",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025-07-07",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Tiddon Weir",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "1119",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "301",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "19.4",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "41",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025-06-09",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Tiddon Weir",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "1001",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "436",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "19.6",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "0",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025-05-26",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Tiddon Weir",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "981",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "387",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "16.2",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "31",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "After each of these samples a red flag was put up within three hours. The flag at Tiddon Weir was stolen twice.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "6 All samples",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The table can be searched and sorted.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Show",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "25",
+   "type": "value",
+   "frame": false
+  },
+  {
+   "text": "entries",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Search:",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Date",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Place",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Water",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "E. coli",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Enterococci",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Temperature",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Rain",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025-05-05",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Kelso Bay North",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "sea",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "62",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "25",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "13.2",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025-05-12",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Kelso Bay North",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "sea",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "48",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "15",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "15.3",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "0",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025-05-19",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Kelso Bay North",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "sea",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "15",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "3",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "16.3",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "14",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025-05-26",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Kelso Bay North",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "sea",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "227",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "104",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "17.3",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "31",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025-06-02",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Kelso Bay North",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "sea",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "74",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "20",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "16.6",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "3",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025-06-09",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Kelso Bay North",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "sea",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "23",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "7",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "18.5",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "0",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025-06-16",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Kelso Bay North",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "sea",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "55",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "18",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "18.4",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "0",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025-06-23",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Kelso Bay North",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "sea",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "50",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "17",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "19.4",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "8",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025-06-30",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Kelso Bay North",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "sea",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "69",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "17",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "18.1",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "22",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025-07-07",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Kelso Bay North",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "sea",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "131",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "60",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "20.1",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "41",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025-07-14",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Kelso Bay North",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "sea",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "48",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "12",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "18.9",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "5",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025-07-21",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Kelso Bay North",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "sea",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "18",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "7",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "18.6",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "1",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025-07-28",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Kelso Bay North",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "sea",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "56",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "14",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "17.2",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "0",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025-08-04",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Kelso Bay North",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "sea",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "30",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "13",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "16.4",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "0",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025-08-11",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Kelso Bay North",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "sea",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "80",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "27",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "16.2",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "12",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025-08-18",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Kelso Bay North",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "sea",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "501",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "194",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "15.5",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "55",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025-08-25",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Kelso Bay North",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "sea",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "154",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "39",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "15.1",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "9",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025-09-01",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Kelso Bay North",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "sea",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "14",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "6",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "15.1",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "3",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025-09-08",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Kelso Bay North",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "sea",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "19",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "5",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "12.9",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "0",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025-09-15",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Kelso Bay North",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "sea",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "45",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "18",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "11.4",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "18",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025-05-05",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Kelso Bay Pier",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "sea",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "90",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "33",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "14.5",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025-05-12",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Kelso Bay Pier",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "sea",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "305",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "122",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "15.1",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "0",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025-05-19",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Kelso Bay Pier",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "sea",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "190",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "63",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "16.3",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "14",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025-05-26",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Kelso Bay Pier",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "sea",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "99",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "30",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "16.7",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "31",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025-06-02",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Kelso Bay Pier",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "sea",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "79",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "25",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "17.1",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "3",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Showing 1 to 25 of 160 entries",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Previous",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "1",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "3",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "4",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "5",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "6",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "7",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Next",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "7 Notes on method",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "1. Counts below the detection limit of 10 are entered as measured by the dilution series.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2. One sample from Little Haven (23 June) was repeated because the bottle had leaked.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "3. Places with fewer than 16 samples would not be classified; there were none this year.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Comparison with earlier seasons:",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Season",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Samples",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Above 500",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Places not meeting the standard",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2022",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "152",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "17",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Arrow Mouth",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2023",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "160",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "24",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Tiddon Weir, Arrow Mouth",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2024",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "148",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "21",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Tiddon Weir, Arrow Mouth",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "160",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "13",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Tiddon Weir, Arrow Mouth",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "8 Session information",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "weave version 4.4.2 (2024-10-31)",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Platform: x86_64-linux",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "attached packages:",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "frames_1.1.4 chart_3.5.1 readcsv_2.1.5 dates_1.9.3",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Report compiled on 2025-10-02 06:14:55 in 41 s",
+   "type": "text",
+   "frame": false
+  }
+ ],
+ "operable": [
+  {
+   "selector": "#TOC > ul > li:nth-of-type(1) > a",
+   "what": "1 Summary",
+   "action": "click"
+  },
+  {
+   "selector": "#TOC > ul > li:nth-of-type(2) > a",
+   "what": "2 Data",
+   "action": "click"
+  },
+  {
+   "selector": "#TOC > ul > li:nth-of-type(3) > a",
+   "what": "3 Results by place",
+   "action": "click"
+  },
+  {
+   "selector": "#TOC > ul > li:nth-of-type(4) > a",
+   "what": "3.1 Overview",
+   "action": "click"
+  },
+  {
+   "selector": "#TOC > ul > li:nth-of-type(5) > a",
+   "what": "3.2 Course of the season",
+   "action": "click"
+  },
+  {
+   "selector": "#TOC > ul > li:nth-of-type(6) > a",
+   "what": "4 Rain and temperature",
+   "action": "click"
+  },
+  {
+   "selector": "#TOC > ul > li:nth-of-type(7) > a",
+   "what": "5 Highest values",
+   "action": "click"
+  },
+  {
+   "selector": "#TOC > ul > li:nth-of-type(8) > a",
+   "what": "6 All samples",
+   "action": "click"
+  },
+  {
+   "selector": "#TOC > ul > li:nth-of-type(9) > a",
+   "what": "7 Notes on method",
+   "action": "click"
+  },
+  {
+   "selector": "#TOC > ul > li:nth-of-type(10) > a",
+   "what": "8 Session information",
+   "action": "click"
+  },
+  {
+   "selector": "#code-all",
+   "what": "Show all code",
+   "action": "click"
+  },
+  {
+   "selector": "#data > div:nth-of-type(1) > button",
+   "what": "Show",
+   "action": "click"
+  },
+  {
+   "selector": "#overview > div:nth-of-type(1) > button",
+   "what": "Show",
+   "action": "click"
+  },
+  {
+   "selector": "#season > div:nth-of-type(1) > button",
+   "what": "Show",
+   "action": "click"
+  },
+  {
+   "selector": "#rain > div > ul > li:nth-of-type(1) > a",
+   "what": "Rain",
+   "action": "click"
+  },
+  {
+   "selector": "#rain > div > ul > li:nth-of-type(2) > a",
+   "what": "Temperature",
+   "action": "click"
+  },
+  {
+   "selector": "#rain > div > ul > li:nth-of-type(3) > a",
+   "what": "Model",
+   "action": "click"
+  },
+  {
+   "selector": "#dt > div:nth-of-type(1) > label:nth-of-type(1) > select",
+   "what": "Show … entries",
+   "action": "choose"
+  },
+  {
+   "selector": "#dt > div:nth-of-type(1) > label:nth-of-type(2) > input",
+   "what": "Search:",
+   "action": "fill"
+  },
+  {
+   "selector": "#dt > table > thead > tr > th:nth-of-type(1)",
+   "what": "Date",
+   "action": "click"
+  },
+  {
+   "selector": "#dt > table > thead > tr > th:nth-of-type(2)",
+   "what": "Place",
+   "action": "click"
+  },
+  {
+   "selector": "#dt > table > thead > tr > th:nth-of-type(3)",
+   "what": "Water",
+   "action": "click"
+  },
+  {
+   "selector": "#dt > table > thead > tr > th:nth-of-type(4)",
+   "what": "E. coli",
+   "action": "click"
+  },
+  {
+   "selector": "#dt > table > thead > tr > th:nth-of-type(5)",
+   "what": "Enterococci",
+   "action": "click"
+  },
+  {
+   "selector": "#dt > table > thead > tr > th:nth-of-type(6)",
+   "what": "Temperature",
+   "action": "click"
+  },
+  {
+   "selector": "#dt > table > thead > tr > th:nth-of-type(7)",
+   "what": "Rain",
+   "action": "click"
+  },
+  {
+   "selector": "#dt > div:nth-of-type(2) > div:nth-of-type(2) > a:nth-of-type(2)",
+   "what": "1",
+   "action": "click"
+  },
+  {
+   "selector": "#dt > div:nth-of-type(2) > div:nth-of-type(2) > a:nth-of-type(3)",
+   "what": "2",
+   "action": "click"
+  },
+  {
+   "selector": "#dt > div:nth-of-type(2) > div:nth-of-type(2) > a:nth-of-type(4)",
+   "what": "3",
+   "action": "click"
+  },
+  {
+   "selector": "#dt > div:nth-of-type(2) > div:nth-of-type(2) > a:nth-of-type(5)",
+   "what": "4",
+   "action": "click"
+  },
+  {
+   "selector": "#dt > div:nth-of-type(2) > div:nth-of-type(2) > a:nth-of-type(6)",
+   "what": "5",
+   "action": "click"
+  },
+  {
+   "selector": "#dt > div:nth-of-type(2) > div:nth-of-type(2) > a:nth-of-type(7)",
+   "what": "6",
+   "action": "click"
+  },
+  {
+   "selector": "#dt > div:nth-of-type(2) > div:nth-of-type(2) > a:nth-of-type(8)",
+   "what": "7",
+   "action": "click"
+  },
+  {
+   "selector": "#dt > div:nth-of-type(2) > div:nth-of-type(2) > a:nth-of-type(9)",
+   "what": "Next",
+   "action": "click"
+  }
+ ],
+ "links": [
+  {
+   "text": "1 Summary",
+   "address": "#summary"
+  },
+  {
+   "text": "2 Data",
+   "address": "#data"
+  },
+  {
+   "text": "3 Results by place",
+   "address": "#places"
+  },
+  {
+   "text": "3.1 Overview",
+   "address": "#overview"
+  },
+  {
+   "text": "3.2 Course of the season",
+   "address": "#season"
+  },
+  {
+   "text": "4 Rain and temperature",
+   "address": "#rain"
+  },
+  {
+   "text": "5 Highest values",
+   "address": "#highest"
+  },
+  {
+   "text": "6 All samples",
+   "address": "#all"
+  },
+  {
+   "text": "7 Notes on method",
+   "address": "#methods"
+  },
+  {
+   "text": "8 Session information",
+   "address": "#session"
+  },
+  {
+   "text": "Rain",
+   "address": "#tab-rain"
+  },
+  {
+   "text": "Temperature",
+   "address": "#tab-temp"
+  },
+  {
+   "text": "Model",
+   "address": "#tab-model"
+  }
+ ],
+ "hidden": [
+  "library",
+  "(frames) samples <-",
+  "read_csv",
+  "(\"data/season2025.csv\") samples <- samples %>%",
+  "mutate",
+  "(month = dates::month(date)) glimpse(samples)",
+  "samples %>%",
+  "group_by",
+  "(site, type) %>%",
+  "summarise",
+  "(n =",
+  "(), median = median(ecoli), max =",
+  "max",
+  "(ecoli), p95 = 10^(",
+  "mean",
+  "log10",
+  "(ecoli)) + 1.65 * sd(",
+  "(ecoli))))",
+  "(samples,",
+  "aes",
+  "(date, ecoli, colour = type)) +",
+  "geom_hline",
+  "(yintercept = 500, colour = \"red\") +",
+  "geom_line",
+  "() +",
+  "geom_point",
+  "() + scale_y_log10() +",
+  "facet_wrap",
+  "(~site, nrow = 2)",
+  "Figure 3: Mean water temperature by type of water, °C",
+  "The sea was warmest on 7 July. Compared with rain, temperature mattered little.",
+  "m <-",
+  "lm",
+  "(ecoli) ~ rain48 + temp, data = samples)",
+  "summary",
+  "(m)",
+  "Coefficients: Estimate Std. Error t value (Intercept) 2.71491 0.31804 8.54 rain48 0.01095 0.00283 3.87 temp -0.05357 0.01857 -2.89 Residual standard error: 0.537 on 157 degrees of freedom Multiple R-squared: 0.1250",
+  "Rows: 160 Columns: 7 $ date <date> 2025-05-05, 2025-05-12, 2025-05-19, 2025-05-26, … $ site <chr> \"Kelso Bay North\", \"Kelso Bay North\", \"Kelso Bay … $ type <chr> \"sea\", \"sea\", \"sea\", \"sea\", \"sea\", \"sea\", \"sea\", … $ ecoli <int> 62, 48, 15, 227, 74, 23, 55, 50, 69, 131, … $ enteroc <int> 25, 15, 3, 104, 20, 7, 18, 17, 17, 60, … $ temp <dbl> 13.2, 15.3, 16.3, 17.3, 16.6, 18.5, 18.4, 19.4, … $ rain48 <dbl> 2, 0, 14, 31, 3, 0, 0, 8, 22, 41, …",
+  "weave version 4.4.2 (2024-10-31) Platform: x86_64-linux attached packages: frames_1.1.4 chart_3.5.1 readcsv_2.1.5 dates_1.9.3 Report compiled on 2025-10-02 06:14:55 in 41 s",
+  "Hide",
+  "Hide all code",
+  "script[data-for]",
+  "thead tr",
+  "<td",
+  "No matching records found",
+  "library(frames)",
+  "samples <- read_csv(\"data/season2025.csv\")",
+  "samples <- samples %>% mutate(month = dates::month(date))",
+  "glimpse(samples)",
+  "group_by(site, type) %>%",
+  "summarise(n = n(), median = median(ecoli), max = max(ecoli),",
+  "p95 = 10^(mean(log10(ecoli)) + 1.65 * sd(log10(ecoli))))",
+  "chart(samples, aes(date, ecoli, colour = type)) +",
+  "geom_hline(yintercept = 500, colour = \"red\") +",
+  "geom_line() + geom_point() +",
+  "scale_y_log10() +",
+  "facet_wrap(~site, nrow = 2)",
+  "m <- lm(log10(ecoli) ~ rain48 + temp, data = samples)",
+  "summary(m)",
+  "Coefficients:",
+  "Estimate Std. Error t value",
+  "(Intercept) 2.71491 0.31804 8.54",
+  "rain48 0.01095 0.00283 3.87",
+  "temp -0.05357 0.01857 -2.89",
+  "Residual standard error: 0.537 on 157 degrees of freedom",
+  "Multiple R-squared: 0.1250"
+ ],
+ "names": [
+  "Figure 1: E. coli at the eight places. The red line is the action value.",
+  "Figure 2: Rain before sampling and E. coli",
+  "Figure 3: Mean water temperature by type of water, °C"
+ ],
+ "private": []
+}

@@ -1,0 +1,343 @@
+{
+  "id": "p09",
+  "kind": "search",
+  "origin": "team",
+  "size": "medium",
+  "responds": true,
+  "facts": [
+    "gardener jobs near Wrensham",
+    "£11 an hour",
+    "No driving licence needed",
+    "£18.40 an hour",
+    "Cottage available from May.",
+    "Mowing, hedge work and winter gritting across 40 parks and verges.",
+    "Nursery Assistant (plants, not children)",
+    "Groundwork Six Ltd, Highbourne",
+    "Term time only, 12 hours a week.",
+    "Get new gardener jobs by email",
+    "41,206 live jobs today."
+  ],
+  "operable": [
+    {
+      "selector": "a[href=\"home.html\"]",
+      "what": "worklane",
+      "action": "click",
+      "does": "opens home.html"
+    },
+    {
+      "selector": "a[href=\"jobs.html\"]",
+      "what": "Find jobs",
+      "action": "click",
+      "does": "opens jobs.html"
+    },
+    {
+      "selector": "a[href=\"companies.html\"]",
+      "what": "Companies",
+      "action": "click",
+      "does": "opens companies.html"
+    },
+    {
+      "selector": "a[href=\"salaries.html\"]",
+      "what": "Salary check",
+      "action": "click",
+      "does": "opens salaries.html"
+    },
+    {
+      "selector": "a[href=\"login.html\"]",
+      "what": "Log in",
+      "action": "click",
+      "does": "opens login.html"
+    },
+    {
+      "selector": "a[href=\"recruiters.html\"]",
+      "what": "For employers",
+      "action": "click",
+      "does": "opens recruiters.html"
+    },
+    {
+      "selector": "#what",
+      "what": "What",
+      "action": "fill",
+      "does": "takes the job title or words to look for"
+    },
+    {
+      "selector": "#where",
+      "what": "Where",
+      "action": "fill",
+      "does": "takes the place"
+    },
+    {
+      "selector": "#radius",
+      "what": "Within",
+      "action": "choose",
+      "does": "selects the distance"
+    },
+    {
+      "selector": "button.Btn--primary",
+      "what": "Search",
+      "action": "click",
+      "does": "searches again"
+    },
+    {
+      "selector": "input[name=\"hours\"][value=\"full\"]",
+      "what": "Full time 9",
+      "action": "check",
+      "does": "shows or hides jobs with these hours"
+    },
+    {
+      "selector": "input[name=\"hours\"][value=\"part\"]",
+      "what": "Part time 6",
+      "action": "check",
+      "does": "shows or hides jobs with these hours"
+    },
+    {
+      "selector": "input[name=\"hours\"][value=\"season\"]",
+      "what": "Seasonal 3",
+      "action": "check",
+      "does": "shows or hides jobs with these hours"
+    },
+    {
+      "selector": "#pay",
+      "what": "Minimum pay per hour",
+      "action": "fill",
+      "does": "sets the lowest pay"
+    },
+    {
+      "selector": "input[name=\"age\"][value=\"99\"]",
+      "what": "Any time",
+      "action": "check",
+      "does": "shows jobs posted in this period"
+    },
+    {
+      "selector": "input[name=\"age\"][value=\"7\"]",
+      "what": "Last 7 days",
+      "action": "check",
+      "does": "shows jobs posted in this period"
+    },
+    {
+      "selector": "input[name=\"age\"][value=\"3\"]",
+      "what": "Last 3 days",
+      "action": "check",
+      "does": "shows jobs posted in this period"
+    },
+    {
+      "selector": "input[name=\"lic\"]",
+      "what": "No driving licence needed",
+      "action": "check",
+      "does": "leaves out jobs that need a driving licence"
+    },
+    {
+      "selector": "#sort",
+      "what": "Sort by",
+      "action": "choose",
+      "does": "changes the order of the jobs"
+    },
+    {
+      "selector": "a[href=\"job-j1.html\"]",
+      "what": "Head Gardener",
+      "action": "click",
+      "does": "opens job-j1.html"
+    },
+    {
+      "selector": "button[aria-label=\"Save job: Head Gardener\"]",
+      "what": "Save job: Head Gardener",
+      "action": "click",
+      "does": "saves the job or removes it again"
+    },
+    {
+      "selector": "a[href=\"job-j2.html\"]",
+      "what": "Gardener, two days a week",
+      "action": "click",
+      "does": "opens job-j2.html"
+    },
+    {
+      "selector": "button[aria-label=\"Save job: Gardener, two days a week\"]",
+      "what": "Save job: Gardener, two days a week",
+      "action": "click",
+      "does": "saves the job or removes it again"
+    },
+    {
+      "selector": "a[href=\"job-j3.html\"]",
+      "what": "Grounds Maintenance Operative",
+      "action": "click",
+      "does": "opens job-j3.html"
+    },
+    {
+      "selector": "button[aria-label=\"Save job: Grounds Maintenance Operative\"]",
+      "what": "Save job: Grounds Maintenance Operative",
+      "action": "click",
+      "does": "saves the job or removes it again"
+    },
+    {
+      "selector": "a[href=\"job-j4.html\"]",
+      "what": "Nursery Assistant (plants, not children)",
+      "action": "click",
+      "does": "opens job-j4.html"
+    },
+    {
+      "selector": "button[aria-label=\"Save job: Nursery Assistant (plants, not children)\"]",
+      "what": "Save job: Nursery Assistant (plants, not children)",
+      "action": "click",
+      "does": "saves the job or removes it again"
+    },
+    {
+      "selector": "a[href=\"job-j5.html\"]",
+      "what": "Gardener and Handyperson",
+      "action": "click",
+      "does": "opens job-j5.html"
+    },
+    {
+      "selector": "button[aria-label=\"Save job: Gardener and Handyperson\"]",
+      "what": "Save job: Gardener and Handyperson",
+      "action": "click",
+      "does": "saves the job or removes it again"
+    },
+    {
+      "selector": "a[href=\"job-j6.html\"]",
+      "what": "Landscape Gardener",
+      "action": "click",
+      "does": "opens job-j6.html"
+    },
+    {
+      "selector": "button[aria-label=\"Save job: Landscape Gardener\"]",
+      "what": "Save job: Landscape Gardener",
+      "action": "click",
+      "does": "saves the job or removes it again"
+    },
+    {
+      "selector": "a[href=\"job-j7.html\"]",
+      "what": "School Gardener",
+      "action": "click",
+      "does": "opens job-j7.html"
+    },
+    {
+      "selector": "button[aria-label=\"Save job: School Gardener\"]",
+      "what": "Save job: School Gardener",
+      "action": "click",
+      "does": "saves the job or removes it again"
+    },
+    {
+      "selector": "#alertBtn",
+      "what": "Create job alert",
+      "action": "click",
+      "does": "turns on e-mails about new jobs"
+    },
+    {
+      "selector": "#pager > button:nth-of-type(1)",
+      "what": "Page 1",
+      "action": "click",
+      "does": "shows the first page of results"
+    },
+    {
+      "selector": "button:nth-of-type(2)",
+      "what": "Page 2",
+      "action": "click",
+      "does": "shows the second page of results"
+    },
+    {
+      "selector": "button:nth-of-type(3)",
+      "what": "Page 3",
+      "action": "click",
+      "does": "shows the third page of results"
+    },
+    {
+      "selector": "button:nth-of-type(4)",
+      "what": "Next",
+      "action": "click",
+      "does": "shows the next page of results"
+    },
+    {
+      "selector": "a[href=\"help.html\"]",
+      "what": "Help",
+      "action": "click",
+      "does": "opens help.html"
+    },
+    {
+      "selector": "a[href=\"safety.html\"]",
+      "what": "Stay safe when applying",
+      "action": "click",
+      "does": "opens safety.html"
+    },
+    {
+      "selector": "a[href=\"privacy.html\"]",
+      "what": "Privacy",
+      "action": "click",
+      "does": "opens privacy.html"
+    },
+    {
+      "selector": "a[href=\"cookies.html\"]",
+      "what": "Cookies",
+      "action": "click",
+      "does": "opens cookies.html"
+    }
+  ],
+  "notShown": [
+    "Climbing tickets required.",
+    "Costume is optional.",
+    "No jobs match these filters."
+  ],
+  "private": [],
+  "steps": [
+    {
+      "do": [
+        {
+          "type": "check",
+          "selector": "input[name=\"hours\"][value=\"season\"]"
+        }
+      ],
+      "result": "Plan and water 900 baskets in four towns between May and September.",
+      "gone": "Cottage available from May.",
+      "withinMs": 1000,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "choose",
+          "selector": "#sort",
+          "value": "Highest pay"
+        }
+      ],
+      "result": "Climbing tickets required.",
+      "gone": null,
+      "withinMs": 1000,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": "#pager button:last-child"
+        }
+      ],
+      "result": "Cemetery Gardener",
+      "gone": "School Gardener",
+      "withinMs": 1000,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "check",
+          "selector": "input[name=\"lic\"]"
+        }
+      ],
+      "result": "No licence ✕",
+      "gone": "£18.40 an hour",
+      "withinMs": 1000,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": "#alertBtn"
+        }
+      ],
+      "result": "Your alert is on",
+      "gone": "Create job alert",
+      "withinMs": 1200,
+      "opens": null
+    }
+  ]
+}

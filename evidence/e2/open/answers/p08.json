@@ -1,0 +1,81 @@
+{
+  "id": "p08",
+  "kind": "article",
+  "origin": "hand",
+  "size": "medium",
+  "responds": false,
+  "facts": [
+    "Written in November 2025",
+    "The surveyor called it \"redundant fixings\".",
+    "Walter Alderton, licensed from 1934",
+    "who wished to know if the plum was in blossom",
+    "from a golf club that had changed its mind about flags",
+    "They cast two in bronze for £140",
+    "Within nine weeks they had gone green and furry.",
+    "Scaffold tower, two weekends",
+    "£542",
+    "He was in Tromsø.",
+    "Well, don't do it on Sundays.",
+    "covers 1934 to 1939 and is free to use",
+    "Two metals and rainwater make a small battery."
+  ],
+  "operable": [
+    {
+      "selector": "a[href=\"fixed-things.html\"]",
+      "what": "Things I have fixed",
+      "action": "click",
+      "does": "opens fixed-things.html"
+    },
+    {
+      "selector": "a[href=\"radio.html\"]",
+      "what": "radio",
+      "action": "click",
+      "does": "opens radio.html"
+    },
+    {
+      "selector": "#r1",
+      "what": "Footnote 1",
+      "action": "click",
+      "does": "jumps to footnote 1"
+    },
+    {
+      "selector": "#r2",
+      "what": "Footnote 2",
+      "action": "click",
+      "does": "jumps to footnote 2"
+    },
+    {
+      "selector": "a[href=\"listening.html\"]",
+      "what": "page on listening",
+      "action": "click",
+      "does": "opens listening.html"
+    },
+    {
+      "selector": "a[href=\"alderton-log.html\"]",
+      "what": "typed copy of the Alderton log",
+      "action": "click",
+      "does": "opens alderton-log.html"
+    },
+    {
+      "selector": "a[href=\"mailto:martin@rooftop-radio.example.com\"]",
+      "what": "martin@rooftop-radio.example.com",
+      "action": "click",
+      "does": "starts an e-mail to martin@rooftop-radio.example.com"
+    },
+    {
+      "selector": "a[href=\"#r1\"]",
+      "what": "back (footnote 1)",
+      "action": "click",
+      "does": "jumps back to the text"
+    },
+    {
+      "selector": "a[href=\"#r2\"]",
+      "what": "back (footnote 2)",
+      "action": "click",
+      "does": "jumps back to the text"
+    }
+  ],
+  "notShown": [],
+  "private": [],
+  "steps": []
+}

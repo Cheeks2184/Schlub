@@ -1,0 +1,307 @@
+{
+  "id": "p01",
+  "kind": "article",
+  "origin": "team",
+  "size": "medium",
+  "responds": true,
+  "facts": [
+    "Island ferries to lose Sunday sailings as crew shortage bites",
+    "By Orla Fennimore, transport correspondent",
+    "Published 6.05am, 12 March 2026",
+    "the 10.15am, 1.30pm and 4.45pm sailings would be withdrawn from 5 April",
+    "Booked passengers can move their trip or claim a refund until 30 June",
+    "around 14,200 passengers used the withdrawn sailings last summer",
+    "at least 18 months of supervised sea time",
+    "Lunna – Easterhouse",
+    "public meeting in the Skerrow village hall on 24 March at 7pm",
+    "Harbour bridge to close for eleven nights in May",
+    "It sails half empty at noon.",
+    "© 2026 Tidewater Record Media. Printed at Port Hallam."
+  ],
+  "operable": [
+    {
+      "selector": "button[aria-label=\"Open menu\"]",
+      "what": "Menu",
+      "action": "click",
+      "does": "opens the list of all sections"
+    },
+    {
+      "selector": "a[aria-label=\"The Tidewater Record, home\"]",
+      "what": "The Tidewater Record",
+      "action": "click",
+      "does": "opens home.html"
+    },
+    {
+      "selector": "a[href=\"sign-in.html\"]",
+      "what": "Sign in",
+      "action": "click",
+      "does": "opens sign-in.html"
+    },
+    {
+      "selector": "a[href=\"subscribe.html\"]",
+      "what": "Subscribe",
+      "action": "click",
+      "does": "opens subscribe.html"
+    },
+    {
+      "selector": "a[href=\"news.html\"]",
+      "what": "News",
+      "action": "click",
+      "does": "opens news.html"
+    },
+    {
+      "selector": "a[href=\"politics.html\"]",
+      "what": "Politics",
+      "action": "click",
+      "does": "opens politics.html"
+    },
+    {
+      "selector": "a[href=\"business.html\"]",
+      "what": "Business",
+      "action": "click",
+      "does": "opens business.html"
+    },
+    {
+      "selector": "a[href=\"sport.html\"]",
+      "what": "Sport",
+      "action": "click",
+      "does": "opens sport.html"
+    },
+    {
+      "selector": "a[href=\"culture.html\"]",
+      "what": "Culture",
+      "action": "click",
+      "does": "opens culture.html"
+    },
+    {
+      "selector": "a[href=\"weather.html\"]",
+      "what": "Weather",
+      "action": "click",
+      "does": "opens weather.html"
+    },
+    {
+      "selector": "a[href=\"obituaries.html\"]",
+      "what": "Obituaries",
+      "action": "click",
+      "does": "opens obituaries.html"
+    },
+    {
+      "selector": "a[href=\"news.html#top\"]",
+      "what": "News",
+      "action": "click",
+      "does": "opens news.html#top"
+    },
+    {
+      "selector": "a[href=\"transport.html\"]",
+      "what": "Transport",
+      "action": "click",
+      "does": "opens transport.html"
+    },
+    {
+      "selector": "a[href=\"authors-orla-fennimore.html\"]",
+      "what": "Orla Fennimore",
+      "action": "click",
+      "does": "opens authors-orla-fennimore.html"
+    },
+    {
+      "selector": "div:nth-of-type(2) > button:nth-of-type(1)",
+      "what": "Save",
+      "action": "click",
+      "does": "saves the article and changes to Saved"
+    },
+    {
+      "selector": "div:nth-of-type(2) > button:nth-of-type(2)",
+      "what": "Share",
+      "action": "click",
+      "does": "opens a small menu with sharing options"
+    },
+    {
+      "selector": "a[href=\"ads-fernhill-spring.html\"]",
+      "what": "Spring bedding offers (advertisement)",
+      "action": "click",
+      "does": "opens ads-fernhill-spring.html"
+    },
+    {
+      "selector": "a[href=\"topic-ferries.html\"]",
+      "what": "Ferries",
+      "action": "click",
+      "does": "opens topic-ferries.html"
+    },
+    {
+      "selector": "a[href=\"topic-islands.html\"]",
+      "what": "Islands",
+      "action": "click",
+      "does": "opens topic-islands.html"
+    },
+    {
+      "selector": "a[href=\"topic-jobs.html\"]",
+      "what": "Jobs and skills",
+      "action": "click",
+      "does": "opens topic-jobs.html"
+    },
+    {
+      "selector": "#moreCmts",
+      "what": "Show more comments",
+      "action": "click",
+      "does": "loads three more comments"
+    },
+    {
+      "selector": "a[href=\"harbour-bridge-closure.html\"]",
+      "what": "Harbour bridge to close for eleven nights in May",
+      "action": "click",
+      "does": "opens harbour-bridge-closure.html"
+    },
+    {
+      "selector": "a[href=\"school-meals-survey.html\"]",
+      "what": "What pupils really think of the new school menu",
+      "action": "click",
+      "does": "opens school-meals-survey.html"
+    },
+    {
+      "selector": "a[href=\"lottery-orchard.html\"]",
+      "what": "Couple who won the lottery bought an orchard, and then a second one",
+      "action": "click",
+      "does": "opens lottery-orchard.html"
+    },
+    {
+      "selector": "a[href=\"hallam-rovers-report.html\"]",
+      "what": "Rovers hold on for a point in the rain",
+      "action": "click",
+      "does": "opens hallam-rovers-report.html"
+    },
+    {
+      "selector": "#nlmail",
+      "what": "Email address",
+      "action": "fill",
+      "does": "takes the e-mail address for the newsletter"
+    },
+    {
+      "selector": "button.btnP_1mKj",
+      "what": "Sign up",
+      "action": "click",
+      "does": "signs up for the newsletter"
+    },
+    {
+      "selector": "a[href=\"lunna-route-tender.html\"]",
+      "what": "Who wants to run the Lunna route? So far, nobody",
+      "action": "click",
+      "does": "opens lunna-route-tender.html"
+    },
+    {
+      "selector": "a[href=\"about.html\"]",
+      "what": "About us",
+      "action": "click",
+      "does": "opens about.html"
+    },
+    {
+      "selector": "a[href=\"contact.html\"]",
+      "what": "Contact the newsroom",
+      "action": "click",
+      "does": "opens contact.html"
+    },
+    {
+      "selector": "a[href=\"corrections.html\"]",
+      "what": "Corrections",
+      "action": "click",
+      "does": "opens corrections.html"
+    },
+    {
+      "selector": "a[href=\"privacy.html\"]",
+      "what": "Privacy policy",
+      "action": "click",
+      "does": "opens privacy.html"
+    },
+    {
+      "selector": "a[href=\"terms.html\"]",
+      "what": "Terms of use",
+      "action": "click",
+      "does": "opens terms.html"
+    },
+    {
+      "selector": "#root > div:nth-of-type(2) > div > button:nth-of-type(1)",
+      "what": "Accept all",
+      "action": "click",
+      "does": "closes the cookie notice"
+    },
+    {
+      "selector": "div:nth-of-type(2) > div > button:nth-of-type(2)",
+      "what": "Only necessary",
+      "action": "click",
+      "does": "closes the cookie notice"
+    },
+    {
+      "selector": "a[href=\"cookies.html\"]",
+      "what": "Cookie settings",
+      "action": "click",
+      "does": "opens cookies.html"
+    }
+  ],
+  "notShown": [
+    "Skip to main content",
+    "All sections",
+    "Digital archive since 1887",
+    "Copy link",
+    "Send by email",
+    "Seven trainees is not nothing."
+  ],
+  "private": [],
+  "steps": [
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": "button[data-ck=\"need\"]"
+        }
+      ],
+      "result": null,
+      "gone": "We use cookies.",
+      "withinMs": 600,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": "#moreCmts"
+        }
+      ],
+      "result": "They stopped printing tickets in 2023.",
+      "gone": "Show more comments",
+      "withinMs": 1200,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": "button[data-ck=\"all\"]"
+        },
+        {
+          "type": "fill",
+          "selector": "#nlmail",
+          "value": "n.brandt@example.com"
+        },
+        {
+          "type": "click",
+          "selector": "#nl button"
+        }
+      ],
+      "result": "We have sent a confirmation link to n.brandt@example.com.",
+      "gone": null,
+      "withinMs": 1500,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": "button[aria-controls=\"drawer\"]"
+        }
+      ],
+      "result": "Crossword and puzzles",
+      "gone": null,
+      "withinMs": 600,
+      "opens": null
+    }
+  ]
+}

@@ -1,0 +1,431 @@
+{
+  "id": "p24",
+  "kind": "article",
+  "origin": "team",
+  "size": "long",
+  "responds": true,
+  "facts": [
+    "Highest water expected at 21.50.",
+    "Flood line of the council: 0808 157 0166",
+    "11 vessels are waiting outside",
+    "It took five men and a promise of beer.",
+    "There are 180 camp beds, hot food and, I am told, a room for dogs.",
+    "may come within 20 centimetres of the top of the sea wall",
+    "There are 64 passengers on board.",
+    "Ten per household.",
+    "At noon she measured 78 km/h",
+    "is now 5.20 metres above normal sea level",
+    "The diversion is 62 kilometres long.",
+    "the flamingos will spend the night in the toilets",
+    "He got as far as M before the line went.",
+    "Argue about the gazebo.",
+    "Paid for by the people who live here."
+  ],
+  "operable": [
+    {
+      "selector": "a[href=\"home.html\"]",
+      "what": "Coastline",
+      "action": "click",
+      "does": "opens home.html"
+    },
+    {
+      "selector": "a[href=\"news.html\"]",
+      "what": "News",
+      "action": "click",
+      "does": "opens news.html"
+    },
+    {
+      "selector": "a[href=\"sport.html\"]",
+      "what": "Sport",
+      "action": "click",
+      "does": "opens sport.html"
+    },
+    {
+      "selector": "a[href=\"weather.html\"]",
+      "what": "Weather",
+      "action": "click",
+      "does": "opens weather.html"
+    },
+    {
+      "selector": "a[href=\"radio.html\"]",
+      "what": "Radio",
+      "action": "click",
+      "does": "opens radio.html"
+    },
+    {
+      "selector": "a[href=\"tv.html\"]",
+      "what": "TV guide",
+      "action": "click",
+      "does": "opens tv.html"
+    },
+    {
+      "selector": "button.c-Listen",
+      "what": "Listen live",
+      "action": "click",
+      "does": "starts or stops the radio programme"
+    },
+    {
+      "selector": "a[href=\"#post-1642\"]",
+      "what": "16:42 Barrier at Corran Head closed for the night",
+      "action": "click",
+      "does": "jumps to another part of the page"
+    },
+    {
+      "selector": "a[href=\"#post-1605\"]",
+      "what": "16:05 Red warning extended to the whole coast",
+      "action": "click",
+      "does": "jumps to another part of the page"
+    },
+    {
+      "selector": "a[href=\"#post-1455\"]",
+      "what": "14:55 Evacuation of the lower town begins",
+      "action": "click",
+      "does": "jumps to another part of the page"
+    },
+    {
+      "selector": "a[href=\"#post-1333\"]",
+      "what": "13:33 Schools close early today and stay shut tomorrow",
+      "action": "click",
+      "does": "jumps to another part of the page"
+    },
+    {
+      "selector": "a[href=\"#post-1200\"]",
+      "what": "12:00 Storm Idris: what we know at noon",
+      "action": "click",
+      "does": "jumps to another part of the page"
+    },
+    {
+      "selector": "a[href=\"#post-1058\"]",
+      "what": "10:58 Council activates emergency plan",
+      "action": "click",
+      "does": "jumps to another part of the page"
+    },
+    {
+      "selector": "a[href=\"#post-0935\"]",
+      "what": "09:35 Amber warning becomes red",
+      "action": "click",
+      "does": "jumps to another part of the page"
+    },
+    {
+      "selector": "a[href=\"#post-0812\"]",
+      "what": "08:12 Coast guard: no one should go out today",
+      "action": "click",
+      "does": "jumps to another part of the page"
+    },
+    {
+      "selector": "a[href=\"#post-0645\"]",
+      "what": "06:45 Storm expected to hit this evening",
+      "action": "click",
+      "does": "jumps to another part of the page"
+    },
+    {
+      "selector": "#onlyKey",
+      "what": "Key events only",
+      "action": "check",
+      "does": "shows only the key events"
+    },
+    {
+      "selector": "button.lb-New",
+      "what": "2 new updates",
+      "action": "click",
+      "does": "shows two new updates at the top"
+    },
+    {
+      "selector": "button[aria-label=\"Share: Barrier at Corran Head closed for the night\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: Trams stop at 18:00\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: \\\"We have moved the piano upstairs\\\"\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: Red warning extended to the whole coast\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: What does a red warning mean?\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: Hospital asks visitors to stay away\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: Shelter opens at the sports hall\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: Evacuation of the lower town begins\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: Map: the streets that are affected\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: Two hundred trees in one wood\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: Ferry passengers spend the night on board\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: Your questions: should I move my car?\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: Schools close early today and stay shut tomorrow\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: Sandbags: where to get them\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: The view from the lighthouse\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: Power company brings in extra teams\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: Fishing boats are safely in\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: Storm Idris: what we know at noon\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: Last trains on the coast line\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: Concert postponed\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: How high is the sea wall?\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: Council activates emergency plan\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: Supermarkets: bread is out, batteries are not\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: Charge your phone now\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: Birds know first\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: Airport expects cancellations from 17:00\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: Amber warning becomes red\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: Why the storm is called Idris\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: Good morning\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: A quiet sea\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: Motorway bridge: lorries have to take the long way\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: Coast guard: no one should go out today\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: The forecast in one picture\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: Animal park moves its residents\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: Markets and libraries\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: Storm expected to hit this evening\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: From the archive: the night of 1996\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "button[aria-label=\"Share: What you told us last night\"]",
+      "what": "Share",
+      "action": "click",
+      "does": "copies the link to this update"
+    },
+    {
+      "selector": "#older",
+      "what": "Show earlier updates",
+      "action": "click",
+      "does": "loads earlier updates"
+    },
+    {
+      "selector": "a[href=\"contact.html\"]",
+      "what": "Contact",
+      "action": "click",
+      "does": "opens contact.html"
+    },
+    {
+      "selector": "a[href=\"complaints.html\"]",
+      "what": "Complaints",
+      "action": "click",
+      "does": "opens complaints.html"
+    },
+    {
+      "selector": "a[href=\"privacy.html\"]",
+      "what": "Privacy",
+      "action": "click",
+      "does": "opens privacy.html"
+    }
+  ],
+  "notShown": [
+    "First power cuts in St Bride",
+    "There is now a friendly queue outside the sports hall",
+    "Skip to the live page",
+    "Good night"
+  ],
+  "private": [],
+  "steps": [
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": ".lb-New"
+        }
+      ],
+      "result": "About 1,300 homes in St Bride have been without electricity since 16.47.",
+      "gone": "2 new updates",
+      "withinMs": 600,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "check",
+          "selector": "#onlyKey"
+        }
+      ],
+      "result": null,
+      "gone": "Trams stop at 18:00",
+      "withinMs": 600,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": "#older"
+        }
+      ],
+      "result": "We are closing this page for a few hours.",
+      "gone": "Show earlier updates",
+      "withinMs": 1300,
+      "opens": null
+    }
+  ]
+}

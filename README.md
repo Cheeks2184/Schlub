@@ -20,6 +20,7 @@ Run Schlub locally beside the agent. When a harness places an agent on a VM, it 
 | Dependencies, packaging, integrations and tradeoffs | [Technology](docs/technology.md) |
 | Proposed CLI, MCP and API contract | [Agent interface](docs/interface.md) |
 | Trust boundaries, human control and limitations | [Security](docs/security.md) |
+| Planned public-web mode, prepared for a security reviewer. Not built | [Review package](docs/public-web-review.md) |
 | Human intervention and authority | [Proposed contract](docs/intervention.md) |
 | Capture, inspection and comparisons | [Visual workflows](docs/visual.md) |
 | Cost, success and performance experiments | [Benchmarks](docs/benchmarks.md) |

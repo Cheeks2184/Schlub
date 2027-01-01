@@ -1,0 +1,1002 @@
+{
+  "id": "p41",
+  "kind": "account",
+  "origin": "cms",
+  "size": "medium",
+  "responds": true,
+  "facts": [
+    "3 comments waiting",
+    "your last backup is 9 days old",
+    "Hello, Winifred",
+    "Frost on the Ridgeway: pictures from Sunday",
+    "Who has my blue thermos?",
+    "Last changed 12 Feb 2026",
+    "stiles, ottermere",
+    "3 Feb 2026 at 10:02 am",
+    "closures, arrow valley",
+    "How to read a contour line",
+    "22 Jan 2026 at 5:15 pm",
+    "Guest: Tilda",
+    "A short history of our flag",
+    "Lost: one glove, left, green",
+    "Version 8.2"
+  ],
+  "operable": [
+    {
+      "selector": "a[href=\"dashboard.html\"]",
+      "what": "Dashboard",
+      "action": "click",
+      "does": "opens dashboard.html"
+    },
+    {
+      "selector": "a[href=\"edit.html\"]",
+      "what": "Posts",
+      "action": "click",
+      "does": "opens edit.html"
+    },
+    {
+      "selector": "a[href=\"index.html\"]",
+      "what": "All posts",
+      "action": "click",
+      "does": "opens index.html"
+    },
+    {
+      "selector": "a[href=\"post-new.html\"]",
+      "what": "Write new",
+      "action": "click",
+      "does": "opens post-new.html"
+    },
+    {
+      "selector": "a[href=\"categories.html\"]",
+      "what": "Categories",
+      "action": "click",
+      "does": "opens categories.html"
+    },
+    {
+      "selector": "a[href=\"tags.html\"]",
+      "what": "Tags",
+      "action": "click",
+      "does": "opens tags.html"
+    },
+    {
+      "selector": "a[href=\"upload.html\"]",
+      "what": "Pictures and files",
+      "action": "click",
+      "does": "opens upload.html"
+    },
+    {
+      "selector": "a[href=\"edit-page.html\"]",
+      "what": "Pages",
+      "action": "click",
+      "does": "opens edit-page.html"
+    },
+    {
+      "selector": "a[href=\"edit-comments.html\"]",
+      "what": "Comments3",
+      "action": "click",
+      "does": "opens edit-comments.html"
+    },
+    {
+      "selector": "a[href=\"events.html\"]",
+      "what": "Walks calendar",
+      "action": "click",
+      "does": "opens events.html"
+    },
+    {
+      "selector": "a[href=\"themes.html\"]",
+      "what": "Appearance",
+      "action": "click",
+      "does": "opens themes.html"
+    },
+    {
+      "selector": "a[href=\"plugins.html\"]",
+      "what": "Extensions2",
+      "action": "click",
+      "does": "opens plugins.html"
+    },
+    {
+      "selector": "a[href=\"users.html\"]",
+      "what": "Members",
+      "action": "click",
+      "does": "opens users.html"
+    },
+    {
+      "selector": "a[href=\"options.html\"]",
+      "what": "Settings",
+      "action": "click",
+      "does": "opens options.html"
+    },
+    {
+      "selector": "#collapse-button",
+      "what": "Collapse menu",
+      "action": "click",
+      "does": "makes the menu narrow"
+    },
+    {
+      "selector": "a[href=\"about.html\"]",
+      "what": "Pagewell",
+      "action": "click",
+      "does": "opens about.html"
+    },
+    {
+      "selector": "a[href=\"site.html\"]",
+      "what": "Fenmoor Hill Walkers",
+      "action": "click",
+      "does": "opens site.html"
+    },
+    {
+      "selector": "a[href=\"edit-comments.html#pending\"]",
+      "what": "3 comments waiting",
+      "action": "click",
+      "does": "opens edit-comments.html#pending"
+    },
+    {
+      "selector": "a[href=\"profile.html\"]",
+      "what": "Hello, Winifred",
+      "action": "click",
+      "does": "opens profile.html"
+    },
+    {
+      "selector": "a[href=\"logout.html\"]",
+      "what": "Log out",
+      "action": "click",
+      "does": "opens logout.html"
+    },
+    {
+      "selector": "a[href=\"post-new.html#top\"]",
+      "what": "Write new",
+      "action": "click",
+      "does": "opens post-new.html#top"
+    },
+    {
+      "selector": "a[href=\"backup.html\"]",
+      "what": "Back up now",
+      "action": "click",
+      "does": "opens backup.html"
+    },
+    {
+      "selector": "button.notice-dismiss",
+      "what": "Hide this message (×)",
+      "action": "click",
+      "does": "hides the message about the backup"
+    },
+    {
+      "selector": "a.current",
+      "what": "All (18)",
+      "action": "click",
+      "does": "shows all posts"
+    },
+    {
+      "selector": "#pwbody-content > ul > li:nth-of-type(2) > a",
+      "what": "Published (13)",
+      "action": "click",
+      "does": "shows only these posts"
+    },
+    {
+      "selector": "#pwbody-content > ul > li:nth-of-type(3) > a",
+      "what": "Scheduled (1)",
+      "action": "click",
+      "does": "shows only these posts"
+    },
+    {
+      "selector": "#pwbody-content > ul > li:nth-of-type(4) > a",
+      "what": "Drafts (2)",
+      "action": "click",
+      "does": "shows only these posts"
+    },
+    {
+      "selector": "#pwbody-content > ul > li:nth-of-type(5) > a",
+      "what": "Waiting (1)",
+      "action": "click",
+      "does": "shows only these posts"
+    },
+    {
+      "selector": "#pwbody-content > ul > li:nth-of-type(6) > a",
+      "what": "Private (1)",
+      "action": "click",
+      "does": "shows only these posts"
+    },
+    {
+      "selector": "#post-search-input",
+      "what": "Search posts",
+      "action": "fill",
+      "does": "takes the words to look for"
+    },
+    {
+      "selector": "#search-submit",
+      "what": "Search posts",
+      "action": "click",
+      "does": "shows the posts with these words in the title"
+    },
+    {
+      "selector": "#bulk-action-selector-top",
+      "what": "With selected… (above)",
+      "action": "choose",
+      "does": "selects one of the options"
+    },
+    {
+      "selector": "#doaction",
+      "what": "Apply (above)",
+      "action": "click",
+      "does": "does the chosen action with the selected posts"
+    },
+    {
+      "selector": "#cat",
+      "what": "All categories",
+      "action": "choose",
+      "does": "chooses a category for the filter"
+    },
+    {
+      "selector": "#post-query-submit",
+      "what": "Filter",
+      "action": "click",
+      "does": "shows only posts in the chosen category"
+    },
+    {
+      "selector": "#cb-select-all-1",
+      "what": "Select all",
+      "action": "check",
+      "does": "selects all posts"
+    },
+    {
+      "selector": "#cb-select-2291",
+      "what": "Select Frost on the Ridgeway: pictures from Sunday",
+      "action": "check",
+      "does": "selects the post"
+    },
+    {
+      "selector": "a[aria-label=\"“Frost on the Ridgeway: pictures from Sunday” (Edit)\"]",
+      "what": "Frost on the Ridgeway: pictures from Sunday",
+      "action": "click",
+      "does": "opens post-2291.html"
+    },
+    {
+      "selector": "a[href=\"post-2291.html#edit\"]",
+      "what": "Edit (Frost on the Ridgeway: pictures from Sunday)",
+      "action": "click",
+      "does": "opens post-2291.html"
+    },
+    {
+      "selector": "#post-2291 button.button-link",
+      "what": "Quick edit (Frost on the Ridgeway: pictures from Sunday)",
+      "action": "click",
+      "does": "opens fields to change the post in the list"
+    },
+    {
+      "selector": "a[data-id=\"2291\"]",
+      "what": "Bin (Frost on the Ridgeway: pictures from Sunday)",
+      "action": "click",
+      "does": "moves the post to the bin"
+    },
+    {
+      "selector": "a[href=\"view-2291.html\"]",
+      "what": "View (Frost on the Ridgeway: pictures from Sunday)",
+      "action": "click",
+      "does": "opens view-2291.html"
+    },
+    {
+      "selector": "#cb-select-2284",
+      "what": "Select Who has my blue thermos?",
+      "action": "check",
+      "does": "selects the post"
+    },
+    {
+      "selector": "a[aria-label=\"“Who has my blue thermos?” (Edit)\"]",
+      "what": "Who has my blue thermos?",
+      "action": "click",
+      "does": "opens post-2284.html"
+    },
+    {
+      "selector": "a[href=\"post-2284.html#edit\"]",
+      "what": "Edit (Who has my blue thermos?)",
+      "action": "click",
+      "does": "opens post-2284.html"
+    },
+    {
+      "selector": "#post-2284 button.button-link",
+      "what": "Quick edit (Who has my blue thermos?)",
+      "action": "click",
+      "does": "opens fields to change the post in the list"
+    },
+    {
+      "selector": "a[data-id=\"2284\"]",
+      "what": "Bin (Who has my blue thermos?)",
+      "action": "click",
+      "does": "moves the post to the bin"
+    },
+    {
+      "selector": "a[href=\"view-2284.html\"]",
+      "what": "View (Who has my blue thermos?)",
+      "action": "click",
+      "does": "opens view-2284.html"
+    },
+    {
+      "selector": "#cb-select-2277",
+      "what": "Select Spring programme 2026",
+      "action": "check",
+      "does": "selects the post"
+    },
+    {
+      "selector": "a[aria-label=\"“Spring programme 2026” (Edit)\"]",
+      "what": "Spring programme 2026",
+      "action": "click",
+      "does": "opens post-2277.html"
+    },
+    {
+      "selector": "a[href=\"post-2277.html#edit\"]",
+      "what": "Edit (Spring programme 2026)",
+      "action": "click",
+      "does": "opens post-2277.html"
+    },
+    {
+      "selector": "#post-2277 button.button-link",
+      "what": "Quick edit (Spring programme 2026)",
+      "action": "click",
+      "does": "opens fields to change the post in the list"
+    },
+    {
+      "selector": "a[data-id=\"2277\"]",
+      "what": "Bin (Spring programme 2026)",
+      "action": "click",
+      "does": "moves the post to the bin"
+    },
+    {
+      "selector": "a[href=\"view-2277.html\"]",
+      "what": "Preview (Spring programme 2026)",
+      "action": "click",
+      "does": "opens view-2277.html"
+    },
+    {
+      "selector": "#cb-select-2270",
+      "what": "Select New stile at Crook’s Piece",
+      "action": "check",
+      "does": "selects the post"
+    },
+    {
+      "selector": "a[aria-label=\"“New stile at Crook’s Piece” (Edit)\"]",
+      "what": "New stile at Crook’s Piece",
+      "action": "click",
+      "does": "opens post-2270.html"
+    },
+    {
+      "selector": "a[href=\"post-2270.html#edit\"]",
+      "what": "Edit (New stile at Crook’s Piece)",
+      "action": "click",
+      "does": "opens post-2270.html"
+    },
+    {
+      "selector": "#post-2270 button.button-link",
+      "what": "Quick edit (New stile at Crook’s Piece)",
+      "action": "click",
+      "does": "opens fields to change the post in the list"
+    },
+    {
+      "selector": "a[data-id=\"2270\"]",
+      "what": "Bin (New stile at Crook’s Piece)",
+      "action": "click",
+      "does": "moves the post to the bin"
+    },
+    {
+      "selector": "a[href=\"view-2270.html\"]",
+      "what": "View (New stile at Crook’s Piece)",
+      "action": "click",
+      "does": "opens view-2270.html"
+    },
+    {
+      "selector": "#cb-select-2263",
+      "what": "Select Boot drying: the definitive answer",
+      "action": "check",
+      "does": "selects the post"
+    },
+    {
+      "selector": "a[aria-label=\"“Boot drying: the definitive answer” (Edit)\"]",
+      "what": "Boot drying: the definitive answer",
+      "action": "click",
+      "does": "opens post-2263.html"
+    },
+    {
+      "selector": "a[href=\"post-2263.html#edit\"]",
+      "what": "Edit (Boot drying: the definitive answer)",
+      "action": "click",
+      "does": "opens post-2263.html"
+    },
+    {
+      "selector": "#post-2263 button.button-link",
+      "what": "Quick edit (Boot drying: the definitive answer)",
+      "action": "click",
+      "does": "opens fields to change the post in the list"
+    },
+    {
+      "selector": "a[data-id=\"2263\"]",
+      "what": "Bin (Boot drying: the definitive answer)",
+      "action": "click",
+      "does": "moves the post to the bin"
+    },
+    {
+      "selector": "a[href=\"view-2263.html\"]",
+      "what": "View (Boot drying: the definitive answer)",
+      "action": "click",
+      "does": "opens view-2263.html"
+    },
+    {
+      "selector": "#cb-select-2256",
+      "what": "Select Minutes of the annual meeting",
+      "action": "check",
+      "does": "selects the post"
+    },
+    {
+      "selector": "a[aria-label=\"“Minutes of the annual meeting” (Edit)\"]",
+      "what": "Minutes of the annual meeting",
+      "action": "click",
+      "does": "opens post-2256.html"
+    },
+    {
+      "selector": "a[href=\"post-2256.html#edit\"]",
+      "what": "Edit (Minutes of the annual meeting)",
+      "action": "click",
+      "does": "opens post-2256.html"
+    },
+    {
+      "selector": "#post-2256 button.button-link",
+      "what": "Quick edit (Minutes of the annual meeting)",
+      "action": "click",
+      "does": "opens fields to change the post in the list"
+    },
+    {
+      "selector": "a[data-id=\"2256\"]",
+      "what": "Bin (Minutes of the annual meeting)",
+      "action": "click",
+      "does": "moves the post to the bin"
+    },
+    {
+      "selector": "a[href=\"view-2256.html\"]",
+      "what": "View (Minutes of the annual meeting)",
+      "action": "click",
+      "does": "opens view-2256.html"
+    },
+    {
+      "selector": "#cb-select-2249",
+      "what": "Select Seventeen miles, one sandwich",
+      "action": "check",
+      "does": "selects the post"
+    },
+    {
+      "selector": "a[aria-label=\"“Seventeen miles, one sandwich” (Edit)\"]",
+      "what": "Seventeen miles, one sandwich",
+      "action": "click",
+      "does": "opens post-2249.html"
+    },
+    {
+      "selector": "a[href=\"post-2249.html#edit\"]",
+      "what": "Edit (Seventeen miles, one sandwich)",
+      "action": "click",
+      "does": "opens post-2249.html"
+    },
+    {
+      "selector": "#post-2249 button.button-link",
+      "what": "Quick edit (Seventeen miles, one sandwich)",
+      "action": "click",
+      "does": "opens fields to change the post in the list"
+    },
+    {
+      "selector": "a[data-id=\"2249\"]",
+      "what": "Bin (Seventeen miles, one sandwich)",
+      "action": "click",
+      "does": "moves the post to the bin"
+    },
+    {
+      "selector": "a[href=\"view-2249.html\"]",
+      "what": "View (Seventeen miles, one sandwich)",
+      "action": "click",
+      "does": "opens view-2249.html"
+    },
+    {
+      "selector": "#cb-select-2242",
+      "what": "Select The path behind the quarry is closed",
+      "action": "check",
+      "does": "selects the post"
+    },
+    {
+      "selector": "a[aria-label=\"“The path behind the quarry is closed” (Edit)\"]",
+      "what": "The path behind the quarry is closed",
+      "action": "click",
+      "does": "opens post-2242.html"
+    },
+    {
+      "selector": "a[href=\"post-2242.html#edit\"]",
+      "what": "Edit (The path behind the quarry is closed)",
+      "action": "click",
+      "does": "opens post-2242.html"
+    },
+    {
+      "selector": "#post-2242 button.button-link",
+      "what": "Quick edit (The path behind the quarry is closed)",
+      "action": "click",
+      "does": "opens fields to change the post in the list"
+    },
+    {
+      "selector": "a[data-id=\"2242\"]",
+      "what": "Bin (The path behind the quarry is closed)",
+      "action": "click",
+      "does": "moves the post to the bin"
+    },
+    {
+      "selector": "a[href=\"view-2242.html\"]",
+      "what": "View (The path behind the quarry is closed)",
+      "action": "click",
+      "does": "opens view-2242.html"
+    },
+    {
+      "selector": "#cb-select-2235",
+      "what": "Select Night walk, 7 March",
+      "action": "check",
+      "does": "selects the post"
+    },
+    {
+      "selector": "a[aria-label=\"“Night walk, 7 March” (Edit)\"]",
+      "what": "Night walk, 7 March",
+      "action": "click",
+      "does": "opens post-2235.html"
+    },
+    {
+      "selector": "a[href=\"post-2235.html#edit\"]",
+      "what": "Edit (Night walk, 7 March)",
+      "action": "click",
+      "does": "opens post-2235.html"
+    },
+    {
+      "selector": "#post-2235 button.button-link",
+      "what": "Quick edit (Night walk, 7 March)",
+      "action": "click",
+      "does": "opens fields to change the post in the list"
+    },
+    {
+      "selector": "a[data-id=\"2235\"]",
+      "what": "Bin (Night walk, 7 March)",
+      "action": "click",
+      "does": "moves the post to the bin"
+    },
+    {
+      "selector": "a[href=\"view-2235.html\"]",
+      "what": "Preview (Night walk, 7 March)",
+      "action": "click",
+      "does": "opens view-2235.html"
+    },
+    {
+      "selector": "#cb-select-2228",
+      "what": "Select How to read a contour line",
+      "action": "check",
+      "does": "selects the post"
+    },
+    {
+      "selector": "a[aria-label=\"“How to read a contour line” (Edit)\"]",
+      "what": "How to read a contour line",
+      "action": "click",
+      "does": "opens post-2228.html"
+    },
+    {
+      "selector": "a[href=\"post-2228.html#edit\"]",
+      "what": "Edit (How to read a contour line)",
+      "action": "click",
+      "does": "opens post-2228.html"
+    },
+    {
+      "selector": "#post-2228 button.button-link",
+      "what": "Quick edit (How to read a contour line)",
+      "action": "click",
+      "does": "opens fields to change the post in the list"
+    },
+    {
+      "selector": "a[data-id=\"2228\"]",
+      "what": "Bin (How to read a contour line)",
+      "action": "click",
+      "does": "moves the post to the bin"
+    },
+    {
+      "selector": "a[href=\"view-2228.html\"]",
+      "what": "View (How to read a contour line)",
+      "action": "click",
+      "does": "opens view-2228.html"
+    },
+    {
+      "selector": "#cb-select-2221",
+      "what": "Select Thank you, Mr Dace",
+      "action": "check",
+      "does": "selects the post"
+    },
+    {
+      "selector": "a[aria-label=\"“Thank you, Mr Dace” (Edit)\"]",
+      "what": "Thank you, Mr Dace",
+      "action": "click",
+      "does": "opens post-2221.html"
+    },
+    {
+      "selector": "a[href=\"post-2221.html#edit\"]",
+      "what": "Edit (Thank you, Mr Dace)",
+      "action": "click",
+      "does": "opens post-2221.html"
+    },
+    {
+      "selector": "#post-2221 button.button-link",
+      "what": "Quick edit (Thank you, Mr Dace)",
+      "action": "click",
+      "does": "opens fields to change the post in the list"
+    },
+    {
+      "selector": "a[data-id=\"2221\"]",
+      "what": "Bin (Thank you, Mr Dace)",
+      "action": "click",
+      "does": "moves the post to the bin"
+    },
+    {
+      "selector": "a[href=\"view-2221.html\"]",
+      "what": "View (Thank you, Mr Dace)",
+      "action": "click",
+      "does": "opens view-2221.html"
+    },
+    {
+      "selector": "#cb-select-2214",
+      "what": "Select Draft: gaiters, yes or no",
+      "action": "check",
+      "does": "selects the post"
+    },
+    {
+      "selector": "a[aria-label=\"“Draft: gaiters, yes or no” (Edit)\"]",
+      "what": "Draft: gaiters, yes or no",
+      "action": "click",
+      "does": "opens post-2214.html"
+    },
+    {
+      "selector": "a[href=\"post-2214.html#edit\"]",
+      "what": "Edit (Draft: gaiters, yes or no)",
+      "action": "click",
+      "does": "opens post-2214.html"
+    },
+    {
+      "selector": "#post-2214 button.button-link",
+      "what": "Quick edit (Draft: gaiters, yes or no)",
+      "action": "click",
+      "does": "opens fields to change the post in the list"
+    },
+    {
+      "selector": "a[data-id=\"2214\"]",
+      "what": "Bin (Draft: gaiters, yes or no)",
+      "action": "click",
+      "does": "moves the post to the bin"
+    },
+    {
+      "selector": "a[href=\"view-2214.html\"]",
+      "what": "Preview (Draft: gaiters, yes or no)",
+      "action": "click",
+      "does": "opens view-2214.html"
+    },
+    {
+      "selector": "#cb-select-2207",
+      "what": "Select Snow, and what we learned",
+      "action": "check",
+      "does": "selects the post"
+    },
+    {
+      "selector": "a[aria-label=\"“Snow, and what we learned” (Edit)\"]",
+      "what": "Snow, and what we learned",
+      "action": "click",
+      "does": "opens post-2207.html"
+    },
+    {
+      "selector": "a[href=\"post-2207.html#edit\"]",
+      "what": "Edit (Snow, and what we learned)",
+      "action": "click",
+      "does": "opens post-2207.html"
+    },
+    {
+      "selector": "#post-2207 button.button-link",
+      "what": "Quick edit (Snow, and what we learned)",
+      "action": "click",
+      "does": "opens fields to change the post in the list"
+    },
+    {
+      "selector": "a[data-id=\"2207\"]",
+      "what": "Bin (Snow, and what we learned)",
+      "action": "click",
+      "does": "moves the post to the bin"
+    },
+    {
+      "selector": "a[href=\"view-2207.html\"]",
+      "what": "View (Snow, and what we learned)",
+      "action": "click",
+      "does": "opens view-2207.html"
+    },
+    {
+      "selector": "#cb-select-2200",
+      "what": "Select Membership is due",
+      "action": "check",
+      "does": "selects the post"
+    },
+    {
+      "selector": "a[aria-label=\"“Membership is due” (Edit)\"]",
+      "what": "Membership is due",
+      "action": "click",
+      "does": "opens post-2200.html"
+    },
+    {
+      "selector": "a[href=\"post-2200.html#edit\"]",
+      "what": "Edit (Membership is due)",
+      "action": "click",
+      "does": "opens post-2200.html"
+    },
+    {
+      "selector": "#post-2200 button.button-link",
+      "what": "Quick edit (Membership is due)",
+      "action": "click",
+      "does": "opens fields to change the post in the list"
+    },
+    {
+      "selector": "a[data-id=\"2200\"]",
+      "what": "Bin (Membership is due)",
+      "action": "click",
+      "does": "moves the post to the bin"
+    },
+    {
+      "selector": "a[href=\"view-2200.html\"]",
+      "what": "View (Membership is due)",
+      "action": "click",
+      "does": "opens view-2200.html"
+    },
+    {
+      "selector": "#cb-select-2193",
+      "what": "Select New Year’s walk with soup",
+      "action": "check",
+      "does": "selects the post"
+    },
+    {
+      "selector": "a[aria-label=\"“New Year’s walk with soup” (Edit)\"]",
+      "what": "New Year’s walk with soup",
+      "action": "click",
+      "does": "opens post-2193.html"
+    },
+    {
+      "selector": "a[href=\"post-2193.html#edit\"]",
+      "what": "Edit (New Year’s walk with soup)",
+      "action": "click",
+      "does": "opens post-2193.html"
+    },
+    {
+      "selector": "#post-2193 button.button-link",
+      "what": "Quick edit (New Year’s walk with soup)",
+      "action": "click",
+      "does": "opens fields to change the post in the list"
+    },
+    {
+      "selector": "a[data-id=\"2193\"]",
+      "what": "Bin (New Year’s walk with soup)",
+      "action": "click",
+      "does": "moves the post to the bin"
+    },
+    {
+      "selector": "a[href=\"view-2193.html\"]",
+      "what": "View (New Year’s walk with soup)",
+      "action": "click",
+      "does": "opens view-2193.html"
+    },
+    {
+      "selector": "#cb-select-2186",
+      "what": "Select Looking for a coach driver",
+      "action": "check",
+      "does": "selects the post"
+    },
+    {
+      "selector": "a[aria-label=\"“Looking for a coach driver” (Edit)\"]",
+      "what": "Looking for a coach driver",
+      "action": "click",
+      "does": "opens post-2186.html"
+    },
+    {
+      "selector": "a[href=\"post-2186.html#edit\"]",
+      "what": "Edit (Looking for a coach driver)",
+      "action": "click",
+      "does": "opens post-2186.html"
+    },
+    {
+      "selector": "#post-2186 button.button-link",
+      "what": "Quick edit (Looking for a coach driver)",
+      "action": "click",
+      "does": "opens fields to change the post in the list"
+    },
+    {
+      "selector": "a[data-id=\"2186\"]",
+      "what": "Bin (Looking for a coach driver)",
+      "action": "click",
+      "does": "moves the post to the bin"
+    },
+    {
+      "selector": "a[href=\"view-2186.html\"]",
+      "what": "Preview (Looking for a coach driver)",
+      "action": "click",
+      "does": "opens view-2186.html"
+    },
+    {
+      "selector": "#cb-select-2179",
+      "what": "Select A short history of our flag",
+      "action": "check",
+      "does": "selects the post"
+    },
+    {
+      "selector": "a[aria-label=\"“A short history of our flag” (Edit)\"]",
+      "what": "A short history of our flag",
+      "action": "click",
+      "does": "opens post-2179.html"
+    },
+    {
+      "selector": "a[href=\"post-2179.html#edit\"]",
+      "what": "Edit (A short history of our flag)",
+      "action": "click",
+      "does": "opens post-2179.html"
+    },
+    {
+      "selector": "#post-2179 button.button-link",
+      "what": "Quick edit (A short history of our flag)",
+      "action": "click",
+      "does": "opens fields to change the post in the list"
+    },
+    {
+      "selector": "a[data-id=\"2179\"]",
+      "what": "Bin (A short history of our flag)",
+      "action": "click",
+      "does": "moves the post to the bin"
+    },
+    {
+      "selector": "a[href=\"view-2179.html\"]",
+      "what": "View (A short history of our flag)",
+      "action": "click",
+      "does": "opens view-2179.html"
+    },
+    {
+      "selector": "#cb-select-2172",
+      "what": "Select Lost: one glove, left, green",
+      "action": "check",
+      "does": "selects the post"
+    },
+    {
+      "selector": "a[aria-label=\"“Lost: one glove, left, green” (Edit)\"]",
+      "what": "Lost: one glove, left, green",
+      "action": "click",
+      "does": "opens post-2172.html"
+    },
+    {
+      "selector": "a[href=\"post-2172.html#edit\"]",
+      "what": "Edit (Lost: one glove, left, green)",
+      "action": "click",
+      "does": "opens post-2172.html"
+    },
+    {
+      "selector": "#post-2172 button.button-link",
+      "what": "Quick edit (Lost: one glove, left, green)",
+      "action": "click",
+      "does": "opens fields to change the post in the list"
+    },
+    {
+      "selector": "a[data-id=\"2172\"]",
+      "what": "Bin (Lost: one glove, left, green)",
+      "action": "click",
+      "does": "moves the post to the bin"
+    },
+    {
+      "selector": "a[href=\"view-2172.html\"]",
+      "what": "View (Lost: one glove, left, green)",
+      "action": "click",
+      "does": "opens view-2172.html"
+    },
+    {
+      "selector": "#bulk-action-selector-bottom",
+      "what": "With selected… (below)",
+      "action": "choose",
+      "does": "selects one of the options"
+    },
+    {
+      "selector": "#doaction2",
+      "what": "Apply (below)",
+      "action": "click",
+      "does": "does the chosen action with the selected posts"
+    },
+    {
+      "selector": "a[href=\"https://pagewell.example.com/\"]",
+      "what": "Pagewell",
+      "action": "click",
+      "does": "opens https://pagewell.example.com/"
+    }
+  ],
+  "notShown": [
+    "Allow comments"
+  ],
+  "private": [],
+  "steps": [
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": "#post-2284 .submitdelete"
+        }
+      ],
+      "result": "1 post moved to the bin.",
+      "gone": "Who has my blue thermos?",
+      "withinMs": 800,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "check",
+          "selector": "#cb-select-2242"
+        },
+        {
+          "type": "check",
+          "selector": "#cb-select-2207"
+        },
+        {
+          "type": "choose",
+          "selector": "#bulk-action-selector-top",
+          "value": "Turn into drafts"
+        },
+        {
+          "type": "click",
+          "selector": "#doaction"
+        }
+      ],
+      "result": "2 posts are now drafts.",
+      "gone": null,
+      "withinMs": 800,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": "#post-2277 .editinline"
+        },
+        {
+          "type": "fill",
+          "selector": "input[name=\"post_title\"]",
+          "value": "Walks from March to May 2026"
+        },
+        {
+          "type": "click",
+          "selector": ".inline-edit-row .save"
+        }
+      ],
+      "result": "Walks from March to May 2026 — Draft",
+      "gone": null,
+      "withinMs": 1200,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": "a[data-status=\"draft\"]"
+        }
+      ],
+      "result": "2 items",
+      "gone": "How to read a contour line",
+      "withinMs": 600,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "fill",
+          "selector": "#post-search-input",
+          "value": "lost"
+        },
+        {
+          "type": "press",
+          "selector": "#post-search-input",
+          "value": "Enter"
+        }
+      ],
+      "result": "1 item",
+      "gone": "Membership is due",
+      "withinMs": 600,
+      "opens": null
+    }
+  ]
+}

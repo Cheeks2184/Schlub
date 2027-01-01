@@ -149,13 +149,13 @@ S5 implements the [policy enforcement](#policy-enforcement) rules for broader br
 
 **The stronger boundary.** A public rule set for the root-prepared network namespace keeps enforcement in the kernel: private ranges refused by the firewall, whatever the browser does. Root is needed once per host, not per site.
 
-**What root-free mode does not stop.** The relay depends on the browser honoring its proxy setting. A browser bug or a renderer exploit that opens a direct socket is not stopped without the boundary. Processes of Schlub's own user can use the relay, which reaches only destinations they could reach directly. A page can ask the agent to navigate to an address carrying what the agent read: the no-mixing rule keeps private pages out of that session, and nothing more.
+**What root-free mode does not stop.** The relay depends on the browser honoring its proxy setting. A browser bug or a renderer exploit that opens a direct socket is not stopped without the boundary. Processes of Schlub's own user can use the relay. An unconfined one gains nothing by it. One that was denied the network, such as an agent's own shell, would gain a way out to the public web. A page can ask the agent to navigate to an address carrying what the agent read: the no-mixing rule keeps private pages out of that session, and nothing more.
 
 **Enabling conditions.** The mode and the resource option may be built and gated on stand-in addresses. Until the review is recorded and accepted they sit behind a non-default build option and are absent from discovery, the guide and release packages. The review answers first: is the relay's isolation adequate for ordinary public browsing without root? If not, public-web mode requires the boundary variant. The review also covers the address classifier, name resolution and connect ordering, every bypass path (WebSocket, workers, downloads, redirects, speculative connections), the output policy, and the relay review already owed with issue #3.
 
 ### Preparing the review
 
-**Approved in [D18](decisions/D18-page-interface.md) to run beside S13b, and assigned on 2026-12-28. Documents only: no code, no build option, no public connection.** Finding a reviewer takes time and does not depend on the page interface. The package holds:
+**Approved in [D18](decisions/D18-page-interface.md) to run beside S13b, and assigned on 2026-12-28. Documents only: no code, no build option, no public connection.** Finding a reviewer takes time and does not depend on the page interface. The package is **[drafted](public-web-review.md)** and waits for a reviewer. It holds:
 
 1. **Threat model:** who attacks, what they can reach, and what root-free mode does not stop, starting from the list above.
 2. **Address matrix:** every class, in every notation, with the expected answer.

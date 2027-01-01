@@ -43,7 +43,8 @@ S13b comes first because an agent that cannot see a page's text cannot use a wid
 
 | State | Items |
 | --- | --- |
-| **Assigned** | S13b increments 1 to 4 (Alternative A behind a switch, and E2), once this plan is merged. E2's pages. The documents for the public-web review |
+| **Assigned** | S13b increments 1 to 4 (Alternative A behind a switch, and E2), once this plan is merged |
+| **Prepared** | [E2's pages and rules](../evidence/e2/README.md), not run. The [review package](public-web-review.md) for public-web mode, waiting for a reviewer |
 | **Approved direction, own assignment later** | S14, S6a, S15, S6b, S7a, S8, S9, S12, in the order above |
 | **Experimental, adopted only on evidence** | Alternative A as the default. Alternative B, the page-first tool surface |
 | **Design study only** | A read-only page query (E6) |
@@ -294,7 +295,7 @@ Each line is reported as met, not met or inconclusive. The stage gate is met onl
 
 ## S14 — Public web and blockers
 
-**Objective and prerequisites.** Requires S13b and [D17](decisions/D17-replacement-readiness.md), as amended by [D18](decisions/D18-page-interface.md). Only [preparing the security review](security.md#preparing-the-review) may start earlier. Let an operator allow the public web with one option, no root and no list of sites, keep private networks unreachable, and tell the agent what stands between it and the content. Preserve the stronger boundary. Sign-in stays out of scope. [Issue #30](https://github.com/Cheeks2184/Schlub/issues/30) (an address over 16 MB ends the session) is settled here at the latest. The design and review conditions are in [security](security.md#public-web-mode-planned).
+**Objective and prerequisites.** Requires S13b and [D17](decisions/D17-replacement-readiness.md), as amended by [D18](decisions/D18-page-interface.md). Only [preparing the security review](security.md#preparing-the-review) may start earlier ([review package](public-web-review.md)). Let an operator allow the public web with one option, no root and no list of sites, keep private networks unreachable, and tell the agent what stands between it and the content. Preserve the stronger boundary. Sign-in stays out of scope. [Issue #30](https://github.com/Cheeks2184/Schlub/issues/30) (an address over 16 MB ends the session) is settled here at the latest. The design and review conditions are in [security](security.md#public-web-mode-planned).
 
 **Enabling.** Public-web mode and public resource loading may be built and gated on stand-in addresses before review. They are **not enabled** until an independent security review is recorded and the maintainer accepts it: until then they sit behind a non-default build option, and they are absent from discovery, the guide and release packages. The review must answer one question first: is the relay's isolation adequate for ordinary public browsing without root? If yes, the mode needs no root. If no, the mode requires the boundary variant, which needs root once per host and not per site.
 

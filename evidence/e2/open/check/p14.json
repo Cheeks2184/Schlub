@@ -1,0 +1,926 @@
+{
+ "id": "p14",
+ "blocks": [
+  {
+   "text": "Stadt Niederfelsen",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Leichte Sprache Kontakt Drucken",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Schrift: A A A",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Rathaus & Service",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Leben in Niederfelsen",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Bauen & Wirtschaft",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Kultur & Freizeit",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Aktuelles",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Sie sind hier: Startseite > Rathaus & Service > Dienstleistungen A-Z > Wohnsitz anmelden",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Bürgerbüro",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Dienstleistungen A-Z",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Formulare",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Gebühren und Satzungen",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Stadtrat",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Stellenangebote",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Fundbüro",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Störung melden",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Straßenlaterne defekt, Schlagloch, wilder Müll? Melden Sie es dem Bauhof.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Zum Mängelmelder",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Wohnsitz anmelden oder ummelden",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Wer umzieht, muss sich innerhalb von zwei Wochen nach dem Einzug anmelden. Das gilt für den Zuzug aus einer anderen Gemeinde ebenso wie für den Umzug innerhalb von Niederfelsen. Eine Anmeldung vor dem Einzug ist nicht möglich.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Bei einem Wegzug innerhalb Deutschlands brauchen Sie sich hier nicht abzumelden. Das erledigt Ihre neue Gemeinde für Sie.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Hinweis: Am Freitag, 27. März 2026, bleibt das Bürgerbüro wegen einer Schulung geschlossen.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Was Sie mitbringen",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Personalausweis oder Reisepass aller Personen, die umziehen",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Wohnungsgeberbestätigung (Formular siehe unten, von der Vermieterin oder dem Vermieter unterschrieben)",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "bei Zuzug aus dem Ausland: Heirats- und Geburtsurkunden, wenn nötig mit Übersetzung",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Fahrzeugschein, falls die Adresse gleich mit geändert werden soll",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Der Mietvertrag reicht als Nachweis nicht aus.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Gebühren",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Leistung",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Gebühr",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Anmeldung, Ummeldung",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "gebührenfrei",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Meldebescheinigung, einfach",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "6,00 Euro",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Meldebescheinigung, erweitert",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "9,50 Euro",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Adresse im Fahrzeugschein ändern",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "11,40 Euro",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Bußgeld bei verspäteter Anmeldung",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "ab 20,00 Euro",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Im Bürgerbüro können Sie bar oder mit Karte zahlen.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Häufige Fragen",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "+Kann jemand anderes für mich hingehen?",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "+Ich habe zwei Wohnungen. Was nun?",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "+Geht das auch im Internet?",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "+Mein Vermieter unterschreibt die Bestätigung nicht.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "+Wie melde ich mein Kind an, das gerade geboren wurde?",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Termin vereinbaren",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Mit Termin warten Sie selten länger als fünf Minuten. Ohne Termin sind es am Montag oft mehr als vierzig.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Tag",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Bitte wählen",
+   "type": "value",
+   "frame": false
+  },
+  {
+   "text": "Freie Zeiten anzeigen",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Formulare zum Herunterladen",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "▤",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Wohnungsgeberbestätigung (PDF, 84 KB)",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "▤",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Vollmacht für die Anmeldung (PDF, 61 KB)",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "▤",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Antrag auf Auskunftssperre (PDF, 112 KB)",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Ansprechpartnerinnen und Ansprechpartner",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Hannelore Brückmoser",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Leitung Bürgerbüro, Zimmer 1.04",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Telefon: 05550 918-140",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "E-Mail schreiben",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Emre Tandogan",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Meldewesen A bis K, Schalter 2",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Telefon: 05550 918-142",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "E-Mail schreiben",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Svea Lüttjohann",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Meldewesen L bis Z, Schalter 3",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Telefon: 05550 918-143",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "E-Mail schreiben",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Öffnungszeiten des Bürgerbüros",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Montag",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "8.00 bis 12.30 Uhr",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Dienstag",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "8.00 bis 12.30 und 14.00 bis 16.00 Uhr",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Mittwoch",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "geschlossen",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Donnerstag",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "8.00 bis 12.30 und 14.00 bis 18.30 Uhr",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Freitag",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "7.00 bis 12.00 Uhr",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "1. Samstag im Monat",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "10.00 bis 12.00 Uhr, nur mit Termin",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "So finden Sie uns",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Rathaus am Kornmarkt, Eingang rechts",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Bürgerbüro im Rathaus, Kornmarkt 1, Erdgeschoss rechts. Der Eingang an der Gerbergasse ist stufenlos, dort befindet sich auch ein Parkplatz für Menschen mit Behinderung.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Die Buslinien 3 und 7 halten am Kornmarkt. In der Tiefgarage Spitalhof ist die erste halbe Stunde frei.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Rechtsgrundlage",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Bundesmeldegesetz, Paragrafen 17 bis 22, und die Verwaltungsgebührensatzung der Stadt Niederfelsen vom 12. Dezember 2023.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "War diese Seite hilfreich?",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Ja",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Nein",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Stand: 2. März 2026 | Redaktion: Bürgerbüro | nach oben",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Stadtverwaltung Niederfelsen",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Kornmarkt 1, 00815 Niederfelsen",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Telefon 05550 918-0",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Impressum",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Datenschutz",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Erklärung zur Barrierefreiheit",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Newsletter der Stadt",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Amtsblatt",
+   "type": "text",
+   "frame": false
+  }
+ ],
+ "operable": [
+  {
+   "selector": "#header > div:nth-of-type(1) > a",
+   "what": "Stadt Niederfelsen",
+   "action": "click"
+  },
+  {
+   "selector": "#header > div:nth-of-type(2) > ul > li:nth-of-type(1) > a",
+   "what": "Leichte Sprache",
+   "action": "click"
+  },
+  {
+   "selector": "#header > div:nth-of-type(2) > ul > li:nth-of-type(2) > a",
+   "what": "Kontakt",
+   "action": "click"
+  },
+  {
+   "selector": "#header > div:nth-of-type(2) > ul > li:nth-of-type(3) > a",
+   "what": "Drucken",
+   "action": "click"
+  },
+  {
+   "selector": "#header > div:nth-of-type(2) > div > a:nth-of-type(1)",
+   "what": "A",
+   "action": "click"
+  },
+  {
+   "selector": "#header > div:nth-of-type(2) > div > a:nth-of-type(2)",
+   "what": "A",
+   "action": "click"
+  },
+  {
+   "selector": "#header > div:nth-of-type(2) > div > a:nth-of-type(3)",
+   "what": "A",
+   "action": "click"
+  },
+  {
+   "selector": "#nav > ul > li:nth-of-type(1) > a",
+   "what": "Rathaus & Service",
+   "action": "click"
+  },
+  {
+   "selector": "#nav > ul > li:nth-of-type(2) > a",
+   "what": "Leben in Niederfelsen",
+   "action": "click"
+  },
+  {
+   "selector": "#nav > ul > li:nth-of-type(3) > a",
+   "what": "Bauen & Wirtschaft",
+   "action": "click"
+  },
+  {
+   "selector": "#nav > ul > li:nth-of-type(4) > a",
+   "what": "Kultur & Freizeit",
+   "action": "click"
+  },
+  {
+   "selector": "#nav > ul > li:nth-of-type(5) > a",
+   "what": "Aktuelles",
+   "action": "click"
+  },
+  {
+   "selector": "#wrapper > div:nth-of-type(3) > a:nth-of-type(1)",
+   "what": "Startseite",
+   "action": "click"
+  },
+  {
+   "selector": "#wrapper > div:nth-of-type(3) > a:nth-of-type(2)",
+   "what": "Rathaus & Service",
+   "action": "click"
+  },
+  {
+   "selector": "#wrapper > div:nth-of-type(3) > a:nth-of-type(3)",
+   "what": "Dienstleistungen A-Z",
+   "action": "click"
+  },
+  {
+   "selector": "#subnav > ul > li:nth-of-type(1) > a",
+   "what": "Bürgerbüro",
+   "action": "click"
+  },
+  {
+   "selector": "#subnav > ul > li:nth-of-type(2) > a",
+   "what": "Dienstleistungen A-Z",
+   "action": "click"
+  },
+  {
+   "selector": "#subnav > ul > li:nth-of-type(3) > a",
+   "what": "Formulare",
+   "action": "click"
+  },
+  {
+   "selector": "#subnav > ul > li:nth-of-type(4) > a",
+   "what": "Gebühren und Satzungen",
+   "action": "click"
+  },
+  {
+   "selector": "#subnav > ul > li:nth-of-type(5) > a",
+   "what": "Stadtrat",
+   "action": "click"
+  },
+  {
+   "selector": "#subnav > ul > li:nth-of-type(6) > a",
+   "what": "Stellenangebote",
+   "action": "click"
+  },
+  {
+   "selector": "#subnav > ul > li:nth-of-type(7) > a",
+   "what": "Fundbüro",
+   "action": "click"
+  },
+  {
+   "selector": "#subnav > div > p:nth-of-type(2) > a",
+   "what": "Zum Mängelmelder",
+   "action": "click"
+  },
+  {
+   "selector": "#inhalt > div:nth-of-type(6) > div:nth-of-type(1) > h3",
+   "what": "Kann jemand anderes für mich hingehen?",
+   "action": "click"
+  },
+  {
+   "selector": "#inhalt > div:nth-of-type(6) > div:nth-of-type(2) > h3",
+   "what": "Ich habe zwei Wohnungen. Was nun?",
+   "action": "click"
+  },
+  {
+   "selector": "#inhalt > div:nth-of-type(6) > div:nth-of-type(3) > h3",
+   "what": "Geht das auch im Internet?",
+   "action": "click"
+  },
+  {
+   "selector": "#inhalt > div:nth-of-type(6) > div:nth-of-type(4) > h3",
+   "what": "Mein Vermieter unterschreibt die Bestätigung nicht.",
+   "action": "click"
+  },
+  {
+   "selector": "#inhalt > div:nth-of-type(6) > div:nth-of-type(5) > h3",
+   "what": "Wie melde ich mein Kind an, das gerade geboren wurde?",
+   "action": "click"
+  },
+  {
+   "selector": "#tag",
+   "what": "Tag",
+   "action": "choose"
+  },
+  {
+   "selector": "#termin > p > input",
+   "what": "Freie Zeiten anzeigen",
+   "action": "click"
+  },
+  {
+   "selector": "#inhalt > div:nth-of-type(8) > ul > li:nth-of-type(1) > a",
+   "what": "Wohnungsgeberbestätigung",
+   "action": "click"
+  },
+  {
+   "selector": "#inhalt > div:nth-of-type(8) > ul > li:nth-of-type(2) > a",
+   "what": "Vollmacht für die Anmeldung",
+   "action": "click"
+  },
+  {
+   "selector": "#inhalt > div:nth-of-type(8) > ul > li:nth-of-type(3) > a",
+   "what": "Antrag auf Auskunftssperre",
+   "action": "click"
+  },
+  {
+   "selector": "#inhalt > div:nth-of-type(9) > div:nth-of-type(1) > a",
+   "what": "E-Mail an Hannelore Brückmoser",
+   "action": "click"
+  },
+  {
+   "selector": "#inhalt > div:nth-of-type(9) > div:nth-of-type(2) > a",
+   "what": "E-Mail an Emre Tandogan",
+   "action": "click"
+  },
+  {
+   "selector": "#inhalt > div:nth-of-type(9) > div:nth-of-type(3) > a",
+   "what": "E-Mail an Svea Lüttjohann",
+   "action": "click"
+  },
+  {
+   "selector": "#rate > button:nth-of-type(1)",
+   "what": "Ja",
+   "action": "click"
+  },
+  {
+   "selector": "#rate > button:nth-of-type(2)",
+   "what": "Nein",
+   "action": "click"
+  },
+  {
+   "selector": "#inhalt > p > a",
+   "what": "nach oben",
+   "action": "click"
+  },
+  {
+   "selector": "#footer > div:nth-of-type(2) > a:nth-of-type(1)",
+   "what": "Impressum",
+   "action": "click"
+  },
+  {
+   "selector": "#footer > div:nth-of-type(2) > a:nth-of-type(2)",
+   "what": "Datenschutz",
+   "action": "click"
+  },
+  {
+   "selector": "#footer > div:nth-of-type(2) > a:nth-of-type(3)",
+   "what": "Erklärung zur Barrierefreiheit",
+   "action": "click"
+  },
+  {
+   "selector": "#footer > div:nth-of-type(3) > a:nth-of-type(1)",
+   "what": "Newsletter der Stadt",
+   "action": "click"
+  },
+  {
+   "selector": "#footer > div:nth-of-type(3) > a:nth-of-type(2)",
+   "what": "Amtsblatt",
+   "action": "click"
+  }
+ ],
+ "links": [
+  {
+   "text": "Stadt Niederfelsen",
+   "address": "startseite.html"
+  },
+  {
+   "text": "Leichte Sprache",
+   "address": "leichte-sprache.html"
+  },
+  {
+   "text": "Kontakt",
+   "address": "kontakt.html"
+  },
+  {
+   "text": "Drucken",
+   "address": "javascript:window.print()"
+  },
+  {
+   "text": "A",
+   "address": "#"
+  },
+  {
+   "text": "A",
+   "address": "#"
+  },
+  {
+   "text": "A",
+   "address": "#"
+  },
+  {
+   "text": "Rathaus & Service",
+   "address": "rathaus.html"
+  },
+  {
+   "text": "Leben in Niederfelsen",
+   "address": "leben.html"
+  },
+  {
+   "text": "Bauen & Wirtschaft",
+   "address": "bauen.html"
+  },
+  {
+   "text": "Kultur & Freizeit",
+   "address": "kultur.html"
+  },
+  {
+   "text": "Aktuelles",
+   "address": "aktuelles.html"
+  },
+  {
+   "text": "Startseite",
+   "address": "startseite.html#top"
+  },
+  {
+   "text": "Rathaus & Service",
+   "address": "rathaus.html#top"
+  },
+  {
+   "text": "Dienstleistungen A-Z",
+   "address": "dienstleistungen.html"
+  },
+  {
+   "text": "Bürgerbüro",
+   "address": "buergerbuero.html"
+  },
+  {
+   "text": "Dienstleistungen A-Z",
+   "address": "dienstleistungen.html#a-z"
+  },
+  {
+   "text": "Formulare",
+   "address": "formulare.html"
+  },
+  {
+   "text": "Gebühren und Satzungen",
+   "address": "gebuehren.html"
+  },
+  {
+   "text": "Stadtrat",
+   "address": "stadtrat.html"
+  },
+  {
+   "text": "Stellenangebote",
+   "address": "stellen.html"
+  },
+  {
+   "text": "Fundbüro",
+   "address": "fundbuero.html"
+  },
+  {
+   "text": "Zum Mängelmelder",
+   "address": "maengelmelder.html"
+  },
+  {
+   "text": "Wohnungsgeberbestätigung",
+   "address": "fileadmin/formulare/wohnungsgeberbestaetigung.pdf"
+  },
+  {
+   "text": "Vollmacht für die Anmeldung",
+   "address": "fileadmin/formulare/vollmacht_meldewesen.pdf"
+  },
+  {
+   "text": "Antrag auf Auskunftssperre",
+   "address": "fileadmin/formulare/auskunftssperre.pdf"
+  },
+  {
+   "text": "E-Mail schreiben",
+   "address": "mailto:h.brueckmoser@niederfelsen.example.com"
+  },
+  {
+   "text": "E-Mail schreiben",
+   "address": "mailto:e.tandogan@niederfelsen.example.com"
+  },
+  {
+   "text": "E-Mail schreiben",
+   "address": "mailto:s.luettjohann@niederfelsen.example.com"
+  },
+  {
+   "text": "nach oben",
+   "address": "#p318"
+  },
+  {
+   "text": "Impressum",
+   "address": "impressum.html"
+  },
+  {
+   "text": "Datenschutz",
+   "address": "datenschutz.html"
+  },
+  {
+   "text": "Erklärung zur Barrierefreiheit",
+   "address": "barrierefreiheit.html"
+  },
+  {
+   "text": "Newsletter der Stadt",
+   "address": "newsletter.html"
+  },
+  {
+   "text": "Amtsblatt",
+   "address": "amtsblatt.html"
+  }
+ ],
+ "hidden": [
+  "Zum Inhalt springen",
+  "Zum Untermenü springen",
+  "Ja. Die Person braucht eine schriftliche Vollmacht, Ihren Ausweis und ihren eigenen Ausweis. Bei Familien genügt es, wenn ein Erwachsener kommt.",
+  "Hauptwohnung ist die Wohnung, die Sie überwiegend nutzen. Für die Nebenwohnung erhebt die Stadt eine Zweitwohnungssteuer von 10 Prozent der Jahreskaltmiete.",
+  "Für Umzüge innerhalb von Niederfelsen ist das ab Herbst 2026 geplant. Bis dahin müssen Sie persönlich kommen.",
+  "Kommen Sie trotzdem rechtzeitig. Wir nehmen die Anmeldung auf und fordern die Unterschrift selbst an.",
+  "Gar nicht. Das Standesamt der Geburtsklinik meldet uns jedes Kind.",
+  "Montag, 16. März",
+  "Dienstag, 17. März",
+  "Donnerstag, 19. März",
+  "Wohnsitz anmelden oder ummelden: Stadt Niederfelsen",
+  "Bitte wählen Sie zuerst einen Tag.",
+  "Freie Zeiten werden geladen ...",
+  "Freie Zeiten am",
+  "BUTTON",
+  "Wir haben",
+  ", für 15 Minuten für Sie reserviert.",
+  "Bitte geben Sie im nächsten Schritt Ihren Namen an:",
+  "Vielen Dank für Ihre Rückmeldung.",
+  "Vielen Dank. Was fehlt Ihnen?",
+  "Schreiben Sie uns"
+ ],
+ "names": [
+  "Zur Startseite",
+  "Stadt Niederfelsen",
+  "Normale Schrift",
+  "Größere Schrift",
+  "Größte Schrift",
+  "Das Rathaus am Kornmarkt"
+ ],
+ "private": []
+}

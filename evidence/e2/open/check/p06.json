@@ -1,0 +1,690 @@
+{
+ "id": "p06",
+ "blocks": [
+  {
+   "text": "Developers",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Guides",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "API reference",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Libraries",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Changelog",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Status",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Search docs",
+   "type": "placeholder",
+   "frame": false
+  },
+  {
+   "text": "API version",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025-11 (latest)",
+   "type": "value",
+   "frame": false
+  },
+  {
+   "text": "Get started",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Quickstart",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Authentication",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Sandbox accounts",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Shipments",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Create a shipment",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Labels and formats",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Track a parcel",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Webhooks",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Overview",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Verify signatures",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Retries and ordering",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "All event types",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Webhooks",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Verify webhook signatures",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Anyone who knows the address of your endpoint can send requests to it. Check the signature on every request, so that you only act on events that came from Parcelway.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "How signing works",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "We sign each event with your endpoint’s secret and send the result in the Parcelway-Signature header. The header has two parts, separated by a comma:",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Part",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Meaning",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "t",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Time when we sent the event, in seconds since 1970",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "s1",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "HMAC-SHA256 of the time, a full stop and the raw body, written in hex",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Endpoints that have just rotated their secret get two s1 parts for 24 hours, one for each secret.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Check a signature",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Our libraries do the work in one call. If you use another language, follow the three steps below the example.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Node",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Python",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Shell",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "import { Parcelway } from \"@parcelway/node\";",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "const pw = new Parcelway(process.env.PARCELWAY_KEY);",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "app.post(\"/hooks\", raw(), (req, res) => {",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "const event = pw.webhooks.verify(",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "req.body,",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "req.headers[\"parcelway-signature\"],",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "process.env.HOOK_SECRET",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": ");",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "queue.add(event);",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "res.sendStatus(204);",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "});",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Copy",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "1. Split the header at the comma and read t and every s1 .",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2. Compute the HMAC over t + \".\" + body . Use the body exactly as it arrived, before any parsing.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "3. Compare both values with a function that takes constant time, and reject events older than five minutes.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Most failed checks have one cause: a framework that parses the JSON and writes it out again. One changed space is enough.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "When verification fails",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Answer with status 400 . We show the failed delivery in the dashboard and try again up to eight times over three days.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The signature is right in the sandbox but wrong in production",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Events are rejected as too old",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Limits",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Limit",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Value",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Endpoints per account",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "16",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Time to answer",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "10 seconds",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Largest event body",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "256 KB",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Was this page helpful?",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Yes",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "No",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Previous",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Webhooks overview",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Next",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Retries and ordering",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Last updated 19 January 2026",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "On this page",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "How signing works",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Check a signature",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "When verification fails",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Limits",
+   "type": "text",
+   "frame": false
+  }
+ ],
+ "operable": [
+  {
+   "selector": "html > body > header > a",
+   "what": "Developers",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > header > nav > a:nth-of-type(1)",
+   "what": "Guides",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > header > nav > a:nth-of-type(2)",
+   "what": "API reference",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > header > nav > a:nth-of-type(3)",
+   "what": "Libraries",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > header > nav > a:nth-of-type(4)",
+   "what": "Changelog",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > header > nav > a:nth-of-type(5)",
+   "what": "Status",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > header > pw-search >>> input",
+   "what": "Search docs",
+   "action": "fill"
+  },
+  {
+   "selector": "html > body > div > nav > pw-version >>> label > select",
+   "what": "API version 2025-11 (latest) 2024-02",
+   "action": "choose"
+  },
+  {
+   "selector": "html > body > div > nav > ul:nth-of-type(1) > li:nth-of-type(1) > a",
+   "what": "Quickstart",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > nav > ul:nth-of-type(1) > li:nth-of-type(2) > a",
+   "what": "Authentication",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > nav > ul:nth-of-type(1) > li:nth-of-type(3) > a",
+   "what": "Sandbox accounts",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > nav > ul:nth-of-type(2) > li:nth-of-type(1) > a",
+   "what": "Create a shipment",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > nav > ul:nth-of-type(2) > li:nth-of-type(2) > a",
+   "what": "Labels and formats",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > nav > ul:nth-of-type(2) > li:nth-of-type(3) > a",
+   "what": "Track a parcel",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > nav > ul:nth-of-type(3) > li:nth-of-type(1) > a",
+   "what": "Overview",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > nav > ul:nth-of-type(3) > li:nth-of-type(2) > a",
+   "what": "Verify signatures",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > nav > ul:nth-of-type(3) > li:nth-of-type(3) > a",
+   "what": "Retries and ordering",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > nav > ul:nth-of-type(3) > li:nth-of-type(4) > a",
+   "what": "All event types",
+   "action": "click"
+  },
+  {
+   "selector": "#content > pw-tabs >>> div:nth-of-type(1) > button:nth-of-type(1)",
+   "what": "Node",
+   "action": "click"
+  },
+  {
+   "selector": "#content > pw-tabs >>> div:nth-of-type(1) > button:nth-of-type(2)",
+   "what": "Python",
+   "action": "click"
+  },
+  {
+   "selector": "#content > pw-tabs >>> div:nth-of-type(1) > button:nth-of-type(3)",
+   "what": "Shell",
+   "action": "click"
+  },
+  {
+   "selector": "#content > pw-tabs > pw-code:nth-of-type(1) >>> div > button",
+   "what": "Copy",
+   "action": "click"
+  },
+  {
+   "selector": "#content > details:nth-of-type(1) > summary",
+   "what": "The signature is right in the sandbox but wrong in production",
+   "action": "click"
+  },
+  {
+   "selector": "#content > details:nth-of-type(2) > summary",
+   "what": "Events are rejected as too old",
+   "action": "click"
+  },
+  {
+   "selector": "#content > pw-feedback >>> div > button:nth-of-type(1)",
+   "what": "Yes",
+   "action": "click"
+  },
+  {
+   "selector": "#content > pw-feedback >>> div > button:nth-of-type(2)",
+   "what": "No",
+   "action": "click"
+  },
+  {
+   "selector": "#content > nav > a:nth-of-type(1)",
+   "what": "Previous Webhooks overview",
+   "action": "click"
+  },
+  {
+   "selector": "#content > nav > a:nth-of-type(2)",
+   "what": "Next Retries and ordering",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > aside > ul > li:nth-of-type(1) > a",
+   "what": "How signing works",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > aside > ul > li:nth-of-type(2) > a",
+   "what": "Check a signature",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > aside > ul > li:nth-of-type(3) > a",
+   "what": "When verification fails",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > aside > ul > li:nth-of-type(4) > a",
+   "what": "Limits",
+   "action": "click"
+  }
+ ],
+ "links": [
+  {
+   "text": "Developers",
+   "address": "home.html"
+  },
+  {
+   "text": "Guides",
+   "address": "guides.html"
+  },
+  {
+   "text": "API reference",
+   "address": "api.html"
+  },
+  {
+   "text": "Libraries",
+   "address": "sdks.html"
+  },
+  {
+   "text": "Changelog",
+   "address": "changelog.html"
+  },
+  {
+   "text": "Status",
+   "address": "status.html"
+  },
+  {
+   "text": "Quickstart",
+   "address": "quickstart.html"
+  },
+  {
+   "text": "Authentication",
+   "address": "authentication.html"
+  },
+  {
+   "text": "Sandbox accounts",
+   "address": "sandbox.html"
+  },
+  {
+   "text": "Create a shipment",
+   "address": "shipments-create.html"
+  },
+  {
+   "text": "Labels and formats",
+   "address": "labels.html"
+  },
+  {
+   "text": "Track a parcel",
+   "address": "tracking.html"
+  },
+  {
+   "text": "Overview",
+   "address": "webhooks.html"
+  },
+  {
+   "text": "Verify signatures",
+   "address": "index.html"
+  },
+  {
+   "text": "Retries and ordering",
+   "address": "webhooks-retries.html"
+  },
+  {
+   "text": "All event types",
+   "address": "webhooks-events.html"
+  },
+  {
+   "text": "Previous Webhooks overview",
+   "address": "webhooks.html#overview"
+  },
+  {
+   "text": "Next Retries and ordering",
+   "address": "webhooks-retries.html#order"
+  },
+  {
+   "text": "How signing works",
+   "address": "#how"
+  },
+  {
+   "text": "Check a signature",
+   "address": "#check"
+  },
+  {
+   "text": "When verification fails",
+   "address": "#errors"
+  },
+  {
+   "text": "Limits",
+   "address": "#limits"
+  }
+ ],
+ "hidden": [
+  "2024-02",
+  "You are reading the documentation for 2024-02. This version stops receiving events on 30 September 2026.",
+  "Each endpoint has its own secret. Open the production endpoint in the dashboard and copy the secret that starts with",
+  "whl_",
+  "Check the clock of your server. A drift of more than five minutes makes every event look like a replay.",
+  "Check that a webhook really came from Parcelway before you act on it.",
+  "Verify webhook signatures · Webhooks · Parcelway Developers",
+  "Copied",
+  "Tracking events",
+  "webhooks-events.html#tracking",
+  "Rotate a webhook secret",
+  "Rate limits",
+  "Return labels",
+  "No pages found",
+  "import { Parcelway } from \"@parcelway/node\"; const pw = new Parcelway(process.env.PARCELWAY_KEY); app.post(\"/hooks\", raw(), (req, res) => { const event = pw.webhooks.verify( req.body, req.headers[\"parcelway-signature\"], process.env.HOOK_SECRET ); queue.add(event); res.sendStatus(204); });",
+  "import os, parcelway @app.post(\"/hooks\") def hooks(): event = parcelway.Webhook.verify( payload=request.get_data(), header=request.headers[\"Parcelway-Signature\"], secret=os.environ[\"HOOK_SECRET\"], ) queue.enqueue(handle, event) return \"\", 204",
+  "printf '%s.%s' \"$T\" \"$(cat body.json)\" \\ | openssl dgst -sha256 -hmac \"$HOOK_SECRET\" -r \\ | cut -d' ' -f1"
+ ],
+ "names": [
+  "Parcelway",
+  "Main",
+  "Search docs",
+  "Documentation",
+  "Language",
+  "Previous and next"
+ ],
+ "private": []
+}
