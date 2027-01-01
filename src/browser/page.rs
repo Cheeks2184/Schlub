@@ -500,6 +500,9 @@ impl Sink {
             // Each piece is a copy of its own bytes. Cutting one string down
             // (`truncate`) would keep the room of the whole text in every
             // piece: 5 MB of text once took 6 GB that way.
+            if used >= MAX_LINE {
+                close(&mut cur, &mut used);
+            }
             let mut rest = long.as_str();
             while used + rest.len() > MAX_LINE {
                 let mut end = MAX_LINE - used;
@@ -2686,6 +2689,30 @@ mod tests {
         // A name cut at its limit may end within the text.
         assert!(w(&["Jane"]).in_name(&"x".repeat(MAX_NAME)));
         assert!(Withheld { many: true, ..Withheld::default() }.in_name("Save"));
+    }
+
+    /// One control's mark may be longer than a line. What follows starts a new
+    /// one: taking its length from the limit once wrapped around and would have
+    /// ended the controller.
+    #[test]
+    fn a_long_text_may_follow_a_mark_longer_than_a_line() {
+        let long = "word ".repeat(1_000);
+        let mark = || Seg::Mark("m".repeat(MAX_LINE + 500));
+        let mut out = Sink::default();
+        out.line(Line {
+            kind: Kind::Plain,
+            row: None,
+            more: false,
+            segs: vec![Seg::Text("before".into()), mark(), Seg::Text(long.clone()), mark()],
+        });
+        let all: String = out
+            .lines
+            .iter()
+            .flat_map(|l| &l.segs)
+            .filter_map(|s| if let Seg::Text(t) = s { Some(format!("{t} ")) } else { None })
+            .collect();
+        assert_eq!(all.split_whitespace().count(), 1_001);
+        assert!(out.lines.iter().all(|l| l.segs.len() == 1 || l.segs.iter().map(Seg::len).sum::<usize>() <= MAX_LINE));
     }
 
     #[test]

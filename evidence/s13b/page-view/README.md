@@ -180,6 +180,8 @@ A narrower review, of the fourth round's changes and of ordinary pages. Two of t
 | `leftOut` did not count a chosen file's name or the groups of a list | It does |
 | Text a stylesheet repeats was copied for each element | Shared, except where it is put together from parts, and there up to 4 MB in all. With 400 elements of 50 KB each, Schlub's process peaks at 59 MB |
 
+The automated review on the pull request found one more, and a serious one: a control whose mark is longer than a line, followed in the same line by a text longer than a line, ended the controller. Any page could do that to a session with the switch on. Fixed, with a test that stops on the old code.
+
 ## Found on main, not changed here
 
 The semantic view shows a card number in two places where the page view withholds it. Changing the older view changes a default answer, so both wait for the maintainer.
