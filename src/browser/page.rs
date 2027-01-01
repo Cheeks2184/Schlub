@@ -36,7 +36,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use super::drawn::{Clip, Doc, Rect};
+use super::drawn::{Clip, Doc, Rect, Told};
 use super::frames::{key, slot_of};
 use super::index::{AxNode, MAX_NAME, MAX_VALUE, PageIndex, digest};
 use super::refs::{ANY_PLACE, RefEntry, RefTable};
@@ -109,11 +109,25 @@ pub struct Handle {
     ctx: u64,
     root: Option<i64>,
     /// Digest of its text, for an element that the line tells by its text.
-    text: Option<u64>,
+    text: Option<Told>,
     /// Where a link leads ([`leads_to`]).
     to: Option<u64>,
     /// What is written after the handle.
     body: String,
+}
+
+/// What a line tells an element by, besides its role (see [`Build::seg`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum By {
+    /// Its name, which is compared anyway.
+    Name,
+    /// A name that is not its text, and the words drawn in it or that there are
+    /// none.
+    Words,
+    /// The text drawn in it, if only a symbol.
+    Text,
+    /// Its tooltip or label, and its text.
+    Label,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -249,7 +263,7 @@ const HEAP: usize = 24;
 /// Characters that are dropped from page text: control characters, direction
 /// overrides and invisible characters (which can make text read as something
 /// it is not), and the private-use characters of icon fonts.
-fn dropped(c: char) -> bool {
+pub(super) fn dropped(c: char) -> bool {
     matches!(c,
         '\u{0}'..='\u{8}' | '\u{e}'..='\u{1f}' | '\u{7f}'..='\u{84}' | '\u{86}'..='\u{9f}' | '\u{ad}' | '\u{200b}' | '\u{200e}' | '\u{200f}'
         | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}' | '\u{fff9}'..='\u{fffb}' | '\u{e000}'..='\u{f8ff}'
@@ -383,9 +397,12 @@ fn address(url: &str, doc_url: &str) -> Option<String> {
 }
 
 /// Digest of where a link leads, as far as an address is ever shown: a new
-/// token in its query is no other place.
+/// token in its query is no other place, nor is the first one.
 pub fn leads_to(n: &AxNode) -> Option<u64> {
-    n.prop("url").filter(|_| n.role == "link").and_then(|v| v.as_str()).map(|u| digest(&redact_url(u)))
+    n.prop("url").filter(|_| n.role == "link").and_then(|v| v.as_str()).map(|u| {
+        let shown = redact_url(u);
+        digest(shown.split(['?', '#']).next().unwrap_or(""))
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -635,7 +652,7 @@ struct Build<'a> {
     /// What is inside each node, by document.
     counts: HashMap<usize, Inside>,
     /// Digests of the words drawn in each node, by document ([`Doc::words`]).
-    words: HashMap<usize, Vec<Option<u64>>>,
+    words: HashMap<usize, Vec<Option<Told>>>,
     /// What names must not repeat, by document.
     withheld: HashMap<usize, Withheld>,
     /// The tree each node is in, by document ([`Doc::trees`]).
@@ -1218,7 +1235,7 @@ impl<'a> Build<'a> {
             if doc.unlaid(i) || inner.lazy {
                 out.flush();
                 let why = if inner.lazy { "its controls" } else { "its text" };
-                let mut h = self.seg(d, i, format!("part further down: scroll to it for {why}"), false);
+                let mut h = self.seg(d, i, format!("part further down: scroll to it for {why}"), By::Name);
                 if let Seg::Handle(h) = &mut h {
                     h.ctx = ANY_PLACE;
                 }
@@ -1266,6 +1283,8 @@ impl<'a> Build<'a> {
             _ if cx.hush == Hush::All || (cx.hush == Hush::Words && hush.is_none()) => {
                 if self.native(d, i) && (form_field(name) || drop_down) {
                     self.control(d, i, cx, inner, block, out);
+                } else if name == "OPTGROUP" {
+                    self.group(d, i, cx, inner, out);
                 } else {
                     self.walk_kids(d, i, inner, out);
                 }
@@ -1281,15 +1300,7 @@ impl<'a> Build<'a> {
                 }
             }
             "VIDEO" | "AUDIO" => self.media(d, i, cx, out),
-            // Chrome draws its label, which is not in the document's text.
-            "OPTGROUP" => {
-                let label = doc.attr(i, "label").unwrap_or("");
-                if doc.seen(i, cx.clip) && !self.closed_group(d, i) {
-                    self.text(label, None, out);
-                    out.flush();
-                }
-                self.walk_kids(d, i, inner, out);
-            }
+            "OPTGROUP" => self.group(d, i, cx, inner, out),
             "DETAILS" if doc.attr(i, "open").is_none() => {
                 // Closed: only its summary shows.
                 if let Some(s) = doc.kids(i).find(|k| doc.name(*k) == "SUMMARY") {
@@ -1365,6 +1376,18 @@ impl<'a> Build<'a> {
         }
     }
 
+    /// Choices under a label of their own, which Chrome draws and the document's
+    /// text does not have. The author's words, like the choices: said also where
+    /// the chosen one is withheld.
+    fn group(&mut self, d: usize, i: usize, cx: Cx, inner: Cx, out: &mut Sink) {
+        let doc = self.doc(d);
+        if doc.seen(i, cx.clip) && !self.closed_group(d, i) {
+            self.text(doc.attr(i, "label").unwrap_or(""), None, out);
+            out.flush();
+        }
+        self.walk_kids(d, i, inner, out);
+    }
+
     /// A text run, or an element the stylesheet generated.
     fn words(&mut self, d: usize, i: usize, cx: Cx, out: &mut Sink) {
         let doc = self.doc(d);
@@ -1372,8 +1395,7 @@ impl<'a> Build<'a> {
         if cx.mute || t.is_empty() || cx.hush != Hush::No {
             return;
         }
-        // The browser's own triangle beside a <summary>.
-        if doc.name(i) == "::marker" && doc.parent(i).is_some_and(|p| doc.name(p) == "SUMMARY") {
+        if doc.disclosure(i, t) {
             return;
         }
         if !doc.seen(i, cx.clip) {
@@ -1530,18 +1552,24 @@ impl<'a> Build<'a> {
             return false;
         }
         let doc = self.doc(d);
-        let mut words = String::new();
-        let mut stack = vec![i];
-        while let Some(k) = stack.pop() {
-            if k != i && (self.native(d, k) || self.field(d, k)) {
-                continue;
+        // With the words of a link or button in it, and without: the browser
+        // puts them in the name, an author may not.
+        let words = |whole: bool| {
+            let mut words = String::new();
+            let mut stack = vec![i];
+            while let Some(k) = stack.pop() {
+                if k != i && (self.field(d, k) || form_field(doc.name(k)) || (!whole && self.native(d, k))) {
+                    continue;
+                }
+                if let Some(t) = doc.text(k) {
+                    words.push_str(t);
+                }
+                stack.extend(doc.kids(k).rev());
             }
-            if let Some(t) = doc.text(k) {
-                words.push_str(t);
-            }
-            stack.extend(doc.kids(k).rev());
-        }
-        folded(&name).contains(&folded(&words))
+            folded(&words)
+        };
+        let name = folded(&name);
+        name.contains(&words(true)) || name.contains(&words(false))
     }
 
     fn depth(&self, d: usize, i: usize) -> u16 {
@@ -1641,15 +1669,14 @@ impl<'a> Build<'a> {
         idx.frames.iter().any(|f| idx.nodes[f.root].backend.is_some_and(|b| slot_of(b) == slot) && idx.covers(idx.nodes[f.root].doc))
     }
 
-    fn drawn_words(&mut self, d: usize) -> &[Option<u64>] {
+    fn drawn_words(&mut self, d: usize) -> &[Option<Told>] {
         let doc = self.doc(d);
         self.words.entry(d).or_insert_with(|| doc.words())
     }
 
     /// A handle for an element, or a plain mark when none can be offered.
-    /// `by_text`: the line tells it by the text in it, which its role and name
-    /// need not repeat, so the handle must not outlive that text.
-    fn seg(&mut self, d: usize, i: usize, body: String, by_text: bool) -> Seg {
+    /// `by`: what the line tells it by, which the handle must not outlive.
+    fn seg(&mut self, d: usize, i: usize, body: String, by: By) -> Seg {
         self.spend(64 + body.len());
         let Some(idx) = self.src.idx else { return Seg::Mark(body) };
         // Behind a modal dialog nothing can be operated, and Chrome keeps the
@@ -1662,7 +1689,12 @@ impl<'a> Build<'a> {
             return Seg::Mark(body);
         };
         let n = &idx.nodes[a];
-        let text = by_text.then(|| self.drawn_words(d)[i]).flatten();
+        let text = match by {
+            By::Name => None,
+            By::Words => self.drawn_words(d)[i].map(|t| Told { words: t.words, ..Told::default() }),
+            By::Text => self.drawn_words(d)[i].map(|t| Told { text: t.text, ..Told::default() }),
+            By::Label => self.drawn_words(d)[i].map(|t| Told { words: None, ..t }),
+        };
         let said = Some(self.name(d, i)).filter(|s| *s != n.name);
         self.held += size_of::<Handle>() + 3 * HEAP + n.role.len() + n.name.len() + said.as_ref().map_or(0, String::len);
         Seg::Handle(Box::new(Handle {
@@ -1744,7 +1776,14 @@ impl<'a> Build<'a> {
         let mut body = role.to_string();
         let (fname, ftext) = (folded(ax_name), folded(text));
         let mut named = true;
-        let mut by_text = area && !field;
+        // A name that the browser made of the text says it. Any other may stay
+        // when the text goes, or when a button that had none gets one.
+        let from_text = !ftext.is_empty() && fname.contains(&ftext) && !area && node.is_some_and(|n| !n.label_named);
+        let mut by = match has_words(ax_name) {
+            _ if field || from_text => By::Name,
+            true => By::Words,
+            false => By::Text,
+        };
         if area && !field {
             // Its content follows; say the name only if that is something else.
             let said = !ftext.is_empty() && (fname.contains(&ftext) || ftext.contains(&fname));
@@ -1761,18 +1800,17 @@ impl<'a> Build<'a> {
             body.push_str(&format!(" {}", quoted(ax_name)));
             if !ftext.is_empty() && !fname.contains(&ftext) {
                 body.push_str(&format!(" shows {}", quoted(text)));
-                by_text = true;
             }
-            // A name its author gave it (`aria-label`) stays when its text goes.
-            by_text |= !ftext.is_empty() && node.is_some_and(|n| n.label_named);
         } else if !ftext.is_empty() {
             // The browser has no name for it (its text may be `aria-hidden`).
             body.push_str(&format!(" {}", quoted(text)));
-            by_text = true;
         } else {
             let dom = ["aria-label", "title", "value", "alt"].iter().find_map(|a| doc.attr(i, a).filter(|v| !v.trim().is_empty()));
             match dom.or((kind == "submit").then_some("Submit")).filter(|_| !known) {
-                Some(n) => body.push_str(&format!(" {}", quoted(n))),
+                Some(n) => {
+                    body.push_str(&format!(" {}", quoted(n)));
+                    by = By::Label;
+                }
                 None => named = false,
             }
         }
@@ -1820,7 +1858,7 @@ impl<'a> Build<'a> {
         if !drawn && tag != "AREA" {
             body.push_str(" not drawn");
         }
-        let h = self.seg(d, i, body, by_text);
+        let h = self.seg(d, i, body, by);
         self.place(h, sub, area, block, inner, out);
     }
 
@@ -1877,7 +1915,7 @@ impl<'a> Build<'a> {
                 _ if self.has_text(d, i) => "editable value withheld",
                 _ => "editable empty",
             };
-            let h = self.seg(d, i, what.into(), false);
+            let h = self.seg(d, i, what.into(), By::Name);
             out.put(h);
         } else {
             self.page.undrawn += 1;
@@ -2078,8 +2116,10 @@ impl<'a> Build<'a> {
         let editable = doc.editor(i);
         let mut body = if editable { "editable" } else { "clickable" }.to_string();
         let hint = self.last_text.clone();
+        // An editor stays the same one while it is typed in.
+        let mut by = if editable { By::Name } else { By::Text };
         if self.is_row(d, i) && self.counts(d).rows[i] == 0 {
-            let h = self.seg(d, i, body, !editable);
+            let h = self.seg(d, i, body, by);
             return self.row(d, i, Some(h), inner, out);
         }
         let mut sub = self.sub(d, i, Cx { items: false, row: false, inside: editable, ..inner });
@@ -2093,6 +2133,7 @@ impl<'a> Build<'a> {
                 body.push_str(&format!(" {}", quoted(&name)));
             } else if let Some(t) = ["aria-label", "title"].iter().find_map(|a| doc.attr(i, a).filter(|v| has_words(v))) {
                 body.push_str(&format!(" {}", quoted(t)));
+                by = if editable { by } else { By::Label };
             } else {
                 body.push_str(if editable { " empty" } else { " without a name" });
                 if !hint.is_empty() {
@@ -2110,6 +2151,7 @@ impl<'a> Build<'a> {
                     && let Some(t) = ["aria-label", "title"].iter().find_map(|a| doc.attr(i, a).filter(|v| has_words(v)))
                 {
                     body.push_str(&format!(" titled {}", quoted(t)));
+                    by = By::Label;
                 }
                 sub.lines.clear();
             }
@@ -2124,8 +2166,7 @@ impl<'a> Build<'a> {
                 body.push_str(if doc.checked(c) { " checked" } else { " unchecked" });
             }
         }
-        // An editor stays the same one while it is typed in.
-        let h = self.seg(d, i, body, !editable);
+        let h = self.seg(d, i, body, by);
         self.place(h, sub, true, block, inner, out);
     }
 
@@ -2137,7 +2178,7 @@ impl<'a> Build<'a> {
         let name = self.name(d, i);
         let name = if name.is_empty() { name } else { format!(" {}", quoted(&name)) };
         let body = format!("{what}{name} scrolls {}", dirs.join(", "));
-        match self.seg(d, i, body, false) {
+        match self.seg(d, i, body, By::Name) {
             // Without a handle it is of no use.
             Seg::Mark(_) => None,
             h => Some(h),
@@ -2334,6 +2375,16 @@ pub fn left_out(src: &Sources<'_>, shown: &view::Shown) -> (usize, bool) {
         if doc.style(i).is_some_and(|s| s.skipped) {
             continue;
         }
+        // The record of a list says nothing of the labels in it.
+        let unsaid_group = |b: &Build<'_>, k: usize, clip: Clip| {
+            let (doc, says) = (b.doc(d), |k| says(b.doc(d).attr(k, "label").unwrap_or("")));
+            let record = || b.ax(d, k).is_some_and(|a| shown.nodes.contains(&a));
+            doc.name(k) == "OPTGROUP" && says(k) && doc.seen(k, clip) && !b.closed_group(d, k) && !record()
+        };
+        count += usize::from(unsaid_group(&b, i, clip));
+        // Nor does that of a button of the file chosen with it.
+        let file = doc.name(i) == "INPUT" && doc.attr(i, "type").is_some_and(|t| t.eq_ignore_ascii_case("file"));
+        count += usize::from(file && says(doc.typed(i)) && doc.seen(i, clip));
         if b.field(d, i) {
             let record = b.ax(d, i).filter(|a| shown.nodes.contains(a));
             if form_field(doc.name(i)) || b.privacy(d, i) != Privacy::Open {
@@ -2343,6 +2394,10 @@ pub fn left_out(src: &Sources<'_>, shown: &view::Shown) -> (usize, bool) {
                 let holds = || !doc.typed(i).is_empty() || b.has_text(d, i) || b.inside(d, i, choice).is_some();
                 let drawn = || doc.seen(i, clip) || b.shows(d, i, doc.clip(i, clip));
                 count += usize::from(record.is_none() && holds() && drawn());
+                if b.open_list(d, i) {
+                    let inner = doc.clip(i, clip);
+                    count += doc.kids(i).filter(|k| unsaid_group(&b, *k, inner)).count();
+                }
                 continue;
             }
             of.field = record;

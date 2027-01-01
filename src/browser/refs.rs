@@ -61,7 +61,7 @@ pub struct RefEntry {
     /// a role nor a name that would change when a page reuses it for another
     /// record. The accessibility text would not do: it leaves out what a page
     /// hides from it, and the index keeps only its beginning.
-    pub text: Option<u64>,
+    pub text: Option<super::drawn::Told>,
     /// Digest of the address of a link, as far as answers write addresses, for
     /// one that a line of the page view tells by it.
     pub to: Option<u64>,
@@ -137,11 +137,11 @@ impl RefTable {
                 && e.role == new.role
                 && e.name == new.name
                 && e.ctx == new.ctx
-                && (e.text.is_none() || new.text.is_none() || e.text == new.text)
+                && e.text.zip(new.text).is_none_or(|(a, b)| a.fits(b))
                 && (e.to.is_none() || new.to.is_none() || e.to == new.to)
             {
                 // Once an identity includes the text, it keeps it.
-                e.text = e.text.or(new.text);
+                e.text = e.text.map(|t| t.or(new.text.unwrap_or_default())).or(new.text);
                 e.to = e.to.or(new.to);
                 // And what was withheld from its name once stays out of it.
                 e.said = new.said.or(e.said.take());
@@ -242,7 +242,7 @@ mod tests {
             name: String::new(),
             ctx: 0,
             root: None,
-            text: Some(super::super::index::digest(words)),
+            text: Some(super::super::drawn::Told { text: Some(super::super::index::digest(words)), ..Default::default() }),
             to: None,
             said: None,
         };

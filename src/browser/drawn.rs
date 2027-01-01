@@ -18,6 +18,7 @@
 //! passwords included, in plain text. [`Doc::typed`] is the only reader, and
 //! `page.rs` applies the withholding rules before it is called.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 use serde_json::Value;
@@ -79,6 +80,9 @@ impl Rect {
     }
 }
 
+/// Most bytes of generated texts that are put together from parts.
+const MAX_JOINED: usize = 4 * 1024 * 1024;
+
 /// Smallest visible extent, in pixels, of something a person can see. Pages
 /// hide text "for screen readers only" in a 1 × 1 box.
 const MIN_SEEN: f64 = 1.5;
@@ -118,18 +122,57 @@ impl Clip {
     pub const OPEN: Clip = Clip { flow: Window::All, abs: Window::All, transparent: false };
 }
 
+/// What an element says, as digests (see [`Doc::words`]). A handle holds those
+/// that matter for what its line said, and a fresh reading has all.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Told {
+    /// Of the text drawn in it.
+    pub text: Option<u64>,
+    /// The same, but any text without a letter or digit counts as none: beside
+    /// a name, a tick that comes and goes is a state and not another control.
+    pub words: Option<u64>,
+    /// Of its own `aria-label` and `title`: a line tells a symbol or an empty
+    /// box by them. A tooltip that no line shows may change ("2 unread") and
+    /// the element is still what its line said.
+    pub label: Option<u64>,
+}
+
+impl Told {
+    pub fn fits(self, o: Told) -> bool {
+        let same = |a: Option<u64>, b: Option<u64>| a.zip(b).is_none_or(|(a, b)| a == b);
+        same(self.text, o.text) && same(self.words, o.words) && same(self.label, o.label)
+    }
+
+    /// All that either knows.
+    pub fn or(self, o: Told) -> Told {
+        Told { text: self.text.or(o.text), words: self.words.or(o.words), label: self.label.or(o.label) }
+    }
+}
+
 /// A polynomial digest of a text that can be put together from the digests of
-/// its parts. Not cryptographic, like `index::digest`.
+/// its parts. Not cryptographic, like `index::digest`. Spaces count as one
+/// space between words, wherever they stand: `Invoice 1 23` is not
+/// `Invoice 12 3`, and a text is the same one however it is split.
 #[derive(Debug, Clone, Copy)]
 struct Words {
     hash: u64,
     /// The base to the power of the number of characters.
     power: u64,
     count: u64,
+    /// Is there a letter or a digit?
+    worded: bool,
+    /// A space before the first character, and after the last. Without any
+    /// characters both say whether there was a space.
+    lead: bool,
+    trail: bool,
+    /// Boxes of the first and the last text, to see a gap that is no space.
+    ends: Option<(Rect, Rect)>,
 }
 
 impl Words {
-    const NONE: Words = Words { hash: 0, power: 1, count: 0 };
+    const NONE: Words = Words { hash: 0, power: 1, count: 0, worded: false, lead: false, trail: false, ends: None };
+    /// Nothing but a space: the edge of a block, a picture, a field.
+    const SPACE: Words = Words { lead: true, trail: true, ..Words::NONE };
     /// A prime, 2^61 - 1.
     const PRIME: u64 = (1 << 61) - 1;
     const BASE: u64 = 0x0f0f_3c3c_5a5a_9669;
@@ -138,22 +181,56 @@ impl Words {
         (u128::from(a) * u128::from(b) % u128::from(Words::PRIME)) as u64
     }
 
-    fn of(s: &str) -> Words {
-        s.chars().filter(|c| !c.is_whitespace()).fold(Words::NONE, |w, c| Words {
-            hash: (Words::times(w.hash, Words::BASE) + u64::from(u32::from(c)) + 1) % Words::PRIME,
-            power: Words::times(w.power, Words::BASE),
-            count: w.count + 1,
-        })
+    fn push(&mut self, c: char) {
+        self.hash = (Words::times(self.hash, Words::BASE) + u64::from(u32::from(c)) + 1) % Words::PRIME;
+        self.power = Words::times(self.power, Words::BASE);
+        self.count += 1;
+        self.worded |= c.is_alphanumeric();
+    }
+
+    /// Characters that no line shows do not count (`page::dropped`).
+    fn of(s: &str, at: Option<Rect>) -> Words {
+        let mut w = Words::NONE;
+        for c in s.chars().filter(|c| !super::page::dropped(*c)) {
+            if c.is_whitespace() {
+                w.lead |= w.count == 0;
+                w.trail = true;
+                continue;
+            }
+            if std::mem::take(&mut w.trail) && w.count > 0 {
+                w.push(' ');
+            }
+            w.push(c);
+        }
+        w.ends = at.filter(|_| w.count > 0).map(|r| (r, r));
+        w
     }
 
     fn then(self, o: Words) -> Words {
+        if self.count == 0 {
+            return Words { lead: o.lead || self.lead, trail: o.trail || (o.count == 0 && self.lead), ..o };
+        }
         if o.count == 0 {
-            return self;
+            return Words { trail: self.trail || o.lead, ..self };
+        }
+        // Side by side with a margin between them, as `page::Sink` reads it.
+        // Not for a text on the next line: where a line breaks is no change.
+        let apart = self.ends.zip(o.ends).is_some_and(|((_, a), (b, _))| {
+            let beside = b.y < a.y + a.h - 1.0 && a.y < b.y + b.h - 1.0;
+            beside && (b.x > a.x + a.w + 1.5 || b.x + b.w < a.x - 1.5)
+        });
+        let mut w = self;
+        if self.trail || o.lead || apart {
+            w.push(' ');
         }
         Words {
-            hash: (Words::times(self.hash, o.power) + o.hash) % Words::PRIME,
-            power: Words::times(self.power, o.power),
-            count: self.count + o.count,
+            hash: (Words::times(w.hash, o.power) + o.hash) % Words::PRIME,
+            power: Words::times(w.power, o.power),
+            count: w.count + o.count,
+            worded: w.worded || o.worded,
+            lead: self.lead,
+            trail: o.trail,
+            ends: self.ends.zip(o.ends).map(|(a, b)| (a.0, b.1)),
         }
     }
 }
@@ -205,7 +282,7 @@ pub struct Doc<'a> {
     selected: Vec<bool>,
     pseudo: Vec<bool>,
     /// All the text of each generated element.
-    joined: HashMap<u32, String>,
+    joined: HashMap<u32, Cow<'a, str>>,
     closed_root: Vec<bool>,
     /// Nodes in a shadow tree, open or closed. Their roots are not in the
     /// snapshot: what stands in one is a child of its host.
@@ -302,12 +379,27 @@ impl<'a> Doc<'a> {
             }
         }
         // What a stylesheet writes may have a row for each part of it: "Step ",
-        // the number and ": ". A text node has all its text in one.
+        // the number and ": ". A text node has all its text in one. The snapshot
+        // holds a text once however many elements show it, so only one that has
+        // to be put together is copied, and not more than `MAX_JOINED` in all.
         let pseudo = flags(&n["pseudoType"]);
-        let mut joined: HashMap<u32, String> = HashMap::new();
+        let mut joined: HashMap<u32, Cow<'a, str>> = HashMap::new();
+        let mut copied = 0;
         for (row, i) in list(&l["nodeIndex"]).iter().enumerate() {
             if let (Some(i), Some(t)) = (i.as_u64().filter(|i| pseudo.get(*i as usize) == Some(&true)), texts.get(row)) {
-                joined.entry(i as u32).or_default().push_str(t);
+                let all = joined.entry(i as u32).or_default();
+                if all.is_empty() {
+                    *all = Cow::Borrowed(*t);
+                } else if !t.is_empty() && !all.ends_with('…') {
+                    let more = if matches!(all, Cow::Owned(_)) { t.len() } else { all.len() + t.len() };
+                    copied += more;
+                    // (A cut is said by its ellipsis, as everywhere.)
+                    if copied <= MAX_JOINED {
+                        all.to_mut().push_str(t);
+                    } else if all.len() <= MAX_JOINED {
+                        all.to_mut().push('…');
+                    }
+                }
             }
         }
         // And it stands first in the element, whatever its place: only what comes
@@ -397,11 +489,10 @@ impl<'a> Doc<'a> {
     /// Digest of the words a person sees in each element, in order, without
     /// what stands in fields and editors. It says whether an element still
     /// shows what a line of the page view said of it (`refs::RefEntry::text`),
-    /// so it depends on the words alone, not on how they are spread over
-    /// elements. Its own `aria-label` and `title` count too: a line tells a
-    /// symbol or an empty box by them. One pass: the digest of an element is
-    /// put together from those of its children.
-    pub fn words(&self) -> Vec<Option<u64>> {
+    /// so it depends on the words and the spaces between them, not on how they
+    /// are spread over elements. One pass: the digest of an element is put
+    /// together from those of its children.
+    pub fn words(&self) -> Vec<Option<Told>> {
         let len = self.len();
         let mut clips: Vec<Clip> = Vec::with_capacity(len);
         for i in 0..len {
@@ -410,23 +501,44 @@ impl<'a> Doc<'a> {
             clips.push(if self.is_text(i) { from } else { self.clip(i, from) });
         }
         let mut sums = vec![Words::NONE; len];
+        // A long text that a stylesheet repeats is digested once.
+        let mut known: HashMap<(*const u8, usize), Words> = HashMap::new();
+        let mut of = |t: &str, at: Option<Rect>| {
+            if t.len() < 1024 {
+                return Words::of(t, at);
+            }
+            let w = *known.entry((t.as_ptr(), t.len())).or_insert_with(|| Words::of(t, None));
+            Words { ends: at.filter(|_| w.count > 0).map(|r| (r, r)), ..w }
+        };
         for i in (0..len).rev() {
             if matches!(self.names[i], "INPUT" | "TEXTAREA" | "SELECT") || self.editor[i] {
+                sums[i] = Words::SPACE;
                 continue;
             }
             let from = self.parent(i).map_or(Clip::OPEN, |p| clips[p]);
             let mut sum = match self.text(i) {
-                Some(t) if self.seen(i, from) => Words::of(t),
+                // Chrome's own triangle turns when its box is opened.
+                Some(t) if self.disclosure(i, t) => Words::NONE,
+                // A space at the end of a line has no width, and is one still.
+                Some(t) if self.seen(i, from) || t.trim().is_empty() => of(t, self.rect(i)),
                 _ => Words::NONE,
             };
             for k in self.kids(i) {
                 sum = sum.then(sums[k]);
             }
+            let flows = self.is_text(i) || self.style(i).is_none_or(|s| matches!(s.display, "inline" | "contents"));
+            if !flows || matches!(self.names[i], "BR" | "IMG" | "svg" | "CANVAS" | "VIDEO" | "IFRAME") {
+                sum = Words::SPACE.then(sum).then(Words::SPACE);
+            }
             sums[i] = sum;
         }
         let told = |i: usize| {
             let own = ["aria-label", "title"].iter().filter_map(|a| self.attr(i, a));
-            own.fold(sums[i].hash, |h, v| h.rotate_left(17) ^ super::index::digest(v)).max(1)
+            Told {
+                text: Some(sums[i].hash),
+                words: Some(if sums[i].worded { sums[i].hash } else { 0 }),
+                label: Some(own.fold(0, |h: u64, v| h.rotate_left(17) ^ super::index::digest(v))),
+            }
         };
         (0..len).map(|i| (self.has_box(i) || sums[i].count > 0).then(|| told(i))).collect()
     }
@@ -480,6 +592,14 @@ impl<'a> Doc<'a> {
             return Some(t);
         }
         self.laid[i].and_then(|r| self.texts.get(r as usize).copied())
+    }
+
+    /// The browser's own triangle beside a `<summary>`. A marker with words in
+    /// it is its author's.
+    pub fn disclosure(&self, i: usize, text: &str) -> bool {
+        self.names[i] == "::marker"
+            && self.parent(i).is_some_and(|p| self.names[p] == "SUMMARY")
+            && !text.chars().any(char::is_alphanumeric)
     }
 
     /// An element whose content the browser has not laid out because it is far
@@ -673,14 +793,31 @@ mod tests {
 
     #[test]
     fn words_do_not_depend_on_how_they_are_split() {
-        let whole = Words::of("Order 17, 3 May");
-        let parts = Words::of("Or").then(Words::of("der ")).then(Words::NONE).then(Words::of(" 17, 3 M").then(Words::of("ay")));
+        let of = |s: &str| Words::of(s, None);
+        let whole = of("Order 17, 3 May");
+        let parts = of("Or").then(of("der ")).then(Words::NONE).then(of(" 17, 3 M").then(of("ay")));
         assert_eq!((whole.hash, whole.count), (parts.hash, parts.count));
-        for other in ["Order 71, 3 May", "Order 17, 3 Ma", "rOder 17, 3 May", ""] {
-            assert_ne!(whole.hash, Words::of(other).hash, "{other:?}");
+        for other in ["Order 71, 3 May", "Order 17, 3 Ma", "rOder 17, 3 May", "Order 1 7, 3 May", "Order17, 3 May", ""] {
+            assert_ne!(whole.hash, of(other).hash, "{other:?}");
         }
         // A change far beyond any cap on names is a change.
         let long = "é".repeat(5_000);
-        assert_ne!(Words::of(&format!("{long}17")).hash, Words::of(&format!("{long}42")).hash);
+        assert_ne!(of(&format!("{long}17")).hash, of(&format!("{long}42")).hash);
+        // A space counts wherever it stands, once, and in any grouping.
+        let (a, b, gap) = (of("1"), of("23"), Words::SPACE);
+        for w in [
+            a.then(gap).then(b),
+            a.then(gap.then(b)),
+            a.then(gap.then(gap)).then(of(" 23")),
+            of("1\n\t 23"),
+            gap.then(a).then(gap).then(b).then(gap),
+        ] {
+            assert_eq!(w.hash, of("1 23").hash);
+        }
+        assert_eq!(a.then(b).hash, of("12").then(of("3")).hash);
+        // So does a margin between two texts side by side, not a new line.
+        let at = |x: f64, y: f64| Some(Rect { x, y, w: 10.0, h: 10.0 });
+        let beside = |x, y| Words::of("1", at(0.0, 0.0)).then(Words::of("23", at(x, y))).hash;
+        assert_eq!((beside(10.0, 0.0), beside(20.0, 0.0), beside(0.0, 12.0)), (of("123").hash, of("1 23").hash, of("123").hash));
     }
 }

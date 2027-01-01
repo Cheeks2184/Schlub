@@ -27,6 +27,10 @@
 //!   after an element, counters, Chrome's own "Details". Units in custom fields.
 //!   Lists that stand open, one of them in a frame. Names and addresses that
 //!   change while a name stays.
+//! * `/s13b/same`: controls that stay what they were while something about
+//!   them changes, and others that become another one. Then texts that are
+//!   easily said twice or not at all: a consent with a link, groups in a framed
+//!   list, a step number beside a summary.
 //! * `/s13b/large?kind=K`: `rows`, `row` (one line of buttons), `text` (one
 //!   5 MB paragraph), `deep`, `frames`, `table`, `busy` (never stops changing).
 
@@ -93,6 +97,7 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx) -> i
         "tile" => TILE.to_string(),
         "odd" => ODD.to_string(),
         "drawn" => DRAWN.to_string(),
+        "same" => SAME.to_string(),
         "large" => large(query_param(&req.query, "kind").unwrap_or("rows")),
         _ => return respond(stream, "404 Not Found", "text/plain", "", b"not found").await,
     };
@@ -251,6 +256,24 @@ document.getElementById('end').append('word '.repeat(300), ' bin 17');
 document.getElementById('nested').innerHTML = Array(40).fill('<div role="combobox" aria-expanded="true" aria-label="' + 'L'.repeat(950) + '">').join('') + '<button>Innermost</button>' + '</div>'.repeat(40);
 document.getElementById('wide').innerHTML = Array.from({length: 60}, (_, i) => '<tr>' + Array.from({length: 40}, (_, k) => `<td>c${i}.${k}</td>`).join('') + '</tr>').join('');
 document.getElementById('tall').innerHTML = Array.from({length: 5}, (_, i) => `<tr><td>r${i}</td><td><iframe height="40" srcdoc="${'<p>a line of its own</p>'.repeat(40)}"></iframe></td></tr>`).join('');</script>"##;
+
+/// "Small things" changes what does not matter, "Other things" what does.
+const SAME: &str = r##"<style>button,a,div{margin:4px} .badge{margin-left:12px} #step::marker{content:"Step 1: "}</style><h1>Same</h1>
+<button id="inbox" aria-label="Inbox" title="1 unread">Inbox</button><div id="reports" title="3 new" onclick="void 0">Reports</div>
+<button id="star" aria-label="Star this"><svg width="20" height="20"><circle cx="10" cy="10" r="9"/></svg></button>
+<a id="plain" href="/apple" onclick="event.preventDefault()">Apple</a><details id="more"><summary aria-label="Delivery">Shipping</summary><p>Two days</p></details>
+<button id="split" aria-label="Find">Find mugs</button>
+<button id="invoice" aria-label="Pay">Invoice 1 23 USD</button><button id="seats" aria-label="Book"><b>1</b><b class="badge">23</b></button>
+<button id="review" aria-label="Review"><svg width="20" height="20"><circle cx="10" cy="10" r="9"/></svg></button><div id="bin" onclick="void 0">🗑</div>
+<button id="small">Small things</button><button id="other">Other things</button>
+<section><label><input type="checkbox">I accept the <a href="/terms">terms</a>.</label></section>
+<label>Photo <input type="file" id="photo"></label><details><summary id="step">Bake</summary></details>
+<form><select size="4" aria-label="Way"><optgroup label="There"><option>London</optgroup><optgroup label="Back"><option>London</optgroup></select></form>
+<iframe title="Trip" srcdoc="<select aria-label=Trip size=4><optgroup label=Outbound><option>London</optgroup><optgroup label=Return><option selected>London</optgroup></select>"></iframe>
+<script>small.onclick = () => { inbox.title = '2 unread'; reports.title = '4 new'; star.textContent = '★'; plain.href = '/apple?t=1#top';
+  more.open = true; split.innerHTML = 'Find <mark>mu</mark>gs'; };
+other.onclick = () => { invoice.textContent = 'Invoice 12 3 USD'; seats.innerHTML = '<b>12</b><b class="badge">3</b>'; review.textContent = 'Order 42'; bin.textContent = '✎'; };
+const t = new DataTransfer(); t.items.add(new File(['x'], 'cat.jpg')); photo.files = t.files;</script>"##;
 
 const DRAWN: &str = r##"<style>.rate::after{content:"%"} .price::before{content:"$"} .price::after{content:" per year"} .step li::marker{content:"Step " counter(list-item) ": "}
 .buy::before{content:"$6 "}</style><h1>Drawn</h1><p>Rate <span class="rate">12</span></p><p class="price">400</p><ol class="step" start="7"><li>Mix</li><li>Bake</li></ol>

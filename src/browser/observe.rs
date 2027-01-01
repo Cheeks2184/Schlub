@@ -395,7 +395,7 @@ impl Session {
     /// Digest of the words a person sees in element `backend` now
     /// ([`drawn::Doc::words`]), or `None` when it is not drawn at all. Costs a
     /// layout snapshot, so it is asked only for an element known by its words.
-    pub(super) async fn drawn_words(&self, backend: i64, deadline: Instant) -> Res<Option<u64>> {
+    pub(super) async fn drawn_words(&self, backend: i64, deadline: Instant) -> Res<Option<drawn::Told>> {
         let Some(route) = self.route(backend) else { return Ok(None) };
         let params = json!({"computedStyles": drawn::STYLES, "includePaintOrder": false, "includeDOMRects": false});
         let snap = match self.page_in(&route.sid, "DOMSnapshot.captureSnapshot", params, deadline).await {

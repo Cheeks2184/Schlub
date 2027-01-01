@@ -542,6 +542,69 @@ async fn what_the_browser_adds_is_read_and_an_address_binds_a_handle() {
     h.close().await;
 }
 
+/// R5: a handle lasts as long as what its line said, and no shorter.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_handle_lasts_as_long_as_what_its_line_said() {
+    let h = H::page_view().await;
+    h.go("same").await;
+    let d = h.read().await;
+    let of = |w: &str| handle(text(&d), w).unwrap_or_else(|| panic!("{w}: {d}"));
+    // A tooltip no line shows, a tick beside a name, a token in an address, a
+    // box that opens, a word that is marked.
+    let stay = [
+        "button \"Inbox\"",
+        "clickable \"Reports\"",
+        "button \"Star this\"",
+        "link \"Apple\"",
+        "button \"Delivery\" shows \"Shipping\"",
+        "button \"Find\"",
+    ];
+    let stay = stay.map(of);
+    // Words between other spaces, with and without a space character. A text
+    // where there was none. Another symbol where there is no name.
+    let go =
+        ["button \"Pay\" shows \"Invoice 1 23 USD\"", "button \"Book\" shows \"1 23\"", "button \"Review\"", "clickable \"🗑\""].map(of);
+    h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Small things"}})).await;
+    for r in stay.iter().chain(&go) {
+        h.ok("act", json!({"kind": "click", "target": {"ref": r}})).await;
+    }
+    h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Other things"}})).await;
+    for r in &stay {
+        h.ok("act", json!({"kind": "click", "target": {"ref": r}})).await;
+    }
+    for r in &go {
+        let o = h.call("act", json!({"kind": "click", "target": {"ref": r}})).await;
+        assert_eq!((code(&o), o.effect), ("stale_ref", Effect::None), "{}", show(&o));
+    }
+    h.close().await;
+}
+
+/// R1, R2, R4: texts that are easily said twice, or not at all.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_text_is_said_once_or_counted() {
+    let h = H::page_view().await;
+    h.go("same").await;
+    let d = h.read().await;
+    let page = text(&d);
+    assert!(page.contains("checkbox \"I accept the terms.\" unchecked]") && page.contains("link \"terms\" /terms]"), "{page}");
+    assert_eq!(page.matches("I accept").count(), 1, "{page}");
+    assert!(page.contains("button \"Bake\" shows \"Step 1: Bake\" collapsed]"), "{page}");
+    // The groups of a list tell its choices apart, also where the chosen one is
+    // withheld.
+    let trip = page.split("listbox \"Trip\" value withheld]").nth(1).unwrap_or_else(|| panic!("{page}"));
+    let words: Vec<&str> = ["Outbound", "option \"London\"]", "Return", "option \"London\"]"].to_vec();
+    let mut rest = trip;
+    for w in words {
+        rest = rest.split_once(w).unwrap_or_else(|| panic!("{w}: {page}")).1;
+    }
+    // The records of the other views have neither groups nor a chosen file.
+    for (scope, texts) in [("form", 2), ("#photo", 1)] {
+        let s = h.ok("observe", json!({"view": "semantic", "scope": {"css": scope}})).await;
+        assert_eq!(s["leftOut"]["texts"], texts, "{scope}: {s}");
+    }
+    h.close().await;
+}
+
 /// R7: sizes no ordinary page has are answered in time and within the budget,
 /// and the answer says what is missing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

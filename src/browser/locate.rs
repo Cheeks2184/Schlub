@@ -1297,7 +1297,7 @@ impl Session {
         };
         // Known by its words: does it still show them?
         let reworded = async || match entry.text {
-            Some(then) => self.drawn_words(entry.backend, deadline).await.map(|now| now.is_some_and(|now| now != then)),
+            Some(then) => self.drawn_words(entry.backend, deadline).await.map(|now| now.is_some_and(|now| !now.fits(then))),
             None => Ok(false),
         };
         if entry.loader != loader {
