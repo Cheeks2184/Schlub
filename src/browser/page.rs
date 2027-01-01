@@ -38,7 +38,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::drawn::{Clip, Doc, Rect};
 use super::frames::{key, slot_of};
-use super::index::{AxNode, MAX_NAME, MAX_VALUE, PageIndex};
+use super::index::{AxNode, MAX_NAME, MAX_VALUE, PageIndex, digest};
 use super::refs::{ANY_PLACE, RefEntry, RefTable};
 use super::view::{self, FieldValue, INTERACTIVE, PageMarks, STATES, VALUE_ROLES};
 use crate::policy::{origin_of, redact_url};
@@ -110,6 +110,8 @@ pub struct Handle {
     root: Option<i64>,
     /// Digest of its text, for an element that the line tells by its text.
     text: Option<u64>,
+    /// Where a link leads ([`leads_to`]).
+    to: Option<u64>,
     /// What is written after the handle.
     body: String,
 }
@@ -378,6 +380,12 @@ fn address(url: &str, doc_url: &str) -> Option<String> {
     let own = origin_of(doc_url);
     let short = full.strip_prefix(&own).filter(|r| r.starts_with('/')).unwrap_or(&full);
     Some(head(short, MAX_ADDRESS).replace('[', "%5B").replace(']', "%5D"))
+}
+
+/// Digest of where a link leads, as far as an address is ever shown: a new
+/// token in its query is no other place.
+pub fn leads_to(n: &AxNode) -> Option<u64> {
+    n.prop("url").filter(|_| n.role == "link").and_then(|v| v.as_str()).map(|u| digest(&redact_url(u)))
 }
 
 // ---------------------------------------------------------------------------
@@ -833,13 +841,30 @@ impl<'a> Build<'a> {
         let doc = self.doc(d);
         match doc.name(i) {
             "TEXTAREA" => true,
-            // A list that stands open shows its choices, in every view.
-            "SELECT" => self.known(d, i).is_none_or(|n| n.role != "listbox"),
+            // A list that stands open shows its choices, in every view. Which one
+            // is chosen is a value all the same where values are withheld.
+            "SELECT" => !self.open_list(d, i) || self.privacy(d, i) != Privacy::Open,
             "INPUT" => !["checkbox", "radio", "button", "submit", "reset", "image", "file"]
                 .iter()
                 .any(|t| doc.attr(i, "type").is_some_and(|v| v.eq_ignore_ascii_case(t))),
             _ => doc.editor(i) || self.value_role(d, i),
         }
+    }
+
+    /// A `<select>` that stands open on the page.
+    fn open_list(&self, d: usize, i: usize) -> bool {
+        self.doc(d).name(i) == "SELECT" && self.known(d, i).is_some_and(|n| n.role == "listbox")
+    }
+
+    /// What is withheld in element `i` if it is a field whose value is: see
+    /// [`Hush`]. Form fields are not entered: what the browser draws in them is
+    /// never read. A list that stands open is, for its choices.
+    fn withholds(&self, d: usize, i: usize) -> Option<Hush> {
+        if !self.field(d, i) || self.privacy(d, i) == Privacy::Open {
+            return None;
+        }
+        let typed = self.doc(d).editor(i) || (form_field(self.doc(d).name(i)) && !self.open_list(d, i));
+        Some(if typed { Hush::All } else { Hush::Words })
     }
 
     /// Is the element a field by its role?
@@ -866,14 +891,9 @@ impl<'a> Build<'a> {
         }
     }
 
-    /// What entering element `i` withholds, if anything. Form fields are not
-    /// entered: what the browser draws in them is never read.
+    /// What entering element `i` withholds from here on, if anything.
     fn hush(&self, d: usize, i: usize, cx: Cx) -> Option<Hush> {
-        if cx.hush == Hush::All || !self.field(d, i) || self.privacy(d, i) == Privacy::Open {
-            return None;
-        }
-        let typed = self.doc(d).editor(i) || form_field(self.doc(d).name(i));
-        Some(if typed { Hush::All } else { Hush::Words })
+        if cx.hush == Hush::All { None } else { self.withholds(d, i) }
     }
 
     /// Words drawn under node `root` without what stands in fields, for the name
@@ -922,11 +942,9 @@ impl<'a> Build<'a> {
                 // Parents come before their children.
                 for i in 0..doc.len() {
                     let around = doc.parent(i).map_or(Hush::No, |p| hush[p]);
-                    let private = self.field(d, i) && self.privacy(d, i) != Privacy::Open;
-                    hush[i] = if private && (doc.editor(i) || form_field(doc.name(i))) {
-                        Hush::All
-                    } else if private {
-                        around.max(Hush::Words)
+                    let own = self.withholds(d, i);
+                    hush[i] = if let Some(own) = own {
+                        around.max(own)
                     } else if around == Hush::Words && self.native(d, i) {
                         // A button in a list to choose from is shown there.
                         Hush::No
@@ -934,7 +952,7 @@ impl<'a> Build<'a> {
                         around
                     };
                     w.within[i] = hush[i] != Hush::No;
-                    if private {
+                    if own.is_some() {
                         texts.push(doc.typed(i));
                         texts.extend(["value", "aria-valuetext", "aria-valuenow"].iter().filter_map(|a| doc.attr(i, a)));
                         texts.extend(self.known(d, i).map(|n| n.value.as_str()));
@@ -1237,6 +1255,11 @@ impl<'a> Build<'a> {
                 out.flush();
             }
         }
+        // Chrome draws a summary of its own ("Details") where there is none.
+        if name == "DETAILS" && cx.hush != Hush::All && doc.seen(i, cx.clip) && !doc.kids(i).any(|k| doc.name(k) == "SUMMARY") {
+            self.built_in(d, i, 1, out);
+            out.flush();
+        }
         let drop_down = INTERACTIVE.contains(&role) && cx.hush == Hush::Words;
         match name {
             // A form field in a field, a choice in a list.
@@ -1258,6 +1281,15 @@ impl<'a> Build<'a> {
                 }
             }
             "VIDEO" | "AUDIO" => self.media(d, i, cx, out),
+            // Chrome draws its label, which is not in the document's text.
+            "OPTGROUP" => {
+                let label = doc.attr(i, "label").unwrap_or("");
+                if doc.seen(i, cx.clip) && !self.closed_group(d, i) {
+                    self.text(label, None, out);
+                    out.flush();
+                }
+                self.walk_kids(d, i, inner, out);
+            }
             "DETAILS" if doc.attr(i, "open").is_none() => {
                 // Closed: only its summary shows.
                 if let Some(s) = doc.kids(i).find(|k| doc.name(*k) == "SUMMARY") {
@@ -1553,6 +1585,8 @@ impl<'a> Build<'a> {
             && match doc.name(i) {
                 "INPUT" => matches!(kind.as_str(), "checkbox" | "radio" | "file") || doc.reachable(i, clip),
                 "SELECT" | "TEXTAREA" => doc.reachable(i, clip),
+                // A part of a picture has no box of its own.
+                "AREA" => true,
                 _ => false,
             }
     }
@@ -1639,6 +1673,7 @@ impl<'a> Build<'a> {
             ctx: self.ctx(a),
             root: idx.subtree.as_ref().map(|s| s.backend),
             text,
+            to: leads_to(n),
             body,
         }))
     }
@@ -1728,6 +1763,8 @@ impl<'a> Build<'a> {
                 body.push_str(&format!(" shows {}", quoted(text)));
                 by_text = true;
             }
+            // A name its author gave it (`aria-label`) stays when its text goes.
+            by_text |= !ftext.is_empty() && node.is_some_and(|n| n.label_named);
         } else if !ftext.is_empty() {
             // The browser has no name for it (its text may be `aria-hidden`).
             body.push_str(&format!(" {}", quoted(text)));
@@ -1746,8 +1783,26 @@ impl<'a> Build<'a> {
                 body.push_str(&format!(", perhaps for {}", quoted(&hint)));
             }
         }
+        // The browser writes the name of a chosen file beside its button. The
+        // snapshot has it with an invented folder before it.
+        if kind == "file" && tag == "INPUT" {
+            let chosen = doc.typed(i).rsplit(['\\', '/']).next().unwrap_or("");
+            if says(chosen) && self.privacy(d, i) == Privacy::Open {
+                body.push_str(&format!(" = {}", quoted(&head(chosen, MAX_VALUE))));
+                if doc.attr(i, "multiple").is_some() {
+                    // The page shows how many, which nothing here knows.
+                    body.push_str(", the first file");
+                }
+            } else if says(chosen) {
+                body.push_str(" value withheld");
+            }
+        }
         if field && !matches!(role, "checkbox" | "radio" | "button") {
             self.value(d, i, text, holds, &mut body);
+        }
+        // Its choices follow, without saying which is chosen.
+        if private && role == "listbox" && self.inside(d, i, |b, k| b.doc(d).selected(k)).is_some() {
+            body.push_str(" value withheld");
         }
         if let Some(a) = ax.filter(|_| known) {
             // Which choice is chosen is the value of the list around it.
@@ -1762,7 +1817,7 @@ impl<'a> Build<'a> {
         } else if doc.checked(i) {
             body.push_str(" checked");
         }
-        if !drawn {
+        if !drawn && tag != "AREA" {
             body.push_str(" not drawn");
         }
         let h = self.seg(d, i, body, by_text);
@@ -1799,6 +1854,12 @@ impl<'a> Build<'a> {
             }
         }
         false
+    }
+
+    /// Is the group of choices in a list that is closed? They are named on it.
+    fn closed_group(&self, d: usize, i: usize) -> bool {
+        let list = self.doc(d).parent(i);
+        list.is_some_and(|l| self.doc(d).name(l) == "SELECT" && !self.open_list(d, l))
     }
 
     /// Is there text in an element, drawn or not?
@@ -1854,13 +1915,17 @@ impl<'a> Build<'a> {
                         FieldValue::Shown(v) if holds && folded(content).contains(&folded(v)) => {}
                         FieldValue::Shown(v) => {
                             show(body, v);
+                            // "57" is drawn as "57 lb".
+                            if !holds && says(content) && !folded(v).contains(&folded(content)) {
+                                body.push_str(&format!(" shows {}", quoted(content)));
+                            }
                             if v.len() >= MAX_VALUE - 4 {
                                 // The index keeps this much of a value.
                                 body.push_str(" + more: read it with extract");
                             }
                         }
                         // A custom field that shows its choice as text.
-                        FieldValue::Empty if has_words(content) => {
+                        FieldValue::Empty if says(content) => {
                             if !holds {
                                 show(body, content);
                             }
@@ -1883,7 +1948,7 @@ impl<'a> Build<'a> {
             _ => {
                 let filled = around
                     || known.is_some_and(|a| !self.src.idx.expect("has a node").nodes[a].value.is_empty())
-                    || has_words(typed)
+                    || says(typed)
                     || (!form_field(doc.name(i)) && self.has_text(d, i));
                 if filled {
                     body.push_str(" value withheld");
@@ -2086,15 +2151,33 @@ impl<'a> Build<'a> {
             return;
         }
         out.put(self.mark(doc.name(i).to_ascii_lowercase()));
+        self.built_in(d, i, usize::MAX, out);
+    }
+
+    /// The first `most` controls that the browser itself puts into an element.
+    /// The snapshot does not have them.
+    fn built_in(&mut self, d: usize, i: usize, most: usize, out: &mut Sink) {
         let (Some(idx), Some(a)) = (self.src.idx, self.ax(d, i)) else { return };
+        let mut left = most;
         for k in a + 1..idx.nodes[a].end {
+            if left == 0 {
+                return;
+            }
             let n = &idx.nodes[k];
             let Some(b) = n.backend.filter(|_| !n.ignored && INTERACTIVE.contains(&n.role.as_str())) else { continue };
+            // Something of the page's own: the browser added nothing.
+            if most == 1 && self.find(b).is_some() {
+                return;
+            }
+            left -= 1;
             let mut body = n.role.clone();
             if !n.name.is_empty() {
                 body.push_str(&format!(" {}", quoted(&n.name)));
             }
             self.states(k, &n.role, true, &mut body);
+            if self.doc(d).name(i) == "DETAILS" {
+                body.push_str(if self.doc(d).attr(i, "open").is_some() { " expanded" } else { " collapsed" });
+            }
             self.spend(128 + body.len());
             out.put(Seg::Handle(Box::new(Handle {
                 key: b,
@@ -2104,6 +2187,7 @@ impl<'a> Build<'a> {
                 ctx: self.ctx(k),
                 root: idx.subtree.as_ref().map(|s| s.backend),
                 text: None,
+                to: None,
                 body,
             })));
         }
@@ -2238,7 +2322,7 @@ pub fn left_out(src: &Sources<'_>, shown: &view::Shown) -> (usize, bool) {
             let said = match b.ax(d, i).filter(|a| !idx.nodes[*a].ignored) {
                 Some(a) => shown.says(idx, a),
                 // Generated text is in the words of the element it belongs to.
-                None => doc.is_pseudo(i) && doc.parent(i).and_then(|p| b.ax(d, p)).is_some_and(|a| shown.says(idx, a)),
+                None => doc.is_pseudo(i) && doc.parent(i).and_then(|p| b.ax(d, p)).is_some_and(|a| shown.repeats(idx, a, &words)),
             } || of.names.is_some_and(|a| shown.named(idx, a, &words))
                 || of.field.is_some_and(|a| {
                     let value = view::shown_value(idx, a, idx.nodes[a].backend.unwrap_or(0), src.marks);
@@ -2323,6 +2407,7 @@ fn write(l: &Line, loader: &str, fresh: bool, refs: &mut RefTable) -> String {
                     ctx: h.ctx,
                     root: h.root,
                     text: h.text,
+                    to: h.to,
                 };
                 let r = refs.alias_as(e, fresh);
                 (format!("[{r} {}]", h.body), false)
@@ -2485,6 +2570,7 @@ mod tests {
             ctx: 0,
             root: None,
             text: None,
+            to: None,
             body: format!("button {}", quoted(name)),
         }))
     }

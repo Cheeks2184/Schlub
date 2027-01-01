@@ -366,6 +366,21 @@ pub struct Shown {
 }
 
 impl Shown {
+    /// Are these words in what a record shows, of `a` or of anything around it?
+    /// For text a stylesheet writes, which has no node of its own.
+    pub fn repeats(&self, idx: &PageIndex, a: usize, words: &str) -> bool {
+        let mut at = Some(a);
+        while let Some(a) = at {
+            let n = &idx.nodes[a];
+            let said = if n.name.is_empty() && MESSAGE_ROLES.contains(&n.role.as_str()) { &n.text } else { &n.name };
+            if self.nodes.contains(&a) && cap(said, MAX_RECORD_NAME).contains(words) {
+                return true;
+            }
+            at = n.parent;
+        }
+        false
+    }
+
     /// Are these words in what record `a` shows as its name?
     pub fn named(&self, idx: &PageIndex, a: usize, words: &str) -> bool {
         self.nodes.contains(&a) && cap(&idx.nodes[a].name, MAX_RECORD_NAME).contains(words)

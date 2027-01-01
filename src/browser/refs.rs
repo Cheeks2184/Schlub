@@ -62,6 +62,9 @@ pub struct RefEntry {
     /// record. The accessibility text would not do: it leaves out what a page
     /// hides from it, and the index keeps only its beginning.
     pub text: Option<u64>,
+    /// Digest of the address of a link, as far as answers write addresses, for
+    /// one that a line of the page view tells by it.
+    pub to: Option<u64>,
     /// The name as answers may write it, where the browser made `name` with a
     /// withheld value in it. `name` is then for comparing only.
     pub said: Option<String>,
@@ -117,6 +120,7 @@ impl RefTable {
             ctx,
             root,
             text: None,
+            to: None,
             said: None,
         };
         self.alias_as(e, true)
@@ -134,9 +138,11 @@ impl RefTable {
                 && e.name == new.name
                 && e.ctx == new.ctx
                 && (e.text.is_none() || new.text.is_none() || e.text == new.text)
+                && (e.to.is_none() || new.to.is_none() || e.to == new.to)
             {
                 // Once an identity includes the text, it keeps it.
                 e.text = e.text.or(new.text);
+                e.to = e.to.or(new.to);
                 // And what was withheld from its name once stays out of it.
                 e.said = new.said.or(e.said.take());
                 return format!("e{n}");
@@ -237,6 +243,7 @@ mod tests {
             ctx: 0,
             root: None,
             text: Some(super::super::index::digest(words)),
+            to: None,
             said: None,
         };
         let a = t.alias_as(tile("Order 17"), true);

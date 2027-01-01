@@ -1336,6 +1336,7 @@ impl Session {
                 if n.role != entry.role
                     || n.name != entry.name
                     || (entry.ctx != ANY_PLACE && idx.context(i) != entry.ctx)
+                    || entry.to.is_some_and(|to| super::page::leads_to(n) != Some(to))
                     || reworded().await?
                 {
                     return retire(RefState::Changed);

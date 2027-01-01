@@ -88,7 +88,7 @@ The rule is written at `roleless` in `src/browser/page.rs`. It costs nothing bey
 
 ## Tests
 
-`tests/s13b_page_view.rs` (13, with Chrome) and unit tests in `browser::page`, `browser::refs` and `adapter::mcp`. Checked that they fail without the code they cover. For the first version the escape for page text, the withholding of a value without an accessibility node, the row count at a cut and the count of undrawn text were each removed. For the second review's fixes eight were: withholding by place, names made without values, the surroundings of a scoped read, the comparison of drawn words, rows that hold lines of their own, the cut at the page limit, the count of `aria-hidden` text and of repeated labels. For the third review's fixes thirteen were, one for each rule that changed. Each time the matching test failed.
+`tests/s13b_page_view.rs` (14, with Chrome) and unit tests in `browser::page`, `browser::refs` and `adapter::mcp`. Checked that they fail without the code they cover. For the first version the escape for page text, the withholding of a value without an accessibility node, the row count at a cut and the count of undrawn text were each removed. For the second review's fixes eight were: withholding by place, names made without values, the surroundings of a scoped read, the comparison of drawn words, rows that hold lines of their own, the cut at the page limit, the count of `aria-hidden` text and of repeated labels. For the third review's fixes thirteen were, one for each rule that changed, and ten for the fourth's. Each time the matching test failed.
 
 `node probe.mjs <schlub>` tries three rules on pages made by machine, in half a minute: a withheld value in 459 combinations of field and label, pieces of marks spread over random elements, and the count of what a record view leaves out. On the build the third review read it found 51 names with a value in them and 193 copied headings or marks, and counts that were too low. On this one it finds none.
 
@@ -144,6 +144,25 @@ Again mostly two causes: names were cleared by knowing how a browser makes them,
 | `leftOut` missed the text of a custom field without a value, a row of stars, and a hidden text with the words of some label. Found with it: a list marked `aria-hidden` | Anything drawn counts. A label is known by what it labels, never by its words |
 | A page of 220,000 lines of one word took several times what it was counted as | Lines are counted with all they take in memory, and keep no spare room. At most 20 MB a page |
 | `tools_for(bool)`, a public function, had a new parameter | As before. The new one is `tools_offered` |
+
+### Fourth round, nine defects and one remark
+
+No cause from an earlier round came back. Most of these are things a browser draws that are not in the document, or that a line says besides a name.
+
+| Defect | Now |
+| --- | --- |
+| An open `<select>` in a frame told which choice is chosen | It lists the choices and says that the value is withheld, as a closed one does. The other views still tell it |
+| A button with an `aria-label` equal to its text kept its handle when only the text changed | The text counts whenever the name was given by the author |
+| A link kept its handle when its address changed | The address, without its query, is part of what the handle means. A tooltip the line shows counts too |
+| Text a stylesheet adds was taken as said by the record around it, for `leftOut` | Only if the record has those words |
+| `<details>` without a summary was missing, with Chrome's own "Details" button | The browser's own button has a line and a handle |
+| Text that a stylesheet puts after an element came before it: `%12` | In the order in which it is drawn |
+| Of a list number made of several parts, one was read: `: Mix` | All parts: `Step 7: Mix` |
+| Stars and units in custom fields were missing: `= "57"` for `57 lb` | Shown beside the value |
+| A paragraph with bars reads like a table row | **Not changed**, now a known limit. A page can make a real table with the same words, and none of Schlub's own are copied. Escaping every bar would change ordinary text that an agent may have to quote |
+| A control with a long name and many choices exceeds 2,000 bytes a line | The documentation says so. It stays within a default answer |
+
+Going through what else a browser draws by itself, three more were found and fixed: the name of a chosen file, the links in parts of a picture (`<area>`) and the labels of groups in an open list.
 
 ## Found on main, not changed here
 

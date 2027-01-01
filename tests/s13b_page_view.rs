@@ -501,6 +501,47 @@ async fn what_a_line_says_holds_for_its_handle_and_its_field() {
     h.close().await;
 }
 
+/// What is drawn without being in the document, and what a line says besides a
+/// name. Found by the fourth review.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_the_browser_adds_is_read_and_an_address_binds_a_handle() {
+    let h = H::page_view().await;
+    h.go("drawn").await;
+    let d = h.read().await;
+    let page = text(&d);
+    for line in ["Rate 12%", "$400 per year", "Step 7: Mix", "Step 8: Bake"] {
+        assert!(page.lines().any(|l| l == line), "{line}: {page}");
+    }
+    assert!(page.contains("\"Rating\" = \"★★★☆☆\"") && page.contains("\"Weight\" = \"57\" shows \"57 lb\""), "{page}");
+    // A chosen file, a part of a picture, a label in a list.
+    for words in ["button \"Receipt\" = \"receipt.pdf\"]", "link \"North\" /north]", "listbox \"Open here\"] Mugs\n"] {
+        assert!(page.contains(words), "{words}: {page}");
+    }
+    // An open list tells its choice, but not where values are withheld.
+    assert!(page.contains("option \"Medium\" selected]") && page.contains("listbox \"Framed size\" value withheld]"), "{page}");
+    assert_eq!(page.matches("option \"Medium\"").count() - 1, page.matches("option \"Medium\"]").count(), "{page}");
+    // Generated text is not in the name of this button.
+    let s = h.ok("observe", json!({"view": "semantic", "scope": {"css": "section"}})).await;
+    assert_eq!(s["leftOut"]["texts"], 1, "{s}");
+    // Chrome's own summary opens and closes.
+    let r = handle(page, "button \"Details\" collapsed").unwrap();
+    h.ok("act", json!({"kind": "click", "target": {"ref": r}})).await;
+    let d = h.read().await;
+    assert!(text(&d).contains(" expanded]\nRecipe\n"), "{d}");
+    // A new token in an address is no other place. Another path is.
+    let of = |w: &str| handle(text(&d), w).unwrap();
+    let (order, link, gear) = (of("button \"Order 17\""), of("link \"Show\" /apple"), of("titled \"Delete 17\""));
+    h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "New token"}})).await;
+    h.ok("act", json!({"kind": "click", "target": {"ref": link}})).await;
+    assert_eq!(h.read().await["title"], "went to /apple");
+    h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Swap"}})).await;
+    for r in [order, link, gear] {
+        let o = h.call("act", json!({"kind": "click", "target": {"ref": r}})).await;
+        assert_eq!((code(&o), o.effect), ("stale_ref", Effect::None), "{}", show(&o));
+    }
+    h.close().await;
+}
+
 /// R7: sizes no ordinary page has are answered in time and within the budget,
 /// and the answer says what is missing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

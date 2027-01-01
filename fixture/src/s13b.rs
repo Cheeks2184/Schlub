@@ -23,6 +23,10 @@
 //! * `/s13b/odd`: cases a review found: a box whose name says less than its
 //!   text, an open list with a button and choices, a label of a field nobody
 //!   can see, a transparent field, a hint of 33,000 characters.
+//! * `/s13b/drawn`: what is drawn and is not in the document: text before and
+//!   after an element, counters, Chrome's own "Details". Units in custom fields.
+//!   Lists that stand open, one of them in a frame. Names and addresses that
+//!   change while a name stays.
 //! * `/s13b/large?kind=K`: `rows`, `row` (one line of buttons), `text` (one
 //!   5 MB paragraph), `deep`, `frames`, `table`, `busy` (never stops changing).
 
@@ -88,6 +92,7 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx) -> i
         "lazy" => LAZY.to_string(),
         "tile" => TILE.to_string(),
         "odd" => ODD.to_string(),
+        "drawn" => DRAWN.to_string(),
         "large" => large(query_param(&req.query, "kind").unwrap_or("rows")),
         _ => return respond(stream, "404 Not Found", "text/plain", "", b"not found").await,
     };
@@ -246,6 +251,21 @@ document.getElementById('end').append('word '.repeat(300), ' bin 17');
 document.getElementById('nested').innerHTML = Array(40).fill('<div role="combobox" aria-expanded="true" aria-label="' + 'L'.repeat(950) + '">').join('') + '<button>Innermost</button>' + '</div>'.repeat(40);
 document.getElementById('wide').innerHTML = Array.from({length: 60}, (_, i) => '<tr>' + Array.from({length: 40}, (_, k) => `<td>c${i}.${k}</td>`).join('') + '</tr>').join('');
 document.getElementById('tall').innerHTML = Array.from({length: 5}, (_, i) => `<tr><td>r${i}</td><td><iframe height="40" srcdoc="${'<p>a line of its own</p>'.repeat(40)}"></iframe></td></tr>`).join('');</script>"##;
+
+const DRAWN: &str = r##"<style>.rate::after{content:"%"} .price::before{content:"$"} .price::after{content:" per year"} .step li::marker{content:"Step " counter(list-item) ": "}
+.buy::before{content:"$6 "}</style><h1>Drawn</h1><p>Rate <span class="rate">12</span></p><p class="price">400</p><ol class="step" start="7"><li>Mix</li><li>Bake</li></ol>
+<div role="combobox" aria-expanded="false" aria-label="Rating">★★★☆☆</div><p></p><div role="spinbutton" tabindex="0" aria-label="Weight" aria-valuenow="57">57 lb</div>
+<details id="bare"><p>Recipe</p></details><section><button class="buy" aria-label="Buy">Buy</button></section>
+<select size="5" aria-label="Open here"><optgroup label="Mugs"><option>Small<option selected>Medium</optgroup></select>
+<input type="file" aria-label="Receipt" id="file"><map name="m"><area href="/north" alt="North" shape="rect" coords="0,0,20,20"></map>
+<img usemap="#m" width="40" height="40" alt="Map" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>">
+<iframe title="Lists" srcdoc="<select size=3 aria-label='Framed size'><option>Small<option selected>Medium</select>"></iframe>
+<button id="order" aria-label="Order 17" onclick="document.title = 'pressed ' + this.textContent">Order 17</button>
+<a id="product" href="/apple?t=1" onclick="event.preventDefault(); document.title = 'went to ' + this.pathname">Show</a>
+<div id="gear" title="Delete 17" onclick="document.title = 'gear'">⚙</div>
+<button onclick="product.href = '/apple?t=2'">New token</button>
+<button onclick="order.textContent = 'Order 42'; product.href = '/pear'; gear.title = 'Delete 42'">Swap</button>
+<script>const t = new DataTransfer(); t.items.add(new File(['x'], 'receipt.pdf')); file.files = t.files;</script>"##;
 
 fn large(kind: &str) -> String {
     let write = match kind {

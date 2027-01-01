@@ -204,6 +204,8 @@ pub struct Doc<'a> {
     checked: Vec<bool>,
     selected: Vec<bool>,
     pseudo: Vec<bool>,
+    /// All the text of each generated element.
+    joined: HashMap<u32, String>,
     closed_root: Vec<bool>,
     /// Nodes in a shadow tree, open or closed. Their roots are not in the
     /// snapshot: what stands in one is a child of its host.
@@ -299,6 +301,23 @@ impl<'a> Doc<'a> {
                 *slot = Some(row as u32);
             }
         }
+        // What a stylesheet writes may have a row for each part of it: "Step ",
+        // the number and ": ". A text node has all its text in one.
+        let pseudo = flags(&n["pseudoType"]);
+        let mut joined: HashMap<u32, String> = HashMap::new();
+        for (row, i) in list(&l["nodeIndex"]).iter().enumerate() {
+            if let (Some(i), Some(t)) = (i.as_u64().filter(|i| pseudo.get(*i as usize) == Some(&true)), texts.get(row)) {
+                joined.entry(i as u32).or_default().push_str(t);
+            }
+        }
+        // And it stands first in the element, whatever its place: only what comes
+        // after the content is read after it.
+        for p in 0..len {
+            let own = &mut kids[first[p] as usize..first[p + 1] as usize];
+            if own.iter().any(|k| pseudo[*k as usize]) {
+                own.sort_by_key(|k| if !pseudo[*k as usize] { 1 } else { 2 * u8::from(names[*k as usize] == "::after") });
+            }
+        }
         let styles = list(&l["styles"]).iter().map(|r| std::array::from_fn(|k| r[k].as_i64().unwrap_or(-1))).collect();
         let bounds = list(&l["bounds"])
             .iter()
@@ -319,7 +338,8 @@ impl<'a> Doc<'a> {
             clickable: flags(&n["isClickable"]),
             checked: flags(&n["inputChecked"]),
             selected: flags(&n["optionSelected"]),
-            pseudo: flags(&n["pseudoType"]),
+            pseudo,
+            joined,
             closed_root,
             shadow,
             editor: Vec::new(),
@@ -378,8 +398,9 @@ impl<'a> Doc<'a> {
     /// what stands in fields and editors. It says whether an element still
     /// shows what a line of the page view said of it (`refs::RefEntry::text`),
     /// so it depends on the words alone, not on how they are spread over
-    /// elements. One pass: the digest of an element is put together from
-    /// those of its children.
+    /// elements. Its own `aria-label` and `title` count too: a line tells a
+    /// symbol or an empty box by them. One pass: the digest of an element is
+    /// put together from those of its children.
     pub fn words(&self) -> Vec<Option<u64>> {
         let len = self.len();
         let mut clips: Vec<Clip> = Vec::with_capacity(len);
@@ -403,7 +424,11 @@ impl<'a> Doc<'a> {
             }
             sums[i] = sum;
         }
-        (0..len).map(|i| (self.has_box(i) || sums[i].count > 0).then(|| sums[i].hash.max(1))).collect()
+        let told = |i: usize| {
+            let own = ["aria-label", "title"].iter().filter_map(|a| self.attr(i, a));
+            own.fold(sums[i].hash, |h, v| h.rotate_left(17) ^ super::index::digest(v)).max(1)
+        };
+        (0..len).map(|i| (self.has_box(i) || sums[i].count > 0).then(|| told(i))).collect()
     }
 
     pub fn len(&self) -> usize {
@@ -450,7 +475,10 @@ impl<'a> Doc<'a> {
     }
 
     /// Text as drawn, or `None` when the node has no box.
-    pub fn text(&self, i: usize) -> Option<&'a str> {
+    pub fn text(&self, i: usize) -> Option<&str> {
+        if let Some(t) = self.joined.get(&(i as u32)) {
+            return Some(t);
+        }
         self.laid[i].and_then(|r| self.texts.get(r as usize).copied())
     }
 
