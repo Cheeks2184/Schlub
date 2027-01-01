@@ -234,12 +234,17 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx, shut
             }
             respond_json(stream, &PollJson { version: (v + 1).min(POLL_VERSIONS) }).await
         }
-        // `/s3/hold?ms=N`: an answer that takes that long (the `late` page's request).
+        // `/s3/hold?ms=N`: an answer that takes that long (the `late` page's
+        // request). `page=1` makes it a page, for a link to a slow site.
         ("GET", "/s3/hold") => {
             let Ok(ms) = param_u32(query, "ms", 0, MAX_LATE_MS) else { return bad_request(stream).await };
             tokio::select! {
                 _ = tokio::time::sleep(Duration::from_millis(ms.into())) => {}
                 _ = shutdown.changed() => return Ok(()),
+            }
+            if query_param(query, "page") == Some("1") {
+                let html = document("hold", "Statement", 1, "", "<h1>Statement</h1>", HOLD_JS);
+                return respond(stream, "200 OK", "text/html; charset=utf-8", "", html.as_bytes()).await;
             }
             respond_no_content(stream).await
         }
@@ -324,6 +329,7 @@ pub fn page_html(name: &str, query: &str) -> Result<String, PageError> {
         "findedge" => findedge_page(query, seed)?,
         "covered" => covered_page(query, seed)?,
         "covered-help" => covered_help_page(seed),
+        "busy" => busy_page(query, seed)?,
         _ => return Err(PageError::NotFound),
     };
     Ok(html)
@@ -1510,6 +1516,99 @@ document.getElementById('ok').addEventListener('click', () => tip.close());
 "##;
     document("covered-help", "Help", seed, "", body, script)
 }
+
+// ---------------------------------------------------------------------------------------
+// busy: a page that works for a known time right after its input (issue #28)
+// ---------------------------------------------------------------------------------------
+
+/// The browser reports the input as handled at once, and the page's main thread
+/// is then busy for `ms` (default 2000, at most 20,000), so no read of the page
+/// is answered meanwhile. It stands for laying out thousands of rows on a slow
+/// machine, without depending on how fast the machine is. Work longer than
+/// 500 ms records `working` at that point, so a test knows that the input was
+/// handled and the page is busy. `Save` records `save`. Typing in `Name` works
+/// for `typing` ms (default `ms`, at most 2000). Both show their result at
+/// once, so it is on the page before the work starts. Dragging from `Handle`
+/// works once when the pointer reaches `Shelf`; letting go records `released`.
+/// `then` is what the page does when the work ends: nothing, `alert`, `leave`
+/// (loads `plain`) or `close` (closes its own tab, which a browser allows only
+/// in a tab that a page opened: follow `Another tab` first). `during=input` works inside
+/// the input's own handler instead, so the browser has not yet reported the
+/// input as handled. `Statement` leads to a page the server takes 2 s to send.
+/// Starting to drag `Parcel` leads there too, with the drag still under way.
+fn busy_page(query: &str, seed: u32) -> Result<String, PageError> {
+    let ms = param_u32(query, "ms", 2000, 20_000)?;
+    let typing = param_u32(query, "typing", ms.min(2000), 20_000)?;
+    let then = match query_param(query, "then") {
+        None => "",
+        Some("alert") => "alert('Saved');",
+        Some("leave") => "location.href = '/s3/plain';",
+        Some("close") => "window.close();",
+        Some(_) => return Err(PageError::BadRequest),
+    };
+    let during_input = match query_param(query, "during") {
+        None => false,
+        Some("input") => true,
+        Some(_) => return Err(PageError::BadRequest),
+    };
+    let body = r##"<h1>Busy</h1>
+<label for="name">Name</label> <input id="name" type="text">
+<button type="button" id="save">Save</button>
+<button type="button" id="handle">Handle</button>
+<button type="button" id="shelf">Shelf</button>
+<button type="button" id="parcel" draggable="true">Parcel</button>
+<p><a href="" target="_blank" rel="opener">Another tab</a> <a href="/s3/hold?ms=2000&amp;page=1">Statement</a></p>
+<p role="status" id="result"></p>"##;
+    let script = format!(
+        r##"const resultEl = document.getElementById('result');
+let saves = 0;
+const spin = (ms) => {{ const end = performance.now() + ms; while (performance.now() < end) {{}} }};
+// The work runs in the frame after the input, as laying out new rows does. The
+// input's own handler takes 50 ms first: that makes a frame due, and Chrome
+// then draws it before anything else, so no read slips in between the input
+// and the work (0 of 96 tries; a timer or a message alone let every click's
+// read through, because Chrome puts such tasks off after input).
+const work = (ms) => {{
+  const run = () => {{
+    spin(Math.min(ms, 500));
+    if (ms > 500) {{ ledger('working'); spin(ms - 500); }}
+    {then}
+  }};
+  if ({during_input}) return run();
+  requestAnimationFrame(run);
+  spin(50);
+}};
+document.getElementById('save').addEventListener('click', () => {{
+  ledger('save');
+  resultEl.textContent = 'Saved ' + (++saves);
+  work({ms});
+}});
+document.getElementById('name').addEventListener('input', (e) => {{
+  resultEl.textContent = 'Name is ' + e.target.value;
+  work({typing});
+}});
+let dragging = false;
+document.getElementById('handle').addEventListener('mousedown', () => {{ dragging = true; }});
+document.getElementById('shelf').addEventListener('mousemove', () => {{ if (dragging) {{ dragging = false; work({ms}); }} }});
+document.getElementById('shelf').addEventListener('mouseup', () => ledger('released'));
+document.getElementById('parcel').addEventListener('dragstart', (e) => {{
+  e.dataTransfer.setData('text/plain', 'parcel');
+  ledger('dragstart');
+  location.href = '/s3/hold?ms=2000&page=1';
+}});
+"##
+    );
+    Ok(document("busy", "Busy", seed, "", body, &script))
+}
+
+/// The page `/s3/hold?page=1` sends takes a drop anywhere and records each
+/// drag event it receives as `dragged`: a drag that began on the page before it
+/// must not end here.
+const HOLD_JS: &str = r##"
+for (const type of ['dragenter', 'dragover', 'drop']) {
+  document.addEventListener(type, (e) => { e.preventDefault(); ledger('dragged', type); });
+}
+"##;
 
 // ---------------------------------------------------------------------------------------
 // huge: S4a scale coverage

@@ -104,8 +104,10 @@ pub struct PageState {
     /// (`act::settle_input`): the instant that settle was measured from.
     pub input_settled_from: Option<Instant>,
     /// Document (top loader, and the target's node key, which names its frame
-    /// document) whose dispatch guard could not be read back after input: it
-    /// is removed before the next action (`act::disarm_unread_guard`).
+    /// document) whose dispatch guard was armed and has not been read back:
+    /// set before arming, cleared by the read. One that stays (the page was
+    /// busy past the deadline, or the action was cancelled) is removed before
+    /// the next action sends anything (`act::disarm_unread_guard`).
     pub guard_unread: Option<(String, i64)>,
     /// Document (loader) whose accessibility tree was too large to read whole
     /// (S4a scale), with its element count at the time. Later whole-page reads
@@ -529,9 +531,25 @@ impl Session {
     /// [`Session::page_in`] with a frame session's detach reported as such
     /// (`CdpError::Detached`), for callers that tell the two apart.
     pub(crate) async fn page_in_raw(&self, sid: &str, method: &str, params: Value, deadline: Instant) -> Result<Value, CdpError> {
+        self.page_sent(sid, method, params, deadline, || ()).await
+    }
+
+    /// [`Session::page_in_raw`], calling `sent` at the moment the command is on
+    /// its way: from then on the browser will run it, whatever becomes of this
+    /// call. Dropped or failed before that, the command was never sent.
+    pub(crate) async fn page_sent(
+        &self,
+        sid: &str,
+        method: &str,
+        params: Value,
+        deadline: Instant,
+        sent: impl FnOnce(),
+    ) -> Result<Value, CdpError> {
         let opened_before = self.state.with(|s| s.dialogs);
         let mut rx = self.state.subscribe();
-        let reply = self.conn.enqueue(method, params, Some(sid), deadline).await?.reply(deadline);
+        let queued = self.conn.enqueue(method, params, Some(sid), deadline).await?;
+        sent();
+        let reply = queued.reply(deadline);
         tokio::pin!(reply);
         loop {
             rx.borrow_and_update();
