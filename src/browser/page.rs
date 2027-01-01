@@ -38,8 +38,8 @@ use std::collections::{HashMap, HashSet};
 
 use super::drawn::{Clip, Doc, Rect};
 use super::frames::{key, slot_of};
-use super::index::{MAX_NAME, MAX_VALUE, PageIndex};
-use super::refs::{ANY_PLACE, RefEntry, RefTable, text_digest};
+use super::index::{AxNode, MAX_NAME, MAX_VALUE, PageIndex};
+use super::refs::{ANY_PLACE, RefEntry, RefTable};
 use super::view::{self, FieldValue, INTERACTIVE, PageMarks, STATES, VALUE_ROLES};
 use crate::policy::{origin_of, redact_url};
 
@@ -56,37 +56,30 @@ const MAX_QUOTED: usize = MAX_NAME;
 /// Longest address and longest hint for an unnamed control (bytes).
 const MAX_ADDRESS: usize = 200;
 const MAX_HINT: usize = 60;
-/// Lines one table row may have and still be written as one.
+/// Most elements looked at for one `aria-labelledby` name.
+const MAX_LABELS: usize = 32;
+/// Lines the cells of a table row may have, beyond one each, and still be
+/// written as one row.
 const MAX_ROW_LINES: usize = 30;
 
-/// First words of Schlub's marks that carry no handle.
-pub const MARK_WORDS: &[&str] = &[
+/// First words of Schlub's marks that carry no handle and are not the kind of a
+/// control. Those come from the lists that name the controls ([`is_mark_word`]),
+/// so a role added there is covered here; [`write`] checks every mark it writes.
+const MARK_WORDS: &[&str] = &[
     "alert",
     "audio",
-    "button",
     "canvas",
-    "checkbox",
     "clickable",
-    "combobox",
-    "date",
     "dialog",
     "editable",
     "end",
     "frame",
     "image",
-    "link",
-    "listbox",
     "meter",
-    "option",
     "page",
     "part",
     "progressbar",
-    "radio",
-    "slider",
-    "spinbutton",
     "status",
-    "textbox",
-    "time",
     "video",
 ];
 
@@ -134,14 +127,22 @@ impl Seg {
 enum Kind {
     Plain,
     Heading(u8),
-    /// A row of the table with this number.
-    Row(u32),
+}
+
+/// Where a line stands in a table.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Row {
+    table: u32,
+    /// The row begins with this line. A row takes several when it is longer
+    /// than a line, or when a cell holds lines of its own.
+    starts: bool,
 }
 
 /// One line of the page.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Line {
     kind: Kind,
+    row: Option<Row>,
     segs: Vec<Seg>,
     /// Continues the line before it, which was too long for one.
     more: bool,
@@ -160,6 +161,11 @@ impl Line {
             }
         }
         out
+    }
+
+    /// Does a table row begin here?
+    fn begins_row(&self) -> bool {
+        self.row.is_some_and(|r| r.starts) && !self.more
     }
 
     fn has_handle(&self) -> bool {
@@ -241,7 +247,13 @@ fn reads_as_mark(rest: &str) -> bool {
         return true;
     }
     let word: String = std::iter::once(first).chain(it.take_while(|c| c.is_alphabetic())).take(16).collect::<String>().to_lowercase();
-    MARK_WORDS.iter().any(|w| word.starts_with(w))
+    is_mark_word(&word)
+}
+
+/// Does one of Schlub's marks begin with this word (or the start of it)?
+fn is_mark_word(word: &str) -> bool {
+    let kinds = PICKERS.iter().map(|p| p.1.split(' ').next().unwrap_or(p.1));
+    MARK_WORDS.iter().chain(INTERACTIVE).chain(VALUE_ROLES).copied().chain(kinds).any(|w| word.starts_with(w))
 }
 
 /// Opening brackets, and characters that look like one.
@@ -287,17 +299,19 @@ fn has_words(s: &str) -> bool {
     s.chars().any(char::is_alphanumeric)
 }
 
-/// Is the element a text editor of the page's own making?
-fn editable(doc: &Doc<'_>, i: usize) -> bool {
-    doc.attr(i, "contenteditable").is_some_and(|v| !v.eq_ignore_ascii_case("false"))
-}
-
 /// The role of a field of the page's own making, as its author wrote it. Asked
 /// only where the accessibility tree has nothing on the element (behind a
 /// dialog, in a frame read by snapshot, on a page too large): what stands in
-/// such a field is a value there too.
-fn field_role<'a>(doc: &Doc<'a>, i: usize) -> Option<&'a str> {
-    doc.attr(i, "role").and_then(|r| r.split_whitespace().next()).filter(|r| VALUE_ROLES.contains(r))
+/// such a field is a value there too. An author may list several roles, of
+/// which the browser takes the first it knows: any of them counts here.
+fn field_role(doc: &Doc<'_>, i: usize) -> Option<&'static str> {
+    let named = doc.attr(i, "role")?;
+    named.split_ascii_whitespace().find_map(|r| VALUE_ROLES.iter().copied().find(|v| v.eq_ignore_ascii_case(r)))
+}
+
+/// An element that is a form field by its name.
+fn form_field(name: &str) -> bool {
+    matches!(name, "INPUT" | "TEXTAREA" | "SELECT")
 }
 
 /// The first `max` bytes with an ellipsis, cut between words when possible.
@@ -376,15 +390,15 @@ impl Sink {
     }
 
     fn flush(&mut self) {
-        self.flush_as(Kind::Plain);
+        self.flush_as(Kind::Plain, None);
     }
 
-    fn flush_as(&mut self, kind: Kind) {
+    fn flush_as(&mut self, kind: Kind, row: Option<Row>) {
         self.last = None;
         self.gap = false;
         let segs = std::mem::take(&mut self.segs);
         if !segs.is_empty() {
-            self.line(Line { kind, segs, more: false });
+            self.line(Line { kind, row, segs, more: false });
         }
     }
 
@@ -402,7 +416,7 @@ impl Sink {
             *used = 0;
             if !cur.is_empty() {
                 // `take` leaves no spare room behind in the finished line.
-                self.lines.push(Line { kind: l.kind, segs: std::mem::take(cur), more });
+                self.lines.push(Line { kind: l.kind, row: l.row, segs: std::mem::take(cur), more });
                 more = true;
             }
         };
@@ -450,10 +464,54 @@ impl Sink {
         self.lines.into_iter().flat_map(|l| l.segs).collect()
     }
 
-    fn append(&mut self, lines: Vec<Line>) {
+    /// Add finished lines, with `first` before the content of the first. They
+    /// pass through [`Sink::line`] again: a mark before a full line makes it
+    /// too long, and forty of them, one around the other, made a line no
+    /// answer could hold.
+    fn append(&mut self, mut lines: Vec<Line>, first: Option<Seg>) {
         self.flush();
-        self.lines.extend(lines);
+        if let (Some(l), Some(s)) = (lines.first_mut(), first) {
+            l.segs.insert(0, s);
+        }
+        for l in lines {
+            self.line(l);
+        }
     }
+}
+
+/// What may be written of what stands in a field whose value is withheld. It is
+/// decided when the field is entered, before anything in it is read, so that no
+/// name, hint or count is made from it on the way.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Hush {
+    /// Not in such a field.
+    No,
+    /// In a field by its role, such as a list to choose from: its choices and
+    /// buttons, as the other views list them, and no text.
+    Words,
+    /// Where text is typed: nothing but form fields, each under its own rule.
+    All,
+}
+
+/// May the value of a field be shown?
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Privacy {
+    Open,
+    /// It is a protected field.
+    Protected,
+    /// It was not searched for protected fields, or not with certainty.
+    Unsearched,
+}
+
+/// Counts of what is strictly inside each node of a document.
+#[derive(Debug)]
+struct Inside {
+    /// Elements that can be operated.
+    ops: Vec<u32>,
+    /// Table rows.
+    rows: Vec<u32>,
+    /// Fields whose value is withheld.
+    private: Vec<u32>,
 }
 
 /// What a walk carries down.
@@ -473,6 +531,12 @@ struct Cx {
     row: bool,
     /// In a part whose controls the browser does not offer yet.
     lazy: bool,
+    hush: Hush,
+}
+
+impl Cx {
+    const TOP: Cx =
+        Cx { clip: Clip::OPEN, depth: 0, inside: false, mute: false, items: false, table: 0, row: false, lazy: false, hush: Hush::No };
 }
 
 /// What [`build`] reads from.
@@ -492,10 +556,14 @@ pub struct Sources<'a> {
 struct Build<'a> {
     src: &'a Sources<'a>,
     by_slot: HashMap<u32, usize>,
-    /// Operable elements and table rows strictly inside each node, by document.
-    ops: HashMap<usize, (Vec<u32>, Vec<u32>)>,
+    /// What is inside each node, by document.
+    counts: HashMap<usize, Inside>,
+    /// Digests of the words drawn in each node, by document ([`Doc::words`]).
+    words: HashMap<usize, Vec<Option<u64>>>,
     /// `id` attributes, by document, for labels.
     ids: HashMap<usize, HashMap<&'a str, usize>>,
+    /// `<label for>` elements by the field they name, by document.
+    labels: HashMap<usize, HashMap<&'a str, Vec<usize>>>,
     /// Shown already: an open modal dialog comes first.
     moved: HashSet<(usize, usize)>,
     page: Page,
@@ -511,28 +579,20 @@ struct Build<'a> {
 
 /// Write the page as lines.
 pub fn build(src: &Sources<'_>) -> Page {
-    let by_slot = src.docs.iter().enumerate().filter_map(|(i, (s, _))| Some(((*s)?, i))).collect();
-    let mut b = Build {
-        src,
-        by_slot,
-        ops: HashMap::new(),
-        ids: HashMap::new(),
-        moved: HashSet::new(),
-        page: Page::default(),
-        tables: 0,
-        bytes: 0,
-        cut: false,
-        last_text: String::new(),
-        sections: src.idx.map(PageIndex::sections).unwrap_or_default(),
-        scope: None,
-    };
+    let mut b = Build::new(src);
+    b.sections = src.idx.map(PageIndex::sections).unwrap_or_default();
     b.scope = src.scope.and_then(|k| b.find(k));
     let mut out = Sink::default();
-    let top = Cx { clip: Clip::OPEN, depth: 0, inside: false, mute: false, items: false, table: 0, row: false, lazy: false };
+    let top = Cx::TOP;
     match src.scope {
         Some(_) => {
             if let Some((d, i)) = b.scope {
-                b.walk(d, i, top, &mut out);
+                let cx = b.around(d, i);
+                b.walk(d, i, cx, &mut out);
+                out.flush();
+                if out.lines.is_empty() && cx.hush != Hush::No {
+                    out.put(Seg::Mark("part of a field: value withheld".into()));
+                }
             }
         }
         None => {
@@ -570,6 +630,25 @@ pub fn build(src: &Sources<'_>) -> Page {
 }
 
 impl<'a> Build<'a> {
+    fn new(src: &'a Sources<'a>) -> Build<'a> {
+        Build {
+            src,
+            by_slot: src.docs.iter().enumerate().filter_map(|(i, (s, _))| Some(((*s)?, i))).collect(),
+            counts: HashMap::new(),
+            words: HashMap::new(),
+            ids: HashMap::new(),
+            labels: HashMap::new(),
+            moved: HashSet::new(),
+            page: Page::default(),
+            tables: 0,
+            bytes: 0,
+            cut: false,
+            last_text: String::new(),
+            sections: Vec::new(),
+            scope: None,
+        }
+    }
+
     fn doc(&self, d: usize) -> &'a Doc<'a> {
         &self.src.docs[d].1
     }
@@ -608,6 +687,221 @@ impl<'a> Build<'a> {
             .copied()
     }
 
+    /// What the walk of the whole page would bring to node `i`: a part is read
+    /// under the same rules. Without this, a paragraph in an editor would be
+    /// plain text, and hidden text would be shown, once asked for alone.
+    fn around(&mut self, d: usize, i: usize) -> Cx {
+        let doc = self.doc(d);
+        let mut cx = Cx::TOP;
+        // A frame nobody can see shows nothing.
+        let mut at = d;
+        while let Some((od, o)) = self.embedded_by(at) {
+            let owner = self.doc(od);
+            cx.clip.transparent |= !owner.seen(o, owner.clip_around(o));
+            at = od;
+        }
+        let mut path = vec![i];
+        while let Some(p) = doc.parent(path[path.len() - 1]) {
+            path.push(p);
+        }
+        for w in path.windows(2).rev() {
+            let (child, k) = (w[0], w[1]);
+            let name = doc.name(k);
+            let ax = self.ax(d, k);
+            let shut = name == "DETAILS" && doc.attr(k, "open").is_none() && doc.name(child) != "SUMMARY";
+            let skipped = doc.style(k).is_some_and(|s| s.skipped);
+            if let Some(h) = self.hush(d, k, cx) {
+                cx.hush = h;
+            }
+            if self.native(d, k) {
+                cx.inside = true;
+            } else if self.roleless(d, k, cx, ax) {
+                cx.inside = doc.editor(k);
+                cx.items = false;
+            } else if doc.clickable(k) && !cx.inside && matches!(name, "UL" | "OL" | "MENU" | "TABLE" | "TBODY") {
+                cx.items = true;
+            }
+            cx.clip = doc.clip(k, cx.clip);
+            cx.clip.transparent |= shut || skipped;
+        }
+        cx
+    }
+
+    /// The frame element that shows document `d`.
+    fn embedded_by(&self, d: usize) -> Option<(usize, usize)> {
+        let (idx, slot) = (self.src.idx?, self.src.docs[d].0?);
+        let f = idx.frames.iter().find(|f| idx.nodes[f.root].backend.is_some_and(|b| slot_of(b) == slot))?;
+        self.find(idx.nodes[f.owner].backend?).filter(|o| o.0 != d)
+    }
+
+    /// The accessibility node of an element that Chrome offers as one.
+    fn known(&self, d: usize, i: usize) -> Option<&'a AxNode> {
+        self.ax(d, i).map(|a| &self.src.idx.expect("has a node").nodes[a]).filter(|n| !n.ignored)
+    }
+
+    // ---- withheld values -------------------------------------------------------
+
+    /// Does the element hold a value: a form field, a field of the page's own
+    /// making, or an editor?
+    fn field(&self, d: usize, i: usize) -> bool {
+        let doc = self.doc(d);
+        match doc.name(i) {
+            "TEXTAREA" => true,
+            // A list that stands open shows its choices, in every view.
+            "SELECT" => self.known(d, i).is_none_or(|n| n.role != "listbox"),
+            "INPUT" => !["checkbox", "radio", "button", "submit", "reset", "image", "file"]
+                .iter()
+                .any(|t| doc.attr(i, "type").is_some_and(|v| v.eq_ignore_ascii_case(t))),
+            _ => doc.editor(i) || self.value_role(d, i),
+        }
+    }
+
+    /// Is the element a field by its role?
+    fn value_role(&self, d: usize, i: usize) -> bool {
+        match self.known(d, i) {
+            Some(n) => VALUE_ROLES.contains(&n.role.as_str()),
+            None => field_role(self.doc(d), i).is_some(),
+        }
+    }
+
+    /// The one withholding rule ([`view::shown_value`]) for an element of the
+    /// snapshot. The search for protected fields covers the top document and
+    /// cannot look into a closed shadow root; where it did not look, nothing
+    /// says that a field is not protected.
+    fn privacy(&self, d: usize, i: usize) -> Privacy {
+        let doc = self.doc(d);
+        let Some(k) = self.key(d, i) else { return Privacy::Unsearched };
+        if self.src.marks.protected.contains(&k) || doc.attr(i, "type").is_some_and(|t| t.eq_ignore_ascii_case("password")) {
+            Privacy::Protected
+        } else if self.src.docs[d].0 != Some(0) || self.src.marks.withhold_values || doc.in_closed_root(i) {
+            Privacy::Unsearched
+        } else {
+            Privacy::Open
+        }
+    }
+
+    /// What entering element `i` withholds, if anything. Form fields are not
+    /// entered: what the browser draws in them is never read.
+    fn hush(&self, d: usize, i: usize, cx: Cx) -> Option<Hush> {
+        if cx.hush == Hush::All || !self.field(d, i) || self.privacy(d, i) == Privacy::Open {
+            return None;
+        }
+        let typed = self.doc(d).editor(i) || form_field(self.doc(d).name(i));
+        Some(if typed { Hush::All } else { Hush::Words })
+    }
+
+    /// Words drawn under node `root` without what stands in fields, for the name
+    /// of element `but`.
+    fn own_words(&self, d: usize, root: usize, but: usize) -> String {
+        let doc = self.doc(d);
+        let (mut out, mut stack, mut steps) = (String::new(), vec![root], 0);
+        while let Some(k) = stack.pop() {
+            steps += 1;
+            if out.len() > MAX_NAME || steps > MAX_NAME {
+                break;
+            }
+            // Field `but` is the one that is named: its own text is no name either.
+            if k == but && k != root || self.field(d, k) {
+                continue;
+            }
+            if let Some(t) = doc.text(k) {
+                out.push_str(&head(t, MAX_NAME));
+                out.push(' ');
+            }
+            stack.extend(doc.kids(k).rev());
+        }
+        squeeze(&out).trim().to_string()
+    }
+
+    /// The accessible name of an element, as far as it may be written. Browsers
+    /// make names from content and labels, and what stands in a field there
+    /// becomes part of the name ("Send 250 to"). Where a value is withheld in
+    /// anything the name may have been made from, it is made again without it.
+    fn name(&mut self, d: usize, i: usize) -> String {
+        let Some(n) = self.known(d, i).filter(|n| !n.name.is_empty()) else { return String::new() };
+        let doc = self.doc(d);
+        if self.counts(d).private[0] == 0 {
+            return n.name.clone();
+        }
+        // In the order in which they count (accname-1.2), the author's own
+        // words in attributes aside. Which of them the browser used is not
+        // known, so all are looked at.
+        let mut ids = doc.attr(i, "aria-labelledby").unwrap_or("").split_ascii_whitespace();
+        let mut from: Vec<usize> = ids.by_ref().take(MAX_LABELS).filter_map(|id| self.by_id(d, id)).collect();
+        let too_many = ids.next().is_some();
+        let named = from.len();
+        from.extend(self.labels(d, i));
+        if matches!(doc.name(i), "FIELDSET" | "TABLE" | "FIGURE") {
+            from.extend(self.inside(d, i, |b, k| matches!(b.doc(d).name(k), "LEGEND" | "CAPTION" | "FIGCAPTION")));
+        }
+        let own = self.field(d, i) && self.privacy(d, i) != Privacy::Open;
+        if !self.field(d, i) {
+            from.push(i);
+        }
+        let tainted = from.iter().any(|&l| {
+            // Field `i` itself may stand in its label.
+            let but = u32::from(own && l != i && self.within(d, i, l));
+            self.counts(d).private[l] > but || (l != i && self.field(d, l) && self.privacy(d, l) != Privacy::Open)
+        });
+        if !tainted && !too_many {
+            return n.name.clone();
+        }
+        let words = |b: &Self, of: &[usize]| of.iter().map(|l| b.own_words(d, *l, i)).collect::<Vec<_>>().join(" ").trim().to_string();
+        let attr = |a: &str| doc.attr(i, a).unwrap_or("").trim().to_string();
+        let title = attr("title");
+        if !title.is_empty() && title == n.name {
+            return title;
+        }
+        let mut name = words(self, &from[..named]);
+        if name.is_empty() {
+            name = attr("aria-label");
+        }
+        for l in &from[named..] {
+            if name.is_empty() {
+                name = words(self, &[*l]);
+            }
+        }
+        if name.is_empty() { title } else { name }
+    }
+
+    /// Is node `i` strictly inside node `of`?
+    fn within(&self, d: usize, i: usize, of: usize) -> bool {
+        let mut at = self.doc(d).parent(i);
+        while let Some(k) = at {
+            if k == of {
+                return true;
+            }
+            at = self.doc(d).parent(k);
+        }
+        false
+    }
+
+    /// The `<label>` elements of a field.
+    fn labels(&mut self, d: usize, i: usize) -> Vec<usize> {
+        let doc = self.doc(d);
+        let mut out = Vec::new();
+        let mut at = doc.parent(i);
+        while let Some(k) = at {
+            if doc.name(k) == "LABEL" {
+                out.push(k);
+            }
+            at = doc.parent(k);
+        }
+        if let Some(id) = doc.attr(i, "id") {
+            let by_field = self.labels.entry(d).or_insert_with(|| {
+                let mut m: HashMap<&str, Vec<usize>> = HashMap::new();
+                for k in (0..doc.len()).filter(|k| doc.name(*k) == "LABEL") {
+                    if let Some(f) = doc.attr(k, "for") {
+                        m.entry(f).or_default().push(k);
+                    }
+                }
+                m
+            });
+            out.extend(by_field.get(id).into_iter().flatten());
+        }
+        out
+    }
+
     /// Operable by what it is, without looking at listeners.
     fn native(&self, d: usize, i: usize) -> bool {
         let doc = self.doc(d);
@@ -618,7 +912,7 @@ impl<'a> Build<'a> {
             _ => false,
         };
         by_tag
-            || match self.ax(d, i).map(|a| &self.src.idx.expect("has a node").nodes[a]).filter(|n| !n.ignored) {
+            || match self.known(d, i) {
                 Some(n) => INTERACTIVE.contains(&n.role.as_str()) || PICKERS.iter().any(|p| p.0 == n.role),
                 None => field_role(doc, i).is_some(),
             }
@@ -629,21 +923,23 @@ impl<'a> Build<'a> {
         doc.style(i).is_some_and(|s| s.display == "table-row") || doc.attr(i, "role") == Some("row")
     }
 
-    /// How many operable elements and rows are inside each node.
-    fn counts(&mut self, d: usize) -> &(Vec<u32>, Vec<u32>) {
-        if !self.ops.contains_key(&d) {
+    /// What is inside each node of a document.
+    fn counts(&mut self, d: usize) -> &Inside {
+        if !self.counts.contains_key(&d) {
             let doc = self.doc(d);
-            let (mut ops, mut rows) = (vec![0u32; doc.len()], vec![0u32; doc.len()]);
+            let none = || vec![0u32; doc.len()];
+            let mut n = Inside { ops: none(), rows: none(), private: none() };
             // Children come after their parents.
             for i in (1..doc.len()).rev() {
                 if let Some(p) = doc.parent(i) {
-                    ops[p] += ops[i] + u32::from(self.native(d, i));
-                    rows[p] += rows[i] + u32::from(self.is_row(d, i));
+                    n.ops[p] += n.ops[i] + u32::from(self.native(d, i));
+                    n.rows[p] += n.rows[i] + u32::from(self.is_row(d, i));
+                    n.private[p] += n.private[i] + u32::from(self.field(d, i) && self.privacy(d, i) != Privacy::Open);
                 }
             }
-            self.ops.insert(d, (ops, rows));
+            self.counts.insert(d, n);
         }
-        &self.ops[&d]
+        &self.counts[&d]
     }
 
     fn walk_kids(&mut self, d: usize, i: usize, cx: Cx, out: &mut Sink) {
@@ -675,7 +971,14 @@ impl<'a> Build<'a> {
         self.src.idx.map_or(0, |idx| idx.context_in(a, |i| self.sections[i]))
     }
 
+    /// Page text, as much of it as the page may still hold.
     fn text(&mut self, raw: &str, at: Option<Rect>, out: &mut Sink) {
+        let mut end = raw.len().min(MAX_PAGE_BYTES.saturating_sub(self.bytes));
+        self.cut |= end < raw.len();
+        while !raw.is_char_boundary(end) {
+            end -= 1;
+        }
+        let raw = &raw[..end];
         out.text(raw, at);
         self.spend(raw.len());
         if has_words(raw) {
@@ -740,15 +1043,22 @@ impl<'a> Build<'a> {
             inner.table = self.tables;
         }
         let ax = self.ax(d, i);
-        let node = ax.map(|a| &self.src.idx.expect("has a node").nodes[a]).filter(|n| !n.ignored);
+        let node = self.known(d, i);
         let role = node.map_or("", |n| n.role.as_str());
+        // Decided before anything in the element is read.
+        let hush = self.hush(d, i, cx);
+        if let Some(h) = hush {
+            inner.hush = h;
+        }
 
         if block && !cx.row {
             out.flush();
         } else if block || display.starts_with("inline-") {
             out.gap = true;
         }
-        if let Some(h) = self.scroller(d, i, role) {
+        if cx.hush != Hush::All
+            && let Some(h) = self.scroller(d, i, role)
+        {
             if !cx.row {
                 out.flush();
             }
@@ -757,7 +1067,19 @@ impl<'a> Build<'a> {
                 out.flush();
             }
         }
+        let drop_down = INTERACTIVE.contains(&role) && cx.hush == Hush::Words;
         match name {
+            // A form field in a field, a choice in a list.
+            _ if cx.hush == Hush::All || (cx.hush == Hush::Words && hush.is_none()) => {
+                if self.native(d, i) && (form_field(name) || drop_down) {
+                    self.control(d, i, cx, inner, block, out);
+                } else {
+                    self.walk_kids(d, i, inner, out);
+                }
+            }
+            // An editor by its content, whatever else it is: as a button or a
+            // heading its text would be written as a name or as page text.
+            _ if hush == Some(Hush::All) && doc.editor(i) && !self.value_role(d, i) => self.withheld_editor(d, i, cx, inner, out),
             "IFRAME" | "FRAME" => self.frame(d, i, cx, out),
             "CANVAS" => {
                 // Small ones are decoration.
@@ -777,14 +1099,15 @@ impl<'a> Build<'a> {
             _ if matches!(role, "dialog" | "alertdialog") => {
                 let n = node.expect("has a role");
                 out.flush();
-                let title = if n.name.is_empty() { String::new() } else { format!(" {}", quoted(&n.name)) };
+                let name = self.name(d, i);
+                let title = if name.is_empty() { String::new() } else { format!(" {}", quoted(&name)) };
                 let over = if n.flag("modal") { " over the page" } else { "" };
                 let mut s = self.sub(d, i, inner);
                 if !s.lines.is_empty() {
                     out.put(self.mark(format!("dialog{title}{over}")));
                     s.put(Seg::Mark("end of dialog".into()));
                     s.flush();
-                    out.append(s.lines);
+                    out.append(s.lines, None);
                 }
             }
             "H1" | "H2" | "H3" | "H4" | "H5" | "H6" => self.heading(d, i, name.as_bytes()[1] - b'0', inner, out),
@@ -792,19 +1115,18 @@ impl<'a> Build<'a> {
                 let level = node.and_then(|n| n.prop("level")).and_then(serde_json::Value::as_u64).unwrap_or(2);
                 self.heading(d, i, level.clamp(1, 6) as u8, inner, out);
             }
-            _ if self.is_row(d, i) && self.counts(d).1[i] == 0 => self.row(d, i, None, inner, out),
+            _ if self.is_row(d, i) && self.counts(d).rows[i] == 0 => self.row(d, i, None, inner, out),
             "LABEL" => {
                 inner.mute |= self.repeats_label(d, i, cx);
                 self.walk_kids(d, i, inner, out);
             }
             _ if matches!(role, "alert" | "status") && !cx.row => {
-                let mut s = self.sub(d, i, inner);
-                if let Some(l) = s.lines.first_mut() {
-                    l.segs.insert(0, Seg::Mark(role.to_string()));
-                }
+                let s = self.sub(d, i, inner);
+                let what = Seg::Mark(role.to_string());
                 if block {
-                    out.append(s.lines);
-                } else {
+                    out.append(s.lines, Some(what));
+                } else if !s.lines.is_empty() {
+                    out.put(what);
                     for seg in s.joined() {
                         out.put(seg);
                     }
@@ -814,18 +1136,18 @@ impl<'a> Build<'a> {
                 let n = node.expect("has a role");
                 if doc.seen(i, cx.clip) {
                     let value = if n.value.is_empty() { String::new() } else { format!(" = {}", quoted(&n.value)) };
-                    let name = if n.name.is_empty() { String::new() } else { format!(" {}", quoted(&n.name)) };
+                    let name = self.name(d, i);
+                    let name = if name.is_empty() { name } else { format!(" {}", quoted(&name)) };
                     out.put(self.mark(format!("{role}{name}{value}")));
                 }
                 self.walk_kids(d, i, inner, out);
             }
             _ => {
-                if matches!(role, "image" | "img")
-                    && let Some(n) = node.filter(|n| !n.name.is_empty())
-                    && !cx.mute
-                    && doc.seen(i, cx.clip)
-                {
-                    out.put(self.mark(format!("image {}", quoted(&n.name))));
+                if matches!(role, "image" | "img") && !cx.mute && doc.seen(i, cx.clip) {
+                    let name = self.name(d, i);
+                    if !name.is_empty() {
+                        out.put(self.mark(format!("image {}", quoted(&name))));
+                    }
                 }
                 // A listener on a list or table serves its items.
                 if doc.clickable(i) && !cx.inside && matches!(name, "UL" | "OL" | "MENU" | "TABLE" | "TBODY") {
@@ -845,7 +1167,7 @@ impl<'a> Build<'a> {
     fn words(&mut self, d: usize, i: usize, cx: Cx, out: &mut Sink) {
         let doc = self.doc(d);
         let Some(t) = doc.text(i) else { return };
-        if cx.mute || t.is_empty() {
+        if cx.mute || t.is_empty() || cx.hush != Hush::No {
             return;
         }
         // The browser's own triangle beside a <summary>.
@@ -881,6 +1203,9 @@ impl<'a> Build<'a> {
     /// Everything under a node nested too deeply to follow: its text, in
     /// order, and a mark saying that its controls are not listed.
     fn deep(&mut self, d: usize, i: usize, cx: Cx, out: &mut Sink) {
+        if cx.hush != Hush::No {
+            return;
+        }
         let doc = self.doc(d);
         let mut stack = vec![(i, cx.clip)];
         let mut any = false;
@@ -901,11 +1226,7 @@ impl<'a> Build<'a> {
             any |= self.native(d, k);
             // What is typed into a field is its value, and no value is shown
             // here, where nothing says whose it is.
-            if matches!(doc.name(k), "INPUT" | "TEXTAREA" | "SELECT")
-                || editable(doc, k)
-                || field_role(doc, k).is_some()
-                || doc.style(k).is_some_and(|s| s.skipped)
-            {
+            if form_field(doc.name(k)) || self.field(d, k) || doc.style(k).is_some_and(|s| s.skipped) {
                 any = true;
                 continue;
             }
@@ -930,7 +1251,7 @@ impl<'a> Build<'a> {
         }
         out.flush();
         out.segs = segs;
-        out.flush_as(Kind::Heading(level));
+        out.flush_as(Kind::Heading(level), None);
     }
 
     /// A table row: its cells on one line. Rows that hold other rows (tables
@@ -956,10 +1277,13 @@ impl<'a> Build<'a> {
         if cells.iter().all(|c| c.lines.is_empty()) {
             return;
         }
-        if cells.iter().map(|c| c.lines.len()).sum::<usize>() > MAX_ROW_LINES {
+        // Lines beyond one for each cell.
+        if cells.iter().map(|c| c.lines.len().saturating_sub(1)).sum::<usize>() > MAX_ROW_LINES {
             let mut lines: Vec<Line> = cells.into_iter().flat_map(|c| c.lines).collect();
-            lines[0].segs.splice(0..0, handle);
-            out.append(lines);
+            for (k, l) in lines.iter_mut().enumerate() {
+                l.row = Some(Row { table: cx.table, starts: k == 0 });
+            }
+            out.append(lines, handle);
             return;
         }
         let mut segs: Vec<Seg> = handle.into_iter().collect();
@@ -977,7 +1301,7 @@ impl<'a> Build<'a> {
         }
         out.flush();
         out.segs = segs;
-        out.flush_as(Kind::Row(cx.table));
+        out.flush_as(Kind::Plain, Some(Row { table: cx.table, starts: true }));
     }
 
     /// The field a label names, if the label's words are the field's name, so
@@ -987,16 +1311,15 @@ impl<'a> Build<'a> {
         if !self.will_show(d, c, (cx.depth + self.depth(d, c)).saturating_sub(self.depth(d, i))) {
             return false;
         }
-        let Some(a) = self.ax(d, c) else { return false };
-        let n = &self.src.idx.expect("has a node").nodes[a];
-        if n.ignored || n.name.is_empty() || n.name.len() >= MAX_NAME {
+        let name = self.name(d, c);
+        if name.is_empty() || name.len() >= MAX_NAME {
             return false;
         }
         let doc = self.doc(d);
         let mut words = String::new();
         let mut stack = vec![i];
         while let Some(k) = stack.pop() {
-            if k != i && self.native(d, k) {
+            if k != i && (self.native(d, k) || self.field(d, k)) {
                 continue;
             }
             if let Some(t) = doc.text(k) {
@@ -1004,7 +1327,7 @@ impl<'a> Build<'a> {
             }
             stack.extend(doc.kids(k).rev());
         }
-        folded(&n.name).contains(&folded(&words))
+        folded(&name).contains(&folded(&words))
     }
 
     fn depth(&self, d: usize, i: usize) -> u16 {
@@ -1042,7 +1365,7 @@ impl<'a> Build<'a> {
     /// their own, and hide the real file chooser behind a button.
     fn usable_unseen(&self, d: usize, i: usize, clip: Clip) -> bool {
         let doc = self.doc(d);
-        let known = self.ax(d, i).is_some_and(|a| !self.src.idx.expect("has a node").nodes[a].ignored);
+        let known = self.known(d, i).is_some();
         let kind = doc.attr(i, "type").unwrap_or("").to_ascii_lowercase();
         known
             && match doc.name(i) {
@@ -1102,6 +1425,11 @@ impl<'a> Build<'a> {
         idx.frames.iter().any(|f| idx.nodes[f.root].backend.is_some_and(|b| slot_of(b) == slot) && idx.covers(idx.nodes[f.root].doc))
     }
 
+    fn drawn_words(&mut self, d: usize) -> &[Option<u64>] {
+        let doc = self.doc(d);
+        self.words.entry(d).or_insert_with(|| doc.words())
+    }
+
     /// A handle for an element, or a plain mark when none can be offered.
     /// `by_text`: the line tells it by the text in it, which its role and name
     /// need not repeat, so the handle must not outlive that text.
@@ -1118,13 +1446,14 @@ impl<'a> Build<'a> {
             return Seg::Mark(body);
         };
         let n = &idx.nodes[a];
+        let text = by_text.then(|| self.drawn_words(d)[i]).flatten();
         Seg::Handle(Box::new(Handle {
             key: k,
             role: n.role.clone(),
             name: n.name.clone(),
             ctx: self.ctx(a),
             root: idx.subtree.as_ref().map(|s| s.backend),
-            text: by_text.then(|| text_digest(&n.text)),
+            text,
             body,
         }))
     }
@@ -1164,8 +1493,11 @@ impl<'a> Build<'a> {
             || (tag == "SELECT" && role == "combobox")
             || matches!(role, "textbox" | "searchbox" | "combobox" | "spinbutton" | "slider");
         let native = matches!(tag, "INPUT" | "TEXTAREA") || (tag == "SELECT" && field);
-        let mut sub = if native { Sink::default() } else { self.sub(d, i, Cx { inside: true, mute: cx.mute, row: false, ..inner }) };
-        let drawn = doc.seen(i, cx.clip) || !sub.lines.is_empty();
+        let private = self.field(d, i) && self.privacy(d, i) != Privacy::Open;
+        // What stands before it, not in it.
+        let hint = self.last_text.clone();
+        let sub = if native { Sink::default() } else { self.sub(d, i, Cx { inside: true, mute: cx.mute, row: false, ..inner }) };
+        let drawn = doc.seen(i, cx.clip) || !sub.lines.is_empty() || (private && self.shows(d, i, inner.clip));
         if !drawn && !self.usable_unseen(d, i, cx.clip) {
             self.page.undrawn += usize::from(known);
             return;
@@ -1181,7 +1513,8 @@ impl<'a> Build<'a> {
             text.push(' ');
         }
         let text = text.trim();
-        let ax_name = node.filter(|n| !n.ignored).map_or("", |n| n.name.as_str());
+        let ax_name = self.name(d, i);
+        let ax_name = ax_name.as_str();
         // A field of the page's own making can hold more than its value: an
         // open list with its choices, a button that clears it, links in an
         // editor.
@@ -1194,7 +1527,8 @@ impl<'a> Build<'a> {
         let mut by_text = area && !field;
         if area && !field {
             // Its content follows; say the name only if that is something else.
-            if !fname.is_empty() && ax_name.len() < MAX_NAME && !fname.contains(&ftext) && !ftext.contains(&fname) {
+            let said = !ftext.is_empty() && (fname.contains(&ftext) || ftext.contains(&fname));
+            if !fname.is_empty() && ax_name.len() < MAX_NAME && !said {
                 body.push_str(&format!(" {}", quoted(ax_name)));
             }
         } else if field {
@@ -1220,25 +1554,17 @@ impl<'a> Build<'a> {
         }
         if !named && !area {
             body.push_str(" without a name");
-            if !self.last_text.is_empty() {
+            if !hint.is_empty() {
                 // A guess, and called one.
-                body.push_str(&format!(", perhaps for {}", quoted(&self.last_text)));
+                body.push_str(&format!(", perhaps for {}", quoted(&hint)));
             }
         }
         if field && !matches!(role, "checkbox" | "radio" | "button") {
-            let may_show = self.value(d, i, text, holds, &mut body);
-            if holds && !may_show {
-                // The text in it is, or may be, its value. Its choices and
-                // buttons are listed as in the other views; what stands in a
-                // text field is all value.
-                for l in &mut sub.lines {
-                    l.segs.retain(|s| role == "combobox" && matches!(s, Seg::Handle(h) if INTERACTIVE.contains(&h.role.as_str())));
-                }
-                sub.lines.retain(|l| !l.segs.is_empty());
-            }
+            self.value(d, i, text, holds, &mut body);
         }
         if let Some(a) = ax.filter(|_| known) {
-            self.states(a, role, &mut body);
+            // Which choice is chosen is the value of the list around it.
+            self.states(a, role, cx.hush == Hush::No, &mut body);
             let n = &idx.expect("has a node").nodes[a];
             if role == "link"
                 && let Some(u) = n.prop("url").and_then(|v| v.as_str())
@@ -1257,7 +1583,7 @@ impl<'a> Build<'a> {
     }
 
     /// Put a mark before the content it covers.
-    fn place(&mut self, h: Seg, mut sub: Sink, area: bool, block: bool, cx: Cx, out: &mut Sink) {
+    fn place(&mut self, h: Seg, sub: Sink, area: bool, block: bool, cx: Cx, out: &mut Sink) {
         if !area || sub.lines.is_empty() {
             out.put(h);
             return;
@@ -1269,56 +1595,118 @@ impl<'a> Build<'a> {
             }
             return;
         }
-        sub.lines[0].segs.insert(0, h);
-        out.append(sub.lines);
+        out.append(sub.lines, Some(h));
+    }
+
+    /// Is anything drawn inside an element that has no box of its own?
+    fn shows(&self, d: usize, i: usize, clip: Clip) -> bool {
+        let doc = self.doc(d);
+        let mut stack = vec![(i, clip)];
+        while let Some((k, clip)) = stack.pop() {
+            let inner = if k == i { clip } else { doc.clip(k, clip) };
+            for c in doc.kids(k) {
+                if doc.seen(c, inner) {
+                    return true;
+                }
+                stack.push((c, inner));
+            }
+        }
+        false
+    }
+
+    /// Is there text in an element, drawn or not?
+    fn has_text(&self, d: usize, i: usize) -> bool {
+        self.inside(d, i, |b, k| b.doc(d).text(k).is_some_and(|t| !squeeze(t).trim().is_empty())).is_some()
+    }
+
+    /// An editor whose value is withheld: a mark that says so, and the form
+    /// fields that stand in it.
+    fn withheld_editor(&mut self, d: usize, i: usize, cx: Cx, inner: Cx, out: &mut Sink) {
+        let doc = self.doc(d);
+        if doc.seen(i, cx.clip) || self.shows(d, i, inner.clip) {
+            let what = match self.privacy(d, i) {
+                Privacy::Protected => "editable protected",
+                _ if self.has_text(d, i) => "editable value withheld",
+                _ => "editable empty",
+            };
+            let h = self.seg(d, i, what.into(), false);
+            out.put(h);
+        } else {
+            self.page.undrawn += 1;
+        }
+        self.walk_kids(d, i, inner, out);
     }
 
     /// A field's value, choices and hint, under the one withholding rule
-    /// ([`view::shown_value`]). `content` is the text drawn in the field, which
-    /// follows on its own when the field `holds` more. Returns whether that
-    /// text may be shown.
-    fn value(&mut self, d: usize, i: usize, content: &str, holds: bool, body: &mut String) -> bool {
+    /// ([`Build::privacy`]). `content` is the text drawn in the field, which
+    /// follows on its own when the field `holds` more; there is none when the
+    /// value is withheld.
+    fn value(&mut self, d: usize, i: usize, content: &str, holds: bool, body: &mut String) {
         let doc = self.doc(d);
-        let marks = self.src.marks;
         let show = |body: &mut String, v: &str| {
             body.push_str(&format!(" = {}", quoted(v)));
         };
         let mut empty = false;
-        let mut may_show;
         let known = self.ax(d, i).filter(|a| !self.src.idx.expect("has a node").nodes[*a].ignored);
-        if let Some(a) = known {
-            let idx = self.src.idx.expect("has a node");
-            let k = self.key(d, i).expect("has a node");
-            let value = match view::shown_value(idx, a, k, marks) {
-                // The search for protected fields cannot look into a closed
-                // shadow root, so nothing says that this one is not protected.
-                FieldValue::Shown(_) if doc.in_closed_root(i) => FieldValue::Withheld,
-                v => v,
-            };
-            may_show = !matches!(value, FieldValue::Protected | FieldValue::Withheld);
-            match value {
-                FieldValue::Protected => body.push_str(" protected"),
-                FieldValue::Withheld => body.push_str(" value withheld"),
-                // It is in the text that follows.
-                FieldValue::Shown(v) if holds && folded(content).contains(&folded(v)) => {}
-                FieldValue::Shown(v) => {
-                    show(body, v);
-                    if v.len() >= MAX_VALUE - 4 {
-                        // The index keeps this much of a value.
-                        body.push_str(" + more: read it with extract");
+        let chosen = self.inside(d, i, |b, k| b.doc(d).name(k) == "OPTION" && b.doc(d).selected(k));
+        let typed = match chosen {
+            Some(o) => doc.kids(o).next().map_or("", |t| doc.source_text(t)),
+            None => doc.typed(i),
+        };
+        // A list around a field repeats what is typed there as its own value.
+        let around = self.counts(d).private[i] > 0;
+        match self.privacy(d, i) {
+            Privacy::Protected => body.push_str(" protected"),
+            Privacy::Open if !around => {
+                if let Some(a) = known {
+                    let idx = self.src.idx.expect("has a node");
+                    match view::shown_value(idx, a, self.key(d, i).expect("has a node"), self.src.marks) {
+                        FieldValue::Protected => body.push_str(" protected"),
+                        FieldValue::Withheld => body.push_str(" value withheld"),
+                        // It is in the text that follows.
+                        FieldValue::Shown(v) if holds && folded(content).contains(&folded(v)) => {}
+                        FieldValue::Shown(v) => {
+                            show(body, v);
+                            if v.len() >= MAX_VALUE - 4 {
+                                // The index keeps this much of a value.
+                                body.push_str(" + more: read it with extract");
+                            }
+                        }
+                        // A custom field that shows its choice as text.
+                        FieldValue::Empty if has_words(content) => {
+                            if !holds {
+                                show(body, content);
+                            }
+                        }
+                        FieldValue::Empty => empty = true,
+                    }
+                } else {
+                    // Without an accessibility node (behind a dialog, or on a
+                    // page too large for the tree) the snapshot has the value.
+                    // A field of the page's own making shows it as text.
+                    let v = if typed.is_empty() { content } else { typed };
+                    if v.trim().is_empty() {
+                        empty = true;
+                    } else if !holds {
+                        show(body, &head(v, MAX_VALUE));
                     }
                 }
-                // A custom field that shows its choice as text.
-                FieldValue::Empty if has_words(content) => match idx.nodes[a].doc != 0 || marks.withhold_values || doc.in_closed_root(i) {
-                    true => {
-                        may_show = false;
-                        body.push_str(" value withheld");
-                    }
-                    false if holds => {}
-                    false => show(body, content),
-                },
-                FieldValue::Empty => empty = true,
             }
+            // Say that there is a value, and nothing else of it.
+            _ => {
+                let filled = around
+                    || known.is_some_and(|a| !self.src.idx.expect("has a node").nodes[a].value.is_empty())
+                    || has_words(typed)
+                    || (!form_field(doc.name(i)) && self.has_text(d, i));
+                if filled {
+                    body.push_str(" value withheld");
+                } else {
+                    empty = true;
+                }
+            }
+        }
+        if let Some(a) = known {
+            let idx = self.src.idx.expect("has a node");
             if idx.nodes[a].role == "combobox" && !idx.nodes[a].flag("expanded") {
                 let (names, more) = view::listed_options(idx, a);
                 if !names.is_empty() {
@@ -1327,33 +1715,6 @@ impl<'a> Build<'a> {
                     body.push_str(&format!(" options ({list}{more})"));
                 }
             }
-        } else {
-            // Without an accessibility node (behind a dialog, or a page too
-            // large for the tree) the snapshot has the value, in plain text
-            // even for a password. Shown only when it is certain that the
-            // search for protected fields covered this field.
-            let searched = self.key(d, i).is_some() && self.src.docs[d].0 == Some(0) && !marks.withhold_values && !doc.in_closed_root(i);
-            let secret = self.key(d, i).is_some_and(|k| marks.protected.contains(&k))
-                || doc.attr(i, "type").is_some_and(|t| t.eq_ignore_ascii_case("password"));
-            let chosen = self.inside(d, i, |b, k| b.doc(d).name(k) == "OPTION" && b.doc(d).selected(k));
-            let v = match chosen {
-                Some(o) => doc.kids(o).next().map_or("", |t| doc.source_text(t)),
-                // A field of the page's own making shows its value as text.
-                None if doc.typed(i).is_empty() => content,
-                None => doc.typed(i),
-            };
-            may_show = searched && !secret;
-            if secret {
-                body.push_str(" protected");
-            } else if v.trim().is_empty() {
-                empty = true;
-            } else if searched && holds {
-                // It is in the text that follows.
-            } else if searched {
-                show(body, &head(v, MAX_VALUE));
-            } else {
-                body.push_str(" value withheld");
-            }
         }
         if empty
             && let Some(p) = doc.attr(i, "placeholder").filter(|p| has_words(p))
@@ -1361,15 +1722,14 @@ impl<'a> Build<'a> {
         {
             body.push_str(&format!(" placeholder {}", quoted(p)));
         }
-        may_show
     }
 
-    fn states(&self, a: usize, role: &str, body: &mut String) {
+    fn states(&self, a: usize, role: &str, chosen: bool, body: &mut String) {
         let n = &self.src.idx.expect("has a node").nodes[a];
         let off = |v: &serde_json::Value| v == &serde_json::Value::Bool(false) || v == "false";
         let mut checked = None;
         for (p, v) in &n.props {
-            if !STATES.contains(&p.as_str()) {
+            if !STATES.contains(&p.as_str()) || (!chosen && matches!(p.as_str(), "selected" | "checked" | "pressed")) {
                 continue;
             }
             let word = match p.as_str() {
@@ -1397,7 +1757,7 @@ impl<'a> Build<'a> {
             body.push(' ');
             body.push_str(word);
         }
-        if checked.is_none() && matches!(role, "checkbox" | "radio" | "switch") {
+        if checked.is_none() && chosen && matches!(role, "checkbox" | "radio" | "switch") {
             body.push_str(" unchecked");
         }
     }
@@ -1421,12 +1781,11 @@ impl<'a> Build<'a> {
         if cx.mute || !doc.has_box(i) {
             return false;
         }
-        // Before anything else, for what is typed there is a value: the body of
-        // a frame that is a text editor, or an editor in something clickable.
-        if editable(doc, i) {
+        // An editor in something clickable is offered all the same.
+        if doc.editor(i) {
             return true;
         }
-        if cx.inside || matches!(name, "HTML" | "BODY" | "FORM" | "svg") {
+        if cx.inside || matches!(name, "#document" | "HTML" | "BODY" | "FORM" | "svg") {
             return false;
         }
         if let Some(a) = ax {
@@ -1435,7 +1794,7 @@ impl<'a> Build<'a> {
                 return false;
             }
         }
-        let ops = self.counts(d).0[i];
+        let ops = self.counts(d).ops[i];
         if name == "LABEL" {
             // A label is its field's, unless the field is not there to be seen.
             return ops == 0 && self.labelled(d, i).is_none() && (doc.attr(i, "for").is_some() || doc.clickable(i));
@@ -1464,43 +1823,28 @@ impl<'a> Build<'a> {
 
     fn clickable(&mut self, d: usize, i: usize, inner: Cx, block: bool, out: &mut Sink) {
         let doc = self.doc(d);
-        let ax = self.ax(d, i);
-        let editable = editable(doc, i);
+        let editable = doc.editor(i);
         let mut body = if editable { "editable" } else { "clickable" }.to_string();
-        if editable {
-            // What is typed here is a value like any other field's.
-            let k = self.key(d, i);
-            let withheld = k.is_none() || self.src.docs[d].0 != Some(0) || self.src.marks.withhold_values || doc.in_closed_root(i);
-            if k.is_some_and(|k| self.src.marks.protected.contains(&k)) {
-                body.push_str(" protected");
-            } else if withheld {
-                body.push_str(" value withheld");
-            }
-            if body.len() > "editable".len() {
-                let h = self.seg(d, i, body, false);
-                out.put(h);
-                return;
-            }
-        }
-        if self.is_row(d, i) && self.counts(d).1[i] == 0 {
-            let h = self.seg(d, i, body, true);
+        let hint = self.last_text.clone();
+        if self.is_row(d, i) && self.counts(d).rows[i] == 0 {
+            let h = self.seg(d, i, body, !editable);
             return self.row(d, i, Some(h), inner, out);
         }
         let mut sub = self.sub(d, i, Cx { items: false, row: false, inside: editable, ..inner });
-        let name = ax.map(|a| &self.src.idx.expect("has a node").nodes[a]).filter(|n| !n.ignored).map_or("", |n| n.name.as_str());
+        let name = self.name(d, i);
         if sub.lines.is_empty() {
             let clip = inner.clip;
             if !doc.seen(i, clip) {
                 return;
             }
             if !name.is_empty() {
-                body.push_str(&format!(" {}", quoted(name)));
+                body.push_str(&format!(" {}", quoted(&name)));
             } else if let Some(t) = ["aria-label", "title"].iter().find_map(|a| doc.attr(i, a).filter(|v| has_words(v))) {
                 body.push_str(&format!(" {}", quoted(t)));
             } else {
                 body.push_str(if editable { " empty" } else { " without a name" });
-                if !self.last_text.is_empty() {
-                    body.push_str(&format!(", perhaps for {}", quoted(&self.last_text)));
+                if !hint.is_empty() {
+                    body.push_str(&format!(", perhaps for {}", quoted(&hint)));
                 }
             }
         }
@@ -1528,7 +1872,8 @@ impl<'a> Build<'a> {
                 body.push_str(if doc.checked(c) { " checked" } else { " unchecked" });
             }
         }
-        let h = self.seg(d, i, body, true);
+        // An editor stays the same one while it is typed in.
+        let h = self.seg(d, i, body, !editable);
         self.place(h, sub, true, block, inner, out);
     }
 
@@ -1537,8 +1882,8 @@ impl<'a> Build<'a> {
     fn scroller(&mut self, d: usize, i: usize, role: &str) -> Option<Seg> {
         let dirs = self.src.marks.scrollers.get(&self.key(d, i)?)?;
         let what = if role.is_empty() || matches!(role, "generic" | "none") { "area" } else { role };
-        let name = self.ax(d, i).map(|a| self.src.idx.expect("has a node").nodes[a].name.clone()).filter(|n| !n.is_empty());
-        let name = name.map_or(String::new(), |n| format!(" {}", quoted(&n)));
+        let name = self.name(d, i);
+        let name = if name.is_empty() { name } else { format!(" {}", quoted(&name)) };
         let body = format!("{what}{name} scrolls {}", dirs.join(", "));
         match self.seg(d, i, body, false) {
             // Without a handle it is of no use.
@@ -1562,7 +1907,7 @@ impl<'a> Build<'a> {
             if !n.name.is_empty() {
                 body.push_str(&format!(" {}", quoted(&n.name)));
             }
-            self.states(k, &n.role, &mut body);
+            self.states(k, &n.role, true, &mut body);
             self.spend(128 + body.len());
             out.put(Seg::Handle(Box::new(Handle {
                 key: b,
@@ -1580,11 +1925,18 @@ impl<'a> Build<'a> {
     fn frame(&mut self, d: usize, i: usize, cx: Cx, out: &mut Sink) {
         let doc = self.doc(d);
         // Measuring and advertising scripts use frames nobody can see.
-        if !doc.seen(i, cx.clip) || doc.rect(i).is_some_and(|r| r.w < 3.0 || r.h < 3.0) {
+        let unseen = !doc.seen(i, cx.clip) || doc.rect(i).is_some_and(|r| r.w < 3.0 || r.h < 3.0);
+        if !unseen {
+            out.flush();
+        }
+        let held = self.src.idx.and_then(|idx| self.ax(d, i).and_then(|a| Some((idx, idx.frame_held_by(a)?))));
+        if unseen {
+            let root = held.and_then(|(idx, f)| idx.nodes[f.root].backend);
+            let at = root.and_then(|b| self.by_slot.get(&slot_of(b)).copied()).or_else(|| doc.framed(i));
+            let inside = at.and_then(|at| self.src.docs.get(at)).map(|d| &d.1);
+            self.page.undrawn += usize::from(inside.is_some_and(|f| (0..f.len()).any(|k| f.text(k).is_some_and(has_words))));
             return;
         }
-        out.flush();
-        let held = self.src.idx.and_then(|idx| self.ax(d, i).and_then(|a| Some((idx, idx.frame_held_by(a)?))));
         let Some((idx, f)) = held else {
             return self.frame_by_snapshot(d, i, cx, out);
         };
@@ -1640,6 +1992,67 @@ impl<'a> Build<'a> {
     }
 }
 
+/// How many texts on the page (or in the scope) a record view does not carry:
+/// neither as records of their own nor in the words of a record it `shown`.
+/// The record views list controls, headings and messages by design, and saying
+/// `omitted: 0` beside an unmentioned paragraph read as "that is all there is"
+/// (the architecture review, finding 1).
+///
+/// Counted over what is drawn, like the page view: the accessibility tree
+/// alone knows nothing of text a page keeps from it (`aria-hidden`). Returns
+/// the count, and whether there may be more that was not read.
+pub fn left_out(src: &Sources<'_>, shown: &view::Shown<'_>) -> (usize, bool) {
+    let Some(idx) = src.idx else { return (0, true) };
+    let mut b = Build::new(src);
+    let (mut count, mut more) = (0, false);
+    // Each label is the name of its field once: a paragraph with the same
+    // words is another text.
+    let mut labels = shown.labels.clone();
+    let start = match src.scope {
+        Some(k) => b.find(k).map(|(d, i)| (d, i, b.around(d, i))),
+        None => b.by_slot.get(&0).filter(|d| !src.docs[**d].1.is_empty()).map(|d| (*d, 0, Cx::TOP)),
+    };
+    let mut stack: Vec<(usize, usize, Clip)> =
+        start.filter(|s| s.2.hush == Hush::No).map(|(d, i, cx)| (d, i, cx.clip)).into_iter().collect();
+    while let Some((d, i, clip)) = stack.pop() {
+        let doc = b.doc(d);
+        if let Some(t) = doc.text(i).filter(|t| has_words(t))
+            && doc.seen(i, clip)
+        {
+            let said = match b.ax(d, i).filter(|a| !idx.nodes[*a].ignored) {
+                Some(a) => shown.says(idx, a),
+                // Generated text is in the words of the element it belongs to.
+                None => doc.is_pseudo(i) && doc.parent(i).and_then(|p| b.ax(d, p)).is_some_and(|a| shown.says(idx, a)),
+            };
+            let label = !said
+                && labels.get_mut(view::spaced(t).as_str()).filter(|n| **n > 0).is_some_and(|n| {
+                    *n -= 1;
+                    true
+                });
+            count += usize::from(!said && !label);
+            continue;
+        }
+        // What stands in a field is its value, not text.
+        if b.field(d, i) || doc.style(i).is_some_and(|s| s.skipped) {
+            continue;
+        }
+        more |= doc.unlaid(i);
+        if matches!(doc.name(i), "IFRAME" | "FRAME") {
+            let inside =
+                b.ax(d, i).and_then(|a| idx.frame_held_by(a)).and_then(|f| b.by_slot.get(&slot_of(idx.nodes[f.root].backend?)).copied());
+            match inside.or_else(|| doc.framed(i)).filter(|at| src.docs.get(*at).is_some_and(|d| !d.1.is_empty())) {
+                Some(at) if doc.seen(i, clip) => stack.push((at, 0, Clip::OPEN)),
+                Some(_) => {}
+                None => more |= doc.seen(i, clip),
+            }
+            continue;
+        }
+        let inner = doc.clip(i, clip);
+        stack.extend(doc.kids(i).rev().map(|k| (d, k, inner)));
+    }
+    (count, more)
+}
+
 // ---------------------------------------------------------------------------
 // Writing an answer
 // ---------------------------------------------------------------------------
@@ -1655,11 +2068,12 @@ fn write(l: &Line, loader: &str, fresh: bool, refs: &mut RefTable) -> String {
         let part = match s {
             Seg::Text(t) => {
                 let mut t = plain(t);
-                if matches!(l.kind, Kind::Row(_)) {
+                if l.row.is_some() {
                     t = t.replace('|', "\\|");
                 }
-                // A paragraph that begins like a heading of Schlub's.
-                if k == 0 && l.kind == Kind::Plain && t.starts_with('#') && t.trim_start_matches('#').starts_with(' ') {
+                // Text that begins like a heading of Schlub's.
+                let heading = matches!(l.kind, Kind::Heading(_)) && !l.more;
+                if k == 0 && !heading && t.starts_with('#') && t.trim_start_matches('#').starts_with(' ') {
                     t.insert(0, '\\');
                 }
                 t
@@ -1677,7 +2091,10 @@ fn write(l: &Line, loader: &str, fresh: bool, refs: &mut RefTable) -> String {
                 let r = refs.alias_as(e, fresh);
                 format!("[{r} {}]", h.body)
             }
-            Seg::Mark(m) => format!("[{m}]"),
+            Seg::Mark(m) => {
+                debug_assert!(reads_as_mark(m), "page text could copy this mark unescaped: {m}");
+                format!("[{m}]")
+            }
             Seg::Bar => "|".to_string(),
         };
         // A full stop after a link follows it directly.
@@ -1758,13 +2175,14 @@ pub fn render(lines: &[Line], want: Want<'_>, refs: &mut RefTable) -> Option<Par
         return None;
     }
     let mut rest = String::from("[+ ");
-    if let (Kind::Row(t), Some(Line { kind: Kind::Row(u), .. })) = (lines[next].kind, next.checked_sub(1).and_then(|p| lines.get(p)))
-        && t == *u
+    let table = |l: &Line| l.row.map(|r| r.table);
+    if let Some(t) = table(&lines[next])
+        && next.checked_sub(1).and_then(|p| table(&lines[p])) == Some(t)
     {
         // Rows, not lines: a long row takes several.
-        let rows = lines[next..].iter().take_while(|l| l.kind == Kind::Row(t)).filter(|l| !l.more).count();
+        let rows = lines[next..].iter().take_while(|l| table(l) == Some(t)).filter(|l| l.begins_row()).count();
         let some = format!("{rows} more row{} of this table; ", if rows == 1 { "" } else { "s" });
-        match (lines[next].more, rows) {
+        match (!lines[next].begins_row(), rows) {
             (true, 0) => rest.push_str("the rest of this row; "),
             (true, _) => rest.push_str(&format!("the rest of this row and {some}")),
             _ => rest.push_str(&some),
@@ -1812,6 +2230,8 @@ fn join(parts: Vec<(String, usize)>) -> String {
 mod tests {
     use super::*;
 
+    const ROW: Option<Row> = Some(Row { table: 1, starts: true });
+
     fn text(s: &str) -> Seg {
         Seg::Text(s.into())
     }
@@ -1830,7 +2250,7 @@ mod tests {
 
     fn lines(segs: Vec<Seg>) -> Vec<Line> {
         let mut s = Sink::default();
-        s.line(Line { kind: Kind::Plain, segs, more: false });
+        s.line(Line { kind: Kind::Plain, row: None, segs, more: false });
         s.lines
     }
 
@@ -1869,6 +2289,10 @@ mod tests {
         {
             assert!(plain(s).starts_with('\\'), "{s:?}");
         }
+        // Every kind of control, from the lists that name them.
+        for w in INTERACTIVE.iter().chain(VALUE_ROLES).copied().chain(PICKERS.iter().map(|p| p.1)).chain(MARK_WORDS.iter().copied()) {
+            assert!(plain(&format!("[{w} \"x\"]")).starts_with('\\'), "{w:?}");
+        }
         for s in ["[1]", "[edit]", "a[0]", "[x]", "[", "[]", "[see notes]"] {
             assert_eq!(plain(s), s);
         }
@@ -1885,12 +2309,37 @@ mod tests {
         assert_eq!(address("javascript:void(0)", own), None);
     }
 
+    /// A mark put before a full line, again and again, leaves every line short
+    /// enough for an answer.
+    #[test]
+    fn a_line_stays_short_when_marks_are_put_before_it() {
+        let mut l = lines(vec![text("word ".repeat(399).trim())]);
+        for i in 0..40 {
+            let mut s = Sink::default();
+            s.append(l, Some(button(i, &"n".repeat(900))));
+            l = s.lines;
+        }
+        assert!(l.iter().all(|l| l.segs.iter().map(Seg::len).sum::<usize>() <= MAX_LINE));
+        assert_eq!(l.iter().filter(|l| l.has_handle()).map(|l| l.segs.len()).sum::<usize>(), 40);
+    }
+
+    /// Only Schlub writes a heading: no line of text begins like one.
+    #[test]
+    fn no_text_begins_like_a_heading() {
+        let wrote = |l: &Line| write(l, "L", true, &mut RefTable::default());
+        let l = |kind, row, more| Line { kind, row, segs: vec![text("## Fake")], more };
+        assert_eq!(wrote(&l(Kind::Plain, None, false)), "\\## Fake");
+        assert_eq!(wrote(&l(Kind::Plain, ROW, false)), "\\## Fake");
+        assert_eq!(wrote(&l(Kind::Heading(1), None, true)), "\\## Fake");
+        assert_eq!(wrote(&l(Kind::Heading(1), None, false)), "# ## Fake");
+    }
+
     /// A row of several lines is one row, whether it is cut before or within.
     #[test]
     fn a_long_row_counts_once() {
         let mut s = Sink::default();
         for t in ["short".to_string(), "long ".repeat(900), "last".into()] {
-            s.line(Line { kind: Kind::Row(1), segs: vec![text(t.trim())], more: false });
+            s.line(Line { kind: Kind::Plain, row: ROW, segs: vec![text(t.trim())], more: false });
         }
         assert_eq!(s.lines.len(), 5);
         let rest = |lines: usize| {
@@ -1905,9 +2354,9 @@ mod tests {
     #[test]
     fn a_cut_names_the_rest_and_fits_the_budget() {
         let mut l: Vec<Line> = (0..400)
-            .map(|i| Line { kind: Kind::Row(1), segs: vec![text(&format!("row {i}")), Seg::Bar, button(i, "Edit")], more: false })
+            .map(|i| Line { kind: Kind::Plain, row: ROW, segs: vec![text(&format!("row {i}")), Seg::Bar, button(i, "Edit")], more: false })
             .collect();
-        l.push(Line { kind: Kind::Heading(2), segs: vec![text("Later")], more: false });
+        l.push(Line { kind: Kind::Heading(2), row: None, segs: vec![text("Later")], more: false });
         for max in [200, 1000, 4096, 8192] {
             let p = show(&l, 0, max).unwrap();
             let next = p.next.unwrap();

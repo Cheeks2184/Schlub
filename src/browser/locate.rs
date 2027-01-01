@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 use tokio::time::Instant;
 
 use super::index::{Held, PageIndex, Subtree};
-use super::refs::{ANY_PLACE, Lookup, Retirement, text_digest};
+use super::refs::{ANY_PLACE, Lookup, Retirement};
 use super::session::Session;
 use super::{BrowserError, Res};
 use crate::cdp::CdpError;
@@ -1287,6 +1287,11 @@ impl Session {
             self.refs.lock().expect("refs poisoned").retire(r, why);
             Ok(state)
         };
+        // Known by its words: does it still show them?
+        let reworded = async || match entry.text {
+            Some(then) => self.drawn_words(entry.backend, deadline).await.map(|now| now.is_some_and(|now| now != then)),
+            None => Ok(false),
+        };
         if entry.loader != loader {
             // Its document was replaced: the element no longer exists.
             return retire(RefState::Gone);
@@ -1322,7 +1327,7 @@ impl Session {
                 if n.role != entry.role
                     || n.name != entry.name
                     || (entry.ctx != ANY_PLACE && idx.context(i) != entry.ctx)
-                    || entry.text.is_some_and(|t| t != text_digest(&n.text))
+                    || reworded().await?
                 {
                     return retire(RefState::Changed);
                 }
@@ -1330,7 +1335,13 @@ impl Session {
             }
             // Not in the tree: either detached (gone) or attached but not rendered
             // (hidden). Only the DOM can tell which.
-            None if self.in_top_document(entry.backend, deadline).await? => Ok(live(None)),
+            None if self.in_top_document(entry.backend, deadline).await? => {
+                if reworded().await? {
+                    retire(RefState::Changed)
+                } else {
+                    Ok(live(None))
+                }
+            }
             None => retire(RefState::Gone),
         }
     }

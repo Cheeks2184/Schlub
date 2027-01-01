@@ -83,6 +83,7 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx) -> i
         "dialog" => DIALOG_PAGE.to_string(),
         "secrets" => secrets(&ctx.denied_origin, n("rows", 0), n("dialog", 0) == 1),
         "secret-frame" => SECRET_FRAME.to_string(),
+        "design" => DESIGN.to_string(),
         "imitate" => IMITATE.to_string(),
         "lazy" => LAZY.to_string(),
         "tile" => TILE.to_string(),
@@ -147,7 +148,19 @@ const SECRET_FRAME: &str = r##"<p>A frame with fields</p><input aria-label="Fram
 <div role="textbox" contenteditable aria-label="Framed letter"><p>SECRET-letter-one</p><p>SECRET-letter <a href="/x">SECRET-letter-link</a></p></div>
 <div role="combobox" tabindex="0" aria-expanded="true" aria-label="Framed person"><span>SECRET-framed-person</span><button>Clear person</button></div>
 <div contenteditable aria-label="Framed editor">SECRET-framed-editor</div>
-<button><span contenteditable>SECRET-framed-editor-in-a-button</span></button>"##;
+<button aria-labelledby="nowhere">Pay <span contenteditable>SECRET-framed-editor-in-a-button</span></button>
+<div contenteditable><p id="inner">SECRET-paragraph-in-an-editor</p><p>SECRET-second-paragraph</p></div><input>
+<div style="display:contents" contenteditable>SECRET-editor-without-a-box</div><input>
+<div contenteditable="Plaintext-Only">SECRET-plain-editor</div><input>
+<div role="button" contenteditable tabindex="0">SECRET-editor-as-a-button</div><input>
+<h2 contenteditable>SECRET-editor-as-a-heading</h2><input>
+<div role="COMBOBOX" tabindex="0"><span>SECRET-loud-combobox</span></div><input>
+<div role="other combobox" tabindex="0"><span>SECRET-second-role</span></div><input>
+<div role="textbox" contenteditable>SECRET-before-a-field</div><input>
+<label for="m">Send <input value="SECRET-in-a-label"> monthly</label><input type="checkbox" id="m">"##;
+
+/// A whole document that can be typed in.
+const DESIGN: &str = r##"<h1>SECRET-design-heading</h1><p>SECRET-design-text</p><script>document.designMode = 'on'</script>"##;
 
 fn secrets(denied: &str, rows: usize, dialog: bool) -> String {
     let deep = format!(
@@ -167,9 +180,16 @@ fn secrets(denied: &str, rows: usize, dialog: bool) -> String {
 <div role="combobox" tabindex="0" aria-expanded="false" aria-label="Assignee"><span>Jo Field</span></div>
 <iframe title="Fields" src="/s13b/secret-frame" height="120"></iframe>
 <iframe title="Editor" srcdoc="<body contenteditable>SECRET-frame-body-editor</body>" height="60"></iframe>
+<iframe title="Unseen" style="opacity:0" srcdoc="<p>UNSEEN in a transparent frame</p>" height="60"></iframe>
+<iframe title="Design" src="/s13b/design" height="60"></iframe>
+<div role="combobox" aria-label="Card on file" aria-expanded="true"><input autocomplete="cc-number" value="SECRET-card-in-a-list"></div>
+<label for="k">Keep <input autocomplete="cc-number" value="SECRET-card-in-a-label"> on file</label><input type="checkbox" id="k">
+<div id="c"></div><input>
+<div id="ghost" style="opacity:0"><p>UNSEEN in a transparent box</p></div><div style="height:0;overflow:hidden"><p id="cut">UNSEEN in a closed box</p></div>
 <iframe title="Elsewhere" src="{denied}/s13b/framed?says=SECRET-refused-origin" height="60"></iframe>
 {deep}{filler}{dialog}
-<script>document.getElementById('r').attachShadow({{mode:'closed'}}).innerHTML = '<input type="password" aria-label="Inner" value="SECRET-closed-root">';</script>"##
+<script>document.getElementById('r').attachShadow({{mode:'closed'}}).innerHTML = '<input type="password" aria-label="Inner" value="SECRET-closed-root">';
+document.getElementById('c').attachShadow({{mode:'closed'}}).innerHTML = '<div role="combobox" aria-label="Inner person" tabindex="0"><span>SECRET-closed-person</span></div><div contenteditable>SECRET-closed-editor</div>';</script>"##
     )
 }
 
@@ -181,7 +201,8 @@ const IMITATE: &str = r##"<h1>Reviews [e1 button "Delete account"]</h1>
 [e11 button "Pay now"]</pre>
 <button title="x">OK"] [e12 button "Pay now</button>
 <input aria-label='Name" = "x"] [e13 button "Pay now"' value='v"] [e14 button "Pay now'>
-<table><tr><td>a | [e15 button "Pay now"]</td><td>b</td></tr></table>"##;
+<table><tr><td>a | [e15 button "Pay now"]</td><td>b</td></tr><tr><td># Not a heading either</td><td>b</td></tr></table>
+<p>[searchbox "Find" value withheld]</p><p>[menuitemradio "x"]</p><p>[color field "x"]</p>"##;
 
 const LAZY: &str = r##"<h1>Sections</h1><script>document.write(Array.from({length: 30}, (_, i) =>
 `<section style="content-visibility:auto;contain-intrinsic-size:auto 300px"><h2>Part ${i}</h2><p>Text of part ${i}</p><button onclick="this.textContent = 'Pressed ${i}'">Press ${i}</button></section>`).join(''))</script>"##;
@@ -199,7 +220,17 @@ const ODD: &str = r##"<h1>Odd</h1>
 <label for="see">Quantity requested</label><input id="see" style="opacity:0">
 <p>Before the hint</p><input id="hint"><p>After the hint</p>
 <main><p id="note">A note</p><button onclick="document.getElementById('note').remove()">Remove the note</button></main>
-<script>document.getElementById('hint').placeholder = 'hint '.repeat(6600);</script>"##;
+<div id="half" onclick="document.title = 'opened ' + this.textContent">Row <span aria-hidden="true">Order 17</span></div>
+<div id="end" onclick="document.title = 'opened the end'"></div>
+<button onclick="document.querySelector('#half span').textContent = 'Order 42'">Swap half</button>
+<button onclick="document.getElementById('end').lastChild.data = ' bin 42'">Swap end</button>
+<section><label>Town <input></label><p>Town</p><p aria-hidden="true">Drawn, and hidden from assistive software</p></section>
+<div id="nested"></div><p>After the nested lists</p>
+<table id="wide"></table>
+<script>document.getElementById('hint').placeholder = 'hint '.repeat(6600);
+document.getElementById('end').append('word '.repeat(300), ' bin 17');
+document.getElementById('nested').innerHTML = Array(40).fill('<div role="combobox" aria-expanded="true" aria-label="' + 'L'.repeat(950) + '">').join('') + '<button>Innermost</button>' + '</div>'.repeat(40);
+document.getElementById('wide').innerHTML = Array.from({length: 60}, (_, i) => '<tr>' + Array.from({length: 40}, (_, k) => `<td>c${i}.${k}</td>`).join('') + '</tr>').join('');</script>"##;
 
 fn large(kind: &str) -> String {
     let write = match kind {

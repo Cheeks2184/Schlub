@@ -197,7 +197,7 @@ pub struct Snapshot {
     /// requests compare against.
     pub implicit: bool,
     /// What the view leaves out by design, when it says so (S13b, behind
-    /// `page-view`): see [`texts_left_out`].
+    /// `page-view`): see `page::left_out`.
     pub left_out: Option<Value>,
 }
 
@@ -359,21 +359,52 @@ pub fn build(
     (out, complete)
 }
 
-/// How many texts on the page (or in the scope) a record view does not carry:
-/// neither as records of their own nor in the words of a record it shows. The
-/// record views list controls, headings and messages by design, and saying
-/// `omitted: 0` beside an unmentioned paragraph read as "that is all there is"
-/// (the architecture review, finding 1).
-pub fn texts_left_out(idx: &PageIndex, spec: &ViewSpec, scope: Option<usize>, marks: &PageMarks) -> usize {
+/// The records of a view, for telling what it leaves out (`page::left_out`).
+#[derive(Debug, Default)]
+pub struct Shown<'a> {
+    nodes: HashSet<usize>,
+    /// Names that come from a label, with the number of records that have them.
+    pub labels: HashMap<&'a str, usize>,
+}
+
+impl Shown<'_> {
+    /// Does a record say text node `i`: as a record of its own, or in the words
+    /// of a record around it, as far as a record shows them?
+    pub fn says(&self, idx: &PageIndex, i: usize) -> bool {
+        let n = &idx.nodes[i];
+        if self.nodes.contains(&i) {
+            return true;
+        }
+        let words = if n.is_text() { &n.name } else { &n.text };
+        let mut p = n.parent;
+        while let Some(a) = p {
+            if self.nodes.contains(&a) {
+                let r = &idx.nodes[a];
+                let said = if r.name.is_empty() && MESSAGE_ROLES.contains(&r.role.as_str()) { &r.text } else { &r.name };
+                if cap(said, MAX_RECORD_NAME).contains(words.as_str()) {
+                    return true;
+                }
+            }
+            p = idx.nodes[a].parent;
+        }
+        false
+    }
+}
+
+/// A text with its spaces as names have them.
+pub fn spaced(s: &str) -> String {
+    crate::protocol::request::normalize_ws(s)
+}
+
+/// The records [`build`] would make: the same filter, depth and limit.
+pub fn shown<'a>(idx: &'a PageIndex, spec: &ViewSpec, scope: Option<usize>, marks: &PageMarks) -> Shown<'a> {
     let range = match scope {
         Some(s) => s..idx.nodes[s].end,
         None => 0..idx.len(),
     };
-    let mut shown: HashSet<usize> = HashSet::new();
-    let mut names: HashSet<&str> = HashSet::new();
-    // The records of `build`: the same filter, depth and limit.
+    let mut out = Shown::default();
     let mut open: Vec<usize> = Vec::new();
-    for i in range.clone() {
+    for i in range {
         if wanted(idx, i, spec, marks).is_some() {
             while open.last().is_some_and(|&end| i >= end) {
                 open.pop();
@@ -381,44 +412,19 @@ pub fn texts_left_out(idx: &PageIndex, spec: &ViewSpec, scope: Option<usize>, ma
             if spec.depth.is_some_and(|d| open.len() as u32 > d) {
                 continue;
             }
-            if shown.len() >= MAX_SNAPSHOT_RECORDS {
+            if out.nodes.len() >= MAX_SNAPSHOT_RECORDS {
                 break;
             }
             if spec.kind == ViewKind::Structure {
                 open.push(idx.nodes[i].end);
             }
-            shown.insert(i);
+            out.nodes.insert(i);
             if idx.nodes[i].label_named {
-                names.insert(idx.nodes[i].name.as_str());
+                *out.labels.entry(idx.nodes[i].name.as_str()).or_default() += 1;
             }
         }
     }
-    range
-        .filter(|&i| {
-            let n = &idx.nodes[i];
-            if !n.is_text() || n.ignored || !n.name.chars().any(char::is_alphanumeric) || shown.contains(&i) {
-                return false;
-            }
-            // A field's label is the field's name, and what is typed into a
-            // field is its value, not text.
-            if names.contains(n.name.as_str()) || idx.inside_value(i) {
-                return false;
-            }
-            // Said by a record around it, within what a record shows.
-            let mut p = n.parent;
-            while let Some(a) = p {
-                if shown.contains(&a) {
-                    let r = &idx.nodes[a];
-                    let words = if r.name.is_empty() && MESSAGE_ROLES.contains(&r.role.as_str()) { &r.text } else { &r.name };
-                    if cap(words, MAX_RECORD_NAME).contains(n.name.as_str()) {
-                        return false;
-                    }
-                }
-                p = idx.nodes[a].parent;
-            }
-            true
-        })
-        .count()
+    out
 }
 
 /// Longest `in` hint on a record (bytes, cut with an ellipsis).

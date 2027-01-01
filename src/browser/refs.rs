@@ -56,16 +56,12 @@ pub struct RefEntry {
     /// node whose subtree was read. Resolving the ref reads that subtree again,
     /// so its identity is checked the same way it was computed (S4a scale).
     pub root: Option<i64>,
-    /// Digest of the element's text, for one that has neither a role nor a
-    /// name of its own (a clickable box, page view). Such an element has
-    /// nothing else that would change when a page reuses it for another
-    /// record.
+    /// Digest of the words drawn in the element (`drawn::Doc::words`), for one
+    /// that a line of the page view tells by them: a clickable box has neither
+    /// a role nor a name that would change when a page reuses it for another
+    /// record. The accessibility text would not do: it leaves out what a page
+    /// hides from it, and the index keeps only its beginning.
     pub text: Option<u64>,
-}
-
-/// Digest of an element's text for [`RefEntry::text`].
-pub fn text_digest(s: &str) -> u64 {
-    super::index::digest(s)
 }
 
 #[derive(Debug, Default)]
@@ -219,7 +215,7 @@ mod tests {
             name: String::new(),
             ctx: 0,
             root: None,
-            text: Some(text_digest(words)),
+            text: Some(super::super::index::digest(words)),
         };
         let a = t.alias_as(tile("Order 17"), true);
         assert_eq!(t.alias_as(tile("Order 17"), true), a);

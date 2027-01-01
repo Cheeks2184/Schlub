@@ -139,15 +139,7 @@ impl Session {
                 let mut snap = self.store_view(&idx, &loader, &spec, scope, &marks, implicit);
                 if self.experiments.page_view && !implicit {
                     // Say what this view leaves out by design (S13b, R2).
-                    let texts = view::texts_left_out(&idx, &spec, scope, &marks);
-                    let behind = idx.covers(0);
-                    let what = (texts > 0 || behind).then(|| {
-                        let mut what = json!({"texts": texts, "see": {"view": "page"}});
-                        if behind {
-                            what["behindDialog"] = json!(true);
-                        }
-                        what
-                    });
+                    let what = self.left_out(&idx, &spec, scope, &marks, deadline).await?;
                     self.views.lock().expect("views poisoned").note_left_out(snap.rev, what.clone());
                     snap.left_out = what;
                 }
@@ -280,25 +272,7 @@ impl Session {
             if self.current_loader().as_deref() != Some(loader.as_str()) {
                 continue;
             }
-            let main = self.state.with(|s| s.main_frame.clone());
-            let mut docs = Vec::new();
-            for (k, (_, snap)) in snaps.iter().enumerate() {
-                let base = docs.len();
-                for mut doc in drawn::documents(snap) {
-                    doc.base = base;
-                    // The slot of the frame document the index read, which its
-                    // node keys carry. One the index did not read has none.
-                    let slot = if k == 0 && doc.frame_id == main {
-                        Some(0)
-                    } else {
-                        idx.as_ref().and_then(|idx| {
-                            let slots = idx.frames.iter().filter_map(|f| Some(slot_of(idx.nodes[f.root].backend?)));
-                            self.state.with(|s| slots.into_iter().find(|n| s.frames.doc(*n).is_some_and(|d| d.frame_id == doc.frame_id)))
-                        })
-                    };
-                    docs.push((slot, doc));
-                }
-            }
+            let docs = self.documents(&snaps, idx.as_ref());
             let page = page::build(&page::Sources { docs: &docs, idx: idx.as_ref(), marks: &marks, scope });
             // The page changed between the two readings: read again, unless it
             // keeps changing. Its text is right either way; only handles of
@@ -364,6 +338,73 @@ impl Session {
             }
         }
         Ok(out)
+    }
+
+    /// The documents of these snapshots, each with the slot of the frame
+    /// document the index read, which its node keys carry. One the index did
+    /// not read has none.
+    fn documents<'a>(&self, snaps: &'a [(String, Value)], idx: Option<&PageIndex>) -> Vec<(Option<u32>, drawn::Doc<'a>)> {
+        let main = self.state.with(|s| s.main_frame.clone());
+        let slots: Vec<u32> =
+            idx.map(|i| i.frames.iter().filter_map(|f| Some(slot_of(i.nodes[f.root].backend?))).collect()).unwrap_or_default();
+        let mut docs = Vec::new();
+        for (k, (_, snap)) in snaps.iter().enumerate() {
+            let base = docs.len();
+            for mut doc in drawn::documents(snap) {
+                doc.base = base;
+                let slot = if k == 0 && doc.frame_id == main {
+                    Some(0)
+                } else {
+                    self.state.with(|s| slots.iter().copied().find(|n| s.frames.doc(*n).is_some_and(|d| d.frame_id == doc.frame_id)))
+                };
+                docs.push((slot, doc));
+            }
+        }
+        docs
+    }
+
+    /// What a record view says of the texts it does not carry, or `None` when
+    /// there are none.
+    async fn left_out(
+        &self,
+        idx: &PageIndex,
+        spec: &ViewSpec,
+        scope: Option<usize>,
+        marks: &PageMarks,
+        deadline: Instant,
+    ) -> Res<Option<Value>> {
+        let snaps = self.drawn(Some(idx), deadline).await?;
+        let docs = self.documents(&snaps, Some(idx));
+        let scope_key = scope.and_then(|i| idx.nodes[i].backend);
+        let shown = view::shown(idx, spec, scope, marks);
+        let (texts, more) = page::left_out(&page::Sources { docs: &docs, idx: Some(idx), marks, scope: scope_key }, &shown);
+        let behind = idx.covers(0);
+        Ok((texts > 0 || more || behind).then(|| {
+            let mut what = json!({"texts": texts, "see": {"view": "page"}});
+            if more {
+                // A frame that was not read, or a part that is not laid out.
+                what["orMore"] = json!(true);
+            }
+            if behind {
+                what["behindDialog"] = json!(true);
+            }
+            what
+        }))
+    }
+
+    /// Digest of the words a person sees in element `backend` now
+    /// ([`drawn::Doc::words`]), or `None` when it is not drawn at all. Costs a
+    /// layout snapshot, so it is asked only for an element known by its words.
+    pub(super) async fn drawn_words(&self, backend: i64, deadline: Instant) -> Res<Option<u64>> {
+        let Some(route) = self.route(backend) else { return Ok(None) };
+        let params = json!({"computedStyles": drawn::STYLES, "includePaintOrder": false, "includeDOMRects": false});
+        let snap = match self.page_in(&route.sid, "DOMSnapshot.captureSnapshot", params, deadline).await {
+            Ok(v) => v,
+            Err(CdpError::TooLarge) => return Err(self.page_too_large(deadline).await),
+            Err(e) => return Err(e.into()),
+        };
+        // Node IDs are unique within a process, so in one snapshot.
+        Ok(drawn::documents(&snap).iter().find_map(|d| (0..d.len()).find(|i| d.backend(*i) == route.raw).map(|i| d.words()[i])).flatten())
     }
 
     /// Lines of a stored page from `offset` on.

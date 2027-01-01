@@ -23,8 +23,18 @@ use std::collections::HashMap;
 use serde_json::Value;
 
 /// Computed styles requested, in the order [`Style`] reads them.
-pub const STYLES: [&str; 9] =
-    ["display", "visibility", "opacity", "cursor", "position", "overflow-x", "overflow-y", "clip-path", "content-visibility"];
+pub const STYLES: [&str; 10] = [
+    "display",
+    "visibility",
+    "opacity",
+    "cursor",
+    "position",
+    "overflow-x",
+    "overflow-y",
+    "clip-path",
+    "content-visibility",
+    "-webkit-user-modify",
+];
 
 /// Most parts [`LAY_OUT_FN`] measures in one document.
 pub const MAX_LAID_OUT: usize = 4096;
@@ -108,6 +118,46 @@ impl Clip {
     pub const OPEN: Clip = Clip { flow: Window::All, abs: Window::All, transparent: false };
 }
 
+/// A polynomial digest of a text that can be put together from the digests of
+/// its parts. Not cryptographic, like `index::digest`.
+#[derive(Debug, Clone, Copy)]
+struct Words {
+    hash: u64,
+    /// The base to the power of the number of characters.
+    power: u64,
+    count: u64,
+}
+
+impl Words {
+    const NONE: Words = Words { hash: 0, power: 1, count: 0 };
+    /// A prime, 2^61 - 1.
+    const PRIME: u64 = (1 << 61) - 1;
+    const BASE: u64 = 0x0f0f_3c3c_5a5a_9669;
+
+    fn times(a: u64, b: u64) -> u64 {
+        (u128::from(a) * u128::from(b) % u128::from(Words::PRIME)) as u64
+    }
+
+    fn of(s: &str) -> Words {
+        s.chars().filter(|c| !c.is_whitespace()).fold(Words::NONE, |w, c| Words {
+            hash: (Words::times(w.hash, Words::BASE) + u64::from(u32::from(c)) + 1) % Words::PRIME,
+            power: Words::times(w.power, Words::BASE),
+            count: w.count + 1,
+        })
+    }
+
+    fn then(self, o: Words) -> Words {
+        if o.count == 0 {
+            return self;
+        }
+        Words {
+            hash: (Words::times(self.hash, o.power) + o.hash) % Words::PRIME,
+            power: Words::times(self.power, o.power),
+            count: self.count + o.count,
+        }
+    }
+}
+
 /// An element's styles that the page view uses.
 #[derive(Debug, Clone, Copy)]
 pub struct Style<'a> {
@@ -155,6 +205,9 @@ pub struct Doc<'a> {
     selected: Vec<bool>,
     pseudo: Vec<bool>,
     closed_root: Vec<bool>,
+    /// Where text can be typed that is not a form field: the outermost element
+    /// of each editor.
+    editor: Vec<bool>,
     typed: HashMap<u32, &'a str>,
     /// Documents embedded by this one's frames, by place in the same snapshot.
     framed: HashMap<u32, usize>,
@@ -264,6 +317,7 @@ impl<'a> Doc<'a> {
             selected: flags(&n["optionSelected"]),
             pseudo: flags(&n["pseudoType"]),
             closed_root,
+            editor: Vec::new(),
             typed,
             framed: rare(&n["contentDocumentIndex"]).filter_map(|(i, d)| Some((i as u32, usize::try_from(d).ok()?))).collect(),
             base: 0,
@@ -278,7 +332,73 @@ impl<'a> Doc<'a> {
             strings,
         };
         doc.rtl = (0..len.min(8)).any(|i| doc.names[i] == "HTML" && doc.attr(i, "dir").is_some_and(|v| v.eq_ignore_ascii_case("rtl")));
+        doc.editor = doc.editors();
         doc
+    }
+
+    /// The outermost element of every text editor of the page's own making.
+    /// Chrome's computed style decides: it covers every spelling of
+    /// `contenteditable`, its inheritance, and a document in `designMode`. An
+    /// element without a box has no style there, so its attribute is read.
+    fn editors(&self) -> Vec<bool> {
+        let len = self.len();
+        let (mut edits, mut field, mut roots) = (vec![false; len], vec![false; len], vec![false; len]);
+        // Children come after their parents.
+        for i in 0..len {
+            let p = self.parent(i);
+            // A form field is an editor inside, and a field by its own name.
+            field[i] = matches!(self.names[i], "INPUT" | "TEXTAREA" | "SELECT") || p.is_some_and(|p| field[p]);
+            if field[i] || self.is_text(i) || self.pseudo[i] {
+                continue;
+            }
+            edits[i] = match self.laid[i].and_then(|r| self.styles.get(r as usize)) {
+                Some(row) => string(self.strings, row[9]).starts_with("read-write"),
+                None => match self.attr(i, "contenteditable") {
+                    Some(v) if ["", "true", "plaintext-only"].iter().any(|t| v.eq_ignore_ascii_case(t)) => true,
+                    Some(v) if v.eq_ignore_ascii_case("false") => false,
+                    _ => p.is_some_and(|p| edits[p]),
+                },
+            };
+            roots[i] = edits[i] && !p.is_some_and(|p| edits[p]);
+        }
+        roots
+    }
+
+    /// Is this the outermost element of a text editor?
+    pub fn editor(&self, i: usize) -> bool {
+        self.editor[i]
+    }
+
+    /// Digest of the words a person sees in each element, in order, without
+    /// what stands in fields and editors. It says whether an element still
+    /// shows what a line of the page view said of it (`refs::RefEntry::text`),
+    /// so it depends on the words alone, not on how they are spread over
+    /// elements. One pass: the digest of an element is put together from
+    /// those of its children.
+    pub fn words(&self) -> Vec<Option<u64>> {
+        let len = self.len();
+        let mut clips: Vec<Clip> = Vec::with_capacity(len);
+        for i in 0..len {
+            // Where this node's children can be seen.
+            let from = self.parent(i).map_or(Clip::OPEN, |p| clips[p]);
+            clips.push(if self.is_text(i) { from } else { self.clip(i, from) });
+        }
+        let mut sums = vec![Words::NONE; len];
+        for i in (0..len).rev() {
+            if matches!(self.names[i], "INPUT" | "TEXTAREA" | "SELECT") || self.editor[i] {
+                continue;
+            }
+            let from = self.parent(i).map_or(Clip::OPEN, |p| clips[p]);
+            let mut sum = match self.text(i) {
+                Some(t) if self.seen(i, from) => Words::of(t),
+                _ => Words::NONE,
+            };
+            for k in self.kids(i) {
+                sum = sum.then(sums[k]);
+            }
+            sums[i] = sum;
+        }
+        (0..len).map(|i| (self.has_box(i) || sums[i].count > 0).then(|| sums[i].hash.max(1))).collect()
     }
 
     pub fn len(&self) -> usize {
@@ -493,5 +613,23 @@ impl<'a> Doc<'a> {
             && (r.x + r.w > 0.0 || self.rtl)
             && r.y + r.h > 0.0
             && window.shows(r)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn words_do_not_depend_on_how_they_are_split() {
+        let whole = Words::of("Order 17, 3 May");
+        let parts = Words::of("Or").then(Words::of("der ")).then(Words::NONE).then(Words::of(" 17, 3 M").then(Words::of("ay")));
+        assert_eq!((whole.hash, whole.count), (parts.hash, parts.count));
+        for other in ["Order 71, 3 May", "Order 17, 3 Ma", "rOder 17, 3 May", ""] {
+            assert_ne!(whole.hash, Words::of(other).hash, "{other:?}");
+        }
+        // A change far beyond any cap on names is a change.
+        let long = "é".repeat(5_000);
+        assert_ne!(Words::of(&format!("{long}17")).hash, Words::of(&format!("{long}42")).hash);
     }
 }

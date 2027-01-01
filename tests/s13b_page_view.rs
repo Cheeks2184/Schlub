@@ -229,7 +229,11 @@ async fn no_withheld_value_is_shown_on_any_path() {
         let mut parts = 0;
         loop {
             let s = d.to_string();
-            assert!(!s.contains("SECRET"), "{query}: {}", &s[s.find("SECRET").unwrap().saturating_sub(300)..][..400]);
+            assert!(
+                !s.contains("SECRET") && !s.contains("UNSEEN"),
+                "{query}: {}",
+                &s[s.find("SECRET").unwrap().saturating_sub(300)..][..400]
+            );
             let Some(c) = d.get("cursor") else { break };
             d = h.ok("observe", json!({"cursor": c, "maxBytes": 32768})).await;
             parts += 1;
@@ -254,10 +258,29 @@ async fn no_withheld_value_is_shown_on_any_path() {
             assert!(first.contains("\"Framed choice\" value withheld"), "{first}");
             assert!(first.contains("\"Framed letter\" value withheld") && first.contains("\"Framed person\" value withheld"), "{first}");
             assert!(handle(&first, "button \"Clear person\"").is_some(), "{first}");
-            assert!(first.contains("\"Inner\" value withheld"), "a closed root is not searched: {first}");
+            assert!(first.contains("\"Inner\" protected"), "{first}");
         }
     }
     h.go("secrets").await;
+    let d = h.read().await;
+    let page = text(&d);
+    // What the field is, and its own page text, stay. Names that Chrome made
+    // with a value in them are written without it.
+    for words in
+        ["checkbox \"Send monthly\"", "checkbox \"Keep on file\"", "\"Card on file\" value withheld", "\"Inner person\" value withheld"]
+    {
+        assert!(page.contains(words), "{words}: {page}");
+    }
+    assert!(page.matches("editable value withheld]").count() >= 8, "{page}");
+    assert!(page.contains("button] Pay"), "a name that held the value is left out: {page}");
+    // One part of a field, and one part of something nobody can see, read alone.
+    let frame = page.lines().find_map(|l| l.strip_prefix("[f")?.split_once(" frame").map(|f| format!("f{}", f.0))).unwrap();
+    let d = h.ok("observe", json!({"scope": {"role": "paragraph", "hasText": "SECRET-paragraph", "frame": frame}})).await;
+    assert_eq!(text(&d), "[part of a field: value withheld]", "{d}");
+    for css in ["#ghost p", "#cut"] {
+        let d = h.ok("observe", json!({"scope": {"css": css}})).await;
+        assert_eq!((text(&d), d["undrawn"].as_u64()), ("", Some(1)), "{d}");
+    }
     for scope in [json!({"label": "Password"}), json!({"role": "textbox", "name": "Card"}), json!({"role": "textbox", "name": "Code"})] {
         let d = h.ok("observe", json!({"scope": scope})).await;
         assert!(text(&d).contains(" protected") && !d.to_string().contains("SECRET"), "{d}");
@@ -280,6 +303,10 @@ async fn page_text_cannot_imitate_marks() {
     }
     assert!(page.contains("\n\\# Not a heading"), "{page}");
     assert!(page.contains("See note [1] and [edit], and a[0]."), "ordinary brackets stay: {page}");
+    assert!(page.contains("\n\\# Not a heading either | b"), "{page}");
+    for w in ["searchbox", "menuitemradio", "color"] {
+        assert!(page.contains(&format!("\n\\[{w}")), "{w}: {page}");
+    }
     assert!(page.contains("a \\|"), "a bar in a cell is not a cell border: {page}");
     // Nothing ends a quoted name or value early: on each control's line, the
     // quotes that are not escaped come in pairs, and the mark closes after them.
@@ -357,6 +384,12 @@ async fn record_views_say_what_they_leave_out() {
     h.ok("act", gone).await;
     let after = h.ok("observe", json!({"view": "semantic", "scope": main})).await;
     assert!(after.get("leftOut").is_none(), "{after}");
+    // A paragraph with a label's words is not the label, and text kept from
+    // assistive software is drawn all the same.
+    for view in ["semantic", "structure"] {
+        let d = h.ok("observe", json!({"view": view, "scope": {"css": "section"}})).await;
+        assert_eq!(d["leftOut"]["texts"], 2, "{d}");
+    }
     h.close().await;
 }
 
@@ -391,7 +424,7 @@ async fn what_a_line_says_holds_for_its_handle_and_its_field() {
     for words in ["button \"Clear\"", "option \"Jane\"", "option \"Joe\"", "Person"] {
         assert!(handle(page, words).is_some(), "{words}: {page}");
     }
-    assert!(page.contains("Pick one"), "{page}");
+    assert!(page.contains("Pick one") && page.contains("listbox \"People\"]"), "{page}");
     // A label stays when its field has no line, and is the field's name when it has.
     assert!(page.contains("Left label"), "{page}");
     assert!(page.contains("textbox \"Quantity requested\" not drawn]"), "{page}");
@@ -408,12 +441,28 @@ async fn what_a_line_says_holds_for_its_handle_and_its_field() {
     assert!(all.contains("hint hint") && all.contains("After the hint"), "{all}");
     // The words changed, though role and name did not.
     let (group, button) = (handle(page, "\"Order 17\"").unwrap(), handle(page, "shows \"Bin 17\"").unwrap());
-    h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Swap"}})).await;
-    for r in [group, button] {
+    // Text the accessibility tree does not have, and text beyond what it keeps.
+    let (half, end) = (handle(page, "\"Row Order 17\"").unwrap(), handle(page, "\"word word").unwrap());
+    for swap in ["Swap", "Swap half", "Swap end"] {
+        h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": swap}})).await;
+    }
+    for r in [group, button, half, end] {
         let o = h.call("act", json!({"kind": "click", "target": {"ref": r}})).await;
         assert_eq!((code(&o), o.effect), ("stale_ref", Effect::None), "{}", show(&o));
     }
-    assert_eq!(h.read().await["title"], "S13b");
+    let d = h.read().await;
+    assert_eq!(d["title"], "S13b");
+    // What the lines say now can be used, text of any length included.
+    let r = handle(text(&d), "\"Row Order 42\"").unwrap();
+    h.ok("act", json!({"kind": "click", "target": {"ref": r}})).await;
+    assert_eq!(h.read().await["title"], "opened Row Order 42");
+    // Lists one in the other, each with a long name: every line fits an answer.
+    assert!(all.contains("button \"Innermost\"") && all.contains("After the nested lists"), "{all}");
+    // A row with more cells than a line has room for is still one row.
+    let wide = h.ok("observe", json!({"scope": {"css": "#wide"}, "maxBytes": 4096})).await;
+    let shown = text(&wide).lines().filter(|l| l.contains(".39")).count();
+    assert!(text(&wide).contains(&format!("[+ {} more rows of this table; ", 60 - shown)), "{wide}");
+    assert!(text(&wide).lines().next().unwrap().contains("c0.0 | c0.1 | c0.2"), "{wide}");
     h.close().await;
 }
 
@@ -447,6 +496,15 @@ async fn hostile_sizes_stay_bounded() {
             }
         }
         assert!(all.contains(says), "{kind}: {all}");
+        if kind == "text" {
+            // 5 MB of text: the page keeps 4, and says so at the end.
+            let left = d["omitted"].as_u64().unwrap();
+            let (rev, at) = d["cursor"].as_str().unwrap().split_once('+').unwrap();
+            let last = format!("{rev}+{}", at.parse::<u64>().unwrap() + left - 1);
+            let d = h.ok("observe", json!({"cursor": last})).await;
+            assert!(text(&d).starts_with("[+ the rest of this page: "), "{d}");
+            assert!((2090..2110).contains(&left), "4 MiB in lines of 2,000 bytes: {left}");
+        }
         assert!(all.starts_with("# Large"), "{kind}: {all}");
     }
     h.close().await;
