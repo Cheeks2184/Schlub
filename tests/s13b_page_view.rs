@@ -695,6 +695,63 @@ async fn a_line_its_handle_and_a_part_of_the_page_agree() {
     h.close().await;
 }
 
+/// R1, R2, R4, R5, R7: what a browser draws from an attribute, what is typed in a
+/// field that its author calls a button, and names longer than a mark.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_caption_is_said_unless_it_is_a_secret() {
+    let h = H::page_view().await;
+    h.go("captions").await;
+    let d = h.read().await;
+    let page = text(&d);
+    for words in [
+        // A caption drawn as dots, or called a code by its author.
+        "button \"Reveal code\" protected]",
+        "button without a name, perhaps for \"Captions\" protected]",
+        "button \"Copy code\" protected]",
+        "button \"Framed code\" protected]",
+        "button \"Next\" shows \"Onward\"]",
+        // That a button has to do with a password is no secret.
+        "button \"Reset password\"]",
+        "link \"Open invoice\" shows \"Order 217\"]",
+        "button \"Go\" shows \"Submit\"]",
+        // A name that is too long is cut, and hides nothing.
+        "…\" shows \"Pay $120\"]",
+        "…\"] Agree",
+        // Capitals count, but for those of a stylesheet.
+        "combobox \"Power\" = \"5 mW\" shows \"5 MW\" options (\"5 mW\", \"5 mW\" shows \"5 MW\")",
+        "combobox \"Size\" = \"SMALL MW\" options (",
+        "textbox \"5 MW\" placeholder \"5 mW\"]",
+        // Pieces of one text are one word, in a choice also those on two lines.
+        "combobox \"Invoice\" = \"Order123\" shows \"Order 123\" options (\"Order123\" shows \"Order 123\", \"Bill\" shows \"Order 1 23\")",
+        "button \"Ship 123\" shows \"Send\"]",
+        "button \"Ship 1 23\" shows \"Send\"]",
+        // What is typed or chosen is drawn, whatever its author calls the field.
+        "button \"Notes\" = \"typed in an area\"]",
+        "button \"Plain\" = \"typed in a line\"]",
+        "button \"Pick\" = \"two\"]",
+        "listbox \"Take\" = \"four\"]",
+        // The value 1 is not said by "12".
+        "spinbutton \"Count\" = \"1\"] 12 [",
+    ] {
+        assert!(page.contains(words), "{words}: {page}");
+    }
+    assert!(!page.contains("SECRET"), "{page}");
+    // The choices that have no room are counted.
+    let many = page.lines().find_map(|l| l.split("combobox \"Many\"").nth(1)).expect("the last list");
+    assert!(many.len() < 2600, "{many}");
+    let listed = many.split(" options (").nth(1).expect("choices").matches("\", \"").count() + 1;
+    assert!(listed < 20 && many.contains(&format!(", + {} more)", 20 - listed)), "{listed}: {many}");
+    // A handle does not outlive the caption.
+    let of = |w: &str| handle(page, w).unwrap_or_else(|| panic!("{w}: {page}"));
+    let go = ["\"Order 217\"", "\"Pay $120\"", "] Agree"].map(of);
+    h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Other things"}})).await;
+    for r in &go {
+        let o = h.call("act", json!({"kind": "click", "target": {"ref": r}})).await;
+        assert_eq!((code(&o), o.effect), ("stale_ref", Effect::None), "{}", show(&o));
+    }
+    h.close().await;
+}
+
 /// R1, R2: what a label shows is left to its field's name only if that says it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_label_is_shown_unless_the_name_of_its_field_says_it() {

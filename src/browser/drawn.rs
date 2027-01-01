@@ -24,7 +24,7 @@ use std::collections::HashMap;
 use serde_json::Value;
 
 /// Computed styles requested, in the order [`Style`] reads them.
-pub const STYLES: [&str; 10] = [
+pub const STYLES: [&str; 11] = [
     "display",
     "visibility",
     "opacity",
@@ -35,6 +35,7 @@ pub const STYLES: [&str; 10] = [
     "clip-path",
     "content-visibility",
     "-webkit-user-modify",
+    "-webkit-text-security",
 ];
 
 /// Most parts [`LAY_OUT_FN`] measures in one document.
@@ -142,6 +143,8 @@ pub struct Style<'a> {
     /// `content-visibility: hidden`: the contents are not shown, and may have
     /// boxes all the same once something measured them.
     pub skipped: bool,
+    /// Its text is drawn as dots.
+    pub masked: bool,
 }
 
 /// One document of the snapshot.
@@ -529,6 +532,7 @@ impl<'a> Doc<'a> {
             clip_path: s(7),
             lazy: s(8) == "auto",
             skipped: s(8) == "hidden",
+            masked: !matches!(s(10), "" | "none"),
         })
     }
 

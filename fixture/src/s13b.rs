@@ -103,6 +103,7 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx) -> i
         "same" => SAME.to_string(),
         "told" => TOLD.to_string(),
         "edges" => EDGES.to_string(),
+        "captions" => CAPTIONS.to_string(),
         "large" => large(query_param(&req.query, "kind").unwrap_or("rows")),
         _ => return respond(stream, "404 Not Found", "text/plain", "", b"not found").await,
     };
@@ -307,6 +308,28 @@ const EDGES: &str = r##"<style>button,div{margin:4px} .gap{margin-left:16px} .po
 <button id="small">Small things</button><button id="other">Other things</button>
 <script>long.title = 'Edit '.repeat(300) + 'Monday'; small.onclick = () => { own.removeAttribute('aria-label'); long.title = 'Edit '.repeat(300) + 'Tuesday'; shop.href = '/stores/17?t=1'; };
 other.onclick = () => { empty.textContent = 'Pay 1 23 USD'; blank.textContent = 'Buy 1 23 USD'; bar.cells[0].textContent = 'A'; bar.cells[1].textContent = 'B | C'; sign.title = 'Delete order 17'; price.alt = 'Price 42'; shop.href = '/stores/42'; now.alt = '42'; plan.textContent = 'Yearly'; };</script>"##;
+
+/// What a browser draws from an attribute or from a field whose author calls it
+/// something else, and names that are longer than a mark.
+const CAPTIONS: &str = r##"<h1>Captions</h1><style>.dots{-webkit-text-security:disc} .up{text-transform:uppercase} b{display:block}</style>
+<input type="button" class="dots" aria-label="Reveal code" value="SECRET-masked"><input type="button" class="dots" value="SECRET-alone">
+<input type="button" autocomplete="one-time-code" aria-label="Copy code" value="SECRET-in-clear"><input type="submit" name="password" value="Reset password">
+<iframe title="Codes" height="40" srcdoc="<input type=button style='-webkit-text-security:disc' aria-label='Framed code' value=SECRET-framed><input type=button aria-label=Next value=Onward>"></iframe>
+<input id="link" role="link" type="button" aria-label="Open invoice" value="Order 217"><input type="submit" aria-label="Go">
+<input id="pay" type="button" value="Pay $120"><button id="terms">Agree</button>
+<select aria-label="Power"><option aria-label="5 mW">5 mW</option><option aria-label="5 mW" selected>5 MW</option></select>
+<select aria-label="Size" class="up"><option>small mw</option><option>big</option></select>
+<select aria-label="Invoice"><option aria-label="Order123">Order 1<!-- --><output>2</output>3</option><option aria-label="Bill">Order <b>1</b> 23</option></select>
+<p id="ship">Ship 1<!-- --><i hidden>9</i><output hidden></output>23<span contenteditable>by hand</span><input autocomplete="cc-number" value="SECRET-beside"></p><button aria-labelledby="ship">Send</button>
+<p id="rows"><b>Ship 1</b><b>23</b> <input autocomplete="cc-number" value="SECRET-below"></p><button aria-labelledby="rows">Send</button>
+<textarea role="button" aria-label="Notes">typed in an area</textarea><input role="button" aria-label="Plain" value="typed in a line">
+<select role="button" aria-label="Pick"><option>one</option><option selected>two</option></select><select role="listbox" aria-label="Take"><option>three</option><option selected>four</option></select>
+<div role="spinbutton" tabindex="0" aria-label="Count" aria-valuenow="1"><span>12</span><button>More</button></div>
+<input aria-label="5 MW" placeholder="5 mW"><select id="many" aria-label="Many"></select>
+<button id="other">Other things</button>
+<script>for (const e of [pay, terms]) e.setAttribute('aria-label', 'Terms and conditions. '.repeat(57));
+for (let i = 0; i < 20; i++) many.add(new Option('"'.repeat(50) + i));
+other.onclick = () => { link.value = 'Order 829'; pay.value = 'Pay $900'; terms.textContent = 'Refuse'; };</script>"##;
 
 const SAME: &str = r##"<style>button,a,div{margin:4px} .badge{margin-left:12px} #step::marker{content:"Step 1: "} #backup::marker{content:"⚠ "} #item{counter-reset:item 17} #item::before{content:"Order…" counter(item) ": "}</style><h1>Same</h1>
 <button id="inbox" aria-label="Inbox" title="1 unread">Inbox</button><div id="reports" title="3 new" onclick="void 0">Reports</div>

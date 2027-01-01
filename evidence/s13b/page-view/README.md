@@ -88,9 +88,9 @@ The rule is written at `roleless` in `src/browser/page.rs`. It costs nothing bey
 
 ## Tests
 
-`tests/s13b_page_view.rs` (19, with Chrome) and unit tests in `browser::page`, `browser::told`, `browser::refs` and `adapter::mcp`. Checked that they fail without the code they cover. For the first version the escape for page text, the withholding of a value without an accessibility node, the row count at a cut and the count of undrawn text were each removed. For the second review's fixes eight were: withholding by place, names made without values, the surroundings of a scoped read, the comparison of drawn words, rows that hold lines of their own, the cut at the page limit, the count of `aria-hidden` text and of repeated labels. For the third review's fixes thirteen were, one for each rule that changed, ten for the fourth's and thirteen for the fifth's, six for its re-check's, fourteen for the third look's, sixteen for the fourth's, six for the fifth's and six for the sixth's. Each time the matching test failed, or the check in the debug build stopped it.
+`tests/s13b_page_view.rs` (20, with Chrome) and unit tests in `browser::page`, `browser::told`, `browser::refs` and `adapter::mcp`. Checked that they fail without the code they cover. For the first version the escape for page text, the withholding of a value without an accessibility node, the row count at a cut and the count of undrawn text were each removed. For the second review's fixes eight were: withholding by place, names made without values, the surroundings of a scoped read, the comparison of drawn words, rows that hold lines of their own, the cut at the page limit, the count of `aria-hidden` text and of repeated labels. For the third review's fixes thirteen were, one for each rule that changed, ten for the fourth's and thirteen for the fifth's, six for its re-check's, fourteen for the third look's, sixteen for the fourth's, six for the fifth's, six for the sixth's and eighteen for the seventh's. Each time the matching test failed, or the check in the debug build stopped it.
 
-`node probe.mjs <schlub>` tries six rules on pages made by machine, in about a minute: a withheld value in 527 combinations of field and label, pieces of marks spread over random elements, the count of what a record view leaves out, the life of a handle while the content around it changes, labels beside fields with almost the same name, and cards read alone and with the whole page. On the build the third review read it found 51 names with a value in them and 193 copied headings or marks, and counts that were too low. On this one it finds none.
+`node probe.mjs <schlub>` tries seven rules on pages made by machine, in about a minute: a withheld value in 527 combinations of field and label, pieces of marks spread over random elements, the count of what a record view leaves out, the life of a handle while the content around it changes, labels beside fields with almost the same name, cards read alone and with the whole page, and captions, typed texts and choices in elements with any role and name. On the build the third review read it found 51 names with a value in them and 193 copied headings or marks, and counts that were too low. On this one it finds none.
 
 The tool list with the switch is within its ceiling of 16,384 bytes with a file grant, and the instructions within 1,024.
 
@@ -265,12 +265,32 @@ Two labels of one field are left out only if together they are its name.
 
 One thing is accepted: a button that is known by the name the browser made of its text is checked by that name alone, as in every other view. If only a space that the name does not have appears on the page, its handle stays until the page is read again.
 
+### Seventh look, six more
+
+The two of the sixth look were confirmed as fixed. Five blockers and a smaller one remained. Three of them came with the last two rounds: captions are read from an attribute since, and that path skipped rules which the others follow.
+
+| Defect | Now |
+| --- | --- |
+| A masked `<input type="button">` with a code as its caption was written out | `[e1 button "Reveal code" protected]`. Masked, or with `autocomplete="one-time-code"` and the like, in frames too. Words such as "password" in its name do not count on a button: "Reset password" says what it does |
+| The caption of a button that its author calls a link changed from `Order 217` to `Order 829`, and its handle still clicked it | A button is never taken for a field, whatever its role. Its caption is a part of what the handle stands for |
+| A list that draws `5 MW` for a choice named `5 mW` gave its value as `5 mW` only | Capitals count everywhere. The browser makes its names after `text-transform`, so they have the capitals that are drawn |
+| `Order 1<!-- -->23` in a choice was written as `Order 1 23` | Pieces of one text stay together |
+| A name of 1,024 bytes or more left out the caption beside it, and the handle did not notice when that changed | A long name is cut and never hides what is drawn |
+| One list of choices full of quotation marks made a line of 20 KB | The choices of one list take at most 2,000 bytes. The rest is counted |
+
+The same causes were then looked for in other places. Found and fixed: text typed in a field that its author calls a button was missing, as was the chosen one of such a list; `<input type="submit">` without a caption of its own did not say the browser's ("Submit"); a value of 1 was taken to be said by a "12" beside it; a hint (`placeholder`) that differs from the name only by capitals was left out; and a value differing by a space from what its author's name says was not shown.
+
+The probe has a seventh part for this: 600 elements that draw a text from an attribute, from what is typed or for a choice, with any role and a name that is nearly the same, much longer or none. What the page's own script reads as the text must be in the line to the letter. In the build before, one run finds 217 breaches. Here none.
+
+One thing is accepted: where the layout snapshot has no drawn text (captions of `<input>`, choices, hints), capitals set by a stylesheet are not known, and the text is written as its author wrote it.
+
 ## Found on main, not changed here
 
 A button is refused as covered by itself when the click would land on text from a stylesheet ([issue #40](https://github.com/Cheeks2184/Schlub/issues/40)). Nothing is sent.
 
-The semantic view shows a card number in three places where the page view withholds it. Changing the older view changes a default answer, so all three wait for the maintainer.
+The semantic view shows a code or card number in four places where the page view withholds it. Changing the older view changes a default answer, so all four wait for the maintainer.
 
 - A field in a **closed** shadow root: the search for protected fields cannot look there.
 - A protected field that stands **in the label of another control**: the browser makes the control's name from the label, the typed number included.
 - A protected field in a paragraph **that names a choice** of a closed list: the list has the choice by that name.
+- A **masked button** (`<input type="button">`) without another name: its caption is its name.

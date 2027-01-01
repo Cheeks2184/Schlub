@@ -1,4 +1,4 @@
-// node probe.mjs <schlub> [seed] [names,marks,count,same,labels,parts]: six rules of the page view, tried on pages made by machine.
+// node probe.mjs <schlub> [seed] [names,marks,count,same,labels,parts,captions]: seven rules of the page view, tried on pages made by machine.
 // Exits with 1 when one is broken. Takes about a minute. Run it inside a memory limit. A debug
 // build of Schlub also compares the digest of every control with its finished line.
 //
@@ -19,6 +19,11 @@
 //         together they are the name but for spaces, or both are on the page.
 //  parts  clickable cards with the labels of fields elsewhere in them. Read on its own, a card
 //         has the handle and the lines that it has on the whole page.
+//  captions  what a browser draws from an attribute, from what is typed or for a choice, in
+//         elements with any role and a name that is nearly the same, much longer or none.
+//         The page writes beside each what its own script reads as the text. That must be in
+//         the line to the letter. A masked caption must not be, and a handle must live exactly
+//         as long as the line of its button says the same.
 import { createServer } from "node:http";
 import { start } from "./mcp.mjs";
 
@@ -374,5 +379,75 @@ for (let i = 0; i < 20 && on("parts"); i++) {
   all.forEach((t, k) => t === again[k] || say("parts:", i, k, JSON.stringify(t), "later", JSON.stringify(again[k])));
 }
 if (on("parts")) console.log(`parts: ${cards} cards, ${wrong - earlier} differ when read alone`);
+
+// ---- captions
+
+const last = wrong;
+let [drawn, secrets, alive, over] = [0, 0, 0, 0];
+const WORDS = ["Order", "1", "23", "12", "3", "mW", "MW", "Pay", "pay", "$5", "é", "✓"];
+// Of a choice only its text counts, whatever stands between the pieces.
+const GAPS = ["", " ", "  "], BREAKS = [...GAPS, "<!-- -->", "<b></b>", "<b> </b>", "<wbr>"];
+const caption = (gaps) => Array.from({ length: 2 + upto(3) }, (_, k) => (k ? any(gaps) : "") + any(WORDS)).join("");
+const bareText = (t) => t.replace(/<!--.*?-->|<.*?>/g, "");
+const NAMES = [
+  () => null, (t) => t, (t) => t.toUpperCase(), (t) => t.toLowerCase(), (t) => t.replaceAll(" ", ""), (t) => t.split("").join(" "), (t) => `${t} or not`, () => "Open", (t) => `${t} `.repeat(300), () => "Terms and conditions. ".repeat(60),
+];
+const ROLES = [null, null, null, "button", "link", "textbox", "combobox", "switch", "none"];
+const attrs = (t, roles) => {
+  const [name, role] = [any(NAMES)(bareText(t)), any(roles)];
+  return (name ? ` aria-label="${name}"` : "") + (role ? ` role="${role}"` : "");
+};
+const quotedIn = (line) => [...line.matchAll(/"((?:\\.|[^"\\])*)"/g)].map((m) => m[1].replace(/\\(.)/g, "$1"));
+const oneLine = (t) => t.replace(/\s+/g, " ").trim();
+for (let i = 0; i < 20 && on("captions"); i++) {
+  const framed = i % 4 === 3, next = [], kinds = [];
+  const list = Array.from({ length: 30 }, (_, k) => {
+    const [t, u] = [caption(GAPS), caption(GAPS)];
+    const kind = any(["button", "button", "secret", "field", "area", "list", "open"]);
+    kinds.push(kind);
+    next.push(upto(3) ? u : t);
+    const type = any(["button", "submit", "reset"]);
+    if (kind === "button") return `<input class="t" type="${type}" value="${t}"${attrs(t, ROLES.slice(0, 5))}>`;
+    if (kind === "secret") return `<input class="t" type="${type}" value="QZ${k}x${t}ZQ"${attrs("Open", ROLES)}${any([' style="-webkit-text-security:disc"', ' autocomplete="one-time-code"'])}>`;
+    if (kind === "field") return `<input class="t" value="${t}"${attrs(t, ROLES)}>`;
+    if (kind === "area") return `<textarea class="t"${attrs(t, ROLES)}>${t}</textarea>`;
+    const at = upto(3), choices = Array.from({ length: 3 }, () => caption(BREAKS));
+    return `<select class="t"${kind === "open" ? ' size="3"' : attrs("Open", [null, null, "button", "listbox", "none"])}>${choices.map((c, n) => `<option${n === at ? " selected" : ""}${attrs(c, [null])}${upto(4) ? "" : ` label="${caption(GAPS)}"`}>${c}</option>`).join("")}</select>`;
+  });
+  // What the page itself reads as the text of each: for a list the choices, the chosen one last.
+  const truth = `<script>document.querySelectorAll(".t").forEach((e) => { const p = document.createElement("pre"); const say = (x) => x.replace(/\\s+/g, " ").trim();
+    p.textContent = e.options ? [...e.options, ...(e.size > 1 ? [] : e.selectedOptions)].map((o) => say(o.label)).join("\\n") : say(e.value.startsWith("QZ") ? "" : e.value); e.after(document.createElement("hr"), p); });</script>`;
+  const swap = `<button id="swap">Swap</button><script>swap.onclick = () => document.querySelectorAll("input.t").forEach((e) => { if (e.type !== "text" && !e.value.startsWith("QZ")) e.value = ${JSON.stringify(next)}[e.dataset.k]; });</script>`;
+  const html = list.map((h, k) => `<h3>At ${k}</h3>${h.replace('class="t"', `class="t" data-k="${k}"`)}`).join("\n");
+  pages.set(`/captions-in-${i}`, html);
+  await open(`/captions-${i}`, framed ? `<iframe src="/captions-in-${i}" width="900" height="9000"></iframe>` : swap + html + truth);
+  const read = async () => (await whole()).split(/^### At \d+$/m).slice(1);
+  const a = await read();
+  if (a.length !== 30) say("captions:", i, a.length, "parts read");
+  const b = framed ? a : (await ok("act", { kind: "click", target: { role: "button", name: "Swap" } }), await read());
+  a.forEach((part, k) => {
+    if (/QZ\d+x/.test(part) || /QZ\d+x/.test(b[k])) say("captions: secret", i, k, part.slice(0, 300), list[k]);
+    if (kinds[k] === "secret") secrets++;
+    // In a frame values are withheld, and nothing beside them says what they are.
+    if (framed || kinds[k] === "secret") return;
+    const at = part.search(/\n(?!\[e\d+ option)/g), cut = kinds[k] === "open" ? part.lastIndexOf("]") + 1 : part.indexOf("]\n") + 1;
+    const line = part.slice(0, cut || at), lines = part.slice(cut || at).split("\n").map(oneLine).filter((l) => l && !/^-+$/.test(l));
+    const said = quotedIn(line);
+    // The choices of a closed list that its author calls something else are not listed but
+    // counted as not drawn. Its chosen one is drawn.
+    if (kinds[k] === "list" && / role="/.test(list[k].split(">")[0])) lines.splice(0, lines.length - 1);
+    for (const t of lines) {
+      drawn++;
+      const have = said.filter((q) => q === t).length, want = lines.filter((x) => x === t).length;
+      if (have < want) say("captions:", i, k, JSON.stringify(t), "is not in", line.slice(0, 600), list[k].slice(0, 300));
+    }
+    if (kinds[k] !== "button") return;
+    const of = (x) => x.match(/\[(e\d+) /)?.[1], bare = (x) => x.slice(0, x.indexOf("]\n")).replace(/\[e\d+ /, "[").replace(/, perhaps for "[^"]*"/, "");
+    const same = bare(part) === bare(b[k]), field = /^\s*\[(textbox|combobox)/.test(bare(part));
+    if (!field && (of(part) === of(b[k])) !== same) say("captions: handle", i, k, bare(part).slice(0, 300), "->", bare(b[k]).slice(0, 300));
+    same ? alive++ : over++;
+  });
+}
+if (on("captions")) console.log(`captions: ${drawn} texts and ${secrets} secrets, ${alive} buttons stayed and ${over} changed, ${wrong - last} wrong`);
 await schlub.close();
 process.exit(wrong ? 1 : 0);

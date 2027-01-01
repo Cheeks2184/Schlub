@@ -59,6 +59,13 @@ pub const MAX_PAGE_HELD: usize = 20 * 1024 * 1024;
 /// Longest text inside one of Schlub's marks (bytes), cut with an ellipsis. A
 /// mark is never split over two lines, so it must fit the largest answer.
 const MAX_QUOTED: usize = MAX_NAME;
+/// Kinds of `<input>` that are pressed and not filled in.
+const PRESSED: [&str; 5] = ["button", "submit", "reset", "image", "file"];
+/// What `autocomplete` says of a secret, as in `sensitive_js!`.
+const SECRET_TOKENS: [&str; 8] =
+    ["current-password", "new-password", "one-time-code", "cc-number", "cc-csc", "cc-exp", "cc-exp-month", "cc-exp-year"];
+/// Most bytes for the choices of one list. What is more is counted.
+const MAX_CHOICES: usize = 2000;
 /// Longest address and longest hint for an unnamed control (bytes).
 const MAX_ADDRESS: usize = 200;
 const MAX_HINT: usize = 60;
@@ -388,8 +395,8 @@ fn folded(s: &str) -> String {
     s.chars().filter(|c| !c.is_whitespace() && !dropped(*c)).flat_map(char::to_lowercase).collect()
 }
 
-/// As [`folded`], with a space left between two numbers that stand apart.
-fn folded_apart(s: &str) -> String {
+/// Text without its spaces but those between two numbers that stand apart.
+fn unspaced(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut space = false;
     for c in s.chars().filter(|c| !dropped(*c)) {
@@ -400,7 +407,7 @@ fn folded_apart(s: &str) -> String {
         if std::mem::take(&mut space) && c.is_numeric() && out.ends_with(char::is_numeric) {
             out.push(' ');
         }
-        out.extend(c.to_lowercase());
+        out.push(c);
     }
     out
 }
@@ -408,11 +415,23 @@ fn folded_apart(s: &str) -> String {
 /// Is a name just what is drawn? Only then the drawn words may be left to it. A
 /// name that has them and more ("Switch between Monthly and Yearly") does not say
 /// which of it is to be seen. One that the browser made of the same words may
-/// have other spaces and capitals, but no other numbers: a price drawn as "1 99"
-/// is not the "199" of its name. One that its author gave is the same to the
-/// letter or another: "Pay 12 3" is not "Pay 1 23", nor "5 mW" "5 MW".
+/// have other spaces, but no other numbers: a price drawn as "1 99" is not the
+/// "199" of its name. One that its author gave is the same to the space or
+/// another: "Pay 12 3" is not "Pay 1 23". Capitals count in both, since "5 mW"
+/// is not "5 MW": the browser makes its names of the letters as drawn, after
+/// `text-transform`.
 fn same_words(name: &str, drawn: &str, given: bool) -> bool {
-    if given { squeeze(name).trim() == squeeze(drawn).trim() } else { folded_apart(name) == folded_apart(drawn) }
+    if given { squeeze(name).trim() == squeeze(drawn).trim() } else { unspaced(name) == unspaced(drawn) }
+}
+
+/// Does a text have these words, and not as a part of longer ones? "1" is not
+/// said by "12".
+fn has_whole(text: &str, words: &str) -> bool {
+    let (text, words) = (squeeze(text), squeeze(words));
+    let words = words.trim();
+    let free = |c: Option<char>| c.is_none_or(|c| !c.is_alphanumeric());
+    !words.is_empty()
+        && text.match_indices(words).any(|(at, w)| free(text[..at].chars().next_back()) && free(text[at + w.len()..].chars().next()))
 }
 
 fn has_words(s: &str) -> bool {
@@ -432,6 +451,11 @@ fn says(s: &str) -> bool {
 fn field_role(doc: &Doc<'_>, i: usize) -> Option<&'static str> {
     let named = doc.attr(i, "role")?;
     named.split_ascii_whitespace().find_map(|r| VALUE_ROLES.iter().copied().find(|v| v.eq_ignore_ascii_case(r)))
+}
+
+/// What an `<input>` is, in small letters.
+fn input_kind(doc: &Doc<'_>, i: usize) -> String {
+    doc.attr(i, "type").unwrap_or("").to_ascii_lowercase()
 }
 
 /// An element that is a form field by its name.
@@ -1057,21 +1081,43 @@ impl<'a> Build<'a> {
     /// making, or an editor?
     fn field(&self, d: usize, i: usize) -> bool {
         let doc = self.doc(d);
+        if self.secret_caption(d, i) {
+            return true;
+        }
         match doc.name(i) {
             "TEXTAREA" => true,
             // A list that stands open shows its choices, in every view. Which one
             // is chosen is a value all the same where values are withheld.
             "SELECT" => !self.open_list(d, i) || self.privacy(d, i) != Privacy::Open,
-            "INPUT" => !["checkbox", "radio", "button", "submit", "reset", "image", "file"]
-                .iter()
-                .any(|t| doc.attr(i, "type").is_some_and(|v| v.eq_ignore_ascii_case(t))),
+            "INPUT" => {
+                let kind = input_kind(doc, i);
+                !(PRESSED.contains(&kind.as_str()) || matches!(kind.as_str(), "checkbox" | "radio")) || self.value_role(d, i)
+            }
             _ => doc.editor(i) || self.value_role(d, i),
         }
     }
 
+    /// An `<input>` that is a button, with a caption that is a secret: a page may
+    /// keep a code in one until it is pressed. It is masked, or its author says
+    /// what it is. The words that make a text field protected (`sensitive_js!`) do
+    /// not count: on a button they say what it does ("Reset password").
+    fn secret_caption(&self, d: usize, i: usize) -> bool {
+        let doc = self.doc(d);
+        doc.name(i) == "INPUT"
+            && PRESSED.contains(&input_kind(doc, i).as_str())
+            && (doc.style(i).is_some_and(|s| s.masked)
+                || doc
+                    .attr(i, "autocomplete")
+                    .is_some_and(|a| a.split_ascii_whitespace().any(|t| SECRET_TOKENS.iter().any(|s| s.eq_ignore_ascii_case(t)))))
+    }
+
     /// A `<select>` that stands open on the page.
     fn open_list(&self, d: usize, i: usize) -> bool {
-        self.doc(d).name(i) == "SELECT" && self.known(d, i).is_some_and(|n| n.role == "listbox")
+        let doc = self.doc(d);
+        // The role alone may be its author's, on a list that is closed.
+        let open =
+            || doc.attr(i, "multiple").is_some() || doc.attr(i, "size").is_some_and(|n| n.trim().parse::<u32>().is_ok_and(|n| n > 1));
+        doc.name(i) == "SELECT" && open() && self.known(d, i).is_some_and(|n| n.role == "listbox")
     }
 
     /// What is withheld in element `i` if it is a field whose value is: see
@@ -1100,7 +1146,10 @@ impl<'a> Build<'a> {
     fn privacy(&self, d: usize, i: usize) -> Privacy {
         let doc = self.doc(d);
         let Some(k) = self.key(d, i) else { return Privacy::Unsearched };
-        if self.src.marks.protected.contains(&k) || doc.attr(i, "type").is_some_and(|t| t.eq_ignore_ascii_case("password")) {
+        if self.src.marks.protected.contains(&k)
+            || doc.attr(i, "type").is_some_and(|t| t.eq_ignore_ascii_case("password"))
+            || self.secret_caption(d, i)
+        {
             Privacy::Protected
         } else if self.src.docs[d].0 != Some(0) || self.src.marks.withhold_values || doc.in_closed_root(i) {
             Privacy::Unsearched
@@ -1121,30 +1170,72 @@ impl<'a> Build<'a> {
         if self.withheld(d).within[root] {
             return String::new();
         }
-        let doc = self.doc(d);
-        let (mut out, mut stack, mut steps) = (String::new(), vec![root], 0);
-        while let Some(k) = stack.pop() {
-            steps += 1;
-            if out.len() > MAX_NAME || steps > MAX_NAME {
-                break;
-            }
+        self.gathered(d, root, MAX_NAME, |b, k| {
+            let doc = b.doc(d);
             // Field `but` is the one that is named: its own text is no name either.
-            if k == but && k != root || self.field(d, k) {
-                continue;
+            if k == but && k != root || b.field(d, k) {
+                return None;
             }
             // Pictures have words of their author's.
-            let drawn = match doc.name(k) {
+            Some(match doc.name(k) {
                 "IMG" => doc.attr(k, "alt").map(Cow::from),
                 "title" => doc.kids(k).next().map(|t| doc.source_text(t).into()),
                 _ => doc.text(k),
-            };
-            if let Some(t) = drawn {
-                out.push_str(&head(&t, MAX_NAME));
+            })
+        })
+    }
+
+    /// The words under node `root`, as many as a name has, from at most `steps`
+    /// nodes. `of` says what a node has itself, or `None` to leave it out with all
+    /// that is in it.
+    ///
+    /// Pieces of one text stay together (`Order 1<!-- -->23` is "Order 123"), and
+    /// a space stands around what is not in the line with it. In an `<option>`
+    /// nothing is but text, whatever its author put there.
+    fn gathered(&self, d: usize, root: usize, steps: usize, of: impl Fn(&Self, usize) -> Option<Option<Cow<'a, str>>>) -> String {
+        let doc = self.doc(d);
+        let (flat, laid) = (doc.name(root) == "OPTION", doc.has_box(root));
+        // Each node, and whether it is left.
+        let (mut out, mut stack, mut seen) = (String::new(), vec![(root, false)], 0);
+        while let Some((k, left)) = stack.pop() {
+            let apart = !flat && !self.in_line(d, k, laid);
+            if left {
                 out.push(' ');
+                continue;
             }
-            stack.extend(doc.kids(k).rev());
+            seen += 1;
+            if out.len() > MAX_NAME || seen > steps {
+                break;
+            }
+            let Some(own) = of(self, k) else {
+                // Something stands there, if not for this text.
+                out.extend((apart || self.field(d, k)).then_some(' '));
+                continue;
+            };
+            if apart {
+                out.push(' ');
+                stack.push((k, true));
+            }
+            out.push_str(&head(&own.unwrap_or_default(), MAX_NAME));
+            stack.extend(doc.kids(k).rev().map(|c| (c, false)));
         }
         squeeze(&out).trim().to_string()
+    }
+
+    /// Does node `k` stand in one line with the text around it, without a gap? In a
+    /// part that is `laid` out, what has no box itself is not there. Elsewhere it
+    /// goes by what the element is.
+    fn in_line(&self, d: usize, k: usize, laid: bool) -> bool {
+        const INLINE: [&str; 16] =
+            ["SPAN", "B", "I", "U", "S", "EM", "STRONG", "SMALL", "MARK", "A", "FONT", "ABBR", "CODE", "LABEL", "SUB", "SUP"];
+        let doc = self.doc(d);
+        if doc.is_text(k) || doc.name(k).starts_with('#') {
+            return true;
+        }
+        match doc.style(k) {
+            Some(st) => matches!(st.display, "inline" | "contents") && !matches!(doc.name(k), "IMG" | "BR"),
+            None => laid || INLINE.contains(&doc.name(k)),
+        }
     }
 
     /// What names in document `d` must not repeat. Gathered from the page
@@ -1996,8 +2087,14 @@ impl<'a> Build<'a> {
                 _ => field_role(doc, i).unwrap_or("clickable"),
             },
         };
-        let field = (matches!(tag, "INPUT" | "TEXTAREA") && role != "button")
-            || (tag == "SELECT" && role == "combobox")
+        // What can be filled in stays a field whatever role its author gave it: what
+        // is typed in it is drawn. An `<input>` that is a button is none, and its
+        // caption is what it says.
+        let button = tag == "INPUT" && PRESSED.contains(&kind.as_str());
+        let tick = tag == "INPUT" && matches!(kind.as_str(), "checkbox" | "radio");
+        let field = tag == "TEXTAREA"
+            || (tag == "INPUT" && !button)
+            || (tag == "SELECT" && (role == "combobox" || !self.open_list(d, i)))
             || matches!(role, "textbox" | "searchbox" | "combobox" | "spinbutton" | "slider");
         let native = matches!(tag, "INPUT" | "TEXTAREA") || (tag == "SELECT" && field);
         let private = self.field(d, i) && self.privacy(d, i) != Privacy::Open;
@@ -2029,7 +2126,18 @@ impl<'a> Build<'a> {
         let most = MAX_NAME - 8;
         match (tag, kind.as_str()) {
             ("OPTION", _) if sub.lines.is_empty() => text = head(&self.option_text(d, i), most),
-            ("INPUT", "button" | "submit" | "reset") => text = head(doc.attr(i, "value").unwrap_or(""), most),
+            // A secret one is not read at all.
+            ("INPUT", _) if private => {}
+            ("INPUT", "button" | "submit" | "reset") => {
+                // The browser has a caption of its own for the last two, in English as
+                // Schlub starts it.
+                let stock = match kind.as_str() {
+                    "submit" => "Submit",
+                    "reset" => "Reset",
+                    _ => "",
+                };
+                text = head(doc.attr(i, "value").unwrap_or(stock), most);
+            }
             ("INPUT", "image") => text = head(doc.attr(i, "alt").unwrap_or(""), most),
             _ => {}
         }
@@ -2049,7 +2157,9 @@ impl<'a> Build<'a> {
             || text.len() >= MAX_NAME
             || line.is_some_and(Line::has_marks)
             || (line.is_some_and(Line::has_picture) && !same);
-        let area = holds || (!field && ax_name.len() >= MAX_NAME);
+        // A name that was cut may say less than the content, which then follows.
+        // Only if there is some: a caption or the text of a choice is in the mark.
+        let area = holds || (!field && ax_name.len() >= MAX_NAME && !sub.lines.is_empty());
 
         let mut body = role.to_string();
         // What the line says of it beside its name, in its mark and after it, and,
@@ -2065,7 +2175,7 @@ impl<'a> Build<'a> {
             // that is something else.
             let fall = folded(all);
             let said = !ftext.is_empty() && (same || (!given && (fall.contains(&fname) || fname.contains(&fall))));
-            if !fname.is_empty() && ax_name.len() < MAX_NAME && !said {
+            if !fname.is_empty() && (given || ax_name.len() < MAX_NAME) && !said {
                 body.push_str(&format!(" {}", quoted(ax_name)));
                 own = spoken(ax_name);
             }
@@ -2091,7 +2201,7 @@ impl<'a> Build<'a> {
             shown = spoken(text);
             own = shown;
         } else {
-            let dom = doc.label(i);
+            let dom = if private { doc.attr(i, "aria-label").or(doc.attr(i, "title")) } else { doc.label(i) };
             match dom.or((kind == "submit").then_some("Submit")).filter(|_| !known) {
                 Some(n) => {
                     body.push_str(&format!(" {}", quoted(n)));
@@ -2122,11 +2232,13 @@ impl<'a> Build<'a> {
                 body.push_str(" value withheld");
             }
         }
-        if field && !matches!(role, "checkbox" | "radio" | "button") {
+        if field && !tick {
             self.value(d, i, text, holds, &mut body);
+        } else if button && self.secret_caption(d, i) {
+            body.push_str(" protected");
         }
         // Its choices follow, without saying which is chosen.
-        if private && role == "listbox" && self.inside(d, i, |b, k| b.doc(d).selected(k)).is_some() {
+        if private && !field && role == "listbox" && self.inside(d, i, |b, k| b.doc(d).selected(k)).is_some() {
             body.push_str(" value withheld");
         }
         if let Some(a) = ax.filter(|_| known) {
@@ -2250,6 +2362,8 @@ impl<'a> Build<'a> {
         // A drop-down list draws the text of its chosen option.
         let drawn = chosen.map(|o| self.option_text(d, o));
         let typed = drawn.as_deref().unwrap_or(doc.typed(i));
+        // Did its author name the chosen one?
+        let given = chosen.map(|o| self.known(d, o).is_some_and(|n| n.name_from != NameFrom::Content));
         let content = if doc.name(i) == "SELECT" { typed } else { content };
         // A list around a field repeats what is typed there as its own value.
         let around = self.counts(d).private[i] > 0;
@@ -2270,11 +2384,15 @@ impl<'a> Build<'a> {
                             }
                         }
                         // It is in the text that follows.
-                        FieldValue::Shown(v) if holds && folded(content).contains(&folded(v)) => {}
+                        FieldValue::Shown(v) if holds && has_whole(content, v) => {}
                         FieldValue::Shown(v) => {
                             show(body, v);
                             // "57" is drawn as "57 lb".
-                            if !holds && says(content) && !same_words(v, content, false) {
+                            // The list may draw the words of a choice in capitals, and
+                            // the browser has them so. Not if its author named it.
+                            let same = same_words(v, content, given == Some(true))
+                                || (given == Some(false) && unspaced(&v.to_lowercase()) == unspaced(&content.to_lowercase()));
+                            if !holds && says(content) && !same {
                                 body.push_str(&format!(" shows {}", quoted(content)));
                             }
                             if v.len() >= MAX_VALUE - 4 {
@@ -2288,6 +2406,8 @@ impl<'a> Build<'a> {
                                 show(body, content);
                             }
                         }
+                        // One that its author calls something without a value.
+                        FieldValue::Empty if says(typed) => show(body, &head(typed, MAX_VALUE)),
                         FieldValue::Empty => empty = true,
                     }
                 } else {
@@ -2328,7 +2448,7 @@ impl<'a> Build<'a> {
         }
         if empty
             && let Some(p) = doc.attr(i, "placeholder").filter(|p| has_words(p))
-            && !folded(body).contains(&folded(&quoted(p)))
+            && !body.contains(&quoted(p))
         {
             body.push_str(&format!(" placeholder {}", quoted(p)));
         }
@@ -2343,8 +2463,21 @@ impl<'a> Build<'a> {
         let idx = self.src.idx.expect("has a node");
         let (found, more) = view::options_of(idx, a);
         let native = self.doc(d).name(i) == "SELECT";
+        // As many as have room, and the number of the rest.
+        let all = found.len();
+        let fitted = |mut names: Vec<String>| {
+            let mut room = MAX_CHOICES;
+            let fit = names.iter().take_while(|n| {
+                let fits = n.len() + 2 <= room;
+                room = room.saturating_sub(n.len() + 2);
+                fits
+            });
+            names.truncate(fit.count());
+            let rest = more + all - names.len();
+            (names, rest)
+        };
         if self.counts(d).private[0] == 0 && !native {
-            return (found.iter().map(|o| quoted(&view::option_name(&idx.nodes[*o].name))).collect(), more);
+            return fitted(found.iter().map(|o| quoted(&view::option_name(&idx.nodes[*o].name))).collect());
         }
         let doc = self.doc(d);
         // Where the choices stand in the snapshot.
@@ -2361,9 +2494,8 @@ impl<'a> Build<'a> {
             let shows = if shows { format!(" shows {}", quoted(&view::option_name(&drawn))) } else { String::new() };
             Some(format!("{}{shows}", quoted(&view::option_name(&name))))
         };
-        let names: Vec<String> = found.iter().filter_map(|o| written(self, *o)).collect();
-        let lost = found.len() - names.len();
-        (names, more + lost)
+        let names = found.iter().filter_map(|o| written(self, *o)).collect();
+        fitted(names)
     }
 
     /// Choice `o` of the index and its name, if it is in document `d`. `at`: where
@@ -2377,19 +2509,11 @@ impl<'a> Build<'a> {
     /// The text in an element as its author wrote it, drawn or not, without what
     /// stands in fields.
     fn written(&self, d: usize, i: usize) -> String {
-        let doc = self.doc(d);
-        let (mut own, mut stack) = (String::new(), vec![i]);
-        while let Some(k) = stack.pop().filter(|_| own.len() <= MAX_NAME) {
-            if (k != i && self.field(d, k)) || matches!(doc.name(k), "SCRIPT" | "STYLE" | "TEMPLATE" | "NOSCRIPT") {
-                continue;
-            }
-            if doc.is_text(k) {
-                own.push_str(&head(doc.source_text(k), MAX_NAME));
-                own.push(' ');
-            }
-            stack.extend(doc.kids(k).rev());
-        }
-        squeeze(&own).trim().to_string()
+        self.gathered(d, i, usize::MAX, |b, k| {
+            let doc = b.doc(d);
+            let out = (k != i && b.field(d, k)) || matches!(doc.name(k), "SCRIPT" | "STYLE" | "TEMPLATE" | "NOSCRIPT");
+            (!out).then(|| doc.is_text(k).then(|| doc.source_text(k).into()))
+        })
     }
 
     /// What a `<select>` draws for an `<option>`. The snapshot does not have it.
@@ -3148,8 +3272,9 @@ mod tests {
 
     #[test]
     fn a_name_says_a_text_only_if_nothing_is_lost() {
-        // The browser's own name may have other spaces and capitals in it.
-        assert!(same_words("Save all", "SAVE ALL", false) && same_words("Price12", "Price 12", false));
+        // The browser's own name may have other spaces in it, and the capitals as drawn.
+        assert!(same_words("Saveall", "Save all", false) && same_words("Price12", "Price 12", false));
+        assert!(!same_words("Use 5 mW", "Use 5 MW", false));
         assert!(!same_words("Cost 199", "Cost 1 99", false) && !same_words("Item 12", "Item 1", false));
         // Its author's says what it says.
         assert!(same_words("Pay 1 23", " Pay 1  23", true));
@@ -3160,6 +3285,12 @@ mod tests {
         for given in [false, true] {
             assert!(!same_words("From 17 to 42", "17", given) && !same_words("Monthly or yearly", "monthly", given));
         }
+    }
+
+    #[test]
+    fn a_value_is_not_said_by_a_part_of_a_word() {
+        assert!(has_whole("12 lb", "12") && has_whole("Poland  (EU)", "Poland") && has_whole("a b", " b "));
+        assert!(!has_whole("12 lb", "1") && !has_whole("Polish", "Pol") && !has_whole("5 mW", "5 MW") && !has_whole("x", ""));
     }
 
     /// The digest beside the lines is of the lines: of what is written, with the
