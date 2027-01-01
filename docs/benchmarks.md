@@ -266,12 +266,12 @@ Replayed pages lack live timing, personalization and bot defenses. Self-hosted r
 
 ## S13b experiments
 
-**Approved for planning in [D18](decisions/D18-page-interface.md) on 2026-12-27. Nothing here has run, and no model run is authorized.** The stage is in the [roadmap](roadmap.md#s13b--page-interface), the build order in the [handoff](s13b.md). E numbers come from the [architecture review](s13-architecture-review.md#7-experiments). Where the two differ, this page applies.
+**Approved for planning in [D18](decisions/D18-page-interface.md) on 2026-12-27. E1 and the preparation of E2 were approved on 2026-12-28. Nothing here has run, and no model run is authorized.** The stage is in the [roadmap](roadmap.md#s13b--page-interface), the build order in the [handoff](s13b.md). E numbers come from the [architecture review](s13-architecture-review.md#7-experiments). Where the two differ, this page applies.
 
 | | Question | Model | Who runs it | State |
 | --- | --- | --- | --- | --- |
-| E1 | Did needed text fail to reach the agent in the sealed run? | No new session | Independent evaluator only | Approved in principle. Not started |
-| E2 | Is the page view complete and affordable? | No | Implementer, on independently written pages | Approved work, once S13b is assigned |
+| E1 | Did needed text fail to reach the agent in the sealed run? | No new session | Independent evaluator only | **Approved 2026-12-28,** comparison totals included. Not started |
+| E2 | Is the page view complete and affordable? | No | Implementer, on independently written pages | Approved. Pages being prepared by an independent author |
 | E3 | Does showing the page, then the change, help? | Yes | Implementer | Needs authorization after E2 |
 | E4 | Does a simpler tool surface help beyond that? | Yes | Implementer | Needs authorization after E3 |
 | E5 | Is short wording as safe? | No | Implementer, scripted cases | Part of building surface B |
@@ -286,6 +286,7 @@ One agent never holds two of the first four roles for the same evidence.
 | --- | --- | --- |
 | Implementer | Code, development tasks, the open half of the E2 pages, all aggregates | The unseen half of E2 until the build is frozen, unseen tasks before their run, anything sealed |
 | Page and task author | A neutral brief: what kinds of pages, the file format, the rules for ground truth | Schlub's source, the review, its probe pages, this section's hypotheses |
+| Checker of the E2 pages | The brief, its own task, the whole set | The same as the author, and any tool's answers |
 | Evaluator | Sealed suites, transcripts, the frozen build | – |
 | Reviewer of the plan | What the implementer sees | The same as the implementer |
 | Maintainer | Everything they choose | – |
@@ -294,23 +295,33 @@ The brief is published with the evidence, so anyone can check that it does not l
 
 ### E1 · Did the text reach the agent?
 
-For the evaluator. It uses the consumed suite 2 and adds no session.
+**Approved on 2026-12-28.** For the evaluator, who runs it separately. It uses the consumed suite 2 and adds no session.
 
 1. **Fix the list first.** For each task, list the facts and results a correct session needs, from the suite's own pages. S13's evaluator has already read transcripts, so the list comes from someone who has not: the suite's author, or another person the maintainer gives sealed access. Record its hash before counting.
 2. **Count, per model arm and Schlub build:**
    - *Struggling sessions:* failed, stopped at a limit, or with a recovery loop (two or more tool errors in a row).
    - *Of those, uninformed sessions:* a listed fact or result was on a page the agent had open, and appeared in no Schlub answer before the failure or the first loop.
+   - *The same two counts for the other sessions,* as a comparison. They have no failure or loop to stop at, and counting to their end would give text more time to appear and make the two groups look more different than they are. So stop each at the number of tool calls at which that cell's struggling sessions failed or first looped, taken as the median, or at its end if that comes first.
 3. **Decide by text match.** Two readers who do not see each other's answers settle what the match cannot: the evaluator and a second reader the maintainer names, neither of them an implementer or the reviewer. Report how often they agreed.
-4. **Publish only the two totals per cell.** Merge cells with fewer than five struggling sessions. Name no task, page or wording.
+4. **Publish only the four totals per cell.** Merge cells with fewer than five sessions in either group. Name no task, page or wording.
 
-**Reading it.** At least 50%: hidden text is a main cause (P1 supported). Below 25%: it is not, and the order of S13b is reconsidered. Between: a contributor.
+**Reading it.** Fixed before any total is known, over all cells together and then per arm:
 
-**Proposed addition, for the maintainer to confirm:** the same two counts for sessions that did *not* struggle. Without them a high share may only mean that text is often hidden and rarely matters. This would publish four totals per cell where two were approved.
+| Uninformed share of the struggling sessions | Reading |
+| --- | --- |
+| At least 50%, and at least 20 points above the other sessions | Missing text and trouble go together (P1 supported) |
+| At least 50%, without that lead | Text is often missing, whether or not the session struggles. P1 is not supported |
+| 25% to 50% | Unclear. S13b continues as planned |
+| Below 25% | P1 is rejected, and the order of S13b is reconsidered |
+
+**This is evidence of association, not proof of a cause.** Nobody assigned sessions to see or miss text. Harder tasks may both hide more text and cause more failures, sessions on one task resemble each other, and a missing fact need not be the one the agent stumbled over. E3 tests the cause, because there only the view differs.
 
 ### E2 · Is the page complete and affordable?
 
-- **Pages.** At least 40, written by the independent author from the brief: articles, forms with errors, tables and lists, dashboards, search results, shop and account pages, documentation, widgets without roles, frames, toasts and long pages. At least 10 hold a result that appears after an action. The implementer sees half. The rest open after the freeze.
-- **Ground truth.** The author lists each page's operable elements and results by hand. Visible text comes from a page oracle written without Schlub's code: rendered text, not hidden, not covered by a protected field. Disagreements between the oracle and the author are fixed before any tool runs. Link addresses are scored apart from text, against what the [output policy](security.md) allows: Schlub shows that a query exists and withholds its content.
+- **Pages.** 44, written by an independent author from a neutral brief that names kinds of pages, origins and sizes, and no markup. At least 16 respond to an action. An earlier version of this plan listed particular patterns to include. That list is withdrawn, because it pointed at faults already known. What the author thinks typical decides.
+- **Two halves.** Split by a fixed rule. The implementer sees one. The other is encrypted, its key kept by the maintainer, and opens after the freeze.
+- **Ground truth.** The author lists each page's facts, operable items and results. A second independent agent, the checker, records the visible text and operable items without seeing any tool. They settle differences before any tool runs. Link addresses are scored apart from text, against what the [output policy](security.md) allows: Schlub shows that a query exists and withholds its content.
+- **Brief, custody and scoring rules** are in `evidence/e2/`, added in a separate pull request.
 - **Tools.** The frozen build, main, Playwright MCP and Chrome DevTools MCP, at pinned versions with recommended defaults.
 - **Measures.** Share of visible text and of operable elements with a handle, per page, over the first answer and over all parts together. Every cut and whether it was stated. Results shown after an action. Bytes, time and memory.
 
@@ -325,9 +336,11 @@ Between the two: revise once on the open half, freeze again and measure on newly
 
 ### Tasks for E3 and E4
 
+**Commissioning is deferred** until each stage approaches, as is sealed suite 3 for E7 (2026-12-28). Independent authorship stays required for all three. Their briefs will name no markup patterns, as with E2.
+
 - **Independently written, 40 for each experiment,** under the [suite contract](../bench/README.md#held-out-suite-contract), with their own fixture and passed through the [preflight](../bench/README.md#grading-preflight).
 - **The author or the evaluator runs the preflight and the visibility check** on both sets, because their output holds task content. The implementer gets `preflight.json` and the number of misses, nothing else, until the run is over.
-- **Pages as the web writes them.** Results in paragraphs, boxes, table cells and toasts. Clickable boxes without roles, unlabelled fields, text beside controls, tables without buttons, long tables. No convention that matches a list of roles in Schlub's code.
+- **Pages as the web writes them,** in the author's own judgement. No convention that matches a list of roles in Schlub's code. Whether a set can show a difference is measured by its pilot, not asked of the author.
 - **E3's set is for development afterwards. E4's is unseen** until its run, then moves to development. The implementer may start that run and may not open the tasks first. Neither is sealed, and neither supports a public claim.
 - **E3's set must be able to show a difference.** Pilot main and both rivals once per task on Haiku. If main's calls per success are within 10% of the better rival's, there is nothing for the page view to win. Replace the whole set, never single tasks.
 - **E4's set** is piloted with the control and the better rival. If the control has almost no refused or malformed calls there, the set cannot show what simpler calls are worth, and the same rule applies.
