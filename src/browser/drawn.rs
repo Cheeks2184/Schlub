@@ -89,14 +89,21 @@ const MIN_SEEN: f64 = 1.5;
 /// seen, possibly after scrolling.
 #[derive(Debug, Clone, Copy)]
 enum Window {
+    /// Wherever it is.
     All,
+    /// The whole document. Nothing leads left of it or above it.
+    Page,
     Only(Rect),
 }
 
+/// Farther than anything on a page.
+const FAR: f64 = 1e9;
+
 impl Window {
-    fn shows(self, r: Rect) -> bool {
+    fn shows(self, r: Rect, page: Rect) -> bool {
         let seen = match self {
             Window::All => r,
+            Window::Page => r.and(page),
             Window::Only(w) => r.and(w),
         };
         // A thin thing (a hairline rule, a one-pixel glyph) is seen when none
@@ -114,10 +121,16 @@ pub struct Clip {
     abs: Window,
     /// Product of the opacities down to here is zero.
     pub transparent: bool,
+    /// The opacity of the element that stands in it does not count ([`Clip::LIT`]).
+    lit: bool,
 }
 
 impl Clip {
-    pub const OPEN: Clip = Clip { flow: Window::All, abs: Window::All, transparent: false };
+    pub const OPEN: Clip = Clip { flow: Window::Page, abs: Window::Page, transparent: false, lit: false };
+    /// As if the element that stands in it were in plain sight: nothing around it
+    /// cuts it off, and nothing makes it transparent, itself included. What is
+    /// inside it is seen or not as ever.
+    pub const LIT: Clip = Clip { flow: Window::All, abs: Window::All, transparent: false, lit: true };
 }
 
 /// Are two texts that follow each other kept apart by their places alone? Two
@@ -169,6 +182,11 @@ pub struct Doc<'a> {
     laid: Vec<Option<u32>>,
     styles: Vec<[i64; STYLES.len()]>,
     bounds: Vec<Rect>,
+    /// For each row of a box that scrolls: how far it was scrolled and the size of
+    /// all its content, its own place and size without the bars, and its whole size.
+    /// All as the page measures them, before any zoom. Only in a snapshot that was
+    /// asked for it ([`Doc::scrolled_away`]).
+    scrolled: HashMap<u32, [Rect; 3]>,
     texts: Vec<&'a str>,
     strings: &'a [Value],
     clickable: Vec<bool>,
@@ -295,12 +313,15 @@ impl<'a> Doc<'a> {
             }
         }
         let styles = list(&l["styles"]).iter().map(|r| std::array::from_fn(|k| r[k].as_i64().unwrap_or(-1))).collect();
-        let bounds = list(&l["bounds"])
-            .iter()
-            .map(|b| {
-                let at = |k: usize| b[k].as_f64().unwrap_or(0.0);
-                Rect { x: at(0), y: at(1), w: at(2), h: at(3) }
-            })
+        let rect = |b: &Value| {
+            let at = |k: usize| b[k].as_f64().unwrap_or(0.0);
+            Rect { x: at(0), y: at(1), w: at(2), h: at(3) }
+        };
+        let bounds = list(&l["bounds"]).iter().map(rect).collect();
+        let boxes = list(&l["scrollRects"]).iter().zip(list(&l["clientRects"])).zip(list(&l["offsetRects"])).enumerate();
+        let scrolled = boxes
+            .map(|(row, ((s, c), o))| (row as u32, [rect(s), rect(c), rect(o)]))
+            .filter(|(_, [s, c, _])| s.x != 0.0 || s.y != 0.0 || s.w > c.w || s.h > c.h)
             .collect();
         let mut doc = Doc {
             url: of(&d["documentURL"]),
@@ -330,6 +351,7 @@ impl<'a> Doc<'a> {
             laid,
             styles,
             bounds,
+            scrolled,
             strings,
         };
         doc.rtl = (0..len.min(8)).any(|i| doc.names[i] == "HTML" && doc.attr(i, "dir").is_some_and(|v| v.eq_ignore_ascii_case("rtl")));
@@ -544,15 +566,14 @@ impl<'a> Doc<'a> {
         // The window's own scrolling is not a clipping box, and a page that
         // locks it while a dialog is open still shows what it showed.
         let root = matches!(self.names[i], "HTML" | "BODY");
-        if !root && st.display != "inline" && st.display != "contents" {
+        if (!root || self.scrolls(i)) && st.display != "inline" && st.display != "contents" {
             let cuts = |o: &str| matches!(o, "hidden" | "clip");
-            let scrolls = |o: &str| matches!(o, "auto" | "scroll" | "overlay");
-            if scrolls(st.overflow[0]) || scrolls(st.overflow[1]) {
+            if self.scrolls(i) {
                 // Everything inside can be scrolled to, if the box is seen.
-                flow = if own.shows(r) { Window::All } else { Window::Only(Rect { w: 0.0, h: 0.0, ..r }) };
+                flow = if own.shows(r, self.page()) { self.content(i, r) } else { Window::Only(Rect { w: 0.0, h: 0.0, ..r }) };
             } else if cuts(st.overflow[0]) || cuts(st.overflow[1]) {
                 // Only the cut axis limits.
-                let mut w = Rect { x: -1e9, y: -1e9, w: 2e9, h: 2e9 };
+                let mut w = Rect { x: -FAR, y: -FAR, w: 2.0 * FAR, h: 2.0 * FAR };
                 if cuts(st.overflow[0]) {
                     (w.x, w.w) = (r.x, r.w);
                 }
@@ -561,6 +582,7 @@ impl<'a> Doc<'a> {
                 }
                 flow = Window::Only(match own {
                     Window::All => w,
+                    Window::Page => self.page().and(w),
                     Window::Only(o) => o.and(w),
                 });
             }
@@ -569,12 +591,86 @@ impl<'a> Doc<'a> {
         if st.clip_path.starts_with("inset(50%") || st.clip_path.starts_with("inset(100%") || st.clip_path == "circle(0px at 50% 50%)" {
             flow = Window::Only(Rect { w: 0.0, h: 0.0, ..r });
         }
-        Clip { flow, abs: if st.position == "static" { from.abs } else { flow }, transparent: from.transparent || st.transparent }
+        Clip {
+            flow,
+            abs: if st.position == "static" { from.abs } else { flow },
+            transparent: from.transparent || (st.transparent && !from.lit),
+            lit: false,
+        }
+    }
+
+    /// Is the element a box of its own that scrolls what it has no room for? What
+    /// `<html>` says of this is said of the window, and what `<body>` says too,
+    /// unless `<html>` says something: many an app scrolls in `<body>` that way.
+    fn scrolls(&self, i: usize) -> bool {
+        let says = |i: usize, what: &[&str]| self.style(i).is_some_and(|s| s.overflow.iter().any(|o| what.contains(o)));
+        let own = match self.names[i] {
+            "HTML" => false,
+            "BODY" => self.parent(i).is_some_and(|h| says(h, &["auto", "scroll", "overlay", "hidden", "clip"])),
+            _ => true,
+        };
+        own && says(i, &["auto", "scroll", "overlay"])
+    }
+
+    /// The document, as far as it can be scrolled. One that is written from right
+    /// to left scrolls to the left.
+    fn page(&self) -> Rect {
+        let x = if self.rtl { -FAR } else { 0.0 };
+        Rect { x, y: 0.0, w: FAR - x, h: FAR }
+    }
+
+    /// Where the content of scrolling box `i`, which stands at `r`, can be.
+    ///
+    /// What was scrolled past may lie above the document: a list of messages at the
+    /// top of a page, read to its end. Text that a page puts out of sight by a
+    /// place far to the left lies there too, and no scrolling leads to it. The
+    /// size of the content tells them apart. Without it nothing was scrolled past
+    /// the edge ([`Doc::scrolled_away`]).
+    fn content(&self, i: usize, r: Rect) -> Window {
+        let Some([s, c, o]) = self.laid[i].and_then(|row| self.scrolled.get(&row)) else { return Window::Page };
+        // From the edge where the content begins to where it ends. It may begin at
+        // the right or at the bottom (`dir="rtl"`, `column-reverse`): then the offset
+        // counts down from zero, and at zero it may be either.
+        // `drawn` and `whole` are the box's size on the page and as it measures
+        // itself, which differ where something around it is zoomed or scaled.
+        let span = |(at, drawn, whole): (f64, f64, f64), edge: f64, offset: f64, all: f64, seen: f64| {
+            let k = if whole > 0.0 { drawn / whole } else { 1.0 };
+            let (start, all, seen) = (at + (edge - offset) * k, all * k, seen * k);
+            let rest = (all - seen).max(0.0);
+            let (from, to) = (if offset > 0.0 { start } else { start - rest }, if offset < 0.0 { start + seen } else { start + all });
+            (from, to - from)
+        };
+        let (x, w) = span((r.x, r.w, o.w), c.x, s.x, s.w, c.w);
+        let (y, h) = span((r.y, r.h, o.h), c.y, s.y, s.h, c.h);
+        Window::Only(Rect { x, y, w, h })
+    }
+
+    /// Is there content in a scrolling box that begins above or left of the
+    /// document? Then the places alone do not tell whether it can be scrolled to,
+    /// and the snapshot is worth asking for how far each box was scrolled. That
+    /// makes it a good deal slower, so it is not asked for otherwise.
+    ///
+    /// What is placed by itself (`position: absolute`) far to the left does not
+    /// count: that is how text for screen readers is put away on many pages.
+    pub fn scrolled_away(&self) -> bool {
+        let mut inside = vec![false; self.len()];
+        for i in 0..self.len() {
+            let p = self.parent(i);
+            inside[i] = p.is_some_and(|p| inside[p] || self.scrolls(p));
+            let Some(st) = self.style(i).filter(|_| inside[i]) else { continue };
+            let (left, above) = self.rect(i).map_or((false, false), |r| (r.x < -1.0 && !self.rtl, r.y < -1.0));
+            if !self.is_text(i) && (st.position == "fixed" || (st.position == "absolute" && left)) {
+                inside[i] = false;
+            } else if left || above {
+                return true;
+            }
+        }
+        false
     }
 
     fn own(&self, st: Style, from: Clip) -> Window {
         match st.position {
-            "fixed" => Window::All,
+            "fixed" => Window::Page,
             "absolute" => from.abs,
             _ => from.flow,
         }
@@ -600,7 +696,7 @@ impl<'a> Doc<'a> {
 
     fn transparent(&self, i: usize, within: Clip) -> bool {
         // A text run has its parent's opacity, which is already in `within`.
-        within.transparent || (!self.is_text(i) && self.style(i).is_some_and(|s| s.transparent))
+        within.transparent || (!within.lit && !self.is_text(i) && self.style(i).is_some_and(|s| s.transparent))
     }
 
     /// [`Doc::seen`] but for transparency: pages lay a transparent field over
@@ -610,12 +706,6 @@ impl<'a> Doc<'a> {
         // A text run has its parent's styles in the snapshot; its parent's
         // position is already in `within`.
         let window = if self.is_text(i) { within.flow } else { self.own(st, within) };
-        st.visible
-            && r.w > 0.0
-            && r.h > 0.0
-            // Left of or above the document, where no scrolling leads.
-            && (r.x + r.w > 0.0 || self.rtl)
-            && r.y + r.h > 0.0
-            && window.shows(r)
+        st.visible && r.w > 0.0 && r.h > 0.0 && window.shows(r, self.page())
     }
 }

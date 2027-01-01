@@ -1,4 +1,4 @@
-// node probe.mjs <schlub> [seed] [names,marks,count,same,labels,parts,captions]: seven rules of the page view, tried on pages made by machine.
+// node probe.mjs <schlub> [seed] [names,marks,count,same,labels,parts,captions,scrolled]: eight rules of the page view, tried on pages made by machine.
 // Exits with 1 when one is broken. Takes about a minute. Run it inside a memory limit. A debug
 // build of Schlub also compares the digest of every control with its finished line.
 //
@@ -25,6 +25,10 @@
 //         the line to the letter. A masked caption must not be, and a handle must live exactly
 //         as long as the line of its button says the same. Behind a dialog the texts are the
 //         same, and a record view counts those that it does not say.
+//  scrolled  boxes that scroll, in each direction and inside one another, and lists longer than
+//         their window, above and beside the edge of the document. Scrolled to the start, to
+//         the end or between, the page has the same lines, with each text in them and none that
+//         no scrolling leads to. In a frame it is the same also whichever choice is chosen.
 import { createServer } from "node:http";
 import { start } from "./mcp.mjs";
 
@@ -462,5 +466,52 @@ for (let i = 0; i < 20 && on("captions"); i++) {
   }
 }
 if (on("captions")) console.log(`captions: ${drawn} texts and ${secrets} secrets, ${alive} buttons stayed and ${over} changed, ${wrong - last} wrong`);
+
+// ---- scrolled
+
+const already = wrong;
+let [boxes, texts] = [0, 0];
+for (let i = 0; i < 20 && on("scrolled"); i++) {
+  const framed = i % 2 === 1;
+  const shown = [], lists = [];
+  const word = () => { shown.push(`zq${i}x${shown.length}z`); return shown.at(-1); };
+  const far = () => (upto(3) ? "" : `<span style="position:absolute;${any(["left:-9999px", "top:-9999px", "right:9999px"])}">HIDDEN</span>`);
+  const rows = (depth) => Array.from({ length: 4 + upto(5) }, () => (depth < 2 && !upto(6) ? box(depth + 1) : `<p>${word()}${far()}</p>`)).join("");
+  const KINDS = [
+    (s, d) => `<div class="b" style="${s}">${rows(d)}</div>`,
+    (s, d) => `<div class="b" style="${s};display:flex;flex-direction:column-reverse">${rows(d)}</div>`,
+    (s, d) => `<div class="b" dir="rtl" style="${s}"><div style="width:1500px;display:flex;justify-content:space-between">${rows(d)}</div></div>`,
+    (s, d) => `<div class="b" style="${s}"><div style="width:1500px;display:flex;justify-content:space-between">${rows(d)}</div></div>`,
+    // The rows of a long list, each at a place of its own.
+    (s) => `<div class="b" style="${s};position:relative">${[0, 1, 2].map((k) => `<p style="position:absolute;top:${k * 300}px">${word()}</p>`).join("")}</div>`,
+    () => { lists.push(1); return `<select class="l" size="${2 + upto(2)}">${Array.from({ length: 9 }, () => `<option>${word()}</option>`).join("")}</select>`; },
+  ];
+  const box = (depth) => { boxes++; return any(KINDS)(`height:${20 + upto(60)}px;width:${90 + upto(200)}px;${any(["", "border:3px solid", "padding:9px", "overflow:scroll"])}`, depth); };
+  // Some pages are drawn at another size, and some scroll in their `<body>`.
+  const size = any(["", "", "zoom:1.5", "zoom:.7", "transform:scale(2);transform-origin:0 0"]);
+  const app = upto(3) ? "" : "html{overflow:hidden;height:100%} body{overflow:auto;height:100%;margin:0}";
+  const html = `<style>.b{overflow:auto} .b,.l{flex-shrink:0} p{margin:3px} ${app}</style><div style="${size}">` + Array.from({ length: 5 }, () => box(0)).join("") + "</div>";
+  texts += shown.length;
+  const read = async (to) => {
+    // A scroll offset counts down from zero where the content begins at the other end.
+    const how = { start: "0", end: "1", between: "(r = (r * 16807) % 2147483647) / 2147483647" }[to];
+    const move = `<script>let r = ${1 + upto(1e6)}; for (const b of document.querySelectorAll('.b, body')) { const s = getComputedStyle(b), f = ${how};
+      b.scrollTop = (b.scrollHeight - b.clientHeight) * f * (s.flexDirection === 'column-reverse' ? -1 : 1); b.scrollLeft = (b.scrollWidth - b.clientWidth) * f * (s.direction === 'rtl' ? -1 : 1); }
+      for (const l of document.querySelectorAll('.l')) { const k = { start: 0, end: 8, between: 4 }['${to}']; if (${framed}) l.selectedIndex = k; else l.scrollTop = k * 99; }</script>`;
+    pages.set(`/scrolled-in-${i}-${to}`, html + move);
+    await open(`/scrolled-${i}-${to}`, framed ? `<iframe src="/scrolled-in-${i}-${to}" width="700" height="700"></iframe>` : html + move);
+    // Which way a box still scrolls is all that may be another.
+    return (await whole()).replace(/ scrolls [a-z ,]+/g, "").replace(/\/scrolled-\S+/g, "").replace(/\[(e\d+ )?(area|listbox)\]/g, "").replace(/\bf\d+/g, "f").replace(/\[e\d+ /g, "[").split("\n").map((l) => l.trim()).filter(Boolean).join("\n");
+  };
+  const at = {};
+  for (const to of ["start", "end", "between"]) at[to] = await read(to);
+  for (const to of ["start", "end", "between"]) {
+    const lost = shown.filter((w) => !at[to].includes(w));
+    if (lost.length) say("scrolled:", i, to, "lost", lost.length, "of", shown.length, lost.slice(0, 5).join(" "));
+    if (at[to].includes("HIDDEN")) say("scrolled:", i, to, "shows a text that is far away");
+    if (at[to] !== at.start) say("scrolled:", i, to, "differs from the start", at[to].split("\n").filter((l) => !at.start.includes(l)).slice(0, 3));
+  }
+}
+if (on("scrolled")) console.log(`scrolled: ${boxes} boxes, ${texts} texts, ${wrong - already} wrong`);
 await schlub.close();
 process.exit(wrong ? 1 : 0);

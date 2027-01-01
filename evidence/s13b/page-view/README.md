@@ -22,29 +22,31 @@ The first column is the [review's own probe](../../architecture-review/README.md
 
 | Page | A0 | Page view | Answer, bytes: A0, page | Peak memory: A0, page |
 | --- | --- | --- | --- | --- |
-| booking | 1.7 / 3.1 | 2.1 / 3.5 | 739, 624 | 7 MB, 7 MB |
-| dashboard | 1.3 / 1.8 | 1.6 / 3.5 | 393, 502 | 6 MB, 7 MB |
-| table | 8.1 / 10.3 | 10.7 / 13.3 | 2,618, 2,173 | 10 MB, 10 MB |
-| plainTable | 1.3 / 2.1 | 1.5 / 2.1 | 334, 331 | 6 MB, 6 MB |
-| article | 3.9 / 5.2 | 4.8 / 6.1 | 2,126, 6,783 | 8 MB, 8 MB |
-| widgets | 1.2 / 1.9 | 1.1 / 1.9 | 347, 464 | 6 MB, 6 MB |
-| inlineError | 1.1 / 1.7 | 1.3 / 2.9 | 532, 408 | 6 MB, 7 MB |
-| inlineResult | 0.9 / 1.4 | 1.4 / 2 | 401, 353 | 6 MB, 6 MB |
-| toast | 0.9 / 1.7 | 1 / 2.3 | 450, 365 | 6 MB, 6 MB |
-| newPage | 1 / 1.6 | 1.2 / 2 | 387, 353 | 6 MB, 6 MB |
-| frame | 1.2 / 2.3 | 1.7 / 3 | 537, 438 | 6 MB, 7 MB |
-| 1,000 rows | 182 / 207.2 | 242.1 / 258.8 | 4,987, 7,573 | 81 MB, 79 MB |
-| 3,000 plain rows | 317.5 / 350 | 384.1 / 424.1 | 444, 7,586 | 132 MB, 133 MB |
-| 50,000 nodes | 1.9 / 767.8 (refused) | 283.9 / 1049.9 | 575, 7,676 | 22 MB, 100 MB |
-| 10,000 buttons in a line | 534.1 / 603.8 | 633.1 / 702.5 | 4,629, 6,892 | 229 MB, 229 MB |
-| one 5 MB text | 0.4 / 2253.6 (refused) | 94.3 / 2339.6 | 575, 6,506 | 22 MB, 48 MB |
-| nested 400 deep | 4.9 / 11.2 | 8.9 / 13 | 482, 449 | 8 MB, 9 MB |
-| changes without end | 12.8 / 14.9 | 53.7 / 68.9 | 5,298, 5,890 | 11 MB, 13 MB |
-| 1,000 frames | 179.4 / 389.3 | 251.5 / 459.4 | 5,599, 7,542 | 20 MB, 37 MB |
+| booking | 1.8 / 3.5 | 2.1 / 3.1 | 739, 624 | 7 MB, 7 MB |
+| dashboard | 1.3 / 2.2 | 1.4 / 2.2 | 393, 502 | 6 MB, 7 MB |
+| table | 8.6 / 10.4 | 9.8 / 11.9 | 2,618, 2,173 | 10 MB, 10 MB |
+| plainTable | 1.2 / 2 | 1.2 / 2 | 334, 331 | 6 MB, 6 MB |
+| article | 3.9 / 5.9 | 4.7 / 6.3 | 2,126, 6,783 | 8 MB, 8 MB |
+| widgets | 1.3 / 1.7 | 1.2 / 2.7 | 347, 464 | 6 MB, 7 MB |
+| inlineError | 1.3 / 2.3 | 2 / 3 | 532, 408 | 6 MB, 6 MB |
+| inlineResult | 1 / 1.9 | 1.2 / 1.9 | 401, 353 | 6 MB, 6 MB |
+| toast | 0.8 / 1.8 | 1.4 / 2.8 | 450, 365 | 6 MB, 6 MB |
+| newPage | 0.7 / 1.4 | 0.9 / 1.7 | 387, 353 | 6 MB, 6 MB |
+| frame | 1.5 / 2.7 | 2 / 2.8 | 537, 438 | 6 MB, 6 MB |
+| 1,000 rows | 183.6 / 207.8 | 223.2 / 250.7 | 4,987, 7,573 | 81 MB, 79 MB |
+| 3,000 plain rows | 307.2 / 356.1 | 387.5 / 441.5 | 444, 7,586 | 132 MB, 134 MB |
+| 3,000 plain rows, scrolled | 311.9 / 359.3 | 505.9 / 532.6 | 454, 7,599 | 132 MB, 133 MB |
+| 50,000 nodes | 1.9 / 764.8 (refused) | 302.1 / 1078.1 | 575, 7,676 | 22 MB, 100 MB |
+| 10,000 buttons in a line | 541.6 / 596.3 | 646.3 / 714.3 | 4,629, 6,892 | 229 MB, 229 MB |
+| one 5 MB text | 0.3 / 2255 (refused) | 96.1 / 2356.2 | 575, 6,506 | 22 MB, 49 MB |
+| nested 400 deep | 5.3 / 14 | 8 / 18.3 | 482, 449 | 8 MB, 9 MB |
+| changes without end | 12.9 / 15.7 | 50.4 / 67.6 | 4,949, 5,972 | 10 MB, 13 MB |
+| 1,000 frames | 170 / 397.5 | 256.4 / 462.7 | 5,599, 7,542 | 20 MB, 37 MB |
 
-- **Slower by up to 3 ms on ordinary pages, and by 19% to 40% on the large tables, the long line and the many frames.** The deeply nested page takes 4 ms more, the one that never stops changing 41 ms more. That is above the 10% at which the plan asks for a reason. The view reads two things where A0 reads one: the accessibility tree and the layout snapshot. The snapshot is the smaller part, about a quarter of the tree's time and a sixth of its size. On the page that never stops changing it reads up to three times, to give as many controls a handle as it can.
+- **Slower by about 1 ms or less on ordinary pages, and by 19% to 51% on the large tables, the long line and the many frames.** The deeply nested page takes 3 ms more, the one that never stops changing 38 ms more. That is above the 10% at which the plan asks for a reason. The view reads two things where A0 reads one: the accessibility tree and the layout snapshot. The snapshot is the smaller part, about a quarter of the tree's time and a sixth of its size. On the page that never stops changing it reads up to three times, to give as many controls a handle as it can.
+- **A large table in a box that was scrolled past the top of the page takes 62% more** (194 ms of 506), because how far it was scrolled has to be asked for in a second snapshot. The same table that was not scrolled is read once.
 - **Two of the large pages were refused before** (`budget_exceeded`) and are now read, without handles. Most of their first read is the attempt to read the tree, in both builds.
-- **Memory** of Schlub's own process is A0's on ordinary pages and on large tables. It is 17 MB more with 1,000 frames and 26 to 78 MB more where A0 refuses.
+- **Memory** of Schlub's own process is A0's on ordinary pages and on large tables. It is 17 MB more with 1,000 frames and 27 to 78 MB more where A0 refuses.
 
 ## A defect found on the way
 
@@ -88,9 +90,9 @@ The rule is written at `roleless` in `src/browser/page.rs`. It costs nothing bey
 
 ## Tests
 
-`tests/s13b_page_view.rs` (21, with Chrome) and unit tests in `browser::page`, `browser::told`, `browser::refs` and `adapter::mcp`. Checked that they fail without the code they cover. For the first version the escape for page text, the withholding of a value without an accessibility node, the row count at a cut and the count of undrawn text were each removed. For the second review's fixes eight were: withholding by place, names made without values, the surroundings of a scoped read, the comparison of drawn words, rows that hold lines of their own, the cut at the page limit, the count of `aria-hidden` text and of repeated labels. For the third review's fixes thirteen were, one for each rule that changed, ten for the fourth's and thirteen for the fifth's, six for its re-check's, fourteen for the third look's, sixteen for the fourth's, six for the fifth's, six for the sixth's, eighteen for the seventh's and thirteen for the eighth's. Each time the matching test failed, or the check in the debug build stopped it.
+`tests/s13b_page_view.rs` (23, with Chrome) and unit tests in `browser::page`, `browser::told`, `browser::refs` and `adapter::mcp`. Checked that they fail without the code they cover. For the first version the escape for page text, the withholding of a value without an accessibility node, the row count at a cut and the count of undrawn text were each removed. For the second review's fixes eight were: withholding by place, names made without values, the surroundings of a scoped read, the comparison of drawn words, rows that hold lines of their own, the cut at the page limit, the count of `aria-hidden` text and of repeated labels. For the third review's fixes thirteen were, one for each rule that changed, ten for the fourth's and thirteen for the fifth's, six for its re-check's, fourteen for the third look's, sixteen for the fourth's, six for the fifth's, six for the sixth's, eighteen for the seventh's, thirteen for the eighth's and eighteen for the ninth's. Each time the matching test failed, or the check in the debug build stopped it.
 
-`node probe.mjs <schlub>` tries seven rules on pages made by machine, in about a minute: a withheld value in 527 combinations of field and label, pieces of marks spread over random elements, the count of what a record view leaves out, the life of a handle while the content around it changes, labels beside fields with almost the same name, cards read alone and with the whole page, and captions, typed texts and choices in elements with any role and name. On the build the third review read it found 51 names with a value in them and 193 copied headings or marks, and counts that were too low. On this one it finds none.
+`node probe.mjs <schlub>` tries eight rules on pages made by machine, in about a minute: a withheld value in 527 combinations of field and label, pieces of marks spread over random elements, the count of what a record view leaves out, the life of a handle while the content around it changes, labels beside fields with almost the same name, cards read alone and with the whole page, captions, typed texts and choices in elements with any role and name, and boxes and lists scrolled to different places. On the build the third review read it found 51 names with a value in them and 193 copied headings or marks, and counts that were too low. On this one it finds none.
 
 The tool list with the switch is within its ceiling of 16,384 bytes with a file grant, and the instructions within 1,024.
 
@@ -305,7 +307,27 @@ The probe's seventh part has hints and open lists of any role since. It reads a 
 
 What the browser itself writes in an empty field or a file button is not repeated: "mm/dd/yyyy", "Choose File", "No file chosen".
 
+### Ninth look, seven more
+
+The six of the eighth look were confirmed as fixed, and the reason for the one that was declined was accepted. Five blockers and two smaller ones were new. Three of the five had one cause, which went further than the review's examples.
+
+| Defect | Now |
+| --- | --- |
+| **What a box was scrolled past was missing.** Anything above or left of the document counted as out of reach, also inside a box that scrolls. A list of messages at the top of a page, read to its end, lost its earlier ones and only counted them in `undrawn` | Inside such a box the limits are those of its content, wherever it was scrolled to. Text put far to the left for screen readers is outside them and stays unseen. The same holds where a page scrolls in its `<body>`, and where a box is zoomed or scaled |
+| So a framed list showed other choices for each chosen one, which gave that away | The same lines whichever is chosen |
+| And choosing in an open list ended the handle of the list | It stays the same list |
+| A choice that was out of sight when its words changed was still clicked through its old handle | An element that is not to be seen now but may still be clicked is written as if it were, and compared. This holds for a button that became transparent too |
+| A number field showed the browser's number, not the typed one: 123456789 as `123456790`, `25 kg` as `25`, and `0` instead of a hint | What is typed is written, to the letter |
+| A list for several choices with one line (`<select multiple size="1">`) was read as an open list, and its chosen one was lost | It is a closed list: `= "Bergen"`, or `= "2 selected" shows "Lima, Quito"` |
+| Choices inside other elements of their list vanished behind a dialog, and choices with a role of their own were not listed | Choices are found by what they are, wherever they stand in the list and whatever their role |
+
+How far each box was scrolled is not in the snapshot that is read anyway, and asking for it doubles the time of that snapshot. So it is asked for only when something in a box that scrolls begins above or left of the document ([cost](#cost), the scrolled table). If the larger answer does not fit the limit, the first one is used and the texts are counted in `undrawn`.
+
+The probe has an eighth part for this: 60 pages a run, 20 random layouts, each scrolled to the start, to the end and between. Boxes scroll in all four directions, stand in one another, are drawn at other sizes and hold lists longer than their window. Some pages scroll in their `<body>`. The lines must be the same each time. On the build before the seventh look one seed finds 96 breaches, here three seeds find none.
+
 ## Found on main, not changed here
+
+The semantic view writes a large number in a number field as the browser rounds it: 123456789 as `123456790`. The accessibility tree has no other number. The page view reads it from the field ([issue #44](https://github.com/Cheeks2184/Schlub/issues/44)).
 
 A button is refused as covered by itself when the click would land on text from a stylesheet ([issue #40](https://github.com/Cheeks2184/Schlub/issues/40)). Nothing is sent.
 

@@ -14,6 +14,8 @@ const write = (each, n, around = ["", ""]) => doc(`let h='';for(let i=0;i<${n};i
 const LARGE = {
   "1,000 rows": write("<tr><td>${i}<td>Name ${i}<td><button>Edit ${i}</button>", 1000, ["<table>", "</table>"]),
   "3,000 plain rows": write("<tr><td>${i}<td>Name ${i}", 3000, ["<table>", "</table>"]),
+  // At the top of the page, in a box that was scrolled to its end.
+  "3,000 plain rows, scrolled": "<style>h1{display:none}</style>" + write("<tr><td>${i}<td>Name ${i}", 3000, ['<div id=b style="overflow:auto;height:300px"><table>', "</table></div>"]).replace("</script>", ";b.scrollTop=1e9</script>"),
   "50,000 nodes": write("<p>Row ${i} <button>Del ${i}</button></p>", 12500),
   "10,000 buttons in a line": write("<button>B${i}</button>", 10000, ["<div>", "</div>"]),
   "one 5 MB text": doc("document.write('<p>'+'word '.repeat(1e6)+'</p>')"),

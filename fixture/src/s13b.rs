@@ -34,6 +34,9 @@
 //! * `/s13b/told`: lines and the handles in them: signs and spaces that only the
 //!   drawn page has, cards around a label, a field, a frame and a long text, and
 //!   labels whose words are not quite their field's name.
+//! * `/s13b/captions`, `/s13b/choices`, `/s13b/typed`: what a browser draws from an
+//!   attribute, for a choice, or of what is typed.
+//! * `/s13b/scrolled`, `/s13b/rows`, `/s13b/app`: boxes and lists that were scrolled to their end.
 //! * `/s13b/large?kind=K`: `rows`, `row` (one line of buttons), `text` (one
 //!   5 MB paragraph), `deep`, `frames`, `table`, `busy` (never stops changing).
 
@@ -105,6 +108,10 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx) -> i
         "edges" => EDGES.to_string(),
         "captions" => CAPTIONS.to_string(),
         "choices" => CHOICES.to_string(),
+        "scrolled" => SCROLLED.to_string(),
+        "rows" => ROWS.to_string(),
+        "app" => APP.to_string(),
+        "typed" => TYPED.to_string(),
         "large" => large(query_param(&req.query, "kind").unwrap_or("rows")),
         _ => return respond(stream, "404 Not Found", "text/plain", "", b"not found").await,
     };
@@ -347,6 +354,51 @@ const CHOICES: &str = r##"<h1>Choices</h1><dialog id="d"><button onclick="d.clos
 <select aria-label="Power"><option aria-label="5 mW">5 mW</option><option aria-label="5 mW" selected>5 MW</option></select>
 <button id="change">Change</button><button onclick="d.showModal()">Cover</button>
 <script>long.setAttribute('aria-label', 'Terms '.repeat(200) + 'end'); change.onclick = () => { pick.value = 'Order 829'; };</script>"##;
+
+/// Boxes at the top of a page that were scrolled to their end, in each direction,
+/// and lists of which another part is to be seen for each choice. What no scrolling
+/// leads to begins with `UNSEEN` here too.
+const SCROLLED: &str = r##"<style>.b{overflow:auto;height:30px;width:200px;position:relative} .far{position:absolute;left:-9999px} p{margin:4px} .q #gone{opacity:0}</style>
+<div class="b" id="log"><p>Message one</p><p>Message two</p><p>Message three</p><p>Message four<span class="far">UNSEEN beside it</span></p></div>
+<div class="b" id="right" dir="rtl"><div style="width:900px"><span>From the right</span> <span style="float:left">To the left</span></div></div>
+<div class="b" id="up" style="display:flex;flex-direction:column-reverse"><p>Newest</p><p>Older</p><p>Oldest</p></div>
+<div class="b" id="wide"><div style="width:2000px"><span>West end</span><span style="float:right">East end</span></div></div>
+<div class="b" id="rows"><p style="position:absolute;top:0">Row one</p><p style="position:absolute;top:400px">Row nine</p></div>
+<h1>Scrolled</h1>
+<iframe title="One" height="50" srcdoc="<select size=2 aria-label=Case><option selected>Case A<option>Case B<option>Case C<option>Case D<option>Case E</select>"></iframe>
+<iframe title="Two" height="50" srcdoc="<select size=2 aria-label=Case><option>Case A<option>Case B<option selected>Case C<option>Case D<option>Case E</select>"></iframe>
+<iframe title="Three" height="50" srcdoc="<select size=2 aria-label=Case><option>Case A<option>Case B<option>Case C<option>Case D<option selected>Case E</select>"></iframe>
+<select size="2" id="plan" aria-label="Plan"><option aria-label="First">Plan A</option><option>Plan B</option><option>Plan C</option><option>Plan D</option></select>
+<button id="change">Change</button><button id="hide">Hide</button><button id="swap">Swap</button>
+<div id="box"><button id="gone" aria-label="Delete">Order 17</button></div>
+<div id="strip" style="overflow:hidden;height:30px"><button id="slide" aria-label="Buy" style="height:30px;display:block">Mug</button><div style="height:300px"></div></div><p id="said"></p>
+<script>log.scrollTop = 9999; right.scrollLeft = -9999; up.scrollTop = -9999; wide.scrollLeft = 9999; rows.scrollTop = 9999;
+change.onclick = () => { plan.options[0].textContent = 'Plan Z'; plan.scrollTop = 9999; }; hide.onclick = () => { box.className = 'q'; strip.scrollTop = 9999; };
+swap.onclick = () => { gone.textContent = 'All orders'; slide.textContent = 'Car'; }; gone.onclick = () => { said.textContent += ' did delete'; }; slide.onclick = () => { said.textContent += ' did buy'; };</script>"##;
+
+/// Nothing but a list whose rows each have a place of their own, scrolled to its end.
+const ROWS: &str = r##"<div id="rows" style="position:relative;overflow:auto;height:30px"><p style="position:absolute;top:0">Row one</p><p style="position:absolute;top:400px">Row nine</p></div>
+<script>rows.scrollTop = 9999;</script>"##;
+
+/// A page that scrolls in its `<body>` and not in its window, with a list in it that
+/// is drawn at twice its size. Both are scrolled to their end.
+const APP: &str = r##"<style>html{overflow:hidden;height:100%} body{overflow:auto;height:100%;margin:0}</style><h1>An app</h1><p>Its beginning</p><div style="height:3000px">Its middle</div>
+<div style="zoom:2"><div id="log" style="overflow:auto;height:40px"><p>Row one</p><p>Row two</p><p>Row three</p><p>Row four</p></div></div><p>Its end</p>
+<script>log.scrollTop = 9999; document.body.scrollTop = 9999;</script>"##;
+
+/// Fields that the browser says another value of than they draw, lists with one line
+/// for several choices, and choices that are not directly in their list.
+const TYPED: &str = r##"<h1>Typed</h1><dialog id="d"><button onclick="d.close()">Close it</button></dialog>
+<input type="number" aria-label="Quantity" value="123456789"><input role="spinbutton" aria-valuenow="25" aria-label="Weight" value="25 kg">
+<input role="spinbutton" aria-label="Price" placeholder="€"><textarea id="long" aria-label="Long"></textarea>
+<select multiple size="1" aria-label="City"><option>Oslo</option><option selected>Bergen</option></select>
+<select multiple size="1" aria-label="Cities"><option selected>Lima</option><option selected>Quito</option></select>
+<select multiple size="0" aria-label="Both"><option>Nice</option><option>Metz</option></select>
+<select size=" 2 lines" aria-label="Lines"><option>Red line</option><option>Blue line</option></select>
+<select role="button" aria-label="Edit"><option role="menuitem">Cut</option><option role="menuitem">Copy</option></select>
+<select size="3" id="wrapped" aria-label="Wrapped"></select><button onclick="d.showModal()">Cover</button>
+<script>long.value = 'word '.repeat(1000) + 'end';
+for (const t of ['Deep one', 'Deep two']) { let e = new Option(t); for (let i = 0; i < 2; i++) { const w = document.createElement('div'); w.append(e); e = w; } wrapped.append(e); }</script>"##;
 
 const SAME: &str = r##"<style>button,a,div{margin:4px} .badge{margin-left:12px} #step::marker{content:"Step 1: "} #backup::marker{content:"⚠ "} #item{counter-reset:item 17} #item::before{content:"Order…" counter(item) ": "}</style><h1>Same</h1>
 <button id="inbox" aria-label="Inbox" title="1 unread">Inbox</button><div id="reports" title="3 new" onclick="void 0">Reports</div>

@@ -424,6 +424,10 @@ fn same_words(name: &str, drawn: &str, given: bool) -> bool {
     if given { squeeze(name).trim() == squeeze(drawn).trim() } else { unspaced(name) == unspaced(drawn) }
 }
 
+/// The kinds of `<input>` that do not draw their value as it was typed: what is
+/// pressed, ticked, pulled or picked. A kind the browser does not know is text.
+const NOT_TYPED: [&str; 10] = ["checkbox", "radio", "range", "color", "hidden", "date", "datetime-local", "month", "week", "time"];
+
 /// Is a field's value just the text that follows its mark? Only then it may be left
 /// to that: "1" is not said by "Maximum 1,250", nor which of several texts is chosen.
 /// The index may have cut a long value.
@@ -906,8 +910,9 @@ pub fn build(src: &Sources<'_>) -> Page {
 
 /// Does the page view still say of element `key` what it said when the handle
 /// was given out? Answered by writing that element again, in its place on the
-/// page, with the code that wrote the line. An element that is not to be seen
-/// now says nothing else: whether it can be used is another question.
+/// page, with the code that wrote the line. One that is not to be seen now, but
+/// might still be clicked, is written as it would be if it were. One that is not
+/// drawn at all says nothing else: whether it can be used is another question.
 pub fn still_says(src: &Sources<'_>, key: i64, then: Told) -> bool {
     let mut b = Build::new(src);
     let Some((d, i)) = b.find(key) else { return true };
@@ -920,15 +925,15 @@ pub fn still_says(src: &Sources<'_>, key: i64, then: Told) -> bool {
         return true;
     }
     b.sections = src.idx.map(PageIndex::sections).unwrap_or_default();
-    let cx = b.around(d, i);
+    let mut cx = b.around(d, i);
     // The handle may come from a reading of the page or of a part: that matters
     // only where the page is nested too deeply to follow.
     for depth in [b.depth_read(d, i), 0] {
-        let mut out = Sink::default();
-        (b.asked, b.told, b.deep) = (Some((d, i)), None, false);
-        (b.cut, b.bytes, b.held) = (false, 0, 0);
-        b.walk(d, i, Cx { depth, held: true, ..cx }, &mut out);
-        out.flush();
+        let mut out = b.rewritten(d, i, Cx { depth, ..cx });
+        if b.told.is_none() && out.lines.is_empty() && !b.doc(d).seen(i, cx.clip) {
+            cx.clip = Clip::LIT;
+            out = b.rewritten(d, i, Cx { depth, ..cx });
+        }
         let now = match b.told {
             Some(t) => t,
             None if out.lines.is_empty() && !b.doc(d).seen(i, cx.clip) => return true,
@@ -951,6 +956,16 @@ pub fn still_says(src: &Sources<'_>, key: i64, then: Told) -> bool {
 }
 
 impl<'a> Build<'a> {
+    /// The lines of element `i` alone, with what its handle is told by in `told`.
+    fn rewritten(&mut self, d: usize, i: usize, cx: Cx) -> Sink {
+        let mut out = Sink::default();
+        (self.asked, self.told, self.deep) = (Some((d, i)), None, false);
+        (self.cut, self.bytes, self.held) = (false, 0, 0);
+        self.walk(d, i, Cx { held: true, ..cx }, &mut out);
+        out.flush();
+        out
+    }
+
     fn new(src: &'a Sources<'a>) -> Build<'a> {
         Build {
             src,
@@ -1112,18 +1127,47 @@ impl<'a> Build<'a> {
 
     /// A `<select>` that stands open on the page, and shows its choices. Told by what
     /// makes the browser draw it so. Its role may be its author's, and behind a
-    /// dialog it has none.
+    /// dialog it has none. Its `size` decides, if it has one: a list of one line is
+    /// closed also where several may be chosen.
     fn open_list(&self, d: usize, i: usize) -> bool {
         let doc = self.doc(d);
-        doc.name(i) == "SELECT"
-            && (doc.attr(i, "multiple").is_some() || doc.attr(i, "size").is_some_and(|n| n.trim().parse::<u32>().is_ok_and(|n| n > 1)))
+        // A number as HTML reads it: "3 rows" is 3.
+        let size = doc.attr(i, "size").and_then(|n| {
+            let n = n.trim_start_matches(|c: char| c.is_ascii_whitespace());
+            let n = n.strip_prefix('+').unwrap_or(n);
+            n[..n.find(|c: char| !c.is_ascii_digit()).unwrap_or(n.len())].parse::<u32>().ok().filter(|n| *n > 0)
+        });
+        doc.name(i) == "SELECT" && size.map_or(doc.attr(i, "multiple").is_some(), |n| n > 1)
     }
 
-    /// A choice in such a list.
-    fn open_choice(&self, d: usize, i: usize) -> bool {
+    /// The `<select>` that element `i` stands in. A page may put any element
+    /// between a list and its choices.
+    fn list_of(&self, d: usize, i: usize) -> Option<usize> {
         let doc = self.doc(d);
-        let list = || doc.parent(i).and_then(|p| if doc.name(p) == "OPTGROUP" { doc.parent(p) } else { Some(p) });
-        doc.name(i) == "OPTION" && list().is_some_and(|l| self.open_list(d, l))
+        let mut at = doc.parent(i);
+        while let Some(k) = at.filter(|k| doc.name(*k) != "SELECT") {
+            at = doc.parent(k);
+        }
+        at
+    }
+
+    /// A choice in a list that stands open.
+    fn open_choice(&self, d: usize, i: usize) -> bool {
+        self.doc(d).name(i) == "OPTION" && self.list_of(d, i).is_some_and(|l| self.open_list(d, l))
+    }
+
+    /// A field that draws what is typed in it, as it was typed. The browser's own
+    /// account of its value may be another: it has the number 123456789 as
+    /// 123456790, and "25 kg" in a field that its author calls a `spinbutton` as 25.
+    fn draws_typed(&self, d: usize, i: usize) -> bool {
+        match self.doc(d).name(i) {
+            "TEXTAREA" => true,
+            "INPUT" => {
+                let kind = input_kind(self.doc(d), i);
+                !PRESSED.contains(&kind.as_str()) && !NOT_TYPED.contains(&kind.as_str())
+            }
+            _ => false,
+        }
     }
 
     /// What is withheld in element `i` if it is a field whose value is: see
@@ -1328,7 +1372,7 @@ impl<'a> Build<'a> {
         if self.counts(d).private[0] == 0 {
             return n.name.clone();
         }
-        if n.role == "option" {
+        if n.role == "option" || doc.name(i) == "OPTION" {
             return self.choice(d, i, &n.name);
         }
         let (mut from, named, too_many) = self.named_by(d, i);
@@ -2096,6 +2140,9 @@ impl<'a> Build<'a> {
         let node = ax.map(|a| &idx.expect("has a node").nodes[a]);
         let known = node.is_some_and(|n| !n.ignored);
         // The choices of a closed list are named on the list.
+        if tag == "OPTION" && self.closed_group(d, i) {
+            return;
+        }
         if let (Some(idx), Some(a)) = (idx, ax)
             && idx.nodes[a].role == "option"
             && !self.open_choice(d, i)
@@ -2334,8 +2381,7 @@ impl<'a> Build<'a> {
 
     /// Is the group of choices in a list that is closed? They are named on it.
     fn closed_group(&self, d: usize, i: usize) -> bool {
-        let list = self.doc(d).parent(i);
-        list.is_some_and(|l| self.doc(d).name(l) == "SELECT" && !self.open_list(d, l))
+        self.list_of(d, i).is_some_and(|l| !self.open_list(d, l))
     }
 
     /// Is there text in an element, drawn or not?
@@ -2367,11 +2413,33 @@ impl<'a> Build<'a> {
         folded(typed).contains(&v) || folded(content).contains(&v)
     }
 
-    /// The name of the chosen one of a list's choices, as it may be written.
-    fn chosen(&mut self, d: usize, a: usize) -> Option<String> {
+    /// The name of the chosen one of the choices of list `i`, as it may be written.
+    fn chosen(&mut self, d: usize, i: usize, a: usize) -> Option<String> {
+        if self.doc(d).name(i) == "SELECT" {
+            return self.chosen_in(d, i).first().map(|o| self.name(d, *o));
+        }
         let idx = self.src.idx?;
         let o = (a + 1..idx.nodes[a].end).find(|&k| idx.nodes[k].role == "option" && idx.nodes[k].flag("selected"))?;
         self.choice_at(d, &HashMap::new(), o).map(|c| c.1)
+    }
+
+    /// The chosen ones of a native list's choices.
+    fn chosen_in(&self, d: usize, i: usize) -> Vec<usize> {
+        self.choices(d, i).into_iter().filter(|o| self.doc(d).selected(*o)).collect()
+    }
+
+    /// The `<option>`s in element `i`, in their order.
+    fn choices(&self, d: usize, i: usize) -> Vec<usize> {
+        let doc = self.doc(d);
+        let (mut found, mut stack) = (Vec::new(), vec![i]);
+        while let Some(k) = stack.pop() {
+            if doc.name(k) == "OPTION" {
+                found.push(k);
+            } else {
+                stack.extend(doc.kids(k).rev());
+            }
+        }
+        found
     }
 
     /// A field's value, choices and hint, under the one withholding rule
@@ -2385,9 +2453,11 @@ impl<'a> Build<'a> {
         };
         let mut empty = false;
         let known = self.ax(d, i).filter(|a| !self.src.idx.expect("has a node").nodes[*a].ignored);
-        let chosen = self.inside(d, i, |b, k| b.doc(d).name(k) == "OPTION" && b.doc(d).selected(k));
-        // A drop-down list draws the text of its chosen option.
-        let drawn = chosen.map(|o| self.option_text(d, o));
+        let all = if doc.name(i) == "SELECT" { self.chosen_in(d, i) } else { Vec::new() };
+        let chosen = all.first().copied();
+        // A drop-down list draws the text of its chosen option. For several it draws
+        // how many there are ("2 selected"): they are named instead.
+        let drawn = chosen.map(|_| all.iter().map(|o| self.option_text(d, *o)).collect::<Vec<_>>().join(", "));
         let typed = drawn.as_deref().unwrap_or(doc.typed(i));
         // Did its author name the chosen one?
         let given = chosen.map(|o| self.known(d, o).is_some_and(|n| n.name_from != NameFrom::Content));
@@ -2406,10 +2476,21 @@ impl<'a> Build<'a> {
                     match view::shown_value(idx, a, self.key(d, i).expect("has a node"), self.src.marks) {
                         FieldValue::Protected => body.push_str(" protected"),
                         FieldValue::Withheld => body.push_str(" value withheld"),
+                        // What is typed is drawn, whatever the browser says of it.
+                        _ if self.draws_typed(d, i) => {
+                            if says(typed) {
+                                show(body, &head(typed, MAX_VALUE));
+                                if typed.len() > MAX_VALUE {
+                                    body.push_str(" + more: read it with extract");
+                                }
+                            } else {
+                                empty = true;
+                            }
+                        }
                         // Made of the name of a choice, which can have another field's
                         // value in it. What is typed or drawn here is its own.
                         FieldValue::Shown(v) if !self.own_value(v, typed, content) && self.withheld(d).in_name(v) => {
-                            match self.chosen(d, a).filter(|n| !n.is_empty()) {
+                            match self.chosen(d, i, a).filter(|n| !n.is_empty()) {
                                 Some(n) => show(body, &n),
                                 None => body.push_str(" value withheld"),
                             }
@@ -2456,7 +2537,7 @@ impl<'a> Build<'a> {
             // Say that there is a value, and nothing else of it.
             _ => {
                 let filled = around
-                    || known.is_some_and(|a| !self.src.idx.expect("has a node").nodes[a].value.is_empty())
+                    || known.is_some_and(|a| !self.draws_typed(d, i) && !self.src.idx.expect("has a node").nodes[a].value.is_empty())
                     || says(typed)
                     || (!form_field(doc.name(i)) && self.has_text(d, i));
                 if filled {
@@ -2493,10 +2574,18 @@ impl<'a> Build<'a> {
     /// not its name.
     fn options(&mut self, d: usize, i: usize, a: usize) -> (Vec<String>, usize) {
         let idx = self.src.idx.expect("has a node");
-        let native = self.doc(d).name(i) == "SELECT";
-        let (found, more) = if native && idx.nodes[a].role != "combobox" {
-            let mut all: Vec<usize> =
-                (a + 1..idx.nodes[a].end).filter(|k| idx.nodes[*k].role == "option" && !idx.nodes[*k].ignored).collect();
+        let doc = self.doc(d);
+        let native = doc.name(i) == "SELECT";
+        // Where the choices stand in the snapshot.
+        let (mut at, mut stack) = (HashMap::new(), vec![i]);
+        while let Some(k) = stack.pop() {
+            at.extend(self.key(d, k).map(|key| (key, k)));
+            stack.extend(doc.kids(k));
+        }
+        let (found, more) = if native {
+            // Whatever roles their author gave them.
+            let choice = |n: &AxNode| n.backend.and_then(|b| at.get(&b)).is_some_and(|k| doc.name(*k) == "OPTION");
+            let mut all: Vec<usize> = (a + 1..idx.nodes[a].end).filter(|k| !idx.nodes[*k].ignored && choice(&idx.nodes[*k])).collect();
             let more = all.len().saturating_sub(view::MAX_LISTED_OPTIONS);
             all.truncate(view::MAX_LISTED_OPTIONS);
             (all, more)
@@ -2518,13 +2607,6 @@ impl<'a> Build<'a> {
         };
         if self.counts(d).private[0] == 0 && !native {
             return fitted(found.iter().map(|o| quoted(&view::option_name(&idx.nodes[*o].name))).collect());
-        }
-        let doc = self.doc(d);
-        // Where the choices stand in the snapshot.
-        let (mut at, mut stack) = (HashMap::new(), vec![i]);
-        while let Some(k) = stack.pop() {
-            at.extend(self.key(d, k).map(|key| (key, k)));
-            stack.extend(doc.kids(k));
         }
         let written = |b: &mut Self, o: usize| {
             let (k, name) = b.choice_at(d, &at, o)?;
@@ -3011,9 +3093,14 @@ pub fn left_out(src: &Sources<'_>, shown: &view::Shown) -> (usize, bool) {
         if b.open_list(d, i) {
             // Each choice by itself, and the labels of their groups.
             let inner = doc.clip(i, clip);
-            for k in doc.kids(i).flat_map(|k| std::iter::once(k).chain(doc.kids(k))) {
-                let choice = doc.name(k) == "OPTION" && doc.seen(k, inner) && unsaid(&b, k, &b.option_text(d, k));
-                count += usize::from(choice || unsaid_group(&b, k, inner));
+            let mut stack: Vec<(usize, Clip)> = doc.kids(i).map(|k| (k, inner)).collect();
+            while let Some((k, clip)) = stack.pop() {
+                let choice = doc.name(k) == "OPTION";
+                count += usize::from((choice && doc.seen(k, clip) && unsaid(&b, k, &b.option_text(d, k))) || unsaid_group(&b, k, clip));
+                if !choice {
+                    let inner = doc.clip(k, clip);
+                    stack.extend(doc.kids(k).map(|c| (c, inner)));
+                }
             }
             continue;
         }
@@ -3029,11 +3116,19 @@ pub fn left_out(src: &Sources<'_>, shown: &view::Shown) -> (usize, bool) {
                 if let Some(a) = record.filter(|_| b.privacy(d, i) == Privacy::Open && doc.seen(i, clip)) {
                     let valued = VALUE_ROLES.contains(&idx.nodes[a].role.as_str());
                     let tick = matches!(input_kind(doc, i).as_str(), "checkbox" | "radio");
-                    count += usize::from(match b.inside(d, i, |b, k| choice(b, k) && b.doc(d).selected(k)) {
+                    count += match &b.chosen_in(d, i)[..] {
+                        // What is typed is drawn, and the record may have it otherwise.
+                        [] if b.draws_typed(d, i) => {
+                            let value = view::shown_value(idx, a, idx.nodes[a].backend.unwrap_or(0), src.marks);
+                            let said = valued && matches!(value, FieldValue::Shown(v) if value_follows(doc.typed(i), v));
+                            usize::from(says(doc.typed(i)) && !said)
+                        }
+                        [] => usize::from(form_field(doc.name(i)) && !valued && !tick && says(doc.typed(i))),
                         // The chosen one of a closed list is drawn, and may have a record.
-                        Some(o) => unsaid(&b, i, &b.option_text(d, o)) && unsaid(&b, o, &b.option_text(d, o)),
-                        None => form_field(doc.name(i)) && !valued && !tick && says(doc.typed(i)),
-                    });
+                        all => {
+                            all.iter().filter(|o| unsaid(&b, i, &b.option_text(d, **o)) && unsaid(&b, **o, &b.option_text(d, **o))).count()
+                        }
+                    };
                 }
                 continue;
             }

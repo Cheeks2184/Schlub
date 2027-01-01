@@ -310,20 +310,43 @@ impl Session {
     /// drawn, with the parts far outside the window that the browser had not laid
     /// out, and after it the protected fields.
     async fn laid_out(&self, idx: Option<&PageIndex>, deadline: Instant) -> Res<(Vec<(String, Value)>, PageMarks)> {
-        let mut snaps = self.drawn(idx, deadline).await?;
+        let mut snaps = self.drawn(idx, false, deadline).await?;
         if drawn::documents(&snaps[0].1).iter().any(|d| (0..d.len()).any(|i| d.unlaid(i))) {
             let ctx = self.world(deadline).await?;
             let expr = format!("({})({})", drawn::LAY_OUT_FN, drawn::MAX_LAID_OUT);
             self.page("Runtime.evaluate", json!({"expression": expr, "contextId": ctx, "returnByValue": true}), deadline).await?;
-            snaps = self.drawn(idx, deadline).await?;
+            snaps = self.drawn(idx, false, deadline).await?;
         }
+        let snaps = self.with_scrolls(snaps, idx, deadline).await?;
         Ok((snaps, self.page_marks(deadline).await?))
     }
 
+    /// These snapshots, taken again with how far each box was scrolled if what is
+    /// drawn cannot be placed without it ([`drawn::Doc::scrolled_away`]).
+    async fn with_scrolls(&self, snaps: Vec<(String, Value)>, idx: Option<&PageIndex>, deadline: Instant) -> Res<Vec<(String, Value)>> {
+        if !snaps.iter().any(|(_, s)| drawn::documents(s).iter().any(drawn::Doc::scrolled_away)) {
+            return Ok(snaps);
+        }
+        let mut again = match self.drawn(idx, true, deadline).await {
+            Ok(a) => a,
+            // It is larger this way. What was scrolled past is then counted as not
+            // to be seen, as is any text whose place cannot be told.
+            Err(e) if e.code == ErrorCode::BudgetExceeded => return Ok(snaps),
+            Err(e) => return Err(e),
+        };
+        for (sid, snap) in snaps {
+            if !again.iter().any(|(s, _)| *s == sid) {
+                again.push((sid, snap));
+            }
+        }
+        Ok(again)
+    }
+
     /// Layout snapshots of the tab and of each out-of-process frame the index
-    /// read, the tab's own first, with the session each came from.
-    async fn drawn(&self, idx: Option<&PageIndex>, deadline: Instant) -> Res<Vec<(String, Value)>> {
-        let params = || json!({"computedStyles": drawn::STYLES, "includePaintOrder": false, "includeDOMRects": false});
+    /// read, the tab's own first, with the session each came from. `scrolls` asks
+    /// for how far each box was scrolled too, which takes twice as long.
+    async fn drawn(&self, idx: Option<&PageIndex>, scrolls: bool, deadline: Instant) -> Res<Vec<(String, Value)>> {
+        let params = || json!({"computedStyles": drawn::STYLES, "includePaintOrder": false, "includeDOMRects": scrolls});
         let top = match self.page("DOMSnapshot.captureSnapshot", params(), deadline).await {
             Ok(v) => v,
             Err(CdpError::TooLarge) => return Err(self.page_too_large(deadline).await),
@@ -380,7 +403,8 @@ impl Session {
         marks: &PageMarks,
         deadline: Instant,
     ) -> Res<Option<Value>> {
-        let snaps = self.drawn(Some(idx), deadline).await?;
+        let snaps = self.drawn(Some(idx), false, deadline).await?;
+        let snaps = self.with_scrolls(snaps, Some(idx), deadline).await?;
         let docs = self.documents(&snaps, Some(idx));
         let scope_key = scope.and_then(|i| idx.nodes[i].backend);
         let shown = view::shown(idx, spec, scope, marks);

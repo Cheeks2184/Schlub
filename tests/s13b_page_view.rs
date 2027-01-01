@@ -2,7 +2,7 @@
 //!
 //! | requirement | test |
 //! |---|---|
-//! | R1 the page is there | `all_visible_text_is_shown_in_reading_order`, `every_control_has_a_handle_that_operates_it`, `a_dialog_is_read_before_the_page_behind_it`, `parts_the_browser_has_not_laid_out_are_read` |
+//! | R1 the page is there | `all_visible_text_is_shown_in_reading_order`, `every_control_has_a_handle_that_operates_it`, `a_dialog_is_read_before_the_page_behind_it`, `parts_the_browser_has_not_laid_out_are_read`, `what_was_scrolled_past_is_read` |
 //! | R2 nothing disappears silently | `a_cut_says_what_is_left_and_every_cursor_works`, `record_views_say_what_they_leave_out` |
 //! | R4 withheld values stay withheld | `no_withheld_value_is_shown_on_any_path` |
 //! | R5 a handle means what a ref means | `a_handle_is_stale_once_its_words_changed` |
@@ -58,8 +58,10 @@ impl H {
         o.data.unwrap_or(Value::Null)
     }
 
+    /// Opens a page and waits for the frames in it too: on a slow machine one that
+    /// had not loaded yet was read as the empty document it still was.
     async fn go(&self, page: &str) {
-        self.ok("navigate", json!({"kind": "go", "url": self.fx.s13b_url(page)})).await;
+        self.ok("navigate", json!({"kind": "go", "url": self.fx.s13b_url(page), "until": "load"})).await;
     }
 
     /// The default read, with room for the whole of an ordinary page.
@@ -801,6 +803,121 @@ async fn an_open_list_shows_its_choices() {
     let d = h.read().await;
     let covered = text(&d).split("[page behind the dialog]").nth(1).unwrap_or_else(|| panic!("{d}"));
     for words in ["[option \"London\"]", "[option \"Paris\" selected]", "[option \"Tokyo\"]", "[option \"Left\"]"] {
+        assert!(covered.contains(words), "{words}: {covered}");
+    }
+    h.close().await;
+}
+
+/// R1, R2, R4, R5: what a box was scrolled past is on the page as much as the rest,
+/// and where a list stands says nothing of what is chosen in it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_was_scrolled_past_is_read() {
+    let h = H::page_view().await;
+    h.go("scrolled").await;
+    let d = h.read().await;
+    let page = text(&d);
+    let mut from = 0;
+    for words in [
+        "Message one",
+        "Message two",
+        "Message three",
+        "Message four",
+        "From the right",
+        "To the left",
+        "Newest",
+        "Older",
+        "Oldest",
+        "West end",
+        "East end",
+        "Row one",
+        "Row nine",
+        "# Scrolled",
+    ] {
+        from += page[from..].find(words).unwrap_or_else(|| panic!("{words:?} after byte {from}: {page}"));
+    }
+    // Scrolling leads to none of what a page puts far to the left.
+    assert!(!page.contains("UNSEEN"), "{page}");
+    assert_eq!(d["undrawn"], 1, "{d}");
+    // The same lines, whichever is chosen and so scrolled to.
+    let framed: Vec<String> = page
+        .split("[end of frame")
+        .take(3)
+        .map(|part| {
+            let list = &part[part.rfind("listbox").expect("a list")..];
+            list.split(['[', '\n']).map(|m| m.split_once(" option").map_or(m, |x| x.1).trim()).collect::<Vec<_>>().join("\n")
+        })
+        .collect();
+    assert!(framed[0].contains("Case A") && framed[0].contains("Case E"), "{page}");
+    assert!(framed.iter().all(|f| *f == framed[0]), "{framed:?}");
+    // The thirteen texts in the boxes, and three that are not the names of their controls.
+    let left = h.ok("observe", json!({"view": "semantic", "maxBytes": 60000})).await;
+    assert_eq!(left["leftOut"]["texts"], 16, "{left}");
+    let of = |w: &str| handle(page, w).unwrap_or_else(|| panic!("{w}: {page}"));
+    let (list, first, last) = (of("listbox \"Plan\"]"), of("option \"First\" shows \"Plan A\""), of("option \"Plan D\""));
+    let gone = ["\"Delete\" shows \"Order 17\"", "\"Buy\" shows \"Mug\""].map(of);
+    // The list stays the same list, scrolled or not.
+    for choice in ["Plan D", "Plan B", "Plan D"] {
+        h.ok("act", json!({"kind": "select", "target": {"ref": list}, "values": [choice]})).await;
+    }
+    // A choice that is out of sight now and has other words is another choice.
+    h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Change"}})).await;
+    let o = h.call("act", json!({"kind": "click", "target": {"ref": first}})).await;
+    assert_eq!((code(&o), o.effect), ("stale_ref", Effect::None), "{}", show(&o));
+    h.ok("act", json!({"kind": "click", "target": {"ref": last}})).await;
+    // So is a button that became transparent, or that a strip moved out of sight: as
+    // long as it says the same. All of these keep their name.
+    h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Hide"}})).await;
+    for r in &gone {
+        h.ok("act", json!({"kind": "click", "target": {"ref": r}})).await;
+    }
+    assert!(text(&h.read().await).contains("did delete did buy"));
+    h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Hide"}})).await;
+    h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Swap"}})).await;
+    for r in &gone {
+        let o = h.call("act", json!({"kind": "click", "target": {"ref": r}})).await;
+        assert_eq!((code(&o), o.effect), ("stale_ref", Effect::None), "{}", show(&o));
+    }
+    h.go("rows").await;
+    let d = h.read().await;
+    assert!(text(&d).ends_with("area scrolls up]\nRow one\nRow nine"), "{d}");
+    // Where the page scrolls in its `<body>`, and where a box is drawn at twice its size.
+    h.go("app").await;
+    let d = h.read().await;
+    let lines: Vec<&str> = text(&d).lines().filter(|l| !l.starts_with('[')).collect();
+    assert_eq!(lines, ["# An app", "Its beginning", "Its middle", "Row one", "Row two", "Row three", "Row four", "Its end"], "{d}");
+    h.close().await;
+}
+
+/// R1, R2: a field says what is typed in it and not what the browser makes of that,
+/// and a list shows its choices as the page does, wherever they stand in it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_field_says_what_is_typed_in_it() {
+    let h = H::page_view().await;
+    h.go("typed").await;
+    let d = h.read().await;
+    let page = text(&d);
+    for words in [
+        "spinbutton \"Quantity\" = \"123456789\"]",
+        "spinbutton \"Weight\" = \"25 kg\"]",
+        "spinbutton \"Price\" placeholder \"€\"]",
+        "…\" + more: read it with extract]",
+        "\"City\" = \"Bergen\" options (\"Oslo\", \"Bergen\")",
+        "\"Cities\" = \"2 selected\" shows \"Lima, Quito\" options (\"Lima\", \"Quito\")",
+        "option \"Nice\"]",
+        "option \"Metz\"]",
+        "option \"Red line\"]",
+        "option \"Blue line\"]",
+        "button \"Edit\" = \"Cut\" options (\"Cut\", \"Copy\")]",
+        "option \"Deep one\"]",
+        "option \"Deep two\"]",
+    ] {
+        assert!(page.contains(words), "{words}: {page}");
+    }
+    assert!(d.get("undrawn").is_none(), "{d}");
+    h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Cover"}})).await;
+    let d = h.read().await;
+    let covered = text(&d).split("[page behind the dialog]").nth(1).unwrap_or_else(|| panic!("{d}"));
+    for words in ["[option \"Deep one\"]", "[option \"Deep two\"]", "= \"Lima, Quito\"", "[option \"Metz\"]"] {
         assert!(covered.contains(words), "{words}: {covered}");
     }
     h.close().await;
