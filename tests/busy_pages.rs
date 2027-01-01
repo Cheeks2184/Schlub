@@ -5,6 +5,7 @@
 //! | case | test |
 //! | --- | --- |
 //! | busy for 2 s after a click, or after typing | `a_busy_page_is_waited_for_within_the_deadline` |
+//! | a link whose page takes 2 s to come | `a_link_to_a_slow_page_is_waited_for` |
 //! | busy past the deadline | `a_page_busy_past_the_deadline_stays_unknown` |
 //! | cancelled while the read waits | `a_cancel_during_the_read_is_answered_at_once` |
 //! | what a cancelled action leaves in the page | `a_cancelled_action_leaves_no_guard_behind`, `a_cancelled_drag_lets_go` |
@@ -135,6 +136,26 @@ async fn a_busy_page_is_waited_for_within_the_deadline() {
     h.close().await;
 }
 
+/// Chrome answers no read of a page while a navigation it started waits for its
+/// server. So every click on a link to a page that took longer than the old
+/// limit was answered as unknown, even when that page had been expected and came.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_link_to_a_slow_page_is_waited_for() {
+    let h = H::start().await;
+    for (expect, effect) in [(true, Effect::Verified), (false, Effect::Dispatched)] {
+        h.go("ms=0").await;
+        let mut a = json!({"kind": "click", "target": {"role": "link", "name": "Statement"}});
+        if expect {
+            a["expect"] = json!({"kind": "visible", "target": {"role": "heading", "name": "Statement"}});
+        }
+        let o = h.call("act", a, 30_000).await;
+        assert!(o.ok, "{}", show(&o));
+        was_busy_for(&o, 1900);
+        assert_eq!(o.effect, effect, "{}", show(&o));
+    }
+    h.close().await;
+}
+
 /// Without a verdict the destination stays unknown: the answer comes at the
 /// deadline, claims nothing and repeats nothing. The next action waits for the
 /// page within its own deadline, takes the old guard away and works.
@@ -210,9 +231,13 @@ async fn a_cancelled_drag_lets_go() {
 /// answered as sent: here nobody knows what became of the click.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_browser_lost_during_the_read_is_not_a_closed_tab() {
+    tokio::join!(lose_browser_during(save(None)), lose_browser_during(fill("Ada")));
+}
+
+async fn lose_browser_during(action: Value) {
     let h = H::start().await;
-    h.go("ms=10000").await;
-    let call = Call::new("act", save(None)).with_timeout(Duration::from_secs(60));
+    h.go("ms=10000&typing=10000").await;
+    let call = Call::new("act", action).with_timeout(Duration::from_secs(60));
     let c = h.c.clone();
     let run = tokio::spawn(async move { c.call(call).await });
     assert_eq!(h.recorded("working", 1).await, 1, "the page is busy");
@@ -266,13 +291,27 @@ async fn the_read_ends_when_no_answer_can_come() {
     let handle = info["dialog"].as_str().unwrap_or_else(|| panic!("a dialog is open: {info}"));
     let o = h.call("dialog", json!({"kind": "accept", "dialog": handle}), 10_000).await;
     assert!(o.ok, "{}", show(&o));
-    // The page closes its own tab.
+    // The page closes its own tab, which Chrome allows only in a tab that a
+    // page opened.
     h.go("ms=1500&then=close").await;
+    let o = h.call("act", json!({"kind": "click", "target": {"role": "link", "name": "Another tab"}}), 30_000).await;
+    let tab = o.data.as_ref().and_then(|d| d["newTabs"][0]["tab"].as_str()).unwrap_or_else(|| panic!("{}", show(&o))).to_string();
     let started = Instant::now();
-    let o = h.call("act", save(None), 60_000).await;
+    let call = Call::new("act", save(None)).with_timeout(Duration::from_secs(60)).with_tab(&tab);
+    let o = h.c.call(call).await.expect("transport works");
     assert!(o.ok, "{}", show(&o));
     assert_eq!(o.effect, Effect::Dispatched, "sent, then the tab closed: {}", show(&o));
     assert!(started.elapsed() < bound, "{:?}", started.elapsed());
+    // The close can reach Schlub just after the answer, but it did happen.
+    let closed_by = Instant::now() + Duration::from_secs(10);
+    loop {
+        let list = h.call("tab", json!({"kind": "list"}), 10_000).await.data.unwrap_or_default();
+        if list["tabs"].as_array().is_some_and(|l| l.iter().any(|t| t["tab"] == json!(tab) && t["state"] == "closed")) {
+            break;
+        }
+        assert!(Instant::now() < closed_by, "the tab never closed: {list}");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
     assert_eq!(h.saves(3).await, 3, "each click was sent once");
     h.close().await;
 }

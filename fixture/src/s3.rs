@@ -234,12 +234,17 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx, shut
             }
             respond_json(stream, &PollJson { version: (v + 1).min(POLL_VERSIONS) }).await
         }
-        // `/s3/hold?ms=N`: an answer that takes that long (the `late` page's request).
+        // `/s3/hold?ms=N`: an answer that takes that long (the `late` page's
+        // request). `page=1` makes it a page, for a link to a slow site.
         ("GET", "/s3/hold") => {
             let Ok(ms) = param_u32(query, "ms", 0, MAX_LATE_MS) else { return bad_request(stream).await };
             tokio::select! {
                 _ = tokio::time::sleep(Duration::from_millis(ms.into())) => {}
                 _ = shutdown.changed() => return Ok(()),
+            }
+            if query_param(query, "page") == Some("1") {
+                let html = document("hold", "Statement", 1, "", "<h1>Statement</h1>", "");
+                return respond(stream, "200 OK", "text/html; charset=utf-8", "", html.as_bytes()).await;
             }
             respond_no_content(stream).await
         }
@@ -1526,9 +1531,10 @@ document.getElementById('ok').addEventListener('click', () => tip.close());
 /// once, so it is on the page before the work starts. Dragging from `Handle`
 /// works once when the pointer reaches `Shelf`; letting go records `released`.
 /// `then` is what the page does when the work ends: nothing, `alert`, `leave`
-/// (loads `plain`) or `close` (closes its own tab). `during=input` works inside
+/// (loads `plain`) or `close` (closes its own tab, which a browser allows only
+/// in a tab that a page opened: follow `Another tab` first). `during=input` works inside
 /// the input's own handler instead, so the browser has not yet reported the
-/// input as handled.
+/// input as handled. `Statement` leads to a page the server takes 2 s to send.
 fn busy_page(query: &str, seed: u32) -> Result<String, PageError> {
     let ms = param_u32(query, "ms", 2000, 20_000)?;
     let typing = param_u32(query, "typing", ms.min(2000), 20_000)?;
@@ -1549,6 +1555,7 @@ fn busy_page(query: &str, seed: u32) -> Result<String, PageError> {
 <button type="button" id="save">Save</button>
 <button type="button" id="handle">Handle</button>
 <button type="button" id="shelf">Shelf</button>
+<p><a href="" target="_blank" rel="opener">Another tab</a> <a href="/s3/hold?ms=2000&amp;page=1">Statement</a></p>
 <p role="status" id="result"></p>"##;
     let script = format!(
         r##"const resultEl = document.getElementById('result');

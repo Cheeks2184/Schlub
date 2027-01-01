@@ -2090,6 +2090,8 @@ impl Session {
             // is the tab closing. A frame's session detaching is its document
             // going away (the frame navigated or was removed): like any
             // replaced document, the guard went with it.
+            // The whole browser going away is told apart by `act`.
+            Err(_) if self.conn.is_closed() => GuardRead::Closed,
             Err(CdpError::Detached) if sid == self.sid => GuardRead::Closed,
             Err(CdpError::Detached) => GuardRead::Gone,
             // A context that went away with its document is expected after a
