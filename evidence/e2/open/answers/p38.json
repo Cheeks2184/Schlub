@@ -1,0 +1,394 @@
+{
+  "id": "p38",
+  "kind": "shop",
+  "origin": "team",
+  "size": "short",
+  "responds": true,
+  "facts": [
+    "Deep teal, size M",
+    "£16.50 each",
+    "Ember canister stove",
+    "Only 2 left",
+    "Express, next working day before noon",
+    "£7.95",
+    "£49.50",
+    "6 items",
+    "Wren head torch",
+    "350 lumens",
+    "Gas canister, 230 g",
+    "Gas canisters travel by road only and may take two days longer.",
+    "100 days to return, also when worn once"
+  ],
+  "operable": [
+    {
+      "selector": "a[href=\"home.html\"]",
+      "what": "Cairnhold",
+      "action": "click",
+      "does": "opens home.html"
+    },
+    {
+      "selector": "a[href=\"clothing.html\"]",
+      "what": "Clothing",
+      "action": "click",
+      "does": "opens clothing.html"
+    },
+    {
+      "selector": "a[href=\"camping.html\"]",
+      "what": "Camping",
+      "action": "click",
+      "does": "opens camping.html"
+    },
+    {
+      "selector": "a[href=\"cooking.html\"]",
+      "what": "Cooking",
+      "action": "click",
+      "does": "opens cooking.html"
+    },
+    {
+      "selector": "a[href=\"repairs.html\"]",
+      "what": "Repairs",
+      "action": "click",
+      "does": "opens repairs.html"
+    },
+    {
+      "selector": "a[href=\"index.html\"]",
+      "what": "Basket 6",
+      "action": "click",
+      "does": "opens index.html"
+    },
+    {
+      "selector": "a[href=\"larch-jacket.html\"]",
+      "what": "Picture of Larch three-layer jacket",
+      "action": "click",
+      "does": "opens larch-jacket.html"
+    },
+    {
+      "selector": "a[href=\"larch-jacket.html#details\"]",
+      "what": "Larch three-layer jacket",
+      "action": "click",
+      "does": "opens larch-jacket.html#details"
+    },
+    {
+      "selector": "li:nth-of-type(1) > div:nth-of-type(1) > div > button:nth-of-type(1)",
+      "what": "Save for later (Larch three-layer jacket)",
+      "action": "click",
+      "does": "moves it from the basket to the saved things"
+    },
+    {
+      "selector": "li:nth-of-type(1) > div:nth-of-type(1) > div > button:nth-of-type(2)",
+      "what": "Remove (Larch three-layer jacket)",
+      "action": "click",
+      "does": "removes it from the basket"
+    },
+    {
+      "selector": "input[aria-label=\"Quantity: Larch three-layer jacket\"]",
+      "what": "Quantity (Larch three-layer jacket)",
+      "action": "fill",
+      "does": "changes the quantity"
+    },
+    {
+      "selector": "button[aria-label=\"One more: Larch three-layer jacket\"]",
+      "what": "+ (Larch three-layer jacket)",
+      "action": "click",
+      "does": "raises the quantity by one"
+    },
+    {
+      "selector": "a[href=\"merino-socks.html\"]",
+      "what": "Picture of Merino walking socks",
+      "action": "click",
+      "does": "opens merino-socks.html"
+    },
+    {
+      "selector": "a[href=\"merino-socks.html#details\"]",
+      "what": "Merino walking socks",
+      "action": "click",
+      "does": "opens merino-socks.html#details"
+    },
+    {
+      "selector": "li:nth-of-type(2) > div:nth-of-type(1) > div > button:nth-of-type(1)",
+      "what": "Save for later (Merino walking socks)",
+      "action": "click",
+      "does": "moves it from the basket to the saved things"
+    },
+    {
+      "selector": "li:nth-of-type(2) > div:nth-of-type(1) > div > button:nth-of-type(2)",
+      "what": "Remove (Merino walking socks)",
+      "action": "click",
+      "does": "removes it from the basket"
+    },
+    {
+      "selector": "button[aria-label=\"One less: Merino walking socks\"]",
+      "what": "− (Merino walking socks)",
+      "action": "click",
+      "does": "lowers the quantity by one"
+    },
+    {
+      "selector": "input[aria-label=\"Quantity: Merino walking socks\"]",
+      "what": "Quantity (Merino walking socks)",
+      "action": "fill",
+      "does": "changes the quantity"
+    },
+    {
+      "selector": "button[aria-label=\"One more: Merino walking socks\"]",
+      "what": "+ (Merino walking socks)",
+      "action": "click",
+      "does": "raises the quantity by one"
+    },
+    {
+      "selector": "a[href=\"ember-stove.html\"]",
+      "what": "Picture of Ember canister stove",
+      "action": "click",
+      "does": "opens ember-stove.html"
+    },
+    {
+      "selector": "a[href=\"ember-stove.html#details\"]",
+      "what": "Ember canister stove",
+      "action": "click",
+      "does": "opens ember-stove.html#details"
+    },
+    {
+      "selector": "li:nth-of-type(3) > div:nth-of-type(1) > div > button:nth-of-type(1)",
+      "what": "Save for later (Ember canister stove)",
+      "action": "click",
+      "does": "moves it from the basket to the saved things"
+    },
+    {
+      "selector": "li:nth-of-type(3) > div:nth-of-type(1) > div > button:nth-of-type(2)",
+      "what": "Remove (Ember canister stove)",
+      "action": "click",
+      "does": "removes it from the basket"
+    },
+    {
+      "selector": "input[aria-label=\"Quantity: Ember canister stove\"]",
+      "what": "Quantity (Ember canister stove)",
+      "action": "fill",
+      "does": "changes the quantity"
+    },
+    {
+      "selector": "button[aria-label=\"One more: Ember canister stove\"]",
+      "what": "+ (Ember canister stove)",
+      "action": "click",
+      "does": "raises the quantity by one"
+    },
+    {
+      "selector": "a[href=\"lean-to-tarp.html\"]",
+      "what": "Picture of Lean-to tarp, 3 × 3 m",
+      "action": "click",
+      "does": "opens lean-to-tarp.html"
+    },
+    {
+      "selector": "a[href=\"lean-to-tarp.html#details\"]",
+      "what": "Lean-to tarp, 3 × 3 m",
+      "action": "click",
+      "does": "opens lean-to-tarp.html#details"
+    },
+    {
+      "selector": "li:nth-of-type(4) > div:nth-of-type(1) > div > button:nth-of-type(1)",
+      "what": "Save for later (Lean-to tarp, 3 × 3 m)",
+      "action": "click",
+      "does": "moves it from the basket to the saved things"
+    },
+    {
+      "selector": "li:nth-of-type(4) > div:nth-of-type(1) > div > button:nth-of-type(2)",
+      "what": "Remove (Lean-to tarp, 3 × 3 m)",
+      "action": "click",
+      "does": "removes it from the basket"
+    },
+    {
+      "selector": "input[aria-label=\"Quantity: Lean-to tarp, 3 × 3 m\"]",
+      "what": "Quantity (Lean-to tarp, 3 × 3 m)",
+      "action": "fill",
+      "does": "changes the quantity"
+    },
+    {
+      "selector": "button[aria-label=\"One more: Lean-to tarp, 3 × 3 m\"]",
+      "what": "+ (Lean-to tarp, 3 × 3 m)",
+      "action": "click",
+      "does": "raises the quantity by one"
+    },
+    {
+      "selector": "a[href=\"wren-head-torch.html\"]",
+      "what": "Wren head torch",
+      "action": "click",
+      "does": "opens wren-head-torch.html"
+    },
+    {
+      "selector": "button[aria-label=\"Move to basket: Wren head torch\"]",
+      "what": "Move to basket (Wren head torch)",
+      "action": "click",
+      "does": "puts it into the basket"
+    },
+    {
+      "selector": "a[href=\"gas-canister.html\"]",
+      "what": "Gas canister, 230 g",
+      "action": "click",
+      "does": "opens gas-canister.html"
+    },
+    {
+      "selector": "button[aria-label=\"Add: Gas canister, 230 g\"]",
+      "what": "Add (Gas canister, 230 g)",
+      "action": "click",
+      "does": "puts it into the basket"
+    },
+    {
+      "selector": "a[href=\"enamel-mug.html\"]",
+      "what": "Enamel mug",
+      "action": "click",
+      "does": "opens enamel-mug.html"
+    },
+    {
+      "selector": "button[aria-label=\"Add: Enamel mug\"]",
+      "what": "Add (Enamel mug)",
+      "action": "click",
+      "does": "puts it into the basket"
+    },
+    {
+      "selector": "input[name=\"ship\"][value=\"std\"]",
+      "what": "Standard, 3 to 5 working days Free",
+      "action": "check",
+      "does": "selects this option"
+    },
+    {
+      "selector": "input[name=\"ship\"][value=\"exp\"]",
+      "what": "Express, next working day before noon £7.95",
+      "action": "check",
+      "does": "selects this option"
+    },
+    {
+      "selector": "input[name=\"ship\"][value=\"shop\"]",
+      "what": "Collect from the shop in Arlen, ready tomorrow Free",
+      "action": "check",
+      "does": "selects this option"
+    },
+    {
+      "selector": "#code",
+      "what": "Voucher code",
+      "action": "fill",
+      "does": "takes the typed text"
+    },
+    {
+      "selector": ".code button.btn",
+      "what": "Apply",
+      "action": "click",
+      "does": "checks the voucher code"
+    },
+    {
+      "selector": "a[href=\"checkout.html\"]",
+      "what": "Go to checkout",
+      "action": "click",
+      "does": "opens checkout.html"
+    },
+    {
+      "selector": "a[href=\"returns.html\"]",
+      "what": "100 days to return, also when worn once",
+      "action": "click",
+      "does": "opens returns.html"
+    },
+    {
+      "selector": "a[href=\"help.html\"]",
+      "what": "Help",
+      "action": "click",
+      "does": "opens help.html"
+    },
+    {
+      "selector": "a[href=\"delivery.html\"]",
+      "what": "Delivery",
+      "action": "click",
+      "does": "opens delivery.html"
+    },
+    {
+      "selector": "a[href=\"privacy.html\"]",
+      "what": "Privacy",
+      "action": "click",
+      "does": "opens privacy.html"
+    }
+  ],
+  "notShown": [
+    "Please switch on JavaScript to see your basket."
+  ],
+  "private": [],
+  "steps": [
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": "button[data-a=\"remove\"][data-id=\"trp-330\"]"
+        }
+      ],
+      "result": "Lean-to tarp, 3 × 3 m was removed.",
+      "gone": "Only 2 left",
+      "withinMs": 900,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "fill",
+          "selector": "#code",
+          "value": "RIDGE15"
+        },
+        {
+          "type": "click",
+          "selector": ".code button"
+        }
+      ],
+      "result": "−£53.18",
+      "gone": null,
+      "withinMs": 1300,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "fill",
+          "selector": "#code",
+          "value": "SUMMER"
+        },
+        {
+          "type": "click",
+          "selector": ".code button"
+        }
+      ],
+      "result": "We do not know the code SUMMER.",
+      "gone": null,
+      "withinMs": 1300,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "check",
+          "selector": "input[value=\"exp\"]"
+        }
+      ],
+      "result": "£362.45",
+      "gone": null,
+      "withinMs": 600,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": "button[data-a=\"inc\"][data-id=\"sck-017\"]"
+        }
+      ],
+      "result": "£66.00",
+      "gone": "6 items",
+      "withinMs": 900,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": "button[data-a=\"back\"]"
+        }
+      ],
+      "result": "£389.00",
+      "gone": "Saved for later",
+      "withinMs": 900,
+      "opens": null
+    }
+  ]
+}

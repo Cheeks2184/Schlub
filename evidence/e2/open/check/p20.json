@@ -1,0 +1,1774 @@
+{
+ "id": "p20",
+ "blocks": [
+  {
+   "text": "Biblioteca Municipal de Vila Serena",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Cesto",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Listas",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Entrar na minha conta",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Pesquisar",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "em todos os campos",
+   "type": "value",
+   "frame": false
+  },
+  {
+   "text": "farol",
+   "type": "value",
+   "frame": false
+  },
+  {
+   "text": "Pesquisar",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Pesquisa avançada",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Início › Resultados da pesquisa por «farol»",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Refinar a pesquisa",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Disponibilidade",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Só exemplares disponíveis (17)",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Polo",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Central (8)",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Bairro Novo (4)",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Infantil (3)",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Fundo Local (3)",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Depósito (2)",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Tipo",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Romance (5)",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Infantil (2)",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Guia (1)",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Poesia (1)",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "História (1)",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Policial (1)",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Língua",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Português (19)",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Galego (1)",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "A sua pesquisa devolveu 20 resultados.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Relevância | Ano, do mais recente | Autor, A a Z",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "1.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "A casa do farol de Santa Iria",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "A casa do farol de Santa Iria",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "por Leonor Vasquinho",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Romance. Editora Maré Alta, 2019. 314 p.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Três irmãs voltam à ilha onde cresceram para vender o farol da família e descobrem que alguém continua a acendê-lo.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Disponível em Central (2 exemplares), cota 82-31 VAS",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Reservar Juntar ao cesto",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Faróis da costa norte",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Faróis da costa norte: guia ilustrado",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "por Abílio Serrazes e Teresa Montijo",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Guia. Edições Rosa dos Ventos, 2022. 188 p., il.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Quarenta e dois faróis, com mapas, horários de visita e a história dos faroleiros que lá viveram.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Disponível em Central (1 exemplar), cota 914.69 SER",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Reservar Juntar ao cesto",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "3.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "O último faroleiro",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "O último faroleiro",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "por Duarte Penalva",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Romance. Bico de Pena, 2008. 226 p.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Em 1974, um homem recusa-se a abandonar o seu posto quando o farol passa a ser automático.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Emprestado, devolução prevista a 19/02/2026. Cota 82-31 PEN, Bairro Novo",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Reservar Juntar ao cesto",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "4.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Luz a cada dez segundos",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Luz a cada dez segundos",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "por Clarisse Antunes Frade",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Poesia. Caderno Azul, 2016. 71 p.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Poemas escritos durante um inverno passado num farol desativado.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Disponível em Central (1 exemplar), cota 82-1 FRA",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Reservar Juntar ao cesto",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "5.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Como funciona um farol?",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Como funciona um farol?",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "por Mariana Cebolo",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Infantil. Girassol, 2021. 32 p., il.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Lentes, lâmpadas e tempestades explicadas a leitores dos 6 aos 9 anos.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Disponível em Infantil (3 exemplares), cota I 62 CEB",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Reservar Juntar ao cesto",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "6.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Memórias da barra",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Memórias da barra: entrevistas a pilotos e faroleiros",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "por Org. de Henrique Quaresma",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "História. Câmara Municipal de Vila Serena, 1998. 402 p.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Vinte e sete conversas gravadas entre 1991 e 1995. Inclui fotografias e um glossário de termos marítimos.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Disponível em Fundo Local (1 exemplar), cota 908 MEM",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Reservar Juntar ao cesto",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "7.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "O farol e a neblina",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "O farol e a neblina",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "por Ivo Carrasqueira",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Policial. Noite Fechada, 2023. 288 p.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Um corpo aparece na escada em caracol. A porta estava trancada por dentro e a chave, no mar.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Emprestado, devolução prevista a 03/03/2026. Cota 82-312 CAR, Central",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Reservar Juntar ao cesto",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "8.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Engenharia das torres costeiras",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Engenharia das torres costeiras",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "por Norberto Assunção Viegas",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Técnica. Politécnica do Sul, 1987. 519 p., il.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Manual clássico sobre fundações, alvenaria e resistência ao vento. Consulta apenas na biblioteca.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Disponível em Depósito (1 exemplar), cota 627 VIE",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Reservar Juntar ao cesto",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "9.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "A menina que contava navios",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "A menina que contava navios",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "por Rosalina Pimentão",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Juvenil. Girassol, 2018. 144 p.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "A Benedita tem onze anos, um caderno e uma janela sobre a barra. Um dia falta um navio.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Disponível em Infantil (2 exemplares), cota J 82-3 PIM",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Reservar Juntar ao cesto",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "10.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Férias no farol",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Férias no farol",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "por Sónia Belchior",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Banda desenhada. Quadradinho, 2020. 96 p., cor",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Dois primos, um cão e um avô que jura ter visto uma sereia.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Disponível em Bairro Novo (1 exemplar), cota 741.5 BEL",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Reservar Juntar ao cesto",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "11.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Cartas do faroleiro à mulher (1911-1914)",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Cartas do faroleiro à mulher (1911-1914)",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "por Ed. de Amélia Gouvinhas",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Correspondência. Arquivo Vivo, 2011. 207 p.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Oitenta e uma cartas encontradas numa lata de bolachas, com introdução e notas.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Disponível em Fundo Local (1 exemplar), cota 82-6 CAR",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Reservar Juntar ao cesto",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "12.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "O farol apagado",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "O farol apagado",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "por Telmo Ribas",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Romance. Bico de Pena, 2014. 198 p.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Uma aldeia vota para demolir o farol. Só o padre e o dono do café estão contra.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Disponível em Central (1 exemplar), cota 82-31 RIB",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Reservar Juntar ao cesto",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "13.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Atlas das luzes marítimas",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Atlas das luzes marítimas",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "por Vários autores",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Atlas. Hidrográfica, 2004. 142 p., mapas",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Cartas de toda a costa com alcance, cor e ritmo de cada luz em 2003.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Disponível em Depósito (1 exemplar), cota 912 ATL",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Reservar Juntar ao cesto",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "14.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Receitas de quem espera",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Receitas de quem espera: a cozinha dos faroleiros",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "por Benvinda Lourosa",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Cozinha. Mesa Posta, 2017. 168 p., cor",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Pratos feitos com o que há quando o barco não vem: grão, conservas, algas e muita paciência.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Disponível em Bairro Novo (1 exemplar), cota 641.5 LOU",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Reservar Juntar ao cesto",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "15.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "O engenheiro e a tempestade",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "O engenheiro e a tempestade",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "por Gualter Nisa",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Romance. Editora Maré Alta, 2021. 356 p.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "1863: um engenheiro jovem promete ao rei uma torre onde nenhuma ficou de pé mais de um inverno.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Disponível em Central (2 exemplares), cota 82-31 NIS",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Reservar Juntar ao cesto",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "16.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Farol, cabo e rede",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Farol, cabo e rede: fotografia documental",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "por Ângela Torrado",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Fotografia. Olhar Lento, 2015. 120 p., il.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Dez anos de imagens a preto e branco de três comunidades piscatórias.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Disponível em Central (1 exemplar), cota 77 TOR",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Reservar Juntar ao cesto",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "17.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "A luz do outro lado",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "A luz do outro lado",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "por Xiana Loureda",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Romance. Costa Brava Edicións, 2020. 211 p.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Em galego. Duas mulheres comunicam por sinais de luz de uma margem do rio para a outra.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Disponível em Central (1 exemplar), cota 82-31 LOU",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Reservar Juntar ao cesto",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "18.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Aves em redor dos faróis",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Aves em redor dos faróis",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "por Fausto Mimoso",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Ciência. Campo Aberto, 2012. 234 p., il.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Porque é que as aves migratórias chocam com as torres, e o que mudou com as lâmpadas modernas.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Emprestado, devolução prevista a 27/02/2026. Cota 598 MIM, Bairro Novo",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Reservar Juntar ao cesto",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "19.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Ó da guarda! Contos do mar e da barra",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Ó da guarda! Contos do mar e da barra",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "por Recolha de Zulmira Estrela",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Contos. Câmara Municipal de Vila Serena, 2001. 176 p.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Trinta contos populares ouvidos em Vila Serena e nas aldeias vizinhas.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Disponível em Fundo Local (2 exemplares), cota 398 OGU",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Reservar Juntar ao cesto",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "20.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Construir um farol de cartão",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Construir um farol de cartão",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "por Atelier Tesoura",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Infantil. Girassol, 2023. 24 p., moldes",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Moldes para recortar, colar e acender com uma pequena lanterna.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Disponível em Infantil (1 exemplar), cota I 745 CON",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Reservar Juntar ao cesto",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Não encontrou o que procurava? Sugira uma compra ou pergunte ao balcão.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Horário: terça a sexta, das 10h00 às 19h00. Sábado, das 10h00 às 13h00.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Largo do Pelourinho 3, Vila Serena. biblioteca@vilaserena.example.com",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Cada leitor pode levar até 8 documentos por 21 dias.",
+   "type": "text",
+   "frame": false
+  }
+ ],
+ "operable": [
+  {
+   "selector": "#masthead > div > a",
+   "what": "Biblioteca Municipal de Vila Serena",
+   "action": "click"
+  },
+  {
+   "selector": "#user > li:nth-of-type(1) > a",
+   "what": "Cesto",
+   "action": "click"
+  },
+  {
+   "selector": "#user > li:nth-of-type(2) > a",
+   "what": "Listas",
+   "action": "click"
+  },
+  {
+   "selector": "#user > li:nth-of-type(3) > a",
+   "what": "Entrar na minha conta",
+   "action": "click"
+  },
+  {
+   "selector": "#idx",
+   "what": "Pesquisar",
+   "action": "choose"
+  },
+  {
+   "selector": "#q",
+   "what": "Termo a pesquisar",
+   "action": "fill"
+  },
+  {
+   "selector": "#searchform > input:nth-of-type(2)",
+   "what": "Pesquisar",
+   "action": "click"
+  },
+  {
+   "selector": "#searchform > a",
+   "what": "Pesquisa avançada",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > ul > li:nth-of-type(1) > a",
+   "what": "Início",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(1) > ul:nth-of-type(1) > li > a",
+   "what": "Só exemplares disponíveis",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(1) > ul:nth-of-type(2) > li:nth-of-type(1) > a",
+   "what": "Central",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(1) > ul:nth-of-type(2) > li:nth-of-type(2) > a",
+   "what": "Bairro Novo",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(1) > ul:nth-of-type(2) > li:nth-of-type(3) > a",
+   "what": "Infantil",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(1) > ul:nth-of-type(2) > li:nth-of-type(4) > a",
+   "what": "Fundo Local",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(1) > ul:nth-of-type(2) > li:nth-of-type(5) > a",
+   "what": "Depósito",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(1) > ul:nth-of-type(3) > li:nth-of-type(1) > a",
+   "what": "Romance",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(1) > ul:nth-of-type(3) > li:nth-of-type(2) > a",
+   "what": "Infantil",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(1) > ul:nth-of-type(3) > li:nth-of-type(3) > a",
+   "what": "Guia",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(1) > ul:nth-of-type(3) > li:nth-of-type(4) > a",
+   "what": "Poesia",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(1) > ul:nth-of-type(3) > li:nth-of-type(5) > a",
+   "what": "História",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(1) > ul:nth-of-type(3) > li:nth-of-type(6) > a",
+   "what": "Policial",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(1) > ul:nth-of-type(4) > li:nth-of-type(1) > a",
+   "what": "Português",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(1) > ul:nth-of-type(4) > li:nth-of-type(2) > a",
+   "what": "Galego",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > div > a:nth-of-type(1)",
+   "what": "Relevância",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > div > a:nth-of-type(2)",
+   "what": "Ano, do mais recente",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > div > a:nth-of-type(3)",
+   "what": "Autor, A a Z",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(1) > td:nth-of-type(3) > a",
+   "what": "A casa do farol de Santa Iria",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(1) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(1)",
+   "what": "Reservar",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(1) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(2)",
+   "what": "Juntar ao cesto",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(2) > td:nth-of-type(3) > a",
+   "what": "Faróis da costa norte: guia ilustrado",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(2) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(1)",
+   "what": "Reservar",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(2) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(2)",
+   "what": "Juntar ao cesto",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(3) > td:nth-of-type(3) > a",
+   "what": "O último faroleiro",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(3) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(1)",
+   "what": "Reservar",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(3) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(2)",
+   "what": "Juntar ao cesto",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(4) > td:nth-of-type(3) > a",
+   "what": "Luz a cada dez segundos",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(4) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(1)",
+   "what": "Reservar",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(4) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(2)",
+   "what": "Juntar ao cesto",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(5) > td:nth-of-type(3) > a",
+   "what": "Como funciona um farol?",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(5) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(1)",
+   "what": "Reservar",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(5) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(2)",
+   "what": "Juntar ao cesto",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(6) > td:nth-of-type(3) > a",
+   "what": "Memórias da barra: entrevistas a pilotos e faroleiros",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(6) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(1)",
+   "what": "Reservar",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(6) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(2)",
+   "what": "Juntar ao cesto",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(7) > td:nth-of-type(3) > a",
+   "what": "O farol e a neblina",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(7) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(1)",
+   "what": "Reservar",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(7) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(2)",
+   "what": "Juntar ao cesto",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(8) > td:nth-of-type(3) > a",
+   "what": "Engenharia das torres costeiras",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(8) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(1)",
+   "what": "Reservar",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(8) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(2)",
+   "what": "Juntar ao cesto",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(9) > td:nth-of-type(3) > a",
+   "what": "A menina que contava navios",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(9) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(1)",
+   "what": "Reservar",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(9) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(2)",
+   "what": "Juntar ao cesto",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(10) > td:nth-of-type(3) > a",
+   "what": "Férias no farol",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(10) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(1)",
+   "what": "Reservar",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(10) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(2)",
+   "what": "Juntar ao cesto",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(11) > td:nth-of-type(3) > a",
+   "what": "Cartas do faroleiro à mulher (1911-1914)",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(11) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(1)",
+   "what": "Reservar",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(11) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(2)",
+   "what": "Juntar ao cesto",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(12) > td:nth-of-type(3) > a",
+   "what": "O farol apagado",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(12) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(1)",
+   "what": "Reservar",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(12) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(2)",
+   "what": "Juntar ao cesto",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(13) > td:nth-of-type(3) > a",
+   "what": "Atlas das luzes marítimas",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(13) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(1)",
+   "what": "Reservar",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(13) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(2)",
+   "what": "Juntar ao cesto",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(14) > td:nth-of-type(3) > a",
+   "what": "Receitas de quem espera: a cozinha dos faroleiros",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(14) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(1)",
+   "what": "Reservar",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(14) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(2)",
+   "what": "Juntar ao cesto",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(15) > td:nth-of-type(3) > a",
+   "what": "O engenheiro e a tempestade",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(15) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(1)",
+   "what": "Reservar",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(15) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(2)",
+   "what": "Juntar ao cesto",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(16) > td:nth-of-type(3) > a",
+   "what": "Farol, cabo e rede: fotografia documental",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(16) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(1)",
+   "what": "Reservar",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(16) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(2)",
+   "what": "Juntar ao cesto",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(17) > td:nth-of-type(3) > a",
+   "what": "A luz do outro lado",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(17) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(1)",
+   "what": "Reservar",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(17) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(2)",
+   "what": "Juntar ao cesto",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(18) > td:nth-of-type(3) > a",
+   "what": "Aves em redor dos faróis",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(18) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(1)",
+   "what": "Reservar",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(18) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(2)",
+   "what": "Juntar ao cesto",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(19) > td:nth-of-type(3) > a",
+   "what": "Ó da guarda! Contos do mar e da barra",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(19) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(1)",
+   "what": "Reservar",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(19) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(2)",
+   "what": "Juntar ao cesto",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(20) > td:nth-of-type(3) > a",
+   "what": "Construir um farol de cartão",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(20) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(1)",
+   "what": "Reservar",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > table > tbody > tr:nth-of-type(20) > td:nth-of-type(3) > p:nth-of-type(5) > a:nth-of-type(2)",
+   "what": "Juntar ao cesto",
+   "action": "click"
+  },
+  {
+   "selector": "#results > div:nth-of-type(2) > div > div:nth-of-type(2) > p > a",
+   "what": "Sugira uma compra",
+   "action": "click"
+  },
+  {
+   "selector": "#foot > div > p:nth-of-type(2) > a",
+   "what": "biblioteca@vilaserena.example.com",
+   "action": "click"
+  }
+ ],
+ "links": [
+  {
+   "text": "Biblioteca Municipal de Vila Serena",
+   "address": "catalogo.html"
+  },
+  {
+   "text": "Cesto",
+   "address": "cesto.html"
+  },
+  {
+   "text": "Listas",
+   "address": "listas.html"
+  },
+  {
+   "text": "Entrar na minha conta",
+   "address": "entrar.html"
+  },
+  {
+   "text": "Pesquisa avançada",
+   "address": "pesquisa-avancada.html"
+  },
+  {
+   "text": "Início",
+   "address": "catalogo.html#inicio"
+  },
+  {
+   "text": "Só exemplares disponíveis",
+   "address": "pesquisa.html?q=farol&limit=disp"
+  },
+  {
+   "text": "Central",
+   "address": "pesquisa.html?q=farol&limit=pc"
+  },
+  {
+   "text": "Bairro Novo",
+   "address": "pesquisa.html?q=farol&limit=pb"
+  },
+  {
+   "text": "Infantil",
+   "address": "pesquisa.html?q=farol&limit=pi"
+  },
+  {
+   "text": "Fundo Local",
+   "address": "pesquisa.html?q=farol&limit=pf"
+  },
+  {
+   "text": "Depósito",
+   "address": "pesquisa.html?q=farol&limit=pd"
+  },
+  {
+   "text": "Romance",
+   "address": "pesquisa.html?q=farol&limit=t-roma"
+  },
+  {
+   "text": "Infantil",
+   "address": "pesquisa.html?q=farol&limit=t-infa"
+  },
+  {
+   "text": "Guia",
+   "address": "pesquisa.html?q=farol&limit=t-guia"
+  },
+  {
+   "text": "Poesia",
+   "address": "pesquisa.html?q=farol&limit=t-poes"
+  },
+  {
+   "text": "História",
+   "address": "pesquisa.html?q=farol&limit=t-hist"
+  },
+  {
+   "text": "Policial",
+   "address": "pesquisa.html?q=farol&limit=t-poli"
+  },
+  {
+   "text": "Português",
+   "address": "pesquisa.html?q=farol&limit=lp"
+  },
+  {
+   "text": "Galego",
+   "address": "pesquisa.html?q=farol&limit=lg"
+  },
+  {
+   "text": "Relevância",
+   "address": "pesquisa.html?q=farol&sort=relevancia"
+  },
+  {
+   "text": "Ano, do mais recente",
+   "address": "pesquisa.html?q=farol&sort=ano"
+  },
+  {
+   "text": "Autor, A a Z",
+   "address": "pesquisa.html?q=farol&sort=autor"
+  },
+  {
+   "text": "A casa do farol de Santa Iria",
+   "address": "registo-1037.html"
+  },
+  {
+   "text": "Reservar",
+   "address": "reservar-1037.html"
+  },
+  {
+   "text": "Juntar ao cesto",
+   "address": "cesto.html?junta=1037"
+  },
+  {
+   "text": "Faróis da costa norte: guia ilustrado",
+   "address": "registo-1074.html"
+  },
+  {
+   "text": "Reservar",
+   "address": "reservar-1074.html"
+  },
+  {
+   "text": "Juntar ao cesto",
+   "address": "cesto.html?junta=1074"
+  },
+  {
+   "text": "O último faroleiro",
+   "address": "registo-1111.html"
+  },
+  {
+   "text": "Reservar",
+   "address": "reservar-1111.html"
+  },
+  {
+   "text": "Juntar ao cesto",
+   "address": "cesto.html?junta=1111"
+  },
+  {
+   "text": "Luz a cada dez segundos",
+   "address": "registo-1148.html"
+  },
+  {
+   "text": "Reservar",
+   "address": "reservar-1148.html"
+  },
+  {
+   "text": "Juntar ao cesto",
+   "address": "cesto.html?junta=1148"
+  },
+  {
+   "text": "Como funciona um farol?",
+   "address": "registo-1185.html"
+  },
+  {
+   "text": "Reservar",
+   "address": "reservar-1185.html"
+  },
+  {
+   "text": "Juntar ao cesto",
+   "address": "cesto.html?junta=1185"
+  },
+  {
+   "text": "Memórias da barra: entrevistas a pilotos e faroleiros",
+   "address": "registo-1222.html"
+  },
+  {
+   "text": "Reservar",
+   "address": "reservar-1222.html"
+  },
+  {
+   "text": "Juntar ao cesto",
+   "address": "cesto.html?junta=1222"
+  },
+  {
+   "text": "O farol e a neblina",
+   "address": "registo-1259.html"
+  },
+  {
+   "text": "Reservar",
+   "address": "reservar-1259.html"
+  },
+  {
+   "text": "Juntar ao cesto",
+   "address": "cesto.html?junta=1259"
+  },
+  {
+   "text": "Engenharia das torres costeiras",
+   "address": "registo-1296.html"
+  },
+  {
+   "text": "Reservar",
+   "address": "reservar-1296.html"
+  },
+  {
+   "text": "Juntar ao cesto",
+   "address": "cesto.html?junta=1296"
+  },
+  {
+   "text": "A menina que contava navios",
+   "address": "registo-1333.html"
+  },
+  {
+   "text": "Reservar",
+   "address": "reservar-1333.html"
+  },
+  {
+   "text": "Juntar ao cesto",
+   "address": "cesto.html?junta=1333"
+  },
+  {
+   "text": "Férias no farol",
+   "address": "registo-1370.html"
+  },
+  {
+   "text": "Reservar",
+   "address": "reservar-1370.html"
+  },
+  {
+   "text": "Juntar ao cesto",
+   "address": "cesto.html?junta=1370"
+  },
+  {
+   "text": "Cartas do faroleiro à mulher (1911-1914)",
+   "address": "registo-1407.html"
+  },
+  {
+   "text": "Reservar",
+   "address": "reservar-1407.html"
+  },
+  {
+   "text": "Juntar ao cesto",
+   "address": "cesto.html?junta=1407"
+  },
+  {
+   "text": "O farol apagado",
+   "address": "registo-1444.html"
+  },
+  {
+   "text": "Reservar",
+   "address": "reservar-1444.html"
+  },
+  {
+   "text": "Juntar ao cesto",
+   "address": "cesto.html?junta=1444"
+  },
+  {
+   "text": "Atlas das luzes marítimas",
+   "address": "registo-1481.html"
+  },
+  {
+   "text": "Reservar",
+   "address": "reservar-1481.html"
+  },
+  {
+   "text": "Juntar ao cesto",
+   "address": "cesto.html?junta=1481"
+  },
+  {
+   "text": "Receitas de quem espera: a cozinha dos faroleiros",
+   "address": "registo-1518.html"
+  },
+  {
+   "text": "Reservar",
+   "address": "reservar-1518.html"
+  },
+  {
+   "text": "Juntar ao cesto",
+   "address": "cesto.html?junta=1518"
+  },
+  {
+   "text": "O engenheiro e a tempestade",
+   "address": "registo-1555.html"
+  },
+  {
+   "text": "Reservar",
+   "address": "reservar-1555.html"
+  },
+  {
+   "text": "Juntar ao cesto",
+   "address": "cesto.html?junta=1555"
+  },
+  {
+   "text": "Farol, cabo e rede: fotografia documental",
+   "address": "registo-1592.html"
+  },
+  {
+   "text": "Reservar",
+   "address": "reservar-1592.html"
+  },
+  {
+   "text": "Juntar ao cesto",
+   "address": "cesto.html?junta=1592"
+  },
+  {
+   "text": "A luz do outro lado",
+   "address": "registo-1629.html"
+  },
+  {
+   "text": "Reservar",
+   "address": "reservar-1629.html"
+  },
+  {
+   "text": "Juntar ao cesto",
+   "address": "cesto.html?junta=1629"
+  },
+  {
+   "text": "Aves em redor dos faróis",
+   "address": "registo-1666.html"
+  },
+  {
+   "text": "Reservar",
+   "address": "reservar-1666.html"
+  },
+  {
+   "text": "Juntar ao cesto",
+   "address": "cesto.html?junta=1666"
+  },
+  {
+   "text": "Ó da guarda! Contos do mar e da barra",
+   "address": "registo-1703.html"
+  },
+  {
+   "text": "Reservar",
+   "address": "reservar-1703.html"
+  },
+  {
+   "text": "Juntar ao cesto",
+   "address": "cesto.html?junta=1703"
+  },
+  {
+   "text": "Construir um farol de cartão",
+   "address": "registo-1740.html"
+  },
+  {
+   "text": "Reservar",
+   "address": "reservar-1740.html"
+  },
+  {
+   "text": "Juntar ao cesto",
+   "address": "cesto.html?junta=1740"
+  },
+  {
+   "text": "Sugira uma compra",
+   "address": "sugestao.html"
+  },
+  {
+   "text": "biblioteca@vilaserena.example.com",
+   "address": "mailto:biblioteca@vilaserena.example.com"
+  }
+ ],
+ "hidden": [
+  "no título",
+  "no autor",
+  "no assunto",
+  "Pesquisa por \"farol\" | Catálogo da Biblioteca Municipal de Vila Serena"
+ ],
+ "names": [
+  "Termo a pesquisar"
+ ],
+ "private": []
+}

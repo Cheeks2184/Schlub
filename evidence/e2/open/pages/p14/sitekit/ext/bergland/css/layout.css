@@ -1,0 +1,26 @@
+/* SiteKit Vorlage "Bergland", Stand 04/2019, angepasst fuer Niederfelsen */
+* { margin: 0; padding: 0; }
+body { background: #e7e9ea; font-family: "Open Sans", "Noto Sans", Verdana, sans-serif; font-size: 100%; line-height: 1.6; color: #222; }
+#skiplinks { position: absolute; left: -5000px; }
+#wrapper { width: 1120px; margin: 0 auto; background: #fff; }
+#header { height: 110px; position: relative; }
+.logo a { position: absolute; left: 24px; top: 22px; text-decoration: none; color: #1d5c3a; font-size: 1.6em; font-weight: bold; }
+.logo img { vertical-align: middle; margin-right: 16px; }
+.metanav { position: absolute; right: 24px; top: 18px; text-align: right; font-size: .85em; }
+.metanav li { display: inline; margin-left: 16px; } .fontsize { margin-top: 10px; } .fontsize a { text-decoration: none; padding: 0 4px; } .fs-b { font-size: 1.2em; } .fs-c { font-size: 1.4em; } .fontsize a.act { border-bottom: 2px solid; }
+a { color: #1d5c3a; }
+#nav { background: #1d5c3a; overflow: hidden; } #nav li { float: left; list-style: none; } #nav a { display: block; color: #fff; text-decoration: none; padding: 12px 24px; } #nav .act a { background: #14432a; }
+.crumb { font-size: .8em; padding: 12px 24px; color: #555; }
+#cols { overflow: hidden; } #subnav { float: left; width: 250px; padding: 10px 0 40px 24px; } #subnav ul { list-style: none; } #subnav li a { display: block; padding: 8px 10px; border-bottom: 1px solid #ccd4cf; text-decoration: none; font-size: .9em; } #subnav .act a { font-weight: bold; background: #eef4f0; }
+.box { background: #fbf3dc; margin-top: 30px; padding: 16px; font-size: .87em; } .box p { margin-top: 8px; }
+#inhalt { float: right; width: 780px; padding: 0 24px 40px 0; }
+h1 { font-size: 1.8em; color: #1d5c3a; margin: 6px 0 14px; line-height: 1.25; } h2 { font-size: 1.3em; color: #1d5c3a; margin: 34px 0 10px; } h3 { font-size: 1em; }
+.bodytext { margin-bottom: 14px; } .hinweis { border: 2px solid #c68a00; background: #fff8e6; padding: 12px 16px; margin: 20px 0; }
+ul.std { margin: 0 0 14px 22px; } ul.std li { margin-bottom: 6px; }
+.contenttable { border-collapse: collapse; width: 100%; margin-bottom: 14px; } .contenttable th, .contenttable td { border: 1px solid #c3cbc6; padding: 9px 12px; text-align: left; } .contenttable thead th { background: #1d5c3a; color: #fff; }
+.acc { border: 1px solid #c3cbc6; margin-bottom: 6px; } .acc-head { padding: 11px 14px; cursor: pointer; background: #eef4f0; } .acc-head:before { content: "+"; display: inline-block; width: 22px; font-weight: bold; } .acc-open .acc-head:before { content: "–"; } .acc-body { display: none; padding: 12px 16px 14px 36px; } .acc-open .acc-body { display: block; }
+#termin label { margin-right: 10px; font-weight: bold; } select, input, button { font: inherit; padding: 7px 12px; } input[type=submit], button { background: #1d5c3a; color: #fff; border: 0; cursor: pointer; } #zeiten { margin-top: 14px; } #zeiten button { background: #eef4f0; color: #14432a; border: 1px solid #1d5c3a; margin: 0 8px 8px 0; }
+.dl { list-style: none; } .dl li { padding: 9px 0 9px 30px; border-bottom: 1px solid #ccd4cf; position: relative; } .dl li:before { content: "▤"; position: absolute; left: 4px; color: #a33; } .dl span { color: #666; font-size: .87em; }
+.person { float: left; width: 228px; margin-right: 14px; background: #eef4f0; padding: 14px 8px 14px 14px; font-size: .87em; box-sizing: border-box; } .frame { clear: both; } .frame:after { content: ""; display: block; clear: both; }
+.imgr { float: right; margin: 0 0 10px 20px; } .caption { font-size: .8em; color: #555; } .stand { clear: both; border-top: 1px solid #ccc; font-size: .8em; color: #555; margin-top: 30px; padding-top: 8px; }
+#footer { background: #14432a; color: #fff; padding: 26px 24px; font-size: .87em; display: flex; gap: 90px; } #footer a { color: #fff; }

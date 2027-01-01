@@ -1,0 +1,360 @@
+{
+  "id": "p14",
+  "kind": "public",
+  "origin": "cms",
+  "size": "medium",
+  "responds": true,
+  "facts": [
+    "Wohnsitz anmelden oder ummelden",
+    "Eine Anmeldung vor dem Einzug ist nicht möglich.",
+    "Am Freitag, 27. März 2026, bleibt das Bürgerbüro wegen einer Schulung geschlossen.",
+    "Der Mietvertrag reicht als Nachweis nicht aus.",
+    "11,40 Euro",
+    "Mit Termin warten Sie selten länger als fünf Minuten.",
+    "Wohnungsgeberbestätigung (PDF, 84 KB)",
+    "Emre Tandogan",
+    "Meldewesen L bis Z, Schalter 3",
+    "8.00 bis 12.30 und 14.00 bis 18.30 Uhr",
+    "10.00 bis 12.00 Uhr, nur mit Termin",
+    "ist die erste halbe Stunde frei",
+    "Stand: 2. März 2026"
+  ],
+  "operable": [
+    {
+      "selector": "a[href=\"startseite.html\"]",
+      "what": "Stadt Niederfelsen",
+      "action": "click",
+      "does": "öffnet startseite.html"
+    },
+    {
+      "selector": "a[href=\"leichte-sprache.html\"]",
+      "what": "Leichte Sprache",
+      "action": "click",
+      "does": "opens leichte-sprache.html"
+    },
+    {
+      "selector": "a[href=\"kontakt.html\"]",
+      "what": "Kontakt",
+      "action": "click",
+      "does": "opens kontakt.html"
+    },
+    {
+      "selector": "a[href=\"javascript:window.print()\"]",
+      "what": "Drucken",
+      "action": "click",
+      "does": "öffnet den Druckdialog"
+    },
+    {
+      "selector": "a[title=\"Normale Schrift\"]",
+      "what": "Normale Schrift (A)",
+      "action": "click",
+      "does": "stellt die normale Schriftgröße ein"
+    },
+    {
+      "selector": "a[title=\"Größere Schrift\"]",
+      "what": "Größere Schrift (A)",
+      "action": "click",
+      "does": "vergrößert die Schrift"
+    },
+    {
+      "selector": "a[title=\"Größte Schrift\"]",
+      "what": "Größte Schrift (A)",
+      "action": "click",
+      "does": "stellt die größte Schrift ein"
+    },
+    {
+      "selector": "a[href=\"rathaus.html\"]",
+      "what": "Rathaus & Service",
+      "action": "click",
+      "does": "opens rathaus.html"
+    },
+    {
+      "selector": "a[href=\"leben.html\"]",
+      "what": "Leben in Niederfelsen",
+      "action": "click",
+      "does": "opens leben.html"
+    },
+    {
+      "selector": "a[href=\"bauen.html\"]",
+      "what": "Bauen & Wirtschaft",
+      "action": "click",
+      "does": "opens bauen.html"
+    },
+    {
+      "selector": "a[href=\"kultur.html\"]",
+      "what": "Kultur & Freizeit",
+      "action": "click",
+      "does": "opens kultur.html"
+    },
+    {
+      "selector": "a[href=\"aktuelles.html\"]",
+      "what": "Aktuelles",
+      "action": "click",
+      "does": "opens aktuelles.html"
+    },
+    {
+      "selector": "a[href=\"startseite.html#top\"]",
+      "what": "Startseite",
+      "action": "click",
+      "does": "opens startseite.html#top"
+    },
+    {
+      "selector": "a[href=\"rathaus.html#top\"]",
+      "what": "Rathaus & Service",
+      "action": "click",
+      "does": "opens rathaus.html#top"
+    },
+    {
+      "selector": "a[href=\"dienstleistungen.html\"]",
+      "what": "Dienstleistungen A-Z",
+      "action": "click",
+      "does": "opens dienstleistungen.html"
+    },
+    {
+      "selector": "a[href=\"buergerbuero.html\"]",
+      "what": "Bürgerbüro",
+      "action": "click",
+      "does": "opens buergerbuero.html"
+    },
+    {
+      "selector": "a[href=\"dienstleistungen.html#a-z\"]",
+      "what": "Dienstleistungen A-Z",
+      "action": "click",
+      "does": "opens dienstleistungen.html#a-z"
+    },
+    {
+      "selector": "a[href=\"formulare.html\"]",
+      "what": "Formulare",
+      "action": "click",
+      "does": "opens formulare.html"
+    },
+    {
+      "selector": "a[href=\"gebuehren.html\"]",
+      "what": "Gebühren und Satzungen",
+      "action": "click",
+      "does": "opens gebuehren.html"
+    },
+    {
+      "selector": "a[href=\"stadtrat.html\"]",
+      "what": "Stadtrat",
+      "action": "click",
+      "does": "opens stadtrat.html"
+    },
+    {
+      "selector": "a[href=\"stellen.html\"]",
+      "what": "Stellenangebote",
+      "action": "click",
+      "does": "opens stellen.html"
+    },
+    {
+      "selector": "a[href=\"fundbuero.html\"]",
+      "what": "Fundbüro",
+      "action": "click",
+      "does": "opens fundbuero.html"
+    },
+    {
+      "selector": "a[href=\"maengelmelder.html\"]",
+      "what": "Zum Mängelmelder",
+      "action": "click",
+      "does": "opens maengelmelder.html"
+    },
+    {
+      "selector": "#tag",
+      "what": "Tag",
+      "action": "choose",
+      "does": "wählt den Tag für den Termin"
+    },
+    {
+      "selector": "#termin input",
+      "what": "Freie Zeiten anzeigen",
+      "action": "click",
+      "does": "zeigt freie Zeiten für den gewählten Tag"
+    },
+    {
+      "selector": "a[href=\"fileadmin/formulare/wohnungsgeberbestaetigung.pdf\"]",
+      "what": "Wohnungsgeberbestätigung",
+      "action": "click",
+      "does": "opens the PDF file fileadmin/formulare/wohnungsgeberbestaetigung.pdf"
+    },
+    {
+      "selector": "a[href=\"fileadmin/formulare/vollmacht_meldewesen.pdf\"]",
+      "what": "Vollmacht für die Anmeldung",
+      "action": "click",
+      "does": "opens the PDF file fileadmin/formulare/vollmacht_meldewesen.pdf"
+    },
+    {
+      "selector": "a[href=\"fileadmin/formulare/auskunftssperre.pdf\"]",
+      "what": "Antrag auf Auskunftssperre",
+      "action": "click",
+      "does": "opens the PDF file fileadmin/formulare/auskunftssperre.pdf"
+    },
+    {
+      "selector": "a[href=\"mailto:h.brueckmoser@niederfelsen.example.com\"]",
+      "what": "E-Mail an Hannelore Brückmoser",
+      "action": "click",
+      "does": "beginnt eine E-Mail"
+    },
+    {
+      "selector": "a[href=\"mailto:e.tandogan@niederfelsen.example.com\"]",
+      "what": "E-Mail an Emre Tandogan",
+      "action": "click",
+      "does": "beginnt eine E-Mail"
+    },
+    {
+      "selector": "a[href=\"mailto:s.luettjohann@niederfelsen.example.com\"]",
+      "what": "E-Mail an Svea Lüttjohann",
+      "action": "click",
+      "does": "beginnt eine E-Mail"
+    },
+    {
+      "selector": "button:nth-of-type(1)",
+      "what": "Ja, hilfreich",
+      "action": "click",
+      "does": "schickt die Bewertung ab"
+    },
+    {
+      "selector": "button:nth-of-type(2)",
+      "what": "Nein, nicht hilfreich",
+      "action": "click",
+      "does": "schickt die Bewertung ab"
+    },
+    {
+      "selector": "a[href=\"#p318\"]",
+      "what": "nach oben",
+      "action": "click",
+      "does": "springt an den Anfang der Seite"
+    },
+    {
+      "selector": "a[href=\"impressum.html\"]",
+      "what": "Impressum",
+      "action": "click",
+      "does": "opens impressum.html"
+    },
+    {
+      "selector": "a[href=\"datenschutz.html\"]",
+      "what": "Datenschutz",
+      "action": "click",
+      "does": "opens datenschutz.html"
+    },
+    {
+      "selector": "a[href=\"barrierefreiheit.html\"]",
+      "what": "Erklärung zur Barrierefreiheit",
+      "action": "click",
+      "does": "opens barrierefreiheit.html"
+    },
+    {
+      "selector": "a[href=\"newsletter.html\"]",
+      "what": "Newsletter der Stadt",
+      "action": "click",
+      "does": "opens newsletter.html"
+    },
+    {
+      "selector": "a[href=\"amtsblatt.html\"]",
+      "what": "Amtsblatt",
+      "action": "click",
+      "does": "opens amtsblatt.html"
+    },
+    {
+      "selector": "div:nth-of-type(1) > h3",
+      "what": "Kann jemand anderes für mich hingehen?",
+      "action": "click",
+      "does": "klappt die Antwort auf oder zu"
+    },
+    {
+      "selector": "div:nth-of-type(2) > h3",
+      "what": "Ich habe zwei Wohnungen. Was nun?",
+      "action": "click",
+      "does": "klappt die Antwort auf oder zu"
+    },
+    {
+      "selector": "div:nth-of-type(3) > h3",
+      "what": "Geht das auch im Internet?",
+      "action": "click",
+      "does": "klappt die Antwort auf oder zu"
+    },
+    {
+      "selector": "div:nth-of-type(4) > h3",
+      "what": "Mein Vermieter unterschreibt die Bestätigung nicht.",
+      "action": "click",
+      "does": "klappt die Antwort auf oder zu"
+    },
+    {
+      "selector": "div:nth-of-type(5) > h3",
+      "what": "Wie melde ich mein Kind an, das gerade geboren wurde?",
+      "action": "click",
+      "does": "klappt die Antwort auf oder zu"
+    }
+  ],
+  "notShown": [
+    "Zum Inhalt springen",
+    "Die Person braucht eine schriftliche Vollmacht",
+    "Zweitwohnungssteuer von 10 Prozent der Jahreskaltmiete",
+    "Das Standesamt der Geburtsklinik meldet uns jedes Kind.",
+    "Bitte wählen Sie zuerst einen Tag."
+  ],
+  "private": [],
+  "steps": [
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": ".frame-type-accordion .acc:nth-of-type(3) .acc-head"
+        }
+      ],
+      "result": "Für Umzüge innerhalb von Niederfelsen ist das ab Herbst 2026 geplant.",
+      "gone": null,
+      "withinMs": 600,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "choose",
+          "selector": "#tag",
+          "value": "Dienstag, 17. März"
+        },
+        {
+          "type": "click",
+          "selector": "#termin input[type=\"submit\"]"
+        }
+      ],
+      "result": "15.30 Uhr",
+      "gone": null,
+      "withinMs": 1300,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "choose",
+          "selector": "#tag",
+          "value": "Donnerstag, 19. März"
+        },
+        {
+          "type": "click",
+          "selector": "#termin input[type=\"submit\"]"
+        },
+        {
+          "type": "click",
+          "selector": "#zeiten button:nth-of-type(2)"
+        }
+      ],
+      "result": "Wir haben Donnerstag, 19. März, 17.40 Uhr, für 15 Minuten für Sie reserviert.",
+      "gone": null,
+      "withinMs": 600,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": "#rate button[data-r=\"1\"]"
+        }
+      ],
+      "result": "Vielen Dank für Ihre Rückmeldung.",
+      "gone": null,
+      "withinMs": 600,
+      "opens": null
+    }
+  ]
+}

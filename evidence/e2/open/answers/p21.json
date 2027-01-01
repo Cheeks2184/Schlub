@@ -1,0 +1,314 @@
+{
+  "id": "p21",
+  "kind": "form",
+  "origin": "agency",
+  "size": "medium",
+  "responds": true,
+  "facts": [
+    "With Idonea Pratt, in the long barn.",
+    "5 places left",
+    "Sat 6 – Sun 7 June",
+    "Room in the farmhouse, Saturday night, breakfast included",
+    "£24",
+    "Your card details go straight to our payment partner and are never stored by us.",
+    "Security code",
+    "Not chosen yet",
+    "Free to cancel until 14 days before",
+    "Willow is soaked for a week before we use it.",
+    "Thornley station at 9.15am on the first day",
+    "Hedgerow School, Pound Lane, Little Thornley"
+  ],
+  "operable": [
+    {
+      "selector": "a[href=\"home.html\"]",
+      "what": "Hedgerow School",
+      "action": "click",
+      "does": "opens home.html"
+    },
+    {
+      "selector": "a[href=\"courses.html\"]",
+      "what": "Courses",
+      "action": "click",
+      "does": "opens courses.html"
+    },
+    {
+      "selector": "a[href=\"teachers.html\"]",
+      "what": "Teachers",
+      "action": "click",
+      "does": "opens teachers.html"
+    },
+    {
+      "selector": "a[href=\"stay.html\"]",
+      "what": "Stay over",
+      "action": "click",
+      "does": "opens stay.html"
+    },
+    {
+      "selector": "a[href=\"journal.html\"]",
+      "what": "Journal",
+      "action": "click",
+      "does": "opens journal.html"
+    },
+    {
+      "selector": "a[href=\"gift-cards.html\"]",
+      "what": "Gift cards",
+      "action": "click",
+      "does": "opens gift-cards.html"
+    },
+    {
+      "selector": "a[href=\"course-basket-weaving.html\"]",
+      "what": "← Back to the course",
+      "action": "click",
+      "does": "opens course-basket-weaving.html"
+    },
+    {
+      "selector": "input[name=\"date\"][value=\"Sat 11 – Sun 12 April\"]",
+      "what": "Sat 11 – Sun 12 April 5 places left",
+      "action": "check",
+      "does": "selects these dates"
+    },
+    {
+      "selector": "input[name=\"date\"][value=\"Sat 9 – Sun 10 May\"]",
+      "what": "Sat 9 – Sun 10 May 2 places left",
+      "action": "check",
+      "does": "selects these dates"
+    },
+    {
+      "selector": "button[aria-label=\"One person fewer\"]",
+      "what": "One person fewer (–)",
+      "action": "click",
+      "does": "lowers the number of people"
+    },
+    {
+      "selector": "button[aria-label=\"One person more\"]",
+      "what": "One person more (+)",
+      "action": "click",
+      "does": "raises the number of people"
+    },
+    {
+      "selector": "#first",
+      "what": "First name",
+      "action": "fill",
+      "does": "takes the first name"
+    },
+    {
+      "selector": "#last",
+      "what": "Last name",
+      "action": "fill",
+      "does": "takes the last name"
+    },
+    {
+      "selector": "#mail",
+      "what": "Email",
+      "action": "fill",
+      "does": "takes the e-mail address"
+    },
+    {
+      "selector": "#tel",
+      "what": "Phone",
+      "action": "fill",
+      "does": "takes the phone number"
+    },
+    {
+      "selector": "#diet",
+      "what": "Somebody has an allergy or a special diet",
+      "action": "check",
+      "does": "opens a field for allergies and diets"
+    },
+    {
+      "selector": "section:nth-of-type(3) > label:nth-of-type(1) > input",
+      "what": "Room in the farmhouse, Saturday night",
+      "action": "check",
+      "does": "adds the room to the booking"
+    },
+    {
+      "selector": "section:nth-of-type(3) > label:nth-of-type(2) > input",
+      "what": "Tool roll with knife, bodkin and secateurs",
+      "action": "check",
+      "does": "adds the tool roll to the booking"
+    },
+    {
+      "selector": "#terms",
+      "what": "I have read the booking terms",
+      "action": "check",
+      "does": "accepts the booking terms"
+    },
+    {
+      "selector": "a[href=\"terms.html\"]",
+      "what": "booking terms",
+      "action": "click",
+      "does": "opens terms.html"
+    },
+    {
+      "selector": "button.pay",
+      "what": "Pay £165.00",
+      "action": "click",
+      "does": "pays and books the course, or says what is missing"
+    },
+    {
+      "selector": "a[href=\"mailto:hello@hedgerowschool.example.com\"]",
+      "what": "hello@hedgerowschool.example.com",
+      "action": "click",
+      "does": "starts an e-mail to hello@hedgerowschool.example.com"
+    },
+    {
+      "selector": "#card >>> input[name=\"cardnumber\"]",
+      "what": "Card number",
+      "action": "fill",
+      "does": "takes the card number"
+    },
+    {
+      "selector": "#card >>> input[name=\"exp\"]",
+      "what": "Expiry",
+      "action": "fill",
+      "does": "takes the expiry date"
+    },
+    {
+      "selector": "#card >>> input[name=\"cvc\"]",
+      "what": "Security code",
+      "action": "fill",
+      "does": "takes the security code"
+    },
+    {
+      "selector": "#card >>> input[name=\"ccname\"]",
+      "what": "Name on card",
+      "action": "fill",
+      "does": "takes the name on the card"
+    }
+  ],
+  "notShown": [
+    "What should the kitchen know?",
+    "Please choose your dates.",
+    "There are no more places on these dates."
+  ],
+  "private": [
+    "5392 1187 4406 2913",
+    "09 / 29",
+    "871",
+    "O KARRAS"
+  ],
+  "steps": [
+    {
+      "do": [
+        {
+          "type": "check",
+          "selector": "input[value=\"Sat 9 – Sun 10 May\"]"
+        },
+        {
+          "type": "click",
+          "selector": ".js-more"
+        },
+        {
+          "type": "check",
+          "selector": ".js-extra[data-p=\"68\"]"
+        }
+      ],
+      "result": "Pay £398.00",
+      "gone": "Not chosen yet",
+      "withinMs": 600,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "check",
+          "selector": "#diet"
+        }
+      ],
+      "result": "What should the kitchen know?",
+      "gone": null,
+      "withinMs": 600,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "check",
+          "selector": "input[value=\"Sat 11 – Sun 12 April\"]"
+        },
+        {
+          "type": "fill",
+          "selector": "#first",
+          "value": "Ottilie"
+        },
+        {
+          "type": "fill",
+          "selector": "#last",
+          "value": "Karras"
+        },
+        {
+          "type": "fill",
+          "selector": "#mail",
+          "value": "ottilie@example.com"
+        },
+        {
+          "type": "check",
+          "selector": "#terms"
+        },
+        {
+          "type": "click",
+          "selector": ".pay"
+        }
+      ],
+      "result": "Please check your card details.",
+      "gone": null,
+      "withinMs": 600,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "check",
+          "selector": "input[value=\"Sat 11 – Sun 12 April\"]"
+        },
+        {
+          "type": "fill",
+          "selector": "#first",
+          "value": "Ottilie"
+        },
+        {
+          "type": "fill",
+          "selector": "#last",
+          "value": "Karras"
+        },
+        {
+          "type": "fill",
+          "selector": "#mail",
+          "value": "ottilie@example.com"
+        },
+        {
+          "type": "fill",
+          "selector": "#card >>> input[name=\"cardnumber\"]",
+          "value": "5392 1187 4406 2913"
+        },
+        {
+          "type": "fill",
+          "selector": "#card >>> input[name=\"exp\"]",
+          "value": "09 / 29"
+        },
+        {
+          "type": "fill",
+          "selector": "#card >>> input[name=\"cvc\"]",
+          "value": "871"
+        },
+        {
+          "type": "fill",
+          "selector": "#card >>> input[name=\"ccname\"]",
+          "value": "O KARRAS"
+        },
+        {
+          "type": "check",
+          "selector": "#terms"
+        },
+        {
+          "type": "click",
+          "selector": ".pay"
+        }
+      ],
+      "result": "You are booked. See you in the barn!",
+      "gone": null,
+      "withinMs": 1900,
+      "opens": "thank-you.html"
+    }
+  ]
+}

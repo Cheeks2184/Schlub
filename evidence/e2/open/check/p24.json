@@ -1,0 +1,1649 @@
+{
+ "id": "p24",
+ "blocks": [
+  {
+   "text": "Coastline",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "News",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Sport",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Weather",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Radio",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "TV guide",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Listen live",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Live",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Storm Idris: lower town evacuated, flood barrier closed",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Our reporters are along the coast all evening. Highest water expected at 21.50.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "In short",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Red warning for wind, 19.00 to 02.00",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "900 people asked to leave their homes",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "No trains on the coast line until Friday noon",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Key events",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "16:42 Barrier at Corran Head closed for the night",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "16:05 Red warning extended to the whole coast",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "14:55 Evacuation of the lower town begins",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "13:33 Schools close early today and stay shut tomorrow",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "12:00 Storm Idris: what we know at noon",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "10:58 Council activates emergency plan",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "09:35 Amber warning becomes red",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "08:12 Coast guard: no one should go out today",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "06:45 Storm expected to hit this evening",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Emergency numbers",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Flood line of the council: 0808 157 0166",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Power cuts: 0808 157 0105",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Key events only",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "38 updates",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2 new updates",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "16:42",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Key event",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Barrier at Corran Head closed for the night",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Nell Ardagh",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The flood barrier at Corran Head was closed at 16.35, an hour earlier than planned. Ships that are still on the river have to stay at their berths until about 03.00.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The port authority says 11 vessels are waiting outside.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "16:31",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Trams stop at 18:00",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Davey Munro",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The last trams in Fenmoor will leave the city centre at 18.00. Buses will run for as long as the drivers say it is safe, a spokesperson told me.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "16:20",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "\"We have moved the piano upstairs\"",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Ros Keating",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "I have been on Quay Street in Little Haven this afternoon, where nearly every door has a row of sandbags in front of it. Pat and Jim Dolan have lived here since 1988 and have been flooded twice.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "\"We have moved the piano upstairs,\" Pat told me. \"It took five men and a promise of beer. If it stays dry I am not asking them to bring it down again.\"",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Quay Street in Little Haven this afternoon",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "16:05",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Key event",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Red warning extended to the whole coast",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Nell Ardagh",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The weather service has extended its red warning for wind to the whole coast between Corran Head and St Bride. It is valid from 19.00 to 02.00.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Gusts of up to 130 km/h are expected. People in the area should stay at home and keep away from the sea front.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "15:48",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "What does a red warning mean?",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Hugh Tarbert",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "It is the highest of three levels and it is rare. There have been four for wind in this region since 2011. It means that there is a danger to life and that people should change their plans, not just be careful.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "15:30",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Hospital asks visitors to stay away",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Davey Munro",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Fenmoor General has cancelled all visits from 17.00. Planned operations for tomorrow morning are postponed. The emergency department is open, but staff ask people with minor injuries to call their doctor first.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "15:12",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Shelter opens at the sports hall",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Ros Keating",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The sports hall on Mallow Road is now open for everybody who does not feel safe at home. There are 180 camp beds, hot food and, I am told, a room for dogs.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "14:55",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Key event",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Evacuation of the lower town begins",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Nell Ardagh",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Police are going from door to door in the streets below the railway line in Little Haven and asking about 900 people to leave their homes before dark.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The high water is expected at 21.50. The council says it may come within 20 centimetres of the top of the sea wall.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "14:40",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Map: the streets that are affected",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Newsroom",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The council has published a list of the streets that should be empty by 18.00: Quay Street, Net Lane, Ropewalk, Custom House Yard, Lower Mill Street up to number 40 and all of Herring Row.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "14:22",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Two hundred trees in one wood",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Hugh Tarbert",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "While we wait for the evening: foresters in Aldercombe say last month's storm brought down about two hundred beech trees. The ground is still soaked, which means that the roots have less to hold on to tonight.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "14:05",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Ferry passengers spend the night on board",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Davey Munro",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The ferry from St Bride has turned round and will ride out the storm in open water. There are 64 passengers on board. The company says that there are enough cabins for everybody, and that the kitchen is staying open.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "13:50",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Your questions: should I move my car?",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Hugh Tarbert",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Yes, if it is parked under trees or near the river. The multi-storey car parks in Fenmoor are free from 15.00 today until noon tomorrow. Please do not leave cars on bridges. That happened last time, and the fire engines could not get through.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "13:33",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Key event",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Schools close early today and stay shut tomorrow",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Nell Ardagh",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "All schools and nurseries in the county close at 14.00 today and will not open tomorrow. School buses leave at 14.15.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "There will be emergency care for children of hospital and rescue staff at three schools: Oldbridge, St Columb's and Priory Lane.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "13:15",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Sandbags: where to get them",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Newsroom",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Free sandbags are available at the council depot in Tanner Street, at the fire station in Little Haven and in the car park of the garden centre on the ring road. Ten per household. Bring somebody who can lift.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "12:58",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The view from the lighthouse",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Ros Keating",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Morag Sill has looked after the instruments at St Bride lighthouse for nineteen years. At noon she measured 78 km/h, \"which is nothing, that is laundry weather\". She expects to lose the phone line by nine, as usual.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "12:40",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Power company brings in extra teams",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Davey Munro",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The network operator has 46 repair teams on call tonight, twice as many as on a normal Thursday. It reminds everybody not to touch fallen cables, also when the lights are out.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "12:21",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Fishing boats are safely in",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Ros Keating",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "All 23 boats of the Little Haven fleet are back in the inner harbour and tied up three deep. The harbour master says that he has seen \"better parking, but never faster\".",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The fleet in the inner harbour shortly after noon",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "12:00",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Key event",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Storm Idris: what we know at noon",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Newsroom",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "A deep low is moving in from the west and will reach the coast this evening. The strongest wind and the highest tide will arrive almost at the same time, around 22.00. That is why the authorities are worried.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Trains on the coast line stop at 16.00. The barrier at Corran Head will be closed. People who live below the railway line in Little Haven should prepare to leave.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "11:46",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Last trains on the coast line",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Davey Munro",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The last train from Fenmoor to St Bride leaves at 15.28. Tickets for today can be used until Sunday. There are no replacement buses, because the coast road will be closed too.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "11:30",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Concert postponed",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Newsroom",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The Fenmoor Symphony has postponed tonight's concert to 5 March. Tickets remain valid. The soloist is stuck in an airport and asks us to say that she is fine and has found the piano.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "11:14",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "How high is the sea wall?",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Hugh Tarbert",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The wall in Little Haven was raised after the flood of 1996 and is now 5.20 metres above normal sea level. The tide alone would reach 3.90 metres tonight. The storm adds between 90 centimetres and 1.10 metres.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "So it should hold. The problem is the waves that come over the top, and the rain that cannot run off while the gates are closed.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "10:58",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Key event",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Council activates emergency plan",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Nell Ardagh",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The county council has activated its emergency plan. The crisis team is meeting every two hours from now on, in a room without windows, as its leader Bridget Oyelaran pointed out.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "10:40",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Supermarkets: bread is out, batteries are not",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Ros Keating",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "At the big supermarket by the ring road there has been no bread since ten. There are plenty of batteries, which worries the manager more. \"Everybody has a torch in the phone,\" he said. \"And everybody's phone will be empty by midnight.\"",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "10:25",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Charge your phone now",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Newsroom",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "A short list from the fire service: charge phones, fill a few bottles with water, bring in bins and garden furniture, and know where your torch is. If you have medicine in the fridge, freeze an ice pack today.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "10:10",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Birds know first",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Hugh Tarbert",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Several of you have written about the gulls sitting on the football pitch in Oldbridge. They do that before strong wind. There are about four hundred, says Terence, who sent us a picture and counted them during a meeting.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "09:52",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Airport expects cancellations from 17:00",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Davey Munro",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Fenmoor Airport has cancelled 14 departures this evening. Passengers should check with their airline before they leave home. The night flight with the post will go to Kelso Bay instead.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "09:35",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Key event",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Amber warning becomes red",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Nell Ardagh",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The weather service has raised its warning for the northern part of the coast from amber to red. The new forecast moves the low a little further south than yesterday's, closer to the towns.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "09:18",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Why the storm is called Idris",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Hugh Tarbert",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The names are chosen a year ahead and go through the alphabet. Idris was suggested by a class of nine-year-olds in Priory Lane, after their caretaker. He told us this morning that he is \"sorry in advance\".",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "09:00",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Good morning",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Newsroom",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "This is our live page on storm Idris. We will stay with you until the wind has dropped. Nell Ardagh is with the crisis team, Ros Keating is in Little Haven, Davey Munro is looking after everything that moves, and Hugh Tarbert answers your questions.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "08:47",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "A quiet sea",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Ros Keating",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "It is flat calm in Little Haven. A man is painting his boat. He says he knows, and that it needs two coats.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "08:30",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Motorway bridge: lorries have to take the long way",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Davey Munro",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "High vehicles may not use the Arlen Bridge from noon. The diversion is 62 kilometres long. Cars can cross until the wind reaches 90 km/h.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "08:12",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Key event",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Coast guard: no one should go out today",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Nell Ardagh",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The coast guard has asked all small boats to stay in port. Yesterday afternoon a crew had to rescue two paddle boarders off Corran Head, who said they had wanted to get it in before the weather.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "07:55",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The forecast in one picture",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Hugh Tarbert",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Look at the distance between the lines on this map. The closer they are, the stronger the wind. Over our coast they are almost touching.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Pressure map for 21:00, drawn by our weather desk",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "07:30",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Animal park moves its residents",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Ros Keating",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "At the animal park in Aldercombe the flamingos will spend the night in the toilets, because that building is the only one that is both warm and solid. The park is closed until Saturday.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "07:10",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Markets and libraries",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Newsroom",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The Friday market in Fenmoor is cancelled. Libraries close at 13.00. Books that are due today are extended by a week without a fee.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "06:45",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Key event",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Storm expected to hit this evening",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Newsroom",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Forecasters say storm Idris will reach the coast after 18.00 today. It may be the strongest since January 2012, when 31 000 homes lost power and the pier in Little Haven lost its last forty metres.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "06:30",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "From the archive: the night of 1996",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Hugh Tarbert",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "On 9 February 1996 the sea came over the wall in Little Haven just before midnight. 340 houses were flooded. Nobody died, because a night porter at the Anchor Hotel, Lionel Birch, rang every number in the phone book from A onwards. He got as far as M before the line went.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "06:12",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "What you told us last night",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Newsroom",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "More than 600 of you answered our question about what you do first when a storm is coming. The most common answers were: candles, bath full of water, bring in the cat. One of you wrote: \"Argue about the gazebo.\"",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Show earlier updates",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "© 2026 Coastline Broadcasting. Paid for by the people who live here.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Contact Complaints Privacy",
+   "type": "text",
+   "frame": false
+  }
+ ],
+ "operable": [
+  {
+   "selector": "html > body > header > div > a",
+   "what": "Coastline",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > header > div > nav > a:nth-of-type(1)",
+   "what": "News",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > header > div > nav > a:nth-of-type(2)",
+   "what": "Sport",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > header > div > nav > a:nth-of-type(3)",
+   "what": "Weather",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > header > div > nav > a:nth-of-type(4)",
+   "what": "Radio",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > header > div > nav > a:nth-of-type(5)",
+   "what": "TV guide",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > header > div > button",
+   "what": "Listen live",
+   "action": "click"
+  },
+  {
+   "selector": "#main > div:nth-of-type(2) > aside > div:nth-of-type(2) > ol > li:nth-of-type(1) > a",
+   "what": "16:42 Barrier at Corran Head closed for the night",
+   "action": "click"
+  },
+  {
+   "selector": "#main > div:nth-of-type(2) > aside > div:nth-of-type(2) > ol > li:nth-of-type(2) > a",
+   "what": "16:05 Red warning extended to the whole coast",
+   "action": "click"
+  },
+  {
+   "selector": "#main > div:nth-of-type(2) > aside > div:nth-of-type(2) > ol > li:nth-of-type(3) > a",
+   "what": "14:55 Evacuation of the lower town begins",
+   "action": "click"
+  },
+  {
+   "selector": "#main > div:nth-of-type(2) > aside > div:nth-of-type(2) > ol > li:nth-of-type(4) > a",
+   "what": "13:33 Schools close early today and stay shut tomorrow",
+   "action": "click"
+  },
+  {
+   "selector": "#main > div:nth-of-type(2) > aside > div:nth-of-type(2) > ol > li:nth-of-type(5) > a",
+   "what": "12:00 Storm Idris: what we know at noon",
+   "action": "click"
+  },
+  {
+   "selector": "#main > div:nth-of-type(2) > aside > div:nth-of-type(2) > ol > li:nth-of-type(6) > a",
+   "what": "10:58 Council activates emergency plan",
+   "action": "click"
+  },
+  {
+   "selector": "#main > div:nth-of-type(2) > aside > div:nth-of-type(2) > ol > li:nth-of-type(7) > a",
+   "what": "09:35 Amber warning becomes red",
+   "action": "click"
+  },
+  {
+   "selector": "#main > div:nth-of-type(2) > aside > div:nth-of-type(2) > ol > li:nth-of-type(8) > a",
+   "what": "08:12 Coast guard: no one should go out today",
+   "action": "click"
+  },
+  {
+   "selector": "#main > div:nth-of-type(2) > aside > div:nth-of-type(2) > ol > li:nth-of-type(9) > a",
+   "what": "06:45 Storm expected to hit this evening",
+   "action": "click"
+  },
+  {
+   "selector": "#onlyKey",
+   "what": "Key events only",
+   "action": "check"
+  },
+  {
+   "selector": "#fresh > button",
+   "what": "2 new updates",
+   "action": "click"
+  },
+  {
+   "selector": "#post-1642 > article > button",
+   "what": "Share: Barrier at Corran Head closed for the night",
+   "action": "click"
+  },
+  {
+   "selector": "#post-1631 > article > button",
+   "what": "Share: Trams stop at 18:00",
+   "action": "click"
+  },
+  {
+   "selector": "#post-1620 > article > button",
+   "what": "Share: \"We have moved the piano upstairs\"",
+   "action": "click"
+  },
+  {
+   "selector": "#post-1605 > article > button",
+   "what": "Share: Red warning extended to the whole coast",
+   "action": "click"
+  },
+  {
+   "selector": "#post-1548 > article > button",
+   "what": "Share: What does a red warning mean?",
+   "action": "click"
+  },
+  {
+   "selector": "#post-1530 > article > button",
+   "what": "Share: Hospital asks visitors to stay away",
+   "action": "click"
+  },
+  {
+   "selector": "#post-1512 > article > button",
+   "what": "Share: Shelter opens at the sports hall",
+   "action": "click"
+  },
+  {
+   "selector": "#post-1455 > article > button",
+   "what": "Share: Evacuation of the lower town begins",
+   "action": "click"
+  },
+  {
+   "selector": "#post-1440 > article > button",
+   "what": "Share: Map: the streets that are affected",
+   "action": "click"
+  },
+  {
+   "selector": "#post-1422 > article > button",
+   "what": "Share: Two hundred trees in one wood",
+   "action": "click"
+  },
+  {
+   "selector": "#post-1405 > article > button",
+   "what": "Share: Ferry passengers spend the night on board",
+   "action": "click"
+  },
+  {
+   "selector": "#post-1350 > article > button",
+   "what": "Share: Your questions: should I move my car?",
+   "action": "click"
+  },
+  {
+   "selector": "#post-1333 > article > button",
+   "what": "Share: Schools close early today and stay shut tomorrow",
+   "action": "click"
+  },
+  {
+   "selector": "#post-1315 > article > button",
+   "what": "Share: Sandbags: where to get them",
+   "action": "click"
+  },
+  {
+   "selector": "#post-1258 > article > button",
+   "what": "Share: The view from the lighthouse",
+   "action": "click"
+  },
+  {
+   "selector": "#post-1240 > article > button",
+   "what": "Share: Power company brings in extra teams",
+   "action": "click"
+  },
+  {
+   "selector": "#post-1221 > article > button",
+   "what": "Share: Fishing boats are safely in",
+   "action": "click"
+  },
+  {
+   "selector": "#post-1200 > article > button",
+   "what": "Share: Storm Idris: what we know at noon",
+   "action": "click"
+  },
+  {
+   "selector": "#post-1146 > article > button",
+   "what": "Share: Last trains on the coast line",
+   "action": "click"
+  },
+  {
+   "selector": "#post-1130 > article > button",
+   "what": "Share: Concert postponed",
+   "action": "click"
+  },
+  {
+   "selector": "#post-1114 > article > button",
+   "what": "Share: How high is the sea wall?",
+   "action": "click"
+  },
+  {
+   "selector": "#post-1058 > article > button",
+   "what": "Share: Council activates emergency plan",
+   "action": "click"
+  },
+  {
+   "selector": "#post-1040 > article > button",
+   "what": "Share: Supermarkets: bread is out, batteries are not",
+   "action": "click"
+  },
+  {
+   "selector": "#post-1025 > article > button",
+   "what": "Share: Charge your phone now",
+   "action": "click"
+  },
+  {
+   "selector": "#post-1010 > article > button",
+   "what": "Share: Birds know first",
+   "action": "click"
+  },
+  {
+   "selector": "#post-0952 > article > button",
+   "what": "Share: Airport expects cancellations from 17:00",
+   "action": "click"
+  },
+  {
+   "selector": "#post-0935 > article > button",
+   "what": "Share: Amber warning becomes red",
+   "action": "click"
+  },
+  {
+   "selector": "#post-0918 > article > button",
+   "what": "Share: Why the storm is called Idris",
+   "action": "click"
+  },
+  {
+   "selector": "#post-0900 > article > button",
+   "what": "Share: Good morning",
+   "action": "click"
+  },
+  {
+   "selector": "#post-0847 > article > button",
+   "what": "Share: A quiet sea",
+   "action": "click"
+  },
+  {
+   "selector": "#post-0830 > article > button",
+   "what": "Share: Motorway bridge: lorries have to take the long way",
+   "action": "click"
+  },
+  {
+   "selector": "#post-0812 > article > button",
+   "what": "Share: Coast guard: no one should go out today",
+   "action": "click"
+  },
+  {
+   "selector": "#post-0755 > article > button",
+   "what": "Share: The forecast in one picture",
+   "action": "click"
+  },
+  {
+   "selector": "#post-0730 > article > button",
+   "what": "Share: Animal park moves its residents",
+   "action": "click"
+  },
+  {
+   "selector": "#post-0710 > article > button",
+   "what": "Share: Markets and libraries",
+   "action": "click"
+  },
+  {
+   "selector": "#post-0645 > article > button",
+   "what": "Share: Storm expected to hit this evening",
+   "action": "click"
+  },
+  {
+   "selector": "#post-0630 > article > button",
+   "what": "Share: From the archive: the night of 1996",
+   "action": "click"
+  },
+  {
+   "selector": "#post-0612 > article > button",
+   "what": "Share: What you told us last night",
+   "action": "click"
+  },
+  {
+   "selector": "#older",
+   "what": "Show earlier updates",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > footer > div > p:nth-of-type(2) > a:nth-of-type(1)",
+   "what": "Contact",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > footer > div > p:nth-of-type(2) > a:nth-of-type(2)",
+   "what": "Complaints",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > footer > div > p:nth-of-type(2) > a:nth-of-type(3)",
+   "what": "Privacy",
+   "action": "click"
+  }
+ ],
+ "links": [
+  {
+   "text": "Coastline",
+   "address": "home.html"
+  },
+  {
+   "text": "News",
+   "address": "news.html"
+  },
+  {
+   "text": "Sport",
+   "address": "sport.html"
+  },
+  {
+   "text": "Weather",
+   "address": "weather.html"
+  },
+  {
+   "text": "Radio",
+   "address": "radio.html"
+  },
+  {
+   "text": "TV guide",
+   "address": "tv.html"
+  },
+  {
+   "text": "16:42 Barrier at Corran Head closed for the night",
+   "address": "#post-1642"
+  },
+  {
+   "text": "16:05 Red warning extended to the whole coast",
+   "address": "#post-1605"
+  },
+  {
+   "text": "14:55 Evacuation of the lower town begins",
+   "address": "#post-1455"
+  },
+  {
+   "text": "13:33 Schools close early today and stay shut tomorrow",
+   "address": "#post-1333"
+  },
+  {
+   "text": "12:00 Storm Idris: what we know at noon",
+   "address": "#post-1200"
+  },
+  {
+   "text": "10:58 Council activates emergency plan",
+   "address": "#post-1058"
+  },
+  {
+   "text": "09:35 Amber warning becomes red",
+   "address": "#post-0935"
+  },
+  {
+   "text": "08:12 Coast guard: no one should go out today",
+   "address": "#post-0812"
+  },
+  {
+   "text": "06:45 Storm expected to hit this evening",
+   "address": "#post-0645"
+  },
+  {
+   "text": "Contact",
+   "address": "contact.html"
+  },
+  {
+   "text": "Complaints",
+   "address": "complaints.html"
+  },
+  {
+   "text": "Privacy",
+   "address": "privacy.html"
+  }
+ ],
+ "hidden": [
+  "Skip to the live page",
+  "Live coverage of storm Idris with our reporters along the coast.",
+  "Storm Idris live: evacuation in Little Haven, barrier closed - Coastline News",
+  "Loading...",
+  "Stop",
+  "Link copied",
+  "First power cuts in St Bride",
+  "About 1,300 homes in St Bride have been without electricity since 16.47. A tree has fallen on a line near the golf course. A repair team is on its way, but may have to stop work when the wind picks up.",
+  "Queue at the shelter",
+  "There is now a friendly queue outside the sports hall on Mallow Road. Most people have brought a bag, a blanket and a neighbour.",
+  "Good night",
+  "We are closing this page for a few hours. The next forecast comes at six. Bring in the bins.",
+  "Amber warning for the north",
+  "The weather service has issued an amber warning for Thursday evening. It says that there is a chance that it will have to be raised tomorrow."
+ ],
+ "names": [
+  "Main",
+  "Share: Barrier at Corran Head closed for the night",
+  "Share: Trams stop at 18:00",
+  "Share: \"We have moved the piano upstairs\"",
+  "Share: Red warning extended to the whole coast",
+  "Share: What does a red warning mean?",
+  "Share: Hospital asks visitors to stay away",
+  "Share: Shelter opens at the sports hall",
+  "Share: Evacuation of the lower town begins",
+  "Share: Map: the streets that are affected",
+  "Share: Two hundred trees in one wood",
+  "Share: Ferry passengers spend the night on board",
+  "Share: Your questions: should I move my car?",
+  "Share: Schools close early today and stay shut tomorrow",
+  "Share: Sandbags: where to get them",
+  "Share: The view from the lighthouse",
+  "Share: Power company brings in extra teams",
+  "Share: Fishing boats are safely in",
+  "Share: Storm Idris: what we know at noon",
+  "Share: Last trains on the coast line",
+  "Share: Concert postponed",
+  "Share: How high is the sea wall?",
+  "Share: Council activates emergency plan",
+  "Share: Supermarkets: bread is out, batteries are not",
+  "Share: Charge your phone now",
+  "Share: Birds know first",
+  "Share: Airport expects cancellations from 17:00",
+  "Share: Amber warning becomes red",
+  "Share: Why the storm is called Idris",
+  "Share: Good morning",
+  "Share: A quiet sea",
+  "Share: Motorway bridge: lorries have to take the long way",
+  "Share: Coast guard: no one should go out today",
+  "Share: The forecast in one picture",
+  "Share: Animal park moves its residents",
+  "Share: Markets and libraries",
+  "Share: Storm expected to hit this evening",
+  "Share: From the archive: the night of 1996",
+  "Share: What you told us last night"
+ ],
+ "private": []
+}

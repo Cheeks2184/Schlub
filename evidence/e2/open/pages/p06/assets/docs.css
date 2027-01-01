@@ -1,0 +1,12 @@
+*{box-sizing:border-box}html{scroll-padding-top:80px}body{margin:0;font:16px/1.6 var(--pw-font);color:var(--pw-color-text)}a{color:var(--pw-color-brand)}
+pw-tabs:not(:defined),pw-search:not(:defined){visibility:hidden}[hidden]{display:none!important}
+.ds-topbar{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--pw-color-border);display:flex;align-items:center;height:60px;padding:0 var(--pw-space-6);gap:var(--pw-space-8)}
+.ds-topbar__brand{display:flex;gap:10px;align-items:center;font-weight:700;text-decoration:none;color:inherit}.ds-topbar__nav{display:flex;gap:var(--pw-space-6);flex:1}.ds-topbar__nav a{text-decoration:none;color:var(--pw-color-text-muted);font-size:15px}
+.docs{display:grid;grid-template-columns:250px minmax(0,1fr) 210px;gap:48px;max-width:1280px;padding:0 var(--pw-space-6)}
+.docs__nav{border-right:1px solid var(--pw-color-border);padding:var(--pw-space-6) var(--pw-space-4) 60px 0;font-size:15px}.docs__nav h2,.docs__toc h2{font-size:13px;margin:22px 0 6px;color:var(--pw-color-text-muted)}.docs ul{line-height:1.5}.docs__nav ul,.docs__toc ul{list-style:none;padding:0;margin:0}.docs__nav li a,.docs__toc a{display:block;padding:5px 10px;border-radius:6px;text-decoration:none;color:inherit}.docs__nav a[aria-current]{background:var(--pw-color-brand-subtle);color:var(--pw-color-brand);font-weight:600}
+.docs__toc{font-size:14px;padding-top:var(--pw-space-6);position:sticky;top:60px;align-self:start}
+.docs__main{padding:var(--pw-space-8) 0 60px}.eyebrow{margin:0;color:var(--pw-color-brand);font-weight:600;font-size:14px}h1{font-size:34px;line-height:1.2;margin:4px 0 12px}.lead{font-size:18px;color:var(--pw-color-text-muted)}.docs__main h2{font-size:23px;margin:40px 0 8px}
+code{font:14px var(--pw-font-mono);background:#f3f3f9;padding:2px 5px;border-radius:4px}pre{margin:0;font:14px/1.6 var(--pw-font-mono)}
+.ds-table{width:100%;border-collapse:collapse;font-size:15px}.ds-table th{text-align:left;color:var(--pw-color-text-muted);font-weight:600}.ds-table td,.ds-table th{padding:9px 8px 9px 0;border-bottom:1px solid var(--pw-color-border)}
+.ds-details{border:1px solid var(--pw-color-border);border-radius:var(--pw-radius);padding:12px 16px;margin:10px 0}.ds-details summary{cursor:pointer;font-weight:600}
+.pager{display:flex;justify-content:space-between;margin-top:32px}.pager a{text-decoration:none;font-weight:600}.pager small{display:block;color:var(--pw-color-text-muted);font-weight:400}.edited{color:var(--pw-color-text-muted);font-size:14px}

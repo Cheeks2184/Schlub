@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Calendar - Commonroom</title>
+  <link rel="stylesheet" href="themes/default.css">
+</head>
+<body>
+  <!-- Commonroom 2.7.1, self-hosted. https://commonroom.example.com/source -->
+  <div id="nav">
+    <b>Commonroom</b>
+    <a href="files.html">Files</a><a href="index.html" class="active">Calendar</a><a href="contacts.html">Contacts</a><a href="tasks.html">Tasks</a>
+    <span class="right">Housing co-op Elm Yard &middot; <a href="profile.html">wiebke</a></span>
+  </div>
+  <div id="app">
+    <div id="sidebar">
+      <button id="newEvent">+ New event</button>
+      <h4>Calendars</h4>
+      <label><input type="checkbox" data-cal="house" checked><i class="dot house"></i>House</label>
+      <label><input type="checkbox" data-cal="garden" checked><i class="dot garden"></i>Garden group</label>
+      <label><input type="checkbox" data-cal="laundry" checked><i class="dot laundry"></i>Laundry room</label>
+      <p class="hint">Subscribe from your phone: <a href="calendar.ics">calendar.ics</a></p>
+    </div>
+    <div id="main">
+      <div id="toolbar"><button id="today">Today</button><button id="prev" title="Previous week">&lsaquo;</button><button id="next" title="Next week">&rsaquo;</button><h2 id="range"></h2></div>
+      <div id="week"></div>
+    </div>
+  </div>
+  <div id="dlg" role="dialog" aria-labelledby="dlgt" hidden>
+    <h3 id="dlgt">New event</h3>
+    <form id="evf">
+      <label>What <input name="what" autocomplete="off"></label>
+      <label>Day <select name="day"><option value="0">Monday</option><option value="1">Tuesday</option><option value="2">Wednesday</option><option value="3">Thursday</option><option value="4">Friday</option><option value="5">Saturday</option><option value="6">Sunday</option></select></label>
+      <label>From <select name="from"></select></label>
+      <label>Calendar <select name="cal"><option value="house">House</option><option value="garden">Garden group</option><option value="laundry">Laundry room</option></select></label>
+      <div class="err" id="everr"></div>
+      <button type="submit">Save</button> <button type="button" id="cancel">Cancel</button>
+    </form>
+  </div>
+  <div id="pop" hidden></div>
+  <script src="calendar.js"></script>
+</body>
+</html>

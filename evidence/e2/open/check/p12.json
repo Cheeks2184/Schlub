@@ -1,0 +1,460 @@
+{
+ "id": "p12",
+ "blocks": [
+  {
+   "text": "LineView Hall 2, Filling and Packing",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Early shift",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Late shift",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Night shift",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Status of 11.02.2026 13:20",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Refresh",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Lines",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Line",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Product",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "State",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Speed /min",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Good",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Reject",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Target",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "OEE",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "L21",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Apple juice 1.0 l",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "RUN",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "212",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "71 480",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "356",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "74 000",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "86 %",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "L22",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Apple juice 0.2 l",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "RUN",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "388",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "118 212",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "1 904",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "125 000",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "79 %",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "L23",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Ice tea peach 1.5 l",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "STOP",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "0",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "40 066",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "611",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "60 000",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "52 %",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "L24",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Changeover to Elderflower 0.5 l",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "SETUP",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "0",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "22 940",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "118",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "45 000",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "61 %",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Output per hour, L21",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Hall today",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Good units",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "252 698",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Downtime",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "1 h 47",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Reject rate",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "1.17 %",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Open alarms",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "12:58",
+   "type": "text",
+   "frame": true
+  },
+  {
+   "text": "L23 Sealing head temperature low (141 °C)",
+   "type": "text",
+   "frame": true
+  },
+  {
+   "text": "Ack",
+   "type": "text",
+   "frame": true
+  },
+  {
+   "text": "12:51",
+   "type": "text",
+   "frame": true
+  },
+  {
+   "text": "L23 Foil break, unwinder 2",
+   "type": "text",
+   "frame": true
+  },
+  {
+   "text": "Ack",
+   "type": "text",
+   "frame": true
+  },
+  {
+   "text": "12:33",
+   "type": "text",
+   "frame": true
+  },
+  {
+   "text": "L22 Reject bin nearly full",
+   "type": "text",
+   "frame": true
+  },
+  {
+   "text": "Ack",
+   "type": "text",
+   "frame": true
+  },
+  {
+   "text": "11:07",
+   "type": "text",
+   "frame": true
+  },
+  {
+   "text": "Palletiser 1 light curtain interrupted 3x",
+   "type": "text",
+   "frame": true
+  },
+  {
+   "text": "ack. 11:09",
+   "type": "text",
+   "frame": true
+  },
+  {
+   "text": "Shift note",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Foil on L23 from batch 7714 tears. Use 7716 until QA has checked it. Kowalczyk",
+   "type": "value",
+   "frame": false
+  },
+  {
+   "text": "Save note",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Maintenance hotline 4711 | Monthly reports | Manual | LineView 3.07",
+   "type": "text",
+   "frame": false
+  }
+ ],
+ "operable": [
+  {
+   "selector": "html > body > table > tbody > tr > td:nth-of-type(2) > div:nth-of-type(2) > iframe >>> #a1",
+   "what": "Ack",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > table > tbody > tr > td:nth-of-type(2) > div:nth-of-type(2) > iframe >>> #a2",
+   "what": "Ack",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > table > tbody > tr > td:nth-of-type(2) > div:nth-of-type(2) > iframe >>> #a3",
+   "what": "Ack",
+   "action": "click"
+  },
+  {
+   "selector": "#sh1",
+   "what": "Early shift",
+   "action": "click"
+  },
+  {
+   "selector": "#sh2",
+   "what": "Late shift",
+   "action": "click"
+  },
+  {
+   "selector": "#sh3",
+   "what": "Night shift",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div:nth-of-type(1) > table > tbody > tr > td:nth-of-type(3) > button",
+   "what": "Refresh",
+   "action": "click"
+  },
+  {
+   "selector": "#lines > tbody > tr:nth-of-type(2)",
+   "what": "Line L21",
+   "action": "click"
+  },
+  {
+   "selector": "#lines > tbody > tr:nth-of-type(3)",
+   "what": "Line L22",
+   "action": "click"
+  },
+  {
+   "selector": "#lines > tbody > tr:nth-of-type(4)",
+   "what": "Line L23",
+   "action": "click"
+  },
+  {
+   "selector": "#lines > tbody > tr:nth-of-type(5)",
+   "what": "Line L24",
+   "action": "click"
+  },
+  {
+   "selector": "#note",
+   "what": "Shift note",
+   "action": "fill"
+  },
+  {
+   "selector": "html > body > table > tbody > tr > td:nth-of-type(2) > div:nth-of-type(3) > button",
+   "what": "Save note",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div:nth-of-type(2) > a:nth-of-type(1)",
+   "what": "Monthly reports",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div:nth-of-type(2) > a:nth-of-type(2)",
+   "what": "Manual",
+   "action": "click"
+  }
+ ],
+ "links": [
+  {
+   "text": "Monthly reports",
+   "address": "reports.htm"
+  },
+  {
+   "text": "Manual",
+   "address": "manual_lineview.pdf"
+  }
+ ],
+ "hidden": [
+  "LineView - Hall 2",
+  "ack. 13:20",
+  "11px Arial",
+  "Note saved 13:20"
+ ],
+ "names": [],
+ "private": []
+}

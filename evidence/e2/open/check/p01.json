@@ -1,0 +1,787 @@
+{
+ "id": "p01",
+ "blocks": [
+  {
+   "text": "The Tidewater Record",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Sign in",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Subscribe",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "News",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Politics",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Business",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Sport",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Culture",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Weather",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Obituaries",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "News",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "›",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Transport",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Island ferries to lose Sunday sailings as crew shortage bites",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Three crossings on the Skerrow route will stop from 5 April. Islanders say the decision was made without them, and hotel owners are already counting the cost.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "By Orla Fennimore, transport correspondent",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Published 6.05am, 12 March 2026 · 5 min read",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Save",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Share",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Skerrow Sound at first light. The 7.40am boat will be the last on Sundays until at least October. Photograph: Lise Arnott for the Record",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Sunday visitors to Skerrow will have one chance to get there and one chance to get home when the summer timetable begins next month, after the operator Norrland Crossings confirmed it does not have enough qualified deck officers to run its usual four boats.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The company told island councillors on Tuesday evening that the 10.15am, 1.30pm and 4.45pm sailings would be withdrawn from 5 April. Only the 7.40am departure from Port Hallam, and its return at 6.20pm, will remain.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "“We looked at every other option, including bringing officers across from the freight side,” said Davit Ross, the company’s head of operations. “The plain fact is that five people have retired since November and we have been able to replace two.”",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "In short",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Three of four Sunday return sailings withdrawn from 5 April",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Weekday and Saturday timetables are not affected",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Booked passengers can move their trip or claim a refund until 30 June",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "“A day trip is no longer a day trip”",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "For the 611 people who live on the island year round, the change is mostly an inconvenience. For the nine guest houses and the two cafés on the harbour, it may decide whether the season pays.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Maren Tolley, who runs the Saltbox café with her brother, says Sunday brings in almost a third of a summer week’s takings. “People come on the ten o’clock, they walk to the lighthouse, they have a bowl of soup and they go home on the last boat,” she said. “Nobody with children is getting up for the seven-forty.”",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The harbour trust estimates that around 14,200 passengers used the withdrawn sailings last summer. It has asked for a meeting with the transport minister before the Easter recess.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Advertisement",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Training takes longer than the gap allows",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "A deck officer on a vessel of this size needs at least 18 months of supervised sea time. Norrland says it has seven trainees, the first of whom will qualify in September.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The seafarers’ union disputes that the problem was hard to see coming. “We put the retirement dates in front of them two years ago, with names and months,” said its regional secretary, Ines Callow. “This is not weather. This is a diary.”",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Across the region the picture is similar. Of the six lifeline routes the Record contacted, four said they were running with fewer officers than they had planned for, and one had cancelled at least a dozen departures since the new year.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Officers in post, lifeline routes, March 2026",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Route",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Needed",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "In post",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Port Hallam – Skerrow",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "16",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "13",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Brannock – Inner Holm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "12",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "11",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Lunna – Easterhouse",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "10",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "7",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Cardow – St Ebb",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "8",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "8",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "What happens next",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Norrland will hold a public meeting in the Skerrow village hall on 24 March at 7pm. Passengers who have already booked a withdrawn sailing should receive an email by the end of next week.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The government’s consultation on ferry staffing, which could allow officers from other registers to work on domestic routes, closes in May. Mr Ross said any change would come too late for this summer. “I would love to be wrong about that,” he said.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Ferries",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Islands",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Jobs and skills",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Comments 27",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Hettie_of_Hallam 2 hours ago",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Two years of warning and the plan is “the boat leaves at 7.40”. Remarkable.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "oldpurser 3 hours ago",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "I worked that crossing for 22 years. There were always two trainees on the bridge. Always. Then somebody found a saving.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Ruaridh P. 3 hours ago",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Could the freight boat carry foot passengers on Sundays? It sails half empty at noon.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Show more comments",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Most read",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "1. Harbour bridge to close for eleven nights in May",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2. What pupils really think of the new school menu",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "3. Couple who won the lottery bought an orchard, and then a second one",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "4. Rovers hold on for a point in the rain",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The Morning Tide",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Five stories, every weekday at 6.30am.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Email address",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Sign up",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Related",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Who wants to run the Lunna route? So far, nobody",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The tender closes in nine days",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "About us",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Contact the newsroom",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Corrections",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Privacy policy",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Terms of use",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "© 2026 Tidewater Record Media. Printed at Port Hallam.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "We use cookies. Some keep the site working, others help us understand which stories are read. You can change your mind at any time.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Accept all",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Only necessary",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Cookie settings",
+   "type": "text",
+   "frame": false
+  }
+ ],
+ "operable": [
+  {
+   "selector": "#root > header > div > button",
+   "what": "Open menu",
+   "action": "click"
+  },
+  {
+   "selector": "#root > header > div > a",
+   "what": "The Tidewater Record, home",
+   "action": "click"
+  },
+  {
+   "selector": "#root > header > div > div > a:nth-of-type(1)",
+   "what": "Sign in",
+   "action": "click"
+  },
+  {
+   "selector": "#root > header > div > div > a:nth-of-type(2)",
+   "what": "Subscribe",
+   "action": "click"
+  },
+  {
+   "selector": "#root > header > nav > ul > li:nth-of-type(1) > a",
+   "what": "News",
+   "action": "click"
+  },
+  {
+   "selector": "#root > header > nav > ul > li:nth-of-type(2) > a",
+   "what": "Politics",
+   "action": "click"
+  },
+  {
+   "selector": "#root > header > nav > ul > li:nth-of-type(3) > a",
+   "what": "Business",
+   "action": "click"
+  },
+  {
+   "selector": "#root > header > nav > ul > li:nth-of-type(4) > a",
+   "what": "Sport",
+   "action": "click"
+  },
+  {
+   "selector": "#root > header > nav > ul > li:nth-of-type(5) > a",
+   "what": "Culture",
+   "action": "click"
+  },
+  {
+   "selector": "#root > header > nav > ul > li:nth-of-type(6) > a",
+   "what": "Weather",
+   "action": "click"
+  },
+  {
+   "selector": "#root > header > nav > ul > li:nth-of-type(7) > a",
+   "what": "Obituaries",
+   "action": "click"
+  },
+  {
+   "selector": "#main > article > nav > a:nth-of-type(1)",
+   "what": "News",
+   "action": "click"
+  },
+  {
+   "selector": "#main > article > nav > a:nth-of-type(2)",
+   "what": "Transport",
+   "action": "click"
+  },
+  {
+   "selector": "#main > article > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > a",
+   "what": "Orla Fennimore",
+   "action": "click"
+  },
+  {
+   "selector": "#main > article > div:nth-of-type(1) > div:nth-of-type(2) > button:nth-of-type(1)",
+   "what": "Save",
+   "action": "click"
+  },
+  {
+   "selector": "#main > article > div:nth-of-type(1) > div:nth-of-type(2) > button:nth-of-type(2)",
+   "what": "Share",
+   "action": "click"
+  },
+  {
+   "selector": "#main > article > div:nth-of-type(2) > div > a",
+   "what": "Spring bedding offers (advertisement)",
+   "action": "click"
+  },
+  {
+   "selector": "#main > article > ul > li:nth-of-type(1) > a",
+   "what": "Ferries",
+   "action": "click"
+  },
+  {
+   "selector": "#main > article > ul > li:nth-of-type(2) > a",
+   "what": "Islands",
+   "action": "click"
+  },
+  {
+   "selector": "#main > article > ul > li:nth-of-type(3) > a",
+   "what": "Jobs and skills",
+   "action": "click"
+  },
+  {
+   "selector": "#moreCmts",
+   "what": "Show more comments",
+   "action": "click"
+  },
+  {
+   "selector": "#main > aside > section:nth-of-type(1) > ol > li:nth-of-type(1) > a",
+   "what": "Harbour bridge to close for eleven nights in May",
+   "action": "click"
+  },
+  {
+   "selector": "#main > aside > section:nth-of-type(1) > ol > li:nth-of-type(2) > a",
+   "what": "What pupils really think of the new school menu",
+   "action": "click"
+  },
+  {
+   "selector": "#main > aside > section:nth-of-type(1) > ol > li:nth-of-type(3) > a",
+   "what": "Couple who won the lottery bought an orchard, and then a second one",
+   "action": "click"
+  },
+  {
+   "selector": "#main > aside > section:nth-of-type(1) > ol > li:nth-of-type(4) > a",
+   "what": "Rovers hold on for a point in the rain",
+   "action": "click"
+  },
+  {
+   "selector": "#nlmail",
+   "what": "Email address",
+   "action": "fill"
+  },
+  {
+   "selector": "#nl > button",
+   "what": "Sign up",
+   "action": "click"
+  },
+  {
+   "selector": "#main > aside > section:nth-of-type(3) > a",
+   "what": "Who wants to run the Lunna route? So far, nobody The tender closes in nine days",
+   "action": "click"
+  },
+  {
+   "selector": "#root > footer > div > ul > li:nth-of-type(1) > a",
+   "what": "About us",
+   "action": "click"
+  },
+  {
+   "selector": "#root > footer > div > ul > li:nth-of-type(2) > a",
+   "what": "Contact the newsroom",
+   "action": "click"
+  },
+  {
+   "selector": "#root > footer > div > ul > li:nth-of-type(3) > a",
+   "what": "Corrections",
+   "action": "click"
+  },
+  {
+   "selector": "#root > footer > div > ul > li:nth-of-type(4) > a",
+   "what": "Privacy policy",
+   "action": "click"
+  },
+  {
+   "selector": "#root > footer > div > ul > li:nth-of-type(5) > a",
+   "what": "Terms of use",
+   "action": "click"
+  },
+  {
+   "selector": "#root > div:nth-of-type(2) > div > button:nth-of-type(1)",
+   "what": "Accept all",
+   "action": "click"
+  },
+  {
+   "selector": "#root > div:nth-of-type(2) > div > button:nth-of-type(2)",
+   "what": "Only necessary",
+   "action": "click"
+  },
+  {
+   "selector": "#root > div:nth-of-type(2) > div > a",
+   "what": "Cookie settings",
+   "action": "click"
+  }
+ ],
+ "links": [
+  {
+   "text": "The Tidewater Record",
+   "address": "home.html"
+  },
+  {
+   "text": "Sign in",
+   "address": "sign-in.html"
+  },
+  {
+   "text": "Subscribe",
+   "address": "subscribe.html"
+  },
+  {
+   "text": "News",
+   "address": "news.html"
+  },
+  {
+   "text": "Politics",
+   "address": "politics.html"
+  },
+  {
+   "text": "Business",
+   "address": "business.html"
+  },
+  {
+   "text": "Sport",
+   "address": "sport.html"
+  },
+  {
+   "text": "Culture",
+   "address": "culture.html"
+  },
+  {
+   "text": "Weather",
+   "address": "weather.html"
+  },
+  {
+   "text": "Obituaries",
+   "address": "obituaries.html"
+  },
+  {
+   "text": "News",
+   "address": "news.html#top"
+  },
+  {
+   "text": "Transport",
+   "address": "transport.html"
+  },
+  {
+   "text": "Orla Fennimore",
+   "address": "authors-orla-fennimore.html"
+  },
+  {
+   "text": "",
+   "address": "ads-fernhill-spring.html"
+  },
+  {
+   "text": "Ferries",
+   "address": "topic-ferries.html"
+  },
+  {
+   "text": "Islands",
+   "address": "topic-islands.html"
+  },
+  {
+   "text": "Jobs and skills",
+   "address": "topic-jobs.html"
+  },
+  {
+   "text": "Harbour bridge to close for eleven nights in May",
+   "address": "harbour-bridge-closure.html"
+  },
+  {
+   "text": "What pupils really think of the new school menu",
+   "address": "school-meals-survey.html"
+  },
+  {
+   "text": "Couple who won the lottery bought an orchard, and then a second one",
+   "address": "lottery-orchard.html"
+  },
+  {
+   "text": "Rovers hold on for a point in the rain",
+   "address": "hallam-rovers-report.html"
+  },
+  {
+   "text": "Who wants to run the Lunna route? So far, nobody The tender closes in nine days",
+   "address": "lunna-route-tender.html"
+  },
+  {
+   "text": "About us",
+   "address": "about.html"
+  },
+  {
+   "text": "Contact the newsroom",
+   "address": "contact.html"
+  },
+  {
+   "text": "Corrections",
+   "address": "corrections.html"
+  },
+  {
+   "text": "Privacy policy",
+   "address": "privacy.html"
+  },
+  {
+   "text": "Terms of use",
+   "address": "terms.html"
+  },
+  {
+   "text": "Cookie settings",
+   "address": "cookies.html"
+  }
+ ],
+ "hidden": [
+  "Skip to main content",
+  "All sections",
+  "Letters to the editor",
+  "Crossword and puzzles",
+  "Digital archive since 1887",
+  "Podcasts",
+  "Reader shop",
+  "Copy link",
+  "Send by email",
+  "Three Sunday crossings on the Skerrow route will stop from 5 April. Islanders say the decision was made without them.",
+  "Island ferries to lose Sunday sailings as crew shortage bites | The Tidewater Record",
+  "@context",
+  "https://schema.org",
+  "@type",
+  "NewsArticle",
+  "Person",
+  "news/transport",
+  "Tolm",
+  "4 hours ago",
+  "The refund form asks for a printed ticket. They stopped printing tickets in 2023.",
+  "Greta Vane",
+  "5 hours ago",
+  "My mother is in the care home on Skerrow. Sunday is the only day I can visit her.",
+  "6 hours ago",
+  "Seven trainees is not nothing. Let’s see where we are in September.",
+  "use strict",
+  "Escape",
+  "Saved",
+  "Link copied",
+  "Loading…",
+  "Please enter a valid email address.",
+  "Nearly there. We have sent a confirmation link to"
+ ],
+ "names": [
+  "Open menu",
+  "The Tidewater Record, home",
+  "Sections",
+  "All sections",
+  "Breadcrumb",
+  "Skerrow Sound in the early morning with the island behind",
+  "Topics",
+  "More from the Record",
+  "Cookie choices"
+ ],
+ "private": []
+}

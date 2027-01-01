@@ -1,0 +1,2562 @@
+{
+ "id": "p39",
+ "blocks": [
+  {
+   "text": "MOTHBOX(1)",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "General Commands Manual",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "MOTHBOX(1)",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "NAME",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "mothbox — keep old versions of files in an encrypted store",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "SYNOPSIS",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "mothbox",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "init [-k keyfile] [--chunk size] store",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "mothbox",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "put [-nqv] [-t label] [-x pattern] store path ...",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "mothbox",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "get [-f] [-C dir] [-b box] store [path ...]",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "mothbox",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "ls [-lR] [-b box] store [path]",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "mothbox",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "log [-n count] [--since date] store",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "mothbox",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "diff [-s] store box [box]",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "mothbox",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "thin [-n] [--keep rule] store",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "mothbox",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "sweep [--max-time minutes] store",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "mothbox",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "check [--read] [--sample percent] store",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "mothbox",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "mount [-o option] store dir",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "mothbox",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "key add | list | remove store [name]",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "mothbox",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "unlock store",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "DESCRIPTION",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The mothbox utility copies files into a store and keeps older versions of them. Each run makes a box, which looks like a complete copy of all files at that moment. Files are cut into pieces called chunks, and a chunk that is already in the store is not stored again. A box of files that did not change therefore needs almost no space.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The store may be a directory on the same computer, on an external disk, or on another computer that can be reached with ssh(1). It is encrypted before it leaves mothbox. Whoever can read the store but has no key learns how much data there is and when it was written, and nothing else.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "If you lose all keys and passphrases, the data is lost. There is no other way in, and the authors cannot help you.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "COMMANDS",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The first word after the options is the command. It may be shortened as long as it remains unique, except in scripts, where you should not.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "mothbox init",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Creates a new, empty store in the directory store. The directory must not exist or must be empty. Unless -k is given, mothbox asks for a passphrase twice.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The chunk size cannot be changed afterwards. The default suits documents, photographs and source code; for a collection of large films 8M saves some memory.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "mothbox put",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Reads every path and adds a new box to the store. Files that have not changed since the last box are not read again. Symbolic links are stored as links and never followed.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "A file that changes while it is being read is stored as it was at the end of reading and is reported with the letter C.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "mothbox get",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Brings files back. Without path the whole box is unpacked. Existing files are not overwritten unless -f is given; they are counted and the exit status is 1.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "mothbox ls",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Lists the contents of a box. With -l the mode, owner, size and date are shown as well.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "mothbox log",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Lists the boxes of a store, the youngest first. Each line shows the box number, the date, the label, the number of files and the space the box needs for itself alone.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "mothbox diff",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Compares two boxes, or a box with the files on the disk. Lines begin with + for new, - for missing and ~ for changed.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "mothbox thin",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Removes boxes that are not covered by any rule. See KEEPING RULES. The space is not given back before the next sweep.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "mothbox sweep",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Deletes chunks that are no longer used by any box. This may take long on slow disks. It can be stopped at any time with an interrupt and goes on from there the next time.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "mothbox check",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Checks that every chunk a box needs is present. With --read the chunks are also read, decrypted and compared with their names.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "mothbox mount",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Shows all boxes as directories below dir. The file system is read only. It is unmounted with umount(8).",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "mothbox key",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Manages the keys of a store. Each key opens the whole store. The last key cannot be removed.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "mothbox unlock",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Removes the lock of a mothbox that was killed. Make sure that it really is dead, and not only slow.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "OPTIONS",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Options may be given before or after the command. Options that make no sense for a command are refused.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "-b, --box box",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Use this box instead of the youngest one. A box may be given by its number, by its label, or by a date, in which case the last box before that date is used.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "-C, --directory dir",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Change to dir before unpacking. The directory is created if it does not exist.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "-f, --force",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Overwrite existing files. Files that are identical are left alone even then, so that their dates do not change.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "-h, --help",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Print a short summary of the command and exit.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "-i, --interactive",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Ask before each file is overwritten. The answers y, n, a for all and q for quit are understood.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "-k, --key keyfile",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Read the key from keyfile and do not ask for a passphrase. A file that can be read by other users is refused.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "-l, --long",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Use the long format in lists.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "-n, --dry-run",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Say what would be done, but do not do it. With log this option takes a number and limits the list.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "-o, --option option",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Pass an option to the file system when mounting. Known options are allow_other and owner_root.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "-q, --quiet",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Print errors only. Given twice, print nothing at all and use only the exit status.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "-R, --recursive",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Descend into directories when listing.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "-s, --summary",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Print totals only.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "-t, --label label",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Give the new box a label. Labels may contain letters, digits, dots and dashes, and do not need to be unique.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "-v, --verbose",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Print each file as it is handled, with a letter in front: N for new, M for modified, C for changed while reading, and E for an error. Unchanged files are shown only if the option is given twice.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "-x, --exclude pattern",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Leave out files matching pattern. The option may be given several times. See PATTERNS.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "-X, --exclude-from file",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Read patterns from file, one on each line. Empty lines and lines beginning with # are ignored.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--bandwidth rate",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Do not send more than rate bytes per second to a remote store. The suffixes K and M are allowed. A time may be added, as in 2M@08:00-18:00, and outside that time there is no limit.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--cache dir",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Keep the list of known files in dir instead of ~/.cache/mothbox. The cache may be deleted at any time; the next put will then be slow.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--checkpoint minutes",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Write a partial box every so many minutes while a put is running. A partial box can be used like any other and is replaced by the finished one. The default is 15.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--chunk size",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Set the average size of chunks for a new store. Values from 64K to 16M are allowed, and only powers of two. The default is 1M.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--color when",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Colour the output always, never, or auto, which is the default and means only on a terminal.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--compress method",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Compress new chunks with none, lz4 or zstd. With zstd a level from 1 to 19 may be added after a colon. Chunks that do not become smaller are stored as they are.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--exclude-caches",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Leave out directories that contain a file called CACHEDIR.TAG.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--exclude-larger size",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Leave out files larger than size. Their names are written into the box all the same, so that ls can show what is missing.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--files-from file",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Read the names of the files to store from file, or from standard input if file is a dash.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--ignore-owner",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Do not restore owner and group. This is the default unless mothbox is run by root.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--json",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Print one JSON object on each line instead of text. The fields are described in mothbox-json(5) and will not change within a major version.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--keep rule",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Add a rule for thin. May be given several times; a box stays if at least one rule wants it.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--limit-memory size",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Try to use no more memory than size. Below 64M mothbox works, but it complains.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--lock-wait seconds",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Wait for the lock of a busy store instead of giving up at once. The default is 0.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--log-file file",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Append messages to file as well.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--max-time minutes",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Stop after this time in an orderly way. Used with sweep and check for work in the night.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--no-cache",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Do not read or write the list of known files. Every file is read again completely.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--no-xattrs",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Do not store extended attributes and access control lists.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--numeric-owner",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Show and restore user and group numbers, not names.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--one-file-system",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Do not cross into other file systems. Mount points are stored as empty directories.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--parallel number",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Read, compress and send this many chunks at the same time. The default is the number of processors, but not more than 8.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--passphrase-command command",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Run command and take the first line of its output as the passphrase. The command is run without a shell.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--progress",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Show a line with the current file and the remaining time. This is the default on a terminal.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--rate-every seconds",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Write a progress line at this interval when the output is not a terminal. Useful in logs.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--read",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Read all data during check. Takes as long as reading the whole store does.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--reset-access-time",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Put back the access time of files after reading them. This costs one more system call for each file and annoys some other backup programs.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--retry number",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Try this many times when a remote store does not answer. The pause is doubled each time, up to five minutes. The default is 6.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--sample percent",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Together with --read, read only a part of the data, and a different part on each day of the year. With a value of 4 the whole store has been read after 25 days.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--since date",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Show only boxes made on or after date, written as 2026-02-14 or as a number of days, for instance 30d.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--sparse",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Create files with holes where the data is zero. Recommended for images of virtual machines.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--strip number",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Remove this many leading parts of each path when unpacking.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--tags-only",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Show labels and nothing else in log. Meant for scripts and for completion in the shell.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--time date",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Pretend that the box was made at date. Meant for importing old backups.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--umask mask",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Use this mask for files created in the store. The default is 077.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--upload-limit",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Old name of --bandwidth. Still accepted, and will be removed in version 4.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--verify",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Read every new chunk back after writing. On remote stores this doubles the time, but not the cost of sleeping badly.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--version",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Print the version and the supported store formats.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--wait-for-network",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Delay the start until the host of a remote store can be reached, for at most ten minutes.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "--yes",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Assume yes for all questions, except for those which cannot be undone.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "PATTERNS",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Patterns are compared with the whole path of a file. They are not regular expressions.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "*",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Any number of characters, but not a slash.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "**",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Any number of characters, slashes included.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "?",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Exactly one character, but not a slash.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "[a-z]",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "One character out of the set.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "/name",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "A pattern with a slash at the beginning matches only at the top of a path given on the command line.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "name/",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "A pattern with a slash at the end matches directories only.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "!name",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "An exclamation mark brings back what an earlier pattern has left out. The last matching pattern decides.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "KEEPING RULES",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The command thin goes through all boxes, from the youngest to the oldest, and asks each rule whether it wants the box. Rules have the form name:number. Without any rule nothing is removed.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "last:n",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The last n boxes, whatever their age.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "hourly:n",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The last box of each of the last n hours in which there was one.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "daily:n",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The last box of each of the last n days.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "weekly:n",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The same for weeks. A week begins on Monday.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "monthly:n",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The same for months.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "yearly:n",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The same for years. The word all may be used in place of the number.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "label:pattern",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "All boxes whose label matches. A box with the label keep is never removed, with or without a rule.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "within:time",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Every box younger than time, for example within:10d.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "A good set for a private computer is daily:14, weekly:8, monthly:12 and yearly:all.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "REMOTE STORES",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "A store on another computer is written as ssh://user@host/path. mothbox must be installed there too, in the same major version. It is started through ssh(1) and speaks over its standard input and output, so that no port has to be opened.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "If the connection breaks during a put, run the same command again. Everything that had arrived is found and not sent twice. A lock left behind by a broken connection disappears by itself after ten minutes.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "To allow a computer to add boxes but not to remove any, put this line into ~/.ssh/authorized_keys on the other side:",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "command=\"mothbox serve --append-only /srv/moth\",restrict ssh-ed25519 AAAA... uma@kitchen",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Commands that would delete something are then answered with a polite refusal. Somebody who breaks into the first computer can fill up your disk, but cannot destroy old versions.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "CONFIGURATION",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The configuration file contains one option on each line, without dashes and with an equals sign in front of the argument. Options that may be given several times may be repeated. Text after # is a comment. Sections in square brackets apply to one store or one command only:",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "# ~/.config/mothbox/config",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "compress = zstd:6",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "exclude = *.tmp",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "exclude = /Downloads/",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "exclude-caches",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "[store ssh://vault.example.com/srv/moth]",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "bandwidth = 2M@08:00-18:00",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "lock-wait = 120",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "[command thin]",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "keep = daily:14",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "keep = weekly:8",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "keep = monthly:12",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "keep = yearly:all",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Options on the command line win over the file of the user, which wins over the file of the system. To switch off an option that is set in a file, write no- in front of it, as in --no-exclude-caches. The command mothbox config prints what is in force and which file it comes from.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "SECURITY",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Every chunk is compressed, encrypted and then named after a keyed checksum of its contents. The names therefore do not tell anybody which files you have, even if they own the same files.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The size of chunks is visible. To make guesses harder, each one is padded by up to five per cent.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "A passphrase should be long. mothbox spends about one second on turning it into a key, on purpose. Ten random letters are good, five random words are better, and the name of the dog is known to everybody.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Removing a key does not help if somebody has already copied the store together with it. In that case make a new store.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "ENVIRONMENT",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "MOTHBOX_STORE",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The store to use when none is given on the command line.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "MOTHBOX_PASSPHRASE",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The passphrase. Other programs of the same user may be able to read it, --passphrase-command is the better way.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "MOTHBOX_CACHE",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Same as --cache.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "MOTHBOX_CONFIG",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Path of the configuration file.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "NO_COLOR",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "If set, output is not coloured.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "TMPDIR",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Place for temporary files. About 40 megabytes are needed there.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "FILES",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "~/.config/mothbox/config",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Settings of the user. Every long option can be written there without the two dashes, one on each line.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "/etc/mothbox/config",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Settings of the system, read first.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "~/.cache/mothbox",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Names, sizes and dates of known files, one directory for each store.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "store/LOCK",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Exists while somebody writes to the store. Contains the name of the host and the process number.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "store/boxes",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The descriptions of the boxes, encrypted.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "store/chunks",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The data, in 256 directories.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "store/keys",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The keys, each encrypted with its passphrase.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "EXIT STATUS",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "0",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Everything went well.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "1",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The command was carried out, but something deserves your attention, for example a file that could not be read.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The command was wrong and nothing was done.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "3",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The store could not be opened.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "4",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The store is damaged.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "130",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Interrupted from the keyboard. The store is in good order.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "EXAMPLES",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Make a store on an external disk and fill it for the first time:",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "$ mothbox init /media/disk/home.moth",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "$ mothbox put -v /media/disk/home.moth ~/Documents ~/Pictures",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Back up the whole home directory every night, without the cache directories, and keep a sensible number of boxes:",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "30 1 * * * mothbox put -q --exclude-caches -t nightly ~/home.moth ~",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "50 1 * * * mothbox thin -q --keep daily:14 --keep monthly:12 ~/home.moth",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Find out what happened to a letter and bring back the version of last Friday:",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "$ mothbox log --since 14d ~/home.moth",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "$ mothbox ls -l -b 2026-02-13 ~/home.moth Documents/letters",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "$ mothbox get -C /tmp/old -b 2026-02-13 ~/home.moth Documents/letters/landlord.odt",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Send a box to another machine, using at most two megabytes a second during the day:",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "$ mothbox put --bandwidth 2M@08:00-18:00 ssh://vault.example.com/srv/moth ~/work",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Check one twenty-fifth of the data every night, but for no more than an hour:",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "$ mothbox check --read --sample 4 --max-time 60 ~/home.moth",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Look around in old boxes with a file manager:",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "$ mkdir ~/old && mothbox mount ~/home.moth ~/old",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "$ ls ~/old/2026-01-31T013004/home/uma/Pictures",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "$ umount ~/old",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Print the size of every box for a spreadsheet:",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "$ mothbox log --json ~/home.moth | jq -r '[.number,.bytes]|@csv'",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "DIAGNOSTICS",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Messages begin with the name of the program and are written to standard error. These need an explanation:",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "store is locked by host (pid number)",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Another mothbox is writing. Wait, use --lock-wait, or see unlock.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "wrong passphrase or damaged key",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The key could not be opened. If you are certain about the passphrase, restore store/keys from the copy that init advised you to make.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "chunk name: does not match its name",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "A chunk was changed on the disk. Run check --read to see which files are concerned, and replace the disk.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "no space left, box not written",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The store is as it was before. Chunks that were already written are used by the next put.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "clock went backwards",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The new box would be older than the last one. Correct the clock or use --time.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "too many open files, going on with fewer",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "A warning only. Raise the limit of the shell or lower --parallel.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "SEE ALSO",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "cp(1), ssh(1), tar(1), crontab(5), mothbox-json(5), mothbox-store(5), umount(8)",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "HISTORY",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Version 3.4, 2026-01",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Added --sample and --passphrase-command. check is about four times faster on disks.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Version 3.2, 2024-08",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Added partial boxes and --checkpoint.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Version 3.0, 2023-03",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "New store format with chunks of variable size. Stores of version 2 can be read, but not written.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Version 2.1, 2020-11",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Added mount.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Version 1.0, 2017-05",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "First release that did not eat anything.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "AUTHORS",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Uma Thistlewood <uma@mothbox.example.com> and 31 others. The name was the idea of somebody who had just opened a wardrobe.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "CAVEATS",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "File names that are not valid text in the current locale are stored correctly, but shown with question marks.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Hard links between files of different path arguments are not recognised, and the files come back as separate ones.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Do not put a store inside a directory that is being stored. mothbox notices this and leaves the store out, but it is rude.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "BUGS",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The remaining time shown by --progress is optimistic during the first two minutes and insulting after that.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Please report others at https://bugs.mothbox.example.com/.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "January 19, 2026",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "mothbox 3.4.1",
+   "type": "text",
+   "frame": false
+  }
+ ],
+ "operable": [
+  {
+   "selector": "#NAME > a",
+   "what": "NAME",
+   "action": "click"
+  },
+  {
+   "selector": "#SYNOPSIS > a",
+   "what": "SYNOPSIS",
+   "action": "click"
+  },
+  {
+   "selector": "#DESCRIPTION > a",
+   "what": "DESCRIPTION",
+   "action": "click"
+  },
+  {
+   "selector": "#COMMANDS > a",
+   "what": "COMMANDS",
+   "action": "click"
+  },
+  {
+   "selector": "#mothbox_init > a",
+   "what": "mothbox init",
+   "action": "click"
+  },
+  {
+   "selector": "#mothbox_put > a",
+   "what": "mothbox put",
+   "action": "click"
+  },
+  {
+   "selector": "#mothbox_get > a",
+   "what": "mothbox get",
+   "action": "click"
+  },
+  {
+   "selector": "#mothbox_ls > a",
+   "what": "mothbox ls",
+   "action": "click"
+  },
+  {
+   "selector": "#mothbox_log > a",
+   "what": "mothbox log",
+   "action": "click"
+  },
+  {
+   "selector": "#mothbox_diff > a",
+   "what": "mothbox diff",
+   "action": "click"
+  },
+  {
+   "selector": "#mothbox_thin > a",
+   "what": "mothbox thin",
+   "action": "click"
+  },
+  {
+   "selector": "#mothbox_sweep > a",
+   "what": "mothbox sweep",
+   "action": "click"
+  },
+  {
+   "selector": "#mothbox_check > a",
+   "what": "mothbox check",
+   "action": "click"
+  },
+  {
+   "selector": "#mothbox_mount > a",
+   "what": "mothbox mount",
+   "action": "click"
+  },
+  {
+   "selector": "#mothbox_key > a",
+   "what": "mothbox key",
+   "action": "click"
+  },
+  {
+   "selector": "#mothbox_unlock > a",
+   "what": "mothbox unlock",
+   "action": "click"
+  },
+  {
+   "selector": "#OPTIONS > a",
+   "what": "OPTIONS",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(1) > a",
+   "what": "-b",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(2) > a",
+   "what": "-C",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(3) > a",
+   "what": "-f",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(4) > a",
+   "what": "-h",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(5) > a",
+   "what": "-i",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(6) > a",
+   "what": "-k",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(7) > a",
+   "what": "-l",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(8) > a",
+   "what": "-n",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(9) > a",
+   "what": "-o",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(10) > a",
+   "what": "-q",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(11) > a",
+   "what": "-R",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(12) > a",
+   "what": "-s",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(13) > a",
+   "what": "-t",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(14) > a",
+   "what": "-v",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(15) > a",
+   "what": "-x",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(16) > a",
+   "what": "-X",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(17) > a",
+   "what": "--bandwidth",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(18) > a",
+   "what": "--cache",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(19) > a",
+   "what": "--checkpoint",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(20) > a",
+   "what": "--chunk",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(21) > a",
+   "what": "--color",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(22) > a",
+   "what": "--compress",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(23) > a",
+   "what": "--exclude-caches",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(24) > a",
+   "what": "--exclude-larger",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(25) > a",
+   "what": "--files-from",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(26) > a",
+   "what": "--ignore-owner",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(27) > a",
+   "what": "--json",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(28) > a",
+   "what": "--keep",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(29) > a",
+   "what": "--limit-memory",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(30) > a",
+   "what": "--lock-wait",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(31) > a",
+   "what": "--log-file",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(32) > a",
+   "what": "--max-time",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(33) > a",
+   "what": "--no-cache",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(34) > a",
+   "what": "--no-xattrs",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(35) > a",
+   "what": "--numeric-owner",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(36) > a",
+   "what": "--one-file-system",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(37) > a",
+   "what": "--parallel",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(38) > a",
+   "what": "--passphrase-command",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(39) > a",
+   "what": "--progress",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(40) > a",
+   "what": "--rate-every",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(41) > a",
+   "what": "--read",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(42) > a",
+   "what": "--reset-access-time",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(43) > a",
+   "what": "--retry",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(44) > a",
+   "what": "--sample",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(45) > a",
+   "what": "--since",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(46) > a",
+   "what": "--sparse",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(47) > a",
+   "what": "--strip",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(48) > a",
+   "what": "--tags-only",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(49) > a",
+   "what": "--time",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(50) > a",
+   "what": "--umask",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(51) > a",
+   "what": "--upload-limit",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(52) > a",
+   "what": "--verify",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(53) > a",
+   "what": "--version",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(54) > a",
+   "what": "--wait-for-network",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(5) > dl > dt:nth-of-type(55) > a",
+   "what": "--yes",
+   "action": "click"
+  },
+  {
+   "selector": "#PATTERNS > a",
+   "what": "PATTERNS",
+   "action": "click"
+  },
+  {
+   "selector": "#KEEPING_RULES > a",
+   "what": "KEEPING RULES",
+   "action": "click"
+  },
+  {
+   "selector": "#REMOTE_STORES > a",
+   "what": "REMOTE STORES",
+   "action": "click"
+  },
+  {
+   "selector": "#CONFIGURATION > a",
+   "what": "CONFIGURATION",
+   "action": "click"
+  },
+  {
+   "selector": "#SECURITY > a",
+   "what": "SECURITY",
+   "action": "click"
+  },
+  {
+   "selector": "#ENVIRONMENT > a",
+   "what": "ENVIRONMENT",
+   "action": "click"
+  },
+  {
+   "selector": "#FILES > a",
+   "what": "FILES",
+   "action": "click"
+  },
+  {
+   "selector": "#EXIT_STATUS > a",
+   "what": "EXIT STATUS",
+   "action": "click"
+  },
+  {
+   "selector": "#EXAMPLES > a",
+   "what": "EXAMPLES",
+   "action": "click"
+  },
+  {
+   "selector": "#DIAGNOSTICS > a",
+   "what": "DIAGNOSTICS",
+   "action": "click"
+  },
+  {
+   "selector": "#SEE_ALSO > a",
+   "what": "SEE ALSO",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(16) > p > a:nth-of-type(1)",
+   "what": "cp(1)",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(16) > p > a:nth-of-type(2)",
+   "what": "ssh(1)",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(16) > p > a:nth-of-type(3)",
+   "what": "tar(1)",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(16) > p > a:nth-of-type(4)",
+   "what": "crontab(5)",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(16) > p > a:nth-of-type(5)",
+   "what": "mothbox-json(5)",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(16) > p > a:nth-of-type(6)",
+   "what": "mothbox-store(5)",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(16) > p > a:nth-of-type(7)",
+   "what": "umount(8)",
+   "action": "click"
+  },
+  {
+   "selector": "#HISTORY > a",
+   "what": "HISTORY",
+   "action": "click"
+  },
+  {
+   "selector": "#AUTHORS > a",
+   "what": "AUTHORS",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(18) > p > a",
+   "what": "uma@mothbox.example.com",
+   "action": "click"
+  },
+  {
+   "selector": "#CAVEATS > a",
+   "what": "CAVEATS",
+   "action": "click"
+  },
+  {
+   "selector": "#BUGS > a",
+   "what": "BUGS",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > div > section:nth-of-type(20) > p:nth-of-type(2) > a",
+   "what": "https://bugs.mothbox.example.com/",
+   "action": "click"
+  }
+ ],
+ "links": [
+  {
+   "text": "NAME",
+   "address": "#NAME"
+  },
+  {
+   "text": "SYNOPSIS",
+   "address": "#SYNOPSIS"
+  },
+  {
+   "text": "DESCRIPTION",
+   "address": "#DESCRIPTION"
+  },
+  {
+   "text": "COMMANDS",
+   "address": "#COMMANDS"
+  },
+  {
+   "text": "mothbox init",
+   "address": "#mothbox_init"
+  },
+  {
+   "text": "mothbox put",
+   "address": "#mothbox_put"
+  },
+  {
+   "text": "mothbox get",
+   "address": "#mothbox_get"
+  },
+  {
+   "text": "mothbox ls",
+   "address": "#mothbox_ls"
+  },
+  {
+   "text": "mothbox log",
+   "address": "#mothbox_log"
+  },
+  {
+   "text": "mothbox diff",
+   "address": "#mothbox_diff"
+  },
+  {
+   "text": "mothbox thin",
+   "address": "#mothbox_thin"
+  },
+  {
+   "text": "mothbox sweep",
+   "address": "#mothbox_sweep"
+  },
+  {
+   "text": "mothbox check",
+   "address": "#mothbox_check"
+  },
+  {
+   "text": "mothbox mount",
+   "address": "#mothbox_mount"
+  },
+  {
+   "text": "mothbox key",
+   "address": "#mothbox_key"
+  },
+  {
+   "text": "mothbox unlock",
+   "address": "#mothbox_unlock"
+  },
+  {
+   "text": "OPTIONS",
+   "address": "#OPTIONS"
+  },
+  {
+   "text": "-b",
+   "address": "#b"
+  },
+  {
+   "text": "-C",
+   "address": "#C"
+  },
+  {
+   "text": "-f",
+   "address": "#f"
+  },
+  {
+   "text": "-h",
+   "address": "#h"
+  },
+  {
+   "text": "-i",
+   "address": "#i"
+  },
+  {
+   "text": "-k",
+   "address": "#k"
+  },
+  {
+   "text": "-l",
+   "address": "#l"
+  },
+  {
+   "text": "-n",
+   "address": "#n"
+  },
+  {
+   "text": "-o",
+   "address": "#o"
+  },
+  {
+   "text": "-q",
+   "address": "#q"
+  },
+  {
+   "text": "-R",
+   "address": "#R"
+  },
+  {
+   "text": "-s",
+   "address": "#s"
+  },
+  {
+   "text": "-t",
+   "address": "#t"
+  },
+  {
+   "text": "-v",
+   "address": "#v"
+  },
+  {
+   "text": "-x",
+   "address": "#x"
+  },
+  {
+   "text": "-X",
+   "address": "#X"
+  },
+  {
+   "text": "--bandwidth",
+   "address": "#bandwidth"
+  },
+  {
+   "text": "--cache",
+   "address": "#cache"
+  },
+  {
+   "text": "--checkpoint",
+   "address": "#checkpoint"
+  },
+  {
+   "text": "--chunk",
+   "address": "#chunk"
+  },
+  {
+   "text": "--color",
+   "address": "#color"
+  },
+  {
+   "text": "--compress",
+   "address": "#compress"
+  },
+  {
+   "text": "--exclude-caches",
+   "address": "#exclude-caches"
+  },
+  {
+   "text": "--exclude-larger",
+   "address": "#exclude-larger"
+  },
+  {
+   "text": "--files-from",
+   "address": "#files-from"
+  },
+  {
+   "text": "--ignore-owner",
+   "address": "#ignore-owner"
+  },
+  {
+   "text": "--json",
+   "address": "#json"
+  },
+  {
+   "text": "--keep",
+   "address": "#keep"
+  },
+  {
+   "text": "--limit-memory",
+   "address": "#limit-memory"
+  },
+  {
+   "text": "--lock-wait",
+   "address": "#lock-wait"
+  },
+  {
+   "text": "--log-file",
+   "address": "#log-file"
+  },
+  {
+   "text": "--max-time",
+   "address": "#max-time"
+  },
+  {
+   "text": "--no-cache",
+   "address": "#no-cache"
+  },
+  {
+   "text": "--no-xattrs",
+   "address": "#no-xattrs"
+  },
+  {
+   "text": "--numeric-owner",
+   "address": "#numeric-owner"
+  },
+  {
+   "text": "--one-file-system",
+   "address": "#one-file-system"
+  },
+  {
+   "text": "--parallel",
+   "address": "#parallel"
+  },
+  {
+   "text": "--passphrase-command",
+   "address": "#passphrase-command"
+  },
+  {
+   "text": "--progress",
+   "address": "#progress"
+  },
+  {
+   "text": "--rate-every",
+   "address": "#rate-every"
+  },
+  {
+   "text": "--read",
+   "address": "#read"
+  },
+  {
+   "text": "--reset-access-time",
+   "address": "#reset-access-time"
+  },
+  {
+   "text": "--retry",
+   "address": "#retry"
+  },
+  {
+   "text": "--sample",
+   "address": "#sample"
+  },
+  {
+   "text": "--since",
+   "address": "#since"
+  },
+  {
+   "text": "--sparse",
+   "address": "#sparse"
+  },
+  {
+   "text": "--strip",
+   "address": "#strip"
+  },
+  {
+   "text": "--tags-only",
+   "address": "#tags-only"
+  },
+  {
+   "text": "--time",
+   "address": "#time"
+  },
+  {
+   "text": "--umask",
+   "address": "#umask"
+  },
+  {
+   "text": "--upload-limit",
+   "address": "#upload-limit"
+  },
+  {
+   "text": "--verify",
+   "address": "#verify"
+  },
+  {
+   "text": "--version",
+   "address": "#version"
+  },
+  {
+   "text": "--wait-for-network",
+   "address": "#wait-for-network"
+  },
+  {
+   "text": "--yes",
+   "address": "#yes"
+  },
+  {
+   "text": "PATTERNS",
+   "address": "#PATTERNS"
+  },
+  {
+   "text": "KEEPING RULES",
+   "address": "#KEEPING_RULES"
+  },
+  {
+   "text": "REMOTE STORES",
+   "address": "#REMOTE_STORES"
+  },
+  {
+   "text": "CONFIGURATION",
+   "address": "#CONFIGURATION"
+  },
+  {
+   "text": "SECURITY",
+   "address": "#SECURITY"
+  },
+  {
+   "text": "ENVIRONMENT",
+   "address": "#ENVIRONMENT"
+  },
+  {
+   "text": "FILES",
+   "address": "#FILES"
+  },
+  {
+   "text": "EXIT STATUS",
+   "address": "#EXIT_STATUS"
+  },
+  {
+   "text": "EXAMPLES",
+   "address": "#EXAMPLES"
+  },
+  {
+   "text": "DIAGNOSTICS",
+   "address": "#DIAGNOSTICS"
+  },
+  {
+   "text": "SEE ALSO",
+   "address": "#SEE_ALSO"
+  },
+  {
+   "text": "cp(1)",
+   "address": "cp.1.html"
+  },
+  {
+   "text": "ssh(1)",
+   "address": "ssh.1.html"
+  },
+  {
+   "text": "tar(1)",
+   "address": "tar.1.html"
+  },
+  {
+   "text": "crontab(5)",
+   "address": "crontab.5.html"
+  },
+  {
+   "text": "mothbox-json(5)",
+   "address": "mothbox-json.5.html"
+  },
+  {
+   "text": "mothbox-store(5)",
+   "address": "mothbox-store.5.html"
+  },
+  {
+   "text": "umount(8)",
+   "address": "umount.8.html"
+  },
+  {
+   "text": "HISTORY",
+   "address": "#HISTORY"
+  },
+  {
+   "text": "AUTHORS",
+   "address": "#AUTHORS"
+  },
+  {
+   "text": "uma@mothbox.example.com",
+   "address": "mailto:uma@mothbox.example.com"
+  },
+  {
+   "text": "CAVEATS",
+   "address": "#CAVEATS"
+  },
+  {
+   "text": "BUGS",
+   "address": "#BUGS"
+  },
+  {
+   "text": "https://bugs.mothbox.example.com/",
+   "address": "https://bugs.mothbox.example.com/"
+  }
+ ],
+ "hidden": [
+  "# ~/.config/mothbox/config compress = zstd:6 exclude = *.tmp exclude = /Downloads/ exclude-caches [store ssh://vault.example.com/srv/moth] bandwidth = 2M@08:00-18:00 lock-wait = 120 [command thin] keep = daily:14 keep = weekly:8 keep = monthly:12 keep = yearly:all",
+  "$ mothbox init /media/disk/home.moth $ mothbox put -v /media/disk/home.moth ~/Documents ~/Pictures",
+  "30 1 * * * mothbox put -q --exclude-caches -t nightly ~/home.moth ~ 50 1 * * * mothbox thin -q --keep daily:14 --keep monthly:12 ~/home.moth",
+  "$ mothbox log --since 14d ~/home.moth $ mothbox ls -l -b 2026-02-13 ~/home.moth Documents/letters $ mothbox get -C /tmp/old -b 2026-02-13 ~/home.moth Documents/letters/landlord.odt",
+  "$ mkdir ~/old && mothbox mount ~/home.moth ~/old $ ls ~/old/2026-01-31T013004/home/uma/Pictures $ umount ~/old"
+ ],
+ "names": [],
+ "private": []
+}

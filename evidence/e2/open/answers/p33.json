@@ -1,0 +1,137 @@
+{
+  "id": "p33",
+  "kind": "article",
+  "origin": "other",
+  "size": "medium",
+  "responds": false,
+  "facts": [
+    "THE WADER · MARCH 2026",
+    "heard the first bittern of the year booming from the east side of the mere",
+    "£38,260",
+    "Burdock goes home",
+    "She weighed 1.1 kilos and bit two volunteers and a vet.",
+    "On 21 March we will open the gate of her pen and go away.",
+    "Hettie Marlowe, warden at Ottermere since 2014",
+    "Dawn walk with breakfast",
+    "Talk: Eels, a life in two seas",
+    "We need another £21,500.",
+    "buys 100 square metres",
+    "About six hours a month, mostly in winter.",
+    "Registered charity no. 90-4471."
+  ],
+  "operable": [
+    {
+      "selector": "a[href=\"https://click.marshandmere.example.com/ls/click?upn=u001.829348951view-2BqW01&e=2f81\"]",
+      "what": "Read this in your browser",
+      "action": "click",
+      "does": "opens the web version"
+    },
+    {
+      "selector": "a[href=\"https://click.marshandmere.example.com/ls/click?upn=u001.1658697902home-2BqW02&e=2f81\"]",
+      "what": "Marsh & Mere Trust",
+      "action": "click",
+      "does": "opens the website of the trust"
+    },
+    {
+      "selector": "a[href=\"https://click.marshandmere.example.com/ls/click?upn=u001.311264517burdock-2BqW03&e=2f81\"]",
+      "what": "A young otter on the river bank (picture)",
+      "action": "click",
+      "does": "opens the story of Burdock on the website"
+    },
+    {
+      "selector": "a[href=\"https://click.marshandmere.example.com/ls/click?upn=u001.1140613468btn1-2BqW04&e=2f81\"]",
+      "what": "Read her whole story",
+      "action": "click",
+      "does": "opens the story on the website"
+    },
+    {
+      "selector": "a[href=\"https://click.marshandmere.example.com/ls/click?upn=u001.1969962419ev-2BqW05&e=2f81\"]",
+      "what": "Book a place (reed cutting, 14 March)",
+      "action": "click",
+      "does": "opens the booking page"
+    },
+    {
+      "selector": "a[href=\"https://click.marshandmere.example.com/ls/click?upn=u001.622529034ev-2BqW06&e=2f81\"]",
+      "what": "Book a place (dawn walk, 29 March)",
+      "action": "click",
+      "does": "opens the booking page"
+    },
+    {
+      "selector": "a[href=\"https://click.marshandmere.example.com/ls/click?upn=u001.1451877985ev-2BqW07&e=2f81\"]",
+      "what": "Book a place (pond dipping, 11 April)",
+      "action": "click",
+      "does": "opens the booking page"
+    },
+    {
+      "selector": "a[href=\"https://click.marshandmere.example.com/ls/click?upn=u001.104444600ev-2BqW08&e=2f81\"]",
+      "what": "Book a place (talk, 23 April)",
+      "action": "click",
+      "does": "opens the booking page"
+    },
+    {
+      "selector": "a[href=\"https://click.marshandmere.example.com/ls/click?upn=u001.933793551give12-2BqW09&e=2f81\"]",
+      "what": "£12 buys 40 square metres",
+      "action": "click",
+      "does": "opens the donation page with this amount"
+    },
+    {
+      "selector": "a[href=\"https://click.marshandmere.example.com/ls/click?upn=u001.1763142502give30-2BqW10&e=2f81\"]",
+      "what": "£30 buys 100 square metres",
+      "action": "click",
+      "does": "opens the donation page with this amount"
+    },
+    {
+      "selector": "a[href=\"https://click.marshandmere.example.com/ls/click?upn=u001.415709117give95-2BqW11&e=2f81\"]",
+      "what": "£95 buys a fence and a gate",
+      "action": "click",
+      "does": "opens the donation page with this amount"
+    },
+    {
+      "selector": "p:nth-of-type(3) > a",
+      "what": "See what it involves",
+      "action": "click",
+      "does": "opens a page about the treasurer post"
+    },
+    {
+      "selector": "a[href=\"https://click.marshandmere.example.com/ls/click?upn=u001.2074407019w-2BqW13&e=2f81\"]",
+      "what": "Website",
+      "action": "click",
+      "does": "opens the website"
+    },
+    {
+      "selector": "a[href=\"https://click.marshandmere.example.com/ls/click?upn=u001.726973634j-2BqW14&e=2f81\"]",
+      "what": "Join us",
+      "action": "click",
+      "does": "opens the membership page"
+    },
+    {
+      "selector": "a[href=\"https://click.marshandmere.example.com/ls/click?upn=u001.1556322585g-2BqW15&e=2f81\"]",
+      "what": "Leave a gift in your will",
+      "action": "click",
+      "does": "opens a page about gifts in wills"
+    },
+    {
+      "selector": "a[href=\"https://click.marshandmere.example.com/prefs?e=2f81\"]",
+      "what": "Change how often you hear from us",
+      "action": "click",
+      "does": "opens the mail settings"
+    },
+    {
+      "selector": "a[href=\"https://click.marshandmere.example.com/unsubscribe?e=2f81&c=mar26\"]",
+      "what": "unsubscribe",
+      "action": "click",
+      "does": "opens the unsubscribe page"
+    },
+    {
+      "selector": "a[href=\"https://postbag.example.com/?utm_source=footer\"]",
+      "what": "Sent with Postbag",
+      "action": "click",
+      "does": "opens the website of the mailing service"
+    }
+  ],
+  "notShown": [
+    "A very shy bird, a fat young otter and six acres we would love to buy."
+  ],
+  "private": [],
+  "steps": []
+}

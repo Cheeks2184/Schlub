@@ -1,0 +1,64 @@
+{
+  "note": "E2 closed set. Do not open before the build and the runner are frozen.",
+  "sha256": "15d10c205a8b519f6cb4ef84f009368de87d89a8ae4fa5f977bbb68127450d1a",
+  "bytes": 1112070,
+  "open": {
+    "pages": 22,
+    "respond": 16,
+    "kind": {
+      "account": 2,
+      "article": 4,
+      "dashboard": 2,
+      "everyday": 2,
+      "form": 2,
+      "public": 2,
+      "reference": 2,
+      "search": 2,
+      "shop": 2,
+      "table": 2
+    },
+    "origin": {
+      "agency": 3,
+      "cms": 4,
+      "generated": 2,
+      "hand": 1,
+      "internal": 2,
+      "other": 4,
+      "team": 6
+    },
+    "size": {
+      "long": 6,
+      "medium": 11,
+      "short": 5
+    }
+  },
+  "closed": {
+    "pages": 22,
+    "respond": 16,
+    "kind": {
+      "account": 2,
+      "article": 2,
+      "dashboard": 1,
+      "everyday": 2,
+      "form": 3,
+      "public": 3,
+      "reference": 3,
+      "search": 2,
+      "shop": 2,
+      "table": 2
+    },
+    "origin": {
+      "agency": 2,
+      "cms": 5,
+      "generated": 3,
+      "hand": 4,
+      "internal": 2,
+      "team": 6
+    },
+    "size": {
+      "long": 7,
+      "medium": 5,
+      "short": 10
+    }
+  }
+}

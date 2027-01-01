@@ -1,0 +1,554 @@
+{
+  "id": "p20",
+  "kind": "search",
+  "origin": "cms",
+  "size": "long",
+  "responds": false,
+  "facts": [
+    "A sua pesquisa devolveu 20 resultados.",
+    "Quarenta e dois faróis, com mapas, horários de visita",
+    "devolução prevista a 19/02/2026",
+    "Poemas escritos durante um inverno passado num farol desativado.",
+    "Vinte e sete conversas gravadas entre 1991 e 1995.",
+    "Consulta apenas na biblioteca.",
+    "Rosalina Pimentão",
+    "Oitenta e uma cartas encontradas numa lata de bolachas",
+    "Dez anos de imagens a preto e branco de três comunidades piscatórias.",
+    "Moldes para recortar, colar e acender com uma pequena lanterna.",
+    "terça a sexta, das 10h00 às 19h00",
+    "Cada leitor pode levar até 8 documentos por 21 dias."
+  ],
+  "operable": [
+    {
+      "selector": "a[href=\"catalogo.html\"]",
+      "what": "Biblioteca Municipal de Vila Serena",
+      "action": "click",
+      "does": "abre catalogo.html"
+    },
+    {
+      "selector": "a[href=\"cesto.html\"]",
+      "what": "Cesto",
+      "action": "click",
+      "does": "opens cesto.html"
+    },
+    {
+      "selector": "a[href=\"listas.html\"]",
+      "what": "Listas",
+      "action": "click",
+      "does": "opens listas.html"
+    },
+    {
+      "selector": "a[href=\"entrar.html\"]",
+      "what": "Entrar na minha conta",
+      "action": "click",
+      "does": "opens entrar.html"
+    },
+    {
+      "selector": "#idx",
+      "what": "Pesquisar em",
+      "action": "choose",
+      "does": "escolhe o campo da pesquisa"
+    },
+    {
+      "selector": "#q",
+      "what": "Termo a pesquisar",
+      "action": "fill",
+      "does": "recebe o termo a pesquisar"
+    },
+    {
+      "selector": "input:nth-of-type(2)",
+      "what": "Pesquisar",
+      "action": "click",
+      "does": "abre pesquisa.html com os resultados"
+    },
+    {
+      "selector": "a[href=\"pesquisa-avancada.html\"]",
+      "what": "Pesquisa avançada",
+      "action": "click",
+      "does": "opens pesquisa-avancada.html"
+    },
+    {
+      "selector": "a[href=\"catalogo.html#inicio\"]",
+      "what": "Início",
+      "action": "click",
+      "does": "opens catalogo.html#inicio"
+    },
+    {
+      "selector": "a[href=\"pesquisa.html?q=farol&limit=disp\"]",
+      "what": "Só exemplares disponíveis",
+      "action": "click",
+      "does": "opens pesquisa.html?q=farol&limit=disp"
+    },
+    {
+      "selector": "a[href=\"pesquisa.html?q=farol&limit=pc\"]",
+      "what": "Central",
+      "action": "click",
+      "does": "opens pesquisa.html?q=farol&limit=pc"
+    },
+    {
+      "selector": "a[href=\"pesquisa.html?q=farol&limit=pb\"]",
+      "what": "Bairro Novo",
+      "action": "click",
+      "does": "opens pesquisa.html?q=farol&limit=pb"
+    },
+    {
+      "selector": "a[href=\"pesquisa.html?q=farol&limit=pi\"]",
+      "what": "Infantil",
+      "action": "click",
+      "does": "opens pesquisa.html?q=farol&limit=pi"
+    },
+    {
+      "selector": "a[href=\"pesquisa.html?q=farol&limit=pf\"]",
+      "what": "Fundo Local",
+      "action": "click",
+      "does": "opens pesquisa.html?q=farol&limit=pf"
+    },
+    {
+      "selector": "a[href=\"pesquisa.html?q=farol&limit=pd\"]",
+      "what": "Depósito",
+      "action": "click",
+      "does": "opens pesquisa.html?q=farol&limit=pd"
+    },
+    {
+      "selector": "a[href=\"pesquisa.html?q=farol&limit=t-roma\"]",
+      "what": "Romance",
+      "action": "click",
+      "does": "opens pesquisa.html?q=farol&limit=t-roma"
+    },
+    {
+      "selector": "a[href=\"pesquisa.html?q=farol&limit=t-infa\"]",
+      "what": "Infantil",
+      "action": "click",
+      "does": "opens pesquisa.html?q=farol&limit=t-infa"
+    },
+    {
+      "selector": "a[href=\"pesquisa.html?q=farol&limit=t-guia\"]",
+      "what": "Guia",
+      "action": "click",
+      "does": "opens pesquisa.html?q=farol&limit=t-guia"
+    },
+    {
+      "selector": "a[href=\"pesquisa.html?q=farol&limit=t-poes\"]",
+      "what": "Poesia",
+      "action": "click",
+      "does": "opens pesquisa.html?q=farol&limit=t-poes"
+    },
+    {
+      "selector": "a[href=\"pesquisa.html?q=farol&limit=t-hist\"]",
+      "what": "História",
+      "action": "click",
+      "does": "opens pesquisa.html?q=farol&limit=t-hist"
+    },
+    {
+      "selector": "a[href=\"pesquisa.html?q=farol&limit=t-poli\"]",
+      "what": "Policial",
+      "action": "click",
+      "does": "opens pesquisa.html?q=farol&limit=t-poli"
+    },
+    {
+      "selector": "a[href=\"pesquisa.html?q=farol&limit=lp\"]",
+      "what": "Português",
+      "action": "click",
+      "does": "opens pesquisa.html?q=farol&limit=lp"
+    },
+    {
+      "selector": "a[href=\"pesquisa.html?q=farol&limit=lg\"]",
+      "what": "Galego",
+      "action": "click",
+      "does": "opens pesquisa.html?q=farol&limit=lg"
+    },
+    {
+      "selector": "a[href=\"pesquisa.html?q=farol&sort=relevancia\"]",
+      "what": "Relevância",
+      "action": "click",
+      "does": "opens pesquisa.html?q=farol&sort=relevancia"
+    },
+    {
+      "selector": "a[href=\"pesquisa.html?q=farol&sort=ano\"]",
+      "what": "Ano, do mais recente",
+      "action": "click",
+      "does": "opens pesquisa.html?q=farol&sort=ano"
+    },
+    {
+      "selector": "a[href=\"pesquisa.html?q=farol&sort=autor\"]",
+      "what": "Autor, A a Z",
+      "action": "click",
+      "does": "opens pesquisa.html?q=farol&sort=autor"
+    },
+    {
+      "selector": "a[href=\"registo-1037.html\"]",
+      "what": "A casa do farol de Santa Iria",
+      "action": "click",
+      "does": "opens registo-1037.html"
+    },
+    {
+      "selector": "a[href=\"reservar-1037.html\"]",
+      "what": "Reservar: A casa do farol de Santa Iria",
+      "action": "click",
+      "does": "abre reservar-1037.html"
+    },
+    {
+      "selector": "a[href=\"cesto.html?junta=1037\"]",
+      "what": "Juntar ao cesto: A casa do farol de Santa Iria",
+      "action": "click",
+      "does": "junta o livro ao cesto (abre cesto.html)"
+    },
+    {
+      "selector": "a[href=\"registo-1074.html\"]",
+      "what": "Faróis da costa norte: guia ilustrado",
+      "action": "click",
+      "does": "opens registo-1074.html"
+    },
+    {
+      "selector": "a[href=\"reservar-1074.html\"]",
+      "what": "Reservar: Faróis da costa norte: guia ilustrado",
+      "action": "click",
+      "does": "abre reservar-1074.html"
+    },
+    {
+      "selector": "a[href=\"cesto.html?junta=1074\"]",
+      "what": "Juntar ao cesto: Faróis da costa norte: guia ilustrado",
+      "action": "click",
+      "does": "junta o livro ao cesto (abre cesto.html)"
+    },
+    {
+      "selector": "a[href=\"registo-1111.html\"]",
+      "what": "O último faroleiro",
+      "action": "click",
+      "does": "opens registo-1111.html"
+    },
+    {
+      "selector": "a[href=\"reservar-1111.html\"]",
+      "what": "Reservar: O último faroleiro",
+      "action": "click",
+      "does": "abre reservar-1111.html"
+    },
+    {
+      "selector": "a[href=\"cesto.html?junta=1111\"]",
+      "what": "Juntar ao cesto: O último faroleiro",
+      "action": "click",
+      "does": "junta o livro ao cesto (abre cesto.html)"
+    },
+    {
+      "selector": "a[href=\"registo-1148.html\"]",
+      "what": "Luz a cada dez segundos",
+      "action": "click",
+      "does": "opens registo-1148.html"
+    },
+    {
+      "selector": "a[href=\"reservar-1148.html\"]",
+      "what": "Reservar: Luz a cada dez segundos",
+      "action": "click",
+      "does": "abre reservar-1148.html"
+    },
+    {
+      "selector": "a[href=\"cesto.html?junta=1148\"]",
+      "what": "Juntar ao cesto: Luz a cada dez segundos",
+      "action": "click",
+      "does": "junta o livro ao cesto (abre cesto.html)"
+    },
+    {
+      "selector": "a[href=\"registo-1185.html\"]",
+      "what": "Como funciona um farol?",
+      "action": "click",
+      "does": "opens registo-1185.html"
+    },
+    {
+      "selector": "a[href=\"reservar-1185.html\"]",
+      "what": "Reservar: Como funciona um farol?",
+      "action": "click",
+      "does": "abre reservar-1185.html"
+    },
+    {
+      "selector": "a[href=\"cesto.html?junta=1185\"]",
+      "what": "Juntar ao cesto: Como funciona um farol?",
+      "action": "click",
+      "does": "junta o livro ao cesto (abre cesto.html)"
+    },
+    {
+      "selector": "a[href=\"registo-1222.html\"]",
+      "what": "Memórias da barra: entrevistas a pilotos e faroleiros",
+      "action": "click",
+      "does": "opens registo-1222.html"
+    },
+    {
+      "selector": "a[href=\"reservar-1222.html\"]",
+      "what": "Reservar: Memórias da barra: entrevistas a pilotos e faroleiros",
+      "action": "click",
+      "does": "abre reservar-1222.html"
+    },
+    {
+      "selector": "a[href=\"cesto.html?junta=1222\"]",
+      "what": "Juntar ao cesto: Memórias da barra: entrevistas a pilotos e faroleiros",
+      "action": "click",
+      "does": "junta o livro ao cesto (abre cesto.html)"
+    },
+    {
+      "selector": "a[href=\"registo-1259.html\"]",
+      "what": "O farol e a neblina",
+      "action": "click",
+      "does": "opens registo-1259.html"
+    },
+    {
+      "selector": "a[href=\"reservar-1259.html\"]",
+      "what": "Reservar: O farol e a neblina",
+      "action": "click",
+      "does": "abre reservar-1259.html"
+    },
+    {
+      "selector": "a[href=\"cesto.html?junta=1259\"]",
+      "what": "Juntar ao cesto: O farol e a neblina",
+      "action": "click",
+      "does": "junta o livro ao cesto (abre cesto.html)"
+    },
+    {
+      "selector": "a[href=\"registo-1296.html\"]",
+      "what": "Engenharia das torres costeiras",
+      "action": "click",
+      "does": "opens registo-1296.html"
+    },
+    {
+      "selector": "a[href=\"reservar-1296.html\"]",
+      "what": "Reservar: Engenharia das torres costeiras",
+      "action": "click",
+      "does": "abre reservar-1296.html"
+    },
+    {
+      "selector": "a[href=\"cesto.html?junta=1296\"]",
+      "what": "Juntar ao cesto: Engenharia das torres costeiras",
+      "action": "click",
+      "does": "junta o livro ao cesto (abre cesto.html)"
+    },
+    {
+      "selector": "a[href=\"registo-1333.html\"]",
+      "what": "A menina que contava navios",
+      "action": "click",
+      "does": "opens registo-1333.html"
+    },
+    {
+      "selector": "a[href=\"reservar-1333.html\"]",
+      "what": "Reservar: A menina que contava navios",
+      "action": "click",
+      "does": "abre reservar-1333.html"
+    },
+    {
+      "selector": "a[href=\"cesto.html?junta=1333\"]",
+      "what": "Juntar ao cesto: A menina que contava navios",
+      "action": "click",
+      "does": "junta o livro ao cesto (abre cesto.html)"
+    },
+    {
+      "selector": "a[href=\"registo-1370.html\"]",
+      "what": "Férias no farol",
+      "action": "click",
+      "does": "opens registo-1370.html"
+    },
+    {
+      "selector": "a[href=\"reservar-1370.html\"]",
+      "what": "Reservar: Férias no farol",
+      "action": "click",
+      "does": "abre reservar-1370.html"
+    },
+    {
+      "selector": "a[href=\"cesto.html?junta=1370\"]",
+      "what": "Juntar ao cesto: Férias no farol",
+      "action": "click",
+      "does": "junta o livro ao cesto (abre cesto.html)"
+    },
+    {
+      "selector": "a[href=\"registo-1407.html\"]",
+      "what": "Cartas do faroleiro à mulher (1911-1914)",
+      "action": "click",
+      "does": "opens registo-1407.html"
+    },
+    {
+      "selector": "a[href=\"reservar-1407.html\"]",
+      "what": "Reservar: Cartas do faroleiro à mulher (1911-1914)",
+      "action": "click",
+      "does": "abre reservar-1407.html"
+    },
+    {
+      "selector": "a[href=\"cesto.html?junta=1407\"]",
+      "what": "Juntar ao cesto: Cartas do faroleiro à mulher (1911-1914)",
+      "action": "click",
+      "does": "junta o livro ao cesto (abre cesto.html)"
+    },
+    {
+      "selector": "a[href=\"registo-1444.html\"]",
+      "what": "O farol apagado",
+      "action": "click",
+      "does": "opens registo-1444.html"
+    },
+    {
+      "selector": "a[href=\"reservar-1444.html\"]",
+      "what": "Reservar: O farol apagado",
+      "action": "click",
+      "does": "abre reservar-1444.html"
+    },
+    {
+      "selector": "a[href=\"cesto.html?junta=1444\"]",
+      "what": "Juntar ao cesto: O farol apagado",
+      "action": "click",
+      "does": "junta o livro ao cesto (abre cesto.html)"
+    },
+    {
+      "selector": "a[href=\"registo-1481.html\"]",
+      "what": "Atlas das luzes marítimas",
+      "action": "click",
+      "does": "opens registo-1481.html"
+    },
+    {
+      "selector": "a[href=\"reservar-1481.html\"]",
+      "what": "Reservar: Atlas das luzes marítimas",
+      "action": "click",
+      "does": "abre reservar-1481.html"
+    },
+    {
+      "selector": "a[href=\"cesto.html?junta=1481\"]",
+      "what": "Juntar ao cesto: Atlas das luzes marítimas",
+      "action": "click",
+      "does": "junta o livro ao cesto (abre cesto.html)"
+    },
+    {
+      "selector": "a[href=\"registo-1518.html\"]",
+      "what": "Receitas de quem espera: a cozinha dos faroleiros",
+      "action": "click",
+      "does": "opens registo-1518.html"
+    },
+    {
+      "selector": "a[href=\"reservar-1518.html\"]",
+      "what": "Reservar: Receitas de quem espera: a cozinha dos faroleiros",
+      "action": "click",
+      "does": "abre reservar-1518.html"
+    },
+    {
+      "selector": "a[href=\"cesto.html?junta=1518\"]",
+      "what": "Juntar ao cesto: Receitas de quem espera: a cozinha dos faroleiros",
+      "action": "click",
+      "does": "junta o livro ao cesto (abre cesto.html)"
+    },
+    {
+      "selector": "a[href=\"registo-1555.html\"]",
+      "what": "O engenheiro e a tempestade",
+      "action": "click",
+      "does": "opens registo-1555.html"
+    },
+    {
+      "selector": "a[href=\"reservar-1555.html\"]",
+      "what": "Reservar: O engenheiro e a tempestade",
+      "action": "click",
+      "does": "abre reservar-1555.html"
+    },
+    {
+      "selector": "a[href=\"cesto.html?junta=1555\"]",
+      "what": "Juntar ao cesto: O engenheiro e a tempestade",
+      "action": "click",
+      "does": "junta o livro ao cesto (abre cesto.html)"
+    },
+    {
+      "selector": "a[href=\"registo-1592.html\"]",
+      "what": "Farol, cabo e rede: fotografia documental",
+      "action": "click",
+      "does": "opens registo-1592.html"
+    },
+    {
+      "selector": "a[href=\"reservar-1592.html\"]",
+      "what": "Reservar: Farol, cabo e rede: fotografia documental",
+      "action": "click",
+      "does": "abre reservar-1592.html"
+    },
+    {
+      "selector": "a[href=\"cesto.html?junta=1592\"]",
+      "what": "Juntar ao cesto: Farol, cabo e rede: fotografia documental",
+      "action": "click",
+      "does": "junta o livro ao cesto (abre cesto.html)"
+    },
+    {
+      "selector": "a[href=\"registo-1629.html\"]",
+      "what": "A luz do outro lado",
+      "action": "click",
+      "does": "opens registo-1629.html"
+    },
+    {
+      "selector": "a[href=\"reservar-1629.html\"]",
+      "what": "Reservar: A luz do outro lado",
+      "action": "click",
+      "does": "abre reservar-1629.html"
+    },
+    {
+      "selector": "a[href=\"cesto.html?junta=1629\"]",
+      "what": "Juntar ao cesto: A luz do outro lado",
+      "action": "click",
+      "does": "junta o livro ao cesto (abre cesto.html)"
+    },
+    {
+      "selector": "a[href=\"registo-1666.html\"]",
+      "what": "Aves em redor dos faróis",
+      "action": "click",
+      "does": "opens registo-1666.html"
+    },
+    {
+      "selector": "a[href=\"reservar-1666.html\"]",
+      "what": "Reservar: Aves em redor dos faróis",
+      "action": "click",
+      "does": "abre reservar-1666.html"
+    },
+    {
+      "selector": "a[href=\"cesto.html?junta=1666\"]",
+      "what": "Juntar ao cesto: Aves em redor dos faróis",
+      "action": "click",
+      "does": "junta o livro ao cesto (abre cesto.html)"
+    },
+    {
+      "selector": "a[href=\"registo-1703.html\"]",
+      "what": "Ó da guarda! Contos do mar e da barra",
+      "action": "click",
+      "does": "opens registo-1703.html"
+    },
+    {
+      "selector": "a[href=\"reservar-1703.html\"]",
+      "what": "Reservar: Ó da guarda! Contos do mar e da barra",
+      "action": "click",
+      "does": "abre reservar-1703.html"
+    },
+    {
+      "selector": "a[href=\"cesto.html?junta=1703\"]",
+      "what": "Juntar ao cesto: Ó da guarda! Contos do mar e da barra",
+      "action": "click",
+      "does": "junta o livro ao cesto (abre cesto.html)"
+    },
+    {
+      "selector": "a[href=\"registo-1740.html\"]",
+      "what": "Construir um farol de cartão",
+      "action": "click",
+      "does": "opens registo-1740.html"
+    },
+    {
+      "selector": "a[href=\"reservar-1740.html\"]",
+      "what": "Reservar: Construir um farol de cartão",
+      "action": "click",
+      "does": "abre reservar-1740.html"
+    },
+    {
+      "selector": "a[href=\"cesto.html?junta=1740\"]",
+      "what": "Juntar ao cesto: Construir um farol de cartão",
+      "action": "click",
+      "does": "junta o livro ao cesto (abre cesto.html)"
+    },
+    {
+      "selector": "a[href=\"sugestao.html\"]",
+      "what": "Sugira uma compra",
+      "action": "click",
+      "does": "opens sugestao.html"
+    },
+    {
+      "selector": "a[href=\"mailto:biblioteca@vilaserena.example.com\"]",
+      "what": "biblioteca@vilaserena.example.com",
+      "action": "click",
+      "does": "starts an e-mail to biblioteca@vilaserena.example.com"
+    }
+  ],
+  "notShown": [],
+  "private": [],
+  "steps": []
+}

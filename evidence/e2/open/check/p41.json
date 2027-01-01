@@ -1,0 +1,2320 @@
+{
+ "id": "p41",
+ "blocks": [
+  {
+   "text": "Dashboard",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "All posts",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Write new",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Categories",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Tags",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Pictures and files",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Pages",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Comments 3",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Walks calendar",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Appearance",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Extensions 2",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Members",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Settings",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Collapse menu",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Pagewell",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Fenmoor Hill Walkers",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "3 comments waiting",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Hello, Winifred",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Log out",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Write new",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Tidy Backup: your last backup is 9 days old. Back up now",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "×",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "All (18) |Published (13) |Scheduled (1) |Drafts (2) |Waiting (1) |Private (1)",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Search posts",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "With selected…",
+   "type": "value",
+   "frame": false
+  },
+  {
+   "text": "Apply",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "All categories",
+   "type": "value",
+   "frame": false
+  },
+  {
+   "text": "Filter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "18 items",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Title",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Author",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Categories",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Tags",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Comments",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Date",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Frost on the Ridgeway: pictures from Sunday",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Edit |",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Quick edit",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "| Bin | View",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Winifred",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Walk reports",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "winter, ridgeway",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "6",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Published",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "14 Feb 2026 at 9:12 am",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Who has my blue thermos?",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Edit |",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Quick edit",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "| Bin | View",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Osric",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Odds and ends",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "lost things",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "14",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Published",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "13 Feb 2026 at 6:40 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Spring programme 2026 — Draft",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Edit |",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Quick edit",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "| Bin | Preview",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Winifred",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Programme",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "—",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "—",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Draft",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Last changed 12 Feb 2026",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "New stile at Crook’s Piece",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Edit |",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Quick edit",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "| Bin | View",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Halima",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Paths",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "stiles, ottermere",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "3",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Published",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "10 Feb 2026 at 8:00 am",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Boot drying: the definitive answer",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Edit |",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Quick edit",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "| Bin | View",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Osric",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Odds and ends",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "boots",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "22",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Published",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "6 Feb 2026 at 7:25 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Minutes of the annual meeting — Private",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Edit |",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Quick edit",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "| Bin | View",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Halima",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Club",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "meetings",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "—",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Private",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "3 Feb 2026 at 10:02 am",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Seventeen miles, one sandwich",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Edit |",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Quick edit",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "| Bin | View",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Winifred",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Walk reports",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "long walks",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "9",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Published",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "1 Feb 2026 at 8:44 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The path behind the quarry is closed",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Edit |",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Quick edit",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "| Bin | View",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Halima",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Paths",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "closures, arrow valley",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "5",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Published",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "28 Jan 2026 at 12:30 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Night walk, 7 March — Scheduled",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Edit |",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Quick edit",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "| Bin | Preview",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Pelham",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Programme",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "night walks",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "—",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Scheduled",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "20 Feb 2026 at 8:00 am",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "How to read a contour line",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Edit |",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Quick edit",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "| Bin | View",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Pelham",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Skills",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "maps",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "11",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Published",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "22 Jan 2026 at 5:15 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Thank you, Mr Dace",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Edit |",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Quick edit",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "| Bin | View",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Winifred",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Club",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "people",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "31",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Published",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "19 Jan 2026 at 9:00 am",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Draft: gaiters, yes or no — Draft",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Edit |",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Quick edit",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "| Bin | Preview",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Osric",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Odds and ends",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "—",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "—",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Draft",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Last changed 17 Jan 2026",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Snow, and what we learned",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Edit |",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Quick edit",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "| Bin | View",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Pelham",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Walk reports",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "winter, safety",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "8",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Published",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "12 Jan 2026 at 7:58 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Membership is due",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Edit |",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Quick edit",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "| Bin | View",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Halima",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Club",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "membership",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Published",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2 Jan 2026 at 8:00 am",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "New Year’s walk with soup",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Edit |",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Quick edit",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "| Bin | View",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Winifred",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Walk reports",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "soup, ridgeway",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "17",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Published",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "1 Jan 2026 at 6:03 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Looking for a coach driver — Pending review",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Edit |",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Quick edit",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "| Bin | Preview",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Guest: Tilda",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Club",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "—",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "—",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Waiting",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Sent in 29 Dec 2025",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "A short history of our flag",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Edit |",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Quick edit",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "| Bin | View",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Pelham",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Club",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "history",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "4",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Published",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "21 Dec 2025 at 11:10 am",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Lost: one glove, left, green",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Edit |",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Quick edit",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "| Bin | View",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Osric",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Odds and ends",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "lost things",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "6",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Published",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "15 Dec 2025 at 4:47 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "With selected…",
+   "type": "value",
+   "frame": false
+  },
+  {
+   "text": "Apply",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "18 items",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Thank you for writing with Pagewell.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Version 8.2",
+   "type": "text",
+   "frame": false
+  }
+ ],
+ "operable": [
+  {
+   "selector": "#adminmenu > li:nth-of-type(1) > a",
+   "what": "Dashboard",
+   "action": "click"
+  },
+  {
+   "selector": "#adminmenu > li:nth-of-type(2) > a",
+   "what": "Posts",
+   "action": "click"
+  },
+  {
+   "selector": "#adminmenu > li:nth-of-type(2) > ul > li:nth-of-type(1) > a",
+   "what": "All posts",
+   "action": "click"
+  },
+  {
+   "selector": "#adminmenu > li:nth-of-type(2) > ul > li:nth-of-type(2) > a",
+   "what": "Write new",
+   "action": "click"
+  },
+  {
+   "selector": "#adminmenu > li:nth-of-type(2) > ul > li:nth-of-type(3) > a",
+   "what": "Categories",
+   "action": "click"
+  },
+  {
+   "selector": "#adminmenu > li:nth-of-type(2) > ul > li:nth-of-type(4) > a",
+   "what": "Tags",
+   "action": "click"
+  },
+  {
+   "selector": "#adminmenu > li:nth-of-type(3) > a",
+   "what": "Pictures and files",
+   "action": "click"
+  },
+  {
+   "selector": "#adminmenu > li:nth-of-type(4) > a",
+   "what": "Pages",
+   "action": "click"
+  },
+  {
+   "selector": "#adminmenu > li:nth-of-type(5) > a",
+   "what": "Comments3",
+   "action": "click"
+  },
+  {
+   "selector": "#adminmenu > li:nth-of-type(6) > a",
+   "what": "Walks calendar",
+   "action": "click"
+  },
+  {
+   "selector": "#adminmenu > li:nth-of-type(7) > a",
+   "what": "Appearance",
+   "action": "click"
+  },
+  {
+   "selector": "#adminmenu > li:nth-of-type(8) > a",
+   "what": "Extensions2",
+   "action": "click"
+  },
+  {
+   "selector": "#adminmenu > li:nth-of-type(9) > a",
+   "what": "Members",
+   "action": "click"
+  },
+  {
+   "selector": "#adminmenu > li:nth-of-type(10) > a",
+   "what": "Settings",
+   "action": "click"
+  },
+  {
+   "selector": "#collapse-button",
+   "what": "Collapse menu",
+   "action": "click"
+  },
+  {
+   "selector": "#pwadminbar > ul:nth-of-type(1) > li:nth-of-type(1) > a",
+   "what": "Pagewell",
+   "action": "click"
+  },
+  {
+   "selector": "#pwadminbar > ul:nth-of-type(1) > li:nth-of-type(2) > a",
+   "what": "Fenmoor Hill Walkers",
+   "action": "click"
+  },
+  {
+   "selector": "#pwadminbar > ul:nth-of-type(1) > li:nth-of-type(3) > a",
+   "what": "3 comments waiting",
+   "action": "click"
+  },
+  {
+   "selector": "#pwadminbar > ul:nth-of-type(2) > li:nth-of-type(1) > a",
+   "what": "Hello, Winifred",
+   "action": "click"
+  },
+  {
+   "selector": "#pwadminbar > ul:nth-of-type(2) > li:nth-of-type(2) > a",
+   "what": "Log out",
+   "action": "click"
+  },
+  {
+   "selector": "#pwbody-content > a",
+   "what": "Write new",
+   "action": "click"
+  },
+  {
+   "selector": "#backup-nag > p > a",
+   "what": "Back up now",
+   "action": "click"
+  },
+  {
+   "selector": "#backup-nag > button",
+   "what": "Hide this message",
+   "action": "click"
+  },
+  {
+   "selector": "#pwbody-content > ul > li:nth-of-type(1) > a",
+   "what": "All (18)",
+   "action": "click"
+  },
+  {
+   "selector": "#pwbody-content > ul > li:nth-of-type(2) > a",
+   "what": "Published (13)",
+   "action": "click"
+  },
+  {
+   "selector": "#pwbody-content > ul > li:nth-of-type(3) > a",
+   "what": "Scheduled (1)",
+   "action": "click"
+  },
+  {
+   "selector": "#pwbody-content > ul > li:nth-of-type(4) > a",
+   "what": "Drafts (2)",
+   "action": "click"
+  },
+  {
+   "selector": "#pwbody-content > ul > li:nth-of-type(5) > a",
+   "what": "Waiting (1)",
+   "action": "click"
+  },
+  {
+   "selector": "#pwbody-content > ul > li:nth-of-type(6) > a",
+   "what": "Private (1)",
+   "action": "click"
+  },
+  {
+   "selector": "#post-search-input",
+   "what": "Search posts:",
+   "action": "fill"
+  },
+  {
+   "selector": "#search-submit",
+   "what": "Search posts",
+   "action": "click"
+  },
+  {
+   "selector": "#bulk-action-selector-top",
+   "what": "With selected… (above)",
+   "action": "choose"
+  },
+  {
+   "selector": "#doaction",
+   "what": "Apply",
+   "action": "click"
+  },
+  {
+   "selector": "#cat",
+   "what": "All categories",
+   "action": "choose"
+  },
+  {
+   "selector": "#post-query-submit",
+   "what": "Filter",
+   "action": "click"
+  },
+  {
+   "selector": "#cb-select-all-1",
+   "what": "Select all",
+   "action": "check"
+  },
+  {
+   "selector": "#cb-select-2291",
+   "what": "Select Frost on the Ridgeway: pictures from Sunday",
+   "action": "check"
+  },
+  {
+   "selector": "#post-2291 > td:nth-of-type(1) > strong > a",
+   "what": "“Frost on the Ridgeway: pictures from Sunday” (Edit)",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2291 > td:nth-of-type(1) > div > span:nth-of-type(1) > a",
+   "what": "Edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2291 > td:nth-of-type(1) > div > span:nth-of-type(2) > button",
+   "what": "Quick edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2291 > td:nth-of-type(1) > div > span:nth-of-type(3) > a",
+   "what": "Bin",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2291 > td:nth-of-type(1) > div > span:nth-of-type(4) > a",
+   "what": "View",
+   "action": "click"
+  },
+  {
+   "selector": "#cb-select-2284",
+   "what": "Select Who has my blue thermos?",
+   "action": "check"
+  },
+  {
+   "selector": "#post-2284 > td:nth-of-type(1) > strong > a",
+   "what": "“Who has my blue thermos?” (Edit)",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2284 > td:nth-of-type(1) > div > span:nth-of-type(1) > a",
+   "what": "Edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2284 > td:nth-of-type(1) > div > span:nth-of-type(2) > button",
+   "what": "Quick edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2284 > td:nth-of-type(1) > div > span:nth-of-type(3) > a",
+   "what": "Bin",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2284 > td:nth-of-type(1) > div > span:nth-of-type(4) > a",
+   "what": "View",
+   "action": "click"
+  },
+  {
+   "selector": "#cb-select-2277",
+   "what": "Select Spring programme 2026",
+   "action": "check"
+  },
+  {
+   "selector": "#post-2277 > td:nth-of-type(1) > strong > a",
+   "what": "“Spring programme 2026” (Edit)",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2277 > td:nth-of-type(1) > div > span:nth-of-type(1) > a",
+   "what": "Edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2277 > td:nth-of-type(1) > div > span:nth-of-type(2) > button",
+   "what": "Quick edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2277 > td:nth-of-type(1) > div > span:nth-of-type(3) > a",
+   "what": "Bin",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2277 > td:nth-of-type(1) > div > span:nth-of-type(4) > a",
+   "what": "Preview",
+   "action": "click"
+  },
+  {
+   "selector": "#cb-select-2270",
+   "what": "Select New stile at Crook’s Piece",
+   "action": "check"
+  },
+  {
+   "selector": "#post-2270 > td:nth-of-type(1) > strong > a",
+   "what": "“New stile at Crook’s Piece” (Edit)",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2270 > td:nth-of-type(1) > div > span:nth-of-type(1) > a",
+   "what": "Edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2270 > td:nth-of-type(1) > div > span:nth-of-type(2) > button",
+   "what": "Quick edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2270 > td:nth-of-type(1) > div > span:nth-of-type(3) > a",
+   "what": "Bin",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2270 > td:nth-of-type(1) > div > span:nth-of-type(4) > a",
+   "what": "View",
+   "action": "click"
+  },
+  {
+   "selector": "#cb-select-2263",
+   "what": "Select Boot drying: the definitive answer",
+   "action": "check"
+  },
+  {
+   "selector": "#post-2263 > td:nth-of-type(1) > strong > a",
+   "what": "“Boot drying: the definitive answer” (Edit)",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2263 > td:nth-of-type(1) > div > span:nth-of-type(1) > a",
+   "what": "Edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2263 > td:nth-of-type(1) > div > span:nth-of-type(2) > button",
+   "what": "Quick edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2263 > td:nth-of-type(1) > div > span:nth-of-type(3) > a",
+   "what": "Bin",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2263 > td:nth-of-type(1) > div > span:nth-of-type(4) > a",
+   "what": "View",
+   "action": "click"
+  },
+  {
+   "selector": "#cb-select-2256",
+   "what": "Select Minutes of the annual meeting",
+   "action": "check"
+  },
+  {
+   "selector": "#post-2256 > td:nth-of-type(1) > strong > a",
+   "what": "“Minutes of the annual meeting” (Edit)",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2256 > td:nth-of-type(1) > div > span:nth-of-type(1) > a",
+   "what": "Edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2256 > td:nth-of-type(1) > div > span:nth-of-type(2) > button",
+   "what": "Quick edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2256 > td:nth-of-type(1) > div > span:nth-of-type(3) > a",
+   "what": "Bin",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2256 > td:nth-of-type(1) > div > span:nth-of-type(4) > a",
+   "what": "View",
+   "action": "click"
+  },
+  {
+   "selector": "#cb-select-2249",
+   "what": "Select Seventeen miles, one sandwich",
+   "action": "check"
+  },
+  {
+   "selector": "#post-2249 > td:nth-of-type(1) > strong > a",
+   "what": "“Seventeen miles, one sandwich” (Edit)",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2249 > td:nth-of-type(1) > div > span:nth-of-type(1) > a",
+   "what": "Edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2249 > td:nth-of-type(1) > div > span:nth-of-type(2) > button",
+   "what": "Quick edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2249 > td:nth-of-type(1) > div > span:nth-of-type(3) > a",
+   "what": "Bin",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2249 > td:nth-of-type(1) > div > span:nth-of-type(4) > a",
+   "what": "View",
+   "action": "click"
+  },
+  {
+   "selector": "#cb-select-2242",
+   "what": "Select The path behind the quarry is closed",
+   "action": "check"
+  },
+  {
+   "selector": "#post-2242 > td:nth-of-type(1) > strong > a",
+   "what": "“The path behind the quarry is closed” (Edit)",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2242 > td:nth-of-type(1) > div > span:nth-of-type(1) > a",
+   "what": "Edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2242 > td:nth-of-type(1) > div > span:nth-of-type(2) > button",
+   "what": "Quick edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2242 > td:nth-of-type(1) > div > span:nth-of-type(3) > a",
+   "what": "Bin",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2242 > td:nth-of-type(1) > div > span:nth-of-type(4) > a",
+   "what": "View",
+   "action": "click"
+  },
+  {
+   "selector": "#cb-select-2235",
+   "what": "Select Night walk, 7 March",
+   "action": "check"
+  },
+  {
+   "selector": "#post-2235 > td:nth-of-type(1) > strong > a",
+   "what": "“Night walk, 7 March” (Edit)",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2235 > td:nth-of-type(1) > div > span:nth-of-type(1) > a",
+   "what": "Edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2235 > td:nth-of-type(1) > div > span:nth-of-type(2) > button",
+   "what": "Quick edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2235 > td:nth-of-type(1) > div > span:nth-of-type(3) > a",
+   "what": "Bin",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2235 > td:nth-of-type(1) > div > span:nth-of-type(4) > a",
+   "what": "Preview",
+   "action": "click"
+  },
+  {
+   "selector": "#cb-select-2228",
+   "what": "Select How to read a contour line",
+   "action": "check"
+  },
+  {
+   "selector": "#post-2228 > td:nth-of-type(1) > strong > a",
+   "what": "“How to read a contour line” (Edit)",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2228 > td:nth-of-type(1) > div > span:nth-of-type(1) > a",
+   "what": "Edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2228 > td:nth-of-type(1) > div > span:nth-of-type(2) > button",
+   "what": "Quick edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2228 > td:nth-of-type(1) > div > span:nth-of-type(3) > a",
+   "what": "Bin",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2228 > td:nth-of-type(1) > div > span:nth-of-type(4) > a",
+   "what": "View",
+   "action": "click"
+  },
+  {
+   "selector": "#cb-select-2221",
+   "what": "Select Thank you, Mr Dace",
+   "action": "check"
+  },
+  {
+   "selector": "#post-2221 > td:nth-of-type(1) > strong > a",
+   "what": "“Thank you, Mr Dace” (Edit)",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2221 > td:nth-of-type(1) > div > span:nth-of-type(1) > a",
+   "what": "Edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2221 > td:nth-of-type(1) > div > span:nth-of-type(2) > button",
+   "what": "Quick edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2221 > td:nth-of-type(1) > div > span:nth-of-type(3) > a",
+   "what": "Bin",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2221 > td:nth-of-type(1) > div > span:nth-of-type(4) > a",
+   "what": "View",
+   "action": "click"
+  },
+  {
+   "selector": "#cb-select-2214",
+   "what": "Select Draft: gaiters, yes or no",
+   "action": "check"
+  },
+  {
+   "selector": "#post-2214 > td:nth-of-type(1) > strong > a",
+   "what": "“Draft: gaiters, yes or no” (Edit)",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2214 > td:nth-of-type(1) > div > span:nth-of-type(1) > a",
+   "what": "Edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2214 > td:nth-of-type(1) > div > span:nth-of-type(2) > button",
+   "what": "Quick edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2214 > td:nth-of-type(1) > div > span:nth-of-type(3) > a",
+   "what": "Bin",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2214 > td:nth-of-type(1) > div > span:nth-of-type(4) > a",
+   "what": "Preview",
+   "action": "click"
+  },
+  {
+   "selector": "#cb-select-2207",
+   "what": "Select Snow, and what we learned",
+   "action": "check"
+  },
+  {
+   "selector": "#post-2207 > td:nth-of-type(1) > strong > a",
+   "what": "“Snow, and what we learned” (Edit)",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2207 > td:nth-of-type(1) > div > span:nth-of-type(1) > a",
+   "what": "Edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2207 > td:nth-of-type(1) > div > span:nth-of-type(2) > button",
+   "what": "Quick edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2207 > td:nth-of-type(1) > div > span:nth-of-type(3) > a",
+   "what": "Bin",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2207 > td:nth-of-type(1) > div > span:nth-of-type(4) > a",
+   "what": "View",
+   "action": "click"
+  },
+  {
+   "selector": "#cb-select-2200",
+   "what": "Select Membership is due",
+   "action": "check"
+  },
+  {
+   "selector": "#post-2200 > td:nth-of-type(1) > strong > a",
+   "what": "“Membership is due” (Edit)",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2200 > td:nth-of-type(1) > div > span:nth-of-type(1) > a",
+   "what": "Edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2200 > td:nth-of-type(1) > div > span:nth-of-type(2) > button",
+   "what": "Quick edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2200 > td:nth-of-type(1) > div > span:nth-of-type(3) > a",
+   "what": "Bin",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2200 > td:nth-of-type(1) > div > span:nth-of-type(4) > a",
+   "what": "View",
+   "action": "click"
+  },
+  {
+   "selector": "#cb-select-2193",
+   "what": "Select New Year’s walk with soup",
+   "action": "check"
+  },
+  {
+   "selector": "#post-2193 > td:nth-of-type(1) > strong > a",
+   "what": "“New Year’s walk with soup” (Edit)",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2193 > td:nth-of-type(1) > div > span:nth-of-type(1) > a",
+   "what": "Edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2193 > td:nth-of-type(1) > div > span:nth-of-type(2) > button",
+   "what": "Quick edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2193 > td:nth-of-type(1) > div > span:nth-of-type(3) > a",
+   "what": "Bin",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2193 > td:nth-of-type(1) > div > span:nth-of-type(4) > a",
+   "what": "View",
+   "action": "click"
+  },
+  {
+   "selector": "#cb-select-2186",
+   "what": "Select Looking for a coach driver",
+   "action": "check"
+  },
+  {
+   "selector": "#post-2186 > td:nth-of-type(1) > strong > a",
+   "what": "“Looking for a coach driver” (Edit)",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2186 > td:nth-of-type(1) > div > span:nth-of-type(1) > a",
+   "what": "Edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2186 > td:nth-of-type(1) > div > span:nth-of-type(2) > button",
+   "what": "Quick edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2186 > td:nth-of-type(1) > div > span:nth-of-type(3) > a",
+   "what": "Bin",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2186 > td:nth-of-type(1) > div > span:nth-of-type(4) > a",
+   "what": "Preview",
+   "action": "click"
+  },
+  {
+   "selector": "#cb-select-2179",
+   "what": "Select A short history of our flag",
+   "action": "check"
+  },
+  {
+   "selector": "#post-2179 > td:nth-of-type(1) > strong > a",
+   "what": "“A short history of our flag” (Edit)",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2179 > td:nth-of-type(1) > div > span:nth-of-type(1) > a",
+   "what": "Edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2179 > td:nth-of-type(1) > div > span:nth-of-type(2) > button",
+   "what": "Quick edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2179 > td:nth-of-type(1) > div > span:nth-of-type(3) > a",
+   "what": "Bin",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2179 > td:nth-of-type(1) > div > span:nth-of-type(4) > a",
+   "what": "View",
+   "action": "click"
+  },
+  {
+   "selector": "#cb-select-2172",
+   "what": "Select Lost: one glove, left, green",
+   "action": "check"
+  },
+  {
+   "selector": "#post-2172 > td:nth-of-type(1) > strong > a",
+   "what": "“Lost: one glove, left, green” (Edit)",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2172 > td:nth-of-type(1) > div > span:nth-of-type(1) > a",
+   "what": "Edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2172 > td:nth-of-type(1) > div > span:nth-of-type(2) > button",
+   "what": "Quick edit",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2172 > td:nth-of-type(1) > div > span:nth-of-type(3) > a",
+   "what": "Bin",
+   "action": "click"
+  },
+  {
+   "selector": "#post-2172 > td:nth-of-type(1) > div > span:nth-of-type(4) > a",
+   "what": "View",
+   "action": "click"
+  },
+  {
+   "selector": "#bulk-action-selector-bottom",
+   "what": "With selected… (below)",
+   "action": "choose"
+  },
+  {
+   "selector": "#doaction2",
+   "what": "Apply",
+   "action": "click"
+  },
+  {
+   "selector": "#pwfooter > p:nth-of-type(1) > a",
+   "what": "Pagewell",
+   "action": "click"
+  }
+ ],
+ "links": [
+  {
+   "text": "Dashboard",
+   "address": "dashboard.html"
+  },
+  {
+   "text": "Posts",
+   "address": "edit.html"
+  },
+  {
+   "text": "All posts",
+   "address": "index.html"
+  },
+  {
+   "text": "Write new",
+   "address": "post-new.html"
+  },
+  {
+   "text": "Categories",
+   "address": "categories.html"
+  },
+  {
+   "text": "Tags",
+   "address": "tags.html"
+  },
+  {
+   "text": "Pictures and files",
+   "address": "upload.html"
+  },
+  {
+   "text": "Pages",
+   "address": "edit-page.html"
+  },
+  {
+   "text": "Comments3",
+   "address": "edit-comments.html"
+  },
+  {
+   "text": "Walks calendar",
+   "address": "events.html"
+  },
+  {
+   "text": "Appearance",
+   "address": "themes.html"
+  },
+  {
+   "text": "Extensions2",
+   "address": "plugins.html"
+  },
+  {
+   "text": "Members",
+   "address": "users.html"
+  },
+  {
+   "text": "Settings",
+   "address": "options.html"
+  },
+  {
+   "text": "Pagewell",
+   "address": "about.html"
+  },
+  {
+   "text": "Fenmoor Hill Walkers",
+   "address": "site.html"
+  },
+  {
+   "text": "3 comments waiting",
+   "address": "edit-comments.html#pending"
+  },
+  {
+   "text": "Hello, Winifred",
+   "address": "profile.html"
+  },
+  {
+   "text": "Log out",
+   "address": "logout.html"
+  },
+  {
+   "text": "Write new",
+   "address": "post-new.html#top"
+  },
+  {
+   "text": "Back up now",
+   "address": "backup.html"
+  },
+  {
+   "text": "All (18)",
+   "address": "#"
+  },
+  {
+   "text": "Published (13)",
+   "address": "#"
+  },
+  {
+   "text": "Scheduled (1)",
+   "address": "#"
+  },
+  {
+   "text": "Drafts (2)",
+   "address": "#"
+  },
+  {
+   "text": "Waiting (1)",
+   "address": "#"
+  },
+  {
+   "text": "Private (1)",
+   "address": "#"
+  },
+  {
+   "text": "Frost on the Ridgeway: pictures from Sunday",
+   "address": "post-2291.html"
+  },
+  {
+   "text": "Edit",
+   "address": "post-2291.html#edit"
+  },
+  {
+   "text": "Bin",
+   "address": "#"
+  },
+  {
+   "text": "View",
+   "address": "view-2291.html"
+  },
+  {
+   "text": "Who has my blue thermos?",
+   "address": "post-2284.html"
+  },
+  {
+   "text": "Edit",
+   "address": "post-2284.html#edit"
+  },
+  {
+   "text": "Bin",
+   "address": "#"
+  },
+  {
+   "text": "View",
+   "address": "view-2284.html"
+  },
+  {
+   "text": "Spring programme 2026",
+   "address": "post-2277.html"
+  },
+  {
+   "text": "Edit",
+   "address": "post-2277.html#edit"
+  },
+  {
+   "text": "Bin",
+   "address": "#"
+  },
+  {
+   "text": "Preview",
+   "address": "view-2277.html"
+  },
+  {
+   "text": "New stile at Crook’s Piece",
+   "address": "post-2270.html"
+  },
+  {
+   "text": "Edit",
+   "address": "post-2270.html#edit"
+  },
+  {
+   "text": "Bin",
+   "address": "#"
+  },
+  {
+   "text": "View",
+   "address": "view-2270.html"
+  },
+  {
+   "text": "Boot drying: the definitive answer",
+   "address": "post-2263.html"
+  },
+  {
+   "text": "Edit",
+   "address": "post-2263.html#edit"
+  },
+  {
+   "text": "Bin",
+   "address": "#"
+  },
+  {
+   "text": "View",
+   "address": "view-2263.html"
+  },
+  {
+   "text": "Minutes of the annual meeting",
+   "address": "post-2256.html"
+  },
+  {
+   "text": "Edit",
+   "address": "post-2256.html#edit"
+  },
+  {
+   "text": "Bin",
+   "address": "#"
+  },
+  {
+   "text": "View",
+   "address": "view-2256.html"
+  },
+  {
+   "text": "Seventeen miles, one sandwich",
+   "address": "post-2249.html"
+  },
+  {
+   "text": "Edit",
+   "address": "post-2249.html#edit"
+  },
+  {
+   "text": "Bin",
+   "address": "#"
+  },
+  {
+   "text": "View",
+   "address": "view-2249.html"
+  },
+  {
+   "text": "The path behind the quarry is closed",
+   "address": "post-2242.html"
+  },
+  {
+   "text": "Edit",
+   "address": "post-2242.html#edit"
+  },
+  {
+   "text": "Bin",
+   "address": "#"
+  },
+  {
+   "text": "View",
+   "address": "view-2242.html"
+  },
+  {
+   "text": "Night walk, 7 March",
+   "address": "post-2235.html"
+  },
+  {
+   "text": "Edit",
+   "address": "post-2235.html#edit"
+  },
+  {
+   "text": "Bin",
+   "address": "#"
+  },
+  {
+   "text": "Preview",
+   "address": "view-2235.html"
+  },
+  {
+   "text": "How to read a contour line",
+   "address": "post-2228.html"
+  },
+  {
+   "text": "Edit",
+   "address": "post-2228.html#edit"
+  },
+  {
+   "text": "Bin",
+   "address": "#"
+  },
+  {
+   "text": "View",
+   "address": "view-2228.html"
+  },
+  {
+   "text": "Thank you, Mr Dace",
+   "address": "post-2221.html"
+  },
+  {
+   "text": "Edit",
+   "address": "post-2221.html#edit"
+  },
+  {
+   "text": "Bin",
+   "address": "#"
+  },
+  {
+   "text": "View",
+   "address": "view-2221.html"
+  },
+  {
+   "text": "Draft: gaiters, yes or no",
+   "address": "post-2214.html"
+  },
+  {
+   "text": "Edit",
+   "address": "post-2214.html#edit"
+  },
+  {
+   "text": "Bin",
+   "address": "#"
+  },
+  {
+   "text": "Preview",
+   "address": "view-2214.html"
+  },
+  {
+   "text": "Snow, and what we learned",
+   "address": "post-2207.html"
+  },
+  {
+   "text": "Edit",
+   "address": "post-2207.html#edit"
+  },
+  {
+   "text": "Bin",
+   "address": "#"
+  },
+  {
+   "text": "View",
+   "address": "view-2207.html"
+  },
+  {
+   "text": "Membership is due",
+   "address": "post-2200.html"
+  },
+  {
+   "text": "Edit",
+   "address": "post-2200.html#edit"
+  },
+  {
+   "text": "Bin",
+   "address": "#"
+  },
+  {
+   "text": "View",
+   "address": "view-2200.html"
+  },
+  {
+   "text": "New Year’s walk with soup",
+   "address": "post-2193.html"
+  },
+  {
+   "text": "Edit",
+   "address": "post-2193.html#edit"
+  },
+  {
+   "text": "Bin",
+   "address": "#"
+  },
+  {
+   "text": "View",
+   "address": "view-2193.html"
+  },
+  {
+   "text": "Looking for a coach driver",
+   "address": "post-2186.html"
+  },
+  {
+   "text": "Edit",
+   "address": "post-2186.html#edit"
+  },
+  {
+   "text": "Bin",
+   "address": "#"
+  },
+  {
+   "text": "Preview",
+   "address": "view-2186.html"
+  },
+  {
+   "text": "A short history of our flag",
+   "address": "post-2179.html"
+  },
+  {
+   "text": "Edit",
+   "address": "post-2179.html#edit"
+  },
+  {
+   "text": "Bin",
+   "address": "#"
+  },
+  {
+   "text": "View",
+   "address": "view-2179.html"
+  },
+  {
+   "text": "Lost: one glove, left, green",
+   "address": "post-2172.html"
+  },
+  {
+   "text": "Edit",
+   "address": "post-2172.html#edit"
+  },
+  {
+   "text": "Bin",
+   "address": "#"
+  },
+  {
+   "text": "View",
+   "address": "view-2172.html"
+  },
+  {
+   "text": "Pagewell",
+   "address": "https://pagewell.example.com/"
+  }
+ ],
+ "hidden": [
+  "Hide this message",
+  "Search posts:",
+  "Choose what to do with the selected posts",
+  "Move to bin",
+  "Turn into drafts",
+  "Filter by category",
+  "Select all",
+  "Select Frost on the Ridgeway: pictures from Sunday",
+  "Select Who has my blue thermos?",
+  "Select Spring programme 2026",
+  "Select New stile at Crook’s Piece",
+  "Select Boot drying: the definitive answer",
+  "Select Minutes of the annual meeting",
+  "Select Seventeen miles, one sandwich",
+  "Select The path behind the quarry is closed",
+  "Select Night walk, 7 March",
+  "Select How to read a contour line",
+  "Select Thank you, Mr Dace",
+  "Select Draft: gaiters, yes or no",
+  "Select Snow, and what we learned",
+  "Select Membership is due",
+  "Select New Year’s walk with soup",
+  "Select Looking for a coach driver",
+  "Select A short history of our flag",
+  "Select Lost: one glove, left, green",
+  "Category",
+  "Allow comments",
+  "Update",
+  "Cancel",
+  "Posts ‹ Fenmoor Hill Walkers — Pagewell",
+  "tr.hentry",
+  "No posts found.",
+  "tr.status-",
+  "moved to the bin.",
+  "Undo",
+  "tr.status-published",
+  "brought back.",
+  "doaction2",
+  "Please select at least one post and what to do with it.",
+  "Last changed just now",
+  "post is now a draft.",
+  "posts are now drafts."
+ ],
+ "names": [
+  "Main menu",
+  "“Frost on the Ridgeway: pictures from Sunday” (Edit)",
+  "“Who has my blue thermos?” (Edit)",
+  "“Spring programme 2026” (Edit)",
+  "“New stile at Crook’s Piece” (Edit)",
+  "“Boot drying: the definitive answer” (Edit)",
+  "“Minutes of the annual meeting” (Edit)",
+  "“Seventeen miles, one sandwich” (Edit)",
+  "“The path behind the quarry is closed” (Edit)",
+  "“Night walk, 7 March” (Edit)",
+  "“How to read a contour line” (Edit)",
+  "“Thank you, Mr Dace” (Edit)",
+  "“Draft: gaiters, yes or no” (Edit)",
+  "“Snow, and what we learned” (Edit)",
+  "“Membership is due” (Edit)",
+  "“New Year’s walk with soup” (Edit)",
+  "“Looking for a coach driver” (Edit)",
+  "“A short history of our flag” (Edit)",
+  "“Lost: one glove, left, green” (Edit)"
+ ],
+ "private": []
+}

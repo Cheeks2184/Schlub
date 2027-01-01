@@ -1,0 +1,291 @@
+{
+  "id": "p15",
+  "kind": "shop",
+  "origin": "agency",
+  "size": "medium",
+  "responds": true,
+  "facts": [
+    "Tout est mis en boîte à la main, le jour de la pêche.",
+    "Livraison offerte dès 45 €",
+    "6,90 €",
+    "Vieillies deux ans, à retourner tous les six mois. 115 g",
+    "Crème de Saint-Jacques",
+    "De retour en mai",
+    "Soupe de poissons de roche",
+    "Six conserves et un torchon, pour un week-end sans sortir.",
+    "Le mardi et le jeudi à 10 h 30, d’avril à septembre.",
+    "gratuit avant 12 ans",
+    "4 quai des Goémons, Port-Lannec"
+  ],
+  "operable": [
+    {
+      "selector": "a[href=\"histoire.html\"]",
+      "what": "La maison",
+      "action": "click",
+      "does": "opens histoire.html"
+    },
+    {
+      "selector": "a[href=\"boutique.html\"]",
+      "what": "Boutique",
+      "action": "click",
+      "does": "opens boutique.html"
+    },
+    {
+      "selector": "a[href=\"recettes.html\"]",
+      "what": "Recettes",
+      "action": "click",
+      "does": "opens recettes.html"
+    },
+    {
+      "selector": "a[href=\"accueil.html\"]",
+      "what": "Kerbrune",
+      "action": "click",
+      "does": "opens accueil.html"
+    },
+    {
+      "selector": "a[href=\"points-de-vente.html\"]",
+      "what": "Nous trouver",
+      "action": "click",
+      "does": "opens points-de-vente.html"
+    },
+    {
+      "selector": "a[href=\"sardines-huile-olive.html\"]",
+      "what": "Sardines à l’huile d’olive",
+      "action": "click",
+      "does": "opens sardines-huile-olive.html"
+    },
+    {
+      "selector": "a[href=\"sardines-piment.html\"]",
+      "what": "Sardines au piment fumé",
+      "action": "click",
+      "does": "opens sardines-piment.html"
+    },
+    {
+      "selector": "a[href=\"sardines-millesime-2023.html\"]",
+      "what": "Millésime 2023",
+      "action": "click",
+      "does": "opens sardines-millesime-2023.html"
+    },
+    {
+      "selector": "a[href=\"rillettes-maquereau.html\"]",
+      "what": "Rillettes de maquereau",
+      "action": "click",
+      "does": "opens rillettes-maquereau.html"
+    },
+    {
+      "selector": "a[href=\"creme-saint-jacques.html\"]",
+      "what": "Crème de Saint-Jacques",
+      "action": "click",
+      "does": "opens creme-saint-jacques.html"
+    },
+    {
+      "selector": "a[href=\"tartare-algues.html\"]",
+      "what": "Tartare d’algues",
+      "action": "click",
+      "does": "opens tartare-algues.html"
+    },
+    {
+      "selector": "a[href=\"soupe-de-poissons.html\"]",
+      "what": "Soupe de poissons de roche",
+      "action": "click",
+      "does": "opens soupe-de-poissons.html"
+    },
+    {
+      "selector": "a[href=\"bisque-araignee.html\"]",
+      "what": "Bisque d’araignée de mer",
+      "action": "click",
+      "does": "opens bisque-araignee.html"
+    },
+    {
+      "selector": "a[href=\"coffret-tempete.html\"]",
+      "what": "Coffret Gros Temps",
+      "action": "click",
+      "does": "opens coffret-tempete.html"
+    },
+    {
+      "selector": "a[href=\"visites.html\"]",
+      "what": "Réserver une visite",
+      "action": "click",
+      "does": "opens visites.html"
+    },
+    {
+      "selector": "input[name=\"email\"]",
+      "what": "Votre adresse e-mail",
+      "action": "fill",
+      "does": "reçoit l’adresse e-mail"
+    },
+    {
+      "selector": ".js-news button",
+      "what": "Je m’inscris",
+      "action": "click",
+      "does": "inscrit à la lettre"
+    },
+    {
+      "selector": "a[href=\"livraison.html\"]",
+      "what": "Livraison et retours",
+      "action": "click",
+      "does": "opens livraison.html"
+    },
+    {
+      "selector": "a[href=\"professionnels.html\"]",
+      "what": "Espace professionnels",
+      "action": "click",
+      "does": "opens professionnels.html"
+    },
+    {
+      "selector": "a[href=\"mentions-legales.html\"]",
+      "what": "Mentions légales",
+      "action": "click",
+      "does": "opens mentions-legales.html"
+    },
+    {
+      "selector": "a[href=\"cgv.html\"]",
+      "what": "Conditions de vente",
+      "action": "click",
+      "does": "opens cgv.html"
+    },
+    {
+      "selector": "div.k-cart",
+      "what": "Panier",
+      "action": "click",
+      "does": "ouvre le panier"
+    },
+    {
+      "selector": "section:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1)",
+      "what": "Tout",
+      "action": "click",
+      "does": "affiche tous les produits"
+    },
+    {
+      "selector": "div:nth-of-type(1) > div:nth-of-type(2)",
+      "what": "Sardines",
+      "action": "click",
+      "does": "affiche seulement les sardines"
+    },
+    {
+      "selector": "div:nth-of-type(1) > div:nth-of-type(3)",
+      "what": "À tartiner",
+      "action": "click",
+      "does": "affiche seulement les produits à tartiner"
+    },
+    {
+      "selector": "div:nth-of-type(4)",
+      "what": "Soupes",
+      "action": "click",
+      "does": "affiche seulement les soupes"
+    },
+    {
+      "selector": "article:nth-of-type(1) > div > div",
+      "what": "Ajouter : Sardines à l’huile d’olive",
+      "action": "click",
+      "does": "ajoute le produit et ouvre le panier"
+    },
+    {
+      "selector": "article:nth-of-type(2) > div > div",
+      "what": "Ajouter : Sardines au piment fumé",
+      "action": "click",
+      "does": "ajoute le produit et ouvre le panier"
+    },
+    {
+      "selector": "article:nth-of-type(3) > div > div",
+      "what": "Ajouter : Millésime 2023",
+      "action": "click",
+      "does": "ajoute le produit et ouvre le panier"
+    },
+    {
+      "selector": "article:nth-of-type(4) > div > div",
+      "what": "Ajouter : Rillettes de maquereau",
+      "action": "click",
+      "does": "ajoute le produit et ouvre le panier"
+    },
+    {
+      "selector": "article:nth-of-type(5) > div > div",
+      "what": "Ajouter : Crème de Saint-Jacques",
+      "action": "click",
+      "does": "ajoute le produit et ouvre le panier"
+    },
+    {
+      "selector": "article:nth-of-type(7) > div > div",
+      "what": "Ajouter : Soupe de poissons de roche",
+      "action": "click",
+      "does": "ajoute le produit et ouvre le panier"
+    },
+    {
+      "selector": "article:nth-of-type(8) > div > div",
+      "what": "Ajouter : Bisque d’araignée de mer",
+      "action": "click",
+      "does": "ajoute le produit et ouvre le panier"
+    },
+    {
+      "selector": "article:nth-of-type(9) > div > div",
+      "what": "Ajouter : Coffret Gros Temps",
+      "action": "click",
+      "does": "ajoute le produit et ouvre le panier"
+    }
+  ],
+  "notShown": [
+    "Votre panier est vide pour l’instant.",
+    "Commander",
+    "Merci, à la prochaine marée."
+  ],
+  "private": [],
+  "steps": [
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": ".k-card:nth-child(4) .js-add"
+        },
+        {
+          "type": "click",
+          "selector": ".k-qty [data-d=\"1\"]"
+        }
+      ],
+      "result": "11,60 €",
+      "gone": null,
+      "withinMs": 700,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": ".k-chip[data-f=\"soupe\"]"
+        }
+      ],
+      "result": null,
+      "gone": "Crème de Saint-Jacques",
+      "withinMs": 600,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": ".js-cart"
+        }
+      ],
+      "result": "Votre panier est vide pour l’instant.",
+      "gone": null,
+      "withinMs": 900,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "fill",
+          "selector": ".js-news input",
+          "value": "yann.leroux@example.com"
+        },
+        {
+          "type": "click",
+          "selector": ".js-news button"
+        }
+      ],
+      "result": "Merci, à la prochaine marée.",
+      "gone": null,
+      "withinMs": 1000,
+      "opens": null
+    }
+  ]
+}

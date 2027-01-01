@@ -154,7 +154,7 @@ S5 implements the [policy enforcement](#policy-enforcement) rules for broader br
 
 ### Preparing the review
 
-**Approved in [D18](decisions/D18-page-interface.md) to run beside S13b, once assigned. Documents only: no code, no build option, no public connection.** Finding a reviewer takes time and does not depend on the page interface. The package holds:
+**Approved in [D18](decisions/D18-page-interface.md) to run beside S13b, once assigned. Documents only: no code, no build option, no public connection.** Finding a reviewer takes time and does not depend on the page interface. The package is **[drafted](public-web-review.md)** and waits for a reviewer. It holds:
 
 1. **Threat model:** who attacks, what they can reach, and what root-free mode does not stop, starting from the list above.
 2. **Address matrix:** every class, in every notation, with the expected answer.

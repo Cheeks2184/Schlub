@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<meta http-equiv="Pragma" content="no-cache">
+<title>NB-R410 Wireless Router</title>
+<link rel="stylesheet" href="ui.css">
+<script src="ui.js"></script>
+</head>
+<body onload="init()">
+<div id="banner"><span id="model">NB-R410</span> <span>300M Wireless Router</span><span id="fw">Firmware 1.3.11 Build 140612 &nbsp; <a href="logout.html">Logout</a></span></div>
+<div id="menu">
+<a href="javascript:go('status')" id="m_status">Status</a>
+<a href="javascript:go('wan')" id="m_wan">Internet</a>
+<a href="javascript:go('wlan')" id="m_wlan" class="on">Wireless</a>
+<a href="javascript:go('dhcp')" id="m_dhcp">Connected devices</a>
+<a href="javascript:go('sys')" id="m_sys">System tools</a>
+</div>
+<div id="content">
+<form name="wlan" id="p_wlan" onsubmit="return saveWlan()">
+<h1>Wireless Settings</h1>
+<table>
+<tr><td class="k">Wireless radio</td><td><label><input type="radio" name="en" value="1" checked> On</label> <label><input type="radio" name="en" value="0"> Off</label></td></tr>
+<tr><td class="k">Network name (SSID)</td><td><input type="text" name="ssid" value="Casa Merganser" maxlength="32" size="30"></td></tr>
+<tr><td class="k">Hide network name</td><td><input type="checkbox" name="hide"></td></tr>
+<tr><td class="k">Channel</td><td><select name="ch"><option>Auto</option><option>1</option><option selected>6</option><option>11</option></select></td></tr>
+<tr><td class="k">Security</td><td><select name="sec"><option>None (not recommended)</option><option selected>WPA2-PSK</option><option>WPA/WPA2 mixed</option></select></td></tr>
+<tr><td class="k">Password</td><td><input type="password" name="psk" value="Kettlewharf!2214" size="30"> <label><input type="checkbox" name="showpsk" onclick="this.form.psk.type=this.checked?'text':'password'"> show</label></td></tr>
+</table>
+<div class="note">Note: 8 to 63 characters. All devices have to connect again after a change.</div>
+<div class="btns"><input type="submit" value="Save"> <input type="button" value="Help" onclick="help()"></div>
+<div id="helpbox" style="display:none">Choose channel 1, 6 or 11. If a neighbour uses the same channel, the connection becomes slow. "Auto" picks the quietest channel at every start.</div>
+</form>
+<div id="p_status" style="display:none"><h1>Status</h1><table><tr><td class="k">Internet</td><td class="ok">Connected (PPPoE), 11 days 04:17:52</td></tr><tr><td class="k">IP address</td><td>203.0.113.77</td></tr><tr><td class="k">DNS</td><td>198.51.100.10, 198.51.100.11</td></tr><tr><td class="k">Received / sent</td><td>214.8 GB / 19.3 GB</td></tr></table></div>
+<form name="wan" id="p_wan" style="display:none" onsubmit="return saveWan()"><h1>Internet</h1><table><tr><td class="k">Connection type</td><td><select name="type"><option>PPPoE</option><option>Dynamic IP</option><option>Static IP</option></select></td></tr><tr><td class="k">User name</td><td><input type="text" name="usr" value="dsl88213@isp.example.com" size="30"></td></tr><tr><td class="k">Password</td><td><input type="password" name="pppw" value="q7Vt-dsl-0093" size="30"></td></tr></table><div class="btns"><input type="submit" value="Save"></div></form>
+<div id="p_dhcp" style="display:none"><h1>Connected devices</h1><table class="list"><tr><th>Name</th><th>IP address</th><th>MAC address</th><th>Since</th><th></th></tr><tr><td>laptop-vera</td><td>192.168.1.101</td><td>02-00-5E-10-4A-01</td><td>08:12</td><td><a href="#" onclick="return block(this)">Block</a></td></tr><tr><td>printer-hall</td><td>192.168.1.104</td><td>02-00-5E-10-4A-3C</td><td>11 days</td><td><a href="#" onclick="return block(this)">Block</a></td></tr><tr><td>unknown</td><td>192.168.1.117</td><td>02-00-5E-10-7F-9B</td><td>02:40</td><td><a href="#" onclick="return block(this)">Block</a></td></tr></table></div>
+<div id="p_sys" style="display:none"><h1>System tools</h1><p>Last backup of the settings: 03.05.2024</p><div class="btns"><input type="button" value="Restart router" onclick="reboot(this)"></div><p id="rb"></p></div>
+<div id="saved" style="display:none"></div>
+</div>
+<div id="foot">NB-R410 administration, 192.168.1.1 &nbsp; Serial no. 2146F00391 &nbsp; For local access only</div>
+</body>
+</html>

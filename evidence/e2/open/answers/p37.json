@@ -1,0 +1,301 @@
+{
+  "id": "p37",
+  "kind": "dashboard",
+  "origin": "generated",
+  "size": "long",
+  "responds": true,
+  "facts": [
+    "Monitoring group, County Environment Laboratory",
+    "13 of them were above the action value of 500 E. coli per 100 ml.",
+    "analysed 26 hours after they had been taken",
+    "30 cm below the surface",
+    "Rows: 160",
+    "below 250 is excellent, below 500 good, below 900 sufficient",
+    "1798",
+    "At the lakes the same rain hardly shows.",
+    "Figure 2: Rain before sampling and E. coli",
+    "ten millimetres of rain raise the count by 29 per cent",
+    "1245",
+    "The flag at Tiddon Weir was stolen twice.",
+    "Showing 1 to 25 of 160 entries",
+    "repeated because the bottle had leaked",
+    "Report compiled on 2025-10-02 06:14:55 in 41 s"
+  ],
+  "operable": [
+    {
+      "selector": "a[href=\"#summary\"]",
+      "what": "1 Summary",
+      "action": "click",
+      "does": "jumps to another part of the page"
+    },
+    {
+      "selector": "a[href=\"#data\"]",
+      "what": "2 Data",
+      "action": "click",
+      "does": "jumps to another part of the page"
+    },
+    {
+      "selector": "a[href=\"#places\"]",
+      "what": "3 Results by place",
+      "action": "click",
+      "does": "jumps to another part of the page"
+    },
+    {
+      "selector": "a[href=\"#overview\"]",
+      "what": "3.1 Overview",
+      "action": "click",
+      "does": "jumps to another part of the page"
+    },
+    {
+      "selector": "a[href=\"#season\"]",
+      "what": "3.2 Course of the season",
+      "action": "click",
+      "does": "jumps to another part of the page"
+    },
+    {
+      "selector": "a[href=\"#rain\"]",
+      "what": "4 Rain and temperature",
+      "action": "click",
+      "does": "jumps to another part of the page"
+    },
+    {
+      "selector": "a[href=\"#highest\"]",
+      "what": "5 Highest values",
+      "action": "click",
+      "does": "jumps to another part of the page"
+    },
+    {
+      "selector": "a[href=\"#all\"]",
+      "what": "6 All samples",
+      "action": "click",
+      "does": "jumps to another part of the page"
+    },
+    {
+      "selector": "a[href=\"#methods\"]",
+      "what": "7 Notes on method",
+      "action": "click",
+      "does": "jumps to another part of the page"
+    },
+    {
+      "selector": "a[href=\"#session\"]",
+      "what": "8 Session information",
+      "action": "click",
+      "does": "jumps to another part of the page"
+    },
+    {
+      "selector": "#code-all",
+      "what": "Show all code",
+      "action": "click",
+      "does": "shows the code of the whole report"
+    },
+    {
+      "selector": "#data > div:nth-of-type(1) > button",
+      "what": "Show (code of 2 Data)",
+      "action": "click",
+      "does": "shows the code"
+    },
+    {
+      "selector": "#overview button.btn",
+      "what": "Show (code of 3.1 Overview)",
+      "action": "click",
+      "does": "shows the code"
+    },
+    {
+      "selector": "#season button.btn",
+      "what": "Show (code of 3.2 Course of the season)",
+      "action": "click",
+      "does": "shows the code"
+    },
+    {
+      "selector": "a[href=\"#tab-rain\"]",
+      "what": "Rain",
+      "action": "click",
+      "does": "shows this view (already selected)"
+    },
+    {
+      "selector": "a[href=\"#tab-temp\"]",
+      "what": "Temperature",
+      "action": "click",
+      "does": "shows this view"
+    },
+    {
+      "selector": "a[href=\"#tab-model\"]",
+      "what": "Model",
+      "action": "click",
+      "does": "shows this view"
+    },
+    {
+      "selector": ".dt-top select",
+      "what": "Show … entries",
+      "action": "choose",
+      "does": "sets the number of rows on a page"
+    },
+    {
+      "selector": ".dt-top input",
+      "what": "Search",
+      "action": "fill",
+      "does": "filters the table while you type"
+    },
+    {
+      "selector": "#dt > table > thead > tr > th:nth-of-type(1)",
+      "what": "Date",
+      "action": "click",
+      "does": "sorts the table by this column"
+    },
+    {
+      "selector": "#dt > table > thead > tr > th:nth-of-type(2)",
+      "what": "Place",
+      "action": "click",
+      "does": "sorts the table by this column"
+    },
+    {
+      "selector": "#dt > table > thead > tr > th:nth-of-type(3)",
+      "what": "Water",
+      "action": "click",
+      "does": "sorts the table by this column"
+    },
+    {
+      "selector": "#dt > table > thead > tr > th:nth-of-type(4)",
+      "what": "E. coli",
+      "action": "click",
+      "does": "sorts the table by this column"
+    },
+    {
+      "selector": "#dt > table > thead > tr > th:nth-of-type(5)",
+      "what": "Enterococci",
+      "action": "click",
+      "does": "sorts the table by this column"
+    },
+    {
+      "selector": "#dt > table > thead > tr > th:nth-of-type(6)",
+      "what": "Temperature",
+      "action": "click",
+      "does": "sorts the table by this column"
+    },
+    {
+      "selector": "#dt > table > thead > tr > th:nth-of-type(7)",
+      "what": "Rain",
+      "action": "click",
+      "does": "sorts the table by this column"
+    },
+    {
+      "selector": "a.current",
+      "what": "1",
+      "action": "click",
+      "does": "shows this part of the table"
+    },
+    {
+      "selector": "a:nth-of-type(3)",
+      "what": "2",
+      "action": "click",
+      "does": "shows this part of the table"
+    },
+    {
+      "selector": "a:nth-of-type(4)",
+      "what": "3",
+      "action": "click",
+      "does": "shows this part of the table"
+    },
+    {
+      "selector": "a:nth-of-type(5)",
+      "what": "4",
+      "action": "click",
+      "does": "shows this part of the table"
+    },
+    {
+      "selector": "a:nth-of-type(6)",
+      "what": "5",
+      "action": "click",
+      "does": "shows this part of the table"
+    },
+    {
+      "selector": "a:nth-of-type(7)",
+      "what": "6",
+      "action": "click",
+      "does": "shows this part of the table"
+    },
+    {
+      "selector": "a:nth-of-type(8)",
+      "what": "7",
+      "action": "click",
+      "does": "shows this part of the table"
+    },
+    {
+      "selector": "a:nth-of-type(9)",
+      "what": "Next",
+      "action": "click",
+      "does": "shows this part of the table"
+    }
+  ],
+  "notShown": [
+    "geom_hline(yintercept = 500, colour = \"red\")",
+    "Compared with rain, temperature mattered little.",
+    "Multiple R-squared:",
+    "dates::month(date)"
+  ],
+  "private": [],
+  "steps": [
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": "a[href=\"#tab-temp\"]"
+        }
+      ],
+      "result": "The sea was warmest on 7 July.",
+      "gone": "Figure 2: Rain before sampling and E. coli",
+      "withinMs": 600,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": "button[data-target=\"#rcode-3\"]"
+        }
+      ],
+      "result": "geom_hline(yintercept = 500, colour = \"red\")",
+      "gone": null,
+      "withinMs": 600,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "fill",
+          "selector": "#dt input[type=\"search\"]",
+          "value": "sele"
+        }
+      ],
+      "result": "Showing 1 to 20 of 20 entries",
+      "gone": null,
+      "withinMs": 600,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "choose",
+          "selector": "#dt select",
+          "value": "50"
+        }
+      ],
+      "result": "Showing 1 to 50 of 160 entries",
+      "gone": null,
+      "withinMs": 600,
+      "opens": null
+    },
+    {
+      "do": [
+        {
+          "type": "click",
+          "selector": "#code-all"
+        }
+      ],
+      "result": "Hide all code",
+      "gone": "Show all code",
+      "withinMs": 600,
+      "opens": null
+    }
+  ]
+}

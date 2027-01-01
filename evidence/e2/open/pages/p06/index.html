@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Verify webhook signatures · Webhooks · Parcelway Developers</title>
+<meta name="description" content="Check that a webhook really came from Parcelway before you act on it."/>
+<link rel="preload" href="assets/components.js" as="script"/>
+<link rel="stylesheet" href="assets/tokens.css"/>
+<link rel="stylesheet" href="assets/docs.css"/>
+<script src="assets/components.js" type="module"></script>
+</head>
+<body>
+<header class="ds-topbar">
+  <a class="ds-topbar__brand" href="home.html"><svg width="26" height="26" viewBox="0 0 26 26" role="img" aria-label="Parcelway"><path d="M2 7.5 13 2l11 5.5v11L13 24 2 18.5z" fill="#3a2fd1"/><path d="M2 7.5 13 13l11-5.5M13 13v11" stroke="#fff" stroke-width="1.6" fill="none"/></svg>Developers</a>
+  <nav class="ds-topbar__nav" aria-label="Main"><a href="guides.html">Guides</a><a href="api.html">API reference</a><a href="sdks.html">Libraries</a><a href="changelog.html">Changelog</a><a href="status.html">Status</a></nav>
+  <pw-search></pw-search>
+</header>
+<div class="docs">
+<nav class="docs__nav" aria-label="Documentation">
+  <pw-version></pw-version>
+  <h2>Get started</h2><ul><li><a href="quickstart.html">Quickstart</a></li><li><a href="authentication.html">Authentication</a></li><li><a href="sandbox.html">Sandbox accounts</a></li></ul>
+  <h2>Shipments</h2><ul><li><a href="shipments-create.html">Create a shipment</a></li><li><a href="labels.html">Labels and formats</a></li><li><a href="tracking.html">Track a parcel</a></li></ul>
+  <h2>Webhooks</h2><ul><li><a href="webhooks.html">Overview</a></li><li><a href="index.html" aria-current="page">Verify signatures</a></li><li><a href="webhooks-retries.html">Retries and ordering</a></li><li><a href="webhooks-events.html">All event types</a></li></ul>
+</nav>
+<main class="docs__main" id="content">
+  <p class="eyebrow">Webhooks</p>
+  <h1>Verify webhook signatures</h1>
+  <p class="lead">Anyone who knows the address of your endpoint can send requests to it. Check the signature on every request, so that you only act on events that came from Parcelway.</p>
+  <pw-callout id="old" tone="warning" hidden>You are reading the documentation for 2024-02. This version stops receiving events on 30 September 2026.</pw-callout>
+  <h2 id="how">How signing works</h2>
+  <p>We sign each event with your endpoint’s secret and send the result in the <code>Parcelway-Signature</code> header. The header has two parts, separated by a comma:</p>
+  <table class="ds-table"><thead><tr><th>Part</th><th>Meaning</th></tr></thead><tbody><tr><td><code>t</code></td><td>Time when we sent the event, in seconds since 1970</td></tr><tr><td><code>s1</code></td><td>HMAC-SHA256 of the time, a full stop and the raw body, written in hex</td></tr></tbody></table>
+  <p>Endpoints that have just rotated their secret get two <code>s1</code> parts for 24 hours, one for each secret.</p>
+  <h2 id="check">Check a signature</h2>
+  <p>Our libraries do the work in one call. If you use another language, follow the three steps below the example.</p>
+  <pw-tabs label="Language">
+    <pw-code slot="Node" lang="js"><pre>import { Parcelway } from "@parcelway/node";
+
+const pw = new Parcelway(process.env.PARCELWAY_KEY);
+
+app.post("/hooks", raw(), (req, res) =&gt; {
+  const event = pw.webhooks.verify(
+    req.body,
+    req.headers["parcelway-signature"],
+    process.env.HOOK_SECRET
+  );
+  queue.add(event);
+  res.sendStatus(204);
+});</pre></pw-code>
+    <pw-code slot="Python" lang="py"><pre>import os, parcelway
+
+@app.post("/hooks")
+def hooks():
+    event = parcelway.Webhook.verify(
+        payload=request.get_data(),
+        header=request.headers["Parcelway-Signature"],
+        secret=os.environ["HOOK_SECRET"],
+    )
+    queue.enqueue(handle, event)
+    return "", 204</pre></pw-code>
+    <pw-code slot="Shell" lang="sh"><pre>printf '%s.%s' "$T" "$(cat body.json)" \
+  | openssl dgst -sha256 -hmac "$HOOK_SECRET" -r \
+  | cut -d' ' -f1</pre></pw-code>
+  </pw-tabs>
+  <ol><li>Split the header at the comma and read <code>t</code> and every <code>s1</code>.</li><li>Compute the HMAC over <code>t + "." + body</code>. Use the body exactly as it arrived, before any parsing.</li><li>Compare both values with a function that takes constant time, and reject events older than five minutes.</li></ol>
+  <pw-callout tone="info">Most failed checks have one cause: a framework that parses the JSON and writes it out again. One changed space is enough.</pw-callout>
+  <h2 id="errors">When verification fails</h2>
+  <p>Answer with status <code>400</code>. We show the failed delivery in the dashboard and try again up to eight times over three days.</p>
+  <details class="ds-details"><summary>The signature is right in the sandbox but wrong in production</summary><p>Each endpoint has its own secret. Open the production endpoint in the dashboard and copy the secret that starts with <code>whl_</code>.</p></details>
+  <details class="ds-details"><summary>Events are rejected as too old</summary><p>Check the clock of your server. A drift of more than five minutes makes every event look like a replay.</p></details>
+  <h2 id="limits">Limits</h2>
+  <table class="ds-table"><thead><tr><th>Limit</th><th>Value</th></tr></thead><tbody><tr><td>Endpoints per account</td><td>16</td></tr><tr><td>Time to answer</td><td>10 seconds</td></tr><tr><td>Largest event body</td><td>256 KB</td></tr></tbody></table>
+  <pw-feedback></pw-feedback>
+  <nav class="pager" aria-label="Previous and next"><a href="webhooks.html#overview"><small>Previous</small>Webhooks overview</a><a href="webhooks-retries.html#order"><small>Next</small>Retries and ordering</a></nav>
+  <p class="edited">Last updated 19 January 2026</p>
+</main>
+<aside class="docs__toc"><h2>On this page</h2><ul><li><a href="#how">How signing works</a></li><li><a href="#check">Check a signature</a></li><li><a href="#errors">When verification fails</a></li><li><a href="#limits">Limits</a></li></ul></aside>
+</div>
+</body></html>

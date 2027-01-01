@@ -1,0 +1,592 @@
+{
+ "id": "p15",
+ "blocks": [
+  {
+   "text": "LA MAISON",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "BOUTIQUE",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "RECETTES",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Kerbrune",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "NOUS TROUVER",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "PANIER",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "0",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Port-Lannec, depuis 1932",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Tout est mis en boîte à la main, le jour de la pêche.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Tout",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Sardines",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "À tartiner",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Soupes",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Livraison offerte dès 45 €",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Sardines à l’huile d’olive",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Vierge extra, une pointe de citron. 115 g",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "6,90 €",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Ajouter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Sardines au piment fumé",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Douces d’abord, franches ensuite. 115 g",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "7,40 €",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Ajouter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Millésime 2023",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Vieillies deux ans, à retourner tous les six mois. 115 g",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "14,50 €",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Ajouter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Rillettes de maquereau",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Moutarde à l’ancienne et cornichon. 90 g",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "5,80 €",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Ajouter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Crème de Saint-Jacques",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Au cidre fermier. Pour l’apéritif, ou en cachette. 90 g",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "9,20 €",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Ajouter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Tartare d’algues",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Récolte d’avril. 90 g",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "8,60 €",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "De retour en mai",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Soupe de poissons de roche",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Cinq espèces, rien d’autre pour épaissir. 750 ml",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "8,90 €",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Ajouter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Bisque d’araignée de mer",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Un trait de crème au dernier moment. 450 ml",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "11,30 €",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Ajouter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Coffret Gros Temps",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Six conserves et un torchon, pour un week-end sans sortir.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "39,00 €",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Ajouter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Visiter l’atelier",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Le mardi et le jeudi à 10 h 30, d’avril à septembre. La visite dure une heure et se termine autour d’une table. 7 € par personne, gratuit avant 12 ans.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Réserver une visite",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Une lettre par saison",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Quatre fois par an, une recette et les dates de pêche.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Votre adresse e-mail",
+   "type": "placeholder",
+   "frame": false
+  },
+  {
+   "text": "Je m’inscris",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Maison Kerbrune",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "4 quai des Goémons, Port-Lannec",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Livraison et retours",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Espace professionnels",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Mentions légales",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Conditions de vente",
+   "type": "text",
+   "frame": false
+  }
+ ],
+ "operable": [
+  {
+   "selector": "html > body > header > nav > a:nth-of-type(1)",
+   "what": "LA MAISON",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > header > nav > a:nth-of-type(2)",
+   "what": "BOUTIQUE",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > header > nav > a:nth-of-type(3)",
+   "what": "RECETTES",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > header > a",
+   "what": "Kerbrune",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > header > div > a",
+   "what": "NOUS TROUVER",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > header > div > div",
+   "what": "PANIER 0",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > section:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1)",
+   "what": "Tout",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > section:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(2)",
+   "what": "Sardines",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > section:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(3)",
+   "what": "À tartiner",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > section:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(4)",
+   "what": "Soupes",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > section:nth-of-type(2) > div:nth-of-type(2) > article:nth-of-type(1) > a",
+   "what": "Sardines à l’huile d’olive",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > section:nth-of-type(2) > div:nth-of-type(2) > article:nth-of-type(1) > div > div",
+   "what": "Ajouter",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > section:nth-of-type(2) > div:nth-of-type(2) > article:nth-of-type(2) > a",
+   "what": "Sardines au piment fumé",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > section:nth-of-type(2) > div:nth-of-type(2) > article:nth-of-type(2) > div > div",
+   "what": "Ajouter",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > section:nth-of-type(2) > div:nth-of-type(2) > article:nth-of-type(3) > a",
+   "what": "Millésime 2023",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > section:nth-of-type(2) > div:nth-of-type(2) > article:nth-of-type(3) > div > div",
+   "what": "Ajouter",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > section:nth-of-type(2) > div:nth-of-type(2) > article:nth-of-type(4) > a",
+   "what": "Rillettes de maquereau",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > section:nth-of-type(2) > div:nth-of-type(2) > article:nth-of-type(4) > div > div",
+   "what": "Ajouter",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > section:nth-of-type(2) > div:nth-of-type(2) > article:nth-of-type(5) > a",
+   "what": "Crème de Saint-Jacques",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > section:nth-of-type(2) > div:nth-of-type(2) > article:nth-of-type(5) > div > div",
+   "what": "Ajouter",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > section:nth-of-type(2) > div:nth-of-type(2) > article:nth-of-type(6) > a",
+   "what": "Tartare d’algues",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > section:nth-of-type(2) > div:nth-of-type(2) > article:nth-of-type(7) > a",
+   "what": "Soupe de poissons de roche",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > section:nth-of-type(2) > div:nth-of-type(2) > article:nth-of-type(7) > div > div",
+   "what": "Ajouter",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > section:nth-of-type(2) > div:nth-of-type(2) > article:nth-of-type(8) > a",
+   "what": "Bisque d’araignée de mer",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > section:nth-of-type(2) > div:nth-of-type(2) > article:nth-of-type(8) > div > div",
+   "what": "Ajouter",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > section:nth-of-type(2) > div:nth-of-type(2) > article:nth-of-type(9) > a",
+   "what": "Coffret Gros Temps",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > section:nth-of-type(2) > div:nth-of-type(2) > article:nth-of-type(9) > div > div",
+   "what": "Ajouter",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > section:nth-of-type(3) > div:nth-of-type(1) > a",
+   "what": "Réserver une visite",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > section:nth-of-type(3) > div:nth-of-type(2) > form > input",
+   "what": "Votre adresse e-mail",
+   "action": "fill"
+  },
+  {
+   "selector": "html > body > section:nth-of-type(3) > div:nth-of-type(2) > form > button",
+   "what": "Je m’inscris",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > footer > p:nth-of-type(2) > a:nth-of-type(1)",
+   "what": "Livraison et retours",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > footer > p:nth-of-type(2) > a:nth-of-type(2)",
+   "what": "Espace professionnels",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > footer > p:nth-of-type(3) > a:nth-of-type(1)",
+   "what": "Mentions légales",
+   "action": "click"
+  },
+  {
+   "selector": "html > body > footer > p:nth-of-type(3) > a:nth-of-type(2)",
+   "what": "Conditions de vente",
+   "action": "click"
+  }
+ ],
+ "links": [
+  {
+   "text": "LA MAISON",
+   "address": "histoire.html"
+  },
+  {
+   "text": "BOUTIQUE",
+   "address": "boutique.html"
+  },
+  {
+   "text": "RECETTES",
+   "address": "recettes.html"
+  },
+  {
+   "text": "Kerbrune",
+   "address": "accueil.html"
+  },
+  {
+   "text": "NOUS TROUVER",
+   "address": "points-de-vente.html"
+  },
+  {
+   "text": "Sardines à l’huile d’olive",
+   "address": "sardines-huile-olive.html"
+  },
+  {
+   "text": "Sardines au piment fumé",
+   "address": "sardines-piment.html"
+  },
+  {
+   "text": "Millésime 2023",
+   "address": "sardines-millesime-2023.html"
+  },
+  {
+   "text": "Rillettes de maquereau",
+   "address": "rillettes-maquereau.html"
+  },
+  {
+   "text": "Crème de Saint-Jacques",
+   "address": "creme-saint-jacques.html"
+  },
+  {
+   "text": "Tartare d’algues",
+   "address": "tartare-algues.html"
+  },
+  {
+   "text": "Soupe de poissons de roche",
+   "address": "soupe-de-poissons.html"
+  },
+  {
+   "text": "Bisque d’araignée de mer",
+   "address": "bisque-araignee.html"
+  },
+  {
+   "text": "Coffret Gros Temps",
+   "address": "coffret-tempete.html"
+  },
+  {
+   "text": "Réserver une visite",
+   "address": "visites.html"
+  },
+  {
+   "text": "Livraison et retours",
+   "address": "livraison.html"
+  },
+  {
+   "text": "Espace professionnels",
+   "address": "professionnels.html"
+  },
+  {
+   "text": "Mentions légales",
+   "address": "mentions-legales.html"
+  },
+  {
+   "text": "Conditions de vente",
+   "address": "cgv.html"
+  }
+ ],
+ "hidden": [
+  "×",
+  "Votre panier",
+  "Votre panier est vide pour l’instant.",
+  "Total",
+  "0,00 €",
+  "Commander",
+  "Sardines, rillettes et soupes préparées à Port-Lannec depuis 1932.",
+  "La boutique — Maison Kerbrune, conserves de la mer",
+  "La maison",
+  "Boutique",
+  "Recettes",
+  "Nous trouver",
+  "Panier",
+  "sardine soupe tartiner",
+  "Adresse incomplète ?",
+  "Merci, à la prochaine marée."
+ ],
+ "names": [
+  "Fermer"
+ ],
+ "private": []
+}

@@ -1,0 +1,722 @@
+{
+ "id": "p25",
+ "blocks": [
+  {
+   "text": "ご予約・お問い合わせ",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "0999-12-3648",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "お知らせ",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "診療案内",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "診療時間",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "院長紹介",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "アクセス",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "WEB予約",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "痛くなる前に、",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "通いたくなる歯医者さん。",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "NEWS",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "お知らせ",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2026.02.03",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2月12日（木）は研修のため午後休診とさせていただきます。",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2026.01.15",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "お子さまのフッ素塗布を水曜日の午後にも行うようになりました。",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2025.12.20",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "駐車場が2台分増え、合計7台になりました。",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "MENU",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "診療案内",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "一般歯科",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "むし歯・歯周病の治療。麻酔は細い針で、ゆっくり行います。",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "小児歯科",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "はじめての日は椅子に座る練習だけでも大丈夫です。",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "予防歯科",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "3か月ごとの定期検診とクリーニング。約40分です。",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "HOURS",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "診療時間",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "診療時間",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "月",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "火",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "水",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "木",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "金",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "土",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "日・祝",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "9:00～12:30",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "●",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "●",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "●",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "●",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "●",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "●",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "／",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "14:30～19:00",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "●",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "●",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "●",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "／",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "●",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "▲",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "／",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "▲土曜日の午後は14:00～17:00です。休診日：木曜午後、日曜、祝日",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "RESERVE",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "WEB予約",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "はじめての方も、こちらからご予約いただけます。急な痛みのある方はお電話ください。",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "1. ご希望の診療",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "痛み・治療",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "定期検診",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "お子さまの診療",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2. ご希望の日",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "16",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "月",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "17",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "火",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "18",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "水",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "19",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "満員",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "20",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "金",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "21",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "土",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "DOCTOR",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "院長紹介",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "院長　汐見 かなえ",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "祖父の代から数えて三代目になります。子どものころ、待合室の金魚に名前をつけるのが私の仕事でした。",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "治療の前に必ず写真をお見せして、「今日すること」と「今日しないこと」をお話しします。わからないことは、何度でも聞いてください。",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "北霧大学 歯学部 卒業",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "霧ヶ浦市立病院 口腔外科 勤務（6年）",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2017年 当院 院長に就任",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Q&A",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "よくあるご質問",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Q.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "予約なしでも診てもらえますか？",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "A.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "はい。ただし予約の方を優先しますので、1時間ほどお待ちいただくことがあります。",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Q.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "クレジットカードは使えますか？",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "A.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "自費診療のみご利用いただけます。保険診療は現金でお願いしています。",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Q.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "ベビーカーのまま入れますか？",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "A.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "入口にスロープがあり、そのまま診察室までお入りいただけます。",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "ACCESS",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "アクセス",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "霧ヶ浦市みなと坂 2-8-14",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "坂上ビル1階（パン屋さんのとなり）",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "みなと坂駅 東口から徒歩3分",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "市バス「坂上」停留所の目の前",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "駐車場7台（ビルの裏側にあります）",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "ページの先頭へ",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "個人情報保護方針",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "スタッフ募集",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "© みなと坂歯科クリニック",
+   "type": "text",
+   "frame": false
+  }
+ ],
+ "operable": [
+  {
+   "selector": "#top > header > div > h1 > a",
+   "what": "みなと坂歯科クリニック",
+   "action": "click"
+  },
+  {
+   "selector": "#top > header > div > div > a",
+   "what": "0999-12-3648",
+   "action": "click"
+  },
+  {
+   "selector": "#top > header > nav > ul > li:nth-of-type(1) > a",
+   "what": "お知らせ",
+   "action": "click"
+  },
+  {
+   "selector": "#top > header > nav > ul > li:nth-of-type(2) > a",
+   "what": "診療案内",
+   "action": "click"
+  },
+  {
+   "selector": "#top > header > nav > ul > li:nth-of-type(3) > a",
+   "what": "診療時間",
+   "action": "click"
+  },
+  {
+   "selector": "#top > header > nav > ul > li:nth-of-type(4) > a",
+   "what": "院長紹介",
+   "action": "click"
+  },
+  {
+   "selector": "#top > header > nav > ul > li:nth-of-type(5) > a",
+   "what": "アクセス",
+   "action": "click"
+  },
+  {
+   "selector": "#top > header > nav > ul > li:nth-of-type(6) > a",
+   "what": "WEB予約",
+   "action": "click"
+  },
+  {
+   "selector": "#menu > ul > li:nth-of-type(1) > a",
+   "what": "一般歯科 むし歯・歯周病の治療。麻酔は細い針で、ゆっくり行います。",
+   "action": "click"
+  },
+  {
+   "selector": "#menu > ul > li:nth-of-type(2) > a",
+   "what": "小児歯科 はじめての日は椅子に座る練習だけでも大丈夫です。",
+   "action": "click"
+  },
+  {
+   "selector": "#menu > ul > li:nth-of-type(3) > a",
+   "what": "予防歯科 3か月ごとの定期検診とクリーニング。約40分です。",
+   "action": "click"
+  },
+  {
+   "selector": "#reserve > form > div:nth-of-type(1) > label:nth-of-type(1) > input",
+   "what": "痛み・治療",
+   "action": "check"
+  },
+  {
+   "selector": "#reserve > form > div:nth-of-type(1) > label:nth-of-type(2) > input",
+   "what": "定期検診",
+   "action": "check"
+  },
+  {
+   "selector": "#reserve > form > div:nth-of-type(1) > label:nth-of-type(3) > input",
+   "what": "お子さまの診療",
+   "action": "check"
+  },
+  {
+   "selector": "#reserve > form > div:nth-of-type(2) > ul > li:nth-of-type(1)",
+   "what": "16 月",
+   "action": "click"
+  },
+  {
+   "selector": "#reserve > form > div:nth-of-type(2) > ul > li:nth-of-type(2)",
+   "what": "17 火",
+   "action": "click"
+  },
+  {
+   "selector": "#reserve > form > div:nth-of-type(2) > ul > li:nth-of-type(3)",
+   "what": "18 水",
+   "action": "click"
+  },
+  {
+   "selector": "#reserve > form > div:nth-of-type(2) > ul > li:nth-of-type(5)",
+   "what": "20 金",
+   "action": "click"
+  },
+  {
+   "selector": "#reserve > form > div:nth-of-type(2) > ul > li:nth-of-type(6)",
+   "what": "21 土",
+   "action": "click"
+  },
+  {
+   "selector": "#top > footer > p:nth-of-type(1) > a",
+   "what": "ページの先頭へ",
+   "action": "click"
+  },
+  {
+   "selector": "#top > footer > ul > li:nth-of-type(1) > a",
+   "what": "個人情報保護方針",
+   "action": "click"
+  },
+  {
+   "selector": "#top > footer > ul > li:nth-of-type(2) > a",
+   "what": "スタッフ募集",
+   "action": "click"
+  }
+ ],
+ "links": [
+  {
+   "text": "みなと坂歯科クリニック",
+   "address": "top.html"
+  },
+  {
+   "text": "0999-12-3648",
+   "address": "tel:0999123648"
+  },
+  {
+   "text": "お知らせ",
+   "address": "#news"
+  },
+  {
+   "text": "診療案内",
+   "address": "#menu"
+  },
+  {
+   "text": "診療時間",
+   "address": "#hours"
+  },
+  {
+   "text": "院長紹介",
+   "address": "#doctor"
+  },
+  {
+   "text": "アクセス",
+   "address": "#access"
+  },
+  {
+   "text": "WEB予約",
+   "address": "#reserve"
+  },
+  {
+   "text": "一般歯科 むし歯・歯周病の治療。麻酔は細い針で、ゆっくり行います。",
+   "address": "ippan.html"
+  },
+  {
+   "text": "小児歯科 はじめての日は椅子に座る練習だけでも大丈夫です。",
+   "address": "shouni.html"
+  },
+  {
+   "text": "予防歯科 3か月ごとの定期検診とクリーニング。約40分です。",
+   "address": "yobou.html"
+  },
+  {
+   "text": "ページの先頭へ",
+   "address": "#top"
+  },
+  {
+   "text": "個人情報保護方針",
+   "address": "privacy.html"
+  },
+  {
+   "text": "スタッフ募集",
+   "address": "recruit.html"
+  }
+ ],
+ "hidden": [
+  "3.",
+  "空いている時間",
+  "霧ヶ浦市みなと坂の歯医者です。一般歯科・小児歯科・予防歯科。土曜日も午後5時まで診療しています。",
+  "みなと坂歯科クリニック｜霧ヶ浦市・みなと坂駅から徒歩3分",
+  "ご希望の日をお選びください。",
+  "ご希望の診療をお選びください。",
+  "空き状況を確認しています…",
+  "で仮予約しました。",
+  "お名前の入力へ進む"
+ ],
+ "names": [
+  "みなと坂歯科クリニック",
+  "院長 汐見 かなえ",
+  "地図"
+ ],
+ "private": []
+}

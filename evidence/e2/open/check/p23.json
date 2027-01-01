@@ -1,0 +1,282 @@
+{
+ "id": "p23",
+ "blocks": [
+  {
+   "text": "NB-R410 300M Wireless Router",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Firmware 1.3.11 Build 140612 Logout",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Status",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Internet",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Wireless",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Connected devices",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "System tools",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Wireless Settings",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Wireless radio",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "On",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Off",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Network name (SSID)",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Casa Merganser",
+   "type": "value",
+   "frame": false
+  },
+  {
+   "text": "Hide network name",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Channel",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "6",
+   "type": "value",
+   "frame": false
+  },
+  {
+   "text": "Security",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "WPA2-PSK",
+   "type": "value",
+   "frame": false
+  },
+  {
+   "text": "Password",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "show",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Note: 8 to 63 characters. All devices have to connect again after a change.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Save",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Help",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "NB-R410 administration, 192.168.1.1 Serial no. 2146F00391 For local access only",
+   "type": "text",
+   "frame": false
+  }
+ ],
+ "operable": [
+  {
+   "selector": "#fw > a",
+   "what": "Logout",
+   "action": "click"
+  },
+  {
+   "selector": "#m_status",
+   "what": "Status",
+   "action": "click"
+  },
+  {
+   "selector": "#m_wan",
+   "what": "Internet",
+   "action": "click"
+  },
+  {
+   "selector": "#m_wlan",
+   "what": "Wireless",
+   "action": "click"
+  },
+  {
+   "selector": "#m_dhcp",
+   "what": "Connected devices",
+   "action": "click"
+  },
+  {
+   "selector": "#m_sys",
+   "what": "System tools",
+   "action": "click"
+  },
+  {
+   "selector": "#p_wlan > table > tbody > tr:nth-of-type(1) > td:nth-of-type(2) > label:nth-of-type(1) > input",
+   "what": "On",
+   "action": "check"
+  },
+  {
+   "selector": "#p_wlan > table > tbody > tr:nth-of-type(1) > td:nth-of-type(2) > label:nth-of-type(2) > input",
+   "what": "Off",
+   "action": "check"
+  },
+  {
+   "selector": "#p_wlan > table > tbody > tr:nth-of-type(2) > td:nth-of-type(2) > input",
+   "what": "Network name (SSID)",
+   "action": "fill"
+  },
+  {
+   "selector": "#p_wlan > table > tbody > tr:nth-of-type(3) > td:nth-of-type(2) > input",
+   "what": "Hide network name",
+   "action": "check"
+  },
+  {
+   "selector": "#p_wlan > table > tbody > tr:nth-of-type(4) > td:nth-of-type(2) > select",
+   "what": "Channel",
+   "action": "choose"
+  },
+  {
+   "selector": "#p_wlan > table > tbody > tr:nth-of-type(5) > td:nth-of-type(2) > select",
+   "what": "Security",
+   "action": "choose"
+  },
+  {
+   "selector": "#p_wlan > table > tbody > tr:nth-of-type(6) > td:nth-of-type(2) > input",
+   "what": "Password",
+   "action": "fill"
+  },
+  {
+   "selector": "#p_wlan > table > tbody > tr:nth-of-type(6) > td:nth-of-type(2) > label > input",
+   "what": "show",
+   "action": "check"
+  },
+  {
+   "selector": "#p_wlan > div:nth-of-type(2) > input:nth-of-type(1)",
+   "what": "Save",
+   "action": "click"
+  },
+  {
+   "selector": "#p_wlan > div:nth-of-type(2) > input:nth-of-type(2)",
+   "what": "Help",
+   "action": "click"
+  }
+ ],
+ "links": [
+  {
+   "text": "Logout",
+   "address": "logout.html"
+  },
+  {
+   "text": "Status",
+   "address": "javascript:go('status')"
+  },
+  {
+   "text": "Internet",
+   "address": "javascript:go('wan')"
+  },
+  {
+   "text": "Wireless",
+   "address": "javascript:go('wlan')"
+  },
+  {
+   "text": "Connected devices",
+   "address": "javascript:go('dhcp')"
+  },
+  {
+   "text": "System tools",
+   "address": "javascript:go('sys')"
+  }
+ ],
+ "hidden": [
+  "Auto",
+  "None (not recommended)",
+  "WPA/WPA2 mixed",
+  "Choose channel 1, 6 or 11. If a neighbour uses the same channel, the connection becomes slow. \"Auto\" picks the quietest channel at every start.",
+  "Connected (PPPoE), 11 days 04:17:52",
+  "IP address",
+  "203.0.113.77",
+  "DNS",
+  "198.51.100.10, 198.51.100.11",
+  "Received / sent",
+  "214.8 GB / 19.3 GB",
+  "Connection type",
+  "PPPoE",
+  "Dynamic IP",
+  "Static IP",
+  "User name",
+  "dsl88213@isp.example.com",
+  "Name",
+  "MAC address",
+  "Since",
+  "laptop-vera",
+  "192.168.1.101",
+  "02-00-5E-10-4A-01",
+  "08:12",
+  "Block",
+  "printer-hall",
+  "192.168.1.104",
+  "02-00-5E-10-4A-3C",
+  "11 days",
+  "unknown",
+  "192.168.1.117",
+  "02-00-5E-10-7F-9B",
+  "02:40",
+  "Last backup of the settings: 03.05.2024",
+  "Restart router",
+  "NB-R410 Wireless Router",
+  "return block(this)",
+  "The password is too short (8 to 63 characters).",
+  "Saving...",
+  "Settings saved. The wireless network restarts now.",
+  "Settings saved.",
+  "The router is restarting. This takes about 90 seconds."
+ ],
+ "names": [],
+ "private": [
+  "Kettlewharf!2214",
+  "q7Vt-dsl-0093"
+ ]
+}

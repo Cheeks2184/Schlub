@@ -1,0 +1,7 @@
+:root {
+  --pw-color-brand: #3a2fd1; --pw-color-brand-subtle: #eeedfc;
+  --pw-color-text: #1b1b2f; --pw-color-text-muted: #5f6078; --pw-color-border: #e1e1ec;
+  --pw-color-surface-code: #17172b; --pw-color-warning: #fff3d9; --pw-color-warning-border: #e0a100;
+  --pw-font: "Inter", "Noto Sans", system-ui, sans-serif; --pw-font-mono: "JetBrains Mono", "DejaVu Sans Mono", monospace;
+  --pw-space-1: 4px; --pw-space-2: 8px; --pw-space-3: 12px; --pw-space-4: 16px; --pw-space-6: 24px; --pw-space-8: 32px; --pw-radius: 8px;
+}

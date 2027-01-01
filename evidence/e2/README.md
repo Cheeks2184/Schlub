@@ -1,12 +1,14 @@
 # E2 · Evaluation requirements
 
-**Prepared 2027-01-01. No page has been shown to any tool, and nothing has been measured.** [E2](../../docs/benchmarks.md#e2--is-the-page-complete-and-affordable) asks how much of a page each tool shows an agent, whether it says what it left out, and what that costs. It uses no model. The limits it is judged by are on that page. This page says how the page set is made, kept and scored.
+**The page set was written, checked and split on 2027-01-01. No page has been shown to any tool, and nothing has been measured.** [E2](../../docs/benchmarks.md#e2--is-the-page-complete-and-affordable) asks how much of a page each tool shows an agent, whether it says what it left out, and what that costs. It uses no model. The limits it is judged by are on that page. This page says how the page set is made, kept and scored.
 
 | File | For |
 | --- | --- |
 | [`brief.md`](brief.md) | The page author. The only thing they are given |
 | [`check.md`](check.md) | The checker, with the brief and the finished set |
 | [`pack.py`](pack.py) | The split, and the encrypted archive of the closed half |
+| [`open/`](open/PLAN.md) | The open half: pages, answer sheets, the checker's records and logs |
+| [`record.json`](record.json) | Hash, size and totals of both halves, as `pack.py` wrote them |
 
 ## Who does what
 
@@ -78,6 +80,16 @@ After the split, **no page, sheet or record changes because of what a tool showe
 | Brief, SHA-256 | `5ea9512411326c349a150ae553c07c8fc533b3b97c2f6345ba194e72420e8c22` |
 | Checker's task, SHA-256 | `3b2799a89297ffb4e7d742592fe16ccf32b0ba473bd592e49d288f5bfce2e1cc` |
 | `pack.py`, SHA-256 | `29478817d145a687a14f9a63452acd0185d64210ddf08bcf86668534f6577dfe` |
-| Author | not started |
-| Checker | not started |
-| Set | not started |
+| Author | Claude Opus 5.6, a fresh thread in an empty folder ([its record](open/AUTHOR.md)) |
+| Checker | Claude Opus 5.6, a second fresh thread ([its record](open/CHECKER.md)) |
+| Set | 44 pages, 32 of them respond, 128 steps, 540 facts, 2,243 operable items |
+| Questions from the checker | 15, all settled. The author changed 8 pages and 12 sheets. None came from a tool's answer |
+| Open half | 22 pages, 16 respond |
+| Closed half | 22 pages, 16 respond. Archive `E2-closed-set.tar.gz.gpg`, 1,112,070 bytes, SHA-256 `15d10c205a8b519f6cb4ef84f009368de87d89a8ae4fa5f977bbb68127450d1a`. Held by the maintainer |
+
+**To know when reading results**
+
+- **The halves match in number and behaviour, not in everything.** The closed half has 10 short, 5 medium and 7 long pages against 5, 11 and 6, and none of the four pages of origin `other`. The rule was fixed before the pages existed, so this is chance. Tables by size and origin rest on few pages.
+- **What the author and checker had in view besides their task:** the general instructions of their tools, and the owner's working rules for all projects. Neither names Schlub. Lists of installed browser tools were visible, and neither used them. The checker once saw the names of the folders in the owner's home directory, this project's among them, and opened none.
+- **The author chose the patterns.** Its plan says that quality varies on purpose, with missing labels and buttons that are not buttons among the examples. The brief did not ask for either.
+- **Traces of closed pages** remain in the two threads and in the tools' own session logs on the maintainer's machine. They are as closed as the archive.

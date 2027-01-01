@@ -1,0 +1,5797 @@
+{
+ "id": "p36",
+ "blocks": [
+  {
+   "text": "Bench & Bellows",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Repairing accordions, concertinas and other things that breathe",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Search…",
+   "type": "placeholder",
+   "frame": false
+  },
+  {
+   "text": "Search",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "FAQ",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "House rules",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Login",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Register",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Board index ‹ The workshop ‹ Repairs",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "[Solved] Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Post Reply",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "48 posts • Page 1 of 1",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "reedless",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Newcomer",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 14",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 02 Nov 2025",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Thornley",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 4 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 3 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by reedless » Wed Jan 07, 2026 8:12 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Hello everybody, first real post here. I inherited my grandfather's accordion in the autumn, a 96 bass from some time in the fifties. It played beautifully when I got it. I kept it in the spare room over the winter and now about a third of the notes on the right hand side are sour, two don't speak at all, and one sounds like a goose.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "What did I do wrong, and is it my fault? I have not dropped it.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The spare room has no heating.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "PolkaPete",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Regular",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 733",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 19 Aug 2016",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Market Oakley",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 84 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 123 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by PolkaPete » Wed Jan 07, 2026 8:40 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Welcome! It is probably your fault, but in the nicest possible way.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Unheated room in winter = damp. Damp = rusty reeds and swollen leathers. How humid is it in there? Any idea?",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Play it again, but quieter. - my wife",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "reedless",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Newcomer",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 14",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 02 Nov 2025",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Thornley",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 4 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 3 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by reedless » Wed Jan 07, 2026 9:02 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "I have just bought one of those little meters. It says 81 %. Is that bad?",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "old_goat_48",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Veteran",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 9034",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 01 Jan 2008",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: a hill",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 1006 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 1506 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by old_goat_48 » Wed Jan 07, 2026 9:05 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "reedless wrote:",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "It says 81 %. Is that bad?",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "For mushrooms, no.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "I was told there would be cake.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "squeezebox_sal",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Master of Bellows",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 2841",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 12 Mar 2011",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Fenmoor",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 318 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 474 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by squeezebox_sal » Wed Jan 07, 2026 9:31 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Move it today. Not next to a radiator, that is how you get the opposite problem. A living room between 45 and 60 % is right. Leave it out of the case, standing on its feet, bass side down, and do not touch it for two weeks. Some of those notes will come back by themselves when the leathers dry.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Then come back here and tell us which ones did not.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Vallombrisa project no. 7. They are breeding.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "reedless",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Newcomer",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 14",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 02 Nov 2025",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Thornley",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 4 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 3 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by reedless » Wed Jan 07, 2026 9:44 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Done. It is standing beside the sofa and the cat is already suspicious. Thank you!",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Dag Ottesen",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Moderator",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 6120",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 03 Jan 2008",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Vestrand",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 683 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 1021 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by Dag Ottesen » Thu Jan 08, 2026 7:15 am",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Good advice from Sal. While you wait, do three things:",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "1. Write down every bad note with the direction. An accordion reed plate has two reeds, one for opening and one for closing, so \"C is bad\" is only half of the information.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2. Take photographs of the outside, including any labels inside the bellows fold or under the strap.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "3. Do NOT open it yet.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "I have moved this topic from \"General\" to \"Repairs\".",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "If it wheezes, listen. If it screams, stop.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "reedless",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Newcomer",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 14",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 02 Nov 2025",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Thornley",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 4 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 3 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by reedless » Sat Jan 10, 2026 4:20 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Here is the list. I did it with a tuner app on my phone and it took the whole afternoon.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "CODE:",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "note open close",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "G3 ok silent",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "B3 -22 -18",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "D4 ok -31",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "E4 goose goose",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "F#4 -14 ok",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "A4 silent ok",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "C5 -9 -12",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "D5 -25 ok",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The numbers are cents. All other notes are within 5 or so.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Last edited by reedless on Sat Jan 10, 2026 4:31 pm, edited 1 time in total.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "squeezebox_sal",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Master of Bellows",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 2841",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 12 Mar 2011",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Fenmoor",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 318 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 474 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by squeezebox_sal » Sat Jan 10, 2026 5:03 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "That is a lovely list, I wish my customers did that.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Everything flat and nothing sharp. That points to rust or dirt at the tip of the reed: more weight at the tip, lower note. If the base were rusting, they would go sharp.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Vallombrisa project no. 7. They are breeding.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Tobiasz",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Regular",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 402",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 05 May 2019",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 47 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 68 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by Tobiasz » Sat Jan 10, 2026 5:48 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "And the goose is almost certainly a leather that has curled up and is beating against the next reed. Or a bit of fluff. I once had a dead moth in there that only complained on closing.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Sent from my workbench",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "old_goat_48",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Veteran",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 9034",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 01 Jan 2008",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: a hill",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 1006 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 1506 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by old_goat_48 » Sat Jan 10, 2026 6:10 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "We have all had the moth.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "I was told there would be cake.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "K. Brandvold",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Regular",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 288",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 22 Feb 2021",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Arlen",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 35 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 49 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by K. Brandvold » Sat Jan 10, 2026 9:37 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Small warning from somebody who learned this the expensive way: the wax. Instruments from the fifties have reeds fixed with a mixture of beeswax and rosin. When it gets old and then cold, it turns brittle. If you knock the instrument, whole plates fall off and land on other plates.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "So carry it like a sleeping child until somebody has looked at the wax.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "reedless",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Newcomer",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 14",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 02 Nov 2025",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Thornley",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 4 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 3 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by reedless » Sun Jan 11, 2026 10:12 am",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "K. Brandvold wrote:",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "whole plates fall off and land on other plates",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "This is the most frightening sentence I have read this year.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "PolkaPete",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Regular",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 733",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 19 Aug 2016",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Market Oakley",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 84 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 123 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by PolkaPete » Sun Jan 11, 2026 11:30 am",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "It is only January. Wait until you read the price of a full re-wax.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Play it again, but quieter. - my wife",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "madame_soufflet",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Master of Bellows",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 1977",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 30 Sep 2012",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Kelso Bay",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 222 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 330 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by madame_soufflet » Sun Jan 11, 2026 2:54 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "To answer that before everybody invents numbers: in my workshop a full re-wax of a three voice instrument is 680, with new leathers 940. Tuning is extra. Waiting list is at present until June.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "But nobody has said that it is needed. Look first.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Workshop open Thu + Fri",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "reedless",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Newcomer",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 14",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 02 Nov 2025",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Thornley",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 4 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 3 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by reedless » Wed Jan 21, 2026 7:48 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Two weeks are over! The meter says 52 %. New list:",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "CODE:",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "note open close",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "G3 ok ok !!",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "B3 -20 -17",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "D4 ok -29",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "E4 ok goose",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "F#4 -6 ok",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "A4 ok !! ok",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "C5 -4 -5",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "D5 -24 ok",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "So the two silent notes are back and half of the goose has left.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "squeezebox_sal",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Master of Bellows",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 2841",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 12 Mar 2011",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Fenmoor",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 318 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 474 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by squeezebox_sal » Wed Jan 21, 2026 8:15 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Told you",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Four reeds left to worry about: B3 both ways, D4 closing, D5 opening. And the goose. Now you may open it. Dag has written a guide, it is pinned at the top of this section. Read it twice, then lay out a white towel, then count the pins as you pull them.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Vallombrisa project no. 7. They are breeding.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Dag Ottesen",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Moderator",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 6120",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 03 Jan 2008",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Vestrand",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 683 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 1021 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by Dag Ottesen » Wed Jan 21, 2026 8:22 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "And mark the pins. They look the same but they are not, each one has worn its own hole. I use a strip of cardboard with a drawing of the bellows on it and stick each pin through its place.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "If it wheezes, listen. If it screams, stop.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "reedless",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Newcomer",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 14",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 02 Nov 2025",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Thornley",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 4 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 3 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by reedless » Sat Jan 24, 2026 3:31 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "It is open. 18 pins, all on cardboard. I did not breathe for about ten minutes.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The reed blocks of the right hand side",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "reedblocks.jpg (48.3 KiB) Viewed 612 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Is the wax supposed to be this colour?",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "K. Brandvold",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Regular",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 288",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 22 Feb 2021",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Arlen",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 35 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 49 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by K. Brandvold » Sat Jan 24, 2026 3:55 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "That is a good colour! Honey is good. Dark brown with white frost is bad. Press it very lightly with a fingernail near the edge, where it does not matter. If it takes a mark, it is alive. If it chips, stop.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "reedless",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Newcomer",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 14",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 02 Nov 2025",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Thornley",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 4 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 3 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by reedless » Sat Jan 24, 2026 4:02 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "It takes a mark.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "K. Brandvold",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Regular",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 288",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 22 Feb 2021",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Arlen",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 35 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 49 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by K. Brandvold » Sat Jan 24, 2026 4:03 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Then you have saved 680.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "madame_soufflet",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Master of Bellows",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 1977",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 30 Sep 2012",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Kelso Bay",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 222 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 330 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by madame_soufflet » Sat Jan 24, 2026 4:40 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Alas.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Workshop open Thu + Fri",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Tobiasz",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Regular",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 402",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 05 May 2019",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 47 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 68 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by Tobiasz » Sat Jan 24, 2026 5:12 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Look at the second block from the left in your picture, fourth plate from the top. The leather stands up like a dog's ear. I bet that is E4.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Sent from my workbench",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "reedless",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Newcomer",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 14",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 02 Nov 2025",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Thornley",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 4 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 3 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by reedless » Sat Jan 24, 2026 5:29 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Tobiasz wrote:",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "I bet that is E4.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "It says \"Mi\" in pencil next to it. Is that E?",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Tobiasz",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Regular",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 402",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 05 May 2019",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 47 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 68 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by Tobiasz » Sat Jan 24, 2026 5:31 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "That is E. I will collect my winnings at the door.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Sent from my workbench",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "PolkaPete",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Regular",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 733",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 19 Aug 2016",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Market Oakley",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 84 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 123 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by PolkaPete » Sat Jan 24, 2026 6:05 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "How to flatten a leather without replacing it: roll it gently the other way around a pencil, just once, and hold it for a minute. If it curls again within a week, it needs to be replaced. New ones cost pennies, the glue is the part where people suffer.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Play it again, but quieter. - my wife",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "reedless",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Newcomer",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 14",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 02 Nov 2025",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Thornley",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 4 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 3 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by reedless » Sun Jan 25, 2026 11:20 am",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Goose is gone!! I played a C major chord at 8 in the morning to celebrate. The cat has moved to the neighbours.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Now for the flat ones. I can see a few brown dots on the D4 reed. Can I just rub them off?",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "squeezebox_sal",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Master of Bellows",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 2841",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 12 Mar 2011",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Fenmoor",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 318 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 474 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by squeezebox_sal » Sun Jan 25, 2026 11:46 am",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Not rub, and not with sandpaper, and please not with the kitchen sponge a certain member of this forum once used.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "A glass fibre pen, strokes along the reed from the base to the tip, never across. Support the tongue from behind with a strip of steel, 0.1 mm, so that you do not bend it. Ten strokes, blow off the dust, try the note, write it down. Ten more. Wear gloves, the fibres itch for days.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Vallombrisa project no. 7. They are breeding.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "old_goat_48",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Veteran",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 9034",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 01 Jan 2008",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: a hill",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 1006 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 1506 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by old_goat_48 » Sun Jan 25, 2026 12:30 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "It was a clean sponge.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "I was told there would be cake.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Dag Ottesen",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Moderator",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 6120",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 03 Jan 2008",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Vestrand",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 683 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 1021 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by Dag Ottesen » Sun Jan 25, 2026 1:18 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Two additions. A note always sounds a little different with the block in your hand than in the closed instrument. Do not chase the last three cents on the bench.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "And you cannot put metal back. If removing rust has brought it from -29 to -8, leave it there for a day and think about it.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "If it wheezes, listen. If it screams, stop.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "reedless",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Newcomer",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 14",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 02 Nov 2025",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Thornley",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 4 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 3 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by reedless » Sat Jan 31, 2026 5:55 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Progress report after one week of evenings:",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "CODE:",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "note before after",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "B3 o -20 -3",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "B3 c -17 -4",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "D4 c -29 -6",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "D5 o -24 -24",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "D5 does not move at all. There are no brown dots on it either. I have done sixty strokes and only cleaned it very well.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "squeezebox_sal",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Master of Bellows",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 2841",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 12 Mar 2011",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Fenmoor",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 318 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 474 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by squeezebox_sal » Sat Jan 31, 2026 6:20 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Stop the strokes! Very good that you wrote them down.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Clean, and 24 flat, and no rust. Hold the plate against a lamp and look at the slot. Is there an even line of light around the tongue?",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Vallombrisa project no. 7. They are breeding.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "reedless",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Newcomer",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 14",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 02 Nov 2025",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Thornley",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 4 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 3 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by reedless » Sat Jan 31, 2026 6:41 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "The D5 plate against a lamp",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "d5lamp.jpg (48.3 KiB) Viewed 612 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "I think there is a tiny dark line across it, near the rivet. I thought it was a hair but I can't wipe it off.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "squeezebox_sal",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Master of Bellows",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 2841",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 12 Mar 2011",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Fenmoor",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 318 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 474 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by squeezebox_sal » Sat Jan 31, 2026 6:44 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Oh dear. That is a crack.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Vallombrisa project no. 7. They are breeding.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "PolkaPete",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Regular",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 733",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 19 Aug 2016",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Market Oakley",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 84 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 123 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by PolkaPete » Sat Jan 31, 2026 6:50 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "That reed is going to break. Maybe tomorrow, maybe at your cousin's wedding in the middle of the slow waltz.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Play it again, but quieter. - my wife",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "madame_soufflet",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Master of Bellows",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 1977",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 30 Sep 2012",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Kelso Bay",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 222 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 330 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by madame_soufflet » Sat Jan 31, 2026 7:32 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "No drama. One reed is a small thing. I have four drawers of old plates here, and for an Italian instrument of this age I will find a D5 with the same width. Send me the plate in a matchbox, with the length and width of the slot in millimetres. I will rivet in a tongue and tune it roughly, you do the rest. 15, and postage.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "With so much good handwriting in the lists I make an exception from the waiting list.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Workshop open Thu + Fri",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "reedless",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Newcomer",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 14",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 02 Nov 2025",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Thornley",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 4 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 3 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by reedless » Sat Jan 31, 2026 7:40 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "I do not know what to say. Thank you! Slot is 31.4 by 2.9. The matchbox goes out on Monday.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Tobiasz",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Regular",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 402",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 05 May 2019",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 47 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 68 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by Tobiasz » Sun Feb 01, 2026 9:09 am",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "How did you get the plate out, with the wax? Asking for the people who read this in five years.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Sent from my workbench",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "reedless",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Newcomer",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 14",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 02 Nov 2025",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Thornley",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 4 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 3 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by reedless » Sun Feb 01, 2026 10:26 am",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "With a soldering iron at the lowest setting and a thin blade, like Dag's guide says. I drew the blade through the wax around the plate, waited, and then it lifted out like a stamp from an envelope. It smelled of church.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Dag Ottesen",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Moderator",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 6120",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 03 Jan 2008",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Vestrand",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 683 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 1021 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by Dag Ottesen » Sun Feb 01, 2026 11:00 am",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "\"It smelled of church\" is now in the guide.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "If it wheezes, listen. If it screams, stop.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "reedless",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Newcomer",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 14",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 02 Nov 2025",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Thornley",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 4 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 3 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by reedless » Tue Feb 10, 2026 6:30 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "THE MATCHBOX IS BACK. The new tongue is shinier than the others. At first it was 9 cents sharp, now it is 1 flat, I did twelve strokes near the base and then I followed the advice and went for a walk instead.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Wax: I melted the old pieces in a tea light tin in hot water and used a small brush. Not pretty. Holds.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "K. Brandvold",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Regular",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 288",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 22 Feb 2021",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Arlen",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 35 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 49 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by K. Brandvold » Tue Feb 10, 2026 7:02 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Nobody will ever see it except the next person who opens it, and they will think kindly of you. Put a slip of paper inside with the date and what you did. I have found slips from 1931 and it makes my whole week every time.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "reedless",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Newcomer",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 14",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 02 Nov 2025",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Thornley",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 4 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 3 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by reedless » Sat Feb 14, 2026 9:15 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Closed it today. 18 pins, none left over. Here is the last list:",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "CODE:",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "everything within 4 cents",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "goose: none",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "cat: back",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "When I took out the cardboard to put the pins in, I looked behind the bellows frame as Brandvold said. There is a slip. It says, in my grandfather's handwriting: \"New leathers, March 1974. D5 is not quite right, leave it.\"",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "I am sitting here a little bit wrecked.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "squeezebox_sal",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Master of Bellows",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 2841",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 12 Mar 2011",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Fenmoor",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 318 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 474 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by squeezebox_sal » Sat Feb 14, 2026 9:28 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Well, now I am too.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Vallombrisa project no. 7. They are breeding.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "old_goat_48",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Veteran",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 9034",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 01 Jan 2008",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: a hill",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 1006 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 1506 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by old_goat_48 » Sat Feb 14, 2026 9:41 pm",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Best thread in eighteen years. And I was here for the sponge.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "I was told there would be cake.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "madame_soufflet",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Master of Bellows",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 1977",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 30 Sep 2012",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Kelso Bay",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 222 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 330 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by madame_soufflet » Sun Feb 15, 2026 8:03 am",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "So it held for fifty-two years with the crack beginning. They knew what they were doing.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Put your own slip next to it. And play it at the meeting in May, there is a bed at my place.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Workshop open Thu + Fri",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Dag Ottesen",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Moderator",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Posts: 6120",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Joined: 03 Jan 2008",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Location: Vestrand",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Has thanked: 683 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Been thanked: 1021 times",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "by Dag Ottesen » Sun Feb 15, 2026 9:12 am",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "I have marked this topic as solved and pinned it. For latecomers, the short version:",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "1. Keep the instrument between 45 and 60 % humidity.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "2. Wait two weeks before you do anything.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "3. Make a list, with both directions.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "4. Honey coloured wax is good wax.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "5. Look behind the bellows frame.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "If it wheezes, listen. If it screams, stop.",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Post Reply",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "48 posts • Page 1 of 1",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "WHO IS ONLINE",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Users browsing this forum: PolkaPete and 6 guests",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Board index",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "All times are UTC+01:00",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Delete cookies",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Contact us",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Powered by Boardwalk® Forum Software",
+   "type": "text",
+   "frame": false
+  },
+  {
+   "text": "Privacy | Terms",
+   "type": "text",
+   "frame": false
+  }
+ ],
+ "operable": [
+  {
+   "selector": "#logo",
+   "what": "Bench & Bellows",
+   "action": "click"
+  },
+  {
+   "selector": "#keywords",
+   "what": "Search…",
+   "action": "fill"
+  },
+  {
+   "selector": "#search > fieldset > button",
+   "what": "Search",
+   "action": "click"
+  },
+  {
+   "selector": "#nav-main > li:nth-of-type(1) > a",
+   "what": "FAQ",
+   "action": "click"
+  },
+  {
+   "selector": "#nav-main > li:nth-of-type(2) > a",
+   "what": "House rules",
+   "action": "click"
+  },
+  {
+   "selector": "#nav-main > li:nth-of-type(3) > a",
+   "what": "Login",
+   "action": "click"
+  },
+  {
+   "selector": "#nav-main > li:nth-of-type(4) > a",
+   "what": "Register",
+   "action": "click"
+  },
+  {
+   "selector": "#nav-breadcrumbs > li > span:nth-of-type(1) > a",
+   "what": "Board index",
+   "action": "click"
+  },
+  {
+   "selector": "#nav-breadcrumbs > li > span:nth-of-type(2) > a",
+   "what": "The workshop",
+   "action": "click"
+  },
+  {
+   "selector": "#nav-breadcrumbs > li > span:nth-of-type(3) > a",
+   "what": "Repairs",
+   "action": "click"
+  },
+  {
+   "selector": "#page-body > h2 > a",
+   "what": "[Solved] Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#page-body > div:nth-of-type(1) > a",
+   "what": "Post Reply",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48217 > dt > div > a",
+   "what": "Picture of reedless, post 1",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48217 > dt > a",
+   "what": "reedless",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48217 > h3 > a",
+   "what": "Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48217 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48217 > p > span > strong > a",
+   "what": "reedless",
+   "action": "click"
+  },
+  {
+   "selector": "#p48217 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48225 > dt > div > a",
+   "what": "Picture of PolkaPete, post 2",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48225 > dt > a",
+   "what": "PolkaPete",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48225 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48225 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48225 > p > span > strong > a",
+   "what": "PolkaPete",
+   "action": "click"
+  },
+  {
+   "selector": "#p48225 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48234 > dt > div > a",
+   "what": "Picture of reedless, post 3",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48234 > dt > a",
+   "what": "reedless",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48234 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48234 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48234 > p > span > strong > a",
+   "what": "reedless",
+   "action": "click"
+  },
+  {
+   "selector": "#p48234 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48244 > dt > div > a",
+   "what": "Picture of old_goat_48, post 4",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48244 > dt > a",
+   "what": "old_goat_48",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48244 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48244 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48244 > p > span > strong > a",
+   "what": "old_goat_48",
+   "action": "click"
+  },
+  {
+   "selector": "#p48244 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48255 > dt > div > a",
+   "what": "Picture of squeezebox_sal, post 5",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48255 > dt > a",
+   "what": "squeezebox_sal",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48255 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48255 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48255 > p > span > strong > a",
+   "what": "squeezebox_sal",
+   "action": "click"
+  },
+  {
+   "selector": "#p48255 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48262 > dt > div > a",
+   "what": "Picture of reedless, post 6",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48262 > dt > a",
+   "what": "reedless",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48262 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48262 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48262 > p > span > strong > a",
+   "what": "reedless",
+   "action": "click"
+  },
+  {
+   "selector": "#p48262 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48270 > dt > div > a",
+   "what": "Picture of Dag Ottesen, post 7",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48270 > dt > a",
+   "what": "Dag Ottesen",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48270 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48270 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48270 > p > span > strong > a",
+   "what": "Dag Ottesen",
+   "action": "click"
+  },
+  {
+   "selector": "#p48270 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48279 > dt > div > a",
+   "what": "Picture of reedless, post 8",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48279 > dt > a",
+   "what": "reedless",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48279 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48279 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48279 > p > span > strong > a",
+   "what": "reedless",
+   "action": "click"
+  },
+  {
+   "selector": "#p48279 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48289 > dt > div > a",
+   "what": "Picture of squeezebox_sal, post 9",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48289 > dt > a",
+   "what": "squeezebox_sal",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48289 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48289 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48289 > p > span > strong > a",
+   "what": "squeezebox_sal",
+   "action": "click"
+  },
+  {
+   "selector": "#p48289 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48300 > dt > div > a",
+   "what": "Picture of Tobiasz, post 10",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48300 > dt > a",
+   "what": "Tobiasz",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48300 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48300 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48300 > p > span > strong > a",
+   "what": "Tobiasz",
+   "action": "click"
+  },
+  {
+   "selector": "#p48300 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48307 > dt > div > a",
+   "what": "Picture of old_goat_48, post 11",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48307 > dt > a",
+   "what": "old_goat_48",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48307 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48307 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48307 > p > span > strong > a",
+   "what": "old_goat_48",
+   "action": "click"
+  },
+  {
+   "selector": "#p48307 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48315 > dt > div > a",
+   "what": "Picture of K. Brandvold, post 12",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48315 > dt > a",
+   "what": "K. Brandvold",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48315 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48315 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48315 > p > span > strong > a",
+   "what": "K. Brandvold",
+   "action": "click"
+  },
+  {
+   "selector": "#p48315 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48324 > dt > div > a",
+   "what": "Picture of reedless, post 13",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48324 > dt > a",
+   "what": "reedless",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48324 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48324 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48324 > p > span > strong > a",
+   "what": "reedless",
+   "action": "click"
+  },
+  {
+   "selector": "#p48324 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48334 > dt > div > a",
+   "what": "Picture of PolkaPete, post 14",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48334 > dt > a",
+   "what": "PolkaPete",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48334 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48334 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48334 > p > span > strong > a",
+   "what": "PolkaPete",
+   "action": "click"
+  },
+  {
+   "selector": "#p48334 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48345 > dt > div > a",
+   "what": "Picture of madame_soufflet, post 15",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48345 > dt > a",
+   "what": "madame_soufflet",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48345 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48345 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48345 > p > span > strong > a",
+   "what": "madame_soufflet",
+   "action": "click"
+  },
+  {
+   "selector": "#p48345 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48352 > dt > div > a",
+   "what": "Picture of reedless, post 16",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48352 > dt > a",
+   "what": "reedless",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48352 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48352 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48352 > p > span > strong > a",
+   "what": "reedless",
+   "action": "click"
+  },
+  {
+   "selector": "#p48352 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48360 > dt > div > a",
+   "what": "Picture of squeezebox_sal, post 17",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48360 > dt > a",
+   "what": "squeezebox_sal",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48360 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48360 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48360 > p > span > strong > a",
+   "what": "squeezebox_sal",
+   "action": "click"
+  },
+  {
+   "selector": "#p48360 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48369 > dt > div > a",
+   "what": "Picture of Dag Ottesen, post 18",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48369 > dt > a",
+   "what": "Dag Ottesen",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48369 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48369 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48369 > p > span > strong > a",
+   "what": "Dag Ottesen",
+   "action": "click"
+  },
+  {
+   "selector": "#p48369 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48379 > dt > div > a",
+   "what": "Picture of reedless, post 19",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48379 > dt > a",
+   "what": "reedless",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48379 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48379 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48379 > p > span > strong > a",
+   "what": "reedless",
+   "action": "click"
+  },
+  {
+   "selector": "#p48379 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48390 > dt > div > a",
+   "what": "Picture of K. Brandvold, post 20",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48390 > dt > a",
+   "what": "K. Brandvold",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48390 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48390 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48390 > p > span > strong > a",
+   "what": "K. Brandvold",
+   "action": "click"
+  },
+  {
+   "selector": "#p48390 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48397 > dt > div > a",
+   "what": "Picture of reedless, post 21",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48397 > dt > a",
+   "what": "reedless",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48397 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48397 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48397 > p > span > strong > a",
+   "what": "reedless",
+   "action": "click"
+  },
+  {
+   "selector": "#p48397 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48405 > dt > div > a",
+   "what": "Picture of K. Brandvold, post 22",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48405 > dt > a",
+   "what": "K. Brandvold",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48405 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48405 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48405 > p > span > strong > a",
+   "what": "K. Brandvold",
+   "action": "click"
+  },
+  {
+   "selector": "#p48405 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48414 > dt > div > a",
+   "what": "Picture of madame_soufflet, post 23",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48414 > dt > a",
+   "what": "madame_soufflet",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48414 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48414 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48414 > p > span > strong > a",
+   "what": "madame_soufflet",
+   "action": "click"
+  },
+  {
+   "selector": "#p48414 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48424 > dt > div > a",
+   "what": "Picture of Tobiasz, post 24",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48424 > dt > a",
+   "what": "Tobiasz",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48424 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48424 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48424 > p > span > strong > a",
+   "what": "Tobiasz",
+   "action": "click"
+  },
+  {
+   "selector": "#p48424 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48435 > dt > div > a",
+   "what": "Picture of reedless, post 25",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48435 > dt > a",
+   "what": "reedless",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48435 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48435 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48435 > p > span > strong > a",
+   "what": "reedless",
+   "action": "click"
+  },
+  {
+   "selector": "#p48435 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48442 > dt > div > a",
+   "what": "Picture of Tobiasz, post 26",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48442 > dt > a",
+   "what": "Tobiasz",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48442 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48442 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48442 > p > span > strong > a",
+   "what": "Tobiasz",
+   "action": "click"
+  },
+  {
+   "selector": "#p48442 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48450 > dt > div > a",
+   "what": "Picture of PolkaPete, post 27",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48450 > dt > a",
+   "what": "PolkaPete",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48450 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48450 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48450 > p > span > strong > a",
+   "what": "PolkaPete",
+   "action": "click"
+  },
+  {
+   "selector": "#p48450 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48459 > dt > div > a",
+   "what": "Picture of reedless, post 28",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48459 > dt > a",
+   "what": "reedless",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48459 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48459 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48459 > p > span > strong > a",
+   "what": "reedless",
+   "action": "click"
+  },
+  {
+   "selector": "#p48459 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48469 > dt > div > a",
+   "what": "Picture of squeezebox_sal, post 29",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48469 > dt > a",
+   "what": "squeezebox_sal",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48469 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48469 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48469 > p > span > strong > a",
+   "what": "squeezebox_sal",
+   "action": "click"
+  },
+  {
+   "selector": "#p48469 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48480 > dt > div > a",
+   "what": "Picture of old_goat_48, post 30",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48480 > dt > a",
+   "what": "old_goat_48",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48480 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48480 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48480 > p > span > strong > a",
+   "what": "old_goat_48",
+   "action": "click"
+  },
+  {
+   "selector": "#p48480 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48487 > dt > div > a",
+   "what": "Picture of Dag Ottesen, post 31",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48487 > dt > a",
+   "what": "Dag Ottesen",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48487 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48487 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48487 > p > span > strong > a",
+   "what": "Dag Ottesen",
+   "action": "click"
+  },
+  {
+   "selector": "#p48487 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48495 > dt > div > a",
+   "what": "Picture of reedless, post 32",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48495 > dt > a",
+   "what": "reedless",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48495 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48495 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48495 > p > span > strong > a",
+   "what": "reedless",
+   "action": "click"
+  },
+  {
+   "selector": "#p48495 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48504 > dt > div > a",
+   "what": "Picture of squeezebox_sal, post 33",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48504 > dt > a",
+   "what": "squeezebox_sal",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48504 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48504 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48504 > p > span > strong > a",
+   "what": "squeezebox_sal",
+   "action": "click"
+  },
+  {
+   "selector": "#p48504 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48514 > dt > div > a",
+   "what": "Picture of reedless, post 34",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48514 > dt > a",
+   "what": "reedless",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48514 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48514 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48514 > p > span > strong > a",
+   "what": "reedless",
+   "action": "click"
+  },
+  {
+   "selector": "#p48514 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48525 > dt > div > a",
+   "what": "Picture of squeezebox_sal, post 35",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48525 > dt > a",
+   "what": "squeezebox_sal",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48525 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48525 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48525 > p > span > strong > a",
+   "what": "squeezebox_sal",
+   "action": "click"
+  },
+  {
+   "selector": "#p48525 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48532 > dt > div > a",
+   "what": "Picture of PolkaPete, post 36",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48532 > dt > a",
+   "what": "PolkaPete",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48532 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48532 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48532 > p > span > strong > a",
+   "what": "PolkaPete",
+   "action": "click"
+  },
+  {
+   "selector": "#p48532 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48540 > dt > div > a",
+   "what": "Picture of madame_soufflet, post 37",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48540 > dt > a",
+   "what": "madame_soufflet",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48540 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48540 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48540 > p > span > strong > a",
+   "what": "madame_soufflet",
+   "action": "click"
+  },
+  {
+   "selector": "#p48540 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48549 > dt > div > a",
+   "what": "Picture of reedless, post 38",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48549 > dt > a",
+   "what": "reedless",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48549 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48549 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48549 > p > span > strong > a",
+   "what": "reedless",
+   "action": "click"
+  },
+  {
+   "selector": "#p48549 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48559 > dt > div > a",
+   "what": "Picture of Tobiasz, post 39",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48559 > dt > a",
+   "what": "Tobiasz",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48559 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48559 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48559 > p > span > strong > a",
+   "what": "Tobiasz",
+   "action": "click"
+  },
+  {
+   "selector": "#p48559 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48570 > dt > div > a",
+   "what": "Picture of reedless, post 40",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48570 > dt > a",
+   "what": "reedless",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48570 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48570 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48570 > p > span > strong > a",
+   "what": "reedless",
+   "action": "click"
+  },
+  {
+   "selector": "#p48570 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48577 > dt > div > a",
+   "what": "Picture of Dag Ottesen, post 41",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48577 > dt > a",
+   "what": "Dag Ottesen",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48577 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48577 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48577 > p > span > strong > a",
+   "what": "Dag Ottesen",
+   "action": "click"
+  },
+  {
+   "selector": "#p48577 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48585 > dt > div > a",
+   "what": "Picture of reedless, post 42",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48585 > dt > a",
+   "what": "reedless",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48585 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48585 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48585 > p > span > strong > a",
+   "what": "reedless",
+   "action": "click"
+  },
+  {
+   "selector": "#p48585 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48594 > dt > div > a",
+   "what": "Picture of K. Brandvold, post 43",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48594 > dt > a",
+   "what": "K. Brandvold",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48594 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48594 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48594 > p > span > strong > a",
+   "what": "K. Brandvold",
+   "action": "click"
+  },
+  {
+   "selector": "#p48594 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48604 > dt > div > a",
+   "what": "Picture of reedless, post 44",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48604 > dt > a",
+   "what": "reedless",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48604 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48604 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48604 > p > span > strong > a",
+   "what": "reedless",
+   "action": "click"
+  },
+  {
+   "selector": "#p48604 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48615 > dt > div > a",
+   "what": "Picture of squeezebox_sal, post 45",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48615 > dt > a",
+   "what": "squeezebox_sal",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48615 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48615 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48615 > p > span > strong > a",
+   "what": "squeezebox_sal",
+   "action": "click"
+  },
+  {
+   "selector": "#p48615 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48622 > dt > div > a",
+   "what": "Picture of old_goat_48, post 46",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48622 > dt > a",
+   "what": "old_goat_48",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48622 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48622 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48622 > p > span > strong > a",
+   "what": "old_goat_48",
+   "action": "click"
+  },
+  {
+   "selector": "#p48622 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48630 > dt > div > a",
+   "what": "Picture of madame_soufflet, post 47",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48630 > dt > a",
+   "what": "madame_soufflet",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48630 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48630 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48630 > p > span > strong > a",
+   "what": "madame_soufflet",
+   "action": "click"
+  },
+  {
+   "selector": "#p48630 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48639 > dt > div > a",
+   "what": "Picture of Dag Ottesen, post 48",
+   "action": "click"
+  },
+  {
+   "selector": "#profile48639 > dt > a",
+   "what": "Dag Ottesen",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48639 > h3 > a",
+   "what": "Re: Sour notes after the winter",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48639 > ul > li > a",
+   "what": "Quote",
+   "action": "click"
+  },
+  {
+   "selector": "#post_content48639 > p > span > strong > a",
+   "what": "Dag Ottesen",
+   "action": "click"
+  },
+  {
+   "selector": "#p48639 > div > div:nth-of-type(2) > a",
+   "what": "Top",
+   "action": "click"
+  },
+  {
+   "selector": "#page-body > div:nth-of-type(50) > a",
+   "what": "Post Reply",
+   "action": "click"
+  },
+  {
+   "selector": "#page-body > div:nth-of-type(51) > h3 > a",
+   "what": "WHO IS ONLINE",
+   "action": "click"
+  },
+  {
+   "selector": "#page-body > div:nth-of-type(51) > p > a",
+   "what": "PolkaPete",
+   "action": "click"
+  },
+  {
+   "selector": "#page-footer > div:nth-of-type(1) > div > ul > li:nth-of-type(1) > a",
+   "what": "Board index",
+   "action": "click"
+  },
+  {
+   "selector": "#page-footer > div:nth-of-type(1) > div > ul > li:nth-of-type(3) > a",
+   "what": "Delete cookies",
+   "action": "click"
+  },
+  {
+   "selector": "#page-footer > div:nth-of-type(1) > div > ul > li:nth-of-type(4) > a",
+   "what": "Contact us",
+   "action": "click"
+  },
+  {
+   "selector": "#page-footer > div:nth-of-type(2) > p:nth-of-type(1) > a",
+   "what": "Boardwalk",
+   "action": "click"
+  },
+  {
+   "selector": "#page-footer > div:nth-of-type(2) > p:nth-of-type(2) > a:nth-of-type(1)",
+   "what": "Privacy",
+   "action": "click"
+  },
+  {
+   "selector": "#page-footer > div:nth-of-type(2) > p:nth-of-type(2) > a:nth-of-type(2)",
+   "what": "Terms",
+   "action": "click"
+  }
+ ],
+ "links": [
+  {
+   "text": "Bench & Bellows",
+   "address": "index.html"
+  },
+  {
+   "text": "FAQ",
+   "address": "faq.html"
+  },
+  {
+   "text": "House rules",
+   "address": "rules.html"
+  },
+  {
+   "text": "Login",
+   "address": "login.html"
+  },
+  {
+   "text": "Register",
+   "address": "register.html"
+  },
+  {
+   "text": "Board index",
+   "address": "board.html"
+  },
+  {
+   "text": "The workshop",
+   "address": "viewforum-workshop.html"
+  },
+  {
+   "text": "Repairs",
+   "address": "viewforum-repairs.html"
+  },
+  {
+   "text": "[Solved] Sour notes after the winter",
+   "address": "viewtopic-3318.html"
+  },
+  {
+   "text": "Post Reply",
+   "address": "posting-reply-3318.html"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "reedless",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "Sour notes after the winter",
+   "address": "#p48217"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48217.html"
+  },
+  {
+   "text": "reedless",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-polkapete.html"
+  },
+  {
+   "text": "PolkaPete",
+   "address": "member-polkapete.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48225"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48225.html"
+  },
+  {
+   "text": "PolkaPete",
+   "address": "member-polkapete.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "reedless",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48234"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48234.html"
+  },
+  {
+   "text": "reedless",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-old_goat_48.html"
+  },
+  {
+   "text": "old_goat_48",
+   "address": "member-old_goat_48.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48244"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48244.html"
+  },
+  {
+   "text": "old_goat_48",
+   "address": "member-old_goat_48.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-squeezebox_sal.html"
+  },
+  {
+   "text": "squeezebox_sal",
+   "address": "member-squeezebox_sal.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48255"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48255.html"
+  },
+  {
+   "text": "squeezebox_sal",
+   "address": "member-squeezebox_sal.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "reedless",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48262"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48262.html"
+  },
+  {
+   "text": "reedless",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-dag-ottesen.html"
+  },
+  {
+   "text": "Dag Ottesen",
+   "address": "member-dag-ottesen.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48270"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48270.html"
+  },
+  {
+   "text": "Dag Ottesen",
+   "address": "member-dag-ottesen.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "reedless",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48279"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48279.html"
+  },
+  {
+   "text": "reedless",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-squeezebox_sal.html"
+  },
+  {
+   "text": "squeezebox_sal",
+   "address": "member-squeezebox_sal.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48289"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48289.html"
+  },
+  {
+   "text": "squeezebox_sal",
+   "address": "member-squeezebox_sal.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-tobiasz.html"
+  },
+  {
+   "text": "Tobiasz",
+   "address": "member-tobiasz.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48300"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48300.html"
+  },
+  {
+   "text": "Tobiasz",
+   "address": "member-tobiasz.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-old_goat_48.html"
+  },
+  {
+   "text": "old_goat_48",
+   "address": "member-old_goat_48.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48307"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48307.html"
+  },
+  {
+   "text": "old_goat_48",
+   "address": "member-old_goat_48.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-k-brandvold.html"
+  },
+  {
+   "text": "K. Brandvold",
+   "address": "member-k-brandvold.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48315"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48315.html"
+  },
+  {
+   "text": "K. Brandvold",
+   "address": "member-k-brandvold.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "reedless",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48324"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48324.html"
+  },
+  {
+   "text": "reedless",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-polkapete.html"
+  },
+  {
+   "text": "PolkaPete",
+   "address": "member-polkapete.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48334"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48334.html"
+  },
+  {
+   "text": "PolkaPete",
+   "address": "member-polkapete.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-madame_soufflet.html"
+  },
+  {
+   "text": "madame_soufflet",
+   "address": "member-madame_soufflet.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48345"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48345.html"
+  },
+  {
+   "text": "madame_soufflet",
+   "address": "member-madame_soufflet.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "reedless",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48352"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48352.html"
+  },
+  {
+   "text": "reedless",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-squeezebox_sal.html"
+  },
+  {
+   "text": "squeezebox_sal",
+   "address": "member-squeezebox_sal.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48360"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48360.html"
+  },
+  {
+   "text": "squeezebox_sal",
+   "address": "member-squeezebox_sal.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-dag-ottesen.html"
+  },
+  {
+   "text": "Dag Ottesen",
+   "address": "member-dag-ottesen.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48369"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48369.html"
+  },
+  {
+   "text": "Dag Ottesen",
+   "address": "member-dag-ottesen.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "reedless",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48379"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48379.html"
+  },
+  {
+   "text": "reedless",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-k-brandvold.html"
+  },
+  {
+   "text": "K. Brandvold",
+   "address": "member-k-brandvold.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48390"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48390.html"
+  },
+  {
+   "text": "K. Brandvold",
+   "address": "member-k-brandvold.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "reedless",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48397"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48397.html"
+  },
+  {
+   "text": "reedless",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-k-brandvold.html"
+  },
+  {
+   "text": "K. Brandvold",
+   "address": "member-k-brandvold.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48405"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48405.html"
+  },
+  {
+   "text": "K. Brandvold",
+   "address": "member-k-brandvold.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-madame_soufflet.html"
+  },
+  {
+   "text": "madame_soufflet",
+   "address": "member-madame_soufflet.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48414"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48414.html"
+  },
+  {
+   "text": "madame_soufflet",
+   "address": "member-madame_soufflet.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-tobiasz.html"
+  },
+  {
+   "text": "Tobiasz",
+   "address": "member-tobiasz.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48424"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48424.html"
+  },
+  {
+   "text": "Tobiasz",
+   "address": "member-tobiasz.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "reedless",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48435"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48435.html"
+  },
+  {
+   "text": "reedless",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-tobiasz.html"
+  },
+  {
+   "text": "Tobiasz",
+   "address": "member-tobiasz.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48442"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48442.html"
+  },
+  {
+   "text": "Tobiasz",
+   "address": "member-tobiasz.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-polkapete.html"
+  },
+  {
+   "text": "PolkaPete",
+   "address": "member-polkapete.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48450"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48450.html"
+  },
+  {
+   "text": "PolkaPete",
+   "address": "member-polkapete.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "reedless",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48459"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48459.html"
+  },
+  {
+   "text": "reedless",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-squeezebox_sal.html"
+  },
+  {
+   "text": "squeezebox_sal",
+   "address": "member-squeezebox_sal.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48469"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48469.html"
+  },
+  {
+   "text": "squeezebox_sal",
+   "address": "member-squeezebox_sal.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-old_goat_48.html"
+  },
+  {
+   "text": "old_goat_48",
+   "address": "member-old_goat_48.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48480"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48480.html"
+  },
+  {
+   "text": "old_goat_48",
+   "address": "member-old_goat_48.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-dag-ottesen.html"
+  },
+  {
+   "text": "Dag Ottesen",
+   "address": "member-dag-ottesen.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48487"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48487.html"
+  },
+  {
+   "text": "Dag Ottesen",
+   "address": "member-dag-ottesen.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "reedless",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48495"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48495.html"
+  },
+  {
+   "text": "reedless",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-squeezebox_sal.html"
+  },
+  {
+   "text": "squeezebox_sal",
+   "address": "member-squeezebox_sal.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48504"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48504.html"
+  },
+  {
+   "text": "squeezebox_sal",
+   "address": "member-squeezebox_sal.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "reedless",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48514"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48514.html"
+  },
+  {
+   "text": "reedless",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-squeezebox_sal.html"
+  },
+  {
+   "text": "squeezebox_sal",
+   "address": "member-squeezebox_sal.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48525"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48525.html"
+  },
+  {
+   "text": "squeezebox_sal",
+   "address": "member-squeezebox_sal.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-polkapete.html"
+  },
+  {
+   "text": "PolkaPete",
+   "address": "member-polkapete.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48532"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48532.html"
+  },
+  {
+   "text": "PolkaPete",
+   "address": "member-polkapete.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-madame_soufflet.html"
+  },
+  {
+   "text": "madame_soufflet",
+   "address": "member-madame_soufflet.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48540"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48540.html"
+  },
+  {
+   "text": "madame_soufflet",
+   "address": "member-madame_soufflet.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "reedless",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48549"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48549.html"
+  },
+  {
+   "text": "reedless",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-tobiasz.html"
+  },
+  {
+   "text": "Tobiasz",
+   "address": "member-tobiasz.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48559"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48559.html"
+  },
+  {
+   "text": "Tobiasz",
+   "address": "member-tobiasz.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "reedless",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48570"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48570.html"
+  },
+  {
+   "text": "reedless",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-dag-ottesen.html"
+  },
+  {
+   "text": "Dag Ottesen",
+   "address": "member-dag-ottesen.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48577"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48577.html"
+  },
+  {
+   "text": "Dag Ottesen",
+   "address": "member-dag-ottesen.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "reedless",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48585"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48585.html"
+  },
+  {
+   "text": "reedless",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-k-brandvold.html"
+  },
+  {
+   "text": "K. Brandvold",
+   "address": "member-k-brandvold.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48594"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48594.html"
+  },
+  {
+   "text": "K. Brandvold",
+   "address": "member-k-brandvold.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "reedless",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48604"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48604.html"
+  },
+  {
+   "text": "reedless",
+   "address": "member-reedless.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-squeezebox_sal.html"
+  },
+  {
+   "text": "squeezebox_sal",
+   "address": "member-squeezebox_sal.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48615"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48615.html"
+  },
+  {
+   "text": "squeezebox_sal",
+   "address": "member-squeezebox_sal.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-old_goat_48.html"
+  },
+  {
+   "text": "old_goat_48",
+   "address": "member-old_goat_48.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48622"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48622.html"
+  },
+  {
+   "text": "old_goat_48",
+   "address": "member-old_goat_48.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-madame_soufflet.html"
+  },
+  {
+   "text": "madame_soufflet",
+   "address": "member-madame_soufflet.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48630"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48630.html"
+  },
+  {
+   "text": "madame_soufflet",
+   "address": "member-madame_soufflet.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "User avatar",
+   "address": "member-dag-ottesen.html"
+  },
+  {
+   "text": "Dag Ottesen",
+   "address": "member-dag-ottesen.html"
+  },
+  {
+   "text": "Re: Sour notes after the winter",
+   "address": "#p48639"
+  },
+  {
+   "text": "Quote",
+   "address": "posting-quote-48639.html"
+  },
+  {
+   "text": "Dag Ottesen",
+   "address": "member-dag-ottesen.html"
+  },
+  {
+   "text": "Top",
+   "address": "#top"
+  },
+  {
+   "text": "Post Reply",
+   "address": "posting-reply-3318-b.html"
+  },
+  {
+   "text": "WHO IS ONLINE",
+   "address": "viewonline.html"
+  },
+  {
+   "text": "PolkaPete",
+   "address": "member-polkapete.html"
+  },
+  {
+   "text": "Board index",
+   "address": "board.html#b"
+  },
+  {
+   "text": "Delete cookies",
+   "address": "delete-cookies.html"
+  },
+  {
+   "text": "Contact us",
+   "address": "contact.html"
+  },
+  {
+   "text": "Boardwalk",
+   "address": "https://boardwalk.example.com/"
+  },
+  {
+   "text": "Privacy",
+   "address": "privacy.html"
+  },
+  {
+   "text": "Terms",
+   "address": "terms.html"
+  }
+ ],
+ "hidden": [
+  "Quote",
+  "Top",
+  "[Solved] Sour notes after the winter - Bench & Bellows",
+  "note open close G3 ok silent B3 -22 -18 D4 ok -31 E4 goose goose F#4 -14 ok A4 silent ok C5 -9 -12 D5 -25 ok",
+  "note open close G3 ok ok !! B3 -20 -17 D4 ok -29 E4 ok goose F#4 -6 ok A4 ok !! ok C5 -4 -5 D5 -24 ok",
+  "note before after B3 o -20 -3 B3 c -17 -4 D4 c -29 -6 D5 o -24 -24",
+  "everything within 4 cents goose: none cat: back",
+  "Who is online"
+ ],
+ "names": [
+  "Board index",
+  "Bench & Bellows",
+  "Search for keywords",
+  "Search",
+  "Frequently Asked Questions",
+  "Login",
+  "Post a reply",
+  "User avatar",
+  "Reply with quote",
+  "Top",
+  ":D",
+  "grin",
+  "reedblocks.jpg",
+  "d5lamp.jpg",
+  ":(",
+  "sad",
+  "UTC+1"
+ ],
+ "private": []
+}

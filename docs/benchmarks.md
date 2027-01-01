@@ -271,7 +271,7 @@ Replayed pages lack live timing, personalization and bot defenses. Self-hosted r
 | | Question | Model | Who runs it | State |
 | --- | --- | --- | --- | --- |
 | E1 | Did needed text fail to reach the agent in the sealed run? | No new session | Independent evaluator only | **Approved 2026-12-28,** comparison totals included. Not started |
-| E2 | Is the page view complete and affordable? | No | Implementer, on independently written pages | Approved. Pages being prepared by an independent author |
+| E2 | Is the page view complete and affordable? | No | Implementer, on independently written pages | Approved. [Pages ready](../evidence/e2/README.md), not run |
 | E3 | Does showing the page, then the change, help? | Yes | Implementer | Needs authorization after E2 |
 | E4 | Does a simpler tool surface help beyond that? | Yes | Implementer | Needs authorization after E3 |
 | E5 | Is short wording as safe? | No | Implementer, scripted cases | Part of building surface B |
@@ -321,7 +321,7 @@ The brief is published with the evidence, so anyone can check that it does not l
 - **Pages.** 44, written by an independent author from a neutral brief that names kinds of pages, origins and sizes, and no markup. At least 16 respond to an action. An earlier version of this plan listed particular patterns to include. That list is withdrawn, because it pointed at faults already known. What the author thinks typical decides.
 - **Two halves.** Split by a fixed rule. The implementer sees one. The other is encrypted, its key kept by the maintainer, and opens after the freeze.
 - **Ground truth.** The author lists each page's facts, operable items and results. A second independent agent, the checker, records the visible text and operable items without seeing any tool. They settle differences before any tool runs. Link addresses are scored apart from text, against what the [output policy](security.md) allows: Schlub shows that a query exists and withholds its content.
-- **Brief, custody and scoring rules** are in `evidence/e2/`, added in a separate pull request.
+- **Brief, custody, scoring rules and the open half** are in [`evidence/e2/`](../evidence/e2/README.md). The set is complete. No tool has seen it.
 - **Tools.** The frozen build, main, Playwright MCP and Chrome DevTools MCP, at pinned versions with recommended defaults.
 - **Measures.** Share of visible text and of operable elements with a handle, per page, over the first answer and over all parts together. Every cut and whether it was stated. Results shown after an action. Bytes, time and memory.
 
