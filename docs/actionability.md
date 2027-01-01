@@ -50,7 +50,9 @@ Between the last check and the input event there is still a window in which the 
 
 After the input, Schlub reads the guard's verdict back. A page busy with the input's own work (laying out thousands of rows, say) cannot answer until it is done, so the read waits until the action's deadline. Until 2027-01-01 it gave up after 500 ms ([issue #28](https://github.com/Cheeks2184/Schlub/issues/28)). The wait ends early when no answer can come: the tab closed or crashed, the document was replaced (its guard went with it), a dialog opened and paused the page, or the request was cancelled.
 
-If there is still no verdict and the document stays, the action fails with `outcome_unknown`: where the input landed is unknown, and it is never sent again. The guard may then still be armed. The next action removes it before it sends anything, within its own deadline. If the page does not answer by then, that action fails with `not_actionable`, effect `none`. Tests: `tests/busy_pages.rs`.
+If there is still no verdict and the document stays, the action fails with `outcome_unknown`: where the input landed is unknown, and it is never sent again. The guard may then still be armed. The next action removes it before it sends anything, within its own deadline. If the page does not answer by then, that action fails with `not_actionable`, effect `none`.
+
+A drag reads its guard with the mouse button still down. However the drag ends, cancelled or past its deadline included, Schlub lets the button go and stops intercepting drags before anything later is sent. Tests: `tests/busy_pages.rs`.
 
 The section is the nearest heading before the target or a labelled container around it, so a clock or status message next to a button does not trip the guard. A host element of a closed shadow root is accepted as the target's stand-in, since events from inside a closed root reach `window` retargeted to it. Keyboard input is checked by focus identity only.
 

@@ -1519,13 +1519,19 @@ document.getElementById('ok').addEventListener('click', () => tip.close());
 /// The browser reports the input as handled at once, and the page's main thread
 /// is then busy for `ms` (default 2000, at most 20,000), so no read of the page
 /// is answered meanwhile. It stands for laying out thousands of rows on a slow
-/// machine, without depending on how fast the machine is. `Save` records
-/// `save`; typing in `Name` is not recorded and works for at most 2 s. Both show their result at once,
-/// so it is on the page before the work starts. `then` is what the page does
-/// when the work ends: nothing, `alert`, `leave` (loads `plain`) or `close`
-/// (closes its own tab).
+/// machine, without depending on how fast the machine is. Work longer than
+/// 500 ms records `working` at that point, so a test knows that the input was
+/// handled and the page is busy. `Save` records `save`. Typing in `Name` works
+/// for `typing` ms (default `ms`, at most 2000). Both show their result at
+/// once, so it is on the page before the work starts. Dragging from `Handle`
+/// works once when the pointer reaches `Shelf`; letting go records `released`.
+/// `then` is what the page does when the work ends: nothing, `alert`, `leave`
+/// (loads `plain`) or `close` (closes its own tab). `during=input` works inside
+/// the input's own handler instead, so the browser has not yet reported the
+/// input as handled.
 fn busy_page(query: &str, seed: u32) -> Result<String, PageError> {
     let ms = param_u32(query, "ms", 2000, 20_000)?;
+    let typing = param_u32(query, "typing", ms.min(2000), 20_000)?;
     let then = match query_param(query, "then") {
         None => "",
         Some("alert") => "alert('Saved');",
@@ -1533,9 +1539,16 @@ fn busy_page(query: &str, seed: u32) -> Result<String, PageError> {
         Some("close") => "window.close();",
         Some(_) => return Err(PageError::BadRequest),
     };
+    let during_input = match query_param(query, "during") {
+        None => false,
+        Some("input") => true,
+        Some(_) => return Err(PageError::BadRequest),
+    };
     let body = r##"<h1>Busy</h1>
 <label for="name">Name</label> <input id="name" type="text">
 <button type="button" id="save">Save</button>
+<button type="button" id="handle">Handle</button>
+<button type="button" id="shelf">Shelf</button>
 <p role="status" id="result"></p>"##;
     let script = format!(
         r##"const resultEl = document.getElementById('result');
@@ -1547,7 +1560,13 @@ const spin = (ms) => {{ const end = performance.now() + ms; while (performance.n
 // and the work (0 of 96 tries; a timer or a message alone let every click's
 // read through, because Chrome puts such tasks off after input).
 const work = (ms) => {{
-  requestAnimationFrame(() => {{ spin(ms); {then} }});
+  const run = () => {{
+    spin(Math.min(ms, 500));
+    if (ms > 500) {{ ledger('working'); spin(ms - 500); }}
+    {then}
+  }};
+  if ({during_input}) return run();
+  requestAnimationFrame(run);
   spin(50);
 }};
 document.getElementById('save').addEventListener('click', () => {{
@@ -1557,8 +1576,12 @@ document.getElementById('save').addEventListener('click', () => {{
 }});
 document.getElementById('name').addEventListener('input', (e) => {{
   resultEl.textContent = 'Name is ' + e.target.value;
-  work(Math.min({ms}, 2000));
+  work({typing});
 }});
+let dragging = false;
+document.getElementById('handle').addEventListener('mousedown', () => {{ dragging = true; }});
+document.getElementById('shelf').addEventListener('mousemove', () => {{ if (dragging) {{ dragging = false; work({ms}); }} }});
+document.getElementById('shelf').addEventListener('mouseup', () => ledger('released'));
 "##
     );
     Ok(document("busy", "Busy", seed, "", body, &script))

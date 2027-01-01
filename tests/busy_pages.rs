@@ -7,6 +7,7 @@
 //! | busy for 2 s after a click, or after typing | `a_busy_page_is_waited_for_within_the_deadline` |
 //! | busy past the deadline | `a_page_busy_past_the_deadline_stays_unknown` |
 //! | cancelled while the read waits | `a_cancel_during_the_read_is_answered_at_once` |
+//! | what a cancelled action leaves in the page | `a_cancelled_action_leaves_no_guard_behind`, `a_cancelled_drag_lets_go` |
 //! | the page closes, leaves or opens a dialog meanwhile | `the_read_ends_when_no_answer_can_come` |
 //!
 //! The page is busy for a time the test chooses, so nothing here depends on how
@@ -50,13 +51,37 @@ impl H {
         assert!(o.ok, "{}", show(&o));
     }
 
-    /// The saves the site received, waiting for at least `n`.
-    async fn saves(&self, n: usize) -> usize {
+    /// How often the site received `action`, waiting for at least `n`.
+    async fn recorded(&self, action: &str, n: usize) -> usize {
+        let count = || self.fx.snapshot().s3.iter().filter(|e| e.action == action).count();
         let deadline = Instant::now() + Duration::from_secs(10);
-        while self.fx.snapshot().s3.len() < n && Instant::now() < deadline {
+        while count() < n && Instant::now() < deadline {
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
-        self.fx.snapshot().s3.iter().filter(|e| e.action == "save").count()
+        count()
+    }
+
+    async fn saves(&self, n: usize) -> usize {
+        self.recorded("save", n).await
+    }
+
+    /// Start an action with a minute to spare and cancel it once the page says
+    /// it has been busy for half a second. The input was handled by then, and
+    /// the page answers nothing more, so the action is waiting for its read
+    /// (with `during=input`, still for the input itself).
+    async fn cancel_while_busy(&self, id: &str, args: Value) {
+        let before = self.recorded("working", 0).await;
+        let call = Call::new("act", args).with_id(id).with_timeout(Duration::from_secs(60));
+        let c = self.c.clone();
+        let run = tokio::spawn(async move { c.call(call).await });
+        assert_eq!(self.recorded("working", before + 1).await, before + 1, "the page is busy");
+        let started = Instant::now();
+        let o = self.call("request", json!({"kind": "cancel", "requestId": id}), 10_000).await;
+        assert!(o.ok, "{}", show(&o));
+        let r = run.await.unwrap().unwrap();
+        let took = started.elapsed();
+        assert_eq!((code(&r), r.effect), ("cancelled", Effect::Unknown), "{}", show(&r));
+        assert!(took < Duration::from_secs(6), "the cancel did not wait for the page: {took:?}");
     }
 
     async fn close(self) {
@@ -132,27 +157,50 @@ async fn a_page_busy_past_the_deadline_stays_unknown() {
 }
 
 /// Cancelling does not wait for the page either, and says the click may have
-/// arrived. The guard it leaves behind does not stop the next action's input.
+/// arrived. The next action works and the click is not sent again.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_cancel_during_the_read_is_answered_at_once() {
     let h = H::start().await;
     h.go("ms=10000").await;
-    let call = Call::new("act", save(None)).with_id("busy-click").with_timeout(Duration::from_secs(60));
-    let c = h.c.clone();
-    let run = tokio::spawn(async move { c.call(call).await });
-    // The site has the click, so the input was sent and the page is at work.
-    assert_eq!(h.saves(1).await, 1);
-    let started = Instant::now();
-    let o = h.call("request", json!({"kind": "cancel", "requestId": "busy-click"}), 10_000).await;
-    assert!(o.ok, "{}", show(&o));
-    let r = run.await.unwrap().unwrap();
-    let took = started.elapsed();
-    assert_eq!((code(&r), r.effect), ("cancelled", Effect::Unknown), "{}", show(&r));
-    assert!(took < Duration::from_secs(6), "the cancel did not wait for the page: {took:?}");
+    h.cancel_while_busy("busy-click", save(None)).await;
     let o = h.call("act", fill("Ada"), 60_000).await;
     assert!(o.ok, "{}", show(&o));
     assert_eq!(o.effect, Effect::Verified, "{}", show(&o));
     assert_eq!(h.saves(1).await, 1, "the cancelled click was not sent again");
+    h.close().await;
+}
+
+/// The guard of an action cancelled before it could read it is taken out of the
+/// page before the next input. (A read that was sent still runs, and removes
+/// the guard, once the page is free; here the input's own handler is at work,
+/// so none was sent.) Typing arms a guard that lets keys reach only the field.
+/// Keys without a target arm none of their own, so the old one would still
+/// judge them: it would let `Tab` leave the field and then stop `Enter` on the
+/// Save button.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_cancelled_action_leaves_no_guard_behind() {
+    let h = H::start().await;
+    h.go("ms=0&typing=10000&during=input").await;
+    h.cancel_while_busy("busy-typing", fill("Ada")).await;
+    for key in ["Tab", "Enter"] {
+        let o = h.call("act", json!({"kind": "key", "key": key}), 60_000).await;
+        assert!(o.ok, "{key}: {}", show(&o));
+    }
+    assert_eq!(h.saves(1).await, 1, "Enter reached the button");
+    h.close().await;
+}
+
+/// A drag reads its guard with the mouse button still down. Cancelled there,
+/// it lets go: a button left down would turn every later move into a drag.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_cancelled_drag_lets_go() {
+    let h = H::start().await;
+    h.go("ms=10000").await;
+    let button = |name: &str| json!({"role": "button", "name": name});
+    h.cancel_while_busy("busy-drag", json!({"kind": "drag", "target": button("Handle"), "to": button("Shelf")})).await;
+    let o = h.call("act", fill("Ada"), 60_000).await;
+    assert!(o.ok, "{}", show(&o));
+    assert_eq!(h.recorded("released", 1).await, 1, "let go, once");
     h.close().await;
 }
 

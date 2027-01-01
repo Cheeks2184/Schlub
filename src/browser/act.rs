@@ -817,6 +817,34 @@ impl<'a> Gate<'a> {
     }
 }
 
+/// A drag under way. While it lasts, a mouse button may be held down and the
+/// browser hands HTML drags to Schlub instead of running them. Dropping this
+/// ends both, on every way out of the drag: done, failed, past its deadline, or
+/// cancelled while it waits for a busy page (review of the issue #28 fix; the
+/// action's future is then dropped and cannot clean up after itself).
+///
+/// The commands are queued without waiting for their answers. The connection
+/// keeps their order, so they run before anything a later action sends.
+struct HeldDrag<'a> {
+    session: &'a Session,
+    release: Value,
+    /// Set once the press may have been sent and until the release is: only
+    /// then can a button be held. A release when nothing was pressed would
+    /// itself be unrecorded input.
+    pressed: std::sync::atomic::AtomicBool,
+}
+
+impl Drop for HeldDrag<'_> {
+    fn drop(&mut self) {
+        let s = self.session;
+        if *self.pressed.get_mut() {
+            s.conn.send_detached("Input.dispatchMouseEvent", self.release.take(), Some(&s.sid));
+        }
+        s.conn.send_detached("Input.setInterceptDrags", json!({"enabled": false}), Some(&s.sid));
+        s.state.quietly(|s| s.drag = None);
+    }
+}
+
 impl Session {
     /// Perform one action, verify it and shape its answer.
     pub async fn act(&self, args: &ActArgs, mark: &DispatchMark, deadline: Instant) -> Res<ActResult> {
@@ -2236,16 +2264,17 @@ impl Session {
     /// Arm the guard for keyboard input on an editable target.
     async fn arm_keys(&self, t: &Target, deadline: Instant) -> Res<()> {
         self.note_guard(t);
-        if self
+        let armed = self
             .call_on(
                 t.backend,
                 GUARD_FN,
                 vec![json!({"value": KEY_EVENTS}), json!({"value": null}), json!({"value": null}), json!({"value": guard_ms(deadline)})],
                 deadline,
             )
-            .await?
-            != Some(Value::Bool(true))
-        {
+            .await?;
+        if armed != Some(Value::Bool(true)) {
+            // As in `guarded`: nothing was armed, so nothing is left to read.
+            self.state.quietly(|s| s.guard_unread = None);
             return Err(
                 BrowserError::new(ErrorCode::StaleRef, "The target was removed just before the action. Observe again.").phase("dispatch")
             );
@@ -2758,14 +2787,14 @@ impl Session {
         let (ax, ay) = src.pt;
         let (bx, by) = dest.pt;
         self.state.quietly(|s| s.drag = None);
+        let release = json!({"type": "mouseReleased", "x": bx, "y": by, "button": "left", "buttons": 0, "clickCount": 1});
+        // Undoes the press and the interception on every way out, this future
+        // being dropped included.
+        let held = HeldDrag { session: self, release: release.clone(), pressed: std::sync::atomic::AtomicBool::new(false) };
         self.page("Input.setInterceptDrags", json!({"enabled": true}), deadline).await.map_err(|e| dispatch_err(e.into()))?;
-        // Set once the press may have been sent: only then can a button be
-        // held, and only then is a release sent (a stray release when nothing
-        // was pressed would itself be unrecorded input).
-        let pressed = std::sync::atomic::AtomicBool::new(false);
         let result = self
             .guarded(&src, PRESS_EVENTS, Proof::PressOnly, mark, deadline, |s| {
-                let pressed = &pressed;
+                let pressed = &held.pressed;
                 async move {
                     s.mouse(json!({"type": "mouseMoved", "x": ax, "y": ay}), deadline).await?;
                     pressed.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -2806,21 +2835,19 @@ impl Session {
                 }
             }
         }
-        // Cleanup runs on every path: never leave a button held or drags
-        // intercepted, whatever failed above.
-        let release = json!({"type": "mouseReleased", "x": bx, "y": by, "button": "left", "buttons": 0, "clickCount": 1});
-        let released = if !pressed.load(std::sync::atomic::Ordering::SeqCst) {
-            Ok(())
-        } else if result.is_err() || dropped.is_err() {
-            self.release_safely(release).await;
-            Ok(())
+        // After an error `held` sends the release. Here it is sent once and its
+        // answer awaited: the page's handlers for it belong to this action.
+        let released = if result.is_ok() && dropped.is_ok() {
+            self.page_sent(&self.sid, "Input.dispatchMouseEvent", release, deadline, || {
+                held.pressed.store(false, std::sync::atomic::Ordering::SeqCst);
+            })
+            .await
+            .map(|_| ())
+            .map_err(|e| dispatch_err(e.into()))
         } else {
-            self.mouse(release, deadline).await
+            Ok(())
         };
-        if !self.conn.is_closed() {
-            let _ = self.page("Input.setInterceptDrags", json!({"enabled": false}), Instant::now() + Duration::from_millis(500)).await;
-        }
-        self.state.quietly(|s| s.drag = None);
+        drop(held);
         let delivered = result?;
         dropped?;
         released?;

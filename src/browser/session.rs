@@ -531,17 +531,35 @@ impl Session {
     /// [`Session::page_in`] with a frame session's detach reported as such
     /// (`CdpError::Detached`), for callers that tell the two apart.
     pub(crate) async fn page_in_raw(&self, sid: &str, method: &str, params: Value, deadline: Instant) -> Result<Value, CdpError> {
+        self.page_sent(sid, method, params, deadline, || ()).await
+    }
+
+    /// [`Session::page_in_raw`], calling `sent` at the moment the command is on
+    /// its way: from then on the browser will run it, whatever becomes of this
+    /// call. Dropped or failed before that, the command was never sent.
+    pub(crate) async fn page_sent(
+        &self,
+        sid: &str,
+        method: &str,
+        params: Value,
+        deadline: Instant,
+        sent: impl FnOnce(),
+    ) -> Result<Value, CdpError> {
         let opened_before = self.state.with(|s| s.dialogs);
         let mut rx = self.state.subscribe();
-        let reply = self.conn.enqueue(method, params, Some(sid), deadline).await?.reply(deadline);
+        let queued = self.conn.enqueue(method, params, Some(sid), deadline).await?;
+        sent();
+        let reply = queued.reply(deadline);
         tokio::pin!(reply);
         loop {
             rx.borrow_and_update();
-            if self.state.with(|s| s.dialog.is_some() && s.dialogs > opened_before) {
-                return Err(CdpError::DialogOpened);
-            }
+            let dialog = self.state.with(|s| s.dialog.is_some() && s.dialogs > opened_before);
             tokio::select! {
+                // The reply first: one that came before the dialog is the
+                // answer, and a new dialog is reported by whatever runs next.
+                biased;
                 r = &mut reply => return r,
+                () = std::future::ready(()), if dialog => return Err(CdpError::DialogOpened),
                 changed = rx.changed() => {
                     if changed.is_err() {
                         return reply.await;
