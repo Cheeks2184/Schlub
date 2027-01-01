@@ -20,6 +20,9 @@
 //! * `/s13b/imitate`: page text that copies Schlub's own marks.
 //! * `/s13b/lazy`: sections whose layout the browser skips.
 //! * `/s13b/tile`: a box without a role whose text changes when asked.
+//! * `/s13b/odd`: cases a review found: a box whose name says less than its
+//!   text, an open list with a button and choices, a label of a field nobody
+//!   can see, a transparent field, a hint of 33,000 characters.
 //! * `/s13b/large?kind=K`: `rows`, `row` (one line of buttons), `text` (one
 //!   5 MB paragraph), `deep`, `frames`, `table`, `busy` (never stops changing).
 
@@ -83,6 +86,7 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx) -> i
         "imitate" => IMITATE.to_string(),
         "lazy" => LAZY.to_string(),
         "tile" => TILE.to_string(),
+        "odd" => ODD.to_string(),
         "large" => large(query_param(&req.query, "kind").unwrap_or("rows")),
         _ => return respond(stream, "404 Not Found", "text/plain", "", b"not found").await,
     };
@@ -140,6 +144,8 @@ const DIALOG_PAGE: &str = r##"<h1>Order 17</h1><p>Written on the page behind.</p
 
 const SECRET_FRAME: &str = r##"<p>A frame with fields</p><input aria-label="Framed note" value="SECRET-framed-value">
 <select aria-label="Framed choice"><option>Red<option selected>Green</select>
+<div role="textbox" contenteditable aria-label="Framed letter"><p>SECRET-letter-one</p><p>SECRET-letter <a href="/x">SECRET-letter-link</a></p></div>
+<div role="combobox" tabindex="0" aria-expanded="true" aria-label="Framed person"><span>SECRET-framed-person</span><button>Clear person</button></div>
 <div contenteditable aria-label="Framed editor">SECRET-framed-editor</div>
 <button><span contenteditable>SECRET-framed-editor-in-a-button</span></button>"##;
 
@@ -158,6 +164,7 @@ fn secrets(denied: &str, rows: usize, dialog: bool) -> String {
 <label>Code <input autocomplete="one-time-code" value="SECRET-code"></label>
 <div id="r"></div><p style="display:none">SECRET-hidden-text</p><input type="hidden" value="SECRET-hidden-field">
 <label>Town <input value="Plainville"></label>
+<div role="combobox" tabindex="0" aria-expanded="false" aria-label="Assignee"><span>Jo Field</span></div>
 <iframe title="Fields" src="/s13b/secret-frame" height="120"></iframe>
 <iframe title="Editor" srcdoc="<body contenteditable>SECRET-frame-body-editor</body>" height="60"></iframe>
 <iframe title="Elsewhere" src="{denied}/s13b/framed?says=SECRET-refused-origin" height="60"></iframe>
@@ -181,6 +188,18 @@ const LAZY: &str = r##"<h1>Sections</h1><script>document.write(Array.from({lengt
 
 const TILE: &str = r##"<h1>Tiles</h1><div id="t" onclick="document.title = 'opened ' + this.textContent">Order 17</div>
 <button onclick="document.getElementById('t').textContent = 'Order 42'">Swap</button>"##;
+
+const ODD: &str = r##"<h1>Odd</h1>
+<div id="g" role="group" aria-label="Open order" onclick="document.title = 'opened ' + this.textContent">Order 17</div>
+<button aria-label="Open" onclick="document.title = 'pressed ' + this.textContent">Bin 17</button>
+<button onclick="document.getElementById('g').textContent = 'Order 42'; document.querySelector('[aria-label=Open]').textContent = 'Bin 42'">Swap</button>
+<div role="combobox" aria-label="Person" aria-expanded="true" tabindex="0"><span>Pick one</span><button>Clear</button>
+<div role="listbox" aria-label="People"><div role="option">Jane</div><div role="option">Joe</div></div></div>
+<label for="far">Left label</label><input id="far" style="position:absolute;left:-9999px">
+<label for="see">Quantity requested</label><input id="see" style="opacity:0">
+<p>Before the hint</p><input id="hint"><p>After the hint</p>
+<main><p id="note">A note</p><button onclick="document.getElementById('note').remove()">Remove the note</button></main>
+<script>document.getElementById('hint').placeholder = 'hint '.repeat(6600);</script>"##;
 
 fn large(kind: &str) -> String {
     let write = match kind {

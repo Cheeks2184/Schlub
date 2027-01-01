@@ -141,14 +141,15 @@ impl Session {
                     // Say what this view leaves out by design (S13b, R2).
                     let texts = view::texts_left_out(&idx, &spec, scope, &marks);
                     let behind = idx.covers(0);
-                    if texts > 0 || behind {
+                    let what = (texts > 0 || behind).then(|| {
                         let mut what = json!({"texts": texts, "see": {"view": "page"}});
                         if behind {
                             what["behindDialog"] = json!(true);
                         }
-                        self.views.lock().expect("views poisoned").note_left_out(snap.rev, what.clone());
-                        snap.left_out = Some(what);
-                    }
+                        what
+                    });
+                    self.views.lock().expect("views poisoned").note_left_out(snap.rev, what.clone());
+                    snap.left_out = what;
                 }
                 let mut out = self.record_page(&snap, 0, a.max_bytes, a.max_nodes)?;
                 out.insert("title".into(), json!(truncate(idx.title(), MAX_TITLE)));

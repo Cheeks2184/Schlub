@@ -471,7 +471,7 @@ Lamp | 20 €
 | Text | Everything drawn on the page, in reading order: list numbers, text from stylesheets, `aria-hidden` text, shadow roots and frames included. An open modal dialog comes first, then `[page behind the dialog]` |
 | Controls | `[e3 button "Save" disabled]`: ref, role, name, value, states, a link's address as the output policy allows. Also elements without a role that respond to a click (`clickable`), text editors (`editable`) and areas that scroll. An unnamed control is `without a name, perhaps for "…"`, the nearest text before it, which is a guess |
 | No handle | Behind a modal dialog, in a frame marked `its text only`, and on a page too large for its accessibility tree (then `note` says so). `find` and `scope` still return handles on a large page |
-| Fields | The [withholding rules](#results-added-in-s4a) of the other views. The line says `protected` or `value withheld`. A value in a closed shadow root is withheld too, because the search for protected fields cannot look there |
+| Fields | The [withholding rules](#results-added-in-s4a) of the other views. The line says `protected` or `value withheld`. An open list or an editor of the page's own making is followed by what it holds. A field that is hidden under the page's own drawing and can be used is `not drawn`. A value in a closed shadow root is withheld too, because the search for protected fields cannot look there |
 | Frames | `[f1 frame https://pay.example]` … `[end of frame f1]`. One that was refused or not read is named, without text |
 | Cuts | The last lines say how many lines and table rows are left, with the cursor that continues, and where each later section begins. `omitted` counts the lines left. Every cursor gives exactly the next lines of the same reading |
 | Not seen | `undrawn` counts texts and controls that are laid out and cannot be seen: transparent, clipped, outside the page, for screen readers only. Text with no box at all (`display: none`, a closed section) is not counted |
@@ -479,13 +479,14 @@ Lamp | 20 €
 | `scope`, `maxBytes`, `maxNodes` | One element only. The budget (8 KB by default). The most lines. `interactive` and `depth` are refused |
 | After an action | `check` recommends `{view: "page"}`, or the same scoped to the part the target was found in |
 | Record views | `semantic` and `structure` add `leftOut: {texts, see: {view: "page"}}`: how many texts they do not carry. `behindDialog: true` when a dialog covers the page |
+| Handles | As refs everywhere, and refused as `stale_ref` also when the text on the line has changed, if the line tells the element by its text |
 | Changes | A page view is not a base for `delta` (`stale_view`). Changes after an action are [increment 3](s13b.md#3--what-changed) |
 
 **Page text cannot pass for Schlub's own words.** Those stand in square brackets that begin with a handle, a frame, a count (`[+ …`) or a fixed word. Page text that would read that way is written with a backslash (`\[e5 …`), as are quotes inside quoted page text, a bar inside a table cell and a leading `#`. Direction overrides and invisible characters are dropped.
 
 **Known limits.** Shown although a person may not see it: text covered by something else, and text in the colour of its background. Without a handle: elements that listen only for `pointerdown` or `dblclick`, and boxes with both controls and a listener that do not show a pointer. With a needless handle: a section whose listener only counts clicks. Pictures and canvases are named, not read.
 
-**Bounds.** 4 MB of page text, 2,000 bytes a line, 200 levels of nesting (deeper text is shown without handles), four stored pages of 24 MB together, 16 MiB for one answer from the browser. Each limit is stated in the answer when it is reached.
+**Bounds.** 4 MB for a page, 2,000 bytes a line, 1,024 bytes for one text inside a mark (then `…`), 200 levels of nesting (deeper text is shown without handles), four stored pages of 24 MB together, 16 MiB for one answer from the browser. Each limit is stated in the answer when it is reached.
 
 ## Adapter conformance
 

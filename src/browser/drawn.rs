@@ -456,17 +456,37 @@ impl<'a> Doc<'a> {
         }
     }
 
+    /// The [`Doc::clip`] that node `i` stands in, from the top of the document.
+    pub fn clip_around(&self, i: usize) -> Clip {
+        let mut up = Vec::new();
+        let mut at = self.parent(i);
+        while let Some(k) = at {
+            up.push(k);
+            at = self.parent(k);
+        }
+        up.iter().rev().fold(Clip::OPEN, |c, k| self.clip(*k, c))
+    }
+
     /// Can a person see node `i`, scrolling if need be? `within` is its
     /// parent's [`Doc::clip`]. Not modelled: being covered by something else,
     /// and text in the colour of its background (docs/interface.md).
     pub fn seen(&self, i: usize, within: Clip) -> bool {
+        !self.transparent(i, within) && self.reachable(i, within)
+    }
+
+    fn transparent(&self, i: usize, within: Clip) -> bool {
+        // A text run has its parent's opacity, which is already in `within`.
+        within.transparent || (!self.is_text(i) && self.style(i).is_some_and(|s| s.transparent))
+    }
+
+    /// [`Doc::seen`] but for transparency: pages lay a transparent field over
+    /// the box they draw for it, and a person's click lands in the field.
+    pub fn reachable(&self, i: usize, within: Clip) -> bool {
         let (Some(st), Some(r)) = (self.style(i), self.rect(i)) else { return false };
         // A text run has its parent's styles in the snapshot; its parent's
-        // position and opacity are already in `within`.
-        let (window, transparent) =
-            if self.is_text(i) { (within.flow, within.transparent) } else { (self.own(st, within), within.transparent || st.transparent) };
+        // position is already in `within`.
+        let window = if self.is_text(i) { within.flow } else { self.own(st, within) };
         st.visible
-            && !transparent
             && r.w > 0.0
             && r.h > 0.0
             // Left of or above the document, where no scrolling leads.

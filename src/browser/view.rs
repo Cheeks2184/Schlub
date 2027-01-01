@@ -77,7 +77,7 @@ pub const MAX_LISTED_OPTIONS: usize = 20;
 const MAX_OPTION_NAME: usize = 60;
 /// Roles whose current value a view shows (S4a #5): what a person sees in the
 /// field, which the accessible name (its label) does not include.
-const VALUE_ROLES: &[&str] = &["textbox", "searchbox", "combobox", "spinbutton", "slider"];
+pub const VALUE_ROLES: &[&str] = &["textbox", "searchbox", "combobox", "spinbutton", "slider"];
 
 /// Controls that can be acted on.
 pub const INTERACTIVE: &[&str] = &[
@@ -371,8 +371,22 @@ pub fn texts_left_out(idx: &PageIndex, spec: &ViewSpec, scope: Option<usize>, ma
     };
     let mut shown: HashSet<usize> = HashSet::new();
     let mut names: HashSet<&str> = HashSet::new();
+    // The records of `build`: the same filter, depth and limit.
+    let mut open: Vec<usize> = Vec::new();
     for i in range.clone() {
         if wanted(idx, i, spec, marks).is_some() {
+            while open.last().is_some_and(|&end| i >= end) {
+                open.pop();
+            }
+            if spec.depth.is_some_and(|d| open.len() as u32 > d) {
+                continue;
+            }
+            if shown.len() >= MAX_SNAPSHOT_RECORDS {
+                break;
+            }
+            if spec.kind == ViewKind::Structure {
+                open.push(idx.nodes[i].end);
+            }
             shown.insert(i);
             if idx.nodes[i].label_named {
                 names.insert(idx.nodes[i].name.as_str());
@@ -893,9 +907,11 @@ impl ViewCache {
     }
 
     /// Note on a stored view what it leaves out.
-    pub fn note_left_out(&mut self, rev: u64, what: Value) {
+    /// (`None`: nothing). An unchanged view keeps its revision while the texts
+    /// around its records come and go, so every reading says it anew.
+    pub fn note_left_out(&mut self, rev: u64, what: Option<Value>) {
         if let Some(s) = self.snaps.iter_mut().find(|s| s.rev == rev) {
-            s.left_out = Some(what);
+            s.left_out = what;
         }
     }
 

@@ -96,9 +96,10 @@ S6 has not started. [D18](docs/decisions/D18-page-interface.md) splits it: S6a f
 - **Nothing is left out silently.** A cut says how many lines and rows are left and where later sections begin. Texts that cannot be seen are counted. `semantic` and `structure` say how many texts they do not carry, only with the switch.
 - **Withheld values stay withheld** on every path, and page text cannot pass for Schlub's own marks.
 - **With the switch off** the golden transcripts, the tool list and the sizes of answers are unchanged.
-- **Cost:** up to 1 ms more on ordinary pages, 21% to 50% more on most large ones, because two readings of the page are needed. Memory as before. Pages that were refused as too large are now read, without handles.
+- **Cost:** up to 2.5 ms more on ordinary pages, 17% to 53% more on most large ones, because two readings of the page are needed. Memory as before. Pages that were refused as too large are now read, without handles.
 - **A defect of the first version** took 6 GB for one 5 MB text and brought the machine down. Fixed, with a test. Probes of hostile pages now run inside a memory limit.
 - **Found on main and not changed:** the semantic view shows a card number typed into a field in a closed shadow root. Correcting it changes a default answer, so it waits for the maintainer.
+- **Reviewed independently.** Seven defects found and fixed, each with a test. The worst: a handle stayed valid although the text on its line had changed.
 - **Known misses:** elements that listen only for `pointerdown` or `dblclick` have no handle.
 
 **Architecture review and D18 (2026-12-27 to 2027-01-01, planning only).** An [independent review](docs/s13-architecture-review.md) found that the default view leaves out ordinary text while reporting `omitted: 0`, and that plain-text results of an action are not shown. The implementation agent [reproduced both](evidence/s13/architecture-review-reproduction/README.md). The maintainer approved the direction in [D18](docs/decisions/D18-page-interface.md), and on 2026-12-28 the plan in PR #27. **No model run, public-web mode or release is authorized by it.** No code changed for this record, and browser tests were inapplicable.

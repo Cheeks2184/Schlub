@@ -243,6 +243,7 @@ async fn no_withheld_value_is_shown_on_any_path() {
         }
         assert!(first.matches(" protected]").count() >= 3, "{query}: {first}");
         assert!(first.contains("\"Plainville\""), "an ordinary value is shown: {first}");
+        assert!(first.contains("\"Assignee\" = \"Jo Field\""), "{query}: {first}");
         // Chrome keeps the error page of a refused frame in a process of its own.
         let refused = if query.is_empty() { "blocked or failed to load]" } else { "[frame, not read]" };
         assert_eq!(first.matches(refused).count(), 1, "the refused frame: {first}");
@@ -251,6 +252,8 @@ async fn no_withheld_value_is_shown_on_any_path() {
             assert!(first.contains("Framed note\" value withheld"), "{first}");
             assert!(first.contains("editable value withheld"), "a frame that is an editor: {first}");
             assert!(first.contains("\"Framed choice\" value withheld"), "{first}");
+            assert!(first.contains("\"Framed letter\" value withheld") && first.contains("\"Framed person\" value withheld"), "{first}");
+            assert!(handle(&first, "button \"Clear person\"").is_some(), "{first}");
             assert!(first.contains("\"Inner\" value withheld"), "a closed root is not searched: {first}");
         }
     }
@@ -341,6 +344,19 @@ async fn record_views_say_what_they_leave_out() {
     h.go("tile").await;
     let d = h.ok("observe", json!({"view": "semantic", "scope": {"role": "button"}})).await;
     assert!(d.get("leftOut").is_none(), "nothing is left out of a button: {d}");
+    // The depth limit leaves texts out too, and the count follows the page
+    // even when the records stay as they were.
+    h.go("odd").await;
+    let main = json!({"css": "main"});
+    let d = h.ok("observe", json!({"view": "structure", "depth": 0, "scope": main})).await;
+    assert_eq!(d["leftOut"]["texts"], 2, "the note and the button: {d}");
+    let before = h.ok("observe", json!({"view": "semantic", "scope": main})).await;
+    assert_eq!(before["leftOut"]["texts"], 1, "{before}");
+    let gone = json!({"kind": "click", "target": {"role": "button", "name": "Remove the note"}});
+    h.ok("act", gone.clone()).await;
+    h.ok("act", gone).await;
+    let after = h.ok("observe", json!({"view": "semantic", "scope": main})).await;
+    assert!(after.get("leftOut").is_none(), "{after}");
     h.close().await;
 }
 
@@ -360,6 +376,44 @@ async fn a_handle_is_stale_once_its_words_changed() {
     let tile = handle(text(&d), "clickable \"Order 42\"").unwrap();
     h.ok("act", json!({"kind": "click", "target": {"ref": tile}})).await;
     assert_eq!(h.read().await["title"], "opened Order 42");
+    h.close().await;
+}
+
+/// Cases the review of this view found. Each line says what the element is, its
+/// handle dies with what the line said, and nothing in a field is dropped.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_a_line_says_holds_for_its_handle_and_its_field() {
+    let h = H::page_view().await;
+    h.go("odd").await;
+    let d = h.read().await;
+    let page = text(&d);
+    // An open list keeps its choices and its button, each with a handle.
+    for words in ["button \"Clear\"", "option \"Jane\"", "option \"Joe\"", "Person"] {
+        assert!(handle(page, words).is_some(), "{words}: {page}");
+    }
+    assert!(page.contains("Pick one"), "{page}");
+    // A label stays when its field has no line, and is the field's name when it has.
+    assert!(page.contains("Left label"), "{page}");
+    assert!(page.contains("textbox \"Quantity requested\" not drawn]"), "{page}");
+    assert_eq!(page.matches("Quantity requested").count(), 1, "{page}");
+    let part = h.ok("observe", json!({"scope": {"css": "label[for=see]"}})).await;
+    assert_eq!(text(&part), "Quantity requested", "the field is not in this part: {part}");
+    // A hint of any length leaves the next line within reach.
+    let mut c = h.ok("observe", json!({"maxBytes": 512})).await;
+    let mut all = text(&c).to_string();
+    while let Some(k) = c.get("cursor").cloned() {
+        c = h.ok("observe", json!({"cursor": k, "maxBytes": 8192, "maxNodes": 1})).await;
+        all.push_str(text(&c));
+    }
+    assert!(all.contains("hint hint") && all.contains("After the hint"), "{all}");
+    // The words changed, though role and name did not.
+    let (group, button) = (handle(page, "\"Order 17\"").unwrap(), handle(page, "shows \"Bin 17\"").unwrap());
+    h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Swap"}})).await;
+    for r in [group, button] {
+        let o = h.call("act", json!({"kind": "click", "target": {"ref": r}})).await;
+        assert_eq!((code(&o), o.effect), ("stale_ref", Effect::None), "{}", show(&o));
+    }
+    assert_eq!(h.read().await["title"], "S13b");
     h.close().await;
 }
 

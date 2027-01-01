@@ -40,7 +40,7 @@ use super::drawn::{Clip, Doc, Rect};
 use super::frames::{key, slot_of};
 use super::index::{MAX_NAME, MAX_VALUE, PageIndex};
 use super::refs::{ANY_PLACE, RefEntry, RefTable, text_digest};
-use super::view::{self, FieldValue, INTERACTIVE, PageMarks, STATES};
+use super::view::{self, FieldValue, INTERACTIVE, PageMarks, STATES, VALUE_ROLES};
 use crate::policy::{origin_of, redact_url};
 
 /// Longest line, in bytes. Longer paragraphs continue on the next.
@@ -50,6 +50,9 @@ const MAX_LINE: usize = 2000;
 pub const MAX_PAGE_BYTES: usize = 4 * 1024 * 1024;
 /// Nesting followed structurally. What lies deeper is shown as plain text.
 const MAX_DEPTH: u16 = 200;
+/// Longest text inside one of Schlub's marks (bytes), cut with an ellipsis. A
+/// mark is never split over two lines, so it must fit the largest answer.
+const MAX_QUOTED: usize = MAX_NAME;
 /// Longest address and longest hint for an unnamed control (bytes).
 const MAX_ADDRESS: usize = 200;
 const MAX_HINT: usize = 60;
@@ -99,7 +102,7 @@ pub struct Handle {
     name: String,
     ctx: u64,
     root: Option<i64>,
-    /// Digest of its text, for an element without a role or name of its own.
+    /// Digest of its text, for an element that the line tells by its text.
     text: Option<u64>,
     /// What is written after the handle.
     body: String,
@@ -140,6 +143,8 @@ enum Kind {
 pub struct Line {
     kind: Kind,
     segs: Vec<Seg>,
+    /// Continues the line before it, which was too long for one.
+    more: bool,
 }
 
 impl Line {
@@ -258,7 +263,7 @@ pub fn plain(s: &str) -> String {
 
 /// Page text inside one of Schlub's marks: in quotes, which it cannot close.
 pub fn quoted(s: &str) -> String {
-    let s = plain(squeeze(s).trim());
+    let s = plain(&head(squeeze(s).trim(), MAX_QUOTED));
     let mut out = String::with_capacity(s.len() + 2);
     out.push('"');
     let mut chars = s.chars().peekable();
@@ -285,6 +290,14 @@ fn has_words(s: &str) -> bool {
 /// Is the element a text editor of the page's own making?
 fn editable(doc: &Doc<'_>, i: usize) -> bool {
     doc.attr(i, "contenteditable").is_some_and(|v| !v.eq_ignore_ascii_case("false"))
+}
+
+/// The role of a field of the page's own making, as its author wrote it. Asked
+/// only where the accessibility tree has nothing on the element (behind a
+/// dialog, in a frame read by snapshot, on a page too large): what stands in
+/// such a field is a value there too.
+fn field_role<'a>(doc: &Doc<'a>, i: usize) -> Option<&'a str> {
+    doc.attr(i, "role").and_then(|r| r.split_whitespace().next()).filter(|r| VALUE_ROLES.contains(r))
 }
 
 /// The first `max` bytes with an ellipsis, cut between words when possible.
@@ -371,7 +384,7 @@ impl Sink {
         self.gap = false;
         let segs = std::mem::take(&mut self.segs);
         if !segs.is_empty() {
-            self.line(Line { kind, segs });
+            self.line(Line { kind, segs, more: false });
         }
     }
 
@@ -384,11 +397,13 @@ impl Sink {
             return;
         }
         let (mut cur, mut used) = (Vec::new(), 0);
+        let mut more = l.more;
         let mut close = |cur: &mut Vec<Seg>, used: &mut usize| {
             *used = 0;
             if !cur.is_empty() {
                 // `take` leaves no spare room behind in the finished line.
-                self.lines.push(Line { kind: l.kind, segs: std::mem::take(cur) });
+                self.lines.push(Line { kind: l.kind, segs: std::mem::take(cur), more });
+                more = true;
             }
         };
         for s in l.segs {
@@ -488,6 +503,10 @@ struct Build<'a> {
     bytes: usize,
     cut: bool,
     last_text: String,
+    /// Section of each node of the index ([`PageIndex::sections`]).
+    sections: Vec<Option<usize>>,
+    /// The element the reading is limited to.
+    scope: Option<(usize, usize)>,
 }
 
 /// Write the page as lines.
@@ -504,12 +523,15 @@ pub fn build(src: &Sources<'_>) -> Page {
         bytes: 0,
         cut: false,
         last_text: String::new(),
+        sections: src.idx.map(PageIndex::sections).unwrap_or_default(),
+        scope: None,
     };
+    b.scope = src.scope.and_then(|k| b.find(k));
     let mut out = Sink::default();
     let top = Cx { clip: Clip::OPEN, depth: 0, inside: false, mute: false, items: false, table: 0, row: false, lazy: false };
     match src.scope {
-        Some(k) => {
-            if let Some((d, i)) = b.find(k) {
+        Some(_) => {
+            if let Some((d, i)) = b.scope {
                 b.walk(d, i, top, &mut out);
             }
         }
@@ -596,10 +618,10 @@ impl<'a> Build<'a> {
             _ => false,
         };
         by_tag
-            || self.ax(d, i).is_some_and(|a| {
-                let n = &self.src.idx.expect("has a node").nodes[a];
-                !n.ignored && (INTERACTIVE.contains(&n.role.as_str()) || PICKERS.iter().any(|p| p.0 == n.role))
-            })
+            || match self.ax(d, i).map(|a| &self.src.idx.expect("has a node").nodes[a]).filter(|n| !n.ignored) {
+                Some(n) => INTERACTIVE.contains(&n.role.as_str()) || PICKERS.iter().any(|p| p.0 == n.role),
+                None => field_role(doc, i).is_some(),
+            }
     }
 
     fn is_row(&self, d: usize, i: usize) -> bool {
@@ -637,10 +659,25 @@ impl<'a> Build<'a> {
         s
     }
 
+    /// Count what one page view holds. Marks count too: a page can repeat one
+    /// long name on a hundred thousand elements.
+    fn spend(&mut self, bytes: usize) {
+        self.bytes += bytes;
+        self.cut |= self.bytes > MAX_PAGE_BYTES;
+    }
+
+    fn mark(&mut self, body: String) -> Seg {
+        self.spend(64 + body.len());
+        Seg::Mark(body)
+    }
+
+    fn ctx(&self, a: usize) -> u64 {
+        self.src.idx.map_or(0, |idx| idx.context_in(a, |i| self.sections[i]))
+    }
+
     fn text(&mut self, raw: &str, at: Option<Rect>, out: &mut Sink) {
         out.text(raw, at);
-        self.bytes += raw.len();
-        self.cut |= self.bytes > MAX_PAGE_BYTES;
+        self.spend(raw.len());
         if has_words(raw) {
             self.last_text = head(squeeze(raw).trim(), MAX_HINT);
         }
@@ -725,7 +762,7 @@ impl<'a> Build<'a> {
             "CANVAS" => {
                 // Small ones are decoration.
                 if doc.seen(i, cx.clip) && doc.rect(i).is_some_and(|r| r.w >= 40.0 && r.h >= 40.0) {
-                    out.put(Seg::Mark("canvas: a drawing, not text".into()));
+                    out.put(self.mark("canvas: a drawing, not text".into()));
                 }
             }
             "VIDEO" | "AUDIO" => self.media(d, i, cx, out),
@@ -744,7 +781,7 @@ impl<'a> Build<'a> {
                 let over = if n.flag("modal") { " over the page" } else { "" };
                 let mut s = self.sub(d, i, inner);
                 if !s.lines.is_empty() {
-                    out.put(Seg::Mark(format!("dialog{title}{over}")));
+                    out.put(self.mark(format!("dialog{title}{over}")));
                     s.put(Seg::Mark("end of dialog".into()));
                     s.flush();
                     out.append(s.lines);
@@ -757,7 +794,7 @@ impl<'a> Build<'a> {
             }
             _ if self.is_row(d, i) && self.counts(d).1[i] == 0 => self.row(d, i, None, inner, out),
             "LABEL" => {
-                inner.mute |= self.repeats_label(d, i);
+                inner.mute |= self.repeats_label(d, i, cx);
                 self.walk_kids(d, i, inner, out);
             }
             _ if matches!(role, "alert" | "status") && !cx.row => {
@@ -778,7 +815,7 @@ impl<'a> Build<'a> {
                 if doc.seen(i, cx.clip) {
                     let value = if n.value.is_empty() { String::new() } else { format!(" = {}", quoted(&n.value)) };
                     let name = if n.name.is_empty() { String::new() } else { format!(" {}", quoted(&n.name)) };
-                    out.put(Seg::Mark(format!("{role}{name}{value}")));
+                    out.put(self.mark(format!("{role}{name}{value}")));
                 }
                 self.walk_kids(d, i, inner, out);
             }
@@ -788,7 +825,7 @@ impl<'a> Build<'a> {
                     && !cx.mute
                     && doc.seen(i, cx.clip)
                 {
-                    out.put(Seg::Mark(format!("image {}", quoted(&n.name))));
+                    out.put(self.mark(format!("image {}", quoted(&n.name))));
                 }
                 // A listener on a list or table serves its items.
                 if doc.clickable(i) && !cx.inside && matches!(name, "UL" | "OL" | "MENU" | "TABLE" | "TBODY") {
@@ -864,7 +901,11 @@ impl<'a> Build<'a> {
             any |= self.native(d, k);
             // What is typed into a field is its value, and no value is shown
             // here, where nothing says whose it is.
-            if matches!(doc.name(k), "INPUT" | "TEXTAREA" | "SELECT") || editable(doc, k) || doc.style(k).is_some_and(|s| s.skipped) {
+            if matches!(doc.name(k), "INPUT" | "TEXTAREA" | "SELECT")
+                || editable(doc, k)
+                || field_role(doc, k).is_some()
+                || doc.style(k).is_some_and(|s| s.skipped)
+            {
                 any = true;
                 continue;
             }
@@ -941,8 +982,11 @@ impl<'a> Build<'a> {
 
     /// The field a label names, if the label's words are the field's name, so
     /// that showing both would say the same twice.
-    fn repeats_label(&mut self, d: usize, i: usize) -> bool {
+    fn repeats_label(&mut self, d: usize, i: usize, cx: Cx) -> bool {
         let Some(c) = self.labelled(d, i) else { return false };
+        if !self.will_show(d, c, (cx.depth + self.depth(d, c)).saturating_sub(self.depth(d, i))) {
+            return false;
+        }
         let Some(a) = self.ax(d, c) else { return false };
         let n = &self.src.idx.expect("has a node").nodes[a];
         if n.ignored || n.name.is_empty() || n.name.len() >= MAX_NAME {
@@ -961,6 +1005,51 @@ impl<'a> Build<'a> {
             stack.extend(doc.kids(k).rev());
         }
         folded(&n.name).contains(&folded(&words))
+    }
+
+    fn depth(&self, d: usize, i: usize) -> u16 {
+        let mut n = 0u16;
+        let mut at = self.doc(d).parent(i);
+        while let Some(k) = at {
+            n = n.saturating_add(1);
+            at = self.doc(d).parent(k);
+        }
+        n
+    }
+
+    /// Will field `c` get a line of its own in this reading? Only then may its
+    /// label's words be left to its name.
+    fn will_show(&self, d: usize, c: usize, depth: u16) -> bool {
+        let doc = self.doc(d);
+        if depth >= MAX_DEPTH || !self.native(d, c) {
+            return false;
+        }
+        let scope = self.scope.filter(|s| s.0 == d).map(|s| s.1);
+        let mut in_scope = scope.is_none_or(|s| s == c);
+        let mut at = doc.parent(c);
+        while let Some(k) = at {
+            if doc.style(k).is_some_and(|s| s.skipped) {
+                return false;
+            }
+            in_scope |= scope == Some(k);
+            at = doc.parent(k);
+        }
+        in_scope && (doc.seen(c, doc.clip_around(c)) || self.usable_unseen(d, c, doc.clip_around(c)))
+    }
+
+    /// A field that is not drawn and can be used all the same: pages draw
+    /// their own box over a real one they hide, lay a transparent field over
+    /// their own, and hide the real file chooser behind a button.
+    fn usable_unseen(&self, d: usize, i: usize, clip: Clip) -> bool {
+        let doc = self.doc(d);
+        let known = self.ax(d, i).is_some_and(|a| !self.src.idx.expect("has a node").nodes[a].ignored);
+        let kind = doc.attr(i, "type").unwrap_or("").to_ascii_lowercase();
+        known
+            && match doc.name(i) {
+                "INPUT" => matches!(kind.as_str(), "checkbox" | "radio" | "file") || doc.reachable(i, clip),
+                "SELECT" | "TEXTAREA" => doc.reachable(i, clip),
+                _ => false,
+            }
     }
 
     /// The field a `<label>` belongs to, when it is drawn.
@@ -1014,7 +1103,10 @@ impl<'a> Build<'a> {
     }
 
     /// A handle for an element, or a plain mark when none can be offered.
+    /// `by_text`: the line tells it by the text in it, which its role and name
+    /// need not repeat, so the handle must not outlive that text.
     fn seg(&mut self, d: usize, i: usize, body: String, by_text: bool) -> Seg {
+        self.spend(128 + body.len());
         let Some(idx) = self.src.idx else { return Seg::Mark(body) };
         // Behind a modal dialog nothing can be operated, and Chrome keeps the
         // element's role and name to itself or leaves it out.
@@ -1030,9 +1122,9 @@ impl<'a> Build<'a> {
             key: k,
             role: n.role.clone(),
             name: n.name.clone(),
-            ctx: idx.context(a),
+            ctx: self.ctx(a),
             root: idx.subtree.as_ref().map(|s| s.backend),
-            text: (by_text && n.name.is_empty()).then(|| text_digest(&n.text)),
+            text: by_text.then(|| text_digest(&n.text)),
             body,
         }))
     }
@@ -1065,25 +1157,18 @@ impl<'a> Build<'a> {
                 ("INPUT", "range") => "slider",
                 ("INPUT", "button" | "submit" | "reset" | "image" | "file") | ("BUTTON" | "SUMMARY", _) => "button",
                 ("INPUT", _) => "textbox",
-                _ => "clickable",
+                _ => field_role(doc, i).unwrap_or("clickable"),
             },
         };
         let field = (matches!(tag, "INPUT" | "TEXTAREA") && role != "button")
             || (tag == "SELECT" && role == "combobox")
             || matches!(role, "textbox" | "searchbox" | "combobox" | "spinbutton" | "slider");
-        let sub = if matches!(tag, "INPUT" | "TEXTAREA") || (tag == "SELECT" && field) {
-            Sink::default()
-        } else {
-            self.sub(d, i, Cx { inside: true, mute: cx.mute, row: false, ..inner })
-        };
+        let native = matches!(tag, "INPUT" | "TEXTAREA") || (tag == "SELECT" && field);
+        let mut sub = if native { Sink::default() } else { self.sub(d, i, Cx { inside: true, mute: cx.mute, row: false, ..inner }) };
         let drawn = doc.seen(i, cx.clip) || !sub.lines.is_empty();
-        if !drawn {
-            // Pages draw their own box over a real one they hide, and hide the
-            // real file chooser behind a button. Those can still be used.
-            if !(known && tag == "INPUT" && matches!(kind.as_str(), "checkbox" | "radio" | "file")) {
-                self.page.undrawn += usize::from(known);
-                return;
-            }
+        if !drawn && !self.usable_unseen(d, i, cx.clip) {
+            self.page.undrawn += usize::from(known);
+            return;
         }
         // Only as much as decides whether it is the name: controls may be
         // nested, each around the same long text.
@@ -1097,13 +1182,17 @@ impl<'a> Build<'a> {
         }
         let text = text.trim();
         let ax_name = node.filter(|n| !n.ignored).map_or("", |n| n.name.as_str());
-        let area = !field
-            && (sub.lines.len() > 1 || sub.lines.iter().any(Line::has_handle) || text.len() >= MAX_NAME || ax_name.len() >= MAX_NAME);
+        // A field of the page's own making can hold more than its value: an
+        // open list with its choices, a button that clears it, links in an
+        // editor.
+        let holds = sub.lines.len() > 1 || sub.lines.iter().any(Line::has_handle) || text.len() >= MAX_NAME;
+        let area = holds || (!field && ax_name.len() >= MAX_NAME);
 
         let mut body = role.to_string();
         let (fname, ftext) = (folded(ax_name), folded(text));
         let mut named = true;
-        if area {
+        let mut by_text = area && !field;
+        if area && !field {
             // Its content follows; say the name only if that is something else.
             if !fname.is_empty() && ax_name.len() < MAX_NAME && !fname.contains(&ftext) && !ftext.contains(&fname) {
                 body.push_str(&format!(" {}", quoted(ax_name)));
@@ -1118,6 +1207,7 @@ impl<'a> Build<'a> {
             body.push_str(&format!(" {}", quoted(ax_name)));
             if !ftext.is_empty() && !fname.contains(&ftext) {
                 body.push_str(&format!(" shows {}", quoted(text)));
+                by_text = true;
             }
         } else if !ftext.is_empty() {
             body.push_str(&format!(" {}", quoted(text)));
@@ -1136,7 +1226,16 @@ impl<'a> Build<'a> {
             }
         }
         if field && !matches!(role, "checkbox" | "radio" | "button") {
-            self.value(d, i, text, &mut body);
+            let may_show = self.value(d, i, text, holds, &mut body);
+            if holds && !may_show {
+                // The text in it is, or may be, its value. Its choices and
+                // buttons are listed as in the other views; what stands in a
+                // text field is all value.
+                for l in &mut sub.lines {
+                    l.segs.retain(|s| role == "combobox" && matches!(s, Seg::Handle(h) if INTERACTIVE.contains(&h.role.as_str())));
+                }
+                sub.lines.retain(|l| !l.segs.is_empty());
+            }
         }
         if let Some(a) = ax.filter(|_| known) {
             self.states(a, role, &mut body);
@@ -1153,7 +1252,7 @@ impl<'a> Build<'a> {
         if !drawn {
             body.push_str(" not drawn");
         }
-        let h = self.seg(d, i, body, false);
+        let h = self.seg(d, i, body, by_text);
         self.place(h, sub, area, block, inner, out);
     }
 
@@ -1175,14 +1274,17 @@ impl<'a> Build<'a> {
     }
 
     /// A field's value, choices and hint, under the one withholding rule
-    /// ([`view::shown_value`]).
-    fn value(&mut self, d: usize, i: usize, content: &str, body: &mut String) {
+    /// ([`view::shown_value`]). `content` is the text drawn in the field, which
+    /// follows on its own when the field `holds` more. Returns whether that
+    /// text may be shown.
+    fn value(&mut self, d: usize, i: usize, content: &str, holds: bool, body: &mut String) -> bool {
         let doc = self.doc(d);
         let marks = self.src.marks;
         let show = |body: &mut String, v: &str| {
             body.push_str(&format!(" = {}", quoted(v)));
         };
         let mut empty = false;
+        let mut may_show;
         let known = self.ax(d, i).filter(|a| !self.src.idx.expect("has a node").nodes[*a].ignored);
         if let Some(a) = known {
             let idx = self.src.idx.expect("has a node");
@@ -1193,9 +1295,12 @@ impl<'a> Build<'a> {
                 FieldValue::Shown(_) if doc.in_closed_root(i) => FieldValue::Withheld,
                 v => v,
             };
+            may_show = !matches!(value, FieldValue::Protected | FieldValue::Withheld);
             match value {
                 FieldValue::Protected => body.push_str(" protected"),
                 FieldValue::Withheld => body.push_str(" value withheld"),
+                // It is in the text that follows.
+                FieldValue::Shown(v) if holds && folded(content).contains(&folded(v)) => {}
                 FieldValue::Shown(v) => {
                     show(body, v);
                     if v.len() >= MAX_VALUE - 4 {
@@ -1205,7 +1310,11 @@ impl<'a> Build<'a> {
                 }
                 // A custom field that shows its choice as text.
                 FieldValue::Empty if has_words(content) => match idx.nodes[a].doc != 0 || marks.withhold_values || doc.in_closed_root(i) {
-                    true => body.push_str(" value withheld"),
+                    true => {
+                        may_show = false;
+                        body.push_str(" value withheld");
+                    }
+                    false if holds => {}
                     false => show(body, content),
                 },
                 FieldValue::Empty => empty = true,
@@ -1229,12 +1338,17 @@ impl<'a> Build<'a> {
             let chosen = self.inside(d, i, |b, k| b.doc(d).name(k) == "OPTION" && b.doc(d).selected(k));
             let v = match chosen {
                 Some(o) => doc.kids(o).next().map_or("", |t| doc.source_text(t)),
+                // A field of the page's own making shows its value as text.
+                None if doc.typed(i).is_empty() => content,
                 None => doc.typed(i),
             };
+            may_show = searched && !secret;
             if secret {
                 body.push_str(" protected");
             } else if v.trim().is_empty() {
                 empty = true;
+            } else if searched && holds {
+                // It is in the text that follows.
             } else if searched {
                 show(body, &head(v, MAX_VALUE));
             } else {
@@ -1247,6 +1361,7 @@ impl<'a> Build<'a> {
         {
             body.push_str(&format!(" placeholder {}", quoted(p)));
         }
+        may_show
     }
 
     fn states(&self, a: usize, role: &str, body: &mut String) {
@@ -1438,7 +1553,7 @@ impl<'a> Build<'a> {
         if !doc.seen(i, cx.clip) {
             return;
         }
-        out.put(Seg::Mark(doc.name(i).to_ascii_lowercase()));
+        out.put(self.mark(doc.name(i).to_ascii_lowercase()));
         let (Some(idx), Some(a)) = (self.src.idx, self.ax(d, i)) else { return };
         for k in a + 1..idx.nodes[a].end {
             let n = &idx.nodes[k];
@@ -1448,11 +1563,12 @@ impl<'a> Build<'a> {
                 body.push_str(&format!(" {}", quoted(&n.name)));
             }
             self.states(k, &n.role, &mut body);
+            self.spend(128 + body.len());
             out.put(Seg::Handle(Box::new(Handle {
                 key: b,
                 role: n.role.clone(),
                 name: n.name.clone(),
-                ctx: idx.context(k),
+                ctx: self.ctx(k),
                 root: idx.subtree.as_ref().map(|s| s.backend),
                 text: None,
                 body,
@@ -1531,7 +1647,7 @@ impl<'a> Build<'a> {
 /// Issue handles for a line and write it.
 fn write(l: &Line, loader: &str, fresh: bool, refs: &mut RefTable) -> String {
     let mut out = String::new();
-    if let Kind::Heading(n) = l.kind {
+    if let (Kind::Heading(n), false) = (l.kind, l.more) {
         out.push_str(&"#".repeat(n as usize));
         out.push(' ');
     }
@@ -1645,8 +1761,14 @@ pub fn render(lines: &[Line], want: Want<'_>, refs: &mut RefTable) -> Option<Par
     if let (Kind::Row(t), Some(Line { kind: Kind::Row(u), .. })) = (lines[next].kind, next.checked_sub(1).and_then(|p| lines.get(p)))
         && t == *u
     {
-        let rows = lines[next..].iter().take_while(|l| l.kind == Kind::Row(t)).count();
-        rest.push_str(&format!("{rows} more row{} of this table; ", if rows == 1 { "" } else { "s" }));
+        // Rows, not lines: a long row takes several.
+        let rows = lines[next..].iter().take_while(|l| l.kind == Kind::Row(t)).filter(|l| !l.more).count();
+        let some = format!("{rows} more row{} of this table; ", if rows == 1 { "" } else { "s" });
+        match (lines[next].more, rows) {
+            (true, 0) => rest.push_str("the rest of this row; "),
+            (true, _) => rest.push_str(&format!("the rest of this row and {some}")),
+            _ => rest.push_str(&some),
+        }
     }
     rest.push_str(&format!(
         "{} more line{} in all: observe with cursor r{rev}+{next}]",
@@ -1662,7 +1784,7 @@ pub fn render(lines: &[Line], want: Want<'_>, refs: &mut RefTable) -> Option<Par
     if max_bytes >= OUTLINE_FROM {
         let (mut list, mut left) = (Vec::new(), 0usize);
         let mut room = OUTLINE_BYTES.min(max_bytes.saturating_sub(used)).saturating_sub(80);
-        for (k, l) in lines.iter().enumerate().skip(next).filter(|(_, l)| matches!(l.kind, Kind::Heading(_))) {
+        for (k, l) in lines.iter().enumerate().skip(next).filter(|(_, l)| matches!(l.kind, Kind::Heading(_)) && !l.more) {
             let item = format!("{} r{rev}+{k}", quoted(&head(&l.title(), 60)));
             let c = cost(&item);
             if left == 0 && c <= room {
@@ -1708,7 +1830,7 @@ mod tests {
 
     fn lines(segs: Vec<Seg>) -> Vec<Line> {
         let mut s = Sink::default();
-        s.line(Line { kind: Kind::Plain, segs });
+        s.line(Line { kind: Kind::Plain, segs, more: false });
         s.lines
     }
 
@@ -1751,6 +1873,7 @@ mod tests {
             assert_eq!(plain(s), s);
         }
         assert_eq!(quoted("say \"hi\" \\ [e1 x"), r#""say \"hi\" \\ \[e1 x""#);
+        assert!(quoted(&"x ".repeat(20_000)).len() <= MAX_QUOTED + 8, "a mark always fits an answer");
         assert_eq!(quoted("a\n\u{202e}b\u{200b}"), "\"a b\"");
     }
 
@@ -1762,11 +1885,29 @@ mod tests {
         assert_eq!(address("javascript:void(0)", own), None);
     }
 
+    /// A row of several lines is one row, whether it is cut before or within.
+    #[test]
+    fn a_long_row_counts_once() {
+        let mut s = Sink::default();
+        for t in ["short".to_string(), "long ".repeat(900), "last".into()] {
+            s.line(Line { kind: Kind::Row(1), segs: vec![text(t.trim())], more: false });
+        }
+        assert_eq!(s.lines.len(), 5);
+        let rest = |lines: usize| {
+            let want = Want { offset: 0, rev: 3, max_bytes: 30_000, max_lines: lines, loader: "L", fresh: true };
+            render(&s.lines, want, &mut RefTable::default()).unwrap().text.lines().last().unwrap().to_string()
+        };
+        assert_eq!(rest(1), "[+ 2 more rows of this table; 4 more lines in all: observe with cursor r3+1]");
+        assert_eq!(rest(2), "[+ the rest of this row and 1 more row of this table; 3 more lines in all: observe with cursor r3+2]");
+        assert_eq!(rest(4), "[+ 1 more row of this table; 1 more line in all: observe with cursor r3+4]");
+    }
+
     #[test]
     fn a_cut_names_the_rest_and_fits_the_budget() {
-        let mut l: Vec<Line> =
-            (0..400).map(|i| Line { kind: Kind::Row(1), segs: vec![text(&format!("row {i}")), Seg::Bar, button(i, "Edit")] }).collect();
-        l.push(Line { kind: Kind::Heading(2), segs: vec![text("Later")] });
+        let mut l: Vec<Line> = (0..400)
+            .map(|i| Line { kind: Kind::Row(1), segs: vec![text(&format!("row {i}")), Seg::Bar, button(i, "Edit")], more: false })
+            .collect();
+        l.push(Line { kind: Kind::Heading(2), segs: vec![text("Later")], more: false });
         for max in [200, 1000, 4096, 8192] {
             let p = show(&l, 0, max).unwrap();
             let next = p.next.unwrap();
