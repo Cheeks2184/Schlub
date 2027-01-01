@@ -30,6 +30,7 @@ use super::frames::slot_of;
 use super::index::PageIndex;
 use super::locate::{Hit, RefState, Target, anchor_key, fresh_index, is_page_too_large, truncate};
 use super::session::Session;
+use super::told::Told;
 use super::view::{self, PageMarks, Scrollers, Snapshot, StoredPage, Unusable, ViewKind, ViewSpec};
 use super::{BrowserError, Res, drawn, page};
 use crate::cdp::CdpError;
@@ -260,15 +261,7 @@ impl Session {
                 }
                 _ => (None, None),
             };
-            let mut snaps = self.drawn(idx.as_ref(), deadline).await?;
-            // Parts far outside the window that the browser has not laid out.
-            if drawn::documents(&snaps[0].1).iter().any(|d| (0..d.len()).any(|i| d.unlaid(i))) {
-                let ctx = self.world(deadline).await?;
-                let expr = format!("({})({})", drawn::LAY_OUT_FN, drawn::MAX_LAID_OUT);
-                self.page("Runtime.evaluate", json!({"expression": expr, "contextId": ctx, "returnByValue": true}), deadline).await?;
-                snaps = self.drawn(idx.as_ref(), deadline).await?;
-            }
-            let marks = self.page_marks(deadline).await?;
+            let (snaps, marks) = self.laid_out(idx.as_ref(), deadline).await?;
             if self.current_loader().as_deref() != Some(loader.as_str()) {
                 continue;
             }
@@ -311,6 +304,20 @@ impl Session {
             ErrorCode::NotActionable,
             "The page kept loading new documents while it was being read. Try again when it has settled.",
         ))
+    }
+
+    /// What the page view is written from beside the accessibility tree: what is
+    /// drawn, with the parts far outside the window that the browser had not laid
+    /// out, and after it the protected fields.
+    async fn laid_out(&self, idx: Option<&PageIndex>, deadline: Instant) -> Res<(Vec<(String, Value)>, PageMarks)> {
+        let mut snaps = self.drawn(idx, deadline).await?;
+        if drawn::documents(&snaps[0].1).iter().any(|d| (0..d.len()).any(|i| d.unlaid(i))) {
+            let ctx = self.world(deadline).await?;
+            let expr = format!("({})({})", drawn::LAY_OUT_FN, drawn::MAX_LAID_OUT);
+            self.page("Runtime.evaluate", json!({"expression": expr, "contextId": ctx, "returnByValue": true}), deadline).await?;
+            snaps = self.drawn(idx, deadline).await?;
+        }
+        Ok((snaps, self.page_marks(deadline).await?))
     }
 
     /// Layout snapshots of the tab and of each out-of-process frame the index
@@ -392,19 +399,13 @@ impl Session {
         }))
     }
 
-    /// Digest of the words a person sees in element `backend` now
-    /// ([`drawn::Doc::words`]), or `None` when it is not drawn at all. Costs a
-    /// layout snapshot, so it is asked only for an element known by its words.
-    pub(super) async fn drawn_words(&self, backend: i64, deadline: Instant) -> Res<Option<drawn::Told>> {
-        let Some(route) = self.route(backend) else { return Ok(None) };
-        let params = json!({"computedStyles": drawn::STYLES, "includePaintOrder": false, "includeDOMRects": false});
-        let snap = match self.page_in(&route.sid, "DOMSnapshot.captureSnapshot", params, deadline).await {
-            Ok(v) => v,
-            Err(CdpError::TooLarge) => return Err(self.page_too_large(deadline).await),
-            Err(e) => return Err(e.into()),
-        };
-        // Node IDs are unique within a process, so in one snapshot.
-        Ok(drawn::documents(&snap).iter().find_map(|d| (0..d.len()).find(|i| d.backend(*i) == route.raw).map(|i| d.words()[i])).flatten())
+    /// Does the page view still say of element `backend` what it said when its
+    /// handle was given out ([`page::still_says`])? Reads what is drawn again, so
+    /// it is asked only for an element that a line told by more than its name.
+    pub(super) async fn still_says(&self, idx: &PageIndex, backend: i64, then: Told, deadline: Instant) -> Res<bool> {
+        let (snaps, marks) = self.laid_out(Some(idx), deadline).await?;
+        let docs = self.documents(&snaps, Some(idx));
+        Ok(page::still_says(&page::Sources { docs: &docs, idx: Some(idx), marks: &marks, scope: None }, backend, then))
     }
 
     /// Lines of a stored page from `offset` on.

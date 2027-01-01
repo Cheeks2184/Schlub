@@ -55,6 +55,7 @@ pub mod predicate;
 pub mod refs;
 pub mod session;
 pub mod tabs;
+pub mod told;
 pub mod view;
 
 use std::sync::Arc;

@@ -37,10 +37,11 @@
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
-use super::drawn::{Clip, Doc, Rect, Told, apart};
+use super::drawn::{Clip, Doc, Rect, apart};
 use super::frames::{key, slot_of};
 use super::index::{AxNode, MAX_NAME, MAX_VALUE, PageIndex, digest};
 use super::refs::{ANY_PLACE, RefEntry, RefTable};
+use super::told::{Told, Words};
 use super::view::{self, FieldValue, INTERACTIVE, PageMarks, STATES, VALUE_ROLES};
 use crate::policy::{origin_of, redact_url};
 
@@ -109,7 +110,7 @@ pub struct Handle {
     said: Option<String>,
     ctx: u64,
     root: Option<i64>,
-    /// Digest of its text, for an element that the line tells by its text.
+    /// Digest of what the line says of it, for one it tells by more than its name.
     text: Option<Told>,
     /// Where a link leads ([`leads_to`]).
     to: Option<u64>,
@@ -122,10 +123,13 @@ pub struct Handle {
 enum By {
     /// Its name, which is compared anyway.
     Name,
-    /// A name that is not its text, and the words drawn in it or that there are
+    /// Its name, which the browser made of its text and says it all. Once the
+    /// same words stand on lines of their own, it is the same element still.
+    Said,
+    /// A name that is not its text, and the words shown for it or that there are
     /// none.
     Words,
-    /// The text drawn in it, if only a symbol.
+    /// The text shown for it, if only a symbol.
     Text,
     /// Its tooltip or label, and its text.
     Label,
@@ -210,8 +214,19 @@ impl Line {
         self.row.is_some_and(|r| r.starts) && !self.more
     }
 
+    #[cfg(test)]
     fn has_handle(&self) -> bool {
         self.segs.iter().any(|s| matches!(s, Seg::Handle(_)))
+    }
+
+    /// Does it hold marks that its [`Line::text`] is no stand-in for? The words
+    /// of a picture are in the name of the control around it.
+    fn has_marks(&self) -> bool {
+        self.segs.iter().any(|s| match s {
+            Seg::Text(_) => false,
+            Seg::Mark(m) => !m.starts_with("image "),
+            Seg::Handle(_) | Seg::Bar => true,
+        })
     }
 
     /// Words of a heading, its handles' names included, as they may be written.
@@ -287,6 +302,11 @@ fn squeeze(s: &str) -> String {
     out
 }
 
+/// Digest of page text that stands in a mark: of what is seen of it.
+fn spoken(s: &str) -> Words {
+    Words::of(&squeeze(s))
+}
+
 /// Would `rest`, which follows an opening bracket, read as one of Schlub's
 /// marks? Joiners and spaces a reader would not notice are skipped.
 fn reads_as_mark(rest: &str) -> bool {
@@ -342,20 +362,30 @@ pub fn quoted(s: &str) -> String {
     out
 }
 
+/// The numbers in a text, in order.
+fn numbers(s: &str) -> Vec<&str> {
+    s.split(|c: char| !c.is_numeric()).filter(|n| !n.is_empty()).collect()
+}
+
 /// Text for comparing what two places say: no spaces, no letter case.
 fn folded(s: &str) -> String {
     s.chars().filter(|c| !c.is_whitespace() && !dropped(*c)).flat_map(char::to_lowercase).collect()
 }
 
-/// Does a name already say this text? A name that the browser made of the same
-/// text may have other spaces in it. With one that its author gave, spaces
-/// count: "Pay 12 3" is not "Pay 1 23".
+/// Does a name already say this text? One that the browser made of the same text
+/// may have other spaces and other capitals in it, but not other numbers: a
+/// price drawn as "1 99" is not the "199" of its name. In one that its author
+/// gave everything counts: "Pay 12 3" is not "Pay 1 23", nor "5 mW" "5 MW".
 fn repeats(name: &str, text: &str, given: bool) -> bool {
-    if !given {
-        return folded(name).contains(&folded(text));
+    if !says(text) {
+        return true;
     }
-    let words = |s: &str| format!(" {} ", squeeze(s).trim().to_lowercase());
-    text.trim().is_empty() || words(name).contains(&words(text))
+    if given {
+        let words = |s: &str| format!(" {} ", squeeze(s).trim());
+        return words(name).contains(&words(text));
+    }
+    let (all, some) = (numbers(name), numbers(text));
+    folded(name).contains(&folded(text)) && (some.is_empty() || all.windows(some.len()).any(|w| w == some))
 }
 
 fn has_words(s: &str) -> bool {
@@ -430,11 +460,41 @@ struct Sink {
     /// Box of the last text, to see a gap that no space character shows.
     last: Option<Rect>,
     gap: bool,
+    /// Digest of the words in all of it, for the handle around it. Made here, as
+    /// the line is, so that the two cannot disagree. It has the words of marks
+    /// (names, texts) and not what changes while an element stays what it is
+    /// (states, values), and it has the words of a muted label too: whether that
+    /// is written depends on how much of the page is read.
+    says: Words,
+    /// As `last`, for `says`.
+    said: Option<Rect>,
 }
 
 impl Sink {
+    /// Text that is there and is not written, as another line says it.
+    fn unwritten(&mut self, raw: &str, at: Option<Rect>) {
+        self.digest(&squeeze(raw), at);
+    }
+
+    fn digest(&mut self, t: &str, at: Option<Rect>) {
+        if apart(self.said, at) && says(t) {
+            self.says = self.says.then(Words::SPACE);
+        }
+        self.says = self.says.then(Words::of(t));
+        if says(t) {
+            self.said = at;
+        }
+    }
+
+    /// A gap beside what stands here, without a line break.
+    fn space(&mut self) {
+        self.gap = true;
+        self.says = self.says.then(Words::SPACE);
+    }
+
     fn text(&mut self, raw: &str, at: Option<Rect>) {
         let t = squeeze(raw);
+        self.digest(&t, at);
         let word = t.trim();
         if word.is_empty() {
             self.gap |= !t.is_empty();
@@ -455,9 +515,21 @@ impl Sink {
     }
 
     fn put(&mut self, s: Seg) {
+        self.mark(s, Words::NONE);
+    }
+
+    /// A mark that says these words.
+    fn mark(&mut self, s: Seg, says: Words) {
         self.segs.push(s);
         self.last = None;
         self.gap = true;
+        self.add(says);
+    }
+
+    /// Words of a part that was read on its own.
+    fn add(&mut self, says: Words) {
+        self.said = None;
+        self.says = self.says.then(says.apart());
     }
 
     fn flush(&mut self) {
@@ -467,6 +539,7 @@ impl Sink {
     fn flush_as(&mut self, kind: Kind, row: Option<Row>) {
         self.last = None;
         self.gap = false;
+        self.add(Words::NONE);
         let segs = std::mem::take(&mut self.segs);
         if !segs.is_empty() {
             self.line(Line { kind, row, segs, more: false });
@@ -532,21 +605,34 @@ impl Sink {
     }
 
     /// Everything as one line's content.
-    fn joined(mut self) -> Vec<Seg> {
-        self.flush();
-        self.lines.into_iter().flat_map(|l| l.segs).collect()
+    fn joined(self) -> impl Iterator<Item = Seg> {
+        self.lines.into_iter().flat_map(|l| l.segs).chain(self.segs)
     }
 
-    /// Add finished lines, with `first` before the content of the first. They
-    /// pass through [`Sink::line`] again: a mark before a full line makes it
-    /// too long, and forty of them, one around the other, made a line no
-    /// answer could hold.
-    fn append(&mut self, mut lines: Vec<Line>, first: Option<Seg>) {
-        self.flush();
-        if let (Some(l), Some(s)) = (lines.first_mut(), first) {
-            l.segs.insert(0, s);
+    /// Add the content of another as part of this line.
+    fn join(&mut self, sub: Sink) {
+        self.add(sub.says);
+        let before = self.segs.len();
+        self.segs.extend(sub.joined());
+        if self.segs.len() > before {
+            self.last = None;
+            self.gap = true;
         }
-        for l in lines {
+    }
+
+    /// Add the lines of another, with `first` before the content of the first.
+    /// They pass through [`Sink::line`] again: a mark before a full line makes
+    /// it too long, and forty of them, one around the other, made a line no
+    /// answer could hold.
+    fn append(&mut self, mut sub: Sink, first: Option<(Seg, Words)>) {
+        self.flush();
+        sub.flush();
+        if let (Some(l), Some((s, says))) = (sub.lines.first_mut(), first) {
+            l.segs.insert(0, s);
+            self.add(says);
+        }
+        self.add(sub.says);
+        for l in sub.lines {
             self.line(l);
         }
     }
@@ -660,8 +746,6 @@ struct Build<'a> {
     by_slot: HashMap<u32, usize>,
     /// What is inside each node, by document.
     counts: HashMap<usize, Inside>,
-    /// Digests of the words drawn in each node, by document ([`Doc::words`]).
-    words: HashMap<usize, Vec<Option<Told>>>,
     /// What names must not repeat, by document.
     withheld: HashMap<usize, Withheld>,
     /// The tree each node is in, by document ([`Doc::trees`]).
@@ -683,6 +767,23 @@ struct Build<'a> {
     sections: Vec<Option<usize>>,
     /// The element the reading is limited to.
     scope: Option<(usize, usize)>,
+    /// A label is read to compare it with its field's name ([`Build::label_text`]).
+    trial: Option<Trial>,
+    /// What the line of this element says is asked for ([`still_says`]), and
+    /// the answer.
+    asked: Option<(usize, usize)>,
+    told: Option<Told>,
+    /// Something was nested too deeply to follow.
+    deep: bool,
+}
+
+/// How a label is read for comparing: as text alone, fields left out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Trial {
+    /// With the words of a link or button in it, as the browser makes a name.
+    Whole,
+    /// Without, as an author may.
+    NoControls,
 }
 
 /// Write the page as lines.
@@ -738,13 +839,53 @@ pub fn build(src: &Sources<'_>) -> Page {
     b.page
 }
 
+/// Does the page view still say of element `key` what it said when the handle
+/// was given out? Answered by writing that element again, in its place on the
+/// page, with the code that wrote the line. An element that is not to be seen
+/// now says nothing else: whether it can be used is another question.
+pub fn still_says(src: &Sources<'_>, key: i64, then: Told) -> bool {
+    let mut b = Build::new(src);
+    let Some((d, i)) = b.find(key) else { return true };
+    // Behind a dialog the browser does not say what the element is or what it
+    // is called, and nothing there can be operated.
+    if let Some(idx) = src.idx
+        && b.behind(d)
+        && b.ax(d, i).is_none_or(|a| idx.nodes[a].ignored)
+    {
+        return true;
+    }
+    b.sections = src.idx.map(PageIndex::sections).unwrap_or_default();
+    let cx = b.around(d, i);
+    // The handle may come from a reading of the page or of a part: that matters
+    // only where the page is nested too deeply to follow.
+    for depth in [b.depth_read(d, i), 0] {
+        let mut out = Sink::default();
+        (b.asked, b.told, b.deep) = (Some((d, i)), None, false);
+        (b.cut, b.bytes, b.held) = (false, 0, 0);
+        b.walk(d, i, Cx { depth, ..cx }, &mut out);
+        out.flush();
+        let now = match b.told {
+            Some(t) => t,
+            None if out.lines.is_empty() && !b.doc(d).seen(i, cx.clip) => return true,
+            // No longer offered as something to operate: its words decide.
+            None => Told { label: Some(b.doc(d).label(i).map_or(0, |l| digest(&quoted(l)))), ..out.says.told() },
+        };
+        if now.fits(then) {
+            return true;
+        }
+        if !b.deep {
+            break;
+        }
+    }
+    false
+}
+
 impl<'a> Build<'a> {
     fn new(src: &'a Sources<'a>) -> Build<'a> {
         Build {
             src,
             by_slot: src.docs.iter().enumerate().filter_map(|(i, (s, _))| Some(((*s)?, i))).collect(),
             counts: HashMap::new(),
-            words: HashMap::new(),
             withheld: HashMap::new(),
             trees: HashMap::new(),
             ids: HashMap::new(),
@@ -758,6 +899,10 @@ impl<'a> Build<'a> {
             last_text: String::new(),
             sections: Vec::new(),
             scope: None,
+            trial: None,
+            asked: None,
+            told: None,
+            deep: false,
         }
     }
 
@@ -964,7 +1109,20 @@ impl<'a> Build<'a> {
             let mut w = Withheld { within: vec![false; doc.len()], ..Withheld::default() };
             if any {
                 let mut hush = vec![Hush::No; doc.len()];
-                let mut texts: Vec<Cow<'_, str>> = Vec::new();
+                // One at a time, and none beyond the limit: a stylesheet can write
+                // one long text into thousands of elements.
+                let mut bytes = 0;
+                let (texts, many) = (&mut w.texts, &mut w.many);
+                let mut keep = |t: &str| {
+                    bytes += t.len();
+                    *many |= bytes > MAX_WITHHELD_BYTES || texts.len() >= MAX_WITHHELD;
+                    let t = if *many { String::new() } else { folded(t) };
+                    if !t.is_empty() {
+                        texts.insert(t);
+                    }
+                    !*many
+                };
+                let mut more = true;
                 // Parents come before their children.
                 for i in 0..doc.len() {
                     let around = doc.parent(i).map_or(Hush::No, |p| hush[p]);
@@ -978,26 +1136,13 @@ impl<'a> Build<'a> {
                         around
                     };
                     w.within[i] = hush[i] != Hush::No;
-                    if own.is_some() {
-                        texts.push(doc.typed(i).into());
-                        texts.extend(["value", "aria-valuetext", "aria-valuenow"].iter().filter_map(|a| doc.attr(i, a)).map(Cow::from));
-                        texts.extend(self.known(d, i).map(|n| n.value.as_str().into()));
+                    if own.is_some() && more {
+                        let said = ["value", "aria-valuetext", "aria-valuenow"].iter().filter_map(|a| doc.attr(i, a));
+                        let known = self.known(d, i).map(|n| n.value.as_str());
+                        more = std::iter::once(doc.typed(i)).chain(said).chain(known).all(&mut keep);
                     }
-                    if w.within[i] && (doc.is_text(i) || doc.is_pseudo(i)) {
-                        texts.push(doc.source_text(i).into());
-                        texts.extend(doc.text(i));
-                    }
-                }
-                let mut bytes = 0;
-                for t in texts {
-                    bytes += t.len();
-                    if bytes > MAX_WITHHELD_BYTES || w.texts.len() >= MAX_WITHHELD {
-                        w.many = true;
-                        break;
-                    }
-                    let t = folded(&t);
-                    if !t.is_empty() {
-                        w.texts.insert(t);
+                    if w.within[i] && more && (doc.is_text(i) || doc.is_pseudo(i)) {
+                        more = keep(doc.source_text(i)) && doc.text(i).is_none_or(|t| keep(&t));
                     }
                 }
             }
@@ -1201,6 +1346,11 @@ impl<'a> Build<'a> {
     }
 
     fn walk(&mut self, d: usize, i: usize, cx: Cx, out: &mut Sink) {
+        if self.trial.is_some() {
+            // Labels may be nested, each around the same hundred thousand nodes.
+            self.bytes += 1;
+            self.cut |= self.bytes > MAX_PAGE_BYTES;
+        }
         if self.cut || self.moved.contains(&(d, i)) {
             return;
         }
@@ -1211,7 +1361,7 @@ impl<'a> Build<'a> {
         let name = doc.name(i);
         if name == "BR" {
             if cx.row {
-                out.gap = true;
+                out.space();
             } else {
                 out.flush();
             }
@@ -1244,7 +1394,7 @@ impl<'a> Build<'a> {
             if doc.unlaid(i) || inner.lazy {
                 out.flush();
                 let why = if inner.lazy { "its controls" } else { "its text" };
-                let mut h = self.seg(d, i, format!("part further down: scroll to it for {why}"), By::Name);
+                let mut h = self.seg(d, i, format!("part further down: scroll to it for {why}"), By::Name, None);
                 if let Seg::Handle(h) = &mut h {
                     h.ctx = ANY_PLACE;
                 }
@@ -1268,7 +1418,7 @@ impl<'a> Build<'a> {
         if block && !cx.row {
             out.flush();
         } else if block || display.starts_with("inline-") {
-            out.gap = true;
+            out.space();
         }
         if cx.hush != Hush::All
             && let Some(h) = self.scroller(d, i, role)
@@ -1288,6 +1438,10 @@ impl<'a> Build<'a> {
         }
         let drop_down = INTERACTIVE.contains(&role) && cx.hush == Hush::Words;
         match name {
+            // What is typed is no part of a label.
+            _ if self.trial.is_some() && (self.field(d, i) || form_field(name)) => out.space(),
+            _ if self.trial == Some(Trial::NoControls) && self.native(d, i) => out.space(),
+            _ if self.trial.is_some() && self.native(d, i) => self.walk_kids(d, i, inner, out),
             // A form field in a field, a choice in a list.
             _ if cx.hush == Hush::All || (cx.hush == Hush::Words && hush.is_none()) => {
                 if self.native(d, i) && (form_field(name) || drop_down) {
@@ -1317,7 +1471,7 @@ impl<'a> Build<'a> {
                 }
             }
             _ if self.native(d, i) => self.control(d, i, cx, inner, block, out),
-            _ if self.roleless(d, i, cx, ax) => self.clickable(d, i, inner, block, out),
+            _ if self.trial.is_none() && self.roleless(d, i, cx, ax) => self.clickable(d, i, inner, block, out),
             _ if matches!(role, "dialog" | "alertdialog") => {
                 let n = node.expect("has a role");
                 out.flush();
@@ -1326,11 +1480,10 @@ impl<'a> Build<'a> {
                 let over = if n.flag("modal") { " over the page" } else { "" };
                 let mut s = self.sub(d, i, inner);
                 if !s.lines.is_empty() {
-                    out.put(self.mark(format!("dialog{title}{over}")));
+                    out.mark(self.mark(format!("dialog{title}{over}")), spoken(&name));
                     s.put(Seg::Mark("end of dialog".into()));
-                    s.flush();
-                    out.append(s.lines, None);
                 }
+                out.append(s, None);
             }
             "H1" | "H2" | "H3" | "H4" | "H5" | "H6" => self.heading(d, i, name.as_bytes()[1] - b'0', inner, out),
             _ if role == "heading" => {
@@ -1339,36 +1492,43 @@ impl<'a> Build<'a> {
             }
             _ if self.is_row(d, i) && self.counts(d).rows[i] == 0 => self.row(d, i, None, inner, out),
             "LABEL" => {
-                inner.mute |= self.repeats_label(d, i, cx);
+                inner.mute = cx.mute || (self.trial.is_none() && self.repeats_label(d, i, cx, inner));
                 self.walk_kids(d, i, inner, out);
             }
             _ if matches!(role, "alert" | "status") && !cx.row => {
                 let s = self.sub(d, i, inner);
                 let what = Seg::Mark(role.to_string());
                 if block {
-                    out.append(s.lines, Some(what));
-                } else if !s.lines.is_empty() {
-                    out.put(what);
-                    for seg in s.joined() {
-                        out.put(seg);
+                    out.append(s, Some((what, Words::NONE)));
+                } else {
+                    if !s.lines.is_empty() {
+                        out.put(what);
                     }
+                    out.join(s);
                 }
             }
             _ if matches!(role, "progressbar" | "meter") => {
                 let n = node.expect("has a role");
                 if doc.seen(i, cx.clip) {
                     let value = if n.value.is_empty() { String::new() } else { format!(" = {}", quoted(&n.value)) };
-                    let name = self.name(d, i);
-                    let name = if name.is_empty() { name } else { format!(" {}", quoted(&name)) };
-                    out.put(self.mark(format!("{role}{name}{value}")));
+                    let says = self.name(d, i);
+                    let name = if says.is_empty() { String::new() } else { format!(" {}", quoted(&says)) };
+                    out.mark(self.mark(format!("{role}{name}{value}")), spoken(&says));
                 }
                 self.walk_kids(d, i, inner, out);
             }
             _ => {
-                if matches!(role, "image" | "img") && !cx.mute && doc.seen(i, cx.clip) {
+                if matches!(role, "image" | "img") && doc.seen(i, cx.clip) {
                     let name = self.name(d, i);
-                    if !name.is_empty() {
-                        out.put(self.mark(format!("image {}", quoted(&name))));
+                    if name.is_empty() {
+                    } else if cx.mute {
+                        out.add(spoken(&name));
+                    } else if self.trial.is_some() {
+                        out.space();
+                        self.text(&name, None, out);
+                        out.space();
+                    } else {
+                        out.mark(self.mark(format!("image {}", quoted(&name))), spoken(&name));
                     }
                 }
                 // A listener on a list or table serves its items.
@@ -1381,7 +1541,7 @@ impl<'a> Build<'a> {
         if block && !cx.row {
             out.flush();
         } else if block || display.starts_with("inline-") {
-            out.gap = true;
+            out.space();
         }
     }
 
@@ -1401,7 +1561,7 @@ impl<'a> Build<'a> {
     fn words(&mut self, d: usize, i: usize, cx: Cx, out: &mut Sink) {
         let doc = self.doc(d);
         let Some(t) = doc.text(i) else { return };
-        if cx.mute || t.is_empty() || cx.hush != Hush::No {
+        if t.is_empty() || cx.hush != Hush::No {
             return;
         }
         // The triangle beside a summary: its mark says "collapsed".
@@ -1409,12 +1569,17 @@ impl<'a> Build<'a> {
             return;
         }
         if !doc.seen(i, cx.clip) {
-            if says(&t) {
-                self.page.undrawn += 1;
-            }
+            self.page.undrawn += usize::from(!cx.mute && says(&t));
             return;
         }
         let breaks = doc.is_pseudo(i) && !cx.row && doc.style(i).is_some_and(|s| !s.display.starts_with("inline"));
+        if cx.mute {
+            let edge = if breaks { Words::SPACE } else { Words::NONE };
+            out.says = out.says.then(edge);
+            out.unwritten(&t, doc.rect(i).filter(|_| !t.contains('\n')));
+            out.says = out.says.then(edge);
+            return;
+        }
         if breaks {
             out.flush();
         }
@@ -1441,19 +1606,22 @@ impl<'a> Build<'a> {
             return;
         }
         let doc = self.doc(d);
+        self.deep = true;
         let mut stack = vec![(i, cx.clip)];
         let mut any = false;
         while let Some((k, clip)) = stack.pop() {
             if self.cut {
                 break;
             }
-            if let Some(t) = doc.text(k).filter(|t| !t.is_empty())
-                && !cx.mute
-            {
+            if let Some(t) = doc.text(k).filter(|t| !t.is_empty()) {
                 any |= says(&t);
                 if doc.seen(k, clip) {
-                    self.text(&t, doc.rect(k), out);
-                } else {
+                    if cx.mute {
+                        out.unwritten(&t, doc.rect(k));
+                    } else {
+                        self.text(&t, doc.rect(k), out);
+                    }
+                } else if !cx.mute {
                     self.page.undrawn += usize::from(says(&t));
                 }
             }
@@ -1473,28 +1641,23 @@ impl<'a> Build<'a> {
     }
 
     fn heading(&mut self, d: usize, i: usize, level: u8, cx: Cx, out: &mut Sink) {
-        let segs = self.sub(d, i, cx).joined();
-        if segs.is_empty() {
-            return;
-        }
-        if cx.row {
-            for s in segs {
-                out.put(s);
-            }
-            return;
+        let sub = self.sub(d, i, cx);
+        if cx.row || sub.lines.is_empty() {
+            return out.join(sub);
         }
         out.flush();
-        out.segs = segs;
+        out.join(sub);
         out.flush_as(Kind::Heading(level), None);
     }
 
-    /// A table row: its cells on one line. Rows that hold other rows (tables
-    /// used for page layout) are read like any block.
-    fn row(&mut self, d: usize, i: usize, handle: Option<Seg>, cx: Cx, out: &mut Sink) {
+    /// A table row: its cells on one line, after its own mark if it has one.
+    /// Rows that hold other rows (tables used for page layout) are read like any
+    /// block.
+    fn row(&mut self, d: usize, i: usize, own: Option<String>, cx: Cx, out: &mut Sink) {
         let doc = self.doc(d);
         let mut cells = Vec::new();
-        let mut stack: Vec<usize> = doc.kids(i).rev().collect();
-        while let Some(k) = stack.pop() {
+        let mut stack: Vec<(usize, u16)> = doc.kids(i).rev().map(|k| (k, cx.depth)).collect();
+        while let Some((k, depth)) = stack.pop() {
             if doc.is_text(k) && doc.text(k).is_none_or(|t| t.trim().is_empty()) {
                 continue;
             }
@@ -1502,24 +1665,30 @@ impl<'a> Build<'a> {
             // is nothing else: a field, a control or a frame has rules of its
             // own, which `walk` applies.
             if !doc.has_box(k) && !doc.is_text(k) && self.mere_wrapper(d, k) {
-                stack.extend(doc.kids(k).rev());
+                stack.extend(doc.kids(k).rev().map(|k| (k, depth + 1)));
                 continue;
             }
             let mut s = Sink::default();
-            self.walk(d, k, Cx { row: true, items: false, ..cx }, &mut s);
+            self.walk(d, k, Cx { row: true, items: false, depth, ..cx }, &mut s);
             s.flush();
             cells.push(s);
         }
+        // Words do not move from one cell to the next unnoticed.
+        let says = cells.iter().enumerate().fold(Words::NONE, |w, (k, c)| {
+            let bar = if k > 0 { Words::of(" | ") } else { Words::NONE };
+            w.then(bar).then(c.says)
+        });
         if cells.iter().all(|c| c.lines.is_empty()) {
-            return;
+            return out.add(says);
         }
+        let handle = own.map(|body| self.seg(d, i, body, By::Text, Some(says)));
         // Lines beyond one for each cell.
         if cells.iter().map(|c| c.lines.len().saturating_sub(1)).sum::<usize>() > MAX_ROW_LINES {
             let mut lines: Vec<Line> = cells.into_iter().flat_map(|c| c.lines).collect();
             for (k, l) in lines.iter_mut().enumerate() {
                 l.row = Some(Row { table: cx.table, starts: k == 0 });
             }
-            out.append(lines, handle);
+            out.append(Sink { lines, says, ..Sink::default() }, handle.map(|h| (h, Words::NONE)));
             return;
         }
         let mut segs: Vec<Seg> = handle.into_iter().collect();
@@ -1529,14 +1698,12 @@ impl<'a> Build<'a> {
             }
             segs.extend(c.joined());
         }
+        let line = Sink { segs, says, ..Sink::default() };
         if cx.row {
-            for s in segs {
-                out.put(s);
-            }
-            return;
+            return out.join(line);
         }
         out.flush();
-        out.segs = segs;
+        out.join(line);
         out.flush_as(Kind::Plain, Some(Row { table: cx.table, starts: true }));
     }
 
@@ -1552,7 +1719,7 @@ impl<'a> Build<'a> {
 
     /// The field a label names, if the label's words are the field's name, so
     /// that showing both would say the same twice.
-    fn repeats_label(&mut self, d: usize, i: usize, cx: Cx) -> bool {
+    fn repeats_label(&mut self, d: usize, i: usize, cx: Cx, inner: Cx) -> bool {
         let Some(c) = self.labelled(d, i) else { return false };
         if !self.will_show(d, c, (cx.depth + self.depth(d, c)).saturating_sub(self.depth(d, i))) {
             return false;
@@ -1562,28 +1729,28 @@ impl<'a> Build<'a> {
             return false;
         }
         let doc = self.doc(d);
-        // With the words of a link or button in it, and without: the browser
-        // puts them in the name, an author may not.
-        let words = |whole: bool| {
-            let mut words = String::new();
-            let mut stack = vec![i];
-            while let Some(k) = stack.pop() {
-                if k != i && (self.field(d, k) || form_field(doc.name(k)) || (!whole && self.native(d, k))) {
-                    continue;
-                }
-                if !doc.flows(k) {
-                    words.push(' ');
-                }
-                if let Some(t) = doc.text(k) {
-                    words.push_str(&t);
-                }
-                stack.extend(doc.kids(k).rev());
-            }
-            words
-        };
         // A name of its own may have the same letters and mean something else.
         let own = ["aria-label", "aria-labelledby", "aria-labeledby"].iter().any(|a| doc.attr(c, a).is_some());
-        repeats(&name, &words(true), own) || repeats(&name, &words(false), own)
+        // The browser puts the words of a link or button in the label into the
+        // name, an author may not.
+        [Trial::Whole, Trial::NoControls].into_iter().any(|t| self.label_text(d, i, inner, t).is_some_and(|t| repeats(&name, &t, own)))
+    }
+
+    /// The words of a label as its line would have them, `None` when they are
+    /// too many to be a name. Read by the code that writes the line, so that no
+    /// space or sign is missed between what is compared and what is shown, and
+    /// without a trace: everything a reading counts is put back.
+    fn label_text(&mut self, d: usize, i: usize, inner: Cx, trial: Trial) -> Option<String> {
+        let hint = std::mem::take(&mut self.last_text);
+        let was = (self.bytes, self.held, self.tables, self.deep, self.page.undrawn, self.page.unmatched);
+        self.trial = Some(trial);
+        self.bytes = self.bytes.max(MAX_PAGE_BYTES - 4 * MAX_NAME);
+        let sub = self.sub(d, i, Cx { mute: false, ..inner });
+        let all = !std::mem::take(&mut self.cut);
+        self.trial = None;
+        self.last_text = hint;
+        (self.bytes, self.held, self.tables, self.deep, self.page.undrawn, self.page.unmatched) = was;
+        all.then(|| sub.lines.iter().map(Line::text).collect::<Vec<_>>().join(" "))
     }
 
     fn depth(&self, d: usize, i: usize) -> u16 {
@@ -1592,6 +1759,16 @@ impl<'a> Build<'a> {
         while let Some(k) = at {
             n = n.saturating_add(1);
             at = self.doc(d).parent(k);
+        }
+        n
+    }
+
+    /// The depth at which a reading of the whole page comes to node `i`.
+    fn depth_read(&self, d: usize, i: usize) -> u16 {
+        let (mut n, mut at) = (self.depth(d, i), d);
+        while let Some((od, o)) = self.embedded_by(at) {
+            n = n.saturating_add(self.depth(od, o)).saturating_add(1);
+            at = od;
         }
         n
     }
@@ -1683,15 +1860,22 @@ impl<'a> Build<'a> {
         idx.frames.iter().any(|f| idx.nodes[f.root].backend.is_some_and(|b| slot_of(b) == slot) && idx.covers(idx.nodes[f.root].doc))
     }
 
-    fn drawn_words(&mut self, d: usize) -> &[Option<Told>] {
-        let doc = self.doc(d);
-        self.words.entry(d).or_insert_with(|| doc.words())
-    }
-
     /// A handle for an element, or a plain mark when none can be offered.
-    /// `by`: what the line tells it by, which the handle must not outlive.
-    fn seg(&mut self, d: usize, i: usize, body: String, by: By) -> Seg {
+    /// `by`: what the line tells it by, which the handle must not outlive, and
+    /// `says`: the words that the line shows for it, unless the line is not the
+    /// element's own.
+    fn seg(&mut self, d: usize, i: usize, body: String, by: By, says: Option<Words>) -> Seg {
+        let partly = self.cut;
         self.spend(64 + body.len());
+        let asked = self.asked == Some((d, i)) && self.trial.is_none();
+        let told = says.map(|w| {
+            // As the line has it, which cuts a very long one.
+            let label = || Some(self.doc(d).label(i).map_or(0, |l| digest(&quoted(l))));
+            Told { label: if asked || by == By::Label { label() } else { None }, ..w.told() }
+        });
+        if asked {
+            self.told = self.told.or(told);
+        }
         let Some(idx) = self.src.idx else { return Seg::Mark(body) };
         // Behind a modal dialog nothing can be operated, and Chrome keeps the
         // element's role and name to itself or leaves it out.
@@ -1703,12 +1887,19 @@ impl<'a> Build<'a> {
             return Seg::Mark(body);
         };
         let n = &idx.nodes[a];
-        let text = match by {
-            By::Name => None,
-            By::Words => self.drawn_words(d)[i].map(|t| Told { words: t.words, ..Told::default() }),
-            By::Text => self.drawn_words(d)[i].map(|t| Told { text: t.text, ..Told::default() }),
-            By::Label => self.drawn_words(d)[i].map(|t| Told { words: None, ..t }),
-        };
+        let text = told.map(|t| match by {
+            By::Name => Told { named: true, ..Told::default() },
+            By::Said if has_words(&n.name) => Told { text: None, label: None, named: true, ..t },
+            By::Said => Told { words: None, label: None, named: true, ..t },
+            By::Words => Told { text: None, label: None, ..t },
+            By::Text => Told { words: None, label: None, ..t },
+            By::Label => Told { words: None, ..t },
+        });
+        // Only part of it was read: no handle could tell whether the rest is
+        // still the same.
+        if partly && !matches!(by, By::Name | By::Said) {
+            return Seg::Mark(body);
+        }
         let said = Some(self.name(d, i)).filter(|s| *s != n.name);
         self.held += size_of::<Handle>() + 3 * HEAP + n.role.len() + n.name.len() + said.as_ref().map_or(0, String::len);
         Seg::Handle(Box::new(Handle {
@@ -1784,18 +1975,22 @@ impl<'a> Build<'a> {
         // A field of the page's own making can hold more than its value: an
         // open list with its choices, a button that clears it, links in an
         // editor.
-        let holds = sub.lines.len() > 1 || sub.lines.iter().any(Line::has_handle) || text.len() >= MAX_NAME;
+        let holds = sub.lines.len() > 1 || sub.lines.iter().any(Line::has_marks) || text.len() >= MAX_NAME;
         let area = holds || (!field && ax_name.len() >= MAX_NAME);
 
         let mut body = role.to_string();
+        // What this line says of it beside its name, and, for the lines of what
+        // stands around it, all that its mark says.
+        let (mut shown, mut own) = (Words::NONE, Words::NONE);
         let (fname, ftext) = (folded(ax_name), folded(text));
         let given = node.is_some_and(|n| n.label_named);
         let mut named = true;
         // A name that the browser made of the text says it. Any other may stay
         // when the text goes, or when a button that had none gets one.
-        let from_text = !ftext.is_empty() && fname.contains(&ftext) && !area && !given;
+        let from_text = !ftext.is_empty() && repeats(ax_name, text, false) && !area && !given;
         let mut by = match has_words(ax_name) {
-            _ if field || from_text => By::Name,
+            _ if field => By::Name,
+            _ if from_text => By::Said,
             true => By::Words,
             false => By::Text,
         };
@@ -1804,26 +1999,37 @@ impl<'a> Build<'a> {
             let said = !ftext.is_empty() && (repeats(ax_name, text, given) || repeats(text, ax_name, given));
             if !fname.is_empty() && ax_name.len() < MAX_NAME && !said {
                 body.push_str(&format!(" {}", quoted(ax_name)));
+                own = spoken(ax_name);
             }
+            shown = sub.says;
         } else if field {
             let name = if ax_name.is_empty() { doc.attr(i, "aria-label").unwrap_or("") } else { ax_name };
             named = !name.is_empty();
             if named {
                 body.push_str(&format!(" {}", quoted(name)));
+                own = spoken(name);
             }
         } else if !fname.is_empty() {
             body.push_str(&format!(" {}", quoted(ax_name)));
+            own = spoken(ax_name);
             if !ftext.is_empty() && !repeats(ax_name, text, given) {
                 body.push_str(&format!(" shows {}", quoted(text)));
+                shown = spoken(text);
+                own = own.apart().then(shown);
+            } else if from_text {
+                shown = own;
             }
         } else if !ftext.is_empty() {
             // The browser has no name for it (its text may be `aria-hidden`).
             body.push_str(&format!(" {}", quoted(text)));
+            shown = spoken(text);
+            own = shown;
         } else {
             let dom = doc.label(i);
             match dom.or((kind == "submit").then_some("Submit")).filter(|_| !known) {
                 Some(n) => {
                     body.push_str(&format!(" {}", quoted(n)));
+                    own = spoken(n);
                     by = By::Label;
                 }
                 None => named = false,
@@ -1873,24 +2079,25 @@ impl<'a> Build<'a> {
         if !drawn && tag != "AREA" {
             body.push_str(" not drawn");
         }
-        let h = self.seg(d, i, body, by);
-        self.place(h, sub, area, block, inner, out);
+        let h = self.seg(d, i, body, by, Some(shown));
+        let mut sub = sub;
+        if field {
+            // What is typed changes, and the element around stays what it is.
+            sub.says = Words::NONE;
+        }
+        self.place((h, own), sub, area, block, inner, out);
     }
 
     /// Put a mark before the content it covers.
-    fn place(&mut self, h: Seg, sub: Sink, area: bool, block: bool, cx: Cx, out: &mut Sink) {
+    fn place(&mut self, (h, own): (Seg, Words), sub: Sink, area: bool, block: bool, cx: Cx, out: &mut Sink) {
         if !area || sub.lines.is_empty() {
-            out.put(h);
-            return;
+            out.mark(h, own);
+        } else if cx.row || (sub.lines.len() == 1 && !block && sub.lines[0].kind == Kind::Plain) {
+            out.mark(h, own);
+            out.join(sub);
+        } else {
+            out.append(sub, Some((h, own)));
         }
-        if cx.row || (sub.lines.len() == 1 && !block && sub.lines[0].kind == Kind::Plain) {
-            out.put(h);
-            for s in sub.joined() {
-                out.put(s);
-            }
-            return;
-        }
-        out.append(sub.lines, Some(h));
     }
 
     /// Is anything drawn inside an element that has no box of its own?
@@ -1930,7 +2137,7 @@ impl<'a> Build<'a> {
                 _ if self.has_text(d, i) => "editable value withheld",
                 _ => "editable empty",
             };
-            let h = self.seg(d, i, what.into(), By::Name);
+            let h = self.seg(d, i, what.into(), By::Name, None);
             out.put(h);
         } else {
             self.page.undrawn += 1;
@@ -2083,7 +2290,7 @@ impl<'a> Build<'a> {
     fn roleless(&mut self, d: usize, i: usize, cx: Cx, ax: Option<usize>) -> bool {
         let doc = self.doc(d);
         let name = doc.name(i);
-        if cx.mute || !doc.has_box(i) {
+        if !doc.has_box(i) {
             return false;
         }
         // An editor in something clickable is offered all the same.
@@ -2120,6 +2327,8 @@ impl<'a> Build<'a> {
         let listener = doc.clickable(i);
         let focusable = doc.attr(i, "tabindex").is_some_and(|t| t.trim().parse::<i32>().is_ok_and(|t| t >= 0));
         match (pointer, listener) {
+            // The pointer over the label of a field is the field's.
+            (true, false) if cx.mute && !focusable => false,
             (true, true) => true,
             (true, false) | (false, true) => ops == 0,
             (false, false) => focusable && ops == 0,
@@ -2133,12 +2342,13 @@ impl<'a> Build<'a> {
         let hint = self.last_text.clone();
         // An editor stays the same one while it is typed in.
         let mut by = if editable { By::Name } else { By::Text };
-        if self.is_row(d, i) && self.counts(d).rows[i] == 0 {
-            let h = self.seg(d, i, body, by);
-            return self.row(d, i, Some(h), inner, out);
+        if !editable && self.is_row(d, i) && self.counts(d).rows[i] == 0 {
+            return self.row(d, i, Some(body), inner, out);
         }
         let mut sub = self.sub(d, i, Cx { items: false, mute: false, row: false, inside: editable, ..inner });
         let name = self.name(d, i);
+        let says = sub.says;
+        let mut own = Words::NONE;
         if sub.lines.is_empty() {
             let clip = inner.clip;
             if !doc.seen(i, clip) {
@@ -2146,8 +2356,10 @@ impl<'a> Build<'a> {
             }
             if !name.is_empty() {
                 body.push_str(&format!(" {}", quoted(&name)));
+                own = spoken(&name);
             } else if let Some(t) = doc.label(i).filter(|v| has_words(v)) {
                 body.push_str(&format!(" {}", quoted(t)));
+                own = spoken(t);
                 by = if editable { by } else { By::Label };
             } else {
                 body.push_str(if editable { " empty" } else { " without a name" });
@@ -2156,20 +2368,23 @@ impl<'a> Build<'a> {
                 }
             }
         }
-        let single = sub.lines.len() == 1 && !sub.lines[0].has_handle() && !editable && matches!(sub.lines[0].kind, Kind::Plain);
-        if single {
-            let text = sub.lines[0].text();
-            if !text.is_empty() {
-                body.push_str(&format!(" {}", quoted(&text)));
-                // A symbol alone ("⚙") says little; its tooltip says more.
-                if !has_words(&text)
-                    && let Some(t) = doc.label(i).filter(|v| has_words(v))
-                {
-                    body.push_str(&format!(" titled {}", quoted(t)));
-                    by = By::Label;
-                }
-                sub.lines.clear();
+        // One line of nothing but text stands in the mark itself, if it fits.
+        let text = match &sub.lines[..] {
+            [l] if !editable && l.kind == Kind::Plain && l.segs.iter().all(|s| matches!(s, Seg::Text(_))) => l.text(),
+            _ => String::new(),
+        };
+        if !text.is_empty() && text.len() < MAX_NAME {
+            body.push_str(&format!(" {}", quoted(&text)));
+            own = says;
+            // A symbol alone ("⚙") says little; its tooltip says more.
+            if !has_words(&text)
+                && let Some(t) = doc.label(i).filter(|v| has_words(v))
+            {
+                body.push_str(&format!(" titled {}", quoted(t)));
+                own = own.apart().then(spoken(t));
+                by = By::Label;
             }
+            sub.lines.clear();
         }
         if doc.name(i) == "LABEL" {
             // Its checkbox is not drawn; say what it is set to.
@@ -2181,8 +2396,12 @@ impl<'a> Build<'a> {
                 body.push_str(if doc.checked(c) { " checked" } else { " unchecked" });
             }
         }
-        let h = self.seg(d, i, body, by);
-        self.place(h, sub, true, block, inner, out);
+        let h = self.seg(d, i, body, by, Some(says));
+        if editable {
+            // As for a field: see `control`.
+            (own, sub.says) = (Words::NONE, Words::NONE);
+        }
+        self.place((h, own), sub, true, block, inner, out);
     }
 
     /// A box that holds more than it shows: the handle to scroll it, and the
@@ -2193,7 +2412,7 @@ impl<'a> Build<'a> {
         let name = self.name(d, i);
         let name = if name.is_empty() { name } else { format!(" {}", quoted(&name)) };
         let body = format!("{what}{name} scrolls {}", dirs.join(", "));
-        match self.seg(d, i, body, By::Name) {
+        match self.seg(d, i, body, By::Name, None) {
             // Without a handle it is of no use.
             Seg::Mark(_) => None,
             h => Some(h),
@@ -2288,13 +2507,16 @@ impl<'a> Build<'a> {
     }
 
     fn framed(&mut self, at: usize, cx: Cx, end: String, out: &mut Sink) {
-        let before = out.lines.len();
+        let (before, says) = (out.lines.len(), out.says);
         self.walk(at, 0, Cx { clip: Clip::OPEN, depth: cx.depth + 1, inside: false, mute: false, items: false, row: false, ..cx }, out);
         out.flush();
         if out.lines.len() > before {
             out.put(Seg::Mark(end));
             out.flush();
         }
+        // A frame is a page of its own: a clock or an advertisement in it does
+        // not make another element of what stands around it.
+        out.says = says;
     }
 
     /// A frame the accessibility index did not read: one behind a modal
@@ -2454,10 +2676,9 @@ fn write(l: &Line, loader: &str, fresh: bool, refs: &mut RefTable) -> String {
                 // Texts next to each other are one text to a reader.
                 let mut t = Cow::from(t);
                 while let Some(Seg::Text(next)) = segs.peek() {
+                    // Two lines of the page, put into one: always apart.
                     let t = t.to_mut();
-                    if !tight(next) {
-                        t.push(' ');
-                    }
+                    t.push(' ');
                     t.push_str(next);
                     segs.next();
                 }
@@ -2740,6 +2961,47 @@ mod tests {
     }
 
     #[test]
+    fn a_name_says_a_text_only_if_nothing_is_lost() {
+        // The browser's own name may have other spaces and capitals in it.
+        assert!(repeats("Save all", "SAVE ALL", false) && repeats("Price12", "Price 12", false));
+        assert!(!repeats("Cost 199", "Cost 1 99", false) && !repeats("Item 12", "2", false));
+        assert!(repeats("Page 3 of 5", "3", false) && repeats("x", " ", false));
+        // Its author's says what it says.
+        assert!(repeats("Pay 1 23 now", "1  23", true));
+        for (name, text) in [("Pay 12 3", "Pay 1 23"), ("Use 5 mW", "Use 5 MW"), ("Saved", "Save")] {
+            assert!(!repeats(name, text, true), "{name}: {text}");
+        }
+    }
+
+    /// The digest beside the lines is of the lines: of what is written, with the
+    /// words of a mark, whatever way the parts were put together.
+    #[test]
+    fn the_digest_of_a_line_is_of_what_it_says() {
+        let at = |x: f64| Some(Rect { x, y: 0.0, w: 10.0, h: 10.0 });
+        let of = |f: &dyn Fn(&mut Sink)| {
+            let mut s = Sink::default();
+            f(&mut s);
+            s.says.told().text
+        };
+        let plain = |t: &'static str| of(&move |s| s.text(t, None));
+        // Beside each other, apart by a margin, by a gap, by a line, by a mark.
+        assert_eq!(of(&|s| (s.text("1", at(0.0)), s.text("23", at(10.0))).0), plain("123"));
+        assert_eq!(of(&|s| (s.text("1", at(0.0)), s.text("23", at(30.0))).0), plain("1 23"));
+        assert_eq!(of(&|s| (s.text("1", at(0.0)), s.space(), s.text("23", at(10.0))).0), plain("1 23"));
+        assert_eq!(of(&|s| (s.text("1", at(0.0)), s.flush(), s.text("23", at(10.0))).0), plain("1 23"));
+        assert_eq!(of(&|s| (s.text("1", None), s.mark(button(1, "b"), Words::of("23"))).0), plain("1 23"));
+        // Read apart and then joined or appended; written or not.
+        let part = || {
+            let mut p = Sink::default();
+            p.text("23", at(10.0));
+            p
+        };
+        assert_eq!(of(&|s| (s.text("1", at(0.0)), s.join(part())).0), plain("1 23"));
+        assert_eq!(of(&|s| (s.text("1", at(0.0)), s.append(part(), None)).0), plain("1 23"));
+        assert_eq!(of(&|s| (s.unwritten("1", at(0.0)), s.unwritten("23", at(10.0))).0), plain("123"));
+    }
+
+    #[test]
     fn page_text_that_reads_as_a_mark_is_escaped() {
         for s in ["[e5 x]", "[ E5 x]", "[\u{200d}e5]", "［e5", "[+ 3", "[…", "[Button x]", "[end of frame f1]", "[f1 frame", "[page behind"]
         {
@@ -2772,7 +3034,7 @@ mod tests {
         let mut l = lines(vec![text("word ".repeat(399).trim())]);
         for i in 0..40 {
             let mut s = Sink::default();
-            s.append(l, Some(button(i, &"n".repeat(900))));
+            s.append(Sink { lines: l, ..Sink::default() }, Some((button(i, &"n".repeat(900)), Words::NONE)));
             l = s.lines;
         }
         assert!(l.iter().all(|l| l.segs.iter().map(Seg::len).sum::<usize>() <= MAX_LINE));

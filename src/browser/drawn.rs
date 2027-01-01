@@ -119,125 +119,11 @@ impl Clip {
     pub const OPEN: Clip = Clip { flow: Window::All, abs: Window::All, transparent: false };
 }
 
-/// What an element says, as digests (see [`Doc::words`]). A handle holds those
-/// that matter for what its line said, and a fresh reading has all.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Told {
-    /// Of the text drawn in it.
-    pub text: Option<u64>,
-    /// The same, but any text without a letter or digit counts as none: beside
-    /// a name, a tick that comes and goes is a state and not another control.
-    pub words: Option<u64>,
-    /// Of its own `aria-label` and `title`: a line tells a symbol or an empty
-    /// box by them. A tooltip that no line shows may change ("2 unread") and
-    /// the element is still what its line said.
-    pub label: Option<u64>,
-}
-
-impl Told {
-    pub fn fits(self, o: Told) -> bool {
-        let same = |a: Option<u64>, b: Option<u64>| a.zip(b).is_none_or(|(a, b)| a == b);
-        same(self.text, o.text) && same(self.words, o.words) && same(self.label, o.label)
-    }
-
-    /// All that either knows.
-    pub fn or(self, o: Told) -> Told {
-        Told { text: self.text.or(o.text), words: self.words.or(o.words), label: self.label.or(o.label) }
-    }
-}
-
 /// Are two texts that follow each other kept apart by their places alone? Two
 /// words in neighbouring elements often are, by a margin: "Price" and "12" must
-/// not read as "Price12". The page view writes a space there, and a handle
-/// compares by the same rule, or it would know another text than its line says.
+/// not read as "Price12". The page view writes a space there.
 pub fn apart(a: Option<Rect>, b: Option<Rect>) -> bool {
     a.zip(b).is_some_and(|(a, b)| b.x > a.x + a.w + 1.5 || b.y >= a.y + a.h - 1.0 || b.y + b.h <= a.y + 1.0 || b.x + b.w < a.x)
-}
-
-/// A polynomial digest of a text that can be put together from the digests of
-/// its parts. Not cryptographic, like `index::digest`. Spaces count as one
-/// space between words, wherever they stand: `Invoice 1 23` is not
-/// `Invoice 12 3`, and a text is the same one however it is split.
-#[derive(Debug, Clone, Copy)]
-struct Words {
-    hash: u64,
-    /// The base to the power of the number of characters.
-    power: u64,
-    count: u64,
-    /// Is there a letter or a digit?
-    worded: bool,
-    /// A space before the first character, and after the last. Without any
-    /// characters both say whether there was a space.
-    lead: bool,
-    trail: bool,
-    /// Boxes of the first and the last text, to see a gap that is no space.
-    first: Option<Rect>,
-    last: Option<Rect>,
-}
-
-impl Words {
-    const NONE: Words = Words { hash: 0, power: 1, count: 0, worded: false, lead: false, trail: false, first: None, last: None };
-    /// Nothing but a space: the edge of a block, a picture, a field.
-    const SPACE: Words = Words { lead: true, trail: true, ..Words::NONE };
-    /// A prime, 2^61 - 1.
-    const PRIME: u64 = (1 << 61) - 1;
-    const BASE: u64 = 0x0f0f_3c3c_5a5a_9669;
-
-    fn times(a: u64, b: u64) -> u64 {
-        (u128::from(a) * u128::from(b) % u128::from(Words::PRIME)) as u64
-    }
-
-    fn push(&mut self, c: char) {
-        self.hash = (Words::times(self.hash, Words::BASE) + u64::from(u32::from(c)) + 1) % Words::PRIME;
-        self.power = Words::times(self.power, Words::BASE);
-        self.count += 1;
-        self.worded |= c.is_alphanumeric();
-    }
-
-    /// Characters that no line shows do not count (`page::dropped`).
-    fn of(s: &str, at: Option<Rect>) -> Words {
-        let mut w = Words::NONE;
-        for c in s.chars().filter(|c| !super::page::dropped(*c)) {
-            if c.is_whitespace() {
-                w.lead |= w.count == 0;
-                w.trail = true;
-                continue;
-            }
-            if std::mem::take(&mut w.trail) && w.count > 0 {
-                w.push(' ');
-            }
-            w.push(c);
-        }
-        w.at(at)
-    }
-
-    fn at(self, at: Option<Rect>) -> Words {
-        let at = at.filter(|_| self.count > 0);
-        Words { first: at, last: at, ..self }
-    }
-
-    fn then(self, o: Words) -> Words {
-        if self.count == 0 {
-            return Words { lead: o.lead || self.lead, trail: o.trail || (o.count == 0 && self.lead), ..o };
-        }
-        if o.count == 0 {
-            return Words { trail: self.trail || o.lead, ..self };
-        }
-        let mut w = self;
-        if self.trail || o.lead || apart(self.last, o.first) {
-            w.push(' ');
-        }
-        Words {
-            hash: (Words::times(w.hash, o.power) + o.hash) % Words::PRIME,
-            power: Words::times(w.power, o.power),
-            count: w.count + o.count,
-            worded: w.worded || o.worded,
-            lead: self.lead,
-            trail: o.trail,
-            first: self.first,
-            last: o.last,
-        }
-    }
 }
 
 /// An element's styles that the page view uses.
@@ -481,63 +367,6 @@ impl<'a> Doc<'a> {
         self.editor[i]
     }
 
-    /// Digest of the words a person sees in each element, in order, without
-    /// what stands in fields and editors. It says whether an element still
-    /// shows what a line of the page view said of it (`refs::RefEntry::text`),
-    /// so it depends on the words and the spaces between them, not on how they
-    /// are spread over elements. One pass: the digest of an element is put
-    /// together from those of its children.
-    pub fn words(&self) -> Vec<Option<Told>> {
-        let len = self.len();
-        let mut clips: Vec<Clip> = Vec::with_capacity(len);
-        for i in 0..len {
-            // Where this node's children can be seen.
-            let from = self.parent(i).map_or(Clip::OPEN, |p| clips[p]);
-            clips.push(if self.is_text(i) { from } else { self.clip(i, from) });
-        }
-        let mut sums = vec![Words::NONE; len];
-        // A long text that a stylesheet repeats is digested once.
-        let mut known: HashMap<(*const u8, usize), Words> = HashMap::new();
-        // (One put together from parts is a copy, whose address says nothing.)
-        let mut of = |t: &Cow<'a, str>, at: Option<Rect>| {
-            let Cow::Borrowed(t) = t else { return Words::of(t, at) };
-            if t.len() < 1024 {
-                return Words::of(t, at);
-            }
-            known.entry((t.as_ptr(), t.len())).or_insert_with(|| Words::of(t, None)).at(at)
-        };
-        for i in (0..len).rev() {
-            if matches!(self.names[i], "INPUT" | "TEXTAREA" | "SELECT") || self.editor[i] {
-                // Its line has a mark there, if it is drawn.
-                sums[i] = if self.style(i).is_some() { Words::SPACE } else { Words::NONE };
-                continue;
-            }
-            let from = self.parent(i).map_or(Clip::OPEN, |p| clips[p]);
-            let mut sum = match self.text(i) {
-                // The triangle of a summary turns when its box is opened.
-                Some(t) if self.names[i] == "::marker" && !t.chars().any(char::is_alphanumeric) => Words::NONE,
-                // A space at the end of a line has no width, and is one still.
-                Some(t) if self.seen(i, from) || t.trim().is_empty() => of(&t, self.rect(i)),
-                _ => Words::NONE,
-            };
-            for k in self.kids(i) {
-                sum = sum.then(sums[k]);
-            }
-            // Where `page::Build::walk` ends a line, leaves a gap or puts a mark.
-            let mark = matches!(self.names[i], "IMG" | "CANVAS" | "VIDEO" | "AUDIO" | "IFRAME") && self.seen(i, from);
-            if !self.flows(i) || mark {
-                sum = Words::SPACE.then(sum).then(Words::SPACE);
-            }
-            sums[i] = sum;
-        }
-        let told = |i: usize| Told {
-            text: Some(sums[i].hash),
-            words: Some(if sums[i].worded { sums[i].hash } else { 0 }),
-            label: Some(self.label(i).map_or(0, super::index::digest)),
-        };
-        (0..len).map(|i| (self.has_box(i) || sums[i].count > 0).then(|| told(i))).collect()
-    }
-
     pub fn len(&self) -> usize {
         self.names.len()
     }
@@ -593,12 +422,6 @@ impl<'a> Doc<'a> {
     /// The triangle beside a `<summary>`, the dot before an item of a list.
     pub fn stock_marker(&self, i: usize, text: &str) -> bool {
         self.names[i] == "::marker" && matches!(text.trim(), "" | "▸" | "▾" | "◂" | "▴" | "•" | "◦" | "▪")
-    }
-
-    /// Does the text around an element go on beside it, without a space?
-    pub fn flows(&self, i: usize) -> bool {
-        let inline = |s: Style<'_>| matches!(s.display, "inline" | "contents") || s.display.starts_with("ruby");
-        self.is_text(i) || (self.names[i] != "BR" && self.style(i).is_none_or(inline))
     }
 
     /// What its author calls an element that has no text and no name: the first
@@ -790,40 +613,5 @@ impl<'a> Doc<'a> {
             && (r.x + r.w > 0.0 || self.rtl)
             && r.y + r.h > 0.0
             && window.shows(r)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn words_do_not_depend_on_how_they_are_split() {
-        let of = |s: &str| Words::of(s, None);
-        let whole = of("Order 17, 3 May");
-        let parts = of("Or").then(of("der ")).then(Words::NONE).then(of(" 17, 3 M").then(of("ay")));
-        assert_eq!((whole.hash, whole.count), (parts.hash, parts.count));
-        for other in ["Order 71, 3 May", "Order 17, 3 Ma", "rOder 17, 3 May", "Order 1 7, 3 May", "Order17, 3 May", ""] {
-            assert_ne!(whole.hash, of(other).hash, "{other:?}");
-        }
-        // A change far beyond any cap on names is a change.
-        let long = "é".repeat(5_000);
-        assert_ne!(of(&format!("{long}17")).hash, of(&format!("{long}42")).hash);
-        // A space counts wherever it stands, once, and in any grouping.
-        let (a, b, gap) = (of("1"), of("23"), Words::SPACE);
-        for w in [
-            a.then(gap).then(b),
-            a.then(gap.then(b)),
-            a.then(gap.then(gap)).then(of(" 23")),
-            of("1\n\t 23"),
-            gap.then(a).then(gap).then(b).then(gap),
-        ] {
-            assert_eq!(w.hash, of("1 23").hash);
-        }
-        assert_eq!(a.then(b).hash, of("12").then(of("3")).hash);
-        // So does a margin between two texts, and a new line.
-        let at = |x: f64, y: f64| Some(Rect { x, y, w: 10.0, h: 10.0 });
-        let beside = |x, y| Words::of("1", at(0.0, 0.0)).then(Words::of("23", at(x, y))).hash;
-        assert_eq!((beside(10.0, 0.0), beside(20.0, 0.0), beside(0.0, 12.0)), (of("123").hash, of("1 23").hash, of("1 23").hash));
     }
 }

@@ -1,4 +1,4 @@
-// node probe.mjs <schlub>: four rules of the page view, tried on pages made by machine.
+// node probe.mjs <schlub> [seed]: five rules of the page view, tried on pages made by machine.
 // Exits with 1 when one is broken. Takes about half a minute. Run it inside a memory limit.
 //
 //  names  a withheld value in every place a name can be made from it: each kind of field,
@@ -9,7 +9,12 @@
 //  count  random pages where each text is unlike any other. `leftOut` must count every
 //         text that the page view has and the record view has not.
 //  same   controls whose content changes a little: a space, a word, a wrapper, something
-//         nobody sees. A handle must live exactly as long as its line says the same.
+//         nobody sees. A handle must live exactly as long as its line says the same. On
+//         every third page the old handles are used before the page is read again: each
+//         element is read by its own, which checks it as an action does.
+//  labels fields with a name of their author's beside a label that is nearly that. The
+//         label's words, as a paragraph with the same content shows them, must be in the
+//         name to the letter, or on the page.
 import { createServer } from "node:http";
 import { start } from "./mcp.mjs";
 
@@ -170,7 +175,7 @@ console.log(`count: 150 pages in two views, ${wrong - until} too low`);
 // ---- same
 
 // The low bits of `below` repeat after a few steps, which is too few for choices this small.
-let state = 11;
+let state = Number(process.argv[3] ?? 11);
 const upto = (n) => { state = (state + 0x6d2b79f5) | 0; let x = Math.imul(state ^ (state >>> 15), 1 | state); x ^= x + Math.imul(x ^ (x >>> 7), 61 | x); return ((x ^ (x >>> 14)) >>> 0) % n; };
 const any = (a) => a[upto(a.length)];
 
@@ -178,6 +183,7 @@ const PARTS = ["1", "2", "3", "23", "12", "Order", "USD", "a", "✓", "é", "1,5
 const JOINS = [
   "", "", " ", " ", "&nbsp;", "<br>", "<wbr>", "<img hidden>", "<input hidden>", "<i style='display:none'>9</i>", "<i style='visibility:hidden'>9</i>", 
   "<i></i>", "<i> </i>", "<i style='display:inline-block'></i>", "<i style='display:inline-block;width:20px'></i>", "<svg width=9 height=9><rect width=9 height=9 /></svg>", "<img width=9 height=9>", "<!-- -->", "<div></div>",
+  "<img width=1 height=1 alt=''>", "<i style='font-size:0'>&nbsp;</i>", "<canvas width=1 height=1></canvas>", "<i class='gone'></i>", "<i class='box'></i>",
 ];
 // Nobody sees these, but the browser puts them in a name that it makes of the text, and a
 // changed name ends a handle in every view. So only where the name is the author's.
@@ -185,15 +191,16 @@ const UNSEEN = ["\u200b", "<i style='opacity:0'>9</i>"];
 const WRAPS = [
   (t) => t, (t) => t, (t) => `<b>${t}</b>`, (t) => `<mark>${t}</mark>`, (t) => `<b style="margin-left:12px">${t}</b>`, (t) => `<b style="padding:0 1px">${t}</b>`, (t) => `<div>${t}</div>`,
   (t) => `<b style="display:inline-block">${t}</b>`, (t) => `<b class="pre">${t}</b>`, (t) => `<b class="post">${t}</b>`, (t) => `<b class="count">${t}</b>`, (t) => `<sup>${t}</sup>`, (t) => `<b style="float:right">${t}</b>`, (t) => `<i><b>${t}</b></i>`,
+  (t) => `<b class="euro">${t}</b>`, (t) => `<b class="dollar">${t}</b>`, (t) => `<b class="one">${t}</b>`,
 ];
 const piece = (named) => [any(named ? [...JOINS, ...UNSEEN] : JOINS), any(WRAPS), any(PARTS)];
 const html = (c) => c.map(([j, w, t]) => j + w(t)).join("");
 const HOLDERS = [
   (w, c) => `<button aria-label="Open" class="t" style="width:${w}px">${c}</button>`, (w, c) => `<button class="t" style="width:${w}px">${c}</button>`,
-  (w, c) => `<div onclick="1" class="t" style="width:${w}px">${c}</div>`, (w, c) => `<a href="/go" aria-label="Open" class="t" style="display:block;width:${w}px">${c}</a>`,
+  (w, c) => `<div onclick="1" class="t" style="width:${w}px">${c}</div>`, (w, c) => `<div onclick="1" style="cursor:pointer;width:${w}px" class="t">${c}<input type=checkbox></div>`, (w, c) => `<a href="/go" aria-label="Open" class="t" style="display:block;width:${w}px">${c}</a>`,
 ];
 const from = wrong;
-let [lived, ended] = [0, 0];
+let [lived, ended, renamed] = [0, 0, 0];
 for (let i = 0; i < 60; i++) {
   const now = [], next = [];
   for (let k = 0; k < 30; k++) {
@@ -205,29 +212,72 @@ for (let i = 0; i < 60; i++) {
     now.push(hold(40 + 20 * upto(12), html(c)));
     next.push(html(d));
   }
-  const style = `<style>.pre::before{content:"Nr. "} .post::after{content:"%"} .count{counter-increment:n} .count::before{content:"(" counter(n) ") "}</style>`;
-  const swap = `<button id="swap">Swap</button><script>swap.onclick = () => document.querySelectorAll(".t").forEach((e, k) => { e.innerHTML = ${JSON.stringify(next)}[k]; });</script>`;
+  const style = `<style>.pre::before{content:"Nr. "} .post::after{content:"%"} .count{counter-increment:n} .count::before{content:"(" counter(n) ") "}
+    .gone::before{content:" ";font-size:0} .box::before{content:"";display:inline-block;width:9px;height:9px} .one::before{content:"1";display:inline-block}
+    .euro,.dollar{display:inline list-item;list-style-position:inside} .euro::marker{content:"€"} .dollar::marker{content:"$"}</style>`;
+  const swap = `<button id="swap">Swap</button><script>swap.onclick = () => document.querySelectorAll(".t").forEach((e, k) => { const box = e.querySelector(":scope > input[type=checkbox]"); e.innerHTML = ${JSON.stringify(next)}[k]; if (box) e.append(box); });</script>`;
   await open(`/same-${i}`, style + swap + now.map((h, k) => `<h3>At ${k}</h3>${h}`).join("\n"));
   const read = async () => (await whole()).split(/^### At \d+$/m).slice(1).map((part) => {
     const at = part.match(/\[(e\d+) (button|clickable|link)/);
     // What the line says, without its number. Beside a name a mere symbol is a state, and
     // the same words may stand in the mark or after it.
-    const said = part.replace(/\[e\d+ /g, "").replace(/ shows "[^"a-zé0-9]*"/gi, "").replace(/ shows "([^"]*)"(.*?\])/, "$2 $1")
+    // A guess at what an unnamed box is for is not what the element says.
+    const said = part.replace(/\[e\d+ /g, "").replace(/, perhaps for "[^"]*"/g, "").replace(/ shows "[^"a-zé0-9]*"/gi, "").replace(/ shows "([^"]*)"(.*?\])/, "$2 $1")
       .replace(/["\]]/g, " ").replace(/\s+/g, " ").trim();
     return { ref: at?.[1], said };
   });
-  const a = await read();
+  // The browser's names, which the lines of a longer button do not show. One that changes
+  // ends a handle in every view.
+  const names = async (of) => {
+    const d = await ok("observe", { view: "semantic", maxBytes: 120000, maxNodes: 2000 });
+    const at = new Map(d.nodes.map((n) => [n.ref, n.name]));
+    return of.map((x) => at.get(x.ref));
+  };
+  const a = await read(), before = await names(a);
   await ok("act", { kind: "click", target: { role: "button", name: "Swap" } });
-  const b = await read();
+  // What a line says beside its name. Nothing but symbols there is a state ("✓").
+  const beside = (x, name) => {
+    const own = (name ?? "").replace(/\s+/g, " ").trim(), rest = own ? x.said.replace(/ \/go/, "").replace(` ${own}`, "") : x.said;
+    return own && !/[a-z0-9é]/i.test(rest.replace(/^\w+/, "")) ? rest.match(/^\w+/)[0] : rest;
+  };
+  const used = [];
+  if (i % 3 === 0) for (const x of a) used.push(x.ref && (await schlub.call("observe", { scope: { ref: x.ref } })));
+  const b = await read(), after = await names(b);
   if (a.length !== 30 || b.length !== 30) say("same:", i, a.length, b.length, "parts read");
   a.forEach((x, k) => {
-    // A space beside a symbol tells no words apart: both answers are right then.
-    const loose = (t) => t.replace(/ ?([✓%.,()]) ?/g, "$1");
-    const kept = x.ref === b[k].ref;
-    if (kept ? loose(x.said) !== loose(b[k].said) : x.said === b[k].said) say("same:", i, k, kept ? "kept" : "ended", JSON.stringify(x.said), "->", JSON.stringify(b[k].said), "\n   ", now[k], "\n   ", next[k]);
+    const use = used[k], kept = use ? use.ok : x.ref === b[k].ref;
+    if (use && !use.ok && (use.error.code !== "stale_ref" || use.effect !== "none")) say("same:", i, k, JSON.stringify(use));
+    // A button known by the name that the browser made of its text lives as long as that
+    // name when it is used, though its line may by then say more.
+    const byName = use && kept && /^<button class/.test(now[k]) && a[k].said.split(" ").every((w) => b[k].said.replaceAll(" ", "").includes(w));
+    if (!x.ref || !b[k].ref) say("same:", i, k, "no handle", now[k], next[k]);
+    else if (!kept && before[k] !== after[k]) renamed++;
+    else if (!byName && kept !== (before[k] === after[k] && beside(x, before[k]) === beside(b[k], after[k]))) say("same:", i, k, kept ? "kept" : "ended", JSON.stringify(x.said), "->", JSON.stringify(b[k].said), "\n   ", now[k], "\n   ", next[k]);
     kept ? lived++ : ended++;
   });
 }
-console.log(`same: ${lived} handles lived and ${ended} ended, ${wrong - from} wrongly`);
+console.log(`same: ${lived} handles lived and ${ended} ended (${renamed} with the browser's name), ${wrong - from} wrongly`);
+
+// ---- labels
+
+const since = wrong;
+let [left, both] = [0, 0];
+for (let i = 0; i < 20; i++) {
+  const style = `<style>.pre::before{content:"Nr. "} .post::after{content:"%"} .euro{display:inline list-item;list-style-position:inside} .euro::marker{content:"€"}</style>`;
+  const some = Array.from({ length: 30 }, () => Array.from({ length: 2 + upto(3) }, () => piece(true)).map(([j, w, t]) => [j.includes("input") ? "" : j, w, t]));
+  // The names: the words of the label with or without its spaces, its capitals, its signs.
+  const plain = (c) => c.map(([j, , t]) => (/[ ;]|br/.test(j) ? " " : "") + t).join("");
+  const named = some.map((c) => any([(t) => t, (t) => t, (t) => t.replaceAll(" ", ""), (t) => t.toUpperCase(), (t) => "A " + t + " b"])(plain(c)));
+  await open(`/labels-${i}`, style + some.map((c, k) => `<h3>P ${k}</h3><p>${html(c)}</p><h3>L ${k}</h3><label for="f${k}">${html(c)}</label><hr><input type="checkbox" id="f${k}" aria-label="${named[k]}">`).join("\n"));
+  const parts = (await whole()).split(/^### [PL] \d+$/m).slice(1).map((t) => t.trim());
+  for (let k = 0; k < 30; k++) {
+    const shown = parts[2 * k].replace(/\s+/g, " "), at = parts[2 * k + 1].search(/\[e\d+ checkbox/);
+    const label = parts[2 * k + 1].slice(0, at).trim().replace(/\s+/g, " "), name = parts[2 * k + 1].slice(at).match(/checkbox "(.*?)" unchecked/)?.[1] ?? "";
+    const said = ` ${name} `.includes(` ${shown} `);
+    if (label ? label !== shown || said : !said) say("labels:", i, k, JSON.stringify({ shown, label, name }), html(some[k]));
+    label ? both++ : left++;
+  }
+}
+console.log(`labels: ${left} left to the name of the field and ${both} shown, ${wrong - since} wrongly`);
 await schlub.close();
 process.exit(wrong ? 1 : 0);

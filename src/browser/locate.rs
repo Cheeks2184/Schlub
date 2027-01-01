@@ -1295,10 +1295,10 @@ impl Session {
             self.refs.lock().expect("refs poisoned").retire(r, why);
             Ok(state)
         };
-        // Known by its words: does it still show them?
+        // Told by more than its name: does its line still say the same?
         let reworded = async || match entry.text {
-            Some(then) => self.drawn_words(entry.backend, deadline).await.map(|now| now.is_some_and(|now| !now.fits(then))),
-            None => Ok(false),
+            Some(then) if !then.named => self.still_says(idx, entry.backend, then, deadline).await.map(|same| !same),
+            _ => Ok(false),
         };
         if entry.loader != loader {
             // Its document was replaced: the element no longer exists.

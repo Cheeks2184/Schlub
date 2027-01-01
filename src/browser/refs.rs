@@ -56,12 +56,13 @@ pub struct RefEntry {
     /// node whose subtree was read. Resolving the ref reads that subtree again,
     /// so its identity is checked the same way it was computed (S4a scale).
     pub root: Option<i64>,
-    /// Digest of the words drawn in the element (`drawn::Doc::words`), for one
-    /// that a line of the page view tells by them: a clickable box has neither
+    /// Digest of what a line of the page view says of the element beside its
+    /// role and name (`told.rs`), for one it tells by that: a clickable box has neither
     /// a role nor a name that would change when a page reuses it for another
     /// record. The accessibility text would not do: it leaves out what a page
-    /// hides from it, and the index keeps only its beginning.
-    pub text: Option<super::drawn::Told>,
+    /// hides from it, and the index keeps only its beginning. `None` when no
+    /// such line was read.
+    pub text: Option<super::told::Told>,
     /// Digest of the address of a link, as far as answers write addresses, for
     /// one that a line of the page view tells by it.
     pub to: Option<u64>,
@@ -137,11 +138,11 @@ impl RefTable {
                 && e.role == new.role
                 && e.name == new.name
                 && e.ctx == new.ctx
-                && e.text.zip(new.text).is_none_or(|(a, b)| a.fits(b))
+                && e.text.zip(new.text).is_none_or(|(a, b)| a.same(b))
                 && (e.to.is_none() || new.to.is_none() || e.to == new.to)
             {
                 // Once an identity includes the text, it keeps it.
-                e.text = e.text.map(|t| t.or(new.text.unwrap_or_default())).or(new.text);
+                e.text = new.text.or(e.text);
                 e.to = e.to.or(new.to);
                 // And what was withheld from its name once stays out of it.
                 e.said = new.said.or(e.said.take());
@@ -242,7 +243,7 @@ mod tests {
             name: String::new(),
             ctx: 0,
             root: None,
-            text: Some(super::super::drawn::Told { text: Some(super::super::index::digest(words)), ..Default::default() }),
+            text: Some(super::super::told::Told { text: Some(super::super::index::digest(words)), ..Default::default() }),
             to: None,
             said: None,
         };

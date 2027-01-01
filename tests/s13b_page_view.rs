@@ -92,6 +92,12 @@ fn handle(page: &str, words: &str) -> Option<String> {
     Some(before[at + 1..].split(' ').next()?.to_string())
 }
 
+/// The handle that begins the line with `words`, of what stands around them.
+fn card(page: &str, words: &str) -> String {
+    let line = page.lines().find(|l| l.contains(words)).unwrap_or_else(|| panic!("{words}: {page}"));
+    line[1..].split(' ').next().unwrap_or_default().to_string()
+}
+
 /// Marks that carry a handle or are Schlub's own words: an opening bracket
 /// without a backslash, followed by what `is` accepts.
 fn marks(page: &str, is: impl Fn(&str) -> bool) -> usize {
@@ -471,7 +477,7 @@ async fn what_a_line_says_holds_for_its_handle_and_its_field() {
     // The words changed, though role and name did not.
     let (group, button) = (handle(page, "\"Order 17\"").unwrap(), handle(page, "shows \"Bin 17\"").unwrap());
     // Text the accessibility tree does not have, and text beyond what it keeps.
-    let (half, end) = (handle(page, "\"Row Order 17\"").unwrap(), handle(page, "\"word word").unwrap());
+    let (half, end) = (handle(page, "\"Row Order 17\"").unwrap(), handle(page, "] word word").unwrap());
     // And a control that has no name but the text drawn in it.
     let tray = handle(page, "button \"Tray 17\"").unwrap();
     for swap in ["Swap", "Swap half", "Swap end", "Swap tray"] {
@@ -581,6 +587,61 @@ async fn a_handle_lasts_as_long_as_what_its_line_said() {
         let o = h.call("act", json!({"kind": "click", "target": {"ref": r}})).await;
         assert_eq!((code(&o), o.effect), ("stale_ref", Effect::None), "{}", show(&o));
     }
+    h.close().await;
+}
+
+/// R5: the line and its handle come from one reading of the element, so nothing
+/// that only the drawn page has can come between them. Found by the last review
+/// of this view, and what its fixes could have broken.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_handle_is_checked_by_writing_its_line_again() {
+    let h = H::page_view().await;
+    h.go("told").await;
+    let d = h.read().await;
+    let of = |w: &str| handle(text(&d), w).unwrap_or_else(|| panic!("{w}: {d}"));
+    // The tooltip reads the same. A card stays what it is when a field in it is
+    // typed in, a frame in it ticks, or a box beside its long text is ticked.
+    let stay = [of("titled \"Delete 17\""), of("] Order 17"), of("] Upload"), card(text(&d), "checkbox \"Keep\"")];
+    // A sign, a space, a cell: what the page shows is another text.
+    let go = ["clickable \"€20\"", "\"Dot\" shows \"123\"", "\"Tiny\" shows \"123\"", "\"Before\" shows \"123 USD\"", "] Bay 1 | 2 mugs"]
+        .map(of);
+    // Read on its own, where the field of its label is not shown, a card is the
+    // same one.
+    let part = h.ok("observe", json!({"scope": {"css": "#card"}})).await;
+    assert!(text(&part).contains(&format!("[{} clickable]", stay[1])) && text(&part).contains("Gift wrap"), "{part}");
+    h.ok("act", json!({"kind": "check", "target": {"role": "checkbox", "name": "Keep"}})).await;
+    h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Small things"}})).await;
+    for r in stay.iter().chain(&go) {
+        h.ok("act", json!({"kind": "click", "target": {"ref": r}})).await;
+    }
+    h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Other things"}})).await;
+    for r in &go {
+        let o = h.call("act", json!({"kind": "click", "target": {"ref": r}})).await;
+        assert_eq!((code(&o), o.effect), ("stale_ref", Effect::None), "{}", show(&o));
+    }
+    h.close().await;
+}
+
+/// R1, R2: what a label shows is left to its field's name only if that says it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_label_is_shown_unless_the_name_of_its_field_says_it() {
+    let h = H::page_view().await;
+    h.go("told").await;
+    let d = h.read().await;
+    let page = text(&d);
+    for words in [
+        "Pay 1 23 USD [e",
+        "checkbox \"Use 5 MW\" unchecked] Use 5 mW",
+        // The browser's own name of this one is "Cost 199".
+        "unchecked] Cost 1 99",
+        "checkbox \"I agree to the rules\" unchecked] [e",
+        "clickable \"rules\"]",
+        // A mark beside a text is not dropped for it.
+        "clickable] Upload [progressbar \"Sent\" = \"40\"]",
+    ] {
+        assert!(page.contains(words), "{words}: {page}");
+    }
+    assert_eq!(page.matches("I agree").count(), 1, "{page}");
     h.close().await;
 }
 

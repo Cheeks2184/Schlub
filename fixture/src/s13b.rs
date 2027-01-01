@@ -31,6 +31,9 @@
 //!   them changes, and others that become another one. Then texts that are
 //!   easily said twice or not at all: a consent with a link, groups in a framed
 //!   list, a step number beside a summary.
+//! * `/s13b/told`: lines and the handles in them: signs and spaces that only the
+//!   drawn page has, cards around a label, a field, a frame and a long text, and
+//!   labels whose words are not quite their field's name.
 //! * `/s13b/large?kind=K`: `rows`, `row` (one line of buttons), `text` (one
 //!   5 MB paragraph), `deep`, `frames`, `table`, `busy` (never stops changing).
 
@@ -98,6 +101,7 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx) -> i
         "odd" => ODD.to_string(),
         "drawn" => DRAWN.to_string(),
         "same" => SAME.to_string(),
+        "told" => TOLD.to_string(),
         "large" => large(query_param(&req.query, "kind").unwrap_or("rows")),
         _ => return respond(stream, "404 Not Found", "text/plain", "", b"not found").await,
     };
@@ -258,6 +262,25 @@ document.getElementById('wide').innerHTML = Array.from({length: 60}, (_, i) => '
 document.getElementById('tall').innerHTML = Array.from({length: 5}, (_, i) => `<tr><td>r${i}</td><td><iframe height="40" srcdoc="${'<p>a line of its own</p>'.repeat(40)}"></iframe></td></tr>`).join('');</script>"##;
 
 /// "Small things" changes what does not matter, "Other things" what does.
+const TOLD: &str = r##"<style>button,div,a{margin:4px} #euro{display:list-item;list-style-position:inside} #euro::marker{content:"€"} #euro.new::marker{content:"$"} #before::before{display:inline-block;content:"1"} .gap{margin-left:12px} #card,#long{cursor:pointer}</style><h1>Told</h1>
+<div id="euro" onclick="void 0">20</div><button id="dot" aria-label="Dot">1<img width="1" height="1" alt="">23</button>
+<button id="tiny" aria-label="Tiny">1<span style="font-size:0">&nbsp;</span>23</button><button id="before" aria-label="Before">23 USD</button>
+<table><tr id="row" onclick="void 0"><td>Bay 1</td><td>2 mugs</td></tr></table>
+<div id="tip" title="Delete 17" onclick="void 0">⚙</div>
+<div id="card" onclick="void 0">Order 17 <label for="far">Gift wrap</label> <input id="note" aria-label="Note"> <span role="combobox" aria-label="Way" tabindex="0"><span id="way">Sea</span> <button>Clear</button></span> <b id="memo" contenteditable>fragile</b> <iframe id="clock" title="Clock" width="90" height="40" srcdoc="<p>10:01"></iframe></div>
+<label>Wrap <input id="far" type="checkbox" aria-label="Gift wrap"></label>
+<div id="long" onclick="void 0"><input id="tick" type="checkbox" aria-label="Keep"><span id="tale"></span></div>
+<div id="up" onclick="void 0">Upload <span role="progressbar" aria-label="Sent" aria-valuenow="40">.</span></div>
+<button id="other">Other things</button><button id="small">Small things</button>
+<label for="pay">Pay 1<span class="gap">23</span> USD</label> <input id="pay" type="checkbox" aria-label="Pay 123 USD">
+<label><input type="checkbox" aria-label="Use 5 MW">Use 5 mW</label>
+<label><input type="checkbox">Cost 1<span class="gap">99</span></label>
+<label><input type="checkbox">I agree to the <span onclick="event.preventDefault()">rules</span></label>
+<script>const el = (i) => document.getElementById(i);
+el('tale').textContent = 'あ'.repeat(1200);
+small.onclick = () => { tip.title = 'Delete  17'; clock.srcdoc = '<p>10:02'; note.value = 'ring twice'; way.textContent = 'Air'; memo.textContent = 'Glass'; };
+other.onclick = () => { euro.className = 'new'; dot.textContent = tiny.textContent = '1 23'; before.textContent = ' 23 USD'; row.cells[0].textContent = 'Bay'; row.cells[1].textContent = '1 2 mugs'; };</script>"##;
+
 const SAME: &str = r##"<style>button,a,div{margin:4px} .badge{margin-left:12px} #step::marker{content:"Step 1: "} #backup::marker{content:"⚠ "} #item{counter-reset:item 17} #item::before{content:"Order…" counter(item) ": "}</style><h1>Same</h1>
 <button id="inbox" aria-label="Inbox" title="1 unread">Inbox</button><div id="reports" title="3 new" onclick="void 0">Reports</div>
 <button id="star" aria-label="Star this"><svg width="20" height="20"><circle cx="10" cy="10" r="9"/></svg></button>

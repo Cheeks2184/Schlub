@@ -22,27 +22,27 @@ The first column is the [review's own probe](../../architecture-review/README.md
 
 | Page | A0 | Page view | Answer, bytes: A0, page | Peak memory: A0, page |
 | --- | --- | --- | --- | --- |
-| booking | 1.9 / 2.5 | 2.2 / 3.4 | 739, 624 | 7 MB, 7 MB |
-| dashboard | 1.4 / 2.2 | 1.3 / 2.9 | 393, 502 | 6 MB, 6 MB |
-| table | 7.9 / 9.7 | 9.8 / 11.5 | 2,618, 2,172 | 10 MB, 9 MB |
-| plainTable | 1.2 / 1.9 | 1.5 / 2.5 | 334, 331 | 6 MB, 6 MB |
-| article | 3.8 / 6.1 | 5.8 / 6.9 | 2,126, 6,783 | 8 MB, 8 MB |
-| widgets | 2.1 / 3 | 1.4 / 1.9 | 347, 464 | 6 MB, 6 MB |
-| inlineError | 1.2 / 2 | 1.9 / 2.6 | 532, 408 | 6 MB, 6 MB |
-| inlineResult | 0.9 / 1.7 | 1 / 1.9 | 401, 353 | 6 MB, 6 MB |
-| toast | 1.1 / 2.2 | 1.3 / 2.7 | 450, 365 | 6 MB, 6 MB |
-| newPage | 1.1 / 1.8 | 0.8 / 1.5 | 387, 353 | 6 MB, 6 MB |
-| frame | 1.7 / 2.5 | 1.6 / 3 | 537, 438 | 6 MB, 6 MB |
-| 1,000 rows | 187.4 / 207.5 | 223.2 / 251.8 | 4,987, 7,573 | 81 MB, 79 MB |
-| 3,000 plain rows | 309.9 / 357.6 | 389.9 / 427.8 | 444, 7,586 | 132 MB, 133 MB |
-| 50,000 nodes | 2.1 / 782.5 (refused) | 296.6 / 1083.7 | 575, 7,676 | 22 MB, 100 MB |
-| 10,000 buttons in a line | 549.9 / 598.6 | 662 / 721.7 | 4,629, 6,892 | 228 MB, 229 MB |
-| one 5 MB text | 0.4 / 2300.5 (refused) | 83 / 2361.8 | 575, 6,506 | 22 MB, 47 MB |
-| nested 400 deep | 5.7 / 14.3 | 9.5 / 16.3 | 482, 449 | 8 MB, 8 MB |
-| changes without end | 10.8 / 14.7 | 50.1 / 70.6 | 5,199, 5,232 | 10 MB, 13 MB |
-| 1,000 frames | 172.6 / 405.1 | 253.2 / 433.2 | 5,599, 7,542 | 20 MB, 37 MB |
+| booking | 1.7 / 2.7 | 2.2 / 3.1 | 739, 624 | 7 MB, 6 MB |
+| dashboard | 1.5 / 2.1 | 1.4 / 2.2 | 393, 502 | 6 MB, 6 MB |
+| table | 8 / 9.6 | 10.1 / 11.5 | 2,618, 2,172 | 10 MB, 9 MB |
+| plainTable | 1.1 / 1.9 | 1.4 / 2.6 | 334, 331 | 6 MB, 6 MB |
+| article | 3.7 / 4.8 | 4.8 / 5.8 | 2,126, 6,783 | 8 MB, 8 MB |
+| widgets | 1.1 / 2 | 1.4 / 2.1 | 347, 464 | 6 MB, 6 MB |
+| inlineError | 1.3 / 2.6 | 1.4 / 2.6 | 532, 408 | 6 MB, 6 MB |
+| inlineResult | 1 / 1.5 | 0.9 / 2.2 | 401, 353 | 6 MB, 6 MB |
+| toast | 1.2 / 1.6 | 1.3 / 2.2 | 450, 365 | 6 MB, 6 MB |
+| newPage | 1 / 1.7 | 1.1 / 1.8 | 387, 353 | 6 MB, 6 MB |
+| frame | 1.1 / 2 | 1.6 / 2.6 | 537, 438 | 6 MB, 6 MB |
+| 1,000 rows | 180.6 / 208.2 | 220.5 / 246.7 | 4,987, 7,573 | 81 MB, 79 MB |
+| 3,000 plain rows | 313.2 / 350.5 | 381.6 / 414.4 | 444, 7,586 | 132 MB, 133 MB |
+| 50,000 nodes | 2.2 / 814.3 (refused) | 285.8 / 1051 | 575, 7,676 | 22 MB, 99 MB |
+| 10,000 buttons in a line | 532 / 598.2 | 635.5 / 699.5 | 4,629, 6,892 | 228 MB, 229 MB |
+| one 5 MB text | 0.5 / 2269.4 (refused) | 90.4 / 2333.7 | 575, 6,506 | 22 MB, 47 MB |
+| nested 400 deep | 5.3 / 11.8 | 8.5 / 16 | 482, 449 | 8 MB, 8 MB |
+| changes without end | 10.3 / 14.6 | 47.8 / 61.6 | 5,257, 5,796 | 10 MB, 13 MB |
+| 1,000 frames | 168.4 / 375.8 | 252 / 490.3 | 5,599, 7,542 | 19 MB, 36 MB |
 
-- **Slower by up to 2 ms on ordinary pages, and by 19% to 47% on the large tables, the long line and the many frames.** The deeply nested page takes 4 ms more, the one that never stops changing 39 ms more. That is above the 10% at which the plan asks for a reason. The view reads two things where A0 reads one: the accessibility tree and the layout snapshot. The snapshot is the smaller part, about a quarter of the tree's time and a sixth of its size. On the page that never stops changing it reads up to three times, to give as many controls a handle as it can.
+- **Slower by up to 2 ms on ordinary pages, and by 19% to 50% on the large tables, the long line and the many frames.** The deeply nested page takes 3 ms more, the one that never stops changing 38 ms more. That is above the 10% at which the plan asks for a reason. The view reads two things where A0 reads one: the accessibility tree and the layout snapshot. The snapshot is the smaller part, about a quarter of the tree's time and a sixth of its size. On the page that never stops changing it reads up to three times, to give as many controls a handle as it can.
 - **Two of the large pages were refused before** (`budget_exceeded`) and are now read, without handles. Most of their first read is the attempt to read the tree, in both builds.
 - **Memory** of Schlub's own process is A0's on ordinary pages and on large tables. It is 17 MB more with 1,000 frames and 25 to 78 MB more where A0 refuses.
 
@@ -88,9 +88,9 @@ The rule is written at `roleless` in `src/browser/page.rs`. It costs nothing bey
 
 ## Tests
 
-`tests/s13b_page_view.rs` (16, with Chrome) and unit tests in `browser::page`, `browser::refs` and `adapter::mcp`. Checked that they fail without the code they cover. For the first version the escape for page text, the withholding of a value without an accessibility node, the row count at a cut and the count of undrawn text were each removed. For the second review's fixes eight were: withholding by place, names made without values, the surroundings of a scoped read, the comparison of drawn words, rows that hold lines of their own, the cut at the page limit, the count of `aria-hidden` text and of repeated labels. For the third review's fixes thirteen were, one for each rule that changed, ten for the fourth's and thirteen for the fifth's and six for its re-check's. Each time the matching test failed.
+`tests/s13b_page_view.rs` (18, with Chrome) and unit tests in `browser::page`, `browser::told`, `browser::refs` and `adapter::mcp`. Checked that they fail without the code they cover. For the first version the escape for page text, the withholding of a value without an accessibility node, the row count at a cut and the count of undrawn text were each removed. For the second review's fixes eight were: withholding by place, names made without values, the surroundings of a scoped read, the comparison of drawn words, rows that hold lines of their own, the cut at the page limit, the count of `aria-hidden` text and of repeated labels. For the third review's fixes thirteen were, one for each rule that changed, ten for the fourth's and thirteen for the fifth's, six for its re-check's and fourteen for the last look's. Each time the matching test failed.
 
-`node probe.mjs <schlub>` tries four rules on pages made by machine, in half a minute: a withheld value in 459 combinations of field and label, pieces of marks spread over random elements, and the count of what a record view leaves out. On the build the third review read it found 51 names with a value in them and 193 copied headings or marks, and counts that were too low. On this one it finds none.
+`node probe.mjs <schlub>` tries five rules on pages made by machine, in under a minute: a withheld value in 459 combinations of field and label, pieces of marks spread over random elements, the count of what a record view leaves out, the life of a handle while the content around it changes, and labels beside fields with almost the same name. On the build the third review read it found 51 names with a value in them and 193 copied headings or marks, and counts that were too low. On this one it finds none.
 
 The tool list with the switch is within its ceiling of 16,384 bytes with a file grant, and the instructions within 1,024.
 
@@ -197,7 +197,27 @@ The fixes of the fifth round were read again by themselves. Three of the four bl
 | A group with another name than its label was not counted in `leftOut` | It is |
 | The author's `⚠` beside a summary was missing | Shown. Only the browser's own triangle and dots are left out |
 
-`probe.mjs` has a fourth part since: 1,800 controls whose content changes a little, in a space, a word, a wrapper or something nobody sees. A handle must live exactly as long as its line says the same. It finds 73 wrong ones in the build before the fifth round, 25 in the one after it, and none now.
+`probe.mjs` has a fourth part since: 1,800 controls whose content changes a little, in a space, a word, a wrapper or something nobody sees. A handle must live exactly as long as its line says the same. It found 73 wrong ones in the build before the fifth round and 25 in the one after it. The next check showed that it was itself too lenient, and it is stricter now (see there).
+
+### Third look at the same rule, seven more
+
+The comparison behind a handle still had rules of its own, and two of the three blockers were again a difference between them and the writer's. So it no longer has any. The code that writes a line makes the digest of what the line says in the same step, and a handle is checked by writing that one element again with the same code ([`page::still_says`](../../../src/browser/page.rs), [`told.rs`](../../../src/browser/told.rs)). A label is compared with its field's name in the same way: by writing it. The separate reader is gone.
+
+| Defect | Now |
+| --- | --- |
+| `€20` became `$20`, the sign being the author's list marker, and the handle stayed | The same code reads both. Signs count as the line has them |
+| `1`, a picture of one pixel (or a space without size, or a generated box) and `23` counted as `1 23`, while the line said `123` | See the first |
+| A label drawn `Pay 1 23 USD` was left out beside a box named `Pay 123 USD`, and `Use 5 mW` beside `Use 5 MW` | A label is left to a name of the author's only if the name has the same words to the letter |
+| The probe did not notice a space beside a full stop or a comma, and took two missing handles for one that lived | It compares to the letter, and both must be there |
+| A part of a label with a listener of its own had no handle | `[e2 clickable "terms"]` |
+| `Delete 17` with a second space in a tooltip ended a handle, though the line stayed the same | The tooltip counts as the line shows it |
+| Texts in withheld fields were all gathered before their limit was applied | The limit applies to each |
+
+Found with them by the stricter probe and by reading the writer again: a browser's own name lost a price too (`Cost 199` for a drawn `1 99`), a progress bar in a clickable box vanished beside its text, and a clickable text was cut at 1,024 bytes instead of following its mark.
+
+The probe has a fifth part now, 600 labels beside fields with almost the same name, and uses a third of the handles before the page is read again. In four runs with different seeds it tried 7,200 handles and 2,400 labels and found nothing wrong. In the build of the fifth round it finds 89 and 214.
+
+One thing is accepted: a button that is known by the name the browser made of its text is checked by that name alone, as in every other view. If only a space that the name does not have appears on the page, its handle stays until the page is read again.
 
 ## Found on main, not changed here
 
