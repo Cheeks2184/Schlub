@@ -4,6 +4,8 @@
 
 **Research and planning only, 2026-12-24, on main `62a94b5`.** Nothing in `src/` changed. No build, gate or benchmark was run for this page, and browser tests were inapplicable.
 
+**Order changed 2026-12-27.** After S13's sealed shortfall, [D18](decisions/D18-page-interface.md) puts the page interface first and splits S6. The order and stage contents below are as decided on 2026-12-25.
+
 **Decided 2026-12-25.** The maintainer approved the direction with seven decisions, recorded in [D17](decisions/D17-replacement-readiness.md) and [below](#decisions-recorded). Where a decision changed a recommendation, the entry says so. The plan is approved. Implementation, model-driven runs and enabling public-web mode each still need their own authorization.
 
 **Corrected 2026-12-25.** The first version of this page compared tools by per-session means and said Schlub was level with Playwright MCP on tokens and behind on requests on ordinary pages. The benchmark protocol measures cost per successful outcome with failed attempts included. On that measure Schlub is modestly ahead in the available runs, short of the efficiency gate, and the comparison is not matched. The [evidence section](#what-the-evidence-says) now shows both.

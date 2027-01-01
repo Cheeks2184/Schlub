@@ -1,5 +1,7 @@
 # D17: Replacement readiness: reach, turns and a revised order
 
+**Amended by [D18](D18-page-interface.md) (2026-12-27): S13 ended with its gate not met, S13b follows it, S6 is split, and the order below is replaced. [What changed](D18-page-interface.md#changes-to-d17).** The text below is the decision as approved.
+
 **Status: approved by the maintainer on 2026-12-25, with the changes recorded below.** Proposed on 2026-12-24 by the [agent-native review](../agent-native-review.md). It approves a plan. It authorizes no implementation, no model-driven run and no release: each needs its own assignment. It amends the delivery order approved in [D15](D15-product-scope.md), and plans an amendment to [D4](D4-host-boundary.md) that takes effect only when S14 passes its review. [D16](D16-authenticated-browsing.md) is unchanged. Owner stages: S13–S15, S6, S7, S9, S12.
 
 ## Question

@@ -29,6 +29,7 @@ Run Schlub locally beside the agent. When a harness places an agent on a VM, it 
 | How Schlub compares with the closest existing tools | [Comparison](docs/comparison.md) |
 | What competing tools actually do, and where Schlub stands | [Competitive analysis](docs/competitive-analysis.md) |
 | Whether Schlub can replace an agent's browser tools, and the plan approved from it | [Agent-native review](docs/agent-native-review.md), [D17](docs/decisions/D17-replacement-readiness.md) |
+| Why the agent interface is being redesigned, and the plan | [Architecture review](docs/s13-architecture-review.md), [D18](docs/decisions/D18-page-interface.md), [S13b handoff](docs/s13b.md) |
 | Ordered delivery and evidence required to advance | [Roadmap](docs/roadmap.md) |
 | Decisions that still need evidence | [Open questions](docs/decisions.md) |
 

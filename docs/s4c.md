@@ -51,7 +51,7 @@ Chrome's PDF viewer is a privileged extension frame. On Chrome 159 its accessibi
 | Page count of a printed PDF | **Supported** up to 32 MiB (larger: kept and hashed, no `pages`). | Read from the PDF's own cross-reference table and page tree by a small structural reader. Text is never searched. A compressed object table gives no count rather than a guess. |
 | Downloaded PDF (link or navigation) | **Supported as a file.** Quarantined, digest-checked, collectable. Content is recognised as `pdf`. | Download path above. |
 | Text of a PDF page (`readPdf`) | **Unsupported.** `unsupported` with `detail.coverage`. | The engine does not provide it: on Chrome 159 the viewer's accessibility tree is its toolbar (81 nodes), and the inner document's tree is a root and one embedded object. That held with renderer accessibility forced on, `Accessibility.enable` and a 12 s wait. Parsing PDFs inside Schlub would add a large untrusted-input parser to the controller. Neither is done. |
-| Crops or images of PDF pages | **Not in S4c.** | Pixels are [S6](roadmap.md#s6--fast-visual-evidence) (bounded capture with its own limits). |
+| Crops or images of PDF pages | **Not in S4c.** | Pixels are [S6](roadmap.md#s6b--full-visual-evidence) (bounded capture with its own limits). |
 | Scanned PDFs (images only) | **Unsupported** like any page text. | No OCR in Schlub. |
 | Malformed or encrypted PDFs | Kept as files when they download; `pages` absent when the structure cannot be read. | Nothing is inferred from an unreadable structure. |
 

@@ -1,6 +1,6 @@
 # Visual workflows
 
-**Proposed S6–S7.** The controller supplies evidence for one requested configuration at a time. An agent should be able to ask “What changed after opening this menu?” and receive a small crop, a geometry change and a precise way to inspect the relevant control. Pixel capture, layout facts and heuristic findings are different kinds of evidence. Return them separately.
+**Proposed S6–S7.** [S6a](roadmap.md#s6a--basic-screenshot) delivers only a clean viewport or element image, by [D18](decisions/D18-page-interface.md). Regions, full pages, maps, targeting and incremental evidence below belong to S6b and S7. The controller supplies evidence for one requested configuration at a time. An agent should be able to ask “What changed after opening this menu?” and receive a small crop, a geometry change and a precise way to inspect the relevant control. Pixel capture, layout facts and heuristic findings are different kinds of evidence. Return them separately.
 
 ## Capture pipeline
 

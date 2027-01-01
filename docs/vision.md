@@ -2,7 +2,7 @@
 
 Schlub is a Linux-first browser for existing agents. Install a native controller beside a supported Chromium, give it a bounded task or keep its standard streams open, and get evidence the caller can use to decide the next step. The same contract should work in a terminal, a coding agent, a test harness and a VM with no desktop. No Schlub account, hosted service, model, telemetry or background setup.
 
-This is the approved v1 scope. [Current capabilities](interface.md#s3-implemented-subset) cover controlled sites in a disposable, single-page session. [D15](decisions/D15-product-scope.md) accounts for the changes since the original plan. [D17](decisions/D17-replacement-readiness.md) adds public reading, turn economy, forms and collections to it, and makes replacement the measure: an unfamiliar agent given Schlub in place of its usual browser tools should finish more tasks with fewer blockers, workarounds and model calls and less total inference.
+This is the approved v1 scope. [Current capabilities](interface.md#s3-implemented-subset) cover controlled sites in a disposable, single-page session. [D15](decisions/D15-product-scope.md) accounts for the changes since the original plan. [D17](decisions/D17-replacement-readiness.md) adds public reading, turn economy, forms and collections to it, and makes replacement the measure: an unfamiliar agent given Schlub in place of its usual browser tools should finish more tasks with fewer blockers, workarounds and model calls and less total inference. [D18](decisions/D18-page-interface.md) puts first what the architecture review found missing: the agent sees the page a person would read, and what its actions changed.
 
 ## What success looks like
 

@@ -26,6 +26,7 @@ Deviation: inside the namespace, the browser could still connect to the denied l
 
 ## Required regression families
 
+- **Visibility** (planned with [S13b](s13b.md#2--the-visibility-check)). For each page an agent task uses, every fact it needs and every result it shows appears in some default answer. Include results in plain paragraphs, boxes and table cells, and check that every cut is stated. S13's fixtures showed results only where the default view looks, so this fault went unseen.
 - **Navigation and event ordering.** Redirect chains, same-document routing, history cache, refresh, canceled requests, persistent connections, service workers, event bursts, prerender/activation where supported, dialog during navigation and target replacement. Include an event before the matching command reply.
 - **Interaction.** Duplicate labels, moving elements, inert and hidden ancestors, scrolling containers, sticky headers, transformed frames, cross-origin process swaps, open shadow roots, virtual row reuse, delayed validation, keyboard-only input, Unicode, drag cancellation, input method limitations and stale image coordinates.
 - **Data and files.** Malformed tables, ambiguous fields, relative links, partial pages, cursor expiry, download cancellation, path confinement, size limits, duplicate names, symlinks, corrupt documents and artifact expiration. Confirm no read of a host path from an agent argument.

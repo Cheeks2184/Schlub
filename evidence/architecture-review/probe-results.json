@@ -1,0 +1,2183 @@
+{
+ "date": "2026-12-27",
+ "rows": [
+  {
+   "tool": "schlub-main",
+   "page": "booking",
+   "facts": 5,
+   "controls": 3,
+   "arrive": {
+    "bytes": 328,
+    "ms": 645,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "9 March 2027",
+     "closed for painting until Friday",
+     "18 credits",
+     "2 hours",
+     "week starts Sunday"
+    ]
+   },
+   "read": {
+    "bytes": 738,
+    "ms": 37,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "9 March 2027",
+     "closed for painting until Friday",
+     "18 credits",
+     "2 hours",
+     "week starts Sunday"
+    ],
+    "controls": 2,
+    "saysOmitted": 0,
+    "saysTruncated": false
+   },
+   "full": {
+    "bytes": 1266,
+    "ms": 28,
+    "error": false,
+    "seen": 5,
+    "missing": [],
+    "controls": 3
+   },
+   "text": {
+    "bytes": 489,
+    "ms": 4,
+    "error": false,
+    "seen": 5,
+    "missing": [],
+    "controls": 3
+   }
+  },
+  {
+   "tool": "schlub-main",
+   "page": "dashboard",
+   "facts": 5,
+   "controls": 1,
+   "arrive": {
+    "bytes": 279,
+    "ms": 68,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "1,284",
+     "37",
+     "$92,410",
+     "Last import failed at 05:42",
+     "status=late&page=2"
+    ]
+   },
+   "read": {
+    "bytes": 393,
+    "ms": 8,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "1,284",
+     "37",
+     "$92,410",
+     "Last import failed at 05:42",
+     "status=late&page=2"
+    ],
+    "controls": 1,
+    "saysOmitted": 0,
+    "saysTruncated": false
+   },
+   "full": {
+    "bytes": 926,
+    "ms": 19,
+    "error": false,
+    "seen": 4,
+    "missing": [
+     "status=late&page=2"
+    ],
+    "controls": 1
+   },
+   "text": {
+    "bytes": 427,
+    "ms": 2,
+    "error": false,
+    "seen": 4,
+    "missing": [
+     "status=late&page=2"
+    ],
+    "controls": 1
+   }
+  },
+  {
+   "tool": "schlub-main",
+   "page": "table",
+   "facts": 5,
+   "controls": 1,
+   "arrive": {
+    "bytes": 271,
+    "ms": 52,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "INV-700",
+     "INV-711",
+     "INV-723",
+     "319.50",
+     "overdue"
+    ]
+   },
+   "read": {
+    "bytes": 2628,
+    "ms": 28,
+    "error": false,
+    "seen": 5,
+    "missing": [],
+    "controls": 1,
+    "saysOmitted": 0,
+    "saysTruncated": false
+   },
+   "full": {
+    "bytes": 2628,
+    "ms": 20,
+    "error": false,
+    "seen": 5,
+    "missing": [],
+    "controls": 1
+   },
+   "text": {
+    "bytes": 1600,
+    "ms": 2,
+    "error": false,
+    "seen": 5,
+    "missing": [],
+    "controls": 1
+   }
+  },
+  {
+   "tool": "schlub-main",
+   "page": "plainTable",
+   "facts": 3,
+   "controls": 0,
+   "arrive": {
+    "bytes": 273,
+    "ms": 33,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Harbour",
+     "41.20",
+     "67.90"
+    ]
+   },
+   "read": {
+    "bytes": 336,
+    "ms": 24,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Harbour",
+     "41.20",
+     "67.90"
+    ],
+    "controls": 0,
+    "saysOmitted": 0,
+    "saysTruncated": false
+   },
+   "full": {
+    "bytes": 335,
+    "ms": 9,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Harbour",
+     "41.20",
+     "67.90"
+    ],
+    "controls": 0
+   },
+   "text": {
+    "bytes": 282,
+    "ms": 4,
+    "error": false,
+    "seen": 3,
+    "missing": [],
+    "controls": 0
+   }
+  },
+  {
+   "tool": "schlub-main",
+   "page": "article",
+   "facts": 3,
+   "controls": 1,
+   "arrive": {
+    "bytes": 279,
+    "ms": 58,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "badge fee is 14 credits",
+     "counter 6",
+     "topic=handbook"
+    ]
+   },
+   "read": {
+    "bytes": 2158,
+    "ms": 15,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "badge fee is 14 credits",
+     "counter 6",
+     "topic=handbook"
+    ],
+    "controls": 1,
+    "saysOmitted": 0,
+    "saysTruncated": false
+   },
+   "full": {
+    "bytes": 8435,
+    "ms": 12,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "badge fee is 14 credits",
+     "counter 6",
+     "topic=handbook"
+    ],
+    "controls": 0
+   },
+   "text": {
+    "bytes": 6734,
+    "ms": 1,
+    "error": false,
+    "seen": 2,
+    "missing": [
+     "topic=handbook"
+    ],
+    "controls": 1
+   }
+  },
+  {
+   "tool": "schlub-main",
+   "page": "widgets",
+   "facts": 2,
+   "controls": 3,
+   "arrive": {
+    "bytes": 279,
+    "ms": 41,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "12 seats, 29 a month",
+     "Select region"
+    ]
+   },
+   "read": {
+    "bytes": 352,
+    "ms": 15,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "12 seats, 29 a month",
+     "Select region"
+    ],
+    "controls": 0,
+    "saysOmitted": 0,
+    "saysTruncated": false
+   },
+   "act": {
+    "bytes": 442,
+    "ms": 157,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Plan chosen: Team"
+    ]
+   },
+   "next": {
+    "bytes": 249,
+    "ms": 6,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Plan chosen: Team"
+    ],
+    "how": "recommended: {\"since\":\"r11\",\"view\":\"delta\"}"
+   },
+   "settled": {
+    "bytes": 351,
+    "ms": 3,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Plan chosen: Team"
+    ]
+   },
+   "settledText": {
+    "bytes": 346,
+    "ms": 1,
+    "error": false,
+    "seen": 1,
+    "missing": []
+   },
+   "full": {
+    "bytes": 694,
+    "ms": 5,
+    "error": false,
+    "seen": 2,
+    "missing": [],
+    "controls": 2
+   },
+   "text": {
+    "bytes": 325,
+    "ms": 2,
+    "error": false,
+    "seen": 2,
+    "missing": [],
+    "controls": 2
+   }
+  },
+  {
+   "tool": "schlub-main",
+   "page": "inlineError",
+   "facts": 1,
+   "controls": 3,
+   "arrive": {
+    "bytes": 282,
+    "ms": 34,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Tax code"
+    ]
+   },
+   "read": {
+    "bytes": 543,
+    "ms": 15,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "controls": 3,
+    "saysOmitted": 0,
+    "saysTruncated": false
+   },
+   "act": {
+    "bytes": 470,
+    "ms": 171,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "must have nine digits"
+    ]
+   },
+   "next": {
+    "bytes": 346,
+    "ms": 7,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "must have nine digits"
+    ],
+    "how": "recommended: {\"since\":\"r13\",\"view\":\"delta\"}"
+   },
+   "settled": {
+    "bytes": 568,
+    "ms": 8,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "must have nine digits"
+    ]
+   },
+   "settledText": {
+    "bytes": 332,
+    "ms": 1,
+    "error": false,
+    "seen": 1,
+    "missing": []
+   },
+   "full": {
+    "bytes": 632,
+    "ms": 4,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "controls": 3
+   },
+   "text": {
+    "bytes": 278,
+    "ms": 1,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "controls": 3
+   }
+  },
+  {
+   "tool": "schlub-main",
+   "page": "inlineResult",
+   "facts": 1,
+   "controls": 1,
+   "arrive": {
+    "bytes": 283,
+    "ms": 22,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "2.4 kg to Leith"
+    ]
+   },
+   "read": {
+    "bytes": 407,
+    "ms": 4,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "2.4 kg to Leith"
+    ],
+    "controls": 1,
+    "saysOmitted": 0,
+    "saysTruncated": false
+   },
+   "act": {
+    "bytes": 469,
+    "ms": 157,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "QX-48213"
+    ]
+   },
+   "next": {
+    "bytes": 346,
+    "ms": 9,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "QX-48213"
+    ],
+    "how": "recommended: {\"since\":\"r16\",\"view\":\"delta\"}"
+   },
+   "settled": {
+    "bytes": 496,
+    "ms": 6,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "QX-48213"
+    ]
+   },
+   "settledText": {
+    "bytes": 353,
+    "ms": 1,
+    "error": false,
+    "seen": 1,
+    "missing": []
+   },
+   "full": {
+    "bytes": 469,
+    "ms": 3,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "controls": 1
+   },
+   "text": {
+    "bytes": 289,
+    "ms": 1,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "controls": 1
+   }
+  },
+  {
+   "tool": "schlub-main",
+   "page": "toast",
+   "facts": 1,
+   "controls": 2,
+   "arrive": {
+    "bytes": 275,
+    "ms": 19,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Weekly digest"
+    ]
+   },
+   "read": {
+    "bytes": 458,
+    "ms": 3,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "controls": 2,
+    "saysOmitted": 0,
+    "saysTruncated": false
+   },
+   "act": {
+    "bytes": 470,
+    "ms": 150,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Preferences saved at 10:32"
+    ]
+   },
+   "next": {
+    "bytes": 343,
+    "ms": 3,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Preferences saved at 10:32"
+    ],
+    "how": "recommended: {\"since\":\"r20\",\"view\":\"delta\"}"
+   },
+   "settled": {
+    "bytes": 484,
+    "ms": 8,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Preferences saved at 10:32"
+    ]
+   },
+   "settledText": {
+    "bytes": 298,
+    "ms": 3,
+    "error": false,
+    "seen": 1,
+    "missing": []
+   },
+   "full": {
+    "bytes": 458,
+    "ms": 8,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "controls": 2
+   },
+   "text": {
+    "bytes": 270,
+    "ms": 2,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "controls": 2
+   }
+  },
+  {
+   "tool": "schlub-main",
+   "page": "newPage",
+   "facts": 1,
+   "controls": 1,
+   "arrive": {
+    "bytes": 272,
+    "ms": 77,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "3 orders wait for approval"
+    ]
+   },
+   "read": {
+    "bytes": 394,
+    "ms": 14,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "3 orders wait for approval"
+    ],
+    "controls": 1,
+    "saysOmitted": 0,
+    "saysTruncated": false
+   },
+   "act": {
+    "bytes": 459,
+    "ms": 167,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Hold until the credit check clears"
+    ]
+   },
+   "next": {
+    "bytes": 394,
+    "ms": 6,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Hold until the credit check clears"
+    ],
+    "how": "recommended: {\"view\":\"semantic\"}"
+   },
+   "settled": {
+    "bytes": 394,
+    "ms": 4,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Hold until the credit check clears"
+    ]
+   },
+   "settledText": {
+    "bytes": 290,
+    "ms": 1,
+    "error": false,
+    "seen": 1,
+    "missing": []
+   },
+   "full": {
+    "bytes": 459,
+    "ms": 10,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "controls": 1
+   },
+   "text": {
+    "bytes": 287,
+    "ms": 1,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "controls": 1
+   }
+  },
+  {
+   "tool": "schlub-main",
+   "page": "frame",
+   "facts": 2,
+   "controls": 2,
+   "arrive": {
+    "bytes": 271,
+    "ms": 37,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Cards from region B are refused",
+     "Charged in EUR"
+    ]
+   },
+   "read": {
+    "bytes": 547,
+    "ms": 8,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Cards from region B are refused",
+     "Charged in EUR"
+    ],
+    "controls": 2,
+    "saysOmitted": 0,
+    "saysTruncated": false
+   },
+   "full": {
+    "bytes": 744,
+    "ms": 22,
+    "error": false,
+    "seen": 2,
+    "missing": [],
+    "controls": 2
+   },
+   "text": {
+    "bytes": 234,
+    "ms": 2,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Cards from region B are refused",
+     "Charged in EUR"
+    ],
+    "controls": 0
+   }
+  },
+  {
+   "tool": "schlub-a",
+   "page": "booking",
+   "facts": 5,
+   "controls": 3,
+   "arrive": {
+    "bytes": 972,
+    "ms": 837,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "9 March 2027",
+     "closed for painting until Friday",
+     "18 credits",
+     "2 hours",
+     "week starts Sunday"
+    ]
+   },
+   "read": {
+    "bytes": 737,
+    "ms": 10,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "9 March 2027",
+     "closed for painting until Friday",
+     "18 credits",
+     "2 hours",
+     "week starts Sunday"
+    ],
+    "controls": 2,
+    "saysOmitted": 0,
+    "saysTruncated": false
+   },
+   "full": {
+    "bytes": 1265,
+    "ms": 7,
+    "error": false,
+    "seen": 5,
+    "missing": [],
+    "controls": 3
+   },
+   "text": {
+    "bytes": 489,
+    "ms": 5,
+    "error": false,
+    "seen": 5,
+    "missing": [],
+    "controls": 3
+   }
+  },
+  {
+   "tool": "schlub-a",
+   "page": "dashboard",
+   "facts": 5,
+   "controls": 1,
+   "arrive": {
+    "bytes": 579,
+    "ms": 140,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "1,284",
+     "37",
+     "$92,410",
+     "Last import failed at 05:42",
+     "status=late&page=2"
+    ]
+   },
+   "read": {
+    "bytes": 393,
+    "ms": 6,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "1,284",
+     "37",
+     "$92,410",
+     "Last import failed at 05:42",
+     "status=late&page=2"
+    ],
+    "controls": 1,
+    "saysOmitted": 0,
+    "saysTruncated": false
+   },
+   "full": {
+    "bytes": 925,
+    "ms": 6,
+    "error": false,
+    "seen": 4,
+    "missing": [
+     "status=late&page=2"
+    ],
+    "controls": 1
+   },
+   "text": {
+    "bytes": 427,
+    "ms": 2,
+    "error": false,
+    "seen": 4,
+    "missing": [
+     "status=late&page=2"
+    ],
+    "controls": 1
+   }
+  },
+  {
+   "tool": "schlub-a",
+   "page": "table",
+   "facts": 5,
+   "controls": 1,
+   "arrive": {
+    "bytes": 2803,
+    "ms": 189,
+    "error": false,
+    "seen": 5,
+    "missing": []
+   },
+   "read": {
+    "bytes": 2628,
+    "ms": 27,
+    "error": false,
+    "seen": 5,
+    "missing": [],
+    "controls": 1,
+    "saysOmitted": 0,
+    "saysTruncated": false
+   },
+   "full": {
+    "bytes": 2628,
+    "ms": 40,
+    "error": false,
+    "seen": 5,
+    "missing": [],
+    "controls": 1
+   },
+   "text": {
+    "bytes": 1600,
+    "ms": 4,
+    "error": false,
+    "seen": 5,
+    "missing": [],
+    "controls": 1
+   }
+  },
+  {
+   "tool": "schlub-a",
+   "page": "plainTable",
+   "facts": 3,
+   "controls": 0,
+   "arrive": {
+    "bytes": 514,
+    "ms": 182,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Harbour",
+     "41.20",
+     "67.90"
+    ]
+   },
+   "read": {
+    "bytes": 336,
+    "ms": 6,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Harbour",
+     "41.20",
+     "67.90"
+    ],
+    "controls": 0,
+    "saysOmitted": 0,
+    "saysTruncated": false
+   },
+   "full": {
+    "bytes": 336,
+    "ms": 3,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Harbour",
+     "41.20",
+     "67.90"
+    ],
+    "controls": 0
+   },
+   "text": {
+    "bytes": 282,
+    "ms": 1,
+    "error": false,
+    "seen": 3,
+    "missing": [],
+    "controls": 0
+   }
+  },
+  {
+   "tool": "schlub-a",
+   "page": "article",
+   "facts": 3,
+   "controls": 1,
+   "arrive": {
+    "bytes": 2342,
+    "ms": 144,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "badge fee is 14 credits",
+     "counter 6",
+     "topic=handbook"
+    ]
+   },
+   "read": {
+    "bytes": 2158,
+    "ms": 10,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "badge fee is 14 credits",
+     "counter 6",
+     "topic=handbook"
+    ],
+    "controls": 1,
+    "saysOmitted": 0,
+    "saysTruncated": false
+   },
+   "full": {
+    "bytes": 8434,
+    "ms": 5,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "badge fee is 14 credits",
+     "counter 6",
+     "topic=handbook"
+    ],
+    "controls": 0
+   },
+   "text": {
+    "bytes": 6734,
+    "ms": 1,
+    "error": false,
+    "seen": 2,
+    "missing": [
+     "topic=handbook"
+    ],
+    "controls": 1
+   }
+  },
+  {
+   "tool": "schlub-a",
+   "page": "widgets",
+   "facts": 2,
+   "controls": 3,
+   "arrive": {
+    "bytes": 535,
+    "ms": 126,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "12 seats, 29 a month",
+     "Select region"
+    ]
+   },
+   "read": {
+    "bytes": 351,
+    "ms": 3,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "12 seats, 29 a month",
+     "Select region"
+    ],
+    "controls": 0,
+    "saysOmitted": 0,
+    "saysTruncated": false
+   },
+   "act": {
+    "bytes": 504,
+    "ms": 145,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Plan chosen: Team"
+    ]
+   },
+   "next": {
+    "bytes": 249,
+    "ms": 4,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Plan chosen: Team"
+    ],
+    "how": "recommended: {\"since\":\"r16\",\"view\":\"delta\"}"
+   },
+   "settled": {
+    "bytes": 351,
+    "ms": 4,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Plan chosen: Team"
+    ]
+   },
+   "settledText": {
+    "bytes": 346,
+    "ms": 1,
+    "error": false,
+    "seen": 1,
+    "missing": []
+   },
+   "full": {
+    "bytes": 694,
+    "ms": 2,
+    "error": false,
+    "seen": 2,
+    "missing": [],
+    "controls": 2
+   },
+   "text": {
+    "bytes": 325,
+    "ms": 1,
+    "error": false,
+    "seen": 2,
+    "missing": [],
+    "controls": 2
+   }
+  },
+  {
+   "tool": "schlub-a",
+   "page": "inlineError",
+   "facts": 1,
+   "controls": 3,
+   "arrive": {
+    "bytes": 729,
+    "ms": 129,
+    "error": false,
+    "seen": 1,
+    "missing": []
+   },
+   "read": {
+    "bytes": 542,
+    "ms": 7,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "controls": 3,
+    "saysOmitted": 0,
+    "saysTruncated": false
+   },
+   "act": {
+    "bytes": 532,
+    "ms": 147,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "must have nine digits"
+    ]
+   },
+   "next": {
+    "bytes": 346,
+    "ms": 3,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "must have nine digits"
+    ],
+    "how": "recommended: {\"since\":\"r19\",\"view\":\"delta\"}"
+   },
+   "settled": {
+    "bytes": 568,
+    "ms": 4,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "must have nine digits"
+    ]
+   },
+   "settledText": {
+    "bytes": 332,
+    "ms": 1,
+    "error": false,
+    "seen": 1,
+    "missing": []
+   },
+   "full": {
+    "bytes": 632,
+    "ms": 4,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "controls": 3
+   },
+   "text": {
+    "bytes": 278,
+    "ms": 1,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "controls": 3
+   }
+  },
+  {
+   "tool": "schlub-a",
+   "page": "inlineResult",
+   "facts": 1,
+   "controls": 1,
+   "arrive": {
+    "bytes": 595,
+    "ms": 132,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "2.4 kg to Leith"
+    ]
+   },
+   "read": {
+    "bytes": 407,
+    "ms": 2,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "2.4 kg to Leith"
+    ],
+    "controls": 1,
+    "saysOmitted": 0,
+    "saysTruncated": false
+   },
+   "act": {
+    "bytes": 531,
+    "ms": 152,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "QX-48213"
+    ]
+   },
+   "next": {
+    "bytes": 346,
+    "ms": 2,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "QX-48213"
+    ],
+    "how": "recommended: {\"since\":\"r23\",\"view\":\"delta\"}"
+   },
+   "settled": {
+    "bytes": 497,
+    "ms": 13,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "QX-48213"
+    ]
+   },
+   "settledText": {
+    "bytes": 353,
+    "ms": 3,
+    "error": false,
+    "seen": 1,
+    "missing": []
+   },
+   "full": {
+    "bytes": 469,
+    "ms": 4,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "controls": 1
+   },
+   "text": {
+    "bytes": 289,
+    "ms": 2,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "controls": 1
+   }
+  },
+  {
+   "tool": "schlub-a",
+   "page": "toast",
+   "facts": 1,
+   "controls": 2,
+   "arrive": {
+    "bytes": 638,
+    "ms": 154,
+    "error": false,
+    "seen": 1,
+    "missing": []
+   },
+   "read": {
+    "bytes": 458,
+    "ms": 4,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "controls": 2,
+    "saysOmitted": 0,
+    "saysTruncated": false
+   },
+   "act": {
+    "bytes": 532,
+    "ms": 144,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Preferences saved at 10:32"
+    ]
+   },
+   "next": {
+    "bytes": 343,
+    "ms": 3,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Preferences saved at 10:32"
+    ],
+    "how": "recommended: {\"since\":\"r28\",\"view\":\"delta\"}"
+   },
+   "settled": {
+    "bytes": 484,
+    "ms": 4,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Preferences saved at 10:32"
+    ]
+   },
+   "settledText": {
+    "bytes": 298,
+    "ms": 1,
+    "error": false,
+    "seen": 1,
+    "missing": []
+   },
+   "full": {
+    "bytes": 458,
+    "ms": 6,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "controls": 2
+   },
+   "text": {
+    "bytes": 270,
+    "ms": 2,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "controls": 2
+   }
+  },
+  {
+   "tool": "schlub-a",
+   "page": "newPage",
+   "facts": 1,
+   "controls": 1,
+   "arrive": {
+    "bytes": 570,
+    "ms": 145,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "3 orders wait for approval"
+    ]
+   },
+   "read": {
+    "bytes": 393,
+    "ms": 4,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "3 orders wait for approval"
+    ],
+    "controls": 1,
+    "saysOmitted": 0,
+    "saysTruncated": false
+   },
+   "act": {
+    "bytes": 459,
+    "ms": 153,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Hold until the credit check clears"
+    ]
+   },
+   "next": {
+    "bytes": 394,
+    "ms": 2,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Hold until the credit check clears"
+    ],
+    "how": "recommended: {\"view\":\"semantic\"}"
+   },
+   "settled": {
+    "bytes": 394,
+    "ms": 7,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Hold until the credit check clears"
+    ]
+   },
+   "settledText": {
+    "bytes": 290,
+    "ms": 1,
+    "error": false,
+    "seen": 1,
+    "missing": []
+   },
+   "full": {
+    "bytes": 459,
+    "ms": 5,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "controls": 1
+   },
+   "text": {
+    "bytes": 287,
+    "ms": 2,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "controls": 1
+   }
+  },
+  {
+   "tool": "schlub-a",
+   "page": "frame",
+   "facts": 2,
+   "controls": 2,
+   "arrive": {
+    "bytes": 723,
+    "ms": 155,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Cards from region B are refused",
+     "Charged in EUR"
+    ]
+   },
+   "read": {
+    "bytes": 547,
+    "ms": 4,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Cards from region B are refused",
+     "Charged in EUR"
+    ],
+    "controls": 2,
+    "saysOmitted": 0,
+    "saysTruncated": false
+   },
+   "full": {
+    "bytes": 743,
+    "ms": 5,
+    "error": false,
+    "seen": 2,
+    "missing": [],
+    "controls": 2
+   },
+   "text": {
+    "bytes": 234,
+    "ms": 1,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Cards from region B are refused",
+     "Charged in EUR"
+    ],
+    "controls": 0
+   }
+  },
+  {
+   "tool": "chrome-devtools-mcp",
+   "page": "booking",
+   "facts": 5,
+   "controls": 3,
+   "arrive": {
+    "bytes": 265,
+    "ms": 170,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "9 March 2027",
+     "closed for painting until Friday",
+     "18 credits",
+     "2 hours",
+     "week starts Sunday"
+    ]
+   },
+   "read": {
+    "bytes": 1055,
+    "ms": 12,
+    "error": false,
+    "seen": 5,
+    "missing": [],
+    "controls": 3
+   }
+  },
+  {
+   "tool": "chrome-devtools-mcp",
+   "page": "dashboard",
+   "facts": 5,
+   "controls": 1,
+   "arrive": {
+    "bytes": 132,
+    "ms": 128,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "1,284",
+     "37",
+     "$92,410",
+     "Last import failed at 05:42",
+     "status=late&page=2"
+    ]
+   },
+   "read": {
+    "bytes": 508,
+    "ms": 7,
+    "error": false,
+    "seen": 5,
+    "missing": [],
+    "controls": 1
+   }
+  },
+  {
+   "tool": "chrome-devtools-mcp",
+   "page": "table",
+   "facts": 5,
+   "controls": 1,
+   "arrive": {
+    "bytes": 118,
+    "ms": 155,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "INV-700",
+     "INV-711",
+     "INV-723",
+     "319.50",
+     "overdue"
+    ]
+   },
+   "read": {
+    "bytes": 3492,
+    "ms": 42,
+    "error": false,
+    "seen": 5,
+    "missing": [],
+    "controls": 1
+   }
+  },
+  {
+   "tool": "chrome-devtools-mcp",
+   "page": "plainTable",
+   "facts": 3,
+   "controls": 0,
+   "arrive": {
+    "bytes": 125,
+    "ms": 158,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Harbour",
+     "41.20",
+     "67.90"
+    ]
+   },
+   "read": {
+    "bytes": 240,
+    "ms": 6,
+    "error": false,
+    "seen": 3,
+    "missing": [],
+    "controls": 0
+   }
+  },
+  {
+   "tool": "chrome-devtools-mcp",
+   "page": "article",
+   "facts": 3,
+   "controls": 1,
+   "arrive": {
+    "bytes": 128,
+    "ms": 122,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "badge fee is 14 credits",
+     "counter 6",
+     "topic=handbook"
+    ]
+   },
+   "read": {
+    "bytes": 7849,
+    "ms": 10,
+    "error": false,
+    "seen": 3,
+    "missing": [],
+    "controls": 1
+   }
+  },
+  {
+   "tool": "chrome-devtools-mcp",
+   "page": "widgets",
+   "facts": 2,
+   "controls": 3,
+   "arrive": {
+    "bytes": 127,
+    "ms": 122,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "12 seats, 29 a month",
+     "Select region"
+    ]
+   },
+   "read": {
+    "bytes": 303,
+    "ms": 4,
+    "error": false,
+    "seen": 2,
+    "missing": [],
+    "controls": 2
+   },
+   "act": {
+    "bytes": 35,
+    "ms": 248,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Plan chosen: Team"
+    ]
+   },
+   "next": {
+    "bytes": 333,
+    "ms": 4,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "how": "default read"
+   },
+   "settled": {
+    "bytes": 333,
+    "ms": 15,
+    "error": false,
+    "seen": 1,
+    "missing": []
+   }
+  },
+  {
+   "tool": "chrome-devtools-mcp",
+   "page": "inlineError",
+   "facts": 1,
+   "controls": 3,
+   "arrive": {
+    "bytes": 134,
+    "ms": 139,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Tax code"
+    ]
+   },
+   "read": {
+    "bytes": 330,
+    "ms": 4,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "controls": 3
+   },
+   "act": {
+    "bytes": 35,
+    "ms": 254,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "must have nine digits"
+    ]
+   },
+   "next": {
+    "bytes": 348,
+    "ms": 6,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "must have nine digits"
+    ],
+    "how": "default read"
+   },
+   "settled": {
+    "bytes": 414,
+    "ms": 6,
+    "error": false,
+    "seen": 1,
+    "missing": []
+   }
+  },
+  {
+   "tool": "chrome-devtools-mcp",
+   "page": "inlineResult",
+   "facts": 1,
+   "controls": 1,
+   "arrive": {
+    "bytes": 136,
+    "ms": 142,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "2.4 kg to Leith"
+    ]
+   },
+   "read": {
+    "bytes": 216,
+    "ms": 4,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "controls": 1
+   },
+   "act": {
+    "bytes": 35,
+    "ms": 246,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "QX-48213"
+    ]
+   },
+   "next": {
+    "bytes": 258,
+    "ms": 2,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "QX-48213"
+    ],
+    "how": "default read"
+   },
+   "settled": {
+    "bytes": 338,
+    "ms": 5,
+    "error": false,
+    "seen": 1,
+    "missing": []
+   }
+  },
+  {
+   "tool": "chrome-devtools-mcp",
+   "page": "toast",
+   "facts": 1,
+   "controls": 2,
+   "arrive": {
+    "bytes": 121,
+    "ms": 144,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Weekly digest"
+    ]
+   },
+   "read": {
+    "bytes": 210,
+    "ms": 8,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "controls": 2
+   },
+   "act": {
+    "bytes": 35,
+    "ms": 277,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Preferences saved at 10:32"
+    ]
+   },
+   "next": {
+    "bytes": 268,
+    "ms": 6,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "how": "default read"
+   },
+   "settled": {
+    "bytes": 268,
+    "ms": 6,
+    "error": false,
+    "seen": 1,
+    "missing": []
+   }
+  },
+  {
+   "tool": "chrome-devtools-mcp",
+   "page": "newPage",
+   "facts": 1,
+   "controls": 1,
+   "arrive": {
+    "bytes": 120,
+    "ms": 131,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "3 orders wait for approval"
+    ]
+   },
+   "read": {
+    "bytes": 244,
+    "ms": 8,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "controls": 1
+   },
+   "act": {
+    "bytes": 86,
+    "ms": 168,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Hold until the credit check clears"
+    ]
+   },
+   "next": {
+    "bytes": 215,
+    "ms": 4,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "how": "default read"
+   },
+   "settled": {
+    "bytes": 215,
+    "ms": 3,
+    "error": false,
+    "seen": 1,
+    "missing": []
+   }
+  },
+  {
+   "tool": "chrome-devtools-mcp",
+   "page": "frame",
+   "facts": 2,
+   "controls": 2,
+   "arrive": {
+    "bytes": 117,
+    "ms": 126,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Cards from region B are refused",
+     "Charged in EUR"
+    ]
+   },
+   "read": {
+    "bytes": 400,
+    "ms": 5,
+    "error": false,
+    "seen": 2,
+    "missing": [],
+    "controls": 2
+   }
+  },
+  {
+   "tool": "playwright-mcp",
+   "page": "booking",
+   "facts": 5,
+   "controls": 3,
+   "arrive": {
+    "bytes": 365,
+    "ms": 495,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "9 March 2027",
+     "closed for painting until Friday",
+     "18 credits",
+     "2 hours",
+     "week starts Sunday"
+    ]
+   },
+   "read": {
+    "bytes": 866,
+    "ms": 11,
+    "error": false,
+    "seen": 5,
+    "missing": [],
+    "controls": 3
+   }
+  },
+  {
+   "tool": "playwright-mcp",
+   "page": "dashboard",
+   "facts": 5,
+   "controls": 1,
+   "arrive": {
+    "bytes": 249,
+    "ms": 84,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "1,284",
+     "37",
+     "$92,410",
+     "Last import failed at 05:42",
+     "status=late&page=2"
+    ]
+   },
+   "read": {
+    "bytes": 828,
+    "ms": 18,
+    "error": false,
+    "seen": 5,
+    "missing": [],
+    "controls": 1
+   }
+  },
+  {
+   "tool": "playwright-mcp",
+   "page": "table",
+   "facts": 5,
+   "controls": 1,
+   "arrive": {
+    "bytes": 235,
+    "ms": 95,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "INV-700",
+     "INV-711",
+     "INV-723",
+     "319.50",
+     "overdue"
+    ]
+   },
+   "read": {
+    "bytes": 7327,
+    "ms": 26,
+    "error": false,
+    "seen": 5,
+    "missing": [],
+    "controls": 1
+   }
+  },
+  {
+   "tool": "playwright-mcp",
+   "page": "plainTable",
+   "facts": 3,
+   "controls": 0,
+   "arrive": {
+    "bytes": 242,
+    "ms": 60,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Harbour",
+     "41.20",
+     "67.90"
+    ]
+   },
+   "read": {
+    "bytes": 523,
+    "ms": 15,
+    "error": false,
+    "seen": 3,
+    "missing": [],
+    "controls": 0
+   }
+  },
+  {
+   "tool": "playwright-mcp",
+   "page": "article",
+   "facts": 3,
+   "controls": 1,
+   "arrive": {
+    "bytes": 245,
+    "ms": 65,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "badge fee is 14 credits",
+     "counter 6",
+     "topic=handbook"
+    ]
+   },
+   "read": {
+    "bytes": 8504,
+    "ms": 7,
+    "error": false,
+    "seen": 3,
+    "missing": [],
+    "controls": 1
+   }
+  },
+  {
+   "tool": "playwright-mcp",
+   "page": "widgets",
+   "facts": 2,
+   "controls": 3,
+   "arrive": {
+    "bytes": 244,
+    "ms": 38,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "12 seats, 29 a month",
+     "Select region"
+    ]
+   },
+   "read": {
+    "bytes": 472,
+    "ms": 6,
+    "error": false,
+    "seen": 2,
+    "missing": [],
+    "controls": 2
+   },
+   "act": {
+    "bytes": 390,
+    "ms": 580,
+    "error": false,
+    "seen": 1,
+    "missing": []
+   },
+   "next": {
+    "bytes": 504,
+    "ms": 11,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "how": "default read"
+   },
+   "settled": {
+    "bytes": 504,
+    "ms": 5,
+    "error": false,
+    "seen": 1,
+    "missing": []
+   }
+  },
+  {
+   "tool": "playwright-mcp",
+   "page": "inlineError",
+   "facts": 1,
+   "controls": 3,
+   "arrive": {
+    "bytes": 251,
+    "ms": 55,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Tax code"
+    ]
+   },
+   "read": {
+    "bytes": 456,
+    "ms": 11,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "controls": 3
+   },
+   "act": {
+    "bytes": 580,
+    "ms": 570,
+    "error": false,
+    "seen": 1,
+    "missing": []
+   },
+   "next": {
+    "bytes": 519,
+    "ms": 4,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "how": "default read"
+   },
+   "settled": {
+    "bytes": 519,
+    "ms": 9,
+    "error": false,
+    "seen": 1,
+    "missing": []
+   }
+  },
+  {
+   "tool": "playwright-mcp",
+   "page": "inlineResult",
+   "facts": 1,
+   "controls": 1,
+   "arrive": {
+    "bytes": 254,
+    "ms": 73,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "2.4 kg to Leith"
+    ]
+   },
+   "read": {
+    "bytes": 278,
+    "ms": 18,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "controls": 1
+   },
+   "act": {
+    "bytes": 490,
+    "ms": 579,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "QX-48213"
+    ]
+   },
+   "next": {
+    "bytes": 315,
+    "ms": 5,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "QX-48213"
+    ],
+    "how": "default read"
+   },
+   "settled": {
+    "bytes": 427,
+    "ms": 9,
+    "error": false,
+    "seen": 1,
+    "missing": []
+   }
+  },
+  {
+   "tool": "playwright-mcp",
+   "page": "toast",
+   "facts": 1,
+   "controls": 2,
+   "arrive": {
+    "bytes": 239,
+    "ms": 58,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Weekly digest"
+    ]
+   },
+   "read": {
+    "bytes": 315,
+    "ms": 16,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "controls": 2
+   },
+   "act": {
+    "bytes": 508,
+    "ms": 577,
+    "error": false,
+    "seen": 1,
+    "missing": []
+   },
+   "next": {
+    "bytes": 366,
+    "ms": 3,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "how": "default read"
+   },
+   "settled": {
+    "bytes": 315,
+    "ms": 4,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Preferences saved at 10:32"
+    ]
+   }
+  },
+  {
+   "tool": "playwright-mcp",
+   "page": "newPage",
+   "facts": 1,
+   "controls": 1,
+   "arrive": {
+    "bytes": 238,
+    "ms": 36,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "3 orders wait for approval"
+    ]
+   },
+   "read": {
+    "bytes": 308,
+    "ms": 6,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "controls": 1
+   },
+   "act": {
+    "bytes": 256,
+    "ms": 625,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Hold until the credit check clears"
+    ]
+   },
+   "next": {
+    "bytes": 281,
+    "ms": 6,
+    "error": false,
+    "seen": 1,
+    "missing": [],
+    "how": "default read"
+   },
+   "settled": {
+    "bytes": 281,
+    "ms": 6,
+    "error": false,
+    "seen": 1,
+    "missing": []
+   }
+  },
+  {
+   "tool": "playwright-mcp",
+   "page": "frame",
+   "facts": 2,
+   "controls": 2,
+   "arrive": {
+    "bytes": 235,
+    "ms": 80,
+    "error": false,
+    "seen": 0,
+    "missing": [
+     "Cards from region B are refused",
+     "Charged in EUR"
+    ]
+   },
+   "read": {
+    "bytes": 539,
+    "ms": 13,
+    "error": false,
+    "seen": 2,
+    "missing": [],
+    "controls": 2
+   }
+  }
+ ],
+ "lists": {
+  "schlub-main": {
+   "tools": 12,
+   "listBytes": 14914,
+   "instructionBytes": 993
+  },
+  "schlub-a": {
+   "tools": 12,
+   "listBytes": 14965,
+   "instructionBytes": 1022
+  },
+  "chrome-devtools-mcp": {
+   "tools": 38,
+   "listBytes": 38292,
+   "instructionBytes": 0
+  },
+  "playwright-mcp": {
+   "tools": 25,
+   "listBytes": 21857,
+   "instructionBytes": 0
+  }
+ }
+}

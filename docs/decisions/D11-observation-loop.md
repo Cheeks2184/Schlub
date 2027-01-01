@@ -101,3 +101,7 @@ The constraints that shaped the answer:
 - **`downloadComplete`** is a state-only predicate read from the session's transfer store, not from the page. Its value is decided, not undecidable, when a download ends any other way: it stops the wait at once as false for good. In `expect`, the downloads an action started are those that began after a mark taken just before its input.
 - **Events.** A `download` event on the tab that started it for each change of state. Nothing else in the observation loop changed: transfers add no records to page views.
 - Evidence: `tests/s4c_transfers.rs`.
+
+## Planned: the complete page (D18, not in effect)
+
+[D18](D18-page-interface.md) plans a view that holds all rendered text, counts what every view leaves out, and serves as the one comparison behind an action's answer, `delta` and `changedSince`. It answers a [reproduced fault](../../evidence/s13/architecture-review-reproduction/README.md): today's record views omit plain text and still report `omitted: 0`. The [handoff](../s13b.md) holds the requirements. The exact-delta guarantee stays.
