@@ -837,7 +837,7 @@ async fn what_was_scrolled_past_is_read() {
     }
     // Scrolling leads to none of what a page puts far to the left.
     assert!(!page.contains("UNSEEN"), "{page}");
-    assert_eq!(d["undrawn"], 1, "{d}");
+    assert_eq!(d["undrawn"], 2, "{d}");
     // The same lines, whichever is chosen and so scrolled to.
     let framed: Vec<String> = page
         .split("[end of frame")
@@ -864,6 +864,11 @@ async fn what_was_scrolled_past_is_read() {
     let o = h.call("act", json!({"kind": "click", "target": {"ref": first}})).await;
     assert_eq!((code(&o), o.effect), ("stale_ref", Effect::None), "{}", show(&o));
     h.ok("act", json!({"kind": "click", "target": {"ref": last}})).await;
+    // The list that had this choice is another one too. Both of its marks say so.
+    let d = h.read().await;
+    let marks: Vec<&str> = text(&d).lines().filter(|l| l.contains("listbox \"Plan\"")).map(|l| l[1..].split(' ').next().unwrap()).collect();
+    assert!(marks.len() == 2 && marks[0] == marks[1] && marks[0] != list, "{d}");
+    h.ok("act", json!({"kind": "click", "target": {"ref": marks[0]}})).await;
     // So is a button that became transparent, or that a strip moved out of sight: as
     // long as it says the same. All of these keep their name.
     h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Hide"}})).await;
@@ -880,6 +885,26 @@ async fn what_was_scrolled_past_is_read() {
     h.go("rows").await;
     let d = h.read().await;
     assert!(text(&d).ends_with("area scrolls up]\nRow one\nRow nine"), "{d}");
+    // Content that goes on to the left, a box in a scrolled box, and what stays unseen.
+    h.go("aside").await;
+    let d = h.read().await;
+    let lines: Vec<&str> = text(&d).lines().filter(|l| !l.contains(" scrolls ") && !l.contains("frame")).collect();
+    let said = lines.iter().map(|l| l.split_once(' ').filter(|_| l.starts_with("[e")).map_or(*l, |x| x.1));
+    let list = ["listbox \"Case\" value withheld] [", "option \"Case B\"]", "option \"Case C\"]", "option \"Case D\"]"];
+    let buttons = ["button \"April\"]", "button \"May\"]", "button \"Latest\"]", "button \"Earlier\"]"];
+    let texts = ["Oldest", "Older", "Newer", "Newest", "A long one", "A narrow one"];
+    let want: Vec<&str> = buttons.into_iter().chain(texts).chain(list).chain(list).collect();
+    assert!(said.clone().count() == want.len() && said.zip(&want).all(|(l, w)| l.starts_with(w)), "{d}");
+    assert_eq!(d["undrawn"], 2, "{d}");
+    // The window of a page that begins at the right scrolls to the left.
+    for (page, want) in
+        [("right", vec!["One".into(), "Two".into(), "Three".into()]), ("upright", (1..=60).map(|n| format!("Line {n}")).collect())]
+    {
+        h.go(page).await;
+        let d = h.read().await;
+        assert_eq!(text(&d).lines().collect::<Vec<_>>(), want, "{d}");
+        assert_eq!(d["undrawn"], 1, "{d}");
+    }
     // Where the page scrolls in its `<body>`, and where a box is drawn at twice its size.
     h.go("app").await;
     let d = h.read().await;

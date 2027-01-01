@@ -36,7 +36,7 @@
 //!   labels whose words are not quite their field's name.
 //! * `/s13b/captions`, `/s13b/choices`, `/s13b/typed`: what a browser draws from an
 //!   attribute, for a choice, or of what is typed.
-//! * `/s13b/scrolled`, `/s13b/rows`, `/s13b/app`: boxes and lists that were scrolled to their end.
+//! * `/s13b/scrolled`, `/s13b/rows`, `/s13b/aside`, `/s13b/app`: boxes and lists that were scrolled to their end.
 //! * `/s13b/large?kind=K`: `rows`, `row` (one line of buttons), `text` (one
 //!   5 MB paragraph), `deep`, `frames`, `table`, `busy` (never stops changing).
 
@@ -110,6 +110,12 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx) -> i
         "choices" => CHOICES.to_string(),
         "scrolled" => SCROLLED.to_string(),
         "rows" => ROWS.to_string(),
+        "aside" => ASIDE.to_string(),
+        "right" => RIGHT.to_string(),
+        "upright" => format!(
+            "<body style='writing-mode:vertical-rl'>{}<span style='position:absolute;right:-3000px'>UNSEEN</span>",
+            (1..=60).map(|n| format!("<p>Line {n}")).collect::<String>()
+        ),
         "app" => APP.to_string(),
         "typed" => TYPED.to_string(),
         "large" => large(query_param(&req.query, "kind").unwrap_or("rows")),
@@ -370,7 +376,7 @@ const SCROLLED: &str = r##"<style>.b{overflow:auto;height:30px;width:200px;posit
 <iframe title="Three" height="50" srcdoc="<select size=2 aria-label=Case><option>Case A<option>Case B<option>Case C<option>Case D<option selected>Case E</select>"></iframe>
 <select size="2" id="plan" aria-label="Plan"><option aria-label="First">Plan A</option><option>Plan B</option><option>Plan C</option><option>Plan D</option></select>
 <button id="change">Change</button><button id="hide">Hide</button><button id="swap">Swap</button>
-<div id="box"><button id="gone" aria-label="Delete">Order 17</button></div>
+<div id="box"><button id="gone" aria-label="Delete"><span class="far">UNSEEN help</span>Order 17</button></div>
 <div id="strip" style="overflow:hidden;height:30px"><button id="slide" aria-label="Buy" style="height:30px;display:block">Mug</button><div style="height:300px"></div></div><p id="said"></p>
 <script>log.scrollTop = 9999; right.scrollLeft = -9999; up.scrollTop = -9999; wide.scrollLeft = 9999; rows.scrollTop = 9999;
 change.onclick = () => { plan.options[0].textContent = 'Plan Z'; plan.scrollTop = 9999; }; hide.onclick = () => { box.className = 'q'; strip.scrollTop = 9999; };
@@ -379,6 +385,22 @@ swap.onclick = () => { gone.textContent = 'All orders'; slide.textContent = 'Car
 /// Nothing but a list whose rows each have a place of their own, scrolled to its end.
 const ROWS: &str = r##"<div id="rows" style="position:relative;overflow:auto;height:30px"><p style="position:absolute;top:0">Row one</p><p style="position:absolute;top:400px">Row nine</p></div>
 <script>rows.scrollTop = 9999;</script>"##;
+
+/// Boxes whose content goes on to one side only, or that hold a box which does not
+/// scroll itself, and lists without a bar.
+const ASIDE: &str = r##"<style>.b{overflow:auto;height:40px;width:200px;position:relative} .b button{position:absolute;left:0} p{margin:4px} .far{position:absolute}</style>
+<div class="b" id="months"><button>April</button><button style="left:600px">May</button></div>
+<div class="b" id="back" dir="rtl"><button style="left:auto;right:0">Latest</button><button style="left:auto;right:600px">Earlier</button></div>
+<div class="b" id="log"><div style="overflow:auto"><p>Oldest</p></div><p>Older</p><p style="height:900px">Newer</p><p>Newest</p></div>
+<div class="b"><p style="height:15000px">A long one</p><span class="far" style="top:-9999px">UNSEEN above it</span></div>
+<div class="b" style="overflow-x:hidden"><p style="height:400px">A narrow one</p><span class="far" style="left:400px">UNSEEN beside it</span></div>
+<iframe title="One" height="50" srcdoc="<select size=2 style=overflow:hidden aria-label=Case><option selected>Case A<option>Case B<option>Case C<option>Case D</select>"></iframe>
+<iframe title="Two" height="50" srcdoc="<select size=2 style=overflow:hidden aria-label=Case><option>Case A<option>Case B<option>Case C<option selected>Case D</select>"></iframe>
+<script>months.scrollLeft = 600; back.scrollLeft = -600; log.scrollTop = 999;</script>"##;
+
+/// A page that begins at the right by its stylesheet, and so scrolls to the left.
+const RIGHT: &str = r##"<style>html{direction:rtl} .row{display:flex} .row p{flex:0 0 700px}</style>
+<div class="row"><p>One</p><p>Two</p><p>Three</p></div><span style="position:absolute;right:-3000px">UNSEEN</span>"##;
 
 /// A page that scrolls in its `<body>` and not in its window, with a list in it that
 /// is drawn at twice its size. Both are scrolled to their end.

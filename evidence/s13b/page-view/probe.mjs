@@ -474,9 +474,14 @@ let [boxes, texts] = [0, 0];
 for (let i = 0; i < 20 && on("scrolled"); i++) {
   const framed = i % 2 === 1;
   const shown = [], lists = [];
+  // Some pages begin at the right. Their window scrolls to the left, so there a text far to
+  // the left can be scrolled to, and one far to the right cannot.
+  const side = any(["", "", "", "html{direction:rtl}", "body{direction:rtl}"]);
   const word = () => { shown.push(`zq${i}x${shown.length}z`); return shown.at(-1); };
-  const far = () => (upto(3) ? "" : `<span style="position:absolute;${any(["left:-9999px", "top:-9999px", "right:9999px"])}">HIDDEN</span>`);
-  const rows = (depth) => Array.from({ length: 4 + upto(5) }, () => (depth < 2 && !upto(6) ? box(depth + 1) : `<p>${word()}${far()}</p>`)).join("");
+  const far = () => (upto(3) ? "" : `<span style="position:absolute;${any(["top:-9999px", ...(side ? ["left:9999px", "right:-9999px"] : ["left:-9999px", "right:9999px"])])}">HIDDEN</span>`);
+  // A box that has room for what is in it scrolls nothing.
+  const still = () => `<div style="overflow:auto;flex-shrink:0"><p>${word()}</p></div>`;
+  const rows = (depth) => Array.from({ length: 4 + upto(5) }, () => (depth < 2 && !upto(6) ? box(depth + 1) : !upto(6) ? still() : `<p>${word()}${far()}</p>`)).join("");
   const KINDS = [
     (s, d) => `<div class="b" style="${s}">${rows(d)}</div>`,
     (s, d) => `<div class="b" style="${s};display:flex;flex-direction:column-reverse">${rows(d)}</div>`,
@@ -484,13 +489,14 @@ for (let i = 0; i < 20 && on("scrolled"); i++) {
     (s, d) => `<div class="b" style="${s}"><div style="width:1500px;display:flex;justify-content:space-between">${rows(d)}</div></div>`,
     // The rows of a long list, each at a place of its own.
     (s) => `<div class="b" style="${s};position:relative">${[0, 1, 2].map((k) => `<p style="position:absolute;top:${k * 300}px">${word()}</p>`).join("")}</div>`,
-    () => { lists.push(1); return `<select class="l" size="${2 + upto(2)}">${Array.from({ length: 9 }, () => `<option>${word()}</option>`).join("")}</select>`; },
+    (s) => `<div class="b" dir="${any(["ltr", "rtl"])}" style="${s};position:relative">${[0, 1, 2].map((k) => `<p style="position:absolute;inset-inline-start:${k * 400}px">${word()}</p>`).join("")}</div>`,
+    () => { lists.push(1); return `<select class="l" size="${2 + upto(2)}" style="${any(["", "overflow:hidden"])}">${Array.from({ length: 9 }, () => `<option>${word()}</option>`).join("")}</select>`; },
   ];
   const box = (depth) => { boxes++; return any(KINDS)(`height:${20 + upto(60)}px;width:${90 + upto(200)}px;${any(["", "border:3px solid", "padding:9px", "overflow:scroll"])}`, depth); };
   // Some pages are drawn at another size, and some scroll in their `<body>`.
-  const size = any(["", "", "zoom:1.5", "zoom:.7", "transform:scale(2);transform-origin:0 0"]);
+  const size = any(["", "", "zoom:1.5", "zoom:.7", `transform:scale(2);transform-origin:${side ? "100%" : "0"} 0`]);
   const app = upto(3) ? "" : "html{overflow:hidden;height:100%} body{overflow:auto;height:100%;margin:0}";
-  const html = `<style>.b{overflow:auto} .b,.l{flex-shrink:0} p{margin:3px} ${app}</style><div style="${size}">` + Array.from({ length: 5 }, () => box(0)).join("") + "</div>";
+  const html = `<style>.b{overflow:auto} .b,.l{flex-shrink:0} p{margin:3px} ${app} ${side}</style><div style="${size}">` + Array.from({ length: 5 }, () => box(0)).join("") + "</div>";
   texts += shown.length;
   const read = async (to) => {
     // A scroll offset counts down from zero where the content begins at the other end.

@@ -323,14 +323,15 @@ impl Session {
 
     /// These snapshots, taken again with how far each box was scrolled if what is
     /// drawn cannot be placed without it ([`drawn::Doc::scrolled_away`]).
-    async fn with_scrolls(&self, snaps: Vec<(String, Value)>, idx: Option<&PageIndex>, deadline: Instant) -> Res<Vec<(String, Value)>> {
+    async fn with_scrolls(&self, mut snaps: Vec<(String, Value)>, idx: Option<&PageIndex>, deadline: Instant) -> Res<Vec<(String, Value)>> {
         if !snaps.iter().any(|(_, s)| drawn::documents(s).iter().any(drawn::Doc::scrolled_away)) {
             return Ok(snaps);
         }
-        let mut again = match self.drawn(idx, true, deadline).await {
+        let again = self.drawn(idx, true, deadline).await;
+        // It is larger this way, and may not be had though the first one was.
+        snaps.iter_mut().for_each(|(_, s)| drawn::without_scrolls(s));
+        let mut again = match again {
             Ok(a) => a,
-            // It is larger this way. What was scrolled past is then counted as not
-            // to be seen, as is any text whose place cannot be told.
             Err(e) if e.code == ErrorCode::BudgetExceeded => return Ok(snaps),
             Err(e) => return Err(e),
         };
@@ -346,7 +347,7 @@ impl Session {
     /// read, the tab's own first, with the session each came from. `scrolls` asks
     /// for how far each box was scrolled too, which takes twice as long.
     async fn drawn(&self, idx: Option<&PageIndex>, scrolls: bool, deadline: Instant) -> Res<Vec<(String, Value)>> {
-        let params = || json!({"computedStyles": drawn::STYLES, "includePaintOrder": false, "includeDOMRects": scrolls});
+        let params = || json!({"computedStyles": drawn::asked_for(scrolls), "includePaintOrder": false, "includeDOMRects": scrolls});
         let top = match self.page("DOMSnapshot.captureSnapshot", params(), deadline).await {
             Ok(v) => v,
             Err(CdpError::TooLarge) => return Err(self.page_too_large(deadline).await),

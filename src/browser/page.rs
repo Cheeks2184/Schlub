@@ -904,8 +904,28 @@ pub fn build(src: &Sources<'_>) -> Page {
         out.flush();
     }
     out.lines.shrink_to_fit();
+    share_identity(&mut out.lines);
     b.page.lines = out.lines;
     b.page
+}
+
+/// An element may have two marks on a page: that it scrolls, and what it is. Only
+/// the second says what the handle is told by. Both must carry the same one, also
+/// after that changed: the first would be written with the handle that just ended.
+fn share_identity(lines: &mut [Line]) {
+    let mut handles: Vec<&mut Handle> = Vec::new();
+    for s in lines.iter_mut().flat_map(|l| l.segs.iter_mut()) {
+        if let Seg::Handle(h) = s {
+            handles.push(h);
+        }
+    }
+    let told: HashMap<(i64, u64), (Option<Told>, Option<u64>)> =
+        handles.iter().filter(|h| h.text.is_some()).map(|h| ((h.key, h.ctx), (h.text, h.to))).collect();
+    for h in handles.into_iter().filter(|h| h.text.is_none()) {
+        if let Some((text, to)) = told.get(&(h.key, h.ctx)) {
+            (h.text, h.to) = (*text, *to);
+        }
+    }
 }
 
 /// Does the page view still say of element `key` what it said when the handle
