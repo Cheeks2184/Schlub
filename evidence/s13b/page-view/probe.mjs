@@ -1,4 +1,4 @@
-// node probe.mjs <schlub> [seed] [names,marks,count,same,labels,parts,captions,scrolled]: eight rules of the page view, tried on pages made by machine.
+// node probe.mjs <schlub> [seed] [names,marks,count,same,labels,parts,captions,scrolled,sides,reach]: ten rules of the page view, tried on pages made by machine.
 // Exits with 1 when one is broken. Takes about a minute. Run it inside a memory limit. A debug
 // build of Schlub also compares the digest of every control with its finished line.
 //
@@ -29,11 +29,24 @@
 //         their window, above and beside the edge of the document. Scrolled to the start, to
 //         the end or between, the page has the same lines, with each text in them and none that
 //         no scrolling leads to. In a frame it is the same also whichever choice is chosen.
+//  sides  840 boxes, one for each combination of display, direction, writing mode, order,
+//         wrapping and alignment, at the start or the end of their content. The page tries
+//         to which sides each can be scrolled. Its line must name exactly those.
+//  reach  boxes of every kind in one another: each overflow, position, direction, writing mode
+//         and order, and what holds placed content. The page itself scrolls to each text in
+//         many ways and asks the browser what stands at its place. The page view must have
+//         exactly the texts that were found there.
 import { createServer } from "node:http";
 import { start } from "./mcp.mjs";
 
 const pages = new Map();
+let heard;
 const server = createServer((q, r) => {
+  if (q.method === "POST") {
+    let body = "";
+    q.on("data", (d) => (body += d)).on("end", () => { heard?.(JSON.parse(body)); r.end(); });
+    return;
+  }
   r.setHeader("content-type", "text/html; charset=utf-8");
   r.end("<!doctype html><meta charset=utf-8>" + (pages.get(q.url) ?? ""));
 }).listen(0, "127.0.0.1");
@@ -492,7 +505,8 @@ for (let i = 0; i < 20 && on("scrolled"); i++) {
     (s) => `<div class="b" dir="${any(["ltr", "rtl"])}" style="${s};position:relative">${[0, 1, 2].map((k) => `<p style="position:absolute;inset-inline-start:${k * 400}px">${word()}</p>`).join("")}</div>`,
     () => { lists.push(1); return `<select class="l" size="${2 + upto(2)}" style="${any(["", "overflow:hidden"])}">${Array.from({ length: 9 }, () => `<option>${word()}</option>`).join("")}</select>`; },
   ];
-  const box = (depth) => { boxes++; return any(KINDS)(`height:${20 + upto(60)}px;width:${90 + upto(200)}px;${any(["", "border:3px solid", "padding:9px", "overflow:scroll"])}`, depth); };
+  // High enough for two bars, which leave no room in a lower one.
+  const box = (depth) => { boxes++; return any(KINDS)(`height:${45 + upto(60)}px;width:${90 + upto(200)}px;${any(["", "border:3px solid", "padding:9px", "overflow:scroll"])}`, depth); };
   // Some pages are drawn at another size, and some scroll in their `<body>`.
   const size = any(["", "", "zoom:1.5", "zoom:.7", `transform:scale(2);transform-origin:${side ? "100%" : "0"} 0`]);
   const app = upto(3) ? "" : "html{overflow:hidden;height:100%} body{overflow:auto;height:100%;margin:0}";
@@ -519,5 +533,121 @@ for (let i = 0; i < 20 && on("scrolled"); i++) {
   }
 }
 if (on("scrolled")) console.log(`scrolled: ${boxes} boxes, ${texts} texts, ${wrong - already} wrong`);
+// ---- sides
+
+const combinations = [];
+for (const display of ["block", "flex", "grid"]) for (const direction of ["ltr", "rtl"])
+  for (const mode of ["horizontal-tb", "vertical-rl", "vertical-lr", "sideways-rl", "sideways-lr"])
+    for (const order of display === "flex" ? ["row", "row-reverse", "column", "column-reverse"] : ["row"])
+      for (const wrap of display === "flex" ? ["nowrap", "wrap", "wrap-reverse"] : ["nowrap"])
+        for (const place of ["normal", "end", "center"]) for (const size of [60, 300])
+          combinations.push([`display:${display};direction:${direction};writing-mode:${mode};flex-flow:${order} ${wrap};justify-content:${place};align-content:${place}`, size]);
+const unsided = wrong;
+// Schlub names the sides of at most 16 boxes on a page.
+for (let at = 0; at < combinations.length && on("sides"); at += 16) {
+  const some = combinations.slice(at, at + 16);
+  const html = some.map(([style, size], k) => `<div role="region" aria-label="box ${k}" style="${style};overflow:auto;width:100px;height:100px">${`<i style="flex:none;width:${size}px;height:${size}px"></i>`.repeat(5)}</div>`).join("");
+  const answer = new Promise((done) => (heard = done));
+  await open(`/sides-${at}`, `<style>i{display:block} *{scrollbar-width:none}</style>${html}<script>addEventListener('load', () => {
+    const all = [...document.querySelectorAll('div')].map((b, k) => {
+      if (k % 2) b.scrollTo(9999, 9999);
+      const [x, y] = [b.scrollLeft, b.scrollTop];
+      // A step of one pixel is a matter of rounding.
+      const moves = (dx, dy) => { b.scrollTo(x + dx, y + dy); const far = Math.abs(b.scrollLeft - x) + Math.abs(b.scrollTop - y) > 1; b.scrollTo(x, y); return far; };
+      return [['up', 0, -999], ['down', 0, 999], ['left', -999, 0], ['right', 999, 0]].filter(([, dx, dy]) => moves(dx, dy)).map(([to]) => to).join(', ');
+    });
+    fetch('/told', {method: 'POST', body: JSON.stringify(all)});
+  })</script>`);
+  const sides = await answer, page = await whole();
+  some.forEach(([style], k) => {
+    const said = page.match(new RegExp(`region "box ${k}" scrolls ([a-z, ]+)`))?.[1] ?? "";
+    if (said !== sides[k]) say("sides:", style, "says", said, "and scrolls", sides[k]);
+  });
+}
+if (on("sides")) console.log(`sides: ${combinations.length} boxes, ${wrong - unsided} wrong`);
+
+// ---- reach
+
+// Runs in the page. It knows nothing of Schlub's rules: it scrolls and looks.
+const LOOK = `(seed, tries, grid, only) => {
+  const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const all = [...document.querySelectorAll('div, body')], seen = {};
+  const can = (e, k) => e !== document.scrollingElement && /auto|scroll/.test(getComputedStyle(e)[k]);
+  // A person cannot scroll a window that hides its overflow, as a script can.
+  const locked = getComputedStyle(document.documentElement).overflowY === 'hidden';
+  const shut = locked || [document.documentElement, document.body].map((e) => getComputedStyle(e).overflowX).find((o) => o !== 'visible') === 'hidden';
+  for (const t of document.querySelectorAll('b')) {
+    if (only && !only.includes(t.textContent)) continue;
+    let best = 0;
+    for (let k = 0; k < tries; k++) {
+      // First to each side and the middle, the same in all boxes, then anywhere, also
+      // partly out of a box.
+      const at = (n, room, own) => (k < 9 ? n / 2 * (room - own) : next() * (room + own) - own);
+      // From the inside out, bring it to one side of each box, and of the window. Twice,
+      // for boxes that are drawn at another size.
+      for (const again of [0, 1]) for (let e = t.parentElement; e; e = e.parentElement) {
+        const r = t.getBoundingClientRect(), b = e.getBoundingClientRect();
+        if (can(e, 'overflowX')) e.scrollLeft += r.left - b.left - at(k % 3, b.width, r.width);
+        if (can(e, 'overflowY')) e.scrollTop += r.top - b.top - at(k / 3 | 0, b.height, r.height);
+      }
+      const r = t.getBoundingClientRect();
+      scrollBy(shut ? 0 : r.left - at(k % 3, innerWidth, r.width), locked ? 0 : r.top - at(k / 3 | 0, innerHeight, r.height));
+      const q = t.getBoundingClientRect();
+      let hit = 0;
+      for (let i = 0; i < grid; i++) for (let j = 0; j < grid; j++) hit += document.elementsFromPoint(q.left + .5 + i / (grid - 1) * (q.width - 1), q.top + .5 + j / (grid - 1) * (q.height - 1)).includes(t);
+      best = Math.max(best, hit / grid ** 2);
+    }
+    seen[t.textContent] = best;
+  }
+  const far = () => next() * 1800 - 900;
+  for (const e of all) { if (can(e, 'overflowX')) e.scrollLeft = far(); if (can(e, 'overflowY')) e.scrollTop = far(); }
+  scrollTo(shut ? 0 : far(), locked ? 0 : far());
+  fetch('/told', {method: 'POST', body: JSON.stringify(seen)});
+}`;
+const unlooked = wrong;
+let [reached, hidden, doubtful] = [0, 0, 0];
+for (let i = 0; i < 80 && on("reach"); i++) {
+  let n = 0;
+  const px = () => upto(900) - 350;
+  const text = (style = "") => `<b style="${style}">zr${i}x${n++}z</b>`;
+  const placed = () => `position:${any(["absolute", "absolute", "fixed"])};${any(["left", "right"])}:${px()}px;${any(["top", "bottom"])}:${px()}px`;
+  const box = (depth) => {
+    const style = [
+      `width:${60 + upto(240)}px;height:${30 + upto(140)}px`,
+      `overflow:${any(["visible", "auto", "auto", "scroll", "clip", "hidden", "auto hidden", "hidden auto"])}`,
+      any(["", "", "position:relative", "position:relative", placed()]),
+      any(["", "", "", "transform:translateZ(0)", "transform:scale(.8)", "translate:9px", "will-change:transform", "will-change:opacity", "contain:paint", "filter:blur(0)", "isolation:isolate", "zoom:1.3"]),
+      any(["", "", "", "direction:rtl", "direction:ltr", "writing-mode:vertical-rl", "writing-mode:vertical-lr", "writing-mode:horizontal-tb"]),
+      any(["", "", `display:flex;flex-flow:${any(["row", "row-reverse", "column", "column-reverse"])} ${any(["nowrap", "wrap", "wrap-reverse"])}`]),
+      any(["", "", "border:5px solid", "padding:12px"]),
+    ].join(";");
+    const inside = Array.from({ length: 2 + upto(4) }, () => (depth < 3 && !upto(3) ? box(depth + 1) : text(any(["", "", `margin:${upto(300)}px`, placed()])))).join("");
+    return `<div style="${style}">${inside}</div>`;
+  };
+  const root = any(["", "", "html{direction:rtl}", "body{direction:rtl}", "body{writing-mode:vertical-rl}", "html{overflow-x:hidden}", "body{overflow-x:hidden}", "html{overflow:hidden;height:100%} body{overflow:auto;height:100%;margin:0}"]);
+  const html = `<style>*{scrollbar-width:none} div{flex:none} b{display:block;flex:none;width:max-content;height:max-content;font:12px monospace;white-space:nowrap} ${root}</style>`
+    + Array.from({ length: 4 }, () => box(0)).join("");
+  const seed = 1 + upto(1e6);
+  const look = async (...how) => {
+    const answer = new Promise((done) => (heard = done));
+    pages.set(`/reach-in-${i}`, html + `<script>addEventListener('load', () => (${LOOK})(${[seed, ...how].map((a) => JSON.stringify(a)).join()}))</script>`);
+    await open(`/reach-${i}`, i % 4 === 3 ? `<iframe src="/reach-in-${i}" width="800" height="500"></iframe>` : pages.get(`/reach-in-${i}`));
+    return answer;
+  };
+  const at = await look(9, 5), page = await whole();
+  const differ = (best, word) => (best > 0) !== page.includes(word);
+  // Where the two disagree the text may pass a gap of a few pixels, or need another
+  // offset in each box. Look closer.
+  const closer = Object.keys(at).filter((w) => differ(at[w], w) && !(at[w] > 0 && at[w] < 0.5));
+  if (closer.length) Object.assign(at, await look(2000, 12, closer));
+  for (const [word, best] of Object.entries(at)) {
+    // One of which only a little can be seen may be counted either way.
+    if (best > 0 && best < 0.5) doubtful++;
+    else if (differ(best, word)) say("reach:", i, word, best ? "is missing" : "is shown and cannot be seen", root);
+    else if (best) reached++; else hidden++;
+  }
+}
+if (on("reach")) console.log(`reach: ${reached} texts that can be seen, ${hidden} that cannot, ${doubtful} doubtful, ${wrong - unlooked} wrong`);
+
 await schlub.close();
 process.exit(wrong ? 1 : 0);

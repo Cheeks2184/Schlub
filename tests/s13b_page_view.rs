@@ -837,7 +837,7 @@ async fn what_was_scrolled_past_is_read() {
     }
     // Scrolling leads to none of what a page puts far to the left.
     assert!(!page.contains("UNSEEN"), "{page}");
-    assert_eq!(d["undrawn"], 2, "{d}");
+    assert_eq!(d["undrawn"], 3, "{d}");
     // The same lines, whichever is chosen and so scrolled to.
     let framed: Vec<String> = page
         .split("[end of frame")
@@ -910,6 +910,74 @@ async fn what_was_scrolled_past_is_read() {
     let d = h.read().await;
     let lines: Vec<&str> = text(&d).lines().filter(|l| !l.starts_with('[')).collect();
     assert_eq!(lines, ["# An app", "Its beginning", "Its middle", "Row one", "Row two", "Row three", "Row four", "Its end"], "{d}");
+    h.close().await;
+}
+
+/// R1, R2, R4, R5: a page reads the same wherever its boxes are scrolled to, and its
+/// handles stay. Only the sides that a box can still be scrolled to change.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_page_reads_the_same_wherever_it_is_scrolled() {
+    let h = H::page_view().await;
+    // The lines without their handles, and how the box scrolls before and after.
+    let cases: [(&str, &[&str], [&str; 2], u64); 9] = [
+        ("fromright", &["button \"Today\"]", "button \"Monday\"]", "button \"Move\"]"], ["left", "right"], 0),
+        ("upward", &["Latest", "Later", "Early", "Earliest", "button \"Move\"]"], ["up", "down"], 0),
+        ("wrapped", &["One", "Two", "Three", "Four", "Five", "button \"Move\"]"], ["up", "down"], 0),
+        ("holder", &["button \"First\"]", "button \"Last\"]", "button \"Move\"]"], ["down", "up"], 0),
+        ("cut", &["Here", "button \"Move\"]"], ["down", "up"], 3),
+        ("apart", &["Start", "End", "button \"Move\"]", "button \"Review\" shows \"Current\"]"], ["down", "up"], 1),
+        (
+            "framed",
+            &[
+                "listbox \"Size\" value withheld] [option \"S\"]",
+                "option \"M\"]",
+                "option \"L\"]",
+                "option \"XL\"]",
+                "option \"XXL\"]",
+                "Near",
+                "button \"Move\"]",
+            ],
+            ["", ""],
+            1,
+        ),
+        ("placed", &["button \"Move\"]", "button \"Next\"]"], ["", ""], 0),
+        ("parked", &["In sight", "Far below", "button \"Move\"]"], ["", ""], 3),
+    ];
+    for (kind, want, ways, undrawn) in cases {
+        h.go(&format!("reach?kind={kind}")).await;
+        let mut first: Vec<String> = Vec::new();
+        for way in ways {
+            let d = h.read().await;
+            let (mut lines, mut scrolls) = (Vec::new(), String::new());
+            for l in text(&d).replace(" focused]", "]").lines().filter(|l| !l.contains("frame")) {
+                match l.split_once(" area scrolls ") {
+                    Some((_, to)) => scrolls += to.trim_end_matches(']'),
+                    None => lines.push(l.to_string()),
+                }
+            }
+            let bare = |l: &String| {
+                let marks: Vec<&str> = l.split('[').map(|m| m.split_once(' ').filter(|_| m.starts_with('e')).map_or(m, |x| x.1)).collect();
+                marks.join("[").trim_start_matches('[').to_string()
+            };
+            assert_eq!(lines.iter().map(bare).collect::<Vec<_>>(), want, "{kind}: {d}");
+            assert_eq!((scrolls.as_str(), d["undrawn"].as_u64().unwrap_or(0)), (way, undrawn), "{kind}: {d}");
+            if kind == "placed" {
+                // No click works on a page that scrolls to the left (issue #45).
+                break;
+            }
+            // The same handles too, and each is good where it was not scrolled out of.
+            if first.is_empty() {
+                first = lines;
+                let of = |w: &str| first.iter().find_map(|l| handle(l, w)).unwrap_or_else(|| panic!("{kind}: {d}"));
+                h.ok("act", json!({"kind": "click", "target": {"ref": of("button \"Move\"")}})).await;
+            } else {
+                assert_eq!(lines, first, "{kind}");
+                for r in first.iter().filter(|l| l.contains(" button ")).filter_map(|l| l[1..].split(' ').next()) {
+                    h.ok("act", json!({"kind": "click", "target": {"ref": r}})).await;
+                }
+            }
+        }
+    }
     h.close().await;
 }
 

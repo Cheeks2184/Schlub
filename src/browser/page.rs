@@ -950,8 +950,13 @@ pub fn still_says(src: &Sources<'_>, key: i64, then: Told) -> bool {
     // only where the page is nested too deeply to follow.
     for depth in [b.depth_read(d, i), 0] {
         let mut out = b.rewritten(d, i, Cx { depth, ..cx });
-        if b.told.is_none() && out.lines.is_empty() && !b.doc(d).seen(i, cx.clip) {
-            cx.clip = Clip::LIT;
+        // First as if it were only transparent, so that what its place hides of it
+        // stays hidden.
+        for clip in [cx.clip.opaque(), Clip::LIT] {
+            if b.told.is_some() || !out.lines.is_empty() || b.doc(d).seen(i, cx.clip) {
+                break;
+            }
+            cx.clip = clip;
             out = b.rewritten(d, i, Cx { depth, ..cx });
         }
         let now = match b.told {
@@ -2878,7 +2883,9 @@ impl<'a> Build<'a> {
         let what = if role.is_empty() || matches!(role, "generic" | "none") { "area" } else { role };
         let name = self.name_said(d, i);
         let name = if name.is_empty() { name } else { format!(" {}", quoted(&name)) };
-        let body = format!("{what}{name} scrolls {}", dirs.join(", "));
+        // The older views take every box to begin at its top left.
+        let dirs = self.doc(d).scrolls_to(i).filter(|to| !to.is_empty()).map_or_else(|| dirs.join(", "), |to| to.join(", "));
+        let body = format!("{what}{name} scrolls {dirs}");
         match self.seg(d, i, body, None) {
             // Without a handle it is of no use.
             Seg::Mark(_) => None,

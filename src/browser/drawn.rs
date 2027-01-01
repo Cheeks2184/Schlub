@@ -24,7 +24,7 @@ use std::collections::HashMap;
 use serde_json::Value;
 
 /// Computed styles requested, in the order [`Style`] reads them.
-pub const STYLES: [&str; 14] = [
+pub const STYLES: [&str; 24] = [
     "display",
     "visibility",
     "opacity",
@@ -37,20 +37,25 @@ pub const STYLES: [&str; 14] = [
     "-webkit-user-modify",
     "-webkit-text-security",
     "direction",
-    // Only asked for with the scroll offsets ([`asked_for`]).
     "flex-direction",
     "writing-mode",
+    "flex-wrap",
+    // What holds content that is placed by itself ([`Doc::holds`]).
+    "transform",
+    "translate",
+    "scale",
+    "rotate",
+    "filter",
+    "backdrop-filter",
+    "perspective",
+    "contain",
+    "will-change",
 ];
 
-/// The styles to ask for, in a snapshot with the scroll offsets or without.
-pub fn asked_for(scrolls: bool) -> &'static [&'static str] {
-    if scrolls { &STYLES } else { &STYLES[..12] }
-}
-
-/// Note in a snapshot that the scroll offsets were needed and are not to be had.
-pub fn without_scrolls(snap: &mut Value) {
-    snap["schlubNoScrolls"] = Value::Bool(true);
-}
+/// How many of the [`STYLES`], from the first, a page that is nearly too large is
+/// still asked for. The others only tell where scrolled and placed content can be
+/// seen, which without the offsets is not told anyway.
+pub const PLAIN: usize = 12;
 
 /// Most parts [`LAY_OUT_FN`] measures in one document.
 pub const MAX_LAID_OUT: usize = 4096;
@@ -105,52 +110,34 @@ const MIN_SEEN: f64 = 1.5;
 enum Window {
     /// Wherever it is.
     All,
-    /// The whole document. Nothing leads left of it or above it.
+    /// The whole document, as far as it can be scrolled.
     Page,
+    /// What the window shows at the moment. Scrolling moves nothing that is `fixed`.
+    Glass,
     Only(Rect),
 }
 
 /// Farther than anything on a page.
 const FAR: f64 = 1e9;
+const EVERYWHERE: Rect = Rect { x: -FAR, y: -FAR, w: 2.0 * FAR, h: 2.0 * FAR };
 
 /// What is farther than this from an element it belongs to was put out of sight, as
 /// pages do with text for screen readers.
 const ASIDE: f64 = 1000.0;
 
-/// What is known of how far the boxes of a page were scrolled.
-#[derive(Debug, Default)]
-enum Scrolls<'a> {
-    /// Nothing, and nothing was needed ([`Doc::scrolled_away`]).
-    #[default]
-    NotAsked,
-    /// Nothing, though it was needed: that answer was too large.
-    Unknown,
-    /// For each row: how far it was scrolled and the size of all its content, its
-    /// own place and size without the bars, and its whole size. All as the page
-    /// measures them, before any zoom.
-    Known([&'a [Value]; 3]),
-}
-
-impl Window {
-    fn shows(self, r: Rect, page: Rect) -> bool {
-        let seen = match self {
-            Window::All => r,
-            Window::Page => r.and(page),
-            Window::Only(w) => r.and(w),
-        };
-        // A thin thing (a hairline rule, a one-pixel glyph) is seen when none
-        // of it is cut away.
-        seen.w > 0.0 && seen.h > 0.0 && (seen.w >= MIN_SEEN.min(r.w)) && (seen.h >= MIN_SEEN.min(r.h))
-    }
-}
+/// How far the boxes of a document were scrolled, by row: how far and the size of all
+/// the content, the box's own place and size without the bars, and its whole size. All
+/// as the page measures them, before any zoom.
+type Scrolled<'a> = [&'a [Value]; 3];
 
 /// Where descendants can be seen, by how they are positioned: an absolutely
 /// positioned element escapes the clipping boxes between it and its containing
-/// block, a fixed one escapes all of them.
+/// block, and a fixed one all of them but those that hold it ([`Doc::holds`]).
 #[derive(Debug, Clone, Copy)]
 pub struct Clip {
     flow: Window,
     abs: Window,
+    fixed: Window,
     /// Product of the opacities down to here is zero.
     pub transparent: bool,
     /// The opacity of the element that stands in it does not count ([`Clip::LIT`]).
@@ -158,11 +145,17 @@ pub struct Clip {
 }
 
 impl Clip {
-    pub const OPEN: Clip = Clip { flow: Window::Page, abs: Window::Page, transparent: false, lit: false };
+    pub const OPEN: Clip = Clip { flow: Window::Page, abs: Window::Page, fixed: Window::Glass, transparent: false, lit: false };
     /// As if the element that stands in it were in plain sight: nothing around it
     /// cuts it off, and nothing makes it transparent, itself included. What is
     /// inside it is seen or not as ever, a text put far beside it too ([`ASIDE`]).
-    pub const LIT: Clip = Clip { flow: Window::All, abs: Window::All, transparent: false, lit: true };
+    pub const LIT: Clip = Clip { flow: Window::All, abs: Window::All, fixed: Window::All, transparent: false, lit: true };
+
+    /// The same place, as if neither what is around it nor the element that stands in
+    /// it were transparent.
+    pub fn opaque(self) -> Clip {
+        Clip { transparent: false, lit: true, ..self }
+    }
 }
 
 /// Are two texts that follow each other kept apart by their places alone? Two
@@ -193,16 +186,14 @@ pub struct Style<'a> {
 }
 
 /// One document of the snapshot.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Doc<'a> {
     pub url: &'a str,
     pub frame_id: &'a str,
     pub title: &'a str,
-    /// A document that begins at the right scrolls to the left, so content there
-    /// can be reached and content to the right of its window cannot.
-    rtl: bool,
-    /// How wide all of the document is, as far as it can be scrolled.
-    wide: f64,
+    /// [`Window::Page`] and [`Window::Glass`].
+    page: Rect,
+    glass: Rect,
     parent: Vec<Option<u32>>,
     /// Children of node `i`: `kids[first[i]..first[i + 1]]`, in order.
     first: Vec<u32>,
@@ -214,9 +205,10 @@ pub struct Doc<'a> {
     attrs: Vec<&'a [Value]>,
     /// Row in the layout table.
     laid: Vec<Option<u32>>,
-    styles: Vec<[i64; STYLES.len()]>,
+    styles: Vec<[i32; STYLES.len()]>,
     bounds: Vec<Rect>,
-    scrolls: Scrolls<'a>,
+    /// `None` if that answer was too large.
+    scrolled: Option<Scrolled<'a>>,
     texts: Vec<&'a str>,
     strings: &'a [Value],
     clickable: Vec<bool>,
@@ -255,16 +247,17 @@ fn list(v: &Value) -> &[Value] {
 /// The documents of one `DOMSnapshot.captureSnapshot` answer.
 pub fn documents(snap: &Value) -> Vec<Doc<'_>> {
     let strings = list(&snap["strings"]);
-    let mut docs: Vec<Doc<'_>> = list(&snap["documents"]).iter().map(|d| Doc::read(d, strings)).collect();
-    if snap["schlubNoScrolls"] == true {
-        docs.iter_mut().for_each(|d| d.scrolls = Scrolls::Unknown);
-    }
-    docs
+    list(&snap["documents"]).iter().map(|d| Doc::read(d, strings)).collect()
 }
 
 fn rect(b: &Value) -> Rect {
     let at = |k: usize| b[k].as_f64().unwrap_or(0.0);
     Rect { x: at(0), y: at(1), w: at(2), h: at(3) }
+}
+
+/// Does a style value have one of these words?
+fn has_word(value: &str, words: &[&str]) -> bool {
+    value.split([' ', ',']).any(|w| words.contains(&w))
 }
 
 fn string(strings: &[Value], i: i64) -> &str {
@@ -351,18 +344,18 @@ impl<'a> Doc<'a> {
                 own.sort_by_key(|k| if !pseudo[*k as usize] { 1 } else { 2 * u8::from(names[*k as usize] == "::after") });
             }
         }
-        let styles = list(&l["styles"]).iter().map(|r| std::array::from_fn(|k| r[k].as_i64().unwrap_or(-1))).collect();
+        let styles = list(&l["styles"])
+            .iter()
+            .map(|r| std::array::from_fn(|k| r[k].as_i64().and_then(|v| i32::try_from(v).ok()).unwrap_or(-1)))
+            .collect();
         let bounds = list(&l["bounds"]).iter().map(rect).collect();
-        let scrolls = match l["scrollRects"].as_array() {
-            Some(s) => Scrolls::Known([s, list(&l["clientRects"]), list(&l["offsetRects"])]),
-            None => Scrolls::NotAsked,
-        };
+        let scrolled = l["scrollRects"].as_array().map(|s| [s.as_slice(), list(&l["clientRects"]), list(&l["offsetRects"])]);
         let mut doc = Doc {
             url: of(&d["documentURL"]),
             frame_id: of(&d["frameId"]),
             title: of(&d["title"]),
-            rtl: false,
-            wide: d["contentWidth"].as_f64().unwrap_or(0.0),
+            page: EVERYWHERE,
+            glass: EVERYWHERE,
             values: list(&n["nodeValue"]).iter().map(of).collect(),
             text_node: list(&n["nodeType"]).iter().map(|t| t.as_i64() == Some(3)).collect(),
             backend: list(&n["backendNodeId"]).iter().map(|b| b.as_i64().unwrap_or(0)).collect(),
@@ -386,16 +379,14 @@ impl<'a> Doc<'a> {
             laid,
             styles,
             bounds,
-            scrolls,
+            scrolled,
             strings,
         };
-        // The window takes its direction from `<body>`, and from `<html>` without one.
-        let roots = (0..len).filter(|i| matches!(doc.names[*i], "HTML" | "BODY")).take(2);
-        doc.rtl = roots.last().is_some_and(|i| match doc.style_word(i, 13) {
-            "" | "horizontal-tb" => doc.style_word(i, 11) == "rtl",
-            // Lines that stand upright follow one another to the left, or to the right.
-            mode => mode.ends_with("-rl"),
-        });
+        if let Some(w) = doc.rect(0) {
+            let at = |k: &str| d[k].as_f64().unwrap_or(0.0);
+            doc.glass = Rect { x: at("scrollOffsetX"), y: at("scrollOffsetY"), ..w };
+            doc.page = doc.whole(w);
+        }
         doc.editor = doc.editors();
         doc
     }
@@ -416,7 +407,7 @@ impl<'a> Doc<'a> {
                 continue;
             }
             edits[i] = match self.laid[i].and_then(|r| self.styles.get(r as usize)) {
-                Some(row) => string(self.strings, row[9]).starts_with("read-write"),
+                Some(row) => string(self.strings, row[9].into()).starts_with("read-write"),
                 None => match self.attr(i, "contenteditable") {
                     Some(v) if ["", "true", "plaintext-only"].iter().any(|t| v.eq_ignore_ascii_case(t)) => true,
                     Some(v) if v.eq_ignore_ascii_case("false") => false,
@@ -584,7 +575,7 @@ impl<'a> Doc<'a> {
 
     pub fn style(&self, i: usize) -> Option<Style<'a>> {
         let row = self.styles.get(self.laid[i]? as usize)?;
-        let s = |k: usize| string(self.strings, row[k]);
+        let s = |k: usize| string(self.strings, row[k].into());
         Some(Style {
             display: s(0),
             visible: !matches!(s(1), "hidden" | "collapse"),
@@ -602,14 +593,14 @@ impl<'a> Doc<'a> {
     /// One of the [`STYLES`] of element `i` as the browser says it.
     fn style_word(&self, i: usize, k: usize) -> &'a str {
         let row = self.laid[i].and_then(|r| self.styles.get(r as usize));
-        row.map_or("", |r| string(self.strings, r[k]))
+        row.map_or("", |r| string(self.strings, r[k].into()))
     }
 
     /// Where the children of element `i` can be seen, given where it can.
     pub fn clip(&self, i: usize, from: Clip) -> Clip {
         let (Some(st), Some(r)) = (self.style(i), self.rect(i)) else { return from };
         let mut own = self.own(st, from);
-        if from.lit {
+        if from.lit && matches!(from.flow, Window::All) {
             own = Window::Only(Rect { x: r.x - ASIDE, y: r.y - ASIDE, w: r.w + 2.0 * ASIDE, h: r.h + 2.0 * ASIDE });
         }
         let mut flow = own;
@@ -617,42 +608,32 @@ impl<'a> Doc<'a> {
         // locks it while a dialog is open still shows what it showed.
         let root = matches!(self.names[i], "HTML" | "BODY");
         if (!root || self.scrolls(i)) && st.display != "inline" && st.display != "contents" {
-            // A list reaches each of its choices by its keys, whatever a stylesheet
-            // hides of it, such as its bar.
-            let cuts = |o: &str| matches!(o, "hidden" | "clip") && self.names[i] != "SELECT";
+            let cuts = |o: &str| matches!(o, "hidden" | "clip");
+            let sealed = has_word(self.style_word(i, 22), &["paint", "strict", "content"]);
             if self.scrolls(i) {
-                // Everything inside can be scrolled to, if the box is seen.
-                flow = if own.shows(r, self.page()) { self.content(i, r) } else { Window::Only(Rect { w: 0.0, h: 0.0, ..r }) };
-            }
-            if cuts(st.overflow[0]) || cuts(st.overflow[1]) {
-                // Only the cut axis limits.
-                let mut w = Rect { x: -FAR, y: -FAR, w: 2.0 * FAR, h: 2.0 * FAR };
-                if cuts(st.overflow[0]) {
-                    (w.x, w.w) = (r.x, r.w);
+                flow = self.content(i, r, own);
+            } else if sealed || cuts(st.overflow[0]) || cuts(st.overflow[1]) {
+                // Only the cut axis limits, at the inside of the border.
+                let (edge, mut w) = (self.room(i, r).map_or(r, |(.., port, _)| port), EVERYWHERE);
+                if sealed || cuts(st.overflow[0]) {
+                    (w.x, w.w) = (edge.x, edge.w);
                 }
-                if cuts(st.overflow[1]) {
-                    (w.y, w.h) = (r.y, r.h);
+                if sealed || cuts(st.overflow[1]) {
+                    (w.y, w.h) = (edge.y, edge.h);
                 }
-                flow = Window::Only(match flow {
-                    Window::All => w,
-                    Window::Page => self.page().and(w),
-                    Window::Only(o) => o.and(w),
-                });
+                flow = Window::Only(self.part(own, w));
             }
         }
         // The usual ways to clip an element to nothing.
         if st.clip_path.starts_with("inset(50%") || st.clip_path.starts_with("inset(100%") || st.clip_path == "circle(0px at 50% 50%)" {
             flow = Window::Only(Rect { w: 0.0, h: 0.0, ..r });
         }
+        let all = self.holds(i, st);
+        let past = |beyond: Window| if from.lit { own } else { beyond };
         Clip {
             flow,
-            abs: if st.position != "static" {
-                flow
-            } else if from.lit {
-                own
-            } else {
-                from.abs
-            },
+            abs: if all || st.position != "static" { flow } else { past(from.abs) },
+            fixed: if all { flow } else { past(from.fixed) },
             transparent: from.transparent || (st.transparent && !from.lit),
             lit: false,
         }
@@ -671,94 +652,146 @@ impl<'a> Doc<'a> {
         own && (self.names[i] == "SELECT" || says(i, &["auto", "scroll", "overlay"]))
     }
 
-    /// The document, as far as it can be scrolled. One that is written from right
-    /// to left scrolls to the left.
-    fn page(&self) -> Rect {
-        match self.rtl.then(|| self.rect(0)).flatten() {
-            Some(window) => Rect { x: -FAR, y: 0.0, w: FAR + window.x + window.w, h: FAR },
-            None => Rect { x: 0.0, y: 0.0, w: FAR, h: FAR },
+    /// Does content that is `fixed` belong to element `i`, and not to the window? Then
+    /// content that is `absolute` does too, whatever the element's own position.
+    fn holds(&self, i: usize, st: Style) -> bool {
+        const MOVES: [&str; 8] = ["transform", "translate", "scale", "rotate", "filter", "backdrop-filter", "perspective", "contain"];
+        if matches!(st.display, "inline" | "contents") || self.names[i] == "HTML" {
+            return false;
+        }
+        (15..=21).any(|k| !matches!(self.style_word(i, k), "" | "none"))
+            || has_word(self.style_word(i, 22), &["layout", "paint", "strict", "content"])
+            || has_word(self.style_word(i, 23), &MOVES)
+            || st.lazy
+            || st.skipped
+    }
+
+    /// The document, as far as it can be scrolled, for a window of size `w`.
+    fn whole(&self, w: Rect) -> Rect {
+        // The window takes its direction from `<body>`, and from `<html>` without one.
+        let roots: Vec<usize> = (0..self.len()).filter(|i| matches!(self.names[*i], "HTML" | "BODY")).take(2).collect();
+        let (left, up) = roots.last().map_or((false, false), |i| self.goes_back(*i, false));
+        // And what it does not scroll to from the first of them that says so. Pages
+        // park menus beside the window that way. One that stops all scrolling does so
+        // for a while, as long as a dialog is open, unless `<body>` scrolls instead.
+        if roots.iter().any(|i| self.scrolls(*i)) {
+            return w;
+        }
+        let beside = roots.iter().map(|i| (self.style_word(*i, 5), self.style_word(*i, 6))).find(|o| !matches!(o.0, "" | "visible"));
+        let shut = beside.is_some_and(|(x, y)| matches!(x, "hidden" | "clip") && !matches!(y, "hidden" | "clip"));
+        let side = |back: bool, end: f64, shut: bool| match (back, shut) {
+            (_, true) => (0.0, end),
+            (true, _) => (-FAR, FAR + end),
+            _ => (0.0, FAR),
+        };
+        let ((x, w), (y, h)) = (side(left, w.x + w.w, shut), side(up, w.y + w.h, false));
+        Rect { x, y, w, h }
+    }
+
+    /// The part of `r` that can be seen in `window`.
+    fn part(&self, window: Window, r: Rect) -> Rect {
+        match window {
+            Window::All => r,
+            Window::Page => self.page.and(r),
+            Window::Glass => self.glass.and(r),
+            Window::Only(w) => w.and(r),
         }
     }
 
-    /// Where the content of scrolling box `i`, which stands at `r`, can be.
-    ///
-    /// What was scrolled past may lie above the document: a list of messages at the
-    /// top of a page, read to its end. Text that a page puts out of sight by a
-    /// place far to the left lies there too, and no scrolling leads to it. The
-    /// size of the content tells them apart. If that was not to be had, all of it is
-    /// shown: better one text too many than what is said depending on the offset,
-    /// which in a list tells the chosen one.
-    fn content(&self, i: usize, r: Rect) -> Window {
-        let all = match &self.scrolls {
-            Scrolls::NotAsked => return Window::Page,
-            Scrolls::Unknown => return Window::All,
-            Scrolls::Known(all) => all,
-        };
-        let Some(row) = self.laid[i].map(|r| r as usize) else { return Window::All };
-        let [Some(s), Some(c), Some(o)] = all.map(|v| v.get(row).filter(|v| !list(v).is_empty()).map(rect)) else { return Window::All };
-        // It may begin at the right or at the bottom, and is scrolled back from there.
-        let (leftward, upward) = self.backward(i);
-        // `drawn` and `whole` are the box's size on the page and as it measures
-        // itself, which differ where something around it is zoomed or scaled.
-        let span = |(at, drawn, whole): (f64, f64, f64), edge: f64, offset: f64, (all, seen): (f64, f64), back: bool| {
-            let k = if whole > 0.0 { drawn / whole } else { 1.0 };
-            let before = if back { (all - seen).max(0.0) } else { 0.0 };
-            (at + (edge - offset - before) * k, all.max(seen) * k)
-        };
-        let (x, w) = span((r.x, r.w, o.w), c.x, s.x, (s.w, c.w), leftward);
-        let (y, h) = span((r.y, r.h, o.h), c.y, s.y, (s.h, c.h), upward);
-        Window::Only(Rect { x, y, w, h })
+    fn shows(&self, window: Window, r: Rect) -> bool {
+        let seen = self.part(window, r);
+        // A thin thing (a hairline rule, a one-pixel glyph) is seen when none
+        // of it is cut away.
+        seen.w > 0.0 && seen.h > 0.0 && (seen.w >= MIN_SEEN.min(r.w)) && (seen.h >= MIN_SEEN.min(r.h))
     }
 
-    /// Does the content of a scrolling box go on to the left, and upwards, from where
-    /// it begins? By its writing direction, and in a flexible box by the order of its
-    /// items.
-    fn backward(&self, i: usize) -> (bool, bool) {
-        let [display, direction, order, mode] = [0, 11, 12, 13].map(|k| self.style_word(i, k));
-        let (rtl, flex) = (direction == "rtl", matches!(display, "flex" | "inline-flex"));
-        let (row, column) = (flex && order == "row-reverse", flex && order == "column-reverse");
+    /// Where the content of scrolling box `i`, which stands at `r`, can be seen: in
+    /// the part of the box that can be seen itself, moved by as much as the box can
+    /// still be scrolled to each side. So it is the same wherever the box was scrolled
+    /// to. Text that a page puts out of sight by a place far to the left is outside,
+    /// and so is what is cut off at a side that does not scroll.
+    ///
+    /// If the offsets were not to be had, all of it is shown: better one text too many
+    /// than what is said depending on the offset, which in a list tells the chosen one.
+    fn content(&self, i: usize, r: Rect, own: Window) -> Window {
+        let none = Window::Only(Rect { w: 0.0, h: 0.0, ..r });
+        if !self.shows(own, r) {
+            return none;
+        }
+        let Some(([left, right], [up, down], port, scale)) = self.room(i, r) else { return Window::All };
+        let port = self.part(own, port);
+        if port.w <= 0.0 || port.h <= 0.0 {
+            return none;
+        }
+        let (kx, ky) = scale;
+        Window::Only(Rect { x: port.x - left * kx, y: port.y - up * ky, w: port.w + (left + right) * kx, h: port.h + (up + down) * ky })
+    }
+
+    /// How much farther scrolling box `i`, which stands at `r`, can be scrolled to the
+    /// left and right, and up and down; then its place without borders and bars, and
+    /// its size on the page for its size as it measures itself, which differ where
+    /// something around it is zoomed or scaled.
+    #[allow(clippy::type_complexity)]
+    fn room(&self, i: usize, r: Rect) -> Option<([f64; 2], [f64; 2], Rect, (f64, f64))> {
+        let row = self.laid[i]? as usize;
+        let [s, c, o] = self.scrolled?.map(|v| v.get(row).filter(|v| !list(v).is_empty()).map(rect));
+        let (s, c, o) = (s?, c?, o?);
+        // A list reaches each of its choices by its keys, whatever a stylesheet hides
+        // of it, such as its bar.
+        let st = self.style(i)?;
+        let moves = |k: usize| self.names[i] == "SELECT" || matches!(st.overflow[k], "auto" | "scroll" | "overlay");
+        let (leftward, upward) = self.goes_back(i, matches!(st.display, "flex" | "inline-flex"));
+        // The offset counts from zero, where the content begins, down to minus the
+        // whole way if it goes on backwards.
+        let sides = |way: f64, offset: f64, back: bool, moves: bool| {
+            let way = if moves { way.max(0.0) } else { 0.0 };
+            let before = if !moves {
+                0.0
+            } else if back {
+                way + offset
+            } else {
+                offset
+            };
+            [before.clamp(0.0, way), (way - before).clamp(0.0, way)]
+        };
+        let scale = |drawn: f64, whole: f64| if whole > 0.0 { drawn / whole } else { 1.0 };
+        let (kx, ky) = (scale(r.w, o.w), scale(r.h, o.h));
+        let port = Rect { x: r.x + c.x * kx, y: r.y + c.y * ky, w: c.w * kx, h: c.h * ky };
+        Some((sides(s.w - c.w, s.x, leftward, moves(0)), sides(s.h - c.h, s.y, upward, moves(1)), port, (kx, ky)))
+    }
+
+    /// To which sides element `i` can still be scrolled, or `None` if that was not to
+    /// be had.
+    pub fn scrolls_to(&self, i: usize) -> Option<Vec<&'static str>> {
+        let ([left, right], [up, down], ..) = self.room(i, self.rect(i)?)?;
+        // The sizes are rounded, so a single pixel may not be there.
+        Some([("up", up), ("down", down), ("left", left), ("right", right)].into_iter().filter(|(_, n)| *n > 1.0).map(|(d, _)| d).collect())
+    }
+
+    /// Does the content of element `i` go on to the left, and upwards, from where it
+    /// begins? By its writing mode and direction, and in a flexible box by the order of
+    /// its items and lines. Compared with Chrome's own for 840 combinations
+    /// (evidence/s13b/page-view/README.md).
+    fn goes_back(&self, i: usize, flex: bool) -> (bool, bool) {
+        let [direction, order, mode, wrap] = [11, 12, 13, 14].map(|k| self.style_word(i, k));
+        // Along a line, and from line to line.
+        let (mut along, mut across) = (direction == "rtl", false);
+        if flex {
+            let (reverse, wrap) = (order.ends_with("reverse"), wrap == "wrap-reverse");
+            let (main, cross) = if order.starts_with("column") { (&mut across, &mut along) } else { (&mut along, &mut across) };
+            *main ^= reverse;
+            *cross ^= wrap;
+        }
         if mode.starts_with("vertical") || mode.starts_with("sideways") {
-            (mode.ends_with("-rl") != column, rtl != row)
+            (mode.ends_with("-rl") != across, along != (mode == "sideways-lr"))
         } else {
-            (rtl != row, column)
+            (along, across)
         }
-    }
-
-    /// Is there content in a scrolling box that begins above or left of the
-    /// document? Then the places alone do not tell whether it can be scrolled to,
-    /// and the snapshot is worth asking for how far each box was scrolled. That
-    /// makes it a good deal slower, so it is not asked for otherwise.
-    ///
-    /// The same answer tells whether lines stand upright and follow one another to
-    /// the left. So it is asked for too where a page is wider than its window and
-    /// has content left of it that was not placed there by itself.
-    pub fn scrolled_away(&self) -> bool {
-        let sideways = !self.rtl && self.rect(0).is_some_and(|r| self.wide > r.w + 1.0);
-        let mut inside = vec![false; self.len()];
-        // Is it placed by itself, or is something around it?
-        let mut placed = vec![false; self.len()];
-        for i in 0..self.len() {
-            let p = self.parent(i);
-            inside[i] = p.is_some_and(|p| inside[p] || self.scrolls(p));
-            if sideways && self.is_text(i) && !inside[i] && self.rect(i).is_some_and(|r| r.x < -1.0) && !p.is_some_and(|p| placed[p]) {
-                return true;
-            }
-            if sideways {
-                placed[i] = p.is_some_and(|p| placed[p]) || matches!(self.style_word(i, 4), "absolute" | "fixed");
-            }
-            let Some(st) = self.style(i).filter(|_| inside[i]) else { continue };
-            if !self.is_text(i) && st.position == "fixed" {
-                inside[i] = false;
-            } else if self.rect(i).is_some_and(|r| r.x < -1.0 || r.y < -1.0) {
-                return true;
-            }
-        }
-        false
     }
 
     fn own(&self, st: Style, from: Clip) -> Window {
         match st.position {
-            "fixed" => Window::Page,
+            "fixed" => from.fixed,
             "absolute" => from.abs,
             _ => from.flow,
         }
@@ -794,7 +827,7 @@ impl<'a> Doc<'a> {
         // A text run has its parent's styles in the snapshot; its parent's
         // position is already in `within`.
         let window = if self.is_text(i) { within.flow } else { self.own(st, within) };
-        st.visible && r.w > 0.0 && r.h > 0.0 && window.shows(r, self.page())
+        st.visible && r.w > 0.0 && r.h > 0.0 && self.shows(window, r)
     }
 }
 
@@ -806,17 +839,17 @@ mod tests {
 
     /// A box at the top of a page with a text in it that begins at `y`.
     fn page(y: f64, rects: bool) -> Value {
-        let row = |overflow: i64| json!([0, 1, 2, 3, 4, overflow, overflow, 3, 3, 3, 3, 6, 3, 3]);
+        let row = |overflow: i64| json!([0, 1, 2, 3, 4, overflow, overflow, 3, 3, 3, 3, 6, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3]);
         let mut layout = json!({
-            "nodeIndex": [1, 2, 3, 4],
-            "styles": [row(1), row(1), row(5), row(1)],
-            "bounds": [[0, 0, 800, 600], [0, 0, 800, 600], [0, 0, 200, 100], [0, y, 200, 20]],
-            "text": [-1, -1, -1, -1],
+            "nodeIndex": [0, 1, 2, 3, 4],
+            "styles": [[], row(1), row(1), row(5), row(1)],
+            "bounds": [[0, 0, 800, 600], [0, 0, 800, 600], [0, 0, 800, 600], [0, 0, 200, 100], [0, y, 200, 20]],
+            "text": [-1, -1, -1, -1, -1],
         });
         if rects {
             // Scrolled down by 300 of 1,000.
-            layout["scrollRects"] = json!([[0, 0, 800, 600], [0, 0, 800, 600], [0, 300, 200, 1000], [0, 0, 200, 20]]);
-            layout["clientRects"] = json!([[0, 0, 800, 600], [0, 0, 800, 600], [0, 0, 200, 100], [0, 0, 200, 20]]);
+            layout["scrollRects"] = json!([[], [0, 0, 800, 600], [0, 0, 800, 600], [0, 300, 200, 1000], [0, 0, 200, 20]]);
+            layout["clientRects"] = json!([[], [0, 0, 800, 600], [0, 0, 800, 600], [0, 0, 200, 100], [0, 0, 200, 20]]);
             layout["offsetRects"] = layout["clientRects"].clone();
         }
         let strings = ["block", "visible", "1", "", "static", "auto", "ltr", "#document", "HTML", "BODY", "DIV", "P"];
@@ -831,16 +864,8 @@ mod tests {
 
     #[test]
     fn what_was_scrolled_past_is_told_from_what_was_put_aside() {
-        // Without the offsets neither can be told, and they are asked for.
-        for y in [-280.0, -9999.0] {
-            assert!(documents(&page(y, false))[0].scrolled_away());
-            assert!(!seen(&page(y, false)));
-        }
-        assert!(!documents(&page(40.0, false))[0].scrolled_away());
         assert!(seen(&page(-280.0, true)) && !seen(&page(-9999.0, true)));
-        // If they were not to be had, nothing may depend on the offset.
-        let mut snap = page(-280.0, false);
-        without_scrolls(&mut snap);
-        assert!(seen(&snap));
+        // If the offsets were not to be had, nothing may depend on them.
+        assert!(seen(&page(-280.0, false)) && seen(&page(-9999.0, false)));
     }
 }

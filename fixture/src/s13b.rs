@@ -37,6 +37,7 @@
 //! * `/s13b/captions`, `/s13b/choices`, `/s13b/typed`: what a browser draws from an
 //!   attribute, for a choice, or of what is typed.
 //! * `/s13b/scrolled`, `/s13b/rows`, `/s13b/aside`, `/s13b/app`: boxes and lists that were scrolled to their end.
+//! * `/s13b/reach?kind=K`: one box that scrolls, before and after it was scrolled.
 //! * `/s13b/large?kind=K`: `rows`, `row` (one line of buttons), `text` (one
 //!   5 MB paragraph), `deep`, `frames`, `table`, `busy` (never stops changing).
 
@@ -112,6 +113,13 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx) -> i
         "rows" => ROWS.to_string(),
         "aside" => ASIDE.to_string(),
         "right" => RIGHT.to_string(),
+        "reach" => {
+            let kind = query_param(&req.query, "kind").unwrap_or("");
+            let Some((_, page)) = REACH.iter().find(|(k, _)| *k == kind) else {
+                return respond(stream, "404 Not Found", "text/plain", "", b"not found").await;
+            };
+            format!("<style>.b{{overflow:auto;height:60px}} p{{margin:4px}}</style>{page}")
+        }
         "upright" => format!(
             "<body style='writing-mode:vertical-rl'>{}<span style='position:absolute;right:-3000px'>UNSEEN</span>",
             (1..=60).map(|n| format!("<p>Line {n}")).collect::<String>()
@@ -376,8 +384,8 @@ const SCROLLED: &str = r##"<style>.b{overflow:auto;height:30px;width:200px;posit
 <iframe title="Three" height="50" srcdoc="<select size=2 aria-label=Case><option>Case A<option>Case B<option>Case C<option>Case D<option selected>Case E</select>"></iframe>
 <select size="2" id="plan" aria-label="Plan"><option aria-label="First">Plan A</option><option>Plan B</option><option>Plan C</option><option>Plan D</option></select>
 <button id="change">Change</button><button id="hide">Hide</button><button id="swap">Swap</button>
-<div id="box"><button id="gone" aria-label="Delete"><span class="far">UNSEEN help</span>Order 17</button></div>
-<div id="strip" style="overflow:hidden;height:30px"><button id="slide" aria-label="Buy" style="height:30px;display:block">Mug</button><div style="height:300px"></div></div><p id="said"></p>
+<div id="box"><button id="gone" aria-label="Delete"><span class="far" style="left:-400px">UNSEEN help</span>Order 17</button></div>
+<div id="strip" style="overflow:hidden;height:30px"><button id="slide" aria-label="Buy" style="height:30px;display:block"><span class="far">UNSEEN help</span>Mug</button><div style="height:300px"></div></div><p id="said"></p>
 <script>log.scrollTop = 9999; right.scrollLeft = -9999; up.scrollTop = -9999; wide.scrollLeft = 9999; rows.scrollTop = 9999;
 change.onclick = () => { plan.options[0].textContent = 'Plan Z'; plan.scrollTop = 9999; }; hide.onclick = () => { box.className = 'q'; strip.scrollTop = 9999; };
 swap.onclick = () => { gone.textContent = 'All orders'; slide.textContent = 'Car'; }; gone.onclick = () => { said.textContent += ' did delete'; }; slide.onclick = () => { said.textContent += ' did buy'; };</script>"##;
@@ -398,6 +406,59 @@ const ASIDE: &str = r##"<style>.b{overflow:auto;height:40px;width:200px;position
 <iframe title="Two" height="50" srcdoc="<select size=2 style=overflow:hidden aria-label=Case><option>Case A<option>Case B<option>Case C<option selected>Case D</select>"></iframe>
 <script>months.scrollLeft = 600; back.scrollLeft = -600; log.scrollTop = 999;</script>"##;
 
+/// Pages with one box or placed element each. What can be reached in them does not
+/// depend on where they are scrolled to, which the button "Move" changes.
+const REACH: &[(&str, &str)] = &[
+    (
+        "fromright",
+        r##"<body dir="rtl"><div id="b" class="b" style="width:210px"><div style="width:900px;display:flex;justify-content:space-between"><button>Today</button><button>Monday</button></div></div>
+<button onclick="b.scrollLeft = b.scrollLeft ? 0 : -999">Move</button>"##,
+    ),
+    (
+        "upward",
+        r##"<div id="b" class="b" style="display:flex;flex-direction:column-reverse"><p>Latest</p><p>Later</p><p>Early</p><p>Earliest</p></div>
+<button onclick="b.scrollTop = b.scrollTop ? 0 : -999">Move</button>"##,
+    ),
+    (
+        "wrapped",
+        r##"<div id="b" class="b" style="display:flex;flex-wrap:wrap-reverse;width:60px"><p>One</p><p>Two</p><p>Three</p><p>Four</p><p>Five</p></div>
+<button onclick="b.scrollTop = b.scrollTop ? 0 : -999">Move</button>"##,
+    ),
+    (
+        "holder",
+        r##"<div id="b" class="b" style="transform:translateZ(0)"><button style="position:absolute;top:0">First</button><button style="position:absolute;top:500px">Last</button></div>
+<button onclick="b.scrollTop = b.scrollTop ? 0 : 999">Move</button>"##,
+    ),
+    (
+        "cut",
+        r##"<div style="overflow:hidden;width:200px;border:8px solid"><div id="b" class="b" style="width:500px"><p style="height:140px">Here<span style="float:right">UNSEEN</span></p></div></div>
+<div style="overflow:hidden;height:20px;border-bottom:30px solid"><p style="margin:24px 0">UNSEEN under the border</p></div><div style="contain:paint;height:20px"><p style="margin:30px 0">UNSEEN below</p></div>
+<button onclick="b.scrollTop = b.scrollTop ? 0 : 999">Move</button>"##,
+    ),
+    (
+        // The feed has nothing to do with the button, whose older words lie above it.
+        "apart",
+        r##"<div id="b" class="b"><p style="height:150px">Start</p><p>End</p></div><button onclick="b.scrollTop = b.scrollTop ? 0 : 999">Move</button>
+<div class="b" style="position:relative"><button aria-label="Review"><span style="position:absolute;top:-40px">UNSEEN</span>Current</button></div>"##,
+    ),
+    (
+        // Beside a list whose value is withheld, which is scrolled to its choice.
+        "framed",
+        r##"<iframe height="200" srcdoc="<select id=s size=2 style=overflow:hidden aria-label=Size><option>S<option>M<option>L<option>XL<option selected>XXL</select><div style=position:relative;height:50px;overflow:auto><p style=position:absolute;top:-60px>UNSEEN</p><p>Near</p></div><button onclick='s.selectedIndex=s.selectedIndex?0:4'>Move</button>"></iframe>"##,
+    ),
+    (
+        // Nothing but placed controls says that the lines stand upright.
+        "placed",
+        r##"<body style="writing-mode:vertical-rl"><button onclick="scrollBy(scrollX ? 9999 : -9999, 0)">Move</button><button style="position:absolute;left:-900px">Next</button>"##,
+    ),
+    (
+        // What is parked beside the window, and moves with it or cannot be scrolled to.
+        "parked",
+        r##"<style>body{overflow-x:hidden} .p{position:fixed;top:0}</style><p>In sight</p><div class="p" style="right:-300px;width:200px">UNSEEN drawer</div><div class="p" style="top:auto;bottom:-90px">UNSEEN toast</div>
+<div style="position:absolute;right:-300px;width:200px">UNSEEN menu</div><p style="margin-top:3000px">Far below</p><button onclick="scrollTo(0, scrollY ? 0 : 9999)">Move</button>"##,
+    ),
+];
+
 /// A page that begins at the right by its stylesheet, and so scrolls to the left.
 const RIGHT: &str = r##"<style>html{direction:rtl} .row{display:flex} .row p{flex:0 0 700px}</style>
 <div class="row"><p>One</p><p>Two</p><p>Three</p></div><span style="position:absolute;right:-3000px">UNSEEN</span>"##;
@@ -405,7 +466,7 @@ const RIGHT: &str = r##"<style>html{direction:rtl} .row{display:flex} .row p{fle
 /// A page that scrolls in its `<body>` and not in its window, with a list in it that
 /// is drawn at twice its size. Both are scrolled to their end.
 const APP: &str = r##"<style>html{overflow:hidden;height:100%} body{overflow:auto;height:100%;margin:0}</style><h1>An app</h1><p>Its beginning</p><div style="height:3000px">Its middle</div>
-<div style="zoom:2"><div id="log" style="overflow:auto;height:40px"><p>Row one</p><p>Row two</p><p>Row three</p><p>Row four</p></div></div><p>Its end</p>
+<div style="zoom:2"><div id="log" style="overflow:auto;height:40px"><p>Row one</p><p>Row two</p><p>Row three</p><p>Row four</p></div></div><p>Its end</p><p style="position:absolute;bottom:-200px">UNSEEN below the window</p>
 <script>log.scrollTop = 9999; document.body.scrollTop = 9999;</script>"##;
 
 /// Fields that the browser says another value of than they draw, lists with one line
