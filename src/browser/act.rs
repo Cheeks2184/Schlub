@@ -2853,11 +2853,24 @@ impl Session {
         let mut dropped: Res<()> = Ok(());
         if let (Ok(_), Some(data)) = (&result, &intercepted) {
             mode = "html";
-            dropped = self.still_in(&ends, deadline).await;
-            for kind in ["dragEnter", "dragOver", "drop"] {
-                if dropped.is_ok() && self.drag_documents(&src.t, &dest.t).as_ref() != Some(&ends) {
-                    dropped = Err(replaced_during_drag());
+            // A dialog that is already open pauses the page: a call to it would
+            // wait for the deadline, because calls only notice dialogs that open
+            // while they wait.
+            let can_go_on = || {
+                if self.state.with(|s| s.dialog.is_some()) {
+                    return Err(dispatch_err(BrowserError::dialog()));
                 }
+                if self.drag_documents(&src.t, &dest.t).as_ref() != Some(&ends) {
+                    return Err(replaced_during_drag());
+                }
+                Ok(())
+            };
+            dropped = can_go_on();
+            if dropped.is_ok() {
+                dropped = self.still_in(&ends, deadline).await;
+            }
+            for kind in ["dragEnter", "dragOver", "drop"] {
+                dropped = dropped.and_then(|()| can_go_on());
                 if dropped.is_err() {
                     break;
                 }

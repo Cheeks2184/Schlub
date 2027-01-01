@@ -271,6 +271,9 @@ async fn a_drag_between_frames_ends_when_either_page_leaves() {
             if leave == 0 {
                 assert_eq!((code(&o), o.effect), ("", Effect::Dispatched), "{case}");
                 assert_eq!(h.recorded("dropped", 1).await, 1, "{case}");
+                // Both pages take drops: it must be the one with the shelf.
+                let shelf = if from == "top" { "part" } else { "top" };
+                assert!(h.fx.snapshot().s3.iter().any(|e| e.action == "dropped" && e.page == shelf), "{case}");
             } else {
                 // Another action works: whatever a page was sent before it, it
                 // has recorded.
