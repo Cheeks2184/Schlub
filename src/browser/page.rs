@@ -34,9 +34,10 @@
 //! ([`render`]): a page with more controls than the ref table holds would
 //! otherwise push out its own first handles.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
-use super::drawn::{Clip, Doc, Rect, Told};
+use super::drawn::{Clip, Doc, Rect, Told, apart};
 use super::frames::{key, slot_of};
 use super::index::{AxNode, MAX_NAME, MAX_VALUE, PageIndex, digest};
 use super::refs::{ANY_PLACE, RefEntry, RefTable};
@@ -346,6 +347,17 @@ fn folded(s: &str) -> String {
     s.chars().filter(|c| !c.is_whitespace() && !dropped(*c)).flat_map(char::to_lowercase).collect()
 }
 
+/// Does a name already say this text? A name that the browser made of the same
+/// text may have other spaces in it. With one that its author gave, spaces
+/// count: "Pay 12 3" is not "Pay 1 23".
+fn repeats(name: &str, text: &str, given: bool) -> bool {
+    if !given {
+        return folded(name).contains(&folded(text));
+    }
+    let words = |s: &str| format!(" {} ", squeeze(s).trim().to_lowercase());
+    text.trim().is_empty() || words(name).contains(&words(text))
+}
+
 fn has_words(s: &str) -> bool {
     s.chars().any(char::is_alphanumeric)
 }
@@ -428,13 +440,7 @@ impl Sink {
             self.gap |= !t.is_empty();
             return;
         }
-        // Two words in neighbouring elements are often kept apart by a margin
-        // alone: "Price" and "12" must not read as "Price12".
-        let apart = match (self.last, at) {
-            (Some(a), Some(b)) => b.x > a.x + a.w + 1.5 || b.y >= a.y + a.h - 1.0 || b.y + b.h <= a.y + 1.0 || b.x + b.w < a.x,
-            _ => false,
-        };
-        let space = self.gap || apart || t.starts_with(' ');
+        let space = self.gap || apart(self.last, at) || t.starts_with(' ');
         match self.segs.last_mut() {
             Some(Seg::Text(s)) => {
                 if space {
@@ -936,12 +942,12 @@ impl<'a> Build<'a> {
             }
             // Pictures have words of their author's.
             let drawn = match doc.name(k) {
-                "IMG" => doc.attr(k, "alt"),
-                "title" => doc.kids(k).next().map(|t| doc.source_text(t)),
+                "IMG" => doc.attr(k, "alt").map(Cow::from),
+                "title" => doc.kids(k).next().map(|t| doc.source_text(t).into()),
                 _ => doc.text(k),
             };
             if let Some(t) = drawn {
-                out.push_str(&head(t, MAX_NAME));
+                out.push_str(&head(&t, MAX_NAME));
                 out.push(' ');
             }
             stack.extend(doc.kids(k).rev());
@@ -958,7 +964,7 @@ impl<'a> Build<'a> {
             let mut w = Withheld { within: vec![false; doc.len()], ..Withheld::default() };
             if any {
                 let mut hush = vec![Hush::No; doc.len()];
-                let mut texts: Vec<&str> = Vec::new();
+                let mut texts: Vec<Cow<'_, str>> = Vec::new();
                 // Parents come before their children.
                 for i in 0..doc.len() {
                     let around = doc.parent(i).map_or(Hush::No, |p| hush[p]);
@@ -973,12 +979,12 @@ impl<'a> Build<'a> {
                     };
                     w.within[i] = hush[i] != Hush::No;
                     if own.is_some() {
-                        texts.push(doc.typed(i));
-                        texts.extend(["value", "aria-valuetext", "aria-valuenow"].iter().filter_map(|a| doc.attr(i, a)));
-                        texts.extend(self.known(d, i).map(|n| n.value.as_str()));
+                        texts.push(doc.typed(i).into());
+                        texts.extend(["value", "aria-valuetext", "aria-valuenow"].iter().filter_map(|a| doc.attr(i, a)).map(Cow::from));
+                        texts.extend(self.known(d, i).map(|n| n.value.as_str().into()));
                     }
                     if w.within[i] && (doc.is_text(i) || doc.is_pseudo(i)) {
-                        texts.push(doc.source_text(i));
+                        texts.push(doc.source_text(i).into());
                         texts.extend(doc.text(i));
                     }
                 }
@@ -989,7 +995,7 @@ impl<'a> Build<'a> {
                         w.many = true;
                         break;
                     }
-                    let t = folded(t);
+                    let t = folded(&t);
                     if !t.is_empty() {
                         w.texts.insert(t);
                     }
@@ -1398,11 +1404,12 @@ impl<'a> Build<'a> {
         if cx.mute || t.is_empty() || cx.hush != Hush::No {
             return;
         }
-        if doc.disclosure(i, t) {
+        // The triangle beside a summary: its mark says "collapsed".
+        if doc.stock_marker(i, &t) && doc.parent(i).is_some_and(|p| doc.name(p) == "SUMMARY") {
             return;
         }
         if !doc.seen(i, cx.clip) {
-            if says(t) {
+            if says(&t) {
                 self.page.undrawn += 1;
             }
             return;
@@ -1420,7 +1427,7 @@ impl<'a> Build<'a> {
                 self.text(part, None, out);
             }
         } else {
-            self.text(t, doc.rect(i), out);
+            self.text(&t, doc.rect(i), out);
         }
         if breaks {
             out.flush();
@@ -1443,11 +1450,11 @@ impl<'a> Build<'a> {
             if let Some(t) = doc.text(k).filter(|t| !t.is_empty())
                 && !cx.mute
             {
-                any |= says(t);
+                any |= says(&t);
                 if doc.seen(k, clip) {
-                    self.text(t, doc.rect(k), out);
+                    self.text(&t, doc.rect(k), out);
                 } else {
-                    self.page.undrawn += usize::from(says(t));
+                    self.page.undrawn += usize::from(says(&t));
                 }
             }
             any |= self.native(d, k);
@@ -1564,15 +1571,19 @@ impl<'a> Build<'a> {
                 if k != i && (self.field(d, k) || form_field(doc.name(k)) || (!whole && self.native(d, k))) {
                     continue;
                 }
+                if !doc.flows(k) {
+                    words.push(' ');
+                }
                 if let Some(t) = doc.text(k) {
-                    words.push_str(t);
+                    words.push_str(&t);
                 }
                 stack.extend(doc.kids(k).rev());
             }
-            folded(&words)
+            words
         };
-        let name = folded(&name);
-        name.contains(&words(true)) || name.contains(&words(false))
+        // A name of its own may have the same letters and mean something else.
+        let own = ["aria-label", "aria-labelledby", "aria-labeledby"].iter().any(|a| doc.attr(c, a).is_some());
+        repeats(&name, &words(true), own) || repeats(&name, &words(false), own)
     }
 
     fn depth(&self, d: usize, i: usize) -> u16 {
@@ -1751,7 +1762,7 @@ impl<'a> Build<'a> {
         let private = self.field(d, i) && self.privacy(d, i) != Privacy::Open;
         // What stands before it, not in it.
         let hint = self.last_text.clone();
-        let sub = if native { Sink::default() } else { self.sub(d, i, Cx { inside: true, mute: cx.mute, row: false, ..inner }) };
+        let sub = if native { Sink::default() } else { self.sub(d, i, Cx { inside: true, mute: false, row: false, ..inner }) };
         let drawn = doc.seen(i, cx.clip) || !sub.lines.is_empty() || (private && self.shows(d, i, inner.clip));
         if !drawn && !self.usable_unseen(d, i, cx.clip) {
             self.page.undrawn += usize::from(known);
@@ -1778,10 +1789,11 @@ impl<'a> Build<'a> {
 
         let mut body = role.to_string();
         let (fname, ftext) = (folded(ax_name), folded(text));
+        let given = node.is_some_and(|n| n.label_named);
         let mut named = true;
         // A name that the browser made of the text says it. Any other may stay
         // when the text goes, or when a button that had none gets one.
-        let from_text = !ftext.is_empty() && fname.contains(&ftext) && !area && node.is_some_and(|n| !n.label_named);
+        let from_text = !ftext.is_empty() && fname.contains(&ftext) && !area && !given;
         let mut by = match has_words(ax_name) {
             _ if field || from_text => By::Name,
             true => By::Words,
@@ -1789,7 +1801,7 @@ impl<'a> Build<'a> {
         };
         if area && !field {
             // Its content follows; say the name only if that is something else.
-            let said = !ftext.is_empty() && (fname.contains(&ftext) || ftext.contains(&fname));
+            let said = !ftext.is_empty() && (repeats(ax_name, text, given) || repeats(text, ax_name, given));
             if !fname.is_empty() && ax_name.len() < MAX_NAME && !said {
                 body.push_str(&format!(" {}", quoted(ax_name)));
             }
@@ -1801,14 +1813,14 @@ impl<'a> Build<'a> {
             }
         } else if !fname.is_empty() {
             body.push_str(&format!(" {}", quoted(ax_name)));
-            if !ftext.is_empty() && !fname.contains(&ftext) {
+            if !ftext.is_empty() && !repeats(ax_name, text, given) {
                 body.push_str(&format!(" shows {}", quoted(text)));
             }
         } else if !ftext.is_empty() {
             // The browser has no name for it (its text may be `aria-hidden`).
             body.push_str(&format!(" {}", quoted(text)));
         } else {
-            let dom = ["aria-label", "title", "value", "alt"].iter().find_map(|a| doc.attr(i, a).filter(|v| !v.trim().is_empty()));
+            let dom = doc.label(i);
             match dom.or((kind == "submit").then_some("Submit")).filter(|_| !known) {
                 Some(n) => {
                     body.push_str(&format!(" {}", quoted(n)));
@@ -1905,7 +1917,7 @@ impl<'a> Build<'a> {
 
     /// Is there text in an element, drawn or not?
     fn has_text(&self, d: usize, i: usize) -> bool {
-        self.inside(d, i, |b, k| b.doc(d).text(k).is_some_and(|t| !squeeze(t).trim().is_empty())).is_some()
+        self.inside(d, i, |b, k| b.doc(d).text(k).is_some_and(|t| !squeeze(&t).trim().is_empty())).is_some()
     }
 
     /// An editor whose value is withheld: a mark that says so, and the form
@@ -2125,7 +2137,7 @@ impl<'a> Build<'a> {
             let h = self.seg(d, i, body, by);
             return self.row(d, i, Some(h), inner, out);
         }
-        let mut sub = self.sub(d, i, Cx { items: false, row: false, inside: editable, ..inner });
+        let mut sub = self.sub(d, i, Cx { items: false, mute: false, row: false, inside: editable, ..inner });
         let name = self.name(d, i);
         if sub.lines.is_empty() {
             let clip = inner.clip;
@@ -2134,7 +2146,7 @@ impl<'a> Build<'a> {
             }
             if !name.is_empty() {
                 body.push_str(&format!(" {}", quoted(&name)));
-            } else if let Some(t) = ["aria-label", "title"].iter().find_map(|a| doc.attr(i, a).filter(|v| has_words(v))) {
+            } else if let Some(t) = doc.label(i).filter(|v| has_words(v)) {
                 body.push_str(&format!(" {}", quoted(t)));
                 by = if editable { by } else { By::Label };
             } else {
@@ -2151,7 +2163,7 @@ impl<'a> Build<'a> {
                 body.push_str(&format!(" {}", quoted(&text)));
                 // A symbol alone ("⚙") says little; its tooltip says more.
                 if !has_words(&text)
-                    && let Some(t) = ["aria-label", "title"].iter().find_map(|a| doc.attr(i, a).filter(|v| has_words(v)))
+                    && let Some(t) = doc.label(i).filter(|v| has_words(v))
                 {
                     body.push_str(&format!(" titled {}", quoted(t)));
                     by = By::Label;
@@ -2250,7 +2262,7 @@ impl<'a> Build<'a> {
             let root = held.and_then(|(idx, f)| idx.nodes[f.root].backend);
             let at = root.and_then(|b| self.by_slot.get(&slot_of(b)).copied()).or_else(|| doc.framed(i));
             let inside = at.and_then(|at| self.src.docs.get(at)).map(|d| &d.1);
-            self.page.undrawn += usize::from(inside.is_some_and(|f| (0..f.len()).any(|k| f.text(k).is_some_and(says))));
+            self.page.undrawn += usize::from(inside.is_some_and(|f| (0..f.len()).any(|k| f.text(k).is_some_and(|t| says(&t)))));
             return;
         }
         let Some((idx, f)) = held else {
@@ -2359,10 +2371,10 @@ pub fn left_out(src: &Sources<'_>, shown: &view::Shown) -> (usize, bool) {
             && doc.seen(i, clip)
         {
             // The dot before an item of a list is its layout, its number is not.
-            if doc.name(i) == "::marker" && !has_words(t) {
+            if doc.stock_marker(i, &t) {
                 continue;
             }
-            let words = view::spaced(t);
+            let words = view::spaced(&t);
             let said = match b.ax(d, i).filter(|a| !idx.nodes[*a].ignored) {
                 Some(a) => shown.says(idx, a),
                 // Generated text is in the words of the element it belongs to.
@@ -2381,7 +2393,7 @@ pub fn left_out(src: &Sources<'_>, shown: &view::Shown) -> (usize, bool) {
         // The record of a list says nothing of the labels in it.
         let unsaid_group = |b: &Build<'_>, k: usize, clip: Clip| {
             let (doc, says) = (b.doc(d), |k| says(b.doc(d).attr(k, "label").unwrap_or("")));
-            let record = || b.ax(d, k).is_some_and(|a| shown.nodes.contains(&a));
+            let record = || b.ax(d, k).is_some_and(|a| shown.named(idx, a, &view::spaced(doc.attr(k, "label").unwrap_or(""))));
             doc.name(k) == "OPTGROUP" && says(k) && doc.seen(k, clip) && !b.closed_group(d, k) && !record()
         };
         count += usize::from(unsaid_group(&b, i, clip));
@@ -2440,7 +2452,7 @@ fn write(l: &Line, loader: &str, fresh: bool, refs: &mut RefTable) -> String {
         let (part, text) = match s {
             Seg::Text(t) => {
                 // Texts next to each other are one text to a reader.
-                let mut t = std::borrow::Cow::from(t);
+                let mut t = Cow::from(t);
                 while let Some(Seg::Text(next)) = segs.peek() {
                     let t = t.to_mut();
                     if !tight(next) {

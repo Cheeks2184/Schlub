@@ -1,4 +1,4 @@
-// node probe.mjs <schlub>: three rules of the page view, tried on pages made by machine.
+// node probe.mjs <schlub>: four rules of the page view, tried on pages made by machine.
 // Exits with 1 when one is broken. Takes about half a minute. Run it inside a memory limit.
 //
 //  names  a withheld value in every place a name can be made from it: each kind of field,
@@ -8,6 +8,8 @@
 //         hold a mark or a heading that Schlub did not write.
 //  count  random pages where each text is unlike any other. `leftOut` must count every
 //         text that the page view has and the record view has not.
+//  same   controls whose content changes a little: a space, a word, a wrapper, something
+//         nobody sees. A handle must live exactly as long as its line says the same.
 import { createServer } from "node:http";
 import { start } from "./mcp.mjs";
 
@@ -164,5 +166,68 @@ for (let i = 0; i < 150; i++) {
   }
 }
 console.log(`count: 150 pages in two views, ${wrong - until} too low`);
+
+// ---- same
+
+// The low bits of `below` repeat after a few steps, which is too few for choices this small.
+let state = 11;
+const upto = (n) => { state = (state + 0x6d2b79f5) | 0; let x = Math.imul(state ^ (state >>> 15), 1 | state); x ^= x + Math.imul(x ^ (x >>> 7), 61 | x); return ((x ^ (x >>> 14)) >>> 0) % n; };
+const any = (a) => a[upto(a.length)];
+
+const PARTS = ["1", "2", "3", "23", "12", "Order", "USD", "a", "✓", "é", "1,5"];
+const JOINS = [
+  "", "", " ", " ", "&nbsp;", "<br>", "<wbr>", "<img hidden>", "<input hidden>", "<i style='display:none'>9</i>", "<i style='visibility:hidden'>9</i>", 
+  "<i></i>", "<i> </i>", "<i style='display:inline-block'></i>", "<i style='display:inline-block;width:20px'></i>", "<svg width=9 height=9><rect width=9 height=9 /></svg>", "<img width=9 height=9>", "<!-- -->", "<div></div>",
+];
+// Nobody sees these, but the browser puts them in a name that it makes of the text, and a
+// changed name ends a handle in every view. So only where the name is the author's.
+const UNSEEN = ["\u200b", "<i style='opacity:0'>9</i>"];
+const WRAPS = [
+  (t) => t, (t) => t, (t) => `<b>${t}</b>`, (t) => `<mark>${t}</mark>`, (t) => `<b style="margin-left:12px">${t}</b>`, (t) => `<b style="padding:0 1px">${t}</b>`, (t) => `<div>${t}</div>`,
+  (t) => `<b style="display:inline-block">${t}</b>`, (t) => `<b class="pre">${t}</b>`, (t) => `<b class="post">${t}</b>`, (t) => `<b class="count">${t}</b>`, (t) => `<sup>${t}</sup>`, (t) => `<b style="float:right">${t}</b>`, (t) => `<i><b>${t}</b></i>`,
+];
+const piece = (named) => [any(named ? [...JOINS, ...UNSEEN] : JOINS), any(WRAPS), any(PARTS)];
+const html = (c) => c.map(([j, w, t]) => j + w(t)).join("");
+const HOLDERS = [
+  (w, c) => `<button aria-label="Open" class="t" style="width:${w}px">${c}</button>`, (w, c) => `<button class="t" style="width:${w}px">${c}</button>`,
+  (w, c) => `<div onclick="1" class="t" style="width:${w}px">${c}</div>`, (w, c) => `<a href="/go" aria-label="Open" class="t" style="display:block;width:${w}px">${c}</a>`,
+];
+const from = wrong;
+let [lived, ended] = [0, 0];
+for (let i = 0; i < 60; i++) {
+  const now = [], next = [];
+  for (let k = 0; k < 30; k++) {
+    const hold = any(HOLDERS), named = hold(0, "").includes("aria-label");
+    const c = Array.from({ length: 2 + upto(3) }, () => piece(named)), d = c.map((p) => [...p]);
+    // One thing changes, or nothing but the elements are made anew.
+    const [at, what] = [upto(c.length), upto(4)];
+    if (what < 3) d[at][what] = piece(named)[what];
+    now.push(hold(40 + 20 * upto(12), html(c)));
+    next.push(html(d));
+  }
+  const style = `<style>.pre::before{content:"Nr. "} .post::after{content:"%"} .count{counter-increment:n} .count::before{content:"(" counter(n) ") "}</style>`;
+  const swap = `<button id="swap">Swap</button><script>swap.onclick = () => document.querySelectorAll(".t").forEach((e, k) => { e.innerHTML = ${JSON.stringify(next)}[k]; });</script>`;
+  await open(`/same-${i}`, style + swap + now.map((h, k) => `<h3>At ${k}</h3>${h}`).join("\n"));
+  const read = async () => (await whole()).split(/^### At \d+$/m).slice(1).map((part) => {
+    const at = part.match(/\[(e\d+) (button|clickable|link)/);
+    // What the line says, without its number. Beside a name a mere symbol is a state, and
+    // the same words may stand in the mark or after it.
+    const said = part.replace(/\[e\d+ /g, "").replace(/ shows "[^"a-zé0-9]*"/gi, "").replace(/ shows "([^"]*)"(.*?\])/, "$2 $1")
+      .replace(/["\]]/g, " ").replace(/\s+/g, " ").trim();
+    return { ref: at?.[1], said };
+  });
+  const a = await read();
+  await ok("act", { kind: "click", target: { role: "button", name: "Swap" } });
+  const b = await read();
+  if (a.length !== 30 || b.length !== 30) say("same:", i, a.length, b.length, "parts read");
+  a.forEach((x, k) => {
+    // A space beside a symbol tells no words apart: both answers are right then.
+    const loose = (t) => t.replace(/ ?([✓%.,()]) ?/g, "$1");
+    const kept = x.ref === b[k].ref;
+    if (kept ? loose(x.said) !== loose(b[k].said) : x.said === b[k].said) say("same:", i, k, kept ? "kept" : "ended", JSON.stringify(x.said), "->", JSON.stringify(b[k].said), "\n   ", now[k], "\n   ", next[k]);
+    kept ? lived++ : ended++;
+  });
+}
+console.log(`same: ${lived} handles lived and ${ended} ended, ${wrong - from} wrongly`);
 await schlub.close();
 process.exit(wrong ? 1 : 0);

@@ -22,29 +22,29 @@ The first column is the [review's own probe](../../architecture-review/README.md
 
 | Page | A0 | Page view | Answer, bytes: A0, page | Peak memory: A0, page |
 | --- | --- | --- | --- | --- |
-| booking | 1.8 / 2.9 | 2.1 / 2.9 | 739, 624 | 7 MB, 7 MB |
-| dashboard | 1.6 / 2.2 | 1.6 / 2.8 | 393, 502 | 6 MB, 6 MB |
-| table | 7.9 / 10.4 | 10.2 / 12.6 | 2,618, 2,172 | 10 MB, 9 MB |
-| plainTable | 1.3 / 2.1 | 1.5 / 3.1 | 334, 331 | 6 MB, 6 MB |
-| article | 3.7 / 5.4 | 5.9 / 6.6 | 2,126, 6,783 | 8 MB, 8 MB |
-| widgets | 1.4 / 2.2 | 2 / 2.9 | 347, 464 | 6 MB, 6 MB |
-| inlineError | 1.8 / 2.8 | 2.1 / 2.9 | 532, 408 | 6 MB, 6 MB |
-| inlineResult | 1.1 / 1.8 | 1.1 / 2.2 | 401, 353 | 6 MB, 6 MB |
-| toast | 1.3 / 2.2 | 1.3 / 2.3 | 450, 365 | 6 MB, 6 MB |
-| newPage | 1.4 / 2.3 | 1.8 / 2.5 | 387, 353 | 6 MB, 6 MB |
-| frame | 2.1 / 3.1 | 2.7 / 3.5 | 537, 438 | 6 MB, 6 MB |
-| 1,000 rows | 201.4 / 228.6 | 245 / 280.5 | 4,987, 7,573 | 81 MB, 79 MB |
-| 3,000 plain rows | 321.4 / 383.8 | 393.5 / 431.6 | 444, 7,586 | 132 MB, 133 MB |
-| 50,000 nodes | 2.1 / 783.4 (refused) | 294.9 / 1070 | 575, 7,676 | 22 MB, 100 MB |
-| 10,000 buttons in a line | 562.1 / 617.3 | 648.1 / 726.4 | 4,629, 6,892 | 228 MB, 229 MB |
-| one 5 MB text | 0.4 / 2283.6 (refused) | 81.8 / 2364.4 | 575, 6,506 | 22 MB, 47 MB |
-| nested 400 deep | 6.7 / 10.8 | 8.2 / 13.9 | 482, 449 | 8 MB, 8 MB |
-| changes without end | 9.2 / 15.6 | 51.7 / 68.3 | 4,943, 5,898 | 10 MB, 13 MB |
-| 1,000 frames | 170.8 / 361.4 | 261.9 / 505.1 | 5,599, 7,542 | 20 MB, 36 MB |
+| booking | 1.9 / 2.5 | 2.2 / 3.4 | 739, 624 | 7 MB, 7 MB |
+| dashboard | 1.4 / 2.2 | 1.3 / 2.9 | 393, 502 | 6 MB, 6 MB |
+| table | 7.9 / 9.7 | 9.8 / 11.5 | 2,618, 2,172 | 10 MB, 9 MB |
+| plainTable | 1.2 / 1.9 | 1.5 / 2.5 | 334, 331 | 6 MB, 6 MB |
+| article | 3.8 / 6.1 | 5.8 / 6.9 | 2,126, 6,783 | 8 MB, 8 MB |
+| widgets | 2.1 / 3 | 1.4 / 1.9 | 347, 464 | 6 MB, 6 MB |
+| inlineError | 1.2 / 2 | 1.9 / 2.6 | 532, 408 | 6 MB, 6 MB |
+| inlineResult | 0.9 / 1.7 | 1 / 1.9 | 401, 353 | 6 MB, 6 MB |
+| toast | 1.1 / 2.2 | 1.3 / 2.7 | 450, 365 | 6 MB, 6 MB |
+| newPage | 1.1 / 1.8 | 0.8 / 1.5 | 387, 353 | 6 MB, 6 MB |
+| frame | 1.7 / 2.5 | 1.6 / 3 | 537, 438 | 6 MB, 6 MB |
+| 1,000 rows | 187.4 / 207.5 | 223.2 / 251.8 | 4,987, 7,573 | 81 MB, 79 MB |
+| 3,000 plain rows | 309.9 / 357.6 | 389.9 / 427.8 | 444, 7,586 | 132 MB, 133 MB |
+| 50,000 nodes | 2.1 / 782.5 (refused) | 296.6 / 1083.7 | 575, 7,676 | 22 MB, 100 MB |
+| 10,000 buttons in a line | 549.9 / 598.6 | 662 / 721.7 | 4,629, 6,892 | 228 MB, 229 MB |
+| one 5 MB text | 0.4 / 2300.5 (refused) | 83 / 2361.8 | 575, 6,506 | 22 MB, 47 MB |
+| nested 400 deep | 5.7 / 14.3 | 9.5 / 16.3 | 482, 449 | 8 MB, 8 MB |
+| changes without end | 10.8 / 14.7 | 50.1 / 70.6 | 5,199, 5,232 | 10 MB, 13 MB |
+| 1,000 frames | 172.6 / 405.1 | 253.2 / 433.2 | 5,599, 7,542 | 20 MB, 37 MB |
 
-- **Slower by up to 2.3 ms on ordinary pages, and by 15% to 53% on the large tables, the long line and the many frames.** The deeply nested page takes 1.5 ms more, the one that never stops changing 43 ms more. That is above the 10% at which the plan asks for a reason. The view reads two things where A0 reads one: the accessibility tree and the layout snapshot. The snapshot is the smaller part, about a quarter of the tree's time and a sixth of its size. On the page that never stops changing it reads up to three times, to give as many controls a handle as it can.
+- **Slower by up to 2 ms on ordinary pages, and by 19% to 47% on the large tables, the long line and the many frames.** The deeply nested page takes 4 ms more, the one that never stops changing 39 ms more. That is above the 10% at which the plan asks for a reason. The view reads two things where A0 reads one: the accessibility tree and the layout snapshot. The snapshot is the smaller part, about a quarter of the tree's time and a sixth of its size. On the page that never stops changing it reads up to three times, to give as many controls a handle as it can.
 - **Two of the large pages were refused before** (`budget_exceeded`) and are now read, without handles. Most of their first read is the attempt to read the tree, in both builds.
-- **Memory** of Schlub's own process is A0's on ordinary pages and on large tables. It is 16 MB more with 1,000 frames and 25 to 78 MB more where A0 refuses.
+- **Memory** of Schlub's own process is A0's on ordinary pages and on large tables. It is 17 MB more with 1,000 frames and 25 to 78 MB more where A0 refuses.
 
 ## A defect found on the way
 
@@ -88,9 +88,9 @@ The rule is written at `roleless` in `src/browser/page.rs`. It costs nothing bey
 
 ## Tests
 
-`tests/s13b_page_view.rs` (16, with Chrome) and unit tests in `browser::page`, `browser::refs` and `adapter::mcp`. Checked that they fail without the code they cover. For the first version the escape for page text, the withholding of a value without an accessibility node, the row count at a cut and the count of undrawn text were each removed. For the second review's fixes eight were: withholding by place, names made without values, the surroundings of a scoped read, the comparison of drawn words, rows that hold lines of their own, the cut at the page limit, the count of `aria-hidden` text and of repeated labels. For the third review's fixes thirteen were, one for each rule that changed, ten for the fourth's and thirteen for the fifth's. Each time the matching test failed.
+`tests/s13b_page_view.rs` (16, with Chrome) and unit tests in `browser::page`, `browser::refs` and `adapter::mcp`. Checked that they fail without the code they cover. For the first version the escape for page text, the withholding of a value without an accessibility node, the row count at a cut and the count of undrawn text were each removed. For the second review's fixes eight were: withholding by place, names made without values, the surroundings of a scoped read, the comparison of drawn words, rows that hold lines of their own, the cut at the page limit, the count of `aria-hidden` text and of repeated labels. For the third review's fixes thirteen were, one for each rule that changed, ten for the fourth's and thirteen for the fifth's and six for its re-check's. Each time the matching test failed.
 
-`node probe.mjs <schlub>` tries three rules on pages made by machine, in half a minute: a withheld value in 459 combinations of field and label, pieces of marks spread over random elements, and the count of what a record view leaves out. On the build the third review read it found 51 names with a value in them and 193 copied headings or marks, and counts that were too low. On this one it finds none.
+`node probe.mjs <schlub>` tries four rules on pages made by machine, in half a minute: a withheld value in 459 combinations of field and label, pieces of marks spread over random elements, and the count of what a record view leaves out. On the build the third review read it found 51 names with a value in them and 193 copied headings or marks, and counts that were too low. On this one it finds none.
 
 The tool list with the switch is within its ceiling of 16,384 bytes with a file grant, and the instructions within 1,024.
 
@@ -178,11 +178,30 @@ A narrower review, of the fourth round's changes and of ordinary pages. Two of t
 | The author's own marker beside a summary was missing | Shown: `Step 1: Bake`. Only the browser's triangle is left out |
 | The sentence of a consent box with a link in it came twice | Once, and the link keeps its handle |
 | `leftOut` did not count a chosen file's name or the groups of a list | It does |
-| Text a stylesheet repeats was copied for each element | Shared, except where it is put together from parts, and there up to 4 MB in all. With 400 elements of 50 KB each, Schlub's process peaks at 59 MB |
+| Text a stylesheet repeats was copied for each element | Shared, and put together only while it is read |
 
 The automated review on the pull request found one more, and a serious one: a control whose mark is longer than a line, followed in the same line by a text longer than a line, ended the controller. Any page could do that to a session with the switch on. Fixed, with a test that stops on the old code.
 
+### Re-check of the fifth round, eight more
+
+The fixes of the fifth round were read again by themselves. Three of the four blockers had one cause: the comparison behind a handle read the page by rules of its own, a little different from those that write the line.
+
+| Defect | Now |
+| --- | --- |
+| A picture nobody sees between two digits counted as a space, so `Invoice 123 USD` and `Invoice 1 23 USD` were the same | A line and its handle use the same rules for where a space stands. Another line break, or a hidden element, changes neither |
+| `Order…` in a stylesheet was taken for a cut, and the number after it was lost | Nothing is cut there any more |
+| A consent box named `Pay 12 3 USD today.` hid the sentence `Pay 1 23 USD today.` beside it, and a link in it lost its own words | Spaces count when a name was given by the author. A control in a label keeps its text |
+| The limit on copied text was itself exceeded | There is no copy to limit |
+| A button that became narrower ended its handle | See the first |
+| The tooltip of a symbol that the line tells by its label ended its handle | Only the one that is shown counts |
+| A group with another name than its label was not counted in `leftOut` | It is |
+| The author's `⚠` beside a summary was missing | Shown. Only the browser's own triangle and dots are left out |
+
+`probe.mjs` has a fourth part since: 1,800 controls whose content changes a little, in a space, a word, a wrapper or something nobody sees. A handle must live exactly as long as its line says the same. It finds 73 wrong ones in the build before the fifth round, 25 in the one after it, and none now.
+
 ## Found on main, not changed here
+
+A button is refused as covered by itself when the click would land on text from a stylesheet ([issue #40](https://github.com/Cheeks2184/Schlub/issues/40)). Nothing is sent.
 
 The semantic view shows a card number in two places where the page view withholds it. Changing the older view changes a default answer, so both wait for the maintainer.
 

@@ -559,11 +559,16 @@ async fn a_handle_lasts_as_long_as_what_its_line_said() {
         "button \"Delivery\" shows \"Shipping\"",
         "button \"Find\"",
     ];
-    let stay = stay.map(of);
+    let mut stay = stay.map(of).to_vec();
+    // An element nobody sees between two digits, and the tooltip of a symbol
+    // that the line tells by its label.
+    stay.extend(["button \"Ticket\" shows \"Seat 12\"", "clickable \"⚙\" titled \"Alerts\""].map(of));
     // Words between other spaces, with and without a space character. A text
     // where there was none. Another symbol where there is no name.
-    let go =
-        ["button \"Pay\" shows \"Invoice 1 23 USD\"", "button \"Book\" shows \"1 23\"", "button \"Review\"", "clickable \"🗑\""].map(of);
+    let go = ["button \"Pay\" shows \"Invoice 1 23 USD\"", "button \"Book\" shows \"1 23\"", "button \"Review\"", "clickable \"🗑\""];
+    let mut go = go.map(of).to_vec();
+    // No space where nobody sees what stands between. A number that a stylesheet counts.
+    go.extend(["button \"Total\" shows \"Sum 123 USD\"", "button \"Open\" shows \"Order…17: Show the details"].map(of));
     h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Small things"}})).await;
     for r in stay.iter().chain(&go) {
         h.ok("act", json!({"kind": "click", "target": {"ref": r}})).await;
@@ -589,6 +594,12 @@ async fn a_text_is_said_once_or_counted() {
     assert!(page.contains("checkbox \"I accept the terms.\" unchecked]") && page.contains("link \"terms\" /terms]"), "{page}");
     assert_eq!(page.matches("I accept").count(), 1, "{page}");
     assert!(page.contains("button \"Bake\" shows \"Step 1: Bake\" collapsed]"), "{page}");
+    // A name of its own is not the sentence beside it, if only by a space.
+    assert!(page.contains("checkbox \"Pay 12 3 USD today.\" unchecked] Pay 1 23 USD [e"), "{page}");
+    assert!(page.contains("link \"Read\" shows \"to pay monthly\""), "{page}");
+    assert!(page.contains("button \"Backup\" shows \"⚠ Backup\" collapsed]"), "{page}");
+    let s = h.ok("observe", json!({"view": "structure", "scope": {"css": "nav"}})).await;
+    assert_eq!(s["leftOut"]["texts"], 1, "a group named otherwise than it is labelled: {s}");
     // The groups of a list tell its choices apart, also where the chosen one is
     // withheld.
     let trip = page.split("listbox \"Trip\" value withheld]").nth(1).unwrap_or_else(|| panic!("{page}"));

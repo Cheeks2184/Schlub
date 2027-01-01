@@ -258,21 +258,28 @@ document.getElementById('wide').innerHTML = Array.from({length: 60}, (_, i) => '
 document.getElementById('tall').innerHTML = Array.from({length: 5}, (_, i) => `<tr><td>r${i}</td><td><iframe height="40" srcdoc="${'<p>a line of its own</p>'.repeat(40)}"></iframe></td></tr>`).join('');</script>"##;
 
 /// "Small things" changes what does not matter, "Other things" what does.
-const SAME: &str = r##"<style>button,a,div{margin:4px} .badge{margin-left:12px} #step::marker{content:"Step 1: "}</style><h1>Same</h1>
+const SAME: &str = r##"<style>button,a,div{margin:4px} .badge{margin-left:12px} #step::marker{content:"Step 1: "} #backup::marker{content:"⚠ "} #item{counter-reset:item 17} #item::before{content:"Order…" counter(item) ": "}</style><h1>Same</h1>
 <button id="inbox" aria-label="Inbox" title="1 unread">Inbox</button><div id="reports" title="3 new" onclick="void 0">Reports</div>
 <button id="star" aria-label="Star this"><svg width="20" height="20"><circle cx="10" cy="10" r="9"/></svg></button>
 <a id="plain" href="/apple" onclick="event.preventDefault()">Apple</a><details id="more"><summary aria-label="Delivery">Shipping</summary><p>Two days</p></details>
 <button id="split" aria-label="Find">Find mugs</button>
 <button id="invoice" aria-label="Pay">Invoice 1 23 USD</button><button id="seats" aria-label="Book"><b>1</b><b class="badge">23</b></button>
 <button id="review" aria-label="Review"><svg width="20" height="20"><circle cx="10" cy="10" r="9"/></svg></button><div id="bin" onclick="void 0">🗑</div>
+<button id="ticket" aria-label="Ticket">Seat 12</button><div id="gear" aria-label="Alerts" title="1 unread" onclick="void 0">⚙</div>
+<button id="sum" aria-label="Total">Sum 1<img hidden>23 USD</button><button id="item" aria-label="Open">Show the details of this purchase and of all the others</button>
 <button id="small">Small things</button><button id="other">Other things</button>
 <section><label><input type="checkbox">I accept the <a href="/terms">terms</a>.</label></section>
+<label><input type="checkbox" aria-label="Pay 12 3 USD today.">Pay 1 23 USD <a href="/today">today</a>.</label>
+<label><input type="checkbox" aria-label="I agree">I agree <a href="/more" aria-label="Read">to pay monthly</a></label>
+<details><summary id="backup">Backup</summary></details><nav><select size="2" aria-label="Side"><optgroup label="North" aria-label="Group"><option>Tromsø</optgroup></select></nav>
 <label>Photo <input type="file" id="photo"></label><details><summary id="step">Bake</summary></details>
 <form><select size="4" aria-label="Way"><optgroup label="There"><option>London</optgroup><optgroup label="Back"><option>London</optgroup></select></form>
 <iframe title="Trip" srcdoc="<select aria-label=Trip size=4><optgroup label=Outbound><option>London</optgroup><optgroup label=Return><option selected>London</optgroup></select>"></iframe>
 <script>small.onclick = () => { inbox.title = '2 unread'; reports.title = '4 new'; star.textContent = '★'; plain.href = '/apple?t=1#top';
-  more.open = true; split.innerHTML = 'Find <mark>mu</mark>gs'; };
-other.onclick = () => { invoice.textContent = 'Invoice 12 3 USD'; seats.innerHTML = '<b>12</b><b class="badge">3</b>'; review.textContent = 'Order 42'; bin.textContent = '✎'; };
+  more.open = true; split.innerHTML = 'Find <mark>mu</mark>gs';
+  ticket.innerHTML = 'Seat 1<img hidden>2'; gear.title = '2 unread'; };
+other.onclick = () => { invoice.textContent = 'Invoice 12 3 USD'; seats.innerHTML = '<b>12</b><b class="badge">3</b>'; review.textContent = 'Order 42'; bin.textContent = '✎';
+  sum.textContent = 'Sum 1 23 USD'; item.style.counterReset = 'item 42'; };
 const t = new DataTransfer(); t.items.add(new File(['x'], 'cat.jpg')); photo.files = t.files;</script>"##;
 
 const DRAWN: &str = r##"<style>.rate::after{content:"%"} .price::before{content:"$"} .price::after{content:" per year"} .step li::marker{content:"Step " counter(list-item) ": "}

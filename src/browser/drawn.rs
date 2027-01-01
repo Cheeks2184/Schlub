@@ -80,9 +80,6 @@ impl Rect {
     }
 }
 
-/// Most bytes of generated texts that are put together from parts.
-const MAX_JOINED: usize = 4 * 1024 * 1024;
-
 /// Smallest visible extent, in pixels, of something a person can see. Pages
 /// hide text "for screen readers only" in a 1 × 1 box.
 const MIN_SEEN: f64 = 1.5;
@@ -149,6 +146,14 @@ impl Told {
     }
 }
 
+/// Are two texts that follow each other kept apart by their places alone? Two
+/// words in neighbouring elements often are, by a margin: "Price" and "12" must
+/// not read as "Price12". The page view writes a space there, and a handle
+/// compares by the same rule, or it would know another text than its line says.
+pub fn apart(a: Option<Rect>, b: Option<Rect>) -> bool {
+    a.zip(b).is_some_and(|(a, b)| b.x > a.x + a.w + 1.5 || b.y >= a.y + a.h - 1.0 || b.y + b.h <= a.y + 1.0 || b.x + b.w < a.x)
+}
+
 /// A polynomial digest of a text that can be put together from the digests of
 /// its parts. Not cryptographic, like `index::digest`. Spaces count as one
 /// space between words, wherever they stand: `Invoice 1 23` is not
@@ -166,11 +171,12 @@ struct Words {
     lead: bool,
     trail: bool,
     /// Boxes of the first and the last text, to see a gap that is no space.
-    ends: Option<(Rect, Rect)>,
+    first: Option<Rect>,
+    last: Option<Rect>,
 }
 
 impl Words {
-    const NONE: Words = Words { hash: 0, power: 1, count: 0, worded: false, lead: false, trail: false, ends: None };
+    const NONE: Words = Words { hash: 0, power: 1, count: 0, worded: false, lead: false, trail: false, first: None, last: None };
     /// Nothing but a space: the edge of a block, a picture, a field.
     const SPACE: Words = Words { lead: true, trail: true, ..Words::NONE };
     /// A prime, 2^61 - 1.
@@ -202,8 +208,12 @@ impl Words {
             }
             w.push(c);
         }
-        w.ends = at.filter(|_| w.count > 0).map(|r| (r, r));
-        w
+        w.at(at)
+    }
+
+    fn at(self, at: Option<Rect>) -> Words {
+        let at = at.filter(|_| self.count > 0);
+        Words { first: at, last: at, ..self }
     }
 
     fn then(self, o: Words) -> Words {
@@ -213,14 +223,8 @@ impl Words {
         if o.count == 0 {
             return Words { trail: self.trail || o.lead, ..self };
         }
-        // Side by side with a margin between them, as `page::Sink` reads it.
-        // Not for a text on the next line: where a line breaks is no change.
-        let apart = self.ends.zip(o.ends).is_some_and(|((_, a), (b, _))| {
-            let beside = b.y < a.y + a.h - 1.0 && a.y < b.y + b.h - 1.0;
-            beside && (b.x > a.x + a.w + 1.5 || b.x + b.w < a.x - 1.5)
-        });
         let mut w = self;
-        if self.trail || o.lead || apart {
+        if self.trail || o.lead || apart(self.last, o.first) {
             w.push(' ');
         }
         Words {
@@ -230,7 +234,8 @@ impl Words {
             worded: w.worded || o.worded,
             lead: self.lead,
             trail: o.trail,
-            ends: self.ends.zip(o.ends).map(|(a, b)| (a.0, b.1)),
+            first: self.first,
+            last: o.last,
         }
     }
 }
@@ -282,7 +287,7 @@ pub struct Doc<'a> {
     selected: Vec<bool>,
     pseudo: Vec<bool>,
     /// All the text of each generated element.
-    joined: HashMap<u32, Cow<'a, str>>,
+    parts: HashMap<u32, Vec<u32>>,
     closed_root: Vec<bool>,
     /// Nodes in a shadow tree, open or closed. Their roots are not in the
     /// snapshot: what stands in one is a child of its host.
@@ -379,29 +384,19 @@ impl<'a> Doc<'a> {
             }
         }
         // What a stylesheet writes may have a row for each part of it: "Step ",
-        // the number and ": ". A text node has all its text in one. The snapshot
-        // holds a text once however many elements show it, so only one that has
-        // to be put together is copied, and not more than `MAX_JOINED` in all.
+        // the number and ": ". A text node has all its text in one. Only the
+        // rows are noted: a stylesheet can give one long text to thousands of
+        // elements, and the snapshot holds it once.
         let pseudo = flags(&n["pseudoType"]);
-        let mut joined: HashMap<u32, Cow<'a, str>> = HashMap::new();
-        let mut copied = 0;
+        let mut parts: HashMap<u32, Vec<u32>> = HashMap::new();
         for (row, i) in list(&l["nodeIndex"]).iter().enumerate() {
-            if let (Some(i), Some(t)) = (i.as_u64().filter(|i| pseudo.get(*i as usize) == Some(&true)), texts.get(row)) {
-                let all = joined.entry(i as u32).or_default();
-                if all.is_empty() {
-                    *all = Cow::Borrowed(*t);
-                } else if !t.is_empty() && !all.ends_with('…') {
-                    let more = if matches!(all, Cow::Owned(_)) { t.len() } else { all.len() + t.len() };
-                    copied += more;
-                    // (A cut is said by its ellipsis, as everywhere.)
-                    if copied <= MAX_JOINED {
-                        all.to_mut().push_str(t);
-                    } else if all.len() <= MAX_JOINED {
-                        all.to_mut().push('…');
-                    }
-                }
+            if let Some(i) = i.as_u64().filter(|i| pseudo.get(*i as usize) == Some(&true))
+                && texts.get(row).is_some_and(|t| !t.is_empty())
+            {
+                parts.entry(i as u32).or_default().push(row as u32);
             }
         }
+        parts.retain(|_, rows| rows.len() > 1);
         // And it stands first in the element, whatever its place: only what comes
         // after the content is read after it.
         for p in 0..len {
@@ -431,7 +426,7 @@ impl<'a> Doc<'a> {
             checked: flags(&n["inputChecked"]),
             selected: flags(&n["optionSelected"]),
             pseudo,
-            joined,
+            parts,
             closed_root,
             shadow,
             editor: Vec::new(),
@@ -503,42 +498,42 @@ impl<'a> Doc<'a> {
         let mut sums = vec![Words::NONE; len];
         // A long text that a stylesheet repeats is digested once.
         let mut known: HashMap<(*const u8, usize), Words> = HashMap::new();
-        let mut of = |t: &str, at: Option<Rect>| {
+        // (One put together from parts is a copy, whose address says nothing.)
+        let mut of = |t: &Cow<'a, str>, at: Option<Rect>| {
+            let Cow::Borrowed(t) = t else { return Words::of(t, at) };
             if t.len() < 1024 {
                 return Words::of(t, at);
             }
-            let w = *known.entry((t.as_ptr(), t.len())).or_insert_with(|| Words::of(t, None));
-            Words { ends: at.filter(|_| w.count > 0).map(|r| (r, r)), ..w }
+            known.entry((t.as_ptr(), t.len())).or_insert_with(|| Words::of(t, None)).at(at)
         };
         for i in (0..len).rev() {
             if matches!(self.names[i], "INPUT" | "TEXTAREA" | "SELECT") || self.editor[i] {
-                sums[i] = Words::SPACE;
+                // Its line has a mark there, if it is drawn.
+                sums[i] = if self.style(i).is_some() { Words::SPACE } else { Words::NONE };
                 continue;
             }
             let from = self.parent(i).map_or(Clip::OPEN, |p| clips[p]);
             let mut sum = match self.text(i) {
-                // Chrome's own triangle turns when its box is opened.
-                Some(t) if self.disclosure(i, t) => Words::NONE,
+                // The triangle of a summary turns when its box is opened.
+                Some(t) if self.names[i] == "::marker" && !t.chars().any(char::is_alphanumeric) => Words::NONE,
                 // A space at the end of a line has no width, and is one still.
-                Some(t) if self.seen(i, from) || t.trim().is_empty() => of(t, self.rect(i)),
+                Some(t) if self.seen(i, from) || t.trim().is_empty() => of(&t, self.rect(i)),
                 _ => Words::NONE,
             };
             for k in self.kids(i) {
                 sum = sum.then(sums[k]);
             }
-            let flows = self.is_text(i) || self.style(i).is_none_or(|s| matches!(s.display, "inline" | "contents"));
-            if !flows || matches!(self.names[i], "BR" | "IMG" | "svg" | "CANVAS" | "VIDEO" | "IFRAME") {
+            // Where `page::Build::walk` ends a line, leaves a gap or puts a mark.
+            let mark = matches!(self.names[i], "IMG" | "CANVAS" | "VIDEO" | "AUDIO" | "IFRAME") && self.seen(i, from);
+            if !self.flows(i) || mark {
                 sum = Words::SPACE.then(sum).then(Words::SPACE);
             }
             sums[i] = sum;
         }
-        let told = |i: usize| {
-            let own = ["aria-label", "title"].iter().filter_map(|a| self.attr(i, a));
-            Told {
-                text: Some(sums[i].hash),
-                words: Some(if sums[i].worded { sums[i].hash } else { 0 }),
-                label: Some(own.fold(0, |h: u64, v| h.rotate_left(17) ^ super::index::digest(v))),
-            }
+        let told = |i: usize| Told {
+            text: Some(sums[i].hash),
+            words: Some(if sums[i].worded { sums[i].hash } else { 0 }),
+            label: Some(self.label(i).map_or(0, super::index::digest)),
         };
         (0..len).map(|i| (self.has_box(i) || sums[i].count > 0).then(|| told(i))).collect()
     }
@@ -587,19 +582,30 @@ impl<'a> Doc<'a> {
     }
 
     /// Text as drawn, or `None` when the node has no box.
-    pub fn text(&self, i: usize) -> Option<&str> {
-        if let Some(t) = self.joined.get(&(i as u32)) {
-            return Some(t);
+    pub fn text(&self, i: usize) -> Option<Cow<'a, str>> {
+        if let Some(rows) = self.parts.get(&(i as u32)) {
+            return Some(rows.iter().filter_map(|r| self.texts.get(*r as usize).copied()).collect::<String>().into());
         }
-        self.laid[i].and_then(|r| self.texts.get(r as usize).copied())
+        self.laid[i].and_then(|r| self.texts.get(r as usize).copied()).map(Cow::from)
     }
 
-    /// The browser's own triangle beside a `<summary>`. A marker with words in
-    /// it is its author's.
-    pub fn disclosure(&self, i: usize, text: &str) -> bool {
-        self.names[i] == "::marker"
-            && self.parent(i).is_some_and(|p| self.names[p] == "SUMMARY")
-            && !text.chars().any(char::is_alphanumeric)
+    /// Does a marker have the browser's own shape, and not one of its author's?
+    /// The triangle beside a `<summary>`, the dot before an item of a list.
+    pub fn stock_marker(&self, i: usize, text: &str) -> bool {
+        self.names[i] == "::marker" && matches!(text.trim(), "" | "▸" | "▾" | "◂" | "▴" | "•" | "◦" | "▪")
+    }
+
+    /// Does the text around an element go on beside it, without a space?
+    pub fn flows(&self, i: usize) -> bool {
+        let inline = |s: Style<'_>| matches!(s.display, "inline" | "contents") || s.display.starts_with("ruby");
+        self.is_text(i) || (self.names[i] != "BR" && self.style(i).is_none_or(inline))
+    }
+
+    /// What its author calls an element that has no text and no name: the first
+    /// of these attributes with words in it, or else with anything.
+    pub fn label(&self, i: usize) -> Option<&'a str> {
+        let all = || ["aria-label", "title", "value", "alt"].iter().filter_map(|a| self.attr(i, a));
+        all().find(|v| v.chars().any(char::is_alphanumeric)).or_else(|| all().find(|v| !v.trim().is_empty()))
     }
 
     /// An element whose content the browser has not laid out because it is far
@@ -815,9 +821,9 @@ mod tests {
             assert_eq!(w.hash, of("1 23").hash);
         }
         assert_eq!(a.then(b).hash, of("12").then(of("3")).hash);
-        // So does a margin between two texts side by side, not a new line.
+        // So does a margin between two texts, and a new line.
         let at = |x: f64, y: f64| Some(Rect { x, y, w: 10.0, h: 10.0 });
         let beside = |x, y| Words::of("1", at(0.0, 0.0)).then(Words::of("23", at(x, y))).hash;
-        assert_eq!((beside(10.0, 0.0), beside(20.0, 0.0), beside(0.0, 12.0)), (of("123").hash, of("1 23").hash, of("123").hash));
+        assert_eq!((beside(10.0, 0.0), beside(20.0, 0.0), beside(0.0, 12.0)), (of("123").hash, of("1 23").hash, of("1 23").hash));
     }
 }
