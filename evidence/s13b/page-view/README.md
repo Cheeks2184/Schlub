@@ -88,7 +88,7 @@ The rule is written at `roleless` in `src/browser/page.rs`. It costs nothing bey
 
 ## Tests
 
-`tests/s13b_page_view.rs` (20, with Chrome) and unit tests in `browser::page`, `browser::told`, `browser::refs` and `adapter::mcp`. Checked that they fail without the code they cover. For the first version the escape for page text, the withholding of a value without an accessibility node, the row count at a cut and the count of undrawn text were each removed. For the second review's fixes eight were: withholding by place, names made without values, the surroundings of a scoped read, the comparison of drawn words, rows that hold lines of their own, the cut at the page limit, the count of `aria-hidden` text and of repeated labels. For the third review's fixes thirteen were, one for each rule that changed, ten for the fourth's and thirteen for the fifth's, six for its re-check's, fourteen for the third look's, sixteen for the fourth's, six for the fifth's, six for the sixth's and eighteen for the seventh's. Each time the matching test failed, or the check in the debug build stopped it.
+`tests/s13b_page_view.rs` (21, with Chrome) and unit tests in `browser::page`, `browser::told`, `browser::refs` and `adapter::mcp`. Checked that they fail without the code they cover. For the first version the escape for page text, the withholding of a value without an accessibility node, the row count at a cut and the count of undrawn text were each removed. For the second review's fixes eight were: withholding by place, names made without values, the surroundings of a scoped read, the comparison of drawn words, rows that hold lines of their own, the cut at the page limit, the count of `aria-hidden` text and of repeated labels. For the third review's fixes thirteen were, one for each rule that changed, ten for the fourth's and thirteen for the fifth's, six for its re-check's, fourteen for the third look's, sixteen for the fourth's, six for the fifth's, six for the sixth's, eighteen for the seventh's and thirteen for the eighth's. Each time the matching test failed, or the check in the debug build stopped it.
 
 `node probe.mjs <schlub>` tries seven rules on pages made by machine, in about a minute: a withheld value in 527 combinations of field and label, pieces of marks spread over random elements, the count of what a record view leaves out, the life of a handle while the content around it changes, labels beside fields with almost the same name, cards read alone and with the whole page, and captions, typed texts and choices in elements with any role and name. On the build the third review read it found 51 names with a value in them and 193 copied headings or marks, and counts that were too low. On this one it finds none.
 
@@ -283,6 +283,27 @@ The same causes were then looked for in other places. Found and fixed: text type
 The probe has a seventh part for this: 600 elements that draw a text from an attribute, from what is typed or for a choice, with any role and a name that is nearly the same, much longer or none. What the page's own script reads as the text must be in the line to the letter. In the build before, one run finds 217 breaches. Here none.
 
 One thing is accepted: where the layout snapshot has no drawn text (captions of `<input>`, choices, hints), capitals set by a stylesheet are not known, and the text is written as its author wrote it.
+
+### Eighth look, six more and one declined
+
+The six of the seventh look were confirmed as fixed. Three blockers and three smaller ones were new.
+
+| Defect | Now |
+| --- | --- |
+| A list that stands open showed only its chosen one if its author called it a menu, or behind a dialog | Whether a list stands open is told by what makes the browser draw it so, not by its role. Its choices are written with or without a handle |
+| The record views did not count the caption of a button, a hint or a chosen text that their records do not say | `leftOut` counts them, and text typed in a field whose record has no value |
+| A hint of symbols alone (`€`, `__/__/____`) was dropped | Any hint that can be seen is written, also in an empty password field |
+| A value of 1 counted as said by "Maximum 1,250" | A value is left to the text after the mark only if the two are the same |
+| The choices of a closed list that its author calls a button were neither listed nor counted | Listed like those of any closed list |
+| A name cut at 1,024 bytes did not say so | It ends in `…` |
+
+Found while fixing them: a page with a visible field marked `aria-hidden` was said to keep changing, and was read three times. The browser has no entry for such a field, so it is shown without a handle and the note is gone.
+
+**Declined:** a button with the role of a picker (`<input type="button" role="combobox" value="Order 217">`) keeps its handle when another value is chosen in it. That is the rule for every field, and the same as for a native list: the handle stands for the picker, and its line writes what is chosen as a value (`= "Order 217"`), not as what the control is. Ending it would end the handle of every picker each time it is used.
+
+The probe's seventh part has hints and open lists of any role since. It reads a quarter of its pages behind a dialog, and compares `leftOut` with what the record views do not say.
+
+What the browser itself writes in an empty field or a file button is not repeated: "mm/dd/yyyy", "Choose File", "No file chosen".
 
 ## Found on main, not changed here
 

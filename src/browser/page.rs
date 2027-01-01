@@ -39,7 +39,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::drawn::{Clip, Doc, Rect, apart};
 use super::frames::{key, slot_of};
-use super::index::{AxNode, MAX_NAME, MAX_VALUE, NameFrom, PageIndex, digest};
+use super::index::{AxNode, MAX_NAME, MAX_VALUE, NameFrom, PageIndex, cap, digest};
 use super::refs::{ANY_PLACE, RefEntry, RefTable};
 use super::told::{Told, Words};
 use super::view::{self, FieldValue, INTERACTIVE, PageMarks, STATES, VALUE_ROLES};
@@ -424,14 +424,13 @@ fn same_words(name: &str, drawn: &str, given: bool) -> bool {
     if given { squeeze(name).trim() == squeeze(drawn).trim() } else { unspaced(name) == unspaced(drawn) }
 }
 
-/// Does a text have these words, and not as a part of longer ones? "1" is not
-/// said by "12".
-fn has_whole(text: &str, words: &str) -> bool {
-    let (text, words) = (squeeze(text), squeeze(words));
-    let words = words.trim();
-    let free = |c: Option<char>| c.is_none_or(|c| !c.is_alphanumeric());
-    !words.is_empty()
-        && text.match_indices(words).any(|(at, w)| free(text[..at].chars().next_back()) && free(text[at + w.len()..].chars().next()))
+/// Is a field's value just the text that follows its mark? Only then it may be left
+/// to that: "1" is not said by "Maximum 1,250", nor which of several texts is chosen.
+/// The index may have cut a long value.
+fn value_follows(text: &str, value: &str) -> bool {
+    let cut = value.len() >= MAX_VALUE - 4;
+    let (text, value) = (unspaced(text), unspaced(value));
+    text == value || (cut && text.starts_with(value.trim_end_matches('…')))
 }
 
 fn has_words(s: &str) -> bool {
@@ -1111,13 +1110,20 @@ impl<'a> Build<'a> {
                     .is_some_and(|a| a.split_ascii_whitespace().any(|t| SECRET_TOKENS.iter().any(|s| s.eq_ignore_ascii_case(t)))))
     }
 
-    /// A `<select>` that stands open on the page.
+    /// A `<select>` that stands open on the page, and shows its choices. Told by what
+    /// makes the browser draw it so. Its role may be its author's, and behind a
+    /// dialog it has none.
     fn open_list(&self, d: usize, i: usize) -> bool {
         let doc = self.doc(d);
-        // The role alone may be its author's, on a list that is closed.
-        let open =
-            || doc.attr(i, "multiple").is_some() || doc.attr(i, "size").is_some_and(|n| n.trim().parse::<u32>().is_ok_and(|n| n > 1));
-        doc.name(i) == "SELECT" && open() && self.known(d, i).is_some_and(|n| n.role == "listbox")
+        doc.name(i) == "SELECT"
+            && (doc.attr(i, "multiple").is_some() || doc.attr(i, "size").is_some_and(|n| n.trim().parse::<u32>().is_ok_and(|n| n > 1)))
+    }
+
+    /// A choice in such a list.
+    fn open_choice(&self, d: usize, i: usize) -> bool {
+        let doc = self.doc(d);
+        let list = || doc.parent(i).and_then(|p| if doc.name(p) == "OPTGROUP" { doc.parent(p) } else { Some(p) });
+        doc.name(i) == "OPTION" && list().is_some_and(|l| self.open_list(d, l))
     }
 
     /// What is withheld in element `i` if it is a field whose value is: see
@@ -1358,6 +1364,15 @@ impl<'a> Build<'a> {
         if name.is_empty() { title } else { name }
     }
 
+    /// The name as a mark has it: the index cuts a long one without a word.
+    fn name_said(&mut self, d: usize, i: usize) -> String {
+        let mut name = self.name(d, i);
+        if name.len() + 4 > MAX_NAME {
+            name.push('…');
+        }
+        name
+    }
+
     /// Is node `i` strictly inside node `of`?
     fn within(&self, d: usize, i: usize, of: usize) -> bool {
         let mut at = self.doc(d).parent(i);
@@ -1405,6 +1420,7 @@ impl<'a> Build<'a> {
             "BUTTON" | "SELECT" | "TEXTAREA" | "SUMMARY" => true,
             "INPUT" => doc.has_box(i),
             "A" | "AREA" => doc.attr(i, "href").is_some(),
+            "OPTION" => self.open_choice(d, i),
             _ => false,
         };
         by_tag
@@ -1585,7 +1601,7 @@ impl<'a> Build<'a> {
             _ if self.trial.is_some() && self.native(d, i) => self.walk_kids(d, i, inner, out),
             // A form field in a field, a choice in a list.
             _ if cx.hush == Hush::All || (cx.hush == Hush::Words && hush.is_none()) => {
-                if self.native(d, i) && (form_field(name) || drop_down) {
+                if self.native(d, i) && (form_field(name) || drop_down || name == "OPTION") {
                     self.control(d, i, cx, inner, block, out);
                 } else if name == "OPTGROUP" {
                     self.group(d, i, cx, inner, out);
@@ -1616,7 +1632,7 @@ impl<'a> Build<'a> {
             _ if matches!(role, "dialog" | "alertdialog") => {
                 let n = node.expect("has a role");
                 out.flush();
-                let name = self.name(d, i);
+                let name = self.name_said(d, i);
                 let title = if name.is_empty() { String::new() } else { format!(" {}", quoted(&name)) };
                 let over = if n.flag("modal") { " over the page" } else { "" };
                 let mut s = self.sub(d, i, inner);
@@ -1652,7 +1668,7 @@ impl<'a> Build<'a> {
                 let n = node.expect("has a role");
                 if doc.seen(i, cx.clip) {
                     let value = if n.value.is_empty() { String::new() } else { format!(" = {}", quoted(&n.value)) };
-                    let says = self.name(d, i);
+                    let says = self.name_said(d, i);
                     let name = if says.is_empty() { String::new() } else { format!(" {}", quoted(&says)) };
                     out.mark(self.mark(format!("{role}{name}{value}")), spoken(&says));
                 }
@@ -1660,7 +1676,7 @@ impl<'a> Build<'a> {
             }
             _ => {
                 if matches!(role, "image" | "img") && doc.seen(i, cx.clip) {
-                    let name = self.name(d, i);
+                    let name = self.name_said(d, i);
                     if name.is_empty() || cx.mute {
                     } else if self.trial.is_some() {
                         out.space();
@@ -1991,6 +2007,20 @@ impl<'a> Build<'a> {
 
     // ---- what can be operated ------------------------------------------------
 
+    /// Does the page keep the element from screen readers? The browser leaves
+    /// some of these out of its tree for good, so reading again finds no more.
+    fn kept_out(&self, d: usize, i: usize) -> bool {
+        let doc = self.doc(d);
+        let mut at = Some(i);
+        while let Some(k) = at {
+            if doc.attr(k, "aria-hidden").is_some_and(|v| v.trim().eq_ignore_ascii_case("true")) || doc.attr(k, "inert").is_some() {
+                return true;
+            }
+            at = doc.parent(k);
+        }
+        false
+    }
+
     /// Is the element in a part far outside the window, whose controls the
     /// browser does not offer yet?
     fn lazy(&self, d: usize, i: usize) -> bool {
@@ -2032,7 +2062,7 @@ impl<'a> Build<'a> {
             return Seg::Mark(body);
         }
         let (Some(k), Some(a)) = (self.key(d, i), self.ax(d, i)) else {
-            self.page.unmatched += usize::from(!self.lazy(d, i));
+            self.page.unmatched += usize::from(!self.lazy(d, i) && !self.kept_out(d, i));
             return Seg::Mark(body);
         };
         let n = &idx.nodes[a];
@@ -2068,6 +2098,7 @@ impl<'a> Build<'a> {
         // The choices of a closed list are named on the list.
         if let (Some(idx), Some(a)) = (idx, ax)
             && idx.nodes[a].role == "option"
+            && !self.open_choice(d, i)
             && view::closed_list(idx, a).is_some()
         {
             return;
@@ -2077,7 +2108,9 @@ impl<'a> Build<'a> {
             Some(n) => PICKERS.iter().find(|p| p.0 == n.role).map_or(n.role.as_str(), |p| p.1),
             None => match (tag, kind.as_str()) {
                 ("A" | "AREA", _) => "link",
+                ("SELECT", _) if self.open_list(d, i) => "listbox",
                 ("SELECT", _) => "combobox",
+                ("OPTION", _) => "option",
                 ("TEXTAREA", _) => "textbox",
                 ("INPUT", "checkbox") => "checkbox",
                 ("INPUT", "radio") => "radio",
@@ -2089,13 +2122,17 @@ impl<'a> Build<'a> {
         };
         // What can be filled in stays a field whatever role its author gave it: what
         // is typed in it is drawn. An `<input>` that is a button is none, and its
-        // caption is what it says.
+        // caption is what it says, unless its role is that of a field.
         let button = tag == "INPUT" && PRESSED.contains(&kind.as_str());
         let tick = tag == "INPUT" && matches!(kind.as_str(), "checkbox" | "radio");
-        let field = tag == "TEXTAREA"
-            || (tag == "INPUT" && !button)
-            || (tag == "SELECT" && (role == "combobox" || !self.open_list(d, i)))
-            || matches!(role, "textbox" | "searchbox" | "combobox" | "spinbutton" | "slider");
+        //
+        // One with the role of a field is a field: a picker shows what is chosen in
+        // it, as a closed list does, and stays the same picker when that changes.
+        let field = match tag {
+            "TEXTAREA" => true,
+            "SELECT" => !self.open_list(d, i),
+            _ => (tag == "INPUT" && !button) || matches!(role, "textbox" | "searchbox" | "combobox" | "spinbutton" | "slider"),
+        };
         let native = matches!(tag, "INPUT" | "TEXTAREA") || (tag == "SELECT" && field);
         let private = self.field(d, i) && self.privacy(d, i) != Privacy::Open;
         // What stands before it, not in it.
@@ -2126,23 +2163,11 @@ impl<'a> Build<'a> {
         let most = MAX_NAME - 8;
         match (tag, kind.as_str()) {
             ("OPTION", _) if sub.lines.is_empty() => text = head(&self.option_text(d, i), most),
-            // A secret one is not read at all.
-            ("INPUT", _) if private => {}
-            ("INPUT", "button" | "submit" | "reset") => {
-                // The browser has a caption of its own for the last two, in English as
-                // Schlub starts it.
-                let stock = match kind.as_str() {
-                    "submit" => "Submit",
-                    "reset" => "Reset",
-                    _ => "",
-                };
-                text = head(doc.attr(i, "value").unwrap_or(stock), most);
-            }
-            ("INPUT", "image") => text = head(doc.attr(i, "alt").unwrap_or(""), most),
+            ("INPUT", _) => text = head(&self.caption(d, i), most),
             _ => {}
         }
         let text = text.trim();
-        let ax_name = self.name(d, i);
+        let ax_name = self.name_said(d, i);
         let ax_name = ax_name.as_str();
         let given = node.is_none_or(|n| n.name_from != NameFrom::Content);
         let line = if let [l] = &sub.lines[..] { Some(l) } else { None };
@@ -2238,7 +2263,7 @@ impl<'a> Build<'a> {
             body.push_str(" protected");
         }
         // Its choices follow, without saying which is chosen.
-        if private && !field && role == "listbox" && self.inside(d, i, |b, k| b.doc(d).selected(k)).is_some() {
+        if private && !field && (tag == "SELECT" || role == "listbox") && self.inside(d, i, |b, k| b.doc(d).selected(k)).is_some() {
             body.push_str(" value withheld");
         }
         if let Some(a) = ax.filter(|_| known) {
@@ -2256,6 +2281,8 @@ impl<'a> Build<'a> {
             }
         } else if doc.checked(i) {
             body.push_str(" checked");
+        } else if tag == "OPTION" && doc.selected(i) && cx.hush == Hush::No {
+            body.push_str(" selected");
         }
         if !drawn && tag != "AREA" {
             body.push_str(" not drawn");
@@ -2368,7 +2395,11 @@ impl<'a> Build<'a> {
         // A list around a field repeats what is typed there as its own value.
         let around = self.counts(d).private[i] > 0;
         match self.privacy(d, i) {
-            Privacy::Protected => body.push_str(" protected"),
+            Privacy::Protected => {
+                body.push_str(" protected");
+                // Its hint is drawn while nothing is typed, and a person sees that too.
+                empty = matches!(doc.name(i), "INPUT" | "TEXTAREA") && doc.typed(i).is_empty();
+            }
             Privacy::Open if !around => {
                 if let Some(a) = known {
                     let idx = self.src.idx.expect("has a node");
@@ -2384,7 +2415,7 @@ impl<'a> Build<'a> {
                             }
                         }
                         // It is in the text that follows.
-                        FieldValue::Shown(v) if holds && has_whole(content, v) => {}
+                        FieldValue::Shown(v) if holds && value_follows(content, v) => {}
                         FieldValue::Shown(v) => {
                             show(body, v);
                             // "57" is drawn as "57 lb".
@@ -2437,7 +2468,8 @@ impl<'a> Build<'a> {
         }
         if let Some(a) = known {
             let idx = self.src.idx.expect("has a node");
-            if idx.nodes[a].role == "combobox" && !idx.nodes[a].flag("expanded") {
+            // Also a closed list that its author calls something else.
+            if doc.name(i) == "SELECT" || (idx.nodes[a].role == "combobox" && !idx.nodes[a].flag("expanded")) {
                 let (names, more) = self.options(d, i, a);
                 if !names.is_empty() {
                     let list = names.join(", ");
@@ -2447,7 +2479,7 @@ impl<'a> Build<'a> {
             }
         }
         if empty
-            && let Some(p) = doc.attr(i, "placeholder").filter(|p| has_words(p))
+            && let Some(p) = doc.attr(i, "placeholder").filter(|p| says(p))
             && !body.contains(&quoted(p))
         {
             body.push_str(&format!(" placeholder {}", quoted(p)));
@@ -2461,8 +2493,16 @@ impl<'a> Build<'a> {
     /// not its name.
     fn options(&mut self, d: usize, i: usize, a: usize) -> (Vec<String>, usize) {
         let idx = self.src.idx.expect("has a node");
-        let (found, more) = view::options_of(idx, a);
         let native = self.doc(d).name(i) == "SELECT";
+        let (found, more) = if native && idx.nodes[a].role != "combobox" {
+            let mut all: Vec<usize> =
+                (a + 1..idx.nodes[a].end).filter(|k| idx.nodes[*k].role == "option" && !idx.nodes[*k].ignored).collect();
+            let more = all.len().saturating_sub(view::MAX_LISTED_OPTIONS);
+            all.truncate(view::MAX_LISTED_OPTIONS);
+            (all, more)
+        } else {
+            view::options_of(idx, a)
+        };
         // As many as have room, and the number of the rest.
         let all = found.len();
         let fitted = |mut names: Vec<String>| {
@@ -2514,6 +2554,26 @@ impl<'a> Build<'a> {
             let out = (k != i && b.field(d, k)) || matches!(doc.name(k), "SCRIPT" | "STYLE" | "TEMPLATE" | "NOSCRIPT");
             (!out).then(|| doc.is_text(k).then(|| doc.source_text(k).into()))
         })
+    }
+
+    /// What the browser draws on an `<input>` that is a button. A secret one is not
+    /// read at all.
+    fn caption(&self, d: usize, i: usize) -> Cow<'a, str> {
+        let doc = self.doc(d);
+        let (kind, value) = (input_kind(doc, i), doc.attr(i, "value"));
+        if self.field(d, i) && self.privacy(d, i) != Privacy::Open {
+            return Cow::default();
+        }
+        match kind.as_str() {
+            "button" => value.unwrap_or(""),
+            // The browser has captions of its own for these, in English as Schlub
+            // starts it.
+            "submit" => value.unwrap_or("Submit"),
+            "reset" => value.unwrap_or("Reset"),
+            "image" => doc.attr(i, "alt").unwrap_or(""),
+            _ => "",
+        }
+        .into()
     }
 
     /// What a `<select>` draws for an `<option>`. The snapshot does not have it.
@@ -2651,7 +2711,7 @@ impl<'a> Build<'a> {
         }
         let mut sub = self.sub(d, i, Cx { items: false, mute: false, held: true, row: false, inside: editable, ..inner });
         debug_assert_reads(&sub);
-        let name = self.name(d, i);
+        let name = self.name_said(d, i);
         let (mut own, mut says) = (Words::NONE, sub.says);
         if sub.lines.is_empty() {
             let clip = inner.clip;
@@ -2714,7 +2774,7 @@ impl<'a> Build<'a> {
     fn scroller(&mut self, d: usize, i: usize, role: &str) -> Option<Seg> {
         let dirs = self.src.marks.scrollers.get(&self.key(d, i)?)?;
         let what = if role.is_empty() || matches!(role, "generic" | "none") { "area" } else { role };
-        let name = self.name(d, i);
+        let name = self.name_said(d, i);
         let name = if name.is_empty() { name } else { format!(" {}", quoted(&name)) };
         let body = format!("{what}{name} scrolls {}", dirs.join(", "));
         match self.seg(d, i, body, None) {
@@ -2931,6 +2991,32 @@ pub fn left_out(src: &Sources<'_>, shown: &view::Shown) -> (usize, bool) {
         // Nor does that of a button of the file chosen with it.
         let file = doc.name(i) == "INPUT" && doc.attr(i, "type").is_some_and(|t| t.eq_ignore_ascii_case("file"));
         count += usize::from(file && says(doc.typed(i)) && doc.seen(i, clip));
+        // Nor what the browser draws of an attribute, of what is typed or for a
+        // choice, if its record has other words: a button named "Confirm" that shows
+        // "Pay $120". Only the records of some roles have a value.
+        let unsaid = |b: &Build<'_>, k: usize, t: &str| {
+            let of = b.ax(d, k).filter(|a| shown.nodes.contains(a));
+            let named = |a: usize| same_words(&cap(&idx.nodes[a].name, view::MAX_RECORD_NAME), t, true);
+            let valued = |a: usize| {
+                let n = &idx.nodes[a];
+                VALUE_ROLES.contains(&n.role.as_str())
+                    && matches!(view::shown_value(idx, a, n.backend.unwrap_or(0), src.marks), FieldValue::Shown(v) if same_words(v, t, true))
+            };
+            says(t) && !of.is_some_and(|a| named(a) || valued(a))
+        };
+        if doc.seen(i, clip) && matches!(doc.name(i), "INPUT" | "TEXTAREA") {
+            let hint = doc.attr(i, "placeholder").filter(|_| b.field(d, i) && doc.typed(i).is_empty());
+            count += usize::from(unsaid(&b, i, &b.caption(d, i))) + usize::from(hint.is_some_and(|t| unsaid(&b, i, t)));
+        }
+        if b.open_list(d, i) {
+            // Each choice by itself, and the labels of their groups.
+            let inner = doc.clip(i, clip);
+            for k in doc.kids(i).flat_map(|k| std::iter::once(k).chain(doc.kids(k))) {
+                let choice = doc.name(k) == "OPTION" && doc.seen(k, inner) && unsaid(&b, k, &b.option_text(d, k));
+                count += usize::from(choice || unsaid_group(&b, k, inner));
+            }
+            continue;
+        }
         if b.field(d, i) {
             let record = b.ax(d, i).filter(|a| shown.nodes.contains(a));
             if form_field(doc.name(i)) || b.privacy(d, i) != Privacy::Open {
@@ -2940,9 +3026,14 @@ pub fn left_out(src: &Sources<'_>, shown: &view::Shown) -> (usize, bool) {
                 let holds = || !doc.typed(i).is_empty() || b.has_text(d, i) || b.inside(d, i, choice).is_some();
                 let drawn = || doc.seen(i, clip) || b.shows(d, i, doc.clip(i, clip));
                 count += usize::from(record.is_none() && holds() && drawn());
-                if b.open_list(d, i) {
-                    let inner = doc.clip(i, clip);
-                    count += doc.kids(i).filter(|k| unsaid_group(&b, *k, inner)).count();
+                if let Some(a) = record.filter(|_| b.privacy(d, i) == Privacy::Open && doc.seen(i, clip)) {
+                    let valued = VALUE_ROLES.contains(&idx.nodes[a].role.as_str());
+                    let tick = matches!(input_kind(doc, i).as_str(), "checkbox" | "radio");
+                    count += usize::from(match b.inside(d, i, |b, k| choice(b, k) && b.doc(d).selected(k)) {
+                        // The chosen one of a closed list is drawn, and may have a record.
+                        Some(o) => unsaid(&b, i, &b.option_text(d, o)) && unsaid(&b, o, &b.option_text(d, o)),
+                        None => form_field(doc.name(i)) && !valued && !tick && says(doc.typed(i)),
+                    });
                 }
                 continue;
             }
@@ -3288,9 +3379,11 @@ mod tests {
     }
 
     #[test]
-    fn a_value_is_not_said_by_a_part_of_a_word() {
-        assert!(has_whole("12 lb", "12") && has_whole("Poland  (EU)", "Poland") && has_whole("a b", " b "));
-        assert!(!has_whole("12 lb", "1") && !has_whole("Polish", "Pol") && !has_whole("5 mW", "5 MW") && !has_whole("x", ""));
+    fn a_value_is_left_out_only_if_it_follows() {
+        assert!(value_follows("Jane  Doe", "Jane Doe") && value_follows(&"a ".repeat(900), &format!("{}…", "a ".repeat(255))));
+        for (text, value) in [("12 lb", "1"), ("12 lb", "12"), ("Maximum 1,250", "1"), ("5 mW", "5 MW"), ("Small Large", "Large")] {
+            assert!(!value_follows(text, value), "{value}: {text}");
+        }
     }
 
     /// The digest beside the lines is of the lines: of what is written, with the

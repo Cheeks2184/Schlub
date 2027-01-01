@@ -728,8 +728,8 @@ async fn a_caption_is_said_unless_it_is_a_secret() {
         // What is typed or chosen is drawn, whatever its author calls the field.
         "button \"Notes\" = \"typed in an area\"]",
         "button \"Plain\" = \"typed in a line\"]",
-        "button \"Pick\" = \"two\"]",
-        "listbox \"Take\" = \"four\"]",
+        "button \"Pick\" = \"two\" options (\"one\", \"two\")]",
+        "listbox \"Take\" = \"four\" options (\"three\", \"four\")]",
         // The value 1 is not said by "12".
         "spinbutton \"Count\" = \"1\"] 12 [",
     ] {
@@ -748,6 +748,60 @@ async fn a_caption_is_said_unless_it_is_a_secret() {
     for r in &go {
         let o = h.call("act", json!({"kind": "click", "target": {"ref": r}})).await;
         assert_eq!((code(&o), o.effect), ("stale_ref", Effect::None), "{}", show(&o));
+    }
+    h.close().await;
+}
+
+/// R1, R2, R4, R5: an open list shows its choices whatever its author calls it, and
+/// a record view counts what it does not say of captions, hints and choices.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_open_list_shows_its_choices() {
+    let h = H::page_view().await;
+    h.go("choices").await;
+    let d = h.read().await;
+    let page = text(&d);
+    for words in [
+        "option \"London\"]",
+        "option \"Paris\" selected]",
+        "option \"Tokyo\"]",
+        "option \"Left\"]",
+        "option \"Starboard\" shows \"Right\" selected]",
+        // Not in the browser's tree, but on the page.
+        "option \"Red\"",
+        "option \"Blue\" selected]",
+        "[textbox without a name",
+        "= \"kept out\"]",
+        // A closed one that its author calls a button.
+        "button \"Every\" = \"Week\" options (\"Day\", \"Week\", \"Month\")]",
+        // Which one is chosen in a frame is withheld.
+        "menu value withheld]",
+        "option \"Framed one\"]",
+        "option \"Framed two\"]",
+        "textbox \"Amount\" placeholder \"€\"]",
+        "textbox \"Key\" protected placeholder \"••••\"]",
+        "spinbutton \"Seats\" = \"1\"] Maximum 1,250 [",
+        "Terms Terms…\"] Agree [",
+    ] {
+        assert!(page.contains(words), "{words}: {page}");
+    }
+    assert!(d.get("note").is_none(), "nothing on this page changes: {d}");
+    // The captions of the long button and of "Confirm", the two hints, "5 MW",
+    // "Maximum 1,250", the two choices that are named or drawn otherwise, and what the
+    // browser's tree has not: red, blue and a field.
+    for view in ["semantic", "structure"] {
+        let left = h.ok("observe", json!({"view": view, "maxBytes": 60000})).await;
+        assert_eq!(left["leftOut"]["texts"], 11, "{view}: {left}");
+    }
+    // What is chosen in a picker may change, as in a closed list. It is the same one.
+    let pick = handle(page, "= \"Order 217\"").expect("the picker");
+    h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Change"}})).await;
+    h.ok("act", json!({"kind": "click", "target": {"ref": pick}})).await;
+    // Behind a dialog there are no handles, and the same words.
+    h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Cover"}})).await;
+    let d = h.read().await;
+    let covered = text(&d).split("[page behind the dialog]").nth(1).unwrap_or_else(|| panic!("{d}"));
+    for words in ["[option \"London\"]", "[option \"Paris\" selected]", "[option \"Tokyo\"]", "[option \"Left\"]"] {
+        assert!(covered.contains(words), "{words}: {covered}");
     }
     h.close().await;
 }

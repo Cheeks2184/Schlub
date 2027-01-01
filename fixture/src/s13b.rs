@@ -104,6 +104,7 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx) -> i
         "told" => TOLD.to_string(),
         "edges" => EDGES.to_string(),
         "captions" => CAPTIONS.to_string(),
+        "choices" => CHOICES.to_string(),
         "large" => large(query_param(&req.query, "kind").unwrap_or("rows")),
         _ => return respond(stream, "404 Not Found", "text/plain", "", b"not found").await,
     };
@@ -330,6 +331,22 @@ const CAPTIONS: &str = r##"<h1>Captions</h1><style>.dots{-webkit-text-security:d
 <script>for (const e of [pay, terms]) e.setAttribute('aria-label', 'Terms and conditions. '.repeat(57));
 for (let i = 0; i < 20; i++) many.add(new Option('"'.repeat(50) + i));
 other.onclick = () => { link.value = 'Order 829'; pay.value = 'Pay $900'; terms.textContent = 'Refuse'; };</script>"##;
+
+/// Lists that stand open whatever their role, also where the browser's tree has
+/// nothing of them, and fields with symbols for a hint.
+const CHOICES: &str = r##"<h1>Choices</h1><dialog id="d"><button onclick="d.close()">Close it</button></dialog>
+<select size="3" role="menu"><option>London</option><option selected>Paris</option><option>Tokyo</option></select>
+<select size="2" role="combobox" aria-label="Side"><option label="Left">l</option><option selected aria-label="Starboard">Right</option></select>
+<select size="2" aria-hidden="true"><option>Red</option><option selected>Blue</option></select>
+<select role="button" aria-label="Every"><option>Day</option><option selected>Week</option><option>Month</option></select>
+<iframe title="Framed" srcdoc="<select size=2 role=menu><option>Framed one</option><option selected>Framed two</option></select>"></iframe>
+<input aria-label="Amount" placeholder="€"><input type="password" aria-label="Key" placeholder="••••"><input aria-hidden="true" value="kept out">
+<div role="spinbutton" tabindex="0" aria-label="Seats" aria-valuenow="1">Maximum 1,250 <button>Raise</button></div>
+<input id="pick" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-label="Order" value="Order 217">
+<button id="long">Agree</button><input type="button" aria-label="Confirm" value="Pay $120">
+<select aria-label="Power"><option aria-label="5 mW">5 mW</option><option aria-label="5 mW" selected>5 MW</option></select>
+<button id="change">Change</button><button onclick="d.showModal()">Cover</button>
+<script>long.setAttribute('aria-label', 'Terms '.repeat(200) + 'end'); change.onclick = () => { pick.value = 'Order 829'; };</script>"##;
 
 const SAME: &str = r##"<style>button,a,div{margin:4px} .badge{margin-left:12px} #step::marker{content:"Step 1: "} #backup::marker{content:"⚠ "} #item{counter-reset:item 17} #item::before{content:"Order…" counter(item) ": "}</style><h1>Same</h1>
 <button id="inbox" aria-label="Inbox" title="1 unread">Inbox</button><div id="reports" title="3 new" onclick="void 0">Reports</div>
