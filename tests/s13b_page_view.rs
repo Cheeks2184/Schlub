@@ -635,23 +635,34 @@ async fn a_line_its_handle_and_a_part_of_the_page_agree() {
         "clickable \"Pay 123 USD\"]",
         "clickable \"Buy 123 USD\"]",
         "clickable] A \\| B | C",
-        // A name that two labels make says "1 99" of the other one.
-        "Pay 1 99 USD [e",
+        // Two labels are left out only if they are the name together, and "1 99"
+        // is not its "199".
+        "Pay 1 99 USD Was 1 99 USD [e",
         "checkbox \"Pay 199 USD Was 1 99 USD\"",
         // A choice that is named by a paragraph with a card number in it.
-        "options (\"Blue\", \"Keep on file\")",
+        "options (\"Blue\", \"Keep on file\" shows \"Red\")",
         // Its author names the button and not the price in it.
         "button \"Show\"] Buy [image \"Price 17\"]",
         // A name that says both does not say which is drawn.
         "button \"From 17 to 42\"] Now [image \"17\"]",
         "button \"Monthly or yearly\" shows \"Monthly\"]",
+        // Whoever made the name, and whatever draws the words.
+        "button \"Switch between Weekly and Daily\" shows \"Weekly\"]",
+        "button \"Light or Dark\" shows \"Light\"]",
+        "button \"Mute or unmute\" shows \"Mute\"]",
+        "Post [e",
+        "combobox \"Seat\" = \"Window seat\" shows \"12A\" options (\"Window seat\" shows \"12A\", \"Window seat\" shows \"15A\")",
+        "option \"Aisle seat\" shows \"12C\"]",
+        "option \"15C\"]",
         // What a list draws, or else the name of its choice.
-        "combobox \"Paid by\" = \"Card\" options (\"Cash\", \"Keep on file\")",
+        "combobox \"Paid by\" = \"Card\" options (\"Cash\", \"Keep on file\" shows \"Card\")",
         "combobox \"Method\" = \"Keep on file\" expanded]",
     ] {
         assert!(page.contains(words), "{words}: {page}");
     }
     assert!(!page.contains("SECRET"), "{page}");
+    // And once only, if it is the name.
+    assert_eq!((page.matches("First").count(), page.matches("second").count()), (1, 1), "{page}");
     // Which choice is chosen in a frame is withheld, and no choice reads
     // otherwise for being the chosen one.
     for l in ["Country\" value withheld options (\"Italy\", \"Poland\")", "Size\" value withheld options (\"Small\", \"Medium\")"] {

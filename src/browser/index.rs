@@ -126,6 +126,8 @@ pub struct AxNode {
     /// The accessible name comes from a label (`<label>`, `aria-labelledby`,
     /// `aria-label`), not from content, title or placeholder.
     pub label_named: bool,
+    /// What the browser made the accessible name from.
+    pub name_from: NameFrom,
     /// Normalized visible text of the subtree (non-ignored text nodes, excluding
     /// the inside of value-bearing controls), at most [`MAX_TEXT`] bytes.
     pub text: String,
@@ -833,6 +835,7 @@ fn node_from(n: &Value, parent: Option<usize>, depth: usize) -> AxNode {
         end: 0,
         props,
         label_named: named_by_label(n),
+        name_from: name_from(n),
         text: String::new(),
         bulky: false,
         doc: n["schlubDoc"].as_u64().unwrap_or(0) as usize,
@@ -861,6 +864,27 @@ fn number_value(v: &serde_json::Number) -> String {
 /// with a value that is not superseded.
 fn winning_source(node: &Value) -> Option<&Value> {
     node["name"]["sources"].as_array()?.iter().find(|s| s.get("value").is_some() && s["superseded"] != true)
+}
+
+/// What an accessible name is made from, as far as it matters whether the words
+/// drawn on the page are in it (the page view, S13b).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum NameFrom {
+    /// What the element contains.
+    Content,
+    /// Its `<label>` elements (or a caption or legend).
+    Label,
+    /// Its author's words, such as `aria-label` or `title`, or not known.
+    #[default]
+    Other,
+}
+
+fn name_from(node: &Value) -> NameFrom {
+    match winning_source(node) {
+        Some(s) if s["type"] == "contents" => NameFrom::Content,
+        Some(s) if s["type"] == "relatedElement" && s["nativeSource"].is_string() => NameFrom::Label,
+        _ => NameFrom::Other,
+    }
 }
 
 /// True if the accessible name comes from a label: `<label>` (for= or wrapping),

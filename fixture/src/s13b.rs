@@ -283,7 +283,7 @@ small.onclick = () => { tip.title = 'Delete  17'; clock.srcdoc = '<p>10:02'; not
 other.onclick = () => { euro.className = 'new'; dot.textContent = tiny.textContent = '1 23'; before.textContent = ' 23 USD'; row.cells[0].textContent = 'Bay'; row.cells[1].textContent = '1 2 mugs'; };</script>"##;
 
 /// Where a line and its handle, or a part of the page and the whole, once differed.
-const EDGES: &str = r##"<style>button,div{margin:4px} .gap{margin-left:16px} .point{cursor:pointer}</style><h1>Edges</h1>
+const EDGES: &str = r##"<style>button,div{margin:4px} .gap{margin-left:16px} .point{cursor:pointer} .said{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}</style><h1>Edges</h1>
 <div id="empty" onclick="void 0">Pay 1<span role="status"></span>23 USD</div><div id="blank" onclick="void 0">Buy 1<i role="heading"></i>23 USD</div>
 <table><tr id="bar" onclick="void 0"><td>A | B</td><td>C</td></tr></table><div id="sign" onclick="void 0">⚙</div>
 <div id="bag" onclick="void 0">Bag <label for="wrap">Wrap1<span class="point" tabindex="-1">99</span>USD</label></div><input id="wrap" type="checkbox" aria-label="Wrap199USD">
@@ -298,6 +298,12 @@ const EDGES: &str = r##"<style>button,div{margin:4px} .gap{margin-left:16px} .po
 <div id="trip" class="point" onclick="void 0">Pickup <a id="shop" href="/stores/17" onclick="event.preventDefault()">Details</a></div>
 <button id="range" aria-label="From 17 to 42">Now <img id="now" alt="17" width="30" height="20"></button><button id="plan" aria-label="Monthly or yearly">Monthly</button>
 <div id="long" onclick="void 0">✎</div>
+<button id="bill" title="Switch between Weekly and Daily"><span aria-hidden="true">Weekly</span></button>
+<button id="tone"><span class="said">Light or Dark</span><span aria-hidden="true">Light</span></button>
+<input type="button" value="Mute" aria-label="Mute or unmute"> <label for="news"><span class="said">Email or Post</span><b aria-hidden="true">Post</b></label> <input id="news" type="checkbox">
+<label for="both">First</label> <input id="both" type="checkbox"> <label for="both">second</label>
+<select id="seat" aria-label="Seat"><option aria-label="Window seat" label="12A">A</option><option aria-label="Window seat">15A</option></select>
+<select size="2" aria-label="Free seats"><option aria-label="Aisle seat">12C</option><option>15C</option></select>
 <button id="small">Small things</button><button id="other">Other things</button>
 <script>long.title = 'Edit '.repeat(300) + 'Monday'; small.onclick = () => { own.removeAttribute('aria-label'); long.title = 'Edit '.repeat(300) + 'Tuesday'; shop.href = '/stores/17?t=1'; };
 other.onclick = () => { empty.textContent = 'Pay 1 23 USD'; blank.textContent = 'Buy 1 23 USD'; bar.cells[0].textContent = 'A'; bar.cells[1].textContent = 'B | C'; sign.title = 'Delete order 17'; price.alt = 'Price 42'; shop.href = '/stores/42'; now.alt = '42'; plan.textContent = 'Yearly'; };</script>"##;

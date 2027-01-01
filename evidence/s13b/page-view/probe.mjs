@@ -16,7 +16,7 @@
 //  labels fields with a name of their author's beside a label that is nearly that. The
 //         label's words, as a paragraph with the same content shows them, must be the name
 //         to the letter, or on the page. And fields that the browser names by two labels:
-//         either has its words and whole numbers in the name, or is on the page.
+//         together they are the name but for spaces, or both are on the page.
 //  parts  clickable cards with the labels of fields elsewhere in them. Read on its own, a card
 //         has the handle and the lines that it has on the whole page.
 import { createServer } from "node:http";
@@ -317,7 +317,8 @@ for (let i = 0; i < 20 && on("labels"); i++) {
     label ? both++ : left++;
   }
 }
-// Two labels make one name. Spaces and capitals may differ in it, and nothing else.
+// Two labels make one name. Both are left out if they are that name together. Spaces
+// and capitals may differ in it, and nothing else.
 let [within, beside2] = [0, 0];
 const like = (shown) => {
   const parts = shown.trim().split(" ").map((w) => [...w].map((c) => c.replace(/[$()*+./?[\\\]^{|}]/, "\\$&")).join("\\s*").replace(/(\d)\\s\*(?=\d)/g, "$1"));
@@ -337,11 +338,9 @@ for (let i = 0; i < 20 && on("labels"); i++) {
   for (let k = 0; k < 30; k++) {
     const [one, two, all] = parts.slice(3 * k, 3 * k + 3), at = all.search(/\[e\d+ checkbox/);
     const label = all.slice(0, at), name = all.slice(at).match(/checkbox "(.*?)" unchecked/)?.[1] ?? "";
-    for (const shown of [one, two]) {
-      if (label.includes(shown)) beside2++;
-      else if (like(shown).test(name)) within++;
-      else say("labels: two", i, k, JSON.stringify({ shown, label, name }), some[k]);
-    }
+    if (label.trim() === `${one} ${two}`.trim()) beside2 += 2;
+    else if (!label.trim() && like(`${one} ${two}`).exec(name)?.[0] === name) within += 2;
+    else say("labels: two", i, k, JSON.stringify({ one, two, label, name }), some[k]);
   }
 }
 if (on("labels")) {

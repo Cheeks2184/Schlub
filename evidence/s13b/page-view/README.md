@@ -88,7 +88,7 @@ The rule is written at `roleless` in `src/browser/page.rs`. It costs nothing bey
 
 ## Tests
 
-`tests/s13b_page_view.rs` (19, with Chrome) and unit tests in `browser::page`, `browser::told`, `browser::refs` and `adapter::mcp`. Checked that they fail without the code they cover. For the first version the escape for page text, the withholding of a value without an accessibility node, the row count at a cut and the count of undrawn text were each removed. For the second review's fixes eight were: withholding by place, names made without values, the surroundings of a scoped read, the comparison of drawn words, rows that hold lines of their own, the cut at the page limit, the count of `aria-hidden` text and of repeated labels. For the third review's fixes thirteen were, one for each rule that changed, ten for the fourth's and thirteen for the fifth's, six for its re-check's, fourteen for the third look's, sixteen for the fourth's and six for the fifth's. Each time the matching test failed, or the check in the debug build stopped it.
+`tests/s13b_page_view.rs` (19, with Chrome) and unit tests in `browser::page`, `browser::told`, `browser::refs` and `adapter::mcp`. Checked that they fail without the code they cover. For the first version the escape for page text, the withholding of a value without an accessibility node, the row count at a cut and the count of undrawn text were each removed. For the second review's fixes eight were: withholding by place, names made without values, the surroundings of a scoped read, the comparison of drawn words, rows that hold lines of their own, the cut at the page limit, the count of `aria-hidden` text and of repeated labels. For the third review's fixes thirteen were, one for each rule that changed, ten for the fourth's and thirteen for the fifth's, six for its re-check's, fourteen for the third look's, sixteen for the fourth's, six for the fifth's and six for the sixth's. Each time the matching test failed, or the check in the debug build stopped it.
 
 `node probe.mjs <schlub>` tries six rules on pages made by machine, in about a minute: a withheld value in 527 combinations of field and label, pieces of marks spread over random elements, the count of what a record view leaves out, the life of a handle while the content around it changes, labels beside fields with almost the same name, and cards read alone and with the whole page. On the build the third review read it found 51 names with a value in them and 193 copied headings or marks, and counts that were too low. On this one it finds none.
 
@@ -234,7 +234,7 @@ Six blockers and two smaller ones. Most came from comparing only a part of what 
 
 Found while fixing them: a name that its author gave and that says more than the content was left out when the content took several lines.
 
-Debug builds now read the digest off the finished lines of every control and box, wherever nothing but text, pictures and cells stands in them, and stop when it differs. All browser tests and two runs of the probe ran under that check. The probe changes tooltips, uses table rows and empty messages, no longer skips the lists of choices, tries two labels for one field, and has a sixth part: 200 cards with labels in them, read alone and with the page. Six runs with different seeds tried 10,800 handles, 3,600 single labels, 7,200 labels in pairs and 1,200 cards, and found nothing wrong, also after the fifth look. In the build before, one run finds 11 choices with a value, 14 handles and 216 differences between a card and its page. It does not find the pair of labels there, which a test covers.
+Debug builds now read the digest off the finished lines of every control and box, wherever nothing but text, pictures and cells stands in them, and stop when it differs. All browser tests and two runs of the probe ran under that check. The probe changes tooltips, uses table rows and empty messages, no longer skips the lists of choices, tries two labels for one field, and has a sixth part: 200 cards with labels in them, read alone and with the page. Six runs with different seeds tried 10,800 handles, 3,600 single labels, 7,200 labels in pairs and 1,200 cards, and found nothing wrong, also after the fifth and the sixth look. In the build before, one run finds 11 choices with a value, 14 handles and 216 differences between a card and its page. It does not find the pair of labels there, which a test covers.
 
 ### Fifth look, five more
 
@@ -251,6 +251,17 @@ All eight of the fourth look's were confirmed as fixed. Four blockers and a smal
 Found while fixing them: the words of a choice included the text of a script in it. The probe has 100 lists in frames since, each read three times with another choice chosen. The three readings must be the same.
 
 A card is told by its texts, names and addresses. The states, the values and the lists of choices of the controls in it may change, and it is the same card.
+
+### Sixth look, two more
+
+The five of the fifth look were confirmed as fixed. Both new ones have the cause of its fourth in other places: a name that *has* the drawn words was taken to *say* them. So the rule is now one, for controls, labels, choices and values, and for names from any source: what is drawn is left to a name only if the two are the same words. In a name that the browser made of them, spaces and capitals may differ.
+
+| Defect | Now |
+| --- | --- |
+| A button with the tooltip "Switch between Monthly and Yearly" as its name did not say which one it showed | `shows "Monthly"`. The same for words that only a screen reader gets beside the drawn ones, and for `<input type="button">` |
+| The choices of a `<select>` with names of their author's (`Window seat`) came without what the list draws (`12A`) | `= "Window seat" shows "12A" options ("Window seat" shows "12A", …)`. The drawn text is also what `select` accepts |
+
+Two labels of one field are left out only if together they are its name.
 
 One thing is accepted: a button that is known by the name the browser made of its text is checked by that name alone, as in every other view. If only a space that the name does not have appears on the page, its handle stays until the page is read again.
 
