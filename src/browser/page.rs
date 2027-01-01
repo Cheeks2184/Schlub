@@ -225,7 +225,8 @@ impl Line {
     fn says(&self) -> Option<Words> {
         self.segs.iter().try_fold(Words::SPACE, |w, s| {
             let says = match s {
-                Seg::Text(t) | Seg::Image(t) => spoken(t),
+                Seg::Text(t) => Words::of(t),
+                Seg::Image(t) => spoken(t),
                 Seg::Bar => BAR,
                 Seg::Mark(_) | Seg::Handle(_) => return None,
             };
@@ -306,9 +307,14 @@ fn squeeze(s: &str) -> String {
     out
 }
 
-/// Digest of page text that stands in a mark: of what is seen of it.
+/// Page text as a mark has it: without what is dropped, and not too long.
+fn in_mark(s: &str) -> String {
+    head(squeeze(s).trim(), MAX_QUOTED)
+}
+
+/// Digest of page text that stands in a mark: of as much as is seen there.
 fn spoken(s: &str) -> Words {
-    Words::of(&squeeze(s))
+    Words::of(&in_mark(s))
 }
 
 /// The digest of what lines say, or `None` if it cannot be read off them: see
@@ -357,7 +363,7 @@ pub fn plain(s: &str) -> String {
 
 /// Page text inside one of Schlub's marks: in quotes, which it cannot close.
 pub fn quoted(s: &str) -> String {
-    let s = plain(&head(squeeze(s).trim(), MAX_QUOTED));
+    let s = plain(&in_mark(s));
     let mut out = String::with_capacity(s.len() + 2);
     out.push('"');
     let mut chars = s.chars().peekable();
@@ -397,15 +403,14 @@ fn folded_apart(s: &str) -> Vec<char> {
 /// Does a name already say this text? One that the browser made of the same text
 /// may have other spaces and other capitals in it, but not other numbers: a
 /// price drawn as "1 99" is not the "199" of its name, and "1" is not in "12".
-/// In one that its author gave everything counts: "Pay 12 3" is not "Pay 1 23",
-/// nor "5 mW" "5 MW".
+/// One that its author gave must be the text to the letter. "From 17 to 42" has
+/// both and does not say which is drawn, and "Pay 12 3" is not "Pay 1 23".
 fn repeats(name: &str, text: &str, given: bool) -> bool {
     if !says(text) {
         return true;
     }
     if given {
-        let words = |s: &str| format!(" {} ", squeeze(s).trim());
-        return words(name).contains(&words(text));
+        return squeeze(name).trim() == squeeze(text).trim();
     }
     let (all, some) = (folded_apart(name), folded_apart(text));
     // The same place must have the words and the numbers, each number whole.
@@ -1118,10 +1123,9 @@ impl<'a> Build<'a> {
     /// of element `but`.
     fn own_words(&mut self, d: usize, root: usize, but: usize) -> String {
         // All of it may be part of a field.
-        if self.withheld(d).within[root] { String::new() } else { self.words_in(d, root, but) }
-    }
-
-    fn words_in(&self, d: usize, root: usize, but: usize) -> String {
+        if self.withheld(d).within[root] {
+            return String::new();
+        }
         let doc = self.doc(d);
         let (mut out, mut stack, mut steps) = (String::new(), vec![root], 0);
         while let Some(k) = stack.pop() {
@@ -1231,6 +1235,9 @@ impl<'a> Build<'a> {
         let doc = self.doc(d);
         if self.counts(d).private[0] == 0 {
             return n.name.clone();
+        }
+        if n.role == "option" {
+            return self.choice(d, i, &n.name);
         }
         let (mut from, named, too_many) = self.named_by(d, i);
         let own = self.field(d, i) && self.privacy(d, i) != Privacy::Open;
@@ -2020,9 +2027,8 @@ impl<'a> Build<'a> {
         // when the text goes, or when a button that had none gets one.
         let from_text = !ftext.is_empty() && repeats(ax_name, text, false) && !area && !given;
         if area && !field {
-            // Its content follows; say the name only if that is something else, or
-            // if its author says more in it.
-            let said = !ftext.is_empty() && (repeats(text, ax_name, given) || (!given && repeats(ax_name, text, false)));
+            // Its content follows; say the name only if that is something else.
+            let said = !ftext.is_empty() && (repeats(text, ax_name, given) || repeats(ax_name, text, given));
             if !fname.is_empty() && ax_name.len() < MAX_NAME && !said {
                 body.push_str(&format!(" {}", quoted(ax_name)));
                 own = spoken(ax_name);
@@ -2096,6 +2102,9 @@ impl<'a> Build<'a> {
                 && let Some(at) = address(u, doc.url)
             {
                 body.push_str(&format!(" {at}"));
+                // A card with this link in it says so too. Without what follows the
+                // path, as for the link itself ([`leads_to`]).
+                own = own.apart().then(Words::of(redact_url(u).split(['?', '#']).next().unwrap_or("")));
             }
         } else if doc.checked(i) {
             body.push_str(" checked");
@@ -2177,6 +2186,19 @@ impl<'a> Build<'a> {
         self.walk_kids(d, i, inner, out);
     }
 
+    /// Is the value, which the index may have cut, one that stands in the field?
+    fn own_value(&self, v: &str, typed: &str, content: &str) -> bool {
+        let v = folded(v.trim_end_matches('…'));
+        folded(typed).contains(&v) || folded(content).contains(&v)
+    }
+
+    /// The name of the chosen one of a list's choices, as it may be written.
+    fn chosen(&mut self, d: usize, a: usize) -> Option<String> {
+        let idx = self.src.idx?;
+        let o = (a + 1..idx.nodes[a].end).find(|&k| idx.nodes[k].role == "option" && idx.nodes[k].flag("selected"))?;
+        self.choice_at(d, &HashMap::new(), o)
+    }
+
     /// A field's value, choices and hint, under the one withholding rule
     /// ([`Build::privacy`]). `content` is the text drawn in the field, which
     /// follows on its own when the field `holds` more; there is none when the
@@ -2203,6 +2225,14 @@ impl<'a> Build<'a> {
                     match view::shown_value(idx, a, self.key(d, i).expect("has a node"), self.src.marks) {
                         FieldValue::Protected => body.push_str(" protected"),
                         FieldValue::Withheld => body.push_str(" value withheld"),
+                        // Made of the name of a choice, which can have another field's
+                        // value in it. What is typed or drawn here is its own.
+                        FieldValue::Shown(v) if !self.own_value(v, typed, content) && self.withheld(d).in_name(v) => {
+                            match self.chosen(d, a).filter(|n| !n.is_empty()) {
+                                Some(n) => show(body, &n),
+                                None => body.push_str(" value withheld"),
+                            }
+                        }
                         // It is in the text that follows.
                         FieldValue::Shown(v) if holds && folded(content).contains(&folded(v)) => {}
                         FieldValue::Shown(v) => {
@@ -2283,18 +2313,47 @@ impl<'a> Build<'a> {
             at.extend(self.key(d, k).map(|key| (key, k)));
             stack.extend(doc.kids(k));
         }
-        let names = found.iter().filter_map(|o| {
-            let n = &idx.nodes[*o];
-            let k = n.backend.and_then(|b| at.get(&b).copied().or_else(|| self.find(b).filter(|f| f.0 == d).map(|f| f.1)))?;
-            // Its own words, which it shows in a list whose value is withheld too:
-            // they do not say which is chosen.
-            let own = self.words_in(d, k, k);
-            let name = if folded(&own) == folded(&n.name) { own } else { Some(self.name(d, k)).filter(|n| !n.is_empty()).unwrap_or(own) };
-            Some(view::option_name(&name))
-        });
-        let names: Vec<String> = names.collect();
+        let names: Vec<String> = found.iter().filter_map(|o| self.choice_at(d, &at, *o)).map(|n| view::option_name(&n)).collect();
         let lost = found.len() - names.len();
         (names, more + lost)
+    }
+
+    /// The name of choice `o` of the index, if it is in document `d`. `at`: where
+    /// some of its elements stand.
+    fn choice_at(&mut self, d: usize, at: &HashMap<i64, usize>, o: usize) -> Option<String> {
+        let b = self.src.idx?.nodes[o].backend?;
+        let k = at.get(&b).copied().or_else(|| self.find(b).filter(|f| f.0 == d).map(|f| f.1))?;
+        Some(self.name(d, k))
+    }
+
+    /// The name of a choice in a document with withheld values. Only its
+    /// author's words, whatever the browser made of them, and never by whether a
+    /// withheld text is in it: the chosen one is such a text itself, and a choice
+    /// written in another way than the rest would be the chosen one.
+    fn choice(&mut self, d: usize, i: usize, name: &str) -> String {
+        let doc = self.doc(d);
+        let (from, named, _) = self.named_by(d, i);
+        let by_ref: Vec<String> = from[..named].iter().map(|l| self.own_words(d, *l, i)).collect();
+        let attr = |a: &str| doc.attr(i, a).unwrap_or("").trim().to_string();
+        // What a closed list holds is not drawn: its words as they are written.
+        let (mut own, mut stack) = (String::new(), vec![i]);
+        while let Some(k) = stack.pop().filter(|_| own.len() <= MAX_NAME) {
+            if (k != i && self.field(d, k)) || matches!(doc.name(k), "SCRIPT" | "STYLE" | "TEMPLATE" | "NOSCRIPT") {
+                continue;
+            }
+            if doc.is_text(k) {
+                own.push_str(&head(doc.source_text(k), MAX_NAME));
+                own.push(' ');
+            }
+            stack.extend(doc.kids(k).rev());
+        }
+        let own = squeeze(&own).trim().to_string();
+        let words = [by_ref.join(" ").trim().to_string(), attr("aria-label"), attr("label"), own, attr("title")];
+        // The browser's spaces and capitals, if they are the same words.
+        if words.iter().any(|w| !w.is_empty() && folded(w) == folded(name)) {
+            return name.to_string();
+        }
+        words.into_iter().find(|w| !w.is_empty()).unwrap_or_default()
     }
 
     fn states(&self, a: usize, role: &str, chosen: bool, body: &mut String) {
@@ -3035,7 +3094,7 @@ mod tests {
         assert!(!repeats("Pay 199 USD Was 1 99 USD", "Pay 1 99 USD", false) && repeats("Pay 199 USD Was 1 99 USD", "was 1 99 usd", false));
         assert!(!repeats("Item 17", "Item 1", false) && repeats("Item 17 Item 1", "Item 1", false) && !repeats("Seat 1", "1 1", false));
         // Its author's says what it says.
-        assert!(repeats("Pay 1 23 now", "1  23", true));
+        assert!(repeats("Pay 1 23", " Pay 1  23", true) && !repeats("From 17 to 42", "17", true));
         for (name, text) in [("Pay 12 3", "Pay 1 23"), ("Use 5 mW", "Use 5 MW"), ("Saved", "Save")] {
             assert!(!repeats(name, text, true), "{name}: {text}");
         }

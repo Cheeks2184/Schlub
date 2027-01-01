@@ -291,9 +291,16 @@ const EDGES: &str = r##"<style>button,div{margin:4px} .gap{margin-left:16px} .po
 <p id="kept">Keep <input autocomplete="cc-number" value="SECRET-in-a-choice"> on file</p>
 <select aria-label="Colour"><option>Blue</option><option aria-labelledby="kept">Red</option></select>
 <button id="own" aria-label="Order 17">Order 17</button><button id="pic" aria-label="Show">Buy <img id="price" alt="Price 17" width="60" height="20"></button>
+<select id="paid" aria-label="Paid by"><option>Cash</option><option selected aria-labelledby="kept">Card</option></select>
+<div role="combobox" aria-label="Method" aria-expanded="true" tabindex="0"><div role="listbox"><div role="option" aria-labelledby="kept" aria-selected="true">Saved card</div><div role="option">Cash</div></div></div>
+<iframe title="One" srcdoc="<select aria-label=Country><option label=Italy>IT<option selected label=Poland>PL</select><select aria-label=Size><option>Small<option>Medium</select>"></iframe>
+<iframe title="Two" srcdoc="<select aria-label=Country><option label=Italy>IT<option label=Poland>PL</select><select aria-label=Size><option>Small<option selected>Medium</select>"></iframe>
+<div id="trip" class="point" onclick="void 0">Pickup <a id="shop" href="/stores/17" onclick="event.preventDefault()">Details</a></div>
+<button id="range" aria-label="From 17 to 42">Now <img id="now" alt="17" width="30" height="20"></button><button id="plan" aria-label="Monthly or yearly">Monthly</button>
+<div id="long" onclick="void 0">✎</div>
 <button id="small">Small things</button><button id="other">Other things</button>
-<script>small.onclick = () => own.removeAttribute('aria-label');
-other.onclick = () => { empty.textContent = 'Pay 1 23 USD'; blank.textContent = 'Buy 1 23 USD'; bar.cells[0].textContent = 'A'; bar.cells[1].textContent = 'B | C'; sign.title = 'Delete order 17'; price.alt = 'Price 42'; };</script>"##;
+<script>long.title = 'Edit '.repeat(300) + 'Monday'; small.onclick = () => { own.removeAttribute('aria-label'); long.title = 'Edit '.repeat(300) + 'Tuesday'; shop.href = '/stores/17?t=1'; };
+other.onclick = () => { empty.textContent = 'Pay 1 23 USD'; blank.textContent = 'Buy 1 23 USD'; bar.cells[0].textContent = 'A'; bar.cells[1].textContent = 'B | C'; sign.title = 'Delete order 17'; price.alt = 'Price 42'; shop.href = '/stores/42'; now.alt = '42'; plan.textContent = 'Yearly'; };</script>"##;
 
 const SAME: &str = r##"<style>button,a,div{margin:4px} .badge{margin-left:12px} #step::marker{content:"Step 1: "} #backup::marker{content:"⚠ "} #item{counter-reset:item 17} #item::before{content:"Order…" counter(item) ": "}</style><h1>Same</h1>
 <button id="inbox" aria-label="Inbox" title="1 unread">Inbox</button><div id="reports" title="3 new" onclick="void 0">Reports</div>

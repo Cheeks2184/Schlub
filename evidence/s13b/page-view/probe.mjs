@@ -14,8 +14,8 @@
 //         every third page the old handles are used before the page is read again: each
 //         element is read by its own, which checks it as an action does.
 //  labels fields with a name of their author's beside a label that is nearly that. The
-//         label's words, as a paragraph with the same content shows them, must be in the
-//         name to the letter, or on the page. And fields that the browser names by two labels:
+//         label's words, as a paragraph with the same content shows them, must be the name
+//         to the letter, or on the page. And fields that the browser names by two labels:
 //         either has its words and whole numbers in the name, or is on the page.
 //  parts  clickable cards with the labels of fields elsewhere in them. Read on its own, a card
 //         has the handle and the lines that it has on the whole page.
@@ -100,6 +100,8 @@ const NAMED = {
   status: (f) => `<div role="status">A ${f} b</div>`,
   title: (f) => `<button title="T">${f}</button>`,
   closedOption: apart((i) => `<select aria-label="S"><option>k</option><option aria-labelledby="${i}">X</option></select>`),
+  chosenOption: apart((i) => `<select aria-label="S"><option>k</option><option selected aria-labelledby="${i}">X</option></select>`),
+  valueOfAList: apart((i) => `<div role="combobox" aria-expanded="true" aria-label="S" tabindex="0"><div role="listbox"><div role="option" aria-selected="true" aria-labelledby="${i}">X</div></div></div>`),
   closedList: (f) => `<div role="combobox" aria-expanded="false" aria-label="S" tabindex="0"><div role="option">A ${f} b</div></div>`,
   deep: (f) => "<div>".repeat(210) + f + "</div>".repeat(210),
 };
@@ -119,6 +121,26 @@ for (const [set, framed] of on("names") ? [[PROTECTED, false], [FRAMED, true]] :
   }
 }
 if (on("names")) console.log(`names: ${cases} cases, ${wrong} shown`);
+
+// Lists in frames, twice: only another choice is chosen. Nothing may tell them apart.
+const CHOICE = [(t) => [`>${t}`, t], (t) => [` label="${t} b">${t}`, t], (t) => [` aria-label="${t} c">${t}`, t], (t) => [` title="${t}"><b hidden>h</b>${t}`, t], (t) => [`><i aria-hidden="true">+</i> ${t}`, t]];
+const LISTS = [
+  (o, n) => `<select aria-label="L">${o.map((a, k) => `<option${k === n ? " selected" : ""}${a}</option>`).join("")}</select>`,
+  (o, n) => `<select size="4" aria-label="L">${o.map((a, k) => `<option${k === n ? " selected" : ""}${a}</option>`).join("")}</select>`,
+  ...["true", "false"].map((open) => (o, n) => `<div role="combobox" tabindex="0" aria-label="L" aria-expanded="${open}"><div role="listbox">${o.map((a, k) => `<div role="option" aria-selected="${k === n}"${a}</div>`).join("")}</div></div>`),
+];
+const told = wrong;
+if (on("names")) {
+  const all = LISTS.flatMap((list) => CHOICE.flatMap((c) => CHOICE.map((d) => [list, [c("Rome")[0], d("Oslo")[0], c("Lima")[0]]])));
+  const pages2 = [];
+  for (const n of [0, 1, 2]) {
+    pages.set(`/lists-in-${n}`, all.map(([list, o]) => `<p>${list(o, n)}</p>`).join("\n"));
+    await open(`/lists-${n}`, `<iframe src="/lists-in-${n}" width="900" height="9000"></iframe>`);
+    pages2.push((await whole()).replace(/\[e\d+ /g, "[").replace(/\bf\d+\b/g, "f").split("\n"));
+  }
+  pages2[0].forEach((l, k) => (l === pages2[1][k] && l === pages2[2][k]) || say("names: chosen", k, pages2.map((p) => p[k])));
+  console.log(`names: ${all.length} lists in frames, ${wrong - told} lines tell which choice is chosen`);
+}
 
 // ---- marks
 
@@ -204,7 +226,7 @@ const WRAPS = [
 const piece = (named) => [any(named ? [...JOINS, ...UNSEEN] : JOINS), any(WRAPS), any(PARTS)];
 const html = (c) => c.map(([j, w, t]) => j + w(t)).join("");
 const HOLDERS = [
-  (w, c) => `<button aria-label="Open" class="t" style="width:${w}px">${c}</button>`, (w, c) => `<button class="t" style="width:${w}px">${c}</button>`,
+  (w, c) => `<button aria-label="Open" class="t" style="width:${w}px">${c}</button>`, (w, c) => `<button aria-label="From 1 23 to 2 USD" class="t" style="width:${w}px">${c}</button>`, (w, c) => `<button class="t" style="width:${w}px">${c}</button>`,
   (w, c) => `<div onclick="1" class="t" style="width:${w}px">${c}</div>`, (w, c) => `<div onclick="1" style="cursor:pointer;width:${w}px" class="t">${c}<input type=checkbox></div>`, (w, c) => `<a href="/go" aria-label="Open" class="t" style="display:block;width:${w}px">${c}</a>`,
   // A row of cells, each with one of the parts.
   Object.assign((w, c) => `<table><tr onclick="1" class="t">${c}</tr></table>`, { cells: true }),
@@ -290,7 +312,7 @@ for (let i = 0; i < 20 && on("labels"); i++) {
   for (let k = 0; k < 30; k++) {
     const shown = parts[2 * k].replace(/\s+/g, " "), at = parts[2 * k + 1].search(/\[e\d+ checkbox/);
     const label = parts[2 * k + 1].slice(0, at).trim().replace(/\s+/g, " "), name = parts[2 * k + 1].slice(at).match(/checkbox "(.*?)" unchecked/)?.[1] ?? "";
-    const said = ` ${name} `.includes(` ${shown} `);
+    const said = name === shown;
     if (label ? label !== shown || said : !said) say("labels:", i, k, JSON.stringify({ shown, label, name }), html(some[k]));
     label ? both++ : left++;
   }

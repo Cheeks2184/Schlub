@@ -642,10 +642,21 @@ async fn a_line_its_handle_and_a_part_of_the_page_agree() {
         "options (\"Blue\", \"Keep on file\")",
         // Its author names the button and not the price in it.
         "button \"Show\"] Buy [image \"Price 17\"]",
+        // A name that says both does not say which is drawn.
+        "button \"From 17 to 42\"] Now [image \"17\"]",
+        "button \"Monthly or yearly\" shows \"Monthly\"]",
+        // What a list draws, or else the name of its choice.
+        "combobox \"Paid by\" = \"Card\" options (\"Cash\", \"Keep on file\")",
+        "combobox \"Method\" = \"Keep on file\" expanded]",
     ] {
         assert!(page.contains(words), "{words}: {page}");
     }
     assert!(!page.contains("SECRET"), "{page}");
+    // Which choice is chosen in a frame is withheld, and no choice reads
+    // otherwise for being the chosen one.
+    for l in ["Country\" value withheld options (\"Italy\", \"Poland\")", "Size\" value withheld options (\"Small\", \"Medium\")"] {
+        assert_eq!(page.matches(l).count(), 2, "{l}: {page}");
+    }
     // A card has the words of a label whether its field is read too or not, and
     // is the same card in both.
     let bag = card(page, "] Bag Wrap1 [");
@@ -654,9 +665,12 @@ async fn a_line_its_handle_and_a_part_of_the_page_agree() {
     assert_eq!(text(&part).lines().next(), Some(line), "{part}");
     let of = |w: &str| handle(page, w).unwrap_or_else(|| panic!("{w}: {page}"));
     let own = of("\"Order 17\"");
-    let go = ["\"Pay 123 USD\"", "\"Buy 123 USD\"", "] A \\| B | C", "clickable \"⚙\"", "button \"Show\""].map(of);
+    // Only the part of a long tooltip that a line has counts.
+    let long = of("clickable \"✎\" titled");
+    let marks = ["\"Pay 123 USD\"", "\"Buy 123 USD\"", "] A \\| B | C", "clickable \"⚙\"", "button \"Show\"", "\"From 17", "\"Monthly or"];
+    let go: Vec<String> = marks.map(of).into_iter().chain([card(page, "] Pickup [")]).collect();
     h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": "Small things"}})).await;
-    for r in go.iter().chain([&bag, &own]) {
+    for r in go.iter().chain([&bag, &own, &long]) {
         h.ok("act", json!({"kind": "click", "target": {"ref": r}})).await;
     }
     // Who gave the name makes no difference to a line that reads the same.
