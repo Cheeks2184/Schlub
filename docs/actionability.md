@@ -54,7 +54,7 @@ If there is still no verdict and the document stays, the action fails with `outc
 
 A tab that closes in answer to the input counts as sent ([S5](s5.md)). A browser that goes away does not: every tab is gone with it, so the answer is `session_lost`, effect `unknown`.
 
-A drag reads its guard with the mouse button still down. However the drag ends, cancelled or past its deadline included, Schlub lets the button go and stops intercepting drags before anything later is sent. If either end's page is replaced before an HTML drag is dropped, nothing is dropped on the page that came next, and the outcome is unknown. Tests: `tests/busy_pages.rs`.
+A drag reads its guard with the mouse button still down. However the drag ends, cancelled or past its deadline included, Schlub lets the button go and stops intercepting drags before anything later is sent. Before it drops an HTML drag, Schlub asks the documents of both ends, frames included, whether they are still there. If either was replaced, nothing is dropped on the page that came next, and the outcome is unknown. Tests: `tests/busy_pages.rs`.
 
 The section is the nearest heading before the target or a labelled container around it, so a clock or status message next to a button does not trip the guard. A host element of a closed shadow root is accepted as the target's stand-in, since events from inside a closed root reach `window` retargeted to it. Keyboard input is checked by focus identity only.
 

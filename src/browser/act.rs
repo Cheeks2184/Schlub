@@ -2803,11 +2803,17 @@ impl Session {
         // Undoes the press and the interception on every way out, this future
         // being dropped included.
         let held = HeldDrag { session: self, release: release.clone(), pressed: std::sync::atomic::AtomicBool::new(false) };
-        // The documents both ends are in. Waiting for the guard can take as long
-        // as the action may (issue #28), and the page may leave meanwhile: what
-        // was picked up here must not be dropped on whatever page came next.
-        let documents = || (self.current_loader(), self.guard_world(src.t.backend), self.guard_world(dest.t.backend));
-        let picked_up_in = documents();
+        // Waiting for the guard can take as long as the action may (issue #28),
+        // and either end's page may leave meanwhile: what was picked up here
+        // must not be dropped on whatever page came next. An end that left
+        // while the other was being measured is refused before anything is sent.
+        let Some(ends) = self.drag_documents(&src.t, &dest.t) else {
+            return Err(BrowserError::new(
+                ErrorCode::StaleRef,
+                "The page changed just before the drag, so nothing was dragged. Observe again.",
+            )
+            .phase("actionability"));
+        };
         self.page("Input.setInterceptDrags", json!({"enabled": true}), deadline).await.map_err(|e| dispatch_err(e.into()))?;
         let result = self
             .guarded(&src, PRESS_EVENTS, Proof::PressOnly, mark, deadline, |s| {
@@ -2847,13 +2853,12 @@ impl Session {
         let mut dropped: Res<()> = Ok(());
         if let (Ok(_), Some(data)) = (&result, &intercepted) {
             mode = "html";
+            dropped = self.still_in(&ends, deadline).await;
             for kind in ["dragEnter", "dragOver", "drop"] {
-                if documents() != picked_up_in {
-                    dropped = Err(BrowserError::new(
-                        ErrorCode::OutcomeUnknown,
-                        "The page was replaced during the drag, so Schlub did not drop the item. Check the page before retrying.",
-                    )
-                    .phase("dispatch"));
+                if dropped.is_ok() && self.drag_documents(&src.t, &dest.t).as_ref() != Some(&ends) {
+                    dropped = Err(replaced_during_drag());
+                }
+                if dropped.is_err() {
                     break;
                 }
                 if let Err(e) = self.page("Input.dispatchDragEvent", json!({"type": kind, "x": bx, "y": by, "data": data}), deadline).await
@@ -2880,6 +2885,33 @@ impl Session {
         dropped?;
         released?;
         Ok(Done::sent(Some(src.t), json!({"kind": "dispatch", "input": "drag", "mode": mode, "to": dest.t.to_json()}), delivered))
+    }
+
+    /// The documents that hold the two ends of a drag, as Schlub knows them:
+    /// `None` once either was replaced or removed.
+    fn drag_documents(&self, src: &Target, dest: &Target) -> Option<[(String, i64); 2]> {
+        let now = self.current_loader()?;
+        if src.loader != now || dest.loader != now {
+            return None;
+        }
+        Some([self.guard_world(src.backend)?, self.guard_world(dest.backend)?])
+    }
+
+    /// Ask both documents whether they are still there. What Schlub knows of
+    /// them can be a moment old: a frame's calls fail as soon as it goes away,
+    /// before the event saying so is handled.
+    async fn still_in(&self, ends: &[(String, i64); 2], deadline: Instant) -> Res<()> {
+        let [src, dest] = ends;
+        let ask = |(sid, ctx): &(String, i64)| {
+            let (sid, params) = (sid.clone(), json!({"expression": "1", "contextId": ctx, "returnByValue": true}));
+            async move { self.page_in(&sid, "Runtime.evaluate", params, deadline).await.map(|_| ()) }
+        };
+        let asked = if src == dest { ask(src).await } else { tokio::try_join!(ask(src), ask(dest)).map(|_| ()) };
+        asked.map_err(|e| match e {
+            // The browser no longer knows the document.
+            CdpError::Protocol { .. } => replaced_during_drag(),
+            e => dispatch_err(e.into()),
+        })
     }
 
     /// Ready both ends of a drag so that both are on screen at once. Making one
@@ -2945,6 +2977,14 @@ fn bbox(q: &[f64; 8]) -> (f64, f64, f64, f64) {
 
 fn same_quad(a: &[f64; 8], b: &[f64; 8]) -> bool {
     a.iter().zip(b.iter()).all(|(x, y)| (x - y).abs() <= STILL)
+}
+
+fn replaced_during_drag() -> BrowserError {
+    BrowserError::new(
+        ErrorCode::OutcomeUnknown,
+        "The page was replaced during the drag, so Schlub did not drop the item. Check the page before retrying.",
+    )
+    .phase("dispatch")
 }
 
 fn dispatch_err(e: BrowserError) -> BrowserError {

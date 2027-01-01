@@ -9,7 +9,7 @@
 //! | busy past the deadline | `a_page_busy_past_the_deadline_stays_unknown` |
 //! | cancelled while the read waits | `a_cancel_during_the_read_is_answered_at_once` |
 //! | what a cancelled action leaves in the page | `a_cancelled_action_leaves_no_guard_behind`, `a_cancelled_drag_lets_go` |
-//! | the page is replaced during a drag | `a_drag_never_drops_on_the_page_that_came_next` |
+//! | the page is replaced during a drag | `a_drag_never_drops_on_the_page_that_came_next`, `a_drag_between_frames_ends_when_either_page_leaves` |
 //! | the browser dies meanwhile | `a_browser_lost_during_the_read_is_not_a_closed_tab` |
 //! | the page closes, leaves or opens a dialog meanwhile | `the_read_ends_when_no_answer_can_come` |
 //!
@@ -35,7 +35,9 @@ struct H {
 impl H {
     async fn start() -> H {
         let fx = Fixture::start().await.expect("fixture starts");
-        let mut b = Client::builder(PathBuf::from(env!("CARGO_BIN_EXE_schlub"))).allow_origin(&fx.allowed_origin());
+        let mut b = Client::builder(PathBuf::from(env!("CARGO_BIN_EXE_schlub")))
+            .allow_origin(&fx.allowed_origin())
+            .allow_origin(&fx.second_origin());
         if let Ok(e) = std::env::var("SCHLUB_TEST_ENGINE")
             && !e.is_empty()
         {
@@ -247,6 +249,40 @@ async fn a_drag_never_drops_on_the_page_that_came_next() {
     assert_eq!(h.recorded("dragged", 0).await, 0, "nothing was dropped on it: {:?}", h.fx.snapshot().s3);
     assert_eq!((code(&o), o.effect), ("outcome_unknown", Effect::Unknown), "{}", show(&o));
     h.close().await;
+}
+
+/// The same across frames: either end may be in a frame of another site. While
+/// both pages stay, the item is dropped. If the frame leaves as the drag
+/// starts, nothing is dropped anywhere.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_drag_between_frames_ends_when_either_page_leaves() {
+    for from in ["top", "frame"] {
+        for leave in [0, 1] {
+            let h = H::start().await;
+            let o = h.call("navigate", json!({"kind": "go", "url": h.fx.s4_url(&format!("drag?from={from}&leave={leave}"))}), 30_000).await;
+            assert!(o.ok, "{}", show(&o));
+            let button = |name: &str| match (name, from) {
+                ("Parcel", "frame") | ("Shelf", "top") => json!({"role": "button", "name": name, "frame": "f1"}),
+                _ => json!({"role": "button", "name": name}),
+            };
+            let o = h.call("act", json!({"kind": "drag", "target": button("Parcel"), "to": button("Shelf")}), 30_000).await;
+            let case = format!("from {from}, leave {leave}: {} {:?}", show(&o), h.fx.snapshot().s3);
+            assert_eq!(h.recorded("dragstart", 1).await, 1, "the page's own drag began: {case}");
+            if leave == 0 {
+                assert_eq!((code(&o), o.effect), ("", Effect::Dispatched), "{case}");
+                assert_eq!(h.recorded("dropped", 1).await, 1, "{case}");
+            } else {
+                // Another action works: whatever a page was sent before it, it
+                // has recorded.
+                let next = h.call("act", json!({"kind": "click", "target": button("Shelf")}), 10_000).await;
+                assert!(next.ok, "{} after {case}", show(&next));
+                assert_eq!(h.recorded("dropped", 0).await + h.recorded("dragged", 0).await, 0, "{case}");
+                assert_eq!((code(&o), o.effect), ("outcome_unknown", Effect::Unknown), "{case}");
+                assert!(o.elapsed_ms < 15_000, "the page's leaving ended it, not the deadline: {case}");
+            }
+            h.close().await;
+        }
+    }
 }
 
 /// The browser going away ends the wait at once. Every tab is gone with it, but
