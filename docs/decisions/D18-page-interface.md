@@ -23,7 +23,7 @@ S13 tuned the present interface and missed its sealed gate on every arm. Should 
 | 2 | Add stage [S13b · Page interface](../roadmap.md#s13b--page-interface) before S14's agent-facing work. Alternative A (a complete, honest page) comes first. Alternative B (a simple page-first tool surface) is then tested against A | **Approved plan.** A and B are experiments until their evidence is accepted. Neither is a default |
 | 3 | Judge the work on visible context, ordinary text, evidence after an action, truthful omission, simple calls and whole-task effort. JSON-RPC, the CLI and the Rust client keep the typed contract | **Approved requirement** |
 | 4 | E1: the independent evaluator may publish aggregate totals on whether needed text ever reached the agent | **Approved 2026-12-28,** with the same totals for sessions that did not struggle. Read as association, not proof of a cause. **Done 2027-01-01** ([result](#after-e1)). The evaluator alone runs it. Implementers and the reviewer read totals only |
-| 5 | E2 and the experiments after it, with independently written pages and matched runs against existing tools | **Approved for planning.** Each model-driven run needs its own authorization |
+| 5 | E2 and the experiments after it, with independently written pages and matched runs against existing tools | **E2 approved 2026-12-28** and assigned with increment 4, on pages by fresh independent authors. E3, E4 and E7 approved for planning, each run needing its own authorization |
 | 6 | A read-only page query, as a design study | **Study only.** No code in Schlub, no commitment to ship. D17's ban on agent script stands |
 | 7 | New order: S13b, S14, S6a, S15, S6b, S7, S8, S9, S12. Preparation of the public-web security review may run beside S13b | **Approved plan** |
 | 8 | A [reconsideration checkpoint](#reconsideration-checkpoint) replaces the review's automatic five-point stop rule | **Approved** |
@@ -116,9 +116,13 @@ Outcomes 3 to 5 need consistent evidence from at least two model arms and an ans
 
 ## After E1
 
-**E1 reported on 2027-01-01 ([record](https://github.com/Cheeks2184/Schlub/blob/t3/s13b-e1-needed-information/evidence/s13b/e1/README.md), [summary](../benchmarks.md#e1--did-the-text-reach-the-agent)): 7% to 10% of struggling sessions lacked needed text that was on an open page. That is below the 25% at which P1 is rejected and this order is reconsidered.** The approvals above were given before the result.
+**E1 reported on 2027-01-01 ([record](https://github.com/Cheeks2184/Schlub/blob/30cfd9b798200fe1ed5c16e9ab382b2e8549d3c5/evidence/s13b/e1/README.md), [summary](../benchmarks.md#e1--did-the-text-reach-the-agent)): 7% to 10% of struggling sessions lacked needed text that was on an open page. That is below the 25% at which P1 is rejected and this order is reconsidered.** The approvals above were given before the result.
 
-**What changes in the argument.** The review ranked the incomplete view as the likeliest cause of the sealed gap. For that run it was not. Both faults are still real and still make Schlub's answers untrue, but fixing them should not be expected to close the gap. Most loops began by the third call, before the needed text was on any screen. That points to refused and malformed calls (P5) as the next candidate. Nobody has measured it yet.
+**What changes in the argument.** The review ranked the incomplete view as the likeliest cause of the sealed gap. E1 does not support it as a main cause for that run. This is association: it does not show that a complete page would not help. Both faults are still real and still make Schlub's answers untrue.
+
+**What E1 points to, without settling it.** 68 of 113 loops began at the second or third call, often before the page with the information was open. In 106 of the 166 struggling sessions nothing needed had been displayed before the cut-off, and E1 cannot say why. Refused and malformed calls (P5) are one candidate. Nobody has measured them.
+
+**Two limits to weigh.** Among the 60 sessions where something needed was on the page, 27% or 20% were uninformed, a split made after the count. Counting text in closed parts of pages gives 27% or 24% overall, as an upper bound.
 
 **What stays.** Increments 1 to 4 need no model and correct what Schlub claims. The plan said before the count that they are worth finishing in this case.
 
