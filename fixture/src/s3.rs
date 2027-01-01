@@ -315,6 +315,7 @@ pub fn page_html(name: &str, query: &str) -> Result<String, PageError> {
         "tables" => tables_page(seed),
         "plain" => plain_page(seed),
         "late" => late_page(query, seed)?,
+        "loading" => loading_page(query, seed)?,
         "settle" => settle_page(query, seed)?,
         "stale" => stale_page(seed),
         "nav" => nav_page(query, seed)?,
@@ -1818,6 +1819,23 @@ fetch('/s3/hold?ms={ms}').then(() => {{
 "##
     );
     Ok(document("late", "Checkout", seed, "", body, &script))
+}
+
+/// `loading`: a page that is shown while it still loads. It waits for a script
+/// that the server takes `ms` (default 0) to answer, so for that long it is not
+/// ready, however fast or slow the machine is. It is `Part one` without a wait
+/// and `Part two` with one. `Next part` leads to the longest wait, and `Back`
+/// goes back in history.
+fn loading_page(query: &str, seed: u32) -> Result<String, PageError> {
+    let ms = param_u32(query, "ms", 0, MAX_LATE_MS)?;
+    let part = if ms == 0 { "one" } else { "two" };
+    let body = format!(
+        r##"<h1>Part {part}</h1>
+<p><a href="/s3/loading?ms={MAX_LATE_MS}">Next part</a></p>
+<button type="button" onclick="history.back()">Back</button>
+<script src="/s3/hold?ms={ms}"></script>"##
+    );
+    Ok(document("loading", "Report", seed, "", &body, ""))
 }
 
 const STALE_JS: &str = r##"

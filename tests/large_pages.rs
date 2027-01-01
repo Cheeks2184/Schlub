@@ -698,6 +698,32 @@ async fn a_busy_page_bounds_every_settle() {
     h.close().await;
 }
 
+/// An answer that could not wait for the page to settle says so. The page here
+/// is not ready for 6 s because the server keeps it waiting, four times the
+/// bound on settling, so a slow machine does not decide whether it is (issue
+/// #29: the counter of `busy=1` can stall, so the test above cannot demand it).
+/// It is reached by going back: after a link, Schlub takes a page that is
+/// still loading for a finished one (issue #35).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_answer_given_while_the_page_loads_says_so() {
+    let h = H::start().await;
+    let first = json!({"kind": "go", "url": h.fx.s3_url("loading")});
+    let o = h.call("navigate", first.clone()).await;
+    assert!(o.ok, "{}", show(&o));
+    let part_two = json!({"kind": "visible", "target": {"role": "heading", "name": "Part two"}});
+    let o = h.call("act", json!({"kind": "click", "target": {"role": "link", "name": "Next part"}, "expect": part_two})).await;
+    assert!(o.ok && o.effect == Effect::Verified, "{}", show(&o));
+    // Leave before it is ready, so that going back has to load it again.
+    let o = h.call("navigate", first).await;
+    assert!(o.ok, "{}", show(&o));
+    let t = Instant::now();
+    let o = h.call("act", json!({"kind": "click", "target": {"role": "button", "name": "Back"}})).await;
+    assert!(o.ok && o.effect == Effect::Dispatched, "{}", show(&o));
+    assert!(o.warnings.iter().any(|w| w.code == "page_busy"), "{}", show(&o));
+    assert!(t.elapsed() >= Duration::from_millis(1400), "it waited to the bound first: {:?} {}", t.elapsed(), show(&o));
+    h.close().await;
+}
+
 /// PR #17 review: a `<summary>` is a button on a page too large to read
 /// whole, as on one read whole. Chrome calls it `DisclosureTriangle`, so both
 /// whole-document lookups (by role and name, and by role and text) must ask

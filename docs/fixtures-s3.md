@@ -168,6 +168,10 @@ A supplier form and a parcel section with no live region, role or state change (
 
 "Pay now", and an Edit button inside the "Gamma" heading, exist only once `/s3/hold` answers, `ms` later (default 3000, at most 6000), with no other activity meanwhile. The request in flight is the only sign that something is coming. They record `pay late` and `edit heading`; the section's own Edit records `edit section`. `data=N` (MiB, at most 24) first fetches a `data:` URL that long. `/s4/late-frame` shows the page in a frame from the second site.
 
+### `loading`: shown while it still loads
+
+`/s3/loading?ms=N` (default 0, at most 6000): a heading, `Part one` without a wait and `Part two` with one, then a script that `/s3/hold` takes `ms` to answer. The page is shown at once and is not ready until then, however fast the machine is. `Next part` leads to the longest wait, and `Back` goes back in history. Used for the `page_busy` warning ([issue #29](https://github.com/Cheeks2184/Schlub/issues/29)).
+
 ### `blocked`: shows that an action is under way
 
 `/s3/blocked`: a button `Go`, 3,000 px below the fold, under a panel that covers the page and never goes away. An action on it scrolls it into view, finds it covered and waits, until its deadline, without sending input. The first scroll records `scrolled`: from then on a test knows that the action is running and has sent nothing. A click would record `go`. The one-shot CLI has no status channel, so `golden_cli` uses this as its signal to cancel ([issue #29](https://github.com/Cheeks2184/Schlub/issues/29)).
