@@ -214,7 +214,7 @@ pub struct StoredPage {
 }
 
 /// Page views kept per session, and the most they may hold together. The
-/// newest is always kept: [`super::page::MAX_PAGE_BYTES`] bounds it.
+/// newest is always kept: [`super::page::MAX_PAGE_HELD`] bounds it.
 const MAX_PAGES: usize = 4;
 const MAX_PAGES_BYTES: usize = 24 * 1024 * 1024;
 
@@ -361,13 +361,16 @@ pub fn build(
 
 /// The records of a view, for telling what it leaves out (`page::left_out`).
 #[derive(Debug, Default)]
-pub struct Shown<'a> {
-    nodes: HashSet<usize>,
-    /// Names that come from a label, with the number of records that have them.
-    pub labels: HashMap<&'a str, usize>,
+pub struct Shown {
+    pub nodes: HashSet<usize>,
 }
 
-impl Shown<'_> {
+impl Shown {
+    /// Are these words in what record `a` shows as its name?
+    pub fn named(&self, idx: &PageIndex, a: usize, words: &str) -> bool {
+        self.nodes.contains(&a) && cap(&idx.nodes[a].name, MAX_RECORD_NAME).contains(words)
+    }
+
     /// Does a record say text node `i`: as a record of its own, or in the words
     /// of a record around it, as far as a record shows them?
     pub fn says(&self, idx: &PageIndex, i: usize) -> bool {
@@ -397,7 +400,7 @@ pub fn spaced(s: &str) -> String {
 }
 
 /// The records [`build`] would make: the same filter, depth and limit.
-pub fn shown<'a>(idx: &'a PageIndex, spec: &ViewSpec, scope: Option<usize>, marks: &PageMarks) -> Shown<'a> {
+pub fn shown(idx: &PageIndex, spec: &ViewSpec, scope: Option<usize>, marks: &PageMarks) -> Shown {
     let range = match scope {
         Some(s) => s..idx.nodes[s].end,
         None => 0..idx.len(),
@@ -419,9 +422,6 @@ pub fn shown<'a>(idx: &'a PageIndex, spec: &ViewSpec, scope: Option<usize>, mark
                 open.push(idx.nodes[i].end);
             }
             out.nodes.insert(i);
-            if idx.nodes[i].label_named {
-                *out.labels.entry(idx.nodes[i].name.as_str()).or_default() += 1;
-            }
         }
     }
     out

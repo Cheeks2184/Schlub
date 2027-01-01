@@ -22,29 +22,29 @@ The first column is the [review's own probe](../../architecture-review/README.md
 
 | Page | A0 | Page view | Answer, bytes: A0, page | Peak memory: A0, page |
 | --- | --- | --- | --- | --- |
-| booking | 2.5 / 3.6 | 2 / 2.8 | 739, 624 | 7 MB, 7 MB |
-| dashboard | 1 / 1.8 | 1.5 / 2.5 | 393, 502 | 7 MB, 6 MB |
-| table | 8.1 / 9.9 | 10.1 / 11.5 | 2,618, 2,172 | 10 MB, 9 MB |
-| plainTable | 1.5 / 2.6 | 1.2 / 2.2 | 334, 331 | 6 MB, 6 MB |
-| article | 3.5 / 4.6 | 4.9 / 6.8 | 2,126, 6,783 | 8 MB, 8 MB |
-| widgets | 1.1 / 2.6 | 1.6 / 2.6 | 347, 464 | 6 MB, 6 MB |
-| inlineError | 1.2 / 2.1 | 1.2 / 2.5 | 532, 408 | 7 MB, 6 MB |
-| inlineResult | 1.2 / 1.9 | 1.3 / 2.1 | 401, 353 | 6 MB, 6 MB |
-| toast | 0.8 / 1.8 | 1.4 / 2.3 | 450, 365 | 6 MB, 6 MB |
-| newPage | 1.1 / 1.9 | 1.4 / 2.2 | 387, 353 | 6 MB, 6 MB |
-| frame | 1.3 / 2.6 | 1.5 / 2.4 | 537, 438 | 6 MB, 7 MB |
-| 1,000 rows | 183.1 / 208.3 | 219.5 / 247.8 | 4,987, 7,573 | 81 MB, 79 MB |
-| 3,000 plain rows | 318.5 / 355.2 | 389.8 / 426.6 | 444, 7,586 | 132 MB, 133 MB |
-| 50,000 nodes | 2.2 / 804.9 (refused) | 285.3 / 1067 | 575, 7,676 | 22 MB, 100 MB |
-| 10,000 buttons in a line | 533.3 / 599.6 | 628.3 / 714.7 | 4,629, 6,892 | 229 MB, 228 MB |
-| one 5 MB text | 0.8 / 2373.3 (refused) | 82.9 / 2368 | 575, 6,506 | 22 MB, 47 MB |
-| nested 400 deep | 4.8 / 10.5 | 7.7 / 14.1 | 482, 449 | 8 MB, 8 MB |
-| changes without end | 10.8 / 15.6 | 49.2 / 67.9 | 5,006, 5,018 | 10 MB, 13 MB |
-| 1,000 frames | 171.6 / 580.2 | 248.5 / 494.9 | 5,599, 7,542 | 20 MB, 37 MB |
+| booking | 1.8 / 2.5 | 2.7 / 3.8 | 739, 624 | 7 MB, 7 MB |
+| dashboard | 1 / 2.4 | 1.4 / 2.6 | 393, 502 | 6 MB, 6 MB |
+| table | 8.1 / 10 | 9.8 / 13 | 2,618, 2,172 | 10 MB, 9 MB |
+| plainTable | 1 / 1.9 | 1.6 / 2.7 | 334, 331 | 6 MB, 6 MB |
+| article | 3.7 / 4.4 | 4.7 / 6.6 | 2,126, 6,783 | 8 MB, 8 MB |
+| widgets | 1.1 / 2.5 | 1.4 / 2.4 | 347, 464 | 6 MB, 6 MB |
+| inlineError | 1.2 / 2.1 | 1.7 / 2.4 | 532, 408 | 6 MB, 6 MB |
+| inlineResult | 0.9 / 1.7 | 1.2 / 2.1 | 401, 353 | 6 MB, 6 MB |
+| toast | 1 / 1.5 | 1.3 / 2 | 450, 365 | 6 MB, 6 MB |
+| newPage | 0.9 / 2.1 | 1.1 / 1.8 | 387, 353 | 6 MB, 6 MB |
+| frame | 1.6 / 2.7 | 1.5 / 2.4 | 537, 438 | 7 MB, 6 MB |
+| 1,000 rows | 184.1 / 211 | 222.3 / 242.8 | 4,987, 7,573 | 81 MB, 79 MB |
+| 3,000 plain rows | 309.6 / 351.8 | 387.3 / 419.9 | 444, 7,586 | 132 MB, 133 MB |
+| 50,000 nodes | 2.1 / 780.8 (refused) | 282.5 / 1065.7 | 575, 7,676 | 22 MB, 99 MB |
+| 10,000 buttons in a line | 549.4 / 607.4 | 638.3 / 706.7 | 4,629, 6,892 | 229 MB, 229 MB |
+| one 5 MB text | 0.3 / 2261.8 (refused) | 81 / 2341.3 | 575, 6,506 | 22 MB, 47 MB |
+| nested 400 deep | 5.1 / 11.8 | 8.6 / 14.9 | 482, 449 | 8 MB, 8 MB |
+| changes without end | 9.8 / 15 | 45.6 / 65.1 | 5,131, 5,543 | 11 MB, 13 MB |
+| 1,000 frames | 176.4 / 395.7 | 250.4 / 455.8 | 5,599, 7,542 | 20 MB, 36 MB |
 
-- **Slower by up to 2 ms on ordinary pages, and by 18% to 45% on the large tables, the long line and the many frames.** The deeply nested page takes 3 ms more, the one that never stops changing 40 ms more. That is above the 10% at which the plan asks for a reason. The view reads two things where A0 reads one: the accessibility tree and the layout snapshot. The snapshot is the smaller part, about a quarter of the tree's time and a sixth of its size. On the page that never stops changing it reads up to three times, to give as many controls a handle as it can.
+- **Slower by up to 2 ms on ordinary pages, and by 16% to 42% on the large tables, the long line and the many frames.** The deeply nested page takes 4 ms more, the one that never stops changing 36 ms more. That is above the 10% at which the plan asks for a reason. The view reads two things where A0 reads one: the accessibility tree and the layout snapshot. The snapshot is the smaller part, about a quarter of the tree's time and a sixth of its size. On the page that never stops changing it reads up to three times, to give as many controls a handle as it can.
 - **Two of the large pages were refused before** (`budget_exceeded`) and are now read, without handles. Most of their first read is the attempt to read the tree, in both builds.
-- **Memory** of Schlub's own process is A0's on ordinary pages and on large tables. It is 17 MB more with 1,000 frames and 25 to 78 MB more where A0 refuses.
+- **Memory** of Schlub's own process is A0's on ordinary pages and on large tables. It is 16 MB more with 1,000 frames and 25 to 77 MB more where A0 refuses.
 
 ## A defect found on the way
 
@@ -88,7 +88,9 @@ The rule is written at `roleless` in `src/browser/page.rs`. It costs nothing bey
 
 ## Tests
 
-`tests/s13b_page_view.rs` (13, with Chrome) and unit tests in `browser::page`, `browser::refs` and `adapter::mcp`. Checked that they fail without the code they cover. For the first version the escape for page text, the withholding of a value without an accessibility node, the row count at a cut and the count of undrawn text were each removed. For the second review's fixes eight were: withholding by place, names made without values, the surroundings of a scoped read, the comparison of drawn words, rows that hold lines of their own, the cut at the page limit, the count of `aria-hidden` text and of repeated labels. Each time the matching test failed.
+`tests/s13b_page_view.rs` (13, with Chrome) and unit tests in `browser::page`, `browser::refs` and `adapter::mcp`. Checked that they fail without the code they cover. For the first version the escape for page text, the withholding of a value without an accessibility node, the row count at a cut and the count of undrawn text were each removed. For the second review's fixes eight were: withholding by place, names made without values, the surroundings of a scoped read, the comparison of drawn words, rows that hold lines of their own, the cut at the page limit, the count of `aria-hidden` text and of repeated labels. For the third review's fixes thirteen were, one for each rule that changed. Each time the matching test failed.
+
+`node probe.mjs <schlub>` tries three rules on pages made by machine, in half a minute: a withheld value in 459 combinations of field and label, pieces of marks spread over random elements, and the count of what a record view leaves out. On the build the third review read it found 51 names with a value in them and 193 copied headings or marks, and counts that were too low. On this one it finds none.
 
 The tool list with the switch is within its ceiling of 16,384 bytes with a file grant, and the instructions within 1,024.
 
@@ -127,6 +129,21 @@ Most were the first round's causes in another place, so the rules were moved rat
 | `leftOut` missed a paragraph with the words of a label, and `aria-hidden` text | Counted over what is drawn. A label counts once for each field |
 
 Own probes after the fixes found three more: a whole document could be marked `clickable`, a list lost its name when it held only choices, and an empty editor in a frame claimed a value.
+
+### Third round, eight defects
+
+Again mostly two causes: names were cleared by knowing how a browser makes them, and a line was made safe in pieces. Both rules now look at the result.
+
+| Defect | Now |
+| --- | --- |
+| The outline of later sections, and the answer to an action, used the name that was kept for recognising the element, with the withheld value in it | The browser's name is only compared. What is written is a separate name |
+| A value reached a name in three ways that were not foreseen: an element inside a field, the misspelt `aria-labeledby`, and an `id` that another shadow tree has too | Besides following the ways a name is made, each name is searched for every withheld text of its document. With more than 300 of those, or a name cut at its limit, the browser's name is not used at all. An `id` is looked up in its own tree |
+| An editor with `display: contents` in a table row was shown | Only wrappers that are nothing else are opened up into cells. Everything else is read under the ordinary rules |
+| A button named only by text marked `aria-hidden` kept its handle when that text changed | Any control told by drawn text is bound to it |
+| `#` before a link, or alone in the first cell of a row, read as a heading. Found with it: `[` and `e5 button]` on two lines of one cell read as a handle | Page text is made plain in the finished line, not piece by piece |
+| `leftOut` missed the text of a custom field without a value, a row of stars, and a hidden text with the words of some label. Found with it: a list marked `aria-hidden` | Anything drawn counts. A label is known by what it labels, never by its words |
+| A page of 220,000 lines of one word took several times what it was counted as | Lines are counted with all they take in memory, and keep no spare room. At most 20 MB a page |
+| `tools_for(bool)`, a public function, had a new parameter | As before. The new one is `tools_offered` |
 
 ## Found on main, not changed here
 

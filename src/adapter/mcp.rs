@@ -296,7 +296,7 @@ impl Server {
                 let tools = if params.get("cursor").is_some() {
                     Vec::new()
                 } else {
-                    tools_for(self.controller.files_granted(), self.controller.offered())
+                    tools_offered(self.controller.files_granted(), self.controller.offered())
                 };
                 Some(rpc_result(&id, complete(json!({"tools": tools, "ttlMs": LIST_TTL_MS, "cacheScope": "public"}))))
             }
@@ -400,12 +400,17 @@ fn takes_tab(op: &str) -> bool {
 /// file group is added only for an operator who granted files
 /// ([`tools_for`]), so hosts without grants never pay for its schema.
 pub fn tools() -> Vec<Value> {
-    tools_for(false, Offered::default())
+    tools_for(false)
 }
 
 /// The tool list for a server whose operator did (`files`) or did not grant
 /// files. Deterministic for a given launch (docs/interface.md#adapters).
-pub fn tools_for(files: bool, offered: Offered) -> Vec<Value> {
+pub fn tools_for(files: bool) -> Vec<Value> {
+    tools_offered(files, Offered::default())
+}
+
+/// [`tools_for`] with what the operator's experiments add.
+pub fn tools_offered(files: bool, offered: Offered) -> Vec<Value> {
     OPS.iter()
         .filter(|o| o.available)
         .filter(|o| files || !FILE_GROUP.contains(&o.name))
@@ -489,17 +494,17 @@ mod tests {
     fn the_page_view_keeps_the_tool_list_within_its_ceiling() {
         let on = Offered { page_view: true };
         for files in [false, true] {
-            let n = json!({"tools": tools_for(files, on)}).to_string().len();
+            let n = json!({"tools": tools_offered(files, on)}).to_string().len();
             assert!(n <= 16_384, "files {files}: {n} bytes");
         }
         assert!(instructions(on).len() <= 1024 && instructions(on) != INSTRUCTIONS, "{}", instructions(on).len());
         assert_eq!(instructions(Offered::default()), INSTRUCTIONS);
-        assert!(!json!(tools_for(true, Offered::default())).to_string().contains("\"page\""));
+        assert!(!json!(tools_for(true)).to_string().contains("\"page\""));
     }
 
     #[test]
     fn tools_cover_every_available_operation() {
-        let t = tools_for(true, Offered::default());
+        let t = tools_for(true);
         let names: Vec<&str> = t.iter().map(|t| t["name"].as_str().unwrap()).collect();
         for o in OPS.iter().filter(|o| o.available && o.mcp.is_some()) {
             assert!(names.contains(&format!("schlub_{}", o.name).as_str()));
@@ -538,7 +543,7 @@ mod tests {
     fn annotations_mean_the_registry_hints() {
         for o in OPS.iter().filter(|o| o.available) {
             let Some(h) = o.mcp else { continue };
-            let t = tools_for(true, Offered::default()).into_iter().find(|t| t["name"] == format!("schlub_{}", o.name)).unwrap();
+            let t = tools_for(true).into_iter().find(|t| t["name"] == format!("schlub_{}", o.name)).unwrap();
             let a = &t["annotations"];
             let read_only = a["readOnlyHint"].as_bool().unwrap_or(false);
             assert_eq!(read_only, h.read_only, "{}", o.name);

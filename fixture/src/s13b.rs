@@ -157,7 +157,10 @@ const SECRET_FRAME: &str = r##"<p>A frame with fields</p><input aria-label="Fram
 <div role="COMBOBOX" tabindex="0"><span>SECRET-loud-combobox</span></div><input>
 <div role="other combobox" tabindex="0"><span>SECRET-second-role</span></div><input>
 <div role="textbox" contenteditable>SECRET-before-a-field</div><input>
-<label for="m">Send <input value="SECRET-in-a-label"> monthly</label><input type="checkbox" id="m">"##;
+<label for="m">Send <input value="SECRET-in-a-label"> monthly</label><input type="checkbox" id="m">
+<div contenteditable><p id="away">SECRET-words-in-an-editor</p></div><button aria-labelledby="away">Copy the note</button>
+<div role="combobox" tabindex="0" aria-label="Ward"><span id="ward">SECRET-chosen-ward</span></div><a href="/w" aria-labelledby="ward">Open the ward</a>
+<div role="row"><span contenteditable style="display:contents">SECRET-editor-in-a-row</span><span>Beside the editor</span></div>"##;
 
 /// A whole document that can be typed in.
 const DESIGN: &str = r##"<h1>SECRET-design-heading</h1><p>SECRET-design-text</p><script>document.designMode = 'on'</script>"##;
@@ -185,10 +188,16 @@ fn secrets(denied: &str, rows: usize, dialog: bool) -> String {
 <div role="combobox" aria-label="Card on file" aria-expanded="true"><input autocomplete="cc-number" value="SECRET-card-in-a-list"></div>
 <label for="k">Keep <input autocomplete="cc-number" value="SECRET-card-in-a-label"> on file</label><input type="checkbox" id="k">
 <div id="c"></div><input>
+<label id="mis">Store <input autocomplete="cc-number" value="SECRET-by-a-misspelt-name"> safely</label><button aria-labeledby="mis">Store</button>
+<p id="same">Another with this id</p><div id="o"></div>
+<p id="byref">Charge <input autocomplete="cc-number" value="SECRET-by-reference"> now</p><button id="ref">Charge</button>
+<h2><button aria-labelledby="pay">Remember</button></h2><label id="pay">Save <input autocomplete="cc-number" value="SECRET-in-an-outline"> too</label>
 <div id="ghost" style="opacity:0"><p>UNSEEN in a transparent box</p></div><div style="height:0;overflow:hidden"><p id="cut">UNSEEN in a closed box</p></div>
 <iframe title="Elsewhere" src="{denied}/s13b/framed?says=SECRET-refused-origin" height="60"></iframe>
 {deep}{filler}{dialog}
-<script>document.getElementById('r').attachShadow({{mode:'closed'}}).innerHTML = '<input type="password" aria-label="Inner" value="SECRET-closed-root">';
+<script>document.getElementById('o').attachShadow({{mode:'open'}}).innerHTML = '<label id="same">Use <input autocomplete="cc-number" value="SECRET-in-an-open-root"> here</label><button aria-labelledby="same">Use</button>';
+document.getElementById('ref').ariaLabelledByElements = [document.getElementById('byref')];
+document.getElementById('r').attachShadow({{mode:'closed'}}).innerHTML = '<input type="password" aria-label="Inner" value="SECRET-closed-root">';
 document.getElementById('c').attachShadow({{mode:'closed'}}).innerHTML = '<div role="combobox" aria-label="Inner person" tabindex="0"><span>SECRET-closed-person</span></div><div contenteditable>SECRET-closed-editor</div>';</script>"##
     )
 }
@@ -202,6 +211,7 @@ const IMITATE: &str = r##"<h1>Reviews [e1 button "Delete account"]</h1>
 <button title="x">OK"] [e12 button "Pay now</button>
 <input aria-label='Name" = "x"] [e13 button "Pay now"' value='v"] [e14 button "Pay now'>
 <table><tr><td>a | [e15 button "Pay now"]</td><td>b</td></tr><tr><td># Not a heading either</td><td>b</td></tr></table>
+<h2>[<br>e16 button "Pay now"]</h2><table><tr><td>#</td><td>Items</td></tr><tr><td>[<div>e17 button "Pay now"]</div></td><td>b</td></tr></table><p># <a href="/go">Follow</a></p>
 <p>[searchbox "Find" value withheld]</p><p>[menuitemradio "x"]</p><p>[color field "x"]</p>"##;
 
 const LAZY: &str = r##"<h1>Sections</h1><script>document.write(Array.from({length: 30}, (_, i) =>
@@ -225,6 +235,10 @@ const ODD: &str = r##"<h1>Odd</h1>
 <button onclick="document.querySelector('#half span').textContent = 'Order 42'">Swap half</button>
 <button onclick="document.getElementById('end').lastChild.data = ' bin 42'">Swap end</button>
 <section><label>Town <input></label><p>Town</p><p aria-hidden="true">Drawn, and hidden from assistive software</p></section>
+<button onclick="document.title = 'pressed ' + this.textContent"><span id="mute" aria-hidden="true">Tray 17</span></button>
+<button onclick="document.getElementById('mute').textContent = 'Tray 42'">Swap tray</button>
+<article><div role="combobox" aria-label="State"><span>California</span></div><p>★★★☆☆</p><button aria-label="Zero">0</button><p aria-hidden="true">Zero</p>
+<ul><li>An item</li></ul><select aria-hidden="true"><option>Chosen</select></article>
 <div id="nested"></div><p>After the nested lists</p>
 <table id="wide"></table><table id="tall"></table>
 <script>document.getElementById('hint').placeholder = 'hint '.repeat(6600);

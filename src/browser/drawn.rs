@@ -205,6 +205,9 @@ pub struct Doc<'a> {
     selected: Vec<bool>,
     pseudo: Vec<bool>,
     closed_root: Vec<bool>,
+    /// Nodes in a shadow tree, open or closed. Their roots are not in the
+    /// snapshot: what stands in one is a child of its host.
+    shadow: Vec<bool>,
     /// Where text can be typed that is not a form field: the outermost element
     /// of each editor.
     editor: Vec<bool>,
@@ -277,6 +280,7 @@ impl<'a> Doc<'a> {
         for (i, v) in rare(&n["inputValue"]).chain(rare(&n["textValue"])) {
             typed.insert(i as u32, s(v));
         }
+        let shadow = flags(&n["shadowRootType"]);
         let mut closed_root = vec![false; len];
         for (i, v) in rare(&n["shadowRootType"]) {
             if let Some(c) = closed_root.get_mut(i) {
@@ -317,6 +321,7 @@ impl<'a> Doc<'a> {
             selected: flags(&n["optionSelected"]),
             pseudo: flags(&n["pseudoType"]),
             closed_root,
+            shadow,
             editor: Vec::new(),
             typed,
             framed: rare(&n["contentDocumentIndex"]).filter_map(|(i, d)| Some((i as u32, usize::try_from(d).ok()?))).collect(),
@@ -514,6 +519,24 @@ impl<'a> Doc<'a> {
             at = self.parent(k);
         }
         false
+    }
+
+    /// Is the node in a shadow tree?
+    pub fn in_shadow(&self, i: usize) -> bool {
+        self.shadow[i]
+    }
+
+    /// The tree each node is in, as a number (0 for the document). An `id` names
+    /// an element within one tree only. Two trees of one kind, one in the other,
+    /// cannot be told apart and have one number.
+    pub fn trees(&self) -> Vec<u32> {
+        let mut out = vec![0u32; self.len()];
+        for i in 1..self.len() {
+            let Some(p) = self.parent(i) else { continue };
+            let enters = self.shadow[i] && (!self.shadow[p] || self.closed_root[i] != self.closed_root[p]);
+            out[i] = if enters { p as u32 + 1 } else { out[p] };
+        }
+        out
     }
 
     pub fn style(&self, i: usize) -> Option<Style<'a>> {

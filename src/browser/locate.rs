@@ -37,6 +37,9 @@ pub struct Target {
     pub node: Option<usize>,
     pub role: String,
     pub name: String,
+    /// The name to write, where `name` holds a withheld value
+    /// ([`super::refs::RefEntry::said`]).
+    pub said: Option<String>,
     /// Identity context digest of the element.
     pub ctx: u64,
     /// Document generation the element was resolved in.
@@ -55,7 +58,8 @@ pub struct Target {
 impl Target {
     /// Agent-facing description (page-derived, so tagged untrusted).
     pub fn to_json(&self) -> Value {
-        let mut v = json!({"role": self.role, "name": truncate(&self.name, 80), "source": "untrusted_page"});
+        let mut v =
+            json!({"role": self.role, "name": truncate(self.said.as_deref().unwrap_or(&self.name), 80), "source": "untrusted_page"});
         if let Some(r) = &self.r#ref {
             v["ref"] = json!(r);
         }
@@ -1215,6 +1219,8 @@ impl Session {
                 let root = idx.subtree.as_ref().map(|s| s.backend);
                 let mut refs = self.refs.lock().expect("refs poisoned");
                 let r = refs.alias(loader, own, &n.role, &n.name, ctx, root);
+                // A page view may have found a withheld value in its name.
+                let said = if let Lookup::Live(e) = refs.lookup(&r) { e.said.clone() } else { None };
                 // A part that is the target itself (a button read on its own,
                 // with no row or item around it) cannot show an action's result,
                 // so it is no `check` (benchmark: L4 s10 re-clicked after
@@ -1230,6 +1236,7 @@ impl Session {
                     node: Some(i),
                     role: n.role.clone(),
                     name: n.name.clone(),
+                    said,
                     ctx,
                     loader: loader.to_string(),
                     r#ref: Some(r),
@@ -1243,6 +1250,7 @@ impl Session {
                 node: None,
                 role: String::new(),
                 name: String::new(),
+                said: None,
                 ctx: 0,
                 loader: loader.to_string(),
                 r#ref: None,
@@ -1307,6 +1315,7 @@ impl Session {
                 node,
                 role: entry.role.clone(),
                 name: entry.name.clone(),
+                said: entry.said.clone(),
                 ctx: entry.ctx,
                 loader: loader.to_string(),
                 r#ref: Some(r.to_string()),

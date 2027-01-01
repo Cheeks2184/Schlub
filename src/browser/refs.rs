@@ -62,6 +62,16 @@ pub struct RefEntry {
     /// record. The accessibility text would not do: it leaves out what a page
     /// hides from it, and the index keeps only its beginning.
     pub text: Option<u64>,
+    /// The name as answers may write it, where the browser made `name` with a
+    /// withheld value in it. `name` is then for comparing only.
+    pub said: Option<String>,
+}
+
+impl RefEntry {
+    /// The name to write in an answer.
+    pub fn shown_name(&self) -> &str {
+        self.said.as_deref().unwrap_or(&self.name)
+    }
 }
 
 #[derive(Debug, Default)]
@@ -99,7 +109,16 @@ pub enum Lookup<'a> {
 impl RefTable {
     /// Alias for a node, reusing an existing ref when the node and fingerprint match.
     pub fn alias(&mut self, loader: &str, backend: i64, role: &str, name: &str, ctx: u64, root: Option<i64>) -> String {
-        let e = RefEntry { backend, loader: loader.to_string(), role: role.to_string(), name: name.to_string(), ctx, root, text: None };
+        let e = RefEntry {
+            backend,
+            loader: loader.to_string(),
+            role: role.to_string(),
+            name: name.to_string(),
+            ctx,
+            root,
+            text: None,
+            said: None,
+        };
         self.alias_as(e, true)
     }
 
@@ -118,6 +137,8 @@ impl RefTable {
             {
                 // Once an identity includes the text, it keeps it.
                 e.text = e.text.or(new.text);
+                // And what was withheld from its name once stays out of it.
+                e.said = new.said.or(e.said.take());
                 return format!("e{n}");
             }
             if !fresh {
@@ -216,6 +237,7 @@ mod tests {
             ctx: 0,
             root: None,
             text: Some(super::super::index::digest(words)),
+            said: None,
         };
         let a = t.alias_as(tile("Order 17"), true);
         assert_eq!(t.alias_as(tile("Order 17"), true), a);

@@ -273,6 +273,27 @@ async fn no_withheld_value_is_shown_on_any_path() {
     }
     assert!(page.matches("editable value withheld]").count() >= 8, "{page}");
     assert!(page.contains("button] Pay"), "a name that held the value is left out: {page}");
+    // By whatever way the value came into the name: an element inside a field,
+    // a misspelt attribute, an id of another tree, a reference a script made.
+    for words in [
+        "button \"Copy the note\"",
+        "link \"Open the ward\"",
+        "button \"Store safely\"",
+        "button \"Use here\"",
+        "button \"Charge\"",
+        "button \"Save too\"",
+        "Beside the editor",
+    ] {
+        assert!(page.contains(words), "{words}: {page}");
+    }
+    // An outline and the answer to an action repeat names.
+    let save = handle(page, "\"Save too\"").unwrap();
+    for target in [json!({"ref": save}), json!({"css": "h2 button"})] {
+        let o = h.call("act", json!({"kind": "click", "target": target})).await;
+        assert!(o.ok && show(&o).contains("Save too") && !show(&o).contains("SECRET"), "{}", show(&o));
+    }
+    let d = h.ok("observe", json!({"maxNodes": 1, "maxBytes": 8192})).await;
+    assert!(text(&d).contains("\"Save too\" r") && !d.to_string().contains("SECRET"), "{d}");
     // One part of a field, and one part of something nobody can see, read alone.
     let frame = page.lines().find_map(|l| l.strip_prefix("[f")?.split_once(" frame").map(|f| format!("f{}", f.0))).unwrap();
     let d = h.ok("observe", json!({"scope": {"role": "paragraph", "hasText": "SECRET-paragraph", "frame": frame}})).await;
@@ -296,7 +317,7 @@ async fn page_text_cannot_imitate_marks() {
     h.go("imitate").await;
     let d = h.read().await;
     let page = text(&d);
-    assert_eq!(marks(page, is_handle), 2, "the button and the field: {page}");
+    assert_eq!(marks(page, is_handle), 3, "the button, the field and the link: {page}");
     assert_eq!(marks(page, |r| r.starts_with(['+', 'f', 'p']) || r.starts_with("end")), 0, "{page}");
     for c in ['［', '\u{200b}'] {
         assert!(!page.contains(&format!("\n{c}")), "{c:?}: {page}");
@@ -304,6 +325,9 @@ async fn page_text_cannot_imitate_marks() {
     assert!(page.contains("\n\\# Not a heading"), "{page}");
     assert!(page.contains("See note [1] and [edit], and a[0]."), "ordinary brackets stay: {page}");
     assert!(page.contains("\n\\# Not a heading either | b"), "{page}");
+    // What becomes a mark or a heading only once parts stand side by side.
+    assert!(page.contains("\n\\# | Items\n") && page.contains("\n\\# [e") && page.contains("\n## \\[ e16 button"), "{page}");
+    assert!(page.contains("\n\\[ e17 button"), "{page}");
     for w in ["searchbox", "menuitemradio", "color"] {
         assert!(page.contains(&format!("\n\\[{w}")), "{w}: {page}");
     }
@@ -390,6 +414,11 @@ async fn record_views_say_what_they_leave_out() {
         let d = h.ok("observe", json!({"view": view, "scope": {"css": "section"}})).await;
         assert_eq!(d["leftOut"]["texts"], 2, "{d}");
     }
+    // What a field of the page's own shows when its record has no value, stars,
+    // a text that reads like the name of something else, and a list that is
+    // kept from assistive software. An item's dot is not a text.
+    let d = h.ok("observe", json!({"view": "semantic", "scope": {"css": "article"}})).await;
+    assert_eq!(d["leftOut"]["texts"], 6, "California, the stars, 0, Zero, the item and the list: {d}");
     h.close().await;
 }
 
@@ -443,10 +472,12 @@ async fn what_a_line_says_holds_for_its_handle_and_its_field() {
     let (group, button) = (handle(page, "\"Order 17\"").unwrap(), handle(page, "shows \"Bin 17\"").unwrap());
     // Text the accessibility tree does not have, and text beyond what it keeps.
     let (half, end) = (handle(page, "\"Row Order 17\"").unwrap(), handle(page, "\"word word").unwrap());
-    for swap in ["Swap", "Swap half", "Swap end"] {
+    // And a control that has no name but the text drawn in it.
+    let tray = handle(page, "button \"Tray 17\"").unwrap();
+    for swap in ["Swap", "Swap half", "Swap end", "Swap tray"] {
         h.ok("act", json!({"kind": "click", "target": {"role": "button", "name": swap}})).await;
     }
-    for r in [group, button, half, end] {
+    for r in [group, button, half, end, tray] {
         let o = h.call("act", json!({"kind": "click", "target": {"ref": r}})).await;
         assert_eq!((code(&o), o.effect), ("stale_ref", Effect::None), "{}", show(&o));
     }

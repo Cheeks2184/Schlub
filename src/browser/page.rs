@@ -46,10 +46,14 @@ use crate::policy::{origin_of, redact_url};
 /// Longest line, in bytes. Longer paragraphs continue on the next.
 const MAX_LINE: usize = 2000;
 /// Everything kept for one page view, in bytes of text. What lies beyond is
-/// named at the end of the last line kept.
+/// named at the end of the last line kept. [`MAX_PAGE_HELD`] is the limit for
+/// the lines around the text.
 pub const MAX_PAGE_BYTES: usize = 4 * 1024 * 1024;
 /// Nesting followed structurally. What lies deeper is shown as plain text.
 const MAX_DEPTH: u16 = 200;
+/// The same limit for what the lines take in memory ([`Page::size`]): a line of
+/// one word takes thirty times its text.
+pub const MAX_PAGE_HELD: usize = 20 * 1024 * 1024;
 /// Longest text inside one of Schlub's marks (bytes), cut with an ellipsis. A
 /// mark is never split over two lines, so it must fit the largest answer.
 const MAX_QUOTED: usize = MAX_NAME;
@@ -58,6 +62,11 @@ const MAX_ADDRESS: usize = 200;
 const MAX_HINT: usize = 60;
 /// Most elements looked at for one `aria-labelledby` name.
 const MAX_LABELS: usize = 32;
+/// Most withheld texts, and bytes of them, that names are compared with.
+const MAX_WITHHELD: usize = 300;
+const MAX_WITHHELD_BYTES: usize = 64 * 1024;
+/// Withheld texts with fewer characters are looked for as whole words.
+const SHORT: usize = 4;
 /// Lines the cells of a table row may have, beyond one each, and still be
 /// written as one row.
 const MAX_ROW_LINES: usize = 30;
@@ -92,7 +101,11 @@ const PICKERS: &[(&str, &str)] =
 pub struct Handle {
     key: i64,
     role: String,
+    /// The browser's name for it: what it is recognised by, never written. A
+    /// withheld value may be part of it.
     name: String,
+    /// The name as it may be written, where that is another.
+    said: Option<String>,
     ctx: u64,
     root: Option<i64>,
     /// Digest of its text, for an element that the line tells by its text.
@@ -163,6 +176,18 @@ impl Line {
         out
     }
 
+    /// Without the spare room that growing left: a list keeps room for four
+    /// parts, and a page can hold 200,000 lines of one.
+    fn fitted(mut self) -> Line {
+        self.segs.shrink_to_fit();
+        for s in &mut self.segs {
+            if let Seg::Text(t) | Seg::Mark(t) = s {
+                t.shrink_to_fit();
+            }
+        }
+        self
+    }
+
     /// Does a table row begin here?
     fn begins_row(&self) -> bool {
         self.row.is_some_and(|r| r.starts) && !self.more
@@ -172,13 +197,16 @@ impl Line {
         self.segs.iter().any(|s| matches!(s, Seg::Handle(_)))
     }
 
-    /// Words of a heading, its handles' names included.
+    /// Words of a heading, its handles' names included, as they may be written.
     fn title(&self) -> String {
         let t = self.text();
         if !t.is_empty() {
             return t;
         }
-        self.segs.iter().find_map(|s| if let Seg::Handle(h) = s { Some(h.name.clone()) } else { None }).unwrap_or_default()
+        self.segs
+            .iter()
+            .find_map(|s| if let Seg::Handle(h) = s { Some(h.said.as_ref().unwrap_or(&h.name).clone()) } else { None })
+            .unwrap_or_default()
     }
 }
 
@@ -194,16 +222,23 @@ pub struct Page {
 }
 
 impl Page {
-    /// Roughly the memory the lines take.
+    /// The memory the lines take, spare room included.
     pub fn size(&self) -> usize {
-        let seg = |s: &Seg| match s {
-            Seg::Text(t) | Seg::Mark(t) => t.len(),
-            Seg::Handle(h) => 128 + h.role.len() + h.name.len() + h.body.len(),
+        let of = |s: &Seg| match s {
+            Seg::Text(t) | Seg::Mark(t) => HEAP + t.capacity(),
+            Seg::Handle(h) => {
+                let said = h.said.as_ref().map_or(0, |s| HEAP + s.capacity());
+                size_of::<Handle>() + 4 * HEAP + h.role.capacity() + h.name.capacity() + h.body.capacity() + said
+            }
             Seg::Bar => 0,
         };
-        self.lines.iter().map(|l| 32 + l.segs.iter().map(|s| 32 + seg(s)).sum::<usize>()).sum()
+        let line = |l: &Line| HEAP + l.segs.capacity() * size_of::<Seg>() + l.segs.iter().map(of).sum::<usize>();
+        self.lines.capacity() * size_of::<Line>() + self.lines.iter().map(line).sum::<usize>()
     }
 }
+
+/// What an allocation takes beside its content, and by rounding.
+const HEAP: usize = 24;
 
 // ---------------------------------------------------------------------------
 // Words
@@ -297,6 +332,11 @@ fn folded(s: &str) -> String {
 
 fn has_words(s: &str) -> bool {
     s.chars().any(char::is_alphanumeric)
+}
+
+/// Is anything to be seen in it? Not only words: `★★★☆☆` says something.
+fn says(s: &str) -> bool {
+    s.chars().any(|c| !c.is_whitespace() && !dropped(c))
 }
 
 /// The role of a field of the page's own making, as its author wrote it. Asked
@@ -407,7 +447,7 @@ impl Sink {
     /// can only be cut between lines.
     fn line(&mut self, l: Line) {
         if l.segs.iter().map(Seg::len).sum::<usize>() <= MAX_LINE {
-            self.lines.push(l);
+            self.lines.push(l.fitted());
             return;
         }
         let (mut cur, mut used) = (Vec::new(), 0);
@@ -415,8 +455,7 @@ impl Sink {
         let mut close = |cur: &mut Vec<Seg>, used: &mut usize| {
             *used = 0;
             if !cur.is_empty() {
-                // `take` leaves no spare room behind in the finished line.
-                self.lines.push(Line { kind: l.kind, row: l.row, segs: std::mem::take(cur), more });
+                self.lines.push(Line { kind: l.kind, row: l.row, segs: std::mem::take(cur), more }.fitted());
                 more = true;
             }
         };
@@ -482,7 +521,7 @@ impl Sink {
 /// What may be written of what stands in a field whose value is withheld. It is
 /// decided when the field is entered, before anything in it is read, so that no
 /// name, hint or count is made from it on the way.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Hush {
     /// Not in such a field.
     No,
@@ -512,6 +551,35 @@ struct Inside {
     rows: Vec<u32>,
     /// Fields whose value is withheld.
     private: Vec<u32>,
+}
+
+/// What names must not repeat in one document: the texts and values in fields
+/// whose value is withheld, without spaces and letter case.
+#[derive(Debug, Default)]
+struct Withheld {
+    /// For each node, whether it stands in such a field and is not shown there.
+    within: Vec<bool>,
+    texts: HashSet<String>,
+    /// More than are compared: then no name of the browser's is used.
+    many: bool,
+}
+
+impl Withheld {
+    /// Is one of the texts in this name? It is looked for by what it says, so
+    /// it does not matter by which way the browser came to it. Short ones count
+    /// as whole words only: a field that holds "1" says nothing about "Item 12".
+    fn in_name(&self, name: &str) -> bool {
+        if self.many || (name.len() + 8 > MAX_NAME && !self.texts.is_empty()) {
+            // A name cut at the limit may end within one.
+            return true;
+        }
+        if self.texts.is_empty() {
+            return false;
+        }
+        let all = folded(name);
+        let words: HashSet<String> = name.split(|c: char| !c.is_alphanumeric()).map(folded).collect();
+        self.texts.iter().any(|t| if t.chars().count() < SHORT { words.contains(t) || *t == all } else { all.contains(t.as_str()) })
+    }
 }
 
 /// What a walk carries down.
@@ -560,15 +628,21 @@ struct Build<'a> {
     counts: HashMap<usize, Inside>,
     /// Digests of the words drawn in each node, by document ([`Doc::words`]).
     words: HashMap<usize, Vec<Option<u64>>>,
-    /// `id` attributes, by document, for labels.
-    ids: HashMap<usize, HashMap<&'a str, usize>>,
-    /// `<label for>` elements by the field they name, by document.
-    labels: HashMap<usize, HashMap<&'a str, Vec<usize>>>,
+    /// What names must not repeat, by document.
+    withheld: HashMap<usize, Withheld>,
+    /// The tree each node is in, by document ([`Doc::trees`]).
+    trees: HashMap<usize, Vec<u32>>,
+    /// `id` attributes by document, each in its tree, for labels.
+    ids: HashMap<usize, HashMap<(u32, &'a str), Vec<usize>>>,
+    /// `<label for>` elements by the field they name, by document and tree.
+    labels: HashMap<usize, HashMap<(u32, &'a str), Vec<usize>>>,
     /// Shown already: an open modal dialog comes first.
     moved: HashSet<(usize, usize)>,
     page: Page,
     tables: u32,
     bytes: usize,
+    /// Memory for the lines so far, as [`Page::size`] will count it.
+    held: usize,
     cut: bool,
     last_text: String,
     /// Section of each node of the index ([`PageIndex::sections`]).
@@ -625,6 +699,7 @@ pub fn build(src: &Sources<'_>) -> Page {
         out.put(Seg::Mark("+ the rest of this page: it is longer than one reading keeps. Use `scope` or `find` for a part of it".into()));
         out.flush();
     }
+    out.lines.shrink_to_fit();
     b.page.lines = out.lines;
     b.page
 }
@@ -636,12 +711,15 @@ impl<'a> Build<'a> {
             by_slot: src.docs.iter().enumerate().filter_map(|(i, (s, _))| Some(((*s)?, i))).collect(),
             counts: HashMap::new(),
             words: HashMap::new(),
+            withheld: HashMap::new(),
+            trees: HashMap::new(),
             ids: HashMap::new(),
             labels: HashMap::new(),
             moved: HashSet::new(),
             page: Page::default(),
             tables: 0,
             bytes: 0,
+            held: 0,
             cut: false,
             last_text: String::new(),
             sections: Vec::new(),
@@ -670,21 +748,29 @@ impl<'a> Build<'a> {
         (0..doc.len()).find(|&i| doc.backend(i) == raw).map(|i| (d, i))
     }
 
-    fn by_id(&mut self, d: usize, id: &str) -> Option<usize> {
+    fn tree(&mut self, d: usize, i: usize) -> u32 {
         let doc = self.doc(d);
-        self.ids
-            .entry(d)
-            .or_insert_with(|| {
-                let mut m = HashMap::new();
-                for i in 0..doc.len() {
-                    if let Some(id) = doc.attr(i, "id") {
-                        m.entry(id).or_insert(i);
-                    }
+        self.trees.entry(d).or_insert_with(|| doc.trees())[i]
+    }
+
+    /// The element that `id` names for element `from`: the first in the same
+    /// tree, as in a browser. In shadow trees that may be several, one in the
+    /// other ([`Doc::trees`]), and then it is not known which.
+    fn by_id(&mut self, d: usize, from: usize, id: &str) -> Option<usize> {
+        let doc = self.doc(d);
+        let tree = self.tree(d, from);
+        let trees = &self.trees[&d];
+        let ids = self.ids.entry(d).or_insert_with(|| {
+            let mut m: HashMap<_, Vec<usize>> = HashMap::new();
+            for (i, tree) in trees.iter().enumerate() {
+                if let Some(id) = doc.attr(i, "id") {
+                    m.entry((*tree, id)).or_default().push(i);
                 }
-                m
-            })
-            .get(id)
-            .copied()
+            }
+            m
+        });
+        let found = ids.get(&(tree, id))?;
+        (found.len() == 1 || !doc.in_shadow(from)).then(|| found[0])
     }
 
     /// What the walk of the whole page would bring to node `i`: a part is read
@@ -792,8 +878,12 @@ impl<'a> Build<'a> {
 
     /// Words drawn under node `root` without what stands in fields, for the name
     /// of element `but`.
-    fn own_words(&self, d: usize, root: usize, but: usize) -> String {
+    fn own_words(&mut self, d: usize, root: usize, but: usize) -> String {
         let doc = self.doc(d);
+        // All of it may be part of a field.
+        if self.withheld(d).within[root] {
+            return String::new();
+        }
         let (mut out, mut stack, mut steps) = (String::new(), vec![root], 0);
         while let Some(k) = stack.pop() {
             steps += 1;
@@ -804,7 +894,13 @@ impl<'a> Build<'a> {
             if k == but && k != root || self.field(d, k) {
                 continue;
             }
-            if let Some(t) = doc.text(k) {
+            // Pictures have words of their author's.
+            let drawn = match doc.name(k) {
+                "IMG" => doc.attr(k, "alt"),
+                "title" => doc.kids(k).next().map(|t| doc.source_text(t)),
+                _ => doc.text(k),
+            };
+            if let Some(t) = drawn {
                 out.push_str(&head(t, MAX_NAME));
                 out.push(' ');
             }
@@ -813,52 +909,120 @@ impl<'a> Build<'a> {
         squeeze(&out).trim().to_string()
     }
 
+    /// What names in document `d` must not repeat. Gathered from the page
+    /// itself, whatever refers to it.
+    fn withheld(&mut self, d: usize) -> &Withheld {
+        if !self.withheld.contains_key(&d) {
+            let doc = self.doc(d);
+            let any = self.counts(d).private.first().is_some_and(|n| *n > 0);
+            let mut w = Withheld { within: vec![false; doc.len()], ..Withheld::default() };
+            if any {
+                let mut hush = vec![Hush::No; doc.len()];
+                let mut texts: Vec<&str> = Vec::new();
+                // Parents come before their children.
+                for i in 0..doc.len() {
+                    let around = doc.parent(i).map_or(Hush::No, |p| hush[p]);
+                    let private = self.field(d, i) && self.privacy(d, i) != Privacy::Open;
+                    hush[i] = if private && (doc.editor(i) || form_field(doc.name(i))) {
+                        Hush::All
+                    } else if private {
+                        around.max(Hush::Words)
+                    } else if around == Hush::Words && self.native(d, i) {
+                        // A button in a list to choose from is shown there.
+                        Hush::No
+                    } else {
+                        around
+                    };
+                    w.within[i] = hush[i] != Hush::No;
+                    if private {
+                        texts.push(doc.typed(i));
+                        texts.extend(["value", "aria-valuetext", "aria-valuenow"].iter().filter_map(|a| doc.attr(i, a)));
+                        texts.extend(self.known(d, i).map(|n| n.value.as_str()));
+                    }
+                    if w.within[i] && (doc.is_text(i) || doc.is_pseudo(i)) {
+                        texts.push(doc.source_text(i));
+                        texts.extend(doc.text(i));
+                    }
+                }
+                let mut bytes = 0;
+                for t in texts {
+                    bytes += t.len();
+                    if bytes > MAX_WITHHELD_BYTES || w.texts.len() >= MAX_WITHHELD {
+                        w.many = true;
+                        break;
+                    }
+                    let t = folded(t);
+                    if !t.is_empty() {
+                        w.texts.insert(t);
+                    }
+                }
+            }
+            self.withheld.insert(d, w);
+        }
+        &self.withheld[&d]
+    }
+
+    /// The elements beside `i` itself that its name may have been made from, in
+    /// the order in which they count (accname-1.2): those it refers to (and how
+    /// many they are), then its labels or its caption. Also whether it refers to
+    /// more than are looked at.
+    fn named_by(&mut self, d: usize, i: usize) -> (Vec<usize>, usize, bool) {
+        let doc = self.doc(d);
+        // Chrome reads the misspelt attribute too.
+        let ids = ["aria-labelledby", "aria-labeledby"].iter().filter_map(|a| doc.attr(i, a)).flat_map(str::split_ascii_whitespace);
+        let ids: Vec<&str> = ids.take(MAX_LABELS + 1).collect();
+        let mut from: Vec<usize> = ids.iter().take(MAX_LABELS).filter_map(|id| self.by_id(d, i, id)).collect();
+        let named = from.len();
+        from.extend(self.labels(d, i));
+        if matches!(doc.name(i), "FIELDSET" | "TABLE" | "FIGURE") {
+            from.extend(self.inside(d, i, |b, k| matches!(b.doc(d).name(k), "LEGEND" | "CAPTION" | "FIGCAPTION")));
+        }
+        (from, named, ids.len() > MAX_LABELS)
+    }
+
     /// The accessible name of an element, as far as it may be written. Browsers
-    /// make names from content and labels, and what stands in a field there
-    /// becomes part of the name ("Send 250 to"). Where a value is withheld in
-    /// anything the name may have been made from, it is made again without it.
+    /// make names from content, labels and elements referred to, and what stands
+    /// in a field there becomes part of the name ("Send 250 to").
+    ///
+    /// The browser's name is used only if two tests pass: nothing it may have
+    /// been made from holds a withheld value, and no withheld text of the
+    /// document is in it. The first needs to know every way a name can be made,
+    /// and has missed some. The second does not. Otherwise the name is made
+    /// again from what the page shows.
     fn name(&mut self, d: usize, i: usize) -> String {
         let Some(n) = self.known(d, i).filter(|n| !n.name.is_empty()) else { return String::new() };
         let doc = self.doc(d);
         if self.counts(d).private[0] == 0 {
             return n.name.clone();
         }
-        // In the order in which they count (accname-1.2), the author's own
-        // words in attributes aside. Which of them the browser used is not
-        // known, so all are looked at.
-        let mut ids = doc.attr(i, "aria-labelledby").unwrap_or("").split_ascii_whitespace();
-        let mut from: Vec<usize> = ids.by_ref().take(MAX_LABELS).filter_map(|id| self.by_id(d, id)).collect();
-        let too_many = ids.next().is_some();
-        let named = from.len();
-        from.extend(self.labels(d, i));
-        if matches!(doc.name(i), "FIELDSET" | "TABLE" | "FIGURE") {
-            from.extend(self.inside(d, i, |b, k| matches!(b.doc(d).name(k), "LEGEND" | "CAPTION" | "FIGCAPTION")));
-        }
+        let (mut from, named, too_many) = self.named_by(d, i);
         let own = self.field(d, i) && self.privacy(d, i) != Privacy::Open;
         if !self.field(d, i) {
             from.push(i);
         }
-        let tainted = from.iter().any(|&l| {
-            // Field `i` itself may stand in its label.
-            let but = u32::from(own && l != i && self.within(d, i, l));
-            self.counts(d).private[l] > but || (l != i && self.field(d, l) && self.privacy(d, l) != Privacy::Open)
-        });
-        if !tainted && !too_many {
+        let tainted = too_many
+            || from.iter().any(|&l| {
+                // Field `i` itself may stand in its label.
+                let but = u32::from(own && l != i && self.within(d, i, l));
+                self.counts(d).private[l] > but || (l != i && self.withheld(d).within[l])
+            })
+            || self.withheld(d).in_name(&n.name);
+        if !tainted {
             return n.name.clone();
         }
-        let words = |b: &Self, of: &[usize]| of.iter().map(|l| b.own_words(d, *l, i)).collect::<Vec<_>>().join(" ").trim().to_string();
         let attr = |a: &str| doc.attr(i, a).unwrap_or("").trim().to_string();
         let title = attr("title");
         if !title.is_empty() && title == n.name {
             return title;
         }
-        let mut name = words(self, &from[..named]);
+        let words: Vec<String> = from[..named].iter().map(|l| self.own_words(d, *l, i)).collect();
+        let mut name = words.join(" ").trim().to_string();
         if name.is_empty() {
             name = attr("aria-label");
         }
         for l in &from[named..] {
             if name.is_empty() {
-                name = words(self, &[*l]);
+                name = self.own_words(d, *l, i);
             }
         }
         if name.is_empty() { title } else { name }
@@ -879,6 +1043,8 @@ impl<'a> Build<'a> {
     /// The `<label>` elements of a field.
     fn labels(&mut self, d: usize, i: usize) -> Vec<usize> {
         let doc = self.doc(d);
+        let tree = self.tree(d, i);
+        let trees = &self.trees[&d];
         let mut out = Vec::new();
         let mut at = doc.parent(i);
         while let Some(k) = at {
@@ -889,15 +1055,15 @@ impl<'a> Build<'a> {
         }
         if let Some(id) = doc.attr(i, "id") {
             let by_field = self.labels.entry(d).or_insert_with(|| {
-                let mut m: HashMap<&str, Vec<usize>> = HashMap::new();
+                let mut m: HashMap<(u32, &str), Vec<usize>> = HashMap::new();
                 for k in (0..doc.len()).filter(|k| doc.name(*k) == "LABEL") {
                     if let Some(f) = doc.attr(k, "for") {
-                        m.entry(f).or_default().push(k);
+                        m.entry((trees[k], f)).or_default().push(k);
                     }
                 }
                 m
             });
-            out.extend(by_field.get(id).into_iter().flatten());
+            out.extend(by_field.get(&(tree, id)).into_iter().flatten());
         }
         out
     }
@@ -959,7 +1125,9 @@ impl<'a> Build<'a> {
     /// long name on a hundred thousand elements.
     fn spend(&mut self, bytes: usize) {
         self.bytes += bytes;
-        self.cut |= self.bytes > MAX_PAGE_BYTES;
+        // At worst a line of its own, in a list with as much room again.
+        self.held += bytes + 2 * size_of::<Line>() + size_of::<Seg>() + 2 * HEAP;
+        self.cut |= self.bytes > MAX_PAGE_BYTES || self.held > MAX_PAGE_HELD;
     }
 
     fn mark(&mut self, body: String) -> Seg {
@@ -980,7 +1148,9 @@ impl<'a> Build<'a> {
         }
         let raw = &raw[..end];
         out.text(raw, at);
-        self.spend(raw.len());
+        if !raw.trim().is_empty() {
+            self.spend(raw.len());
+        }
         if has_words(raw) {
             self.last_text = head(squeeze(raw).trim(), MAX_HINT);
         }
@@ -1175,7 +1345,7 @@ impl<'a> Build<'a> {
             return;
         }
         if !doc.seen(i, cx.clip) {
-            if has_words(t) {
+            if says(t) {
                 self.page.undrawn += 1;
             }
             return;
@@ -1216,11 +1386,11 @@ impl<'a> Build<'a> {
             if let Some(t) = doc.text(k).filter(|t| !t.is_empty())
                 && !cx.mute
             {
-                any |= has_words(t);
+                any |= says(t);
                 if doc.seen(k, clip) {
                     self.text(t, doc.rect(k), out);
                 } else {
-                    self.page.undrawn += usize::from(has_words(t));
+                    self.page.undrawn += usize::from(says(t));
                 }
             }
             any |= self.native(d, k);
@@ -1264,8 +1434,10 @@ impl<'a> Build<'a> {
             if doc.is_text(k) && doc.text(k).is_none_or(|t| t.trim().is_empty()) {
                 continue;
             }
-            // A wrapper without a box: its children are the cells.
-            if !doc.has_box(k) && !doc.is_text(k) {
+            // A wrapper without a box: its children are the cells. Only one that
+            // is nothing else: a field, a control or a frame has rules of its
+            // own, which `walk` applies.
+            if !doc.has_box(k) && !doc.is_text(k) && self.mere_wrapper(d, k) {
                 stack.extend(doc.kids(k).rev());
                 continue;
             }
@@ -1302,6 +1474,16 @@ impl<'a> Build<'a> {
         out.flush();
         out.segs = segs;
         out.flush_as(Kind::Plain, Some(Row { table: cx.table, starts: true }));
+    }
+
+    /// Does the element only hold others?
+    fn mere_wrapper(&self, d: usize, i: usize) -> bool {
+        let doc = self.doc(d);
+        !self.field(d, i)
+            && !self.native(d, i)
+            && !doc.clickable(i)
+            && self.known(d, i).is_none_or(|n| matches!(n.role.as_str(), "" | "generic" | "none" | "presentation"))
+            && !matches!(doc.name(i), "LABEL" | "DETAILS" | "IFRAME" | "FRAME" | "SCRIPT" | "STYLE" | "TEMPLATE" | "NOSCRIPT")
     }
 
     /// The field a label names, if the label's words are the field's name, so
@@ -1379,7 +1561,7 @@ impl<'a> Build<'a> {
     fn labelled(&mut self, d: usize, i: usize) -> Option<usize> {
         let doc = self.doc(d);
         let c = match doc.attr(i, "for") {
-            Some(id) if !id.is_empty() => self.by_id(d, id)?,
+            Some(id) if !id.is_empty() => self.by_id(d, i, id)?,
             _ => self.inside(d, i, |b, k| matches!(b.doc(d).name(k), "INPUT" | "SELECT" | "TEXTAREA" | "BUTTON"))?,
         };
         doc.has_box(c).then_some(c)
@@ -1434,7 +1616,7 @@ impl<'a> Build<'a> {
     /// `by_text`: the line tells it by the text in it, which its role and name
     /// need not repeat, so the handle must not outlive that text.
     fn seg(&mut self, d: usize, i: usize, body: String, by_text: bool) -> Seg {
-        self.spend(128 + body.len());
+        self.spend(64 + body.len());
         let Some(idx) = self.src.idx else { return Seg::Mark(body) };
         // Behind a modal dialog nothing can be operated, and Chrome keeps the
         // element's role and name to itself or leaves it out.
@@ -1447,10 +1629,13 @@ impl<'a> Build<'a> {
         };
         let n = &idx.nodes[a];
         let text = by_text.then(|| self.drawn_words(d)[i]).flatten();
+        let said = Some(self.name(d, i)).filter(|s| *s != n.name);
+        self.held += size_of::<Handle>() + 3 * HEAP + n.role.len() + n.name.len() + said.as_ref().map_or(0, String::len);
         Seg::Handle(Box::new(Handle {
             key: k,
             role: n.role.clone(),
             name: n.name.clone(),
+            said,
             ctx: self.ctx(a),
             root: idx.subtree.as_ref().map(|s| s.backend),
             text,
@@ -1544,7 +1729,9 @@ impl<'a> Build<'a> {
                 by_text = true;
             }
         } else if !ftext.is_empty() {
+            // The browser has no name for it (its text may be `aria-hidden`).
             body.push_str(&format!(" {}", quoted(text)));
+            by_text = true;
         } else {
             let dom = ["aria-label", "title", "value", "alt"].iter().find_map(|a| doc.attr(i, a).filter(|v| !v.trim().is_empty()));
             match dom.or((kind == "submit").then_some("Submit")).filter(|_| !known) {
@@ -1865,7 +2052,7 @@ impl<'a> Build<'a> {
         if doc.name(i) == "LABEL" {
             // Its checkbox is not drawn; say what it is set to.
             let c = match doc.attr(i, "for") {
-                Some(id) => self.by_id(d, id),
+                Some(id) => self.by_id(d, i, id),
                 None => self.inside(d, i, |b, k| b.doc(d).name(k) == "INPUT"),
             };
             if let Some(c) = c.filter(|c| matches!(doc.attr(*c, "type"), Some("checkbox" | "radio"))) {
@@ -1913,6 +2100,7 @@ impl<'a> Build<'a> {
                 key: b,
                 role: n.role.clone(),
                 name: n.name.clone(),
+                said: None,
                 ctx: self.ctx(k),
                 root: idx.subtree.as_ref().map(|s| s.backend),
                 text: None,
@@ -1934,7 +2122,7 @@ impl<'a> Build<'a> {
             let root = held.and_then(|(idx, f)| idx.nodes[f.root].backend);
             let at = root.and_then(|b| self.by_slot.get(&slot_of(b)).copied()).or_else(|| doc.framed(i));
             let inside = at.and_then(|at| self.src.docs.get(at)).map(|d| &d.1);
-            self.page.undrawn += usize::from(inside.is_some_and(|f| (0..f.len()).any(|k| f.text(k).is_some_and(has_words))));
+            self.page.undrawn += usize::from(inside.is_some_and(|f| (0..f.len()).any(|k| f.text(k).is_some_and(says))));
             return;
         }
         let Some((idx, f)) = held else {
@@ -2001,54 +2189,93 @@ impl<'a> Build<'a> {
 /// Counted over what is drawn, like the page view: the accessibility tree
 /// alone knows nothing of text a page keeps from it (`aria-hidden`). Returns
 /// the count, and whether there may be more that was not read.
-pub fn left_out(src: &Sources<'_>, shown: &view::Shown<'_>) -> (usize, bool) {
+pub fn left_out(src: &Sources<'_>, shown: &view::Shown) -> (usize, bool) {
     let Some(idx) = src.idx else { return (0, true) };
     let mut b = Build::new(src);
     let (mut count, mut more) = (0, false);
-    // Each label is the name of its field once: a paragraph with the same
-    // words is another text.
-    let mut labels = shown.labels.clone();
+    // The elements that name a record which is shown, such as its `<label>`:
+    // their words are said by that record. Found by what refers to what, never
+    // by comparing words, or another text that reads the same would be missed.
+    let keys: HashMap<i64, usize> = shown
+        .nodes
+        .iter()
+        .filter(|a| !idx.nodes[**a].name.is_empty() && !idx.nodes[**a].is_text())
+        .filter_map(|a| Some((idx.nodes[*a].backend?, *a)))
+        .collect();
+    let mut names: HashMap<(usize, usize), usize> = HashMap::new();
+    for d in 0..src.docs.len() {
+        for i in 0..b.doc(d).len() {
+            if let Some(a) = b.key(d, i).and_then(|k| keys.get(&k)) {
+                names.extend(b.named_by(d, i).0.into_iter().map(|l| ((d, l), *a)));
+            }
+        }
+    }
     let start = match src.scope {
         Some(k) => b.find(k).map(|(d, i)| (d, i, b.around(d, i))),
         None => b.by_slot.get(&0).filter(|d| !src.docs[**d].1.is_empty()).map(|d| (*d, 0, Cx::TOP)),
     };
-    let mut stack: Vec<(usize, usize, Clip)> =
-        start.filter(|s| s.2.hush == Hush::No).map(|(d, i, cx)| (d, i, cx.clip)).into_iter().collect();
-    while let Some((d, i, clip)) = stack.pop() {
+    /// Whose words the texts in a part may be.
+    #[derive(Clone, Copy, Default)]
+    struct Of {
+        /// The record it names.
+        names: Option<usize>,
+        /// The field it stands in, if that is shown with its value.
+        field: Option<usize>,
+    }
+    let mut stack: Vec<(usize, usize, Clip, Of)> =
+        start.filter(|s| s.2.hush == Hush::No).map(|(d, i, cx)| (d, i, cx.clip, Of::default())).into_iter().collect();
+    while let Some((d, i, clip, mut of)) = stack.pop() {
         let doc = b.doc(d);
-        if let Some(t) = doc.text(i).filter(|t| has_words(t))
+        of.names = names.get(&(d, i)).copied().or(of.names);
+        if let Some(t) = doc.text(i).filter(|t| says(t))
             && doc.seen(i, clip)
         {
+            // The dot before an item of a list is its layout, its number is not.
+            if doc.name(i) == "::marker" && !has_words(t) {
+                continue;
+            }
+            let words = view::spaced(t);
             let said = match b.ax(d, i).filter(|a| !idx.nodes[*a].ignored) {
                 Some(a) => shown.says(idx, a),
                 // Generated text is in the words of the element it belongs to.
                 None => doc.is_pseudo(i) && doc.parent(i).and_then(|p| b.ax(d, p)).is_some_and(|a| shown.says(idx, a)),
-            };
-            let label = !said
-                && labels.get_mut(view::spaced(t).as_str()).filter(|n| **n > 0).is_some_and(|n| {
-                    *n -= 1;
-                    true
+            } || of.names.is_some_and(|a| shown.named(idx, a, &words))
+                || of.field.is_some_and(|a| {
+                    let value = view::shown_value(idx, a, idx.nodes[a].backend.unwrap_or(0), src.marks);
+                    matches!(value, FieldValue::Shown(v) if view::spaced(v).contains(&words))
                 });
-            count += usize::from(!said && !label);
+            count += usize::from(!said);
             continue;
         }
-        // What stands in a field is its value, not text.
-        if b.field(d, i) || doc.style(i).is_some_and(|s| s.skipped) {
+        if doc.style(i).is_some_and(|s| s.skipped) {
             continue;
+        }
+        if b.field(d, i) {
+            let record = b.ax(d, i).filter(|a| shown.nodes.contains(a));
+            if form_field(doc.name(i)) || b.privacy(d, i) != Privacy::Open {
+                // Its record has the value, or says that it is withheld. Without
+                // a record (an `aria-hidden` list) nothing would: one text.
+                let choice = |b: &Build<'_>, k: usize| b.doc(d).name(k) == "OPTION";
+                let holds = || !doc.typed(i).is_empty() || b.has_text(d, i) || b.inside(d, i, choice).is_some();
+                let drawn = || doc.seen(i, clip) || b.shows(d, i, doc.clip(i, clip));
+                count += usize::from(record.is_none() && holds() && drawn());
+                continue;
+            }
+            of.field = record;
         }
         more |= doc.unlaid(i);
         if matches!(doc.name(i), "IFRAME" | "FRAME") {
             let inside =
                 b.ax(d, i).and_then(|a| idx.frame_held_by(a)).and_then(|f| b.by_slot.get(&slot_of(idx.nodes[f.root].backend?)).copied());
             match inside.or_else(|| doc.framed(i)).filter(|at| src.docs.get(*at).is_some_and(|d| !d.1.is_empty())) {
-                Some(at) if doc.seen(i, clip) => stack.push((at, 0, Clip::OPEN)),
+                Some(at) if doc.seen(i, clip) => stack.push((at, 0, Clip::OPEN, Of::default())),
                 Some(_) => {}
                 None => more |= doc.seen(i, clip),
             }
             continue;
         }
         let inner = doc.clip(i, clip);
-        stack.extend(doc.kids(i).rev().map(|k| (d, k, inner)));
+        stack.extend(doc.kids(i).rev().map(|k| (d, k, inner, of)));
     }
     (count, more)
 }
@@ -2058,25 +2285,33 @@ pub fn left_out(src: &Sources<'_>, shown: &view::Shown<'_>) -> (usize, bool) {
 // ---------------------------------------------------------------------------
 
 /// Issue handles for a line and write it.
+///
+/// Page text is made plain here, as it stands in the finished line, and not
+/// before: `[` and `e5 button]` in two cells, or `#` before a link, are harmless
+/// until they are written side by side.
 fn write(l: &Line, loader: &str, fresh: bool, refs: &mut RefTable) -> String {
+    // A full stop after a link follows it directly.
+    let tight = |s: &str| s.starts_with(['.', ',', ';', ':', '!', '?', ')', '’']);
     let mut out = String::new();
-    if let (Kind::Heading(n), false) = (l.kind, l.more) {
-        out.push_str(&"#".repeat(n as usize));
-        out.push(' ');
-    }
-    for (k, s) in l.segs.iter().enumerate() {
-        let part = match s {
+    let mut segs = l.segs.iter().peekable();
+    while let Some(s) = segs.next() {
+        let (part, text) = match s {
             Seg::Text(t) => {
-                let mut t = plain(t);
+                // Texts next to each other are one text to a reader.
+                let mut t = std::borrow::Cow::from(t);
+                while let Some(Seg::Text(next)) = segs.peek() {
+                    let t = t.to_mut();
+                    if !tight(next) {
+                        t.push(' ');
+                    }
+                    t.push_str(next);
+                    segs.next();
+                }
+                let mut t = plain(&t);
                 if l.row.is_some() {
                     t = t.replace('|', "\\|");
                 }
-                // Text that begins like a heading of Schlub's.
-                let heading = matches!(l.kind, Kind::Heading(_)) && !l.more;
-                if k == 0 && !heading && t.starts_with('#') && t.trim_start_matches('#').starts_with(' ') {
-                    t.insert(0, '\\');
-                }
-                t
+                (t, true)
             }
             Seg::Handle(h) => {
                 let e = RefEntry {
@@ -2084,27 +2319,32 @@ fn write(l: &Line, loader: &str, fresh: bool, refs: &mut RefTable) -> String {
                     loader: loader.to_string(),
                     role: h.role.clone(),
                     name: h.name.clone(),
+                    said: h.said.clone(),
                     ctx: h.ctx,
                     root: h.root,
                     text: h.text,
                 };
                 let r = refs.alias_as(e, fresh);
-                format!("[{r} {}]", h.body)
+                (format!("[{r} {}]", h.body), false)
             }
             Seg::Mark(m) => {
                 debug_assert!(reads_as_mark(m), "page text could copy this mark unescaped: {m}");
-                format!("[{m}]")
+                (format!("[{m}]"), false)
             }
-            Seg::Bar => "|".to_string(),
+            Seg::Bar => ("|".to_string(), false),
         };
-        // A full stop after a link follows it directly.
-        let tight = matches!(s, Seg::Text(_)) && part.starts_with(['.', ',', ';', ':', '!', '?', ')', '’']);
-        if k > 0 && !tight {
+        let joined = text && tight(&part);
+        if !out.is_empty() && !joined {
             out.push(' ');
         }
         out.push_str(&part);
     }
-    out
+    match l.kind {
+        Kind::Heading(n) if !l.more => format!("{} {out}", "#".repeat(n as usize)),
+        // Only Schlub writes a heading.
+        _ if out.starts_with('#') && out.trim_start_matches('#').chars().next().is_none_or(char::is_whitespace) => format!("\\{out}"),
+        _ => out,
+    }
 }
 
 /// Bytes a line takes inside a JSON string, its line break included.
@@ -2241,6 +2481,7 @@ mod tests {
             key,
             role: "button".into(),
             name: name.into(),
+            said: None,
             ctx: 0,
             root: None,
             text: None,
@@ -2269,6 +2510,41 @@ mod tests {
         assert!(room <= words.len(), "{room} bytes held for {}", words.len());
         assert!(out.iter().all(|l| l.segs.iter().map(Seg::len).sum::<usize>() <= MAX_LINE));
         assert!(out.iter().map(Line::text).collect::<Vec<_>>().join(" ") == words, "no word lost");
+    }
+
+    /// The limit on a page holds for its lines too, not only for their text: a
+    /// list kept room for four parts in each line, and 220,000 lines of one word
+    /// took five times what they were counted as.
+    #[test]
+    fn many_short_lines_stay_within_the_limit() {
+        let src = Sources { docs: &[], idx: None, marks: &PageMarks::default(), scope: None };
+        let (mut b, mut out) = (Build::new(&src), Sink::default());
+        for _ in 0..1_000_000 {
+            b.text("one", None, &mut out);
+            out.flush();
+            if b.cut {
+                break;
+            }
+        }
+        assert!(b.cut && out.lines.len() > 50_000, "{} lines", out.lines.len());
+        assert!(out.lines.iter().all(|l| l.segs.capacity() == 1));
+        let page = Page { lines: out.lines, ..Page::default() };
+        // What the allocator is asked for, without the allowance for its own use.
+        let asked = page.lines.capacity() * size_of::<Line>() + page.lines.len() * (size_of::<Seg>() + 3);
+        assert!(asked <= page.size() && page.size() <= MAX_PAGE_HELD, "{asked} {}", page.size());
+    }
+
+    #[test]
+    fn a_withheld_text_is_found_in_a_name_by_what_it_says() {
+        let w = |t: &[&str]| Withheld { texts: t.iter().map(|t| folded(t)).collect(), ..Withheld::default() };
+        assert!(w(&["4111 1111"]).in_name("Keep 41111111 on file"));
+        assert!(w(&["Jane Doe"]).in_name("Write to JANE  DOE"));
+        assert!(w(&["250"]).in_name("Send 250 to"));
+        assert!(w(&["1"]).in_name("1") && !w(&["1"]).in_name("Item 12"));
+        assert!(!w(&[]).in_name("Save") && !w(&["Jane"]).in_name("Save"));
+        // A name cut at its limit may end within the text.
+        assert!(w(&["Jane"]).in_name(&"x".repeat(MAX_NAME)));
+        assert!(Withheld { many: true, ..Withheld::default() }.in_name("Save"));
     }
 
     #[test]

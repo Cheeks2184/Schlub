@@ -1135,7 +1135,7 @@ impl Session {
                 let now = fresh.and_then(|r| {
                     let refs = self.refs.lock().expect("refs poisoned");
                     match refs.lookup(&r) {
-                        super::refs::Lookup::Live(e) => Some((r, e.role.clone(), e.name.clone())),
+                        super::refs::Lookup::Live(e) => Some((r, e.role.clone(), e.shown_name().to_string())),
                         _ => None,
                     }
                 });
