@@ -228,7 +228,7 @@ The sealed suite is only useful while nobody tunes against it.
 - **Once per stage.** Develop and tune on R0 and R4. Run R1 once as confirmation at a stage's close and record the result as it falls. A disappointing result is not a reason to rerun after changes.
 - **Consumption is recorded.** Once per-task held-out results have informed a change, that suite is a development suite from then on, and the record says so. A fresh sealed suite, written by an agent that has not read Schlub's source or plans, replaces it before the next claim.
 - **Consumption so far.** The usability pass ran the suite once and then read per-task transcripts to find three fixes (`240da6c` on `t3/schlub-usability`: modal dialogs, closed sections, number fields). That commit is on main (PR #17). On 2026-12-25 the maintainer directed that the first suite be treated as development evidence from then on, for every claim. S13's confirmation run needs a fresh sealed suite.
-- **Suite 2 is consumed** (2026-12-27). It served S13's one sealed confirmation: 1,400 sessions, [rescored independently](../evidence/s13/sealed-rescore/README.md) after a grading fault, with the gate not met on any arm. The run is not repeated, and a changed candidate needs a fresh sealed suite. No sealed suite is available now. One further use of its transcripts is approved in principle: the evaluator may count [E1](#e1--did-the-text-reach-the-agent)'s totals. Implementers and reviewers see those totals only.
+- **Suite 2 is consumed** (2026-12-27). It served S13's one sealed confirmation: 1,400 sessions, [rescored independently](../evidence/s13/sealed-rescore/README.md) after a grading fault, with the gate not met on any arm. The run is not repeated, and a changed candidate needs a fresh sealed suite. No sealed suite is available now. One further use of its transcripts was approved on 2026-12-28 and is done: [E1](#e1--did-the-text-reach-the-agent)'s totals. Any other count needs its own approval. Implementers and reviewers see totals only.
 - **Preflight before every sealed run.** The [grading preflight](../bench/README.md#grading-preflight) must pass for that suite, harness, builds, seeds and version of the grading code before the first session with a model: scripted sessions with known results go through the real harness, grader and reports. Any disagreement blocks the evaluation; `bench/agent/run.mjs` refuses to start without the record. Only its `preflight.json` may be shared. The evaluator runs it, because the other output holds sealed content.
 - **One contract.** What a suite must export, and the one form of a recorded write, are [public and checked in code](../bench/README.md#held-out-suite-contract). The harness alone says how the final message ends.
 - **New strata need new sealed tasks.** The current suite covers ordinary, dynamic, multi-step, large and ambiguous pages. Reading, public-mode, collection, form and page-data claims need independently written additions before their stages close.
@@ -295,16 +295,16 @@ The brief is published with the evidence, so anyone can check that it does not l
 
 ### E1 · Did the text reach the agent?
 
-**Done on 2027-01-01 by the independent evaluator ([record](https://github.com/Cheeks2184/Schlub/blob/t3/s13b-e1-needed-information/evidence/s13b/e1/README.md), on its own branch, not merged yet).** It used the consumed suite 2 and added no session. Approved on 2026-12-28, with the same totals for sessions that did not struggle.
+**Done on 2027-01-01 by the independent evaluator ([record](https://github.com/Cheeks2184/Schlub/blob/30cfd9b798200fe1ed5c16e9ab382b2e8549d3c5/evidence/s13b/e1/README.md), on its own branch, not merged yet).** It used the consumed suite 2 and added no session. Approved on 2026-12-28, with the same totals for sessions that did not struggle.
 
-**The method, as fixed before the count:**
+**The method, as fixed before the count.** The record lists its departures, before and after:
 
 1. **The list first.** For each task, the facts and results a correct session needs, from the suite's own pages, by someone who has read no transcript. Hashed before counting.
 2. **The count,** per model and Schlub build. *Struggling sessions* failed, stopped at a limit, or had a recovery loop (two or more tool errors in a row). Of those, *uninformed sessions* had a listed fact or result on an open page that no Schlub answer gave before the failure or the first loop.
 3. **Text match, then two readers** who do not see each other's answers. Neither is an implementer or the reviewer.
 4. **Totals only.** No task, page or wording is named.
 
-**The rule, published before the count:** at least 50%, P1 supported. Below 25%, P1 rejected and the order of S13b reconsidered. Between, unclear.
+**The rule, published before the count:** at least 50%: hidden text is a main cause (P1 supported). Below 25%: it is not, and the order of S13b is reconsidered. Between: a contributor.
 
 **The result: P1 is rejected.**
 
@@ -313,9 +313,9 @@ The brief is published with the evidence, so anyone can check that it does not l
 | Uninformed, of 166 struggling sessions | 16 (10%) | 12 (7%) |
 | Uninformed, of 434 other sessions (estimate) | 9% | 4% |
 
-- **The review's leading explanation does not hold for that run.** Text missing from Schlub's answers was rare among struggling sessions, and about as common among the others.
-- **In 106 of the 166, nothing needed had been on the screen yet.** Of 113 loops, 68 began at the second or third call. E1 cannot say why. It does point away from what answers leave out, and toward what happens in the first calls.
-- **Limits.** The uninformed sessions come from five tasks (95% interval 2% to 26%, or 1% to 20%). Counting text in closed parts of a page would give 27% or 24%. Where something needed was on the page, 27% or 20% were uninformed, a split made after the count.
+- **The review's leading explanation is not supported for that run.** Text missing from Schlub's answers was rare among struggling sessions, and about as common among the others.
+- **In 106 of the 166, nothing needed had been on the screen yet.** Of 113 loops, 68 began at the second or third call. E1 cannot say why.
+- **Limits.** The uninformed sessions come from five tasks (95% interval 2% to 26%, or 1% to 20%). Counting text in closed parts of a page would give 27% or 24%. Where something needed was on the page, 27% or 20% were uninformed, a split made after the count. Luna's figures are lower bounds, because its transcripts do not hold what its code printed to the model. Luna has 80 of the 166 struggling sessions. Haiku and Opus alone give 8% and 7%.
 - **Association, not cause.** Nobody assigned sessions to see or miss text. The low share does not show that a complete page would not help, just as a high one would not have shown that it would. E3 tests that.
 
 What follows for the order is the [maintainer's decision](decisions/D18-page-interface.md#after-e1).
