@@ -140,8 +140,10 @@ async fn a_busy_page_is_waited_for_within_the_deadline() {
 }
 
 /// Chrome answers no read of a page while a navigation it started waits for its
-/// server. So every click on a link to a page that took longer than the old
-/// limit was answered as unknown, even when that page had been expected and came.
+/// server. So a click on a link to a page that took longer than the old limit
+/// was answered as unknown, even when that page had been expected and came,
+/// unless the read got in before the navigation began (seen once, on CI). Then
+/// the click is confirmed at once, and only an expectation waits for the page.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_link_to_a_slow_page_is_waited_for() {
     let h = H::start().await;
@@ -153,7 +155,9 @@ async fn a_link_to_a_slow_page_is_waited_for() {
         }
         let o = h.call("act", a, 30_000).await;
         assert!(o.ok, "{}", show(&o));
-        was_busy_for(&o, 1900);
+        if expect {
+            was_busy_for(&o, 1900);
+        }
         assert_eq!(o.effect, effect, "{}", show(&o));
     }
     h.close().await;
