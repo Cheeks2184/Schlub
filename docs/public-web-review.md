@@ -53,7 +53,7 @@ Each guarantee needs a test that fails when it is broken, and a counter outside 
 
 ## What today's code does
 
-For the reviewer to confirm, not to take on trust. Read on main at `465a078`.
+For the reviewer to confirm, not to take on trust. Read on main at `465a078`, and compared with `625d576`: the relay, the address policy, the launch settings and the boundary are the same.
 
 | Fact | Where |
 | --- | --- |
@@ -64,6 +64,8 @@ For the reviewer to confirm, not to take on trust. Read on main at `465a078`.
 | `--host-resolver-rules` sends every name to "not found" except grants and the relay's own address | `host_resolver_rules` in [`src/policy.rs`](../src/policy.rs) |
 | QUIC is off, network prediction is off, WebRTC may use only proxied connections | `browser_args`, `write_profile_preferences` |
 | Every request of a page, frame or worker is meant to pass a check in the browser (`Fetch` interception) before it is sent. **WebSockets and the browser's own background requests do not,** and [some kinds have not been shown to](#every-way-out-of-the-browser) | `policy_decision` in [`src/browser/session.rs`](../src/browser/session.rs), [S5](s5.md#websocket-gap-closed) |
+| That check reads six short fields from the browser's message and passes over headers and body, so that a request of any size gets a decision. A message it cannot read for certain ends the session. New in PR #31, so **it needs the same scrutiny as the relay** | [`src/cdp/paused.rs`](../src/cdp/paused.rs), [evidence](../evidence/large-requests/README.md) |
+| A page can end its own session with an address longer than 16 MB. Nothing unsafe follows. To be settled before general public browsing | [issue #30](https://github.com/Cheeks2184/Schlub/issues/30) |
 | Beyond loopback, Schlub refuses to start without a root-prepared network namespace | [`src/boundary.rs`](../src/boundary.rs) |
 | At least **one** sandboxed browser process with its own network namespace is required at launch. Its tests show a GPU process that is filtered but in the machine's network | [`src/engine/sandbox.rs`](../src/engine/sandbox.rs), review owed in [issue #3](https://github.com/Cheeks2184/Schlub/issues/3) |
 
@@ -232,7 +234,7 @@ Part 1 does not enable anything, and part 2 cannot be skipped because part 1 wen
 
 **What the reviewer delivers.** A written record with the commit reviewed, the method, what was not covered, findings by severity, and a plain answer: *adequate without root*, *adequate with named changes*, *needs the boundary*, or *not adequate*. Findings go through the private channel in [SECURITY.md](../SECURITY.md) until fixed.
 
-**When it lapses.** The record names one commit. Changes to the relay, the address rules, name resolution, launch settings, the request check or the sandbox check need a further look before the next release. So does a Chrome version in which a setting the guarantees rest on changed.
+**When it lapses.** The record names one commit. Changes to the relay, the address rules, name resolution, launch settings, the request check and its message reader, or the sandbox check need a further look before the next release. So does a Chrome version in which a setting the guarantees rest on changed.
 
 **What enabling takes.** All of: S14's gate passed, part 2 recorded, no open finding the reviewer calls blocking, the open decisions settled, and the maintainer's written decision. Until then the mode, if built, would sit behind a build option that is off, and appear in no tool list, guide or package.
 

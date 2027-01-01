@@ -32,13 +32,11 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader, Lines};
 use tokio::process::{Child, ChildStdin, ChildStdout, Command};
 
 const MODERN: &str = "2026-07-28";
-/// Fixed delay before cancelling a cancellable `wait` in the one-shot CLI,
-/// which has no status channel to observe admission through. Persistent peers wait for the request to be
-/// admitted instead (see the `*_wait_admitted` helpers), so a slow cold launch
-/// cannot make a cancel land before the request exists.
-const CANCEL_AFTER: Duration = Duration::from_millis(1500);
-/// Longest a status poll waits for a request to be admitted. Generous for a cold
-/// browser launch on a slow host; reaching it is a real fault, not timing.
+/// Longest a test waits for a request to be under way: a persistent peer's
+/// status poll (see the `*_wait_admitted` helpers), or the fixture's own record
+/// for the one-shot CLI, which has no status channel (`cli_cancel`). Generous
+/// for a cold browser launch on a slow host; reaching it is a real fault, not
+/// timing.
 const ADMIT_DEADLINE: Duration = Duration::from_secs(20);
 
 fn exe() -> PathBuf {
@@ -213,16 +211,82 @@ async fn golden_cli() {
     assert_saved_once(&fx);
     got.insert("invalid", normalize(cli(&origin, &invalid()).await, &origin));
     got.insert("unsupported", normalize(cli(&origin, &unsupported()).await, &origin));
-    got.insert("timeout", normalize(cli(&origin, &timeout()).await, &origin));
-    // Cancellation from the CLI is a termination signal.
-    let child = cli_spawn(&origin, &cancellable()).await;
-    tokio::time::sleep(CANCEL_AFTER).await;
+    // Starting the browser counts towards a one-shot request's own deadline, so
+    // on a slow machine a bare `wait` of 1.5 s ends before it begins, with a
+    // different and equally right answer (issue #29). Here the wait is the
+    // second step of a batch, and its time starts when the page is open.
+    let page = fx.s3_url("blocked");
+    got.insert("timeout", normalize(step_answer(cli(&origin, &after_opening(&page, timeout())).await, "wait"), &origin));
+    got.insert("cancel", normalize(step_answer(cli_cancel(&fx, &page).await, "act"), &origin));
+    // A single operation outside a batch, one that succeeds and one that fails,
+    // both decided by the first look at the blank page.
+    let bare = |id: &str, op: &str, args: Value| json!({"v": 1, "id": id, "op": op, "timeoutMs": 30_000, "args": args});
+    let none = json!({"until": {"kind": "count", "target": {"role": "heading", "name": "Never"}, "min": 0, "max": 0}});
+    assert_eq!(
+        normalize(cli(&origin, &bare("g-bare-ok", "wait", none)).await, &origin),
+        json!({"v": 1, "id": "g-bare-ok", "ok": true, "session": "s1", "tab": "t1", "effect": "none",
+            "evidence": {"kind": "condition", "met": true}})
+    );
+    let unknown_ref = json!({"kind": "click", "target": {"ref": "e999"}});
+    assert_eq!(
+        normalize(cli(&origin, &bare("g-bare-failed", "act", unknown_ref)).await, &origin),
+        json!({"v": 1, "id": "g-bare-failed", "ok": false, "session": "s1", "tab": "t1", "effect": "none",
+            "error": {"code": "not_found", "phase": "resolve", "retryable": false, "next": "observe",
+                "message": "Ref e999 was never issued in this session."}})
+    );
+    check_golden("cli", &got);
+}
+
+/// `request` as the second step of a batch that first opens `url`. Its timeout
+/// becomes the step's own, which starts once the page is open.
+fn after_opening(url: &str, request: Value) -> Value {
+    json!({"v": 1, "id": request["id"], "op": "batch", "args": {"steps": [
+        {"op": "navigate", "args": {"kind": "go", "url": url}},
+        {"op": request["op"], "timeoutMs": request["timeoutMs"], "args": request["args"]}
+    ]}})
+}
+
+/// The answer to an [`after_opening`] batch as the answer to its second step
+/// alone, for the same golden files as a bare request. What the batch adds is
+/// compared here, whole, and removed; the rest is compared with the files.
+fn step_answer(mut v: Value, op: &str) -> Value {
+    strip(&mut v);
+    assert_eq!(v["error"]["step"], 1, "{v}");
+    let steps = json!({"steps": [
+        {"index": 0, "op": "navigate", "ok": true, "effect": "verified", "evidence": {"kind": "documentReady"}},
+        {"index": 1, "op": op, "ok": false, "effect": "none", "error": v["error"]}
+    ]});
+    assert_eq!(v["data"], steps, "the page opened, and the second step failed with the batch's own error: {v}");
+    assert_eq!(v["effect"], "partial", "the navigation happened, the second step did not: {v}");
+    let m = v.as_object_mut().unwrap();
+    m.remove("data");
+    m.insert("effect".into(), json!("none"));
+    m["error"].as_object_mut().unwrap().remove("step");
+    v
+}
+
+/// Cancel a one-shot command with a termination signal while its second step
+/// runs. The step waits for a button that stays covered, so it sends no input;
+/// the page records the scroll that brought the button into view, and that
+/// record, not a delay, is when the signal goes out.
+async fn cli_cancel(fx: &Fixture, url: &str) -> Value {
+    let request = json!({"id": "g-cancel", "op": "act", "timeoutMs": 30_000,
+        "args": {"kind": "click", "target": {"role": "button", "name": "Go"}}});
+    let scrolled = || fx.snapshot().s3.iter().any(|e| e.action == "scrolled");
+    assert!(!scrolled(), "an earlier case already used the signal");
+    let child = cli_spawn(&fx.allowed_origin(), &after_opening(url, request)).await;
+    let deadline = Instant::now() + ADMIT_DEADLINE;
+    while !scrolled() {
+        assert!(Instant::now() < deadline, "the second step never started");
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
     // SAFETY: plain kill(2) on our own live child.
     unsafe { libc::kill(child.id().unwrap() as i32, libc::SIGTERM) };
     let started = Instant::now();
-    got.insert("cancel", normalize(cli_finish(child).await, &origin));
+    let v = cli_finish(child).await;
     assert!(started.elapsed() < Duration::from_secs(8), "cancellation must be prompt");
-    check_golden("cli", &got);
+    assert!(!fx.snapshot().s3.iter().any(|e| e.action == "go"), "nothing was clicked");
+    v
 }
 
 // ---------------------------------------------------------------------------

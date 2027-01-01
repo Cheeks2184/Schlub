@@ -284,6 +284,8 @@ SCALE_SIZES=500,1000,2000,4000,8000,16000,32000 SCALE_REPS=10 \
 EXP_REPS=10 cargo test --release --locked --test s4a_experiments experiment_measurements -- --ignored --nocapture
 ```
 
+Large requests from a page are covered by `tests/large_requests.rs` ([evidence](../evidence/large-requests/README.md)).
+
 S4c's checks are in `tests/s4c_transfers.rs`: ten seeded upload, download and print runs alternating stdio and MCP, graded by the fixture server's own digests and independent page counts (`pdfinfo` when installed), plus naming, folder-swap, failure, expiry and launch-refusal cases ([S4c](s4c.md#tests)).
 
 S4b's checks are in `tests/s4b_lifecycle.rs`: tabs, popups, windows, the foreground switch against the headed order, close and crash, dialogs, history, pickers and permissions, frames, service workers, adapter agreement and the target mutation trials. `SCHLUB_TRIALS` sets the trial count (default 100). Add `--nocapture` to print the exact-order switch count and the trial summary ([S4b](s4b.md)).
