@@ -148,7 +148,10 @@ impl RefTable {
                 // Once an identity includes the text, it keeps it.
                 e.text = new.text.or(e.text);
                 e.to = e.to.or(new.to);
-                e.scrolls = e.scrolls.max(new.scrolls);
+                // What its last line in the page view says. Other views say nothing of it.
+                if new.scrolls != Default::default() && (fresh || e.scrolls == Default::default()) {
+                    e.scrolls = new.scrolls;
+                }
                 // And what was withheld from its name once stays out of it.
                 e.said = new.said.or(e.said.take());
                 return format!("e{n}");
@@ -268,6 +271,33 @@ mod tests {
         let old = t.alias_as(tile("Order 17"), false);
         assert_eq!(t.lookup(&old), Lookup::Retired(Retirement::Other));
         assert!(matches!(t.lookup(&b), Lookup::Live(_)));
+    }
+
+    #[test]
+    fn a_handle_scrolls_as_its_last_line_says() {
+        use super::super::told::Scrolls;
+        let mut t = RefTable::default();
+        let list = |scrolls| RefEntry {
+            backend: 10,
+            loader: "L1".into(),
+            role: "log".into(),
+            name: "Chat".into(),
+            ctx: 0,
+            root: None,
+            text: None,
+            to: None,
+            scrolls,
+            said: None,
+        };
+        let r = t.alias_as(list(Scrolls::Does), true);
+        // A withheld value came into the page, then another view was read, and then a later
+        // part of the earlier reading.
+        for (scrolls, fresh) in [(Scrolls::May, true), (Scrolls::No, true), (Scrolls::Does, false)] {
+            assert_eq!(t.alias_as(list(scrolls), fresh), r);
+            assert_eq!(t.scrolls(&r), Scrolls::May);
+        }
+        t.alias_as(list(Scrolls::Does), true);
+        assert_eq!(t.scrolls(&r), Scrolls::Does);
     }
 
     #[test]

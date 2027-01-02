@@ -1121,17 +1121,25 @@ async fn a_scroll_handle_finds_what_is_in_its_box() {
     // It stands in a box of its own there, which is moved too.
     let d = h.ok("act", to(&inbox, json!({"role": "button", "name": "Older"}))).await;
     assert!(d["found"].is_object() && d["found"]["nodes"][0]["ref"] != json!(older), "{d}");
-    // A box does not scroll to a side where it hides what it has.
+    // With two of them in the box only those are named.
+    let o = h.call("act", to(&inbox, json!({"role": "button", "name": "Twice"}))).await;
+    assert_eq!((code(&o), o.error.as_ref().map(|e| e.candidates.len())), ("ambiguous", Some(2)), "{}", show(&o));
+    // A box does not scroll to a side where it hides what it has, neither by a distance nor
+    // because the browser would to reach something. No answer says how far one went.
     let o = h.call("act", json!({"kind": "scroll", "target": {"ref": inbox}, "dx": 100, "dy": -10})).await;
-    assert!(o.evidence.as_ref().is_some_and(|e| e["moved"] == json!({"dx": 0, "dy": -10})), "{}", show(&o));
+    assert_eq!(o.evidence, Some(json!({"kind": "scroll"})), "{}", show(&o));
+    let o = h.call("act", to(&of("group \"Steps\" scrolls right]"), json!({"role": "button", "name": "Submit"}))).await;
+    assert_eq!(code(&o), "not_found", "{}", show(&o));
     // What is made on the way is found to every side.
     h.ok("act", to(&of("log \"Chat\" scrolls up]"), json!({"role": "button", "name": "Earlier"}))).await;
     h.ok("act", to(&of("group \"Days\" scrolls right]"), json!({"role": "button", "name": "Monday"}))).await;
-    // What stands in a slot of a closed root too.
+    // What stands in a slot of a closed root too, but not in another slot of that root.
+    let o = h.call("act", to(&of("log \"Rows\" scrolls down]"), json!({"ref": of("button \"Toolbar\"")}))).await;
+    assert_eq!((code(&o), o.effect), ("not_found", Effect::None), "{}", show(&o));
     h.ok("act", to(&of("log \"Rows\" scrolls down]"), json!({"ref": of("button \"Slotted\"")}))).await;
     // A list goes to all its choices, whatever its stylesheet hides.
     let o = h.call("act", json!({"kind": "scroll", "target": {"ref": of("listbox \"Sizes\" scrolls down")}, "dy": 20})).await;
-    assert!(o.evidence.as_ref().is_some_and(|e| e["moved"]["dy"].as_f64() > Some(0.0)), "{}", show(&o));
+    assert!(o.ok, "{}", show(&o));
     // A name is looked for in the document of the box.
     h.ok("act", to(&frame, json!({"role": "button", "name": "Newer"}))).await;
     // Nor does a frame that is locked.
@@ -1146,6 +1154,7 @@ async fn a_scroll_handle_finds_what_is_in_its_box() {
     let after = text(&d);
     assert!(after.contains("log \"Inbox\" scrolls up, down]") || after.contains("log \"Inbox\" scrolls up]"), "{after}");
     assert!(after.contains("area scrolls up]\nThread") && after.contains("log \"Rows\" scrolls up"), "{after}");
+    assert!(after.contains("listbox \"Sizes\" scrolls up") && !after.contains("Moved aside") && !after.contains("Submit"), "{after}");
     assert!(after.contains("button \"Earlier\"]") && after.contains("button \"Monday\"]"), "{after}");
     h.close().await;
 }

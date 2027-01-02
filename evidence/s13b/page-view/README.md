@@ -458,7 +458,24 @@ On the way, two of my own: a list that draws its rows anew while it scrolls was 
 
 **The price:** in a document with a withheld field no box says to which side it scrolls. In the page itself that means one with a password, a card number or a code, drawn. In a frame any text field is enough.
 
-**What stays:** what a page draws depends on what is typed in it. Where a long value pushes a text out of a box that cuts it off, that text is no longer read, and that tells something as well. Schlub reads the page as it is drawn, so this is not prevented.
+### Sixteenth look, six more, and fewer rules
+
+The re-check of `3c3354a` confirmed the earlier fixes and found six blockers and two smaller defects. Five of the six are about scrolling with a handle, and each was an edge of a condition that an earlier round had added there. So the conditions were replaced.
+
+| Defect | Now |
+| --- | --- |
+| A box told how far it was scrolled, and so something of a withheld value, if its handle was older than the field, or if the field itself was the target | With the page view no answer to scrolling a target measures anything, whatever is in it. The line of the box says which sides are left |
+| A search ended with one of two messages, and which one told a short draft from a long one | One message: not there, to the end of the box or to the limit |
+| A handle that had said `scrolls right` was refused or not, depending on a withheld choice that had come into its box | A handle goes by the last line that was written for it, which then says `may scroll` |
+| In a component with a closed shadow root, a button of its toolbar counted as in its list | The box is asked which elements its slots hold |
+| The browser, bringing an element into view, also scrolled a box to a side that its page had locked | What a person could not scroll is put back at once. If the element is then out of sight, the answer is `not_found` |
+| A visible banner was lost whose clip path is measured from its margin | A path that is not one of the border box never counts as a clip of everything |
+| Of several elements of one name, those outside the box were offered too | Only those in the box |
+| An element in a frame below the window, or in a slot that its list had scrolled away, counted as in sight | The first is always brought into view, for the second the slot is asked |
+
+That a scroll no longer says how far it went is a loss on pages without withheld fields too. It is the price of a rule without conditions.
+
+**What stays:** how long a search takes can tell how much there is to scroll. And what a page draws depends on what is typed in it. Where a long value pushes a text out of a box that cuts it off, that text is no longer read, and that tells something as well. Schlub reads the page as it is drawn, so this is not prevented.
 
 ## Found on main, not changed here
 

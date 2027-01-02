@@ -679,22 +679,62 @@ const SCROLL_TOP_FN: &str = concat!(
 }"#
 );
 
-/// Does `t` stand in `this`, a box that was offered for scrolling? What a page puts into
-/// a closed shadow root does not say in which slot it stands: then it counts as in a box
-/// of that root.
-const HOLDS_FN: &str = r#"function(t) {
+/// `t` and `this`, a box that was offered for scrolling. What `t` stands in, from the
+/// inside out, as the page is drawn: `this` knows the slots in it, also those of a closed
+/// root, which `t` itself does not tell.
+///
+/// Without `bring`: does it stand in `this` (`null` if it has left the page), and is any
+/// of it in sight? With it, the browser brings it into view as before a click. It can
+/// also move what a page has locked. That is put back, because a person could not do it.
+const HELD_FN: &str = concat!(
+    "function(t, bring) {\n  ",
+    scroll_box_js!(),
+    r#"
   if (!t.isConnected) return null;
-  const host = this.getRootNode().host;
-  for (let e = t; e; e = e.assignedSlot || e.parentElement || e.getRootNode().host) {
-    if (e === this || (e === host && !e.shadowRoot && t.getRootNode() !== this.getRootNode())) return true;
+  const slots = [...this.querySelectorAll('slot')];
+  const up = (e) => slots.find((s) => s.assignedNodes().includes(e)) || e.assignedSlot || e.parentElement || e.getRootNode().host;
+  const around = [];
+  for (let e = up(t); e; e = up(e)) around.push(e);
+  if (t !== this && !around.includes(this)) return {held: false, sight: false};
+  const sight = () => {
+    const r = t.getBoundingClientRect();
+    let left = Math.max(r.left, 0), top = Math.max(r.top, 0);
+    let right = Math.min(r.right, innerWidth), bottom = Math.min(r.bottom, innerHeight);
+    // What is placed is not cut by what it is not placed in.
+    let place = getComputedStyle(t).position;
+    for (const a of around) {
+      const s = getComputedStyle(a), base = [s.transform, s.translate, s.scale, s.rotate, s.perspective, s.filter].some((v) => v !== 'none');
+      if (a === document.documentElement || (place === 'fixed' && !base) || (place === 'absolute' && s.position === 'static' && !base)) continue;
+      place = s.position;
+      if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+      const c = a.getBoundingClientRect();
+      left = Math.max(left, c.left); top = Math.max(top, c.top);
+      right = Math.min(right, c.right); bottom = Math.min(bottom, c.bottom);
+    }
+    return right > left && bottom > top;
+  };
+  if (bring) {
+    const was = [t, ...around].map((a) => [a, box(a, true)]).map(([a, e]) => [a, e, e.scrollLeft, e.scrollTop]);
+    t.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'});
+    for (const [a, e, left, top] of was)
+      e.scrollTo({left: can(a, 'X') ? e.scrollLeft : left, top: can(a, 'Y') ? e.scrollTop : top, behavior: 'instant'});
   }
-  return false;
-}"#;
+  return {held: true, sight: sight()};
+}"#
+);
 
 /// Elements of one name that a search by a handle for scrolling looks at.
-const MAX_HELD: usize = 50;
+const MAX_HELD: usize = 200;
 /// How often it reads the page again because one of them was replaced meanwhile.
 const MAX_HELD_READS: usize = 5;
+
+/// What [`HELD_FN`] says of an element and a box: whether it stands in it, and whether any
+/// of it is in sight.
+#[derive(Debug, Clone, Copy)]
+struct Held {
+    held: bool,
+    sight: bool,
+}
 
 /// Time a scroll-to-find search keeps in hand before its deadline, so it can
 /// answer `not_found` instead of being cut off mid-scroll.
@@ -2744,24 +2784,27 @@ impl Session {
                 return Err(super::locate::stale(r).phase("resolve"));
             }
         }
-        // How far such a box moves, and how long a search in it takes, depends on what
-        // is in it. If that is a withheld value, its line did not say so, and neither
-        // does this answer.
-        let quiet = own == Scrolls::May;
         let own = own != Scrolls::No;
+        // How far a box moves tells how much is in it, and that can be a withheld value or
+        // what one has pushed aside. With the page view no such answer measures a box: its
+        // line says to which sides it still scrolls, wherever that tells nothing.
+        let measured = !self.experiments.page_view || container.is_none();
         let Some(to) = to else {
             // Scrolling is this action's input, so the sample precedes it and the
             // scroll itself can be its verified effect.
             mark.cross(self, deadline).await?;
             let moved = self.scroll_by(on(&container), dx as f64, dy as f64, own, deadline).await?;
-            let evidence = if quiet {
-                json!({"kind": "scroll", "moved": "withheld"})
-            } else {
+            let evidence = if measured {
                 json!({"kind": "scroll", "moved": {"dx": moved["dx"], "dy": moved["dy"]}, "atEnd": moved["atEnd"]})
+            } else {
+                json!({"kind": "scroll"})
             };
             return Ok(Done::sent(container, evidence, true));
         };
-        let steps_said = |steps: usize| if quiet { json!("withheld") } else { json!(steps) };
+        let unmeasured = || {
+            let why = "The element did not appear while this box was scrolled, to its end or to the step or time limit.";
+            BrowserError::new(ErrorCode::NotFound, why).phase("resolve")
+        };
         // What a handle for scrolling can bring into view stands in the document of its box.
         let slot = container.as_ref().filter(|_| own).and_then(|c| self.route(c.backend)).map_or(0, |r| r.slot);
         let there = self.frame_of_slot(slot).filter(|_| slot != 0).map(|id| self.state.quietly(|s| s.frames.handle(&id)));
@@ -2781,8 +2824,9 @@ impl Session {
         loop {
             // By a handle for scrolling only what stands in its box is found: what is
             // elsewhere may have the same name, and another purpose.
-            let found = match container.as_ref().filter(|_| own) {
-                Some(c) => self.resolve_held(to, c.backend, deadline).await,
+            let of = container.as_ref().filter(|_| own).map(|c| c.backend);
+            let found = match of {
+                Some(of) => self.resolve_held(to, of, deadline).await,
                 None => {
                     let (idx, loader) = self.index_for(to, deadline).await?;
                     self.resolve_in(&idx, &loader, to, deadline).await
@@ -2790,10 +2834,32 @@ impl Session {
             };
             match found {
                 Ok(t) => {
-                    let in_view = self.call_on(t.backend, IN_VIEW_FN, vec![], deadline).await? == Some(Value::Bool(true));
-                    if steps > 0 || !in_view || quiet {
+                    let in_view = match of {
+                        // A frame does not know whether it is in sight itself.
+                        Some(of) => slot == 0 && self.held(of, t.backend, false, deadline).await?.is_some_and(|h| h.sight),
+                        None => self.call_on(t.backend, IN_VIEW_FN, vec![], deadline).await? == Some(Value::Bool(true)),
+                    };
+                    if steps > 0 || !in_view {
                         mark.cross(self, deadline).await?;
-                        let _ = self.call_on(t.backend, CENTER_FN, vec![], deadline).await?;
+                        match of {
+                            Some(of) => match self.held(of, t.backend, true, deadline).await? {
+                                Some(h) if h.sight => {}
+                                Some(_) => {
+                                    let why = "The element is in this box, but no scrolling brings it into sight.";
+                                    return Err(BrowserError::new(ErrorCode::NotFound, why).phase("verify"));
+                                }
+                                // Replaced in the meantime: look again.
+                                None => {
+                                    steps += 1;
+                                    self.settle_input(deadline).await;
+                                    if steps < limits::MAX_SCROLL_STEPS {
+                                        continue;
+                                    }
+                                    return Err(unmeasured());
+                                }
+                            },
+                            None => _ = self.call_on(t.backend, CENTER_FN, vec![], deadline).await?,
+                        }
                         self.settle_input(deadline).await;
                     }
                     // Already in view without scrolling: nothing was sent.
@@ -2803,7 +2869,7 @@ impl Session {
                         dispatched,
                         delivered: dispatched,
                         self_check: None,
-                        evidence: json!({"kind": "scrolledTo", "steps": steps_said(steps)}),
+                        evidence: if measured { json!({"kind": "scrolledTo", "steps": steps}) } else { json!({"kind": "scrolledTo"}) },
                         warnings: Vec::new(),
                     });
                 }
@@ -2813,12 +2879,15 @@ impl Session {
             // Stop with time to spare: running into the deadline mid-scroll would
             // turn a plain "not there" into an unknown outcome.
             if steps >= limits::MAX_SCROLL_STEPS || Instant::now() + SCROLL_SEARCH_MARGIN >= deadline {
+                if !measured {
+                    return Err(unmeasured());
+                }
                 return Err(BrowserError::new(
                     ErrorCode::NotFound,
                     "The element did not appear while scrolling, before the step or time limit. Give the action more time (timeoutMs) or a narrower container.",
                 )
                 .phase("resolve")
-                .detail(json!({"steps": steps_said(steps), "containers": boxes.len(), "searched": current + 1})));
+                .detail(json!({"steps": steps, "containers": boxes.len(), "searched": current + 1})));
             }
             let at = boxes[current];
             let st = self.scroll_state(at, own, deadline).await?;
@@ -2840,6 +2909,9 @@ impl Session {
                     current += 1;
                     wrapped = false;
                     if current >= boxes.len() {
+                        if !measured {
+                            return Err(unmeasured());
+                        }
                         let msg = if boxes.len() > 1 {
                             "Scrolled through the page and each of its scrolling panels without finding the element."
                         } else {
@@ -2847,7 +2919,7 @@ impl Session {
                         };
                         return Err(BrowserError::new(ErrorCode::NotFound, msg)
                             .phase("resolve")
-                            .detail(json!({"steps": steps_said(steps), "containers": boxes.len()})));
+                            .detail(json!({"steps": steps, "containers": boxes.len()})));
                     }
                     continue;
                 }
@@ -2896,40 +2968,44 @@ impl Session {
             reads += 1;
             if to.is_ref() {
                 let t = self.resolve_in(&idx, &loader, to, deadline).await?;
-                return match self.holds(of, t.backend, deadline).await? {
-                    Some(true) => Ok(t),
+                return match self.held(of, t.backend, false, deadline).await? {
+                    Some(h) if h.held => Ok(t),
                     _ => Err(absent(" Scroll with the element itself as the target.")),
                 };
             }
-            let mut held = None;
-            for (k, hit) in self.matches(&idx, &loader, to, deadline).await?.iter().enumerate() {
+            let all = self.matches(&idx, &loader, to, deadline).await?;
+            let mut held = Vec::new();
+            for hit in all.iter().take(MAX_HELD) {
                 let t = self.target_for(&idx, &loader, *hit);
-                // With so many of them in the page the name is no help.
-                let here = if k < MAX_HELD { self.holds(of, t.backend, deadline).await? } else { Some(true) };
-                match here {
+                match self.held(of, t.backend, false, deadline).await? {
                     // A list that draws its rows anew as it scrolls has replaced it since.
                     None if reads < MAX_HELD_READS => {
                         self.settle_input(deadline).await;
                         continue 'read;
                     }
-                    // Nor with two in the box: this says so and names them.
-                    Some(true) if held.replace(t).is_some() || k >= MAX_HELD => {
-                        return self.resolve_in(&idx, &loader, to, deadline).await;
-                    }
+                    Some(h) if h.held => held.push((t, *hit)),
                     _ => {}
                 }
             }
-            return held.ok_or_else(|| absent(""));
+            let what = match (held.len(), all.len() > MAX_HELD) {
+                (0, false) => return Err(absent("")),
+                (1, false) => return Ok(held.swap_remove(0).0),
+                (n, false) => format!("{n} elements in this box match. Choose one by ref."),
+                (_, true) => "Too many elements of the page match to tell which are in this box. Name it more exactly.".into(),
+            };
+            let mut e = BrowserError::new(ErrorCode::Ambiguous, what);
+            e.candidates = held.iter().take(limits::MAX_CANDIDATES).map(|(_, h)| self.candidate(&idx, &loader, *h)).collect();
+            return Err(e);
         }
     }
 
-    /// [`HOLDS_FN`] for element `t` and the box `of`; `None` if it is no longer in the page.
+    /// [`HELD_FN`] for element `t` and the box `of`; `None` if it is no longer in the page.
     /// Something in another document, such as that of a frame in the box, does not count as
     /// in it.
-    async fn holds(&self, of: i64, t: i64, deadline: Instant) -> Res<Option<bool>> {
+    async fn held(&self, of: i64, t: i64, bring: bool, deadline: Instant) -> Res<Option<Held>> {
         let (Some(a), Some(b)) = (self.route(of), self.route(t)) else { return Ok(None) };
         if a.slot != b.slot {
-            return Ok(Some(false));
+            return Ok(Some(Held { held: false, sight: false }));
         }
         let ctx = self.world_in(a.slot, deadline).await?;
         let params = json!({"backendNodeId": b.raw, "executionContextId": ctx, "objectGroup": "schlub"});
@@ -2939,7 +3015,9 @@ impl Session {
             Err(e) => return Err(e.into()),
         };
         let Some(obj) = obj["object"]["objectId"].as_str() else { return Ok(None) };
-        Ok(self.call_on(of, HOLDS_FN, vec![json!({"objectId": obj})], deadline).await?.and_then(|v| v.as_bool()))
+        let args = vec![json!({"objectId": obj}), json!({"value": bring})];
+        let said = self.call_on(of, HELD_FN, args, deadline).await?.filter(Value::is_object);
+        Ok(said.map(|v| Held { held: v["held"] == true, sight: v["sight"] == true }))
     }
 
     // ---- drag ---------------------------------------------------------------------

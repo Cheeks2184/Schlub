@@ -33,7 +33,7 @@ impl Told {
 }
 
 /// Was a handle offered as something that scrolls?
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Scrolls {
     #[default]
     No,

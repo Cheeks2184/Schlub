@@ -298,8 +298,9 @@ fn rect(b: &Value) -> Rect {
 /// that is half uncovered has words in that half.
 fn clipped_to_nothing(path: &str, w: f64, h: f64) -> bool {
     let Some((shape, rest)) = path.split_once('(') else { return false };
-    // Something to calculate, such as `calc(100% - 60px)`, may leave something.
-    if rest.contains('(') {
+    // Something to calculate, such as `calc(100% - 60px)`, may leave something, and so may
+    // a path that is not one of the element's border box: a word after it says so.
+    if rest.contains('(') || !rest.ends_with(')') {
         return false;
     }
     let zero = |t: Option<&str>| matches!(t, Some("0px" | "0%"));
@@ -1129,6 +1130,7 @@ mod tests {
         }
         for p in [
             "inset(calc(100% - 100px) 0px 0px)",
+            "inset(0px 0px 100px) margin-box",
             "inset(0px calc(100% - 240px) 0px 0px)",
             "polygon(calc(100% - 200px) 0px, calc(100% - 10px) 0px, calc(100% - 10px) 100%)",
             "none",

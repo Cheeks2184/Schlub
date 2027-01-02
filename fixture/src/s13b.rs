@@ -578,8 +578,9 @@ const MOVERS: &str = r##"<h1>Movers</h1><button onclick="inbox.firstElementChild
 /// Boxes with something in them that is out of sight, or that is made only on the way to
 /// it: in a page that scrolls itself, upwards, sideways, and in a frame that is locked.
 /// The title says whether the page was moved.
-const FINDERS: &str = r##"<h1>Finders</h1><button>Older</button><p style="height:360px">Above</p>
-<div role="log" aria-label="Inbox" style="height:100px;width:240px;overflow:hidden auto"><p style="height:530px;width:660px">New</p><div style="height:60px;overflow:auto"><p style="height:300px">Thread</p><button>Older</button></div></div>
+const FINDERS: &str = r##"<h1>Finders</h1><button>Older</button><p style="height:360px" id="above">Above</p>
+<div role="log" aria-label="Inbox" onscroll="if (this.scrollLeft) above.textContent = 'Moved aside'" style="height:100px;width:240px;overflow:hidden auto"><p style="height:530px;width:660px">New</p><div style="height:60px;overflow:auto"><p style="height:300px">Thread</p><button>Older</button></div><button>Twice</button><button>Twice</button></div><button>Twice</button>
+<div role="group" aria-label="Steps" style="height:60px;width:200px;overflow:auto hidden"><p style="width:600px;height:400px">Step one</p><button>Submit</button></div>
 <div role="log" aria-label="Chat" id="chat" style="height:150px;overflow:auto;display:flex;flex-direction:column-reverse"><div style="flex:none;height:950px;position:relative"><span id="row" style="position:absolute;bottom:475px"></span></div></div>
 <div role="group" aria-label="Days" id="days" style="height:60px;width:200px;overflow:auto hidden"><div style="width:1500px;position:relative"><span id="day" style="position:absolute;left:700px"></span>Today</div></div>
 <select size="2" aria-label="Sizes" style="overflow:hidden"><option>S<option>M<option>L<option>XL</select>
@@ -589,8 +590,8 @@ chat.onscroll = () => { if (chat.scrollTop < -250 && !row.firstChild) row.innerH
 days.onscroll = () => { if (days.scrollLeft > 250 && !day.firstChild) day.innerHTML = '<button>Monday</button>'; }</script>
 <iframe style="position:absolute;top:0;right:0" height="200" srcdoc="<!doctype html><button onclick='document.documentElement.style.overflow = `hidden`'>Lock</button><div style=height:1200px>Events</div><button>Newer</button>"></iframe>
 <iframe style="position:absolute;top:210px;right:0" height="120" srcdoc="<!doctype html><button onclick='n.style.overflowY = `hidden`; n.onscroll = () => parent.document.title = `the notes moved`'>Hold</button><button onclick='n.style.overflow = `hidden`'>Fix</button><div id=n style=height:40px;overflow:auto><p style=height:90px>Notes</p><textarea aria-label=Note></textarea></div><script>n.scrollTop = 30</script>"></iframe>
-<div id="host"><button style="display:block;margin-top:900px">Slotted</button></div>
-<script>host.attachShadow({mode: 'closed'}).innerHTML = '<div role="log" aria-label="Rows" style="height:60px;overflow:auto"><slot></slot></div>';</script>"##;
+<div id="host"><button slot="bar">Toolbar</button><button style="display:block;margin-top:900px">Slotted</button></div>
+<script>host.attachShadow({mode: 'closed'}).innerHTML = '<slot name="bar"></slot><div role="log" aria-label="Rows" style="height:60px;overflow:auto"><slot></slot></div>';</script>"##;
 
 /// A withheld value that takes room from what is beside it, and in a box of its own.
 const GROWN: &str = r##"<style>input{field-sizing:content;min-width:20px} section{overflow:auto}</style><h1>Grown</h1>
