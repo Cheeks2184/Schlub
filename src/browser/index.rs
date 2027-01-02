@@ -126,6 +126,8 @@ pub struct AxNode {
     /// The accessible name comes from a label (`<label>`, `aria-labelledby`,
     /// `aria-label`), not from content, title or placeholder.
     pub label_named: bool,
+    /// What the browser made the accessible name from.
+    pub name_from: NameFrom,
     /// Normalized visible text of the subtree (non-ignored text nodes, excluding
     /// the inside of value-bearing controls), at most [`MAX_TEXT`] bytes.
     pub text: String,
@@ -624,10 +626,16 @@ impl PageIndex {
     /// Zero when there is neither. The dispatch guard's DOM signature
     /// (`sig_js!` in act.rs) follows the same rules.
     pub fn context(&self, i: usize) -> u64 {
+        self.context_in(i, |i| self.section(i))
+    }
+
+    /// [`PageIndex::context`] with the sections already known
+    /// ([`PageIndex::sections`]).
+    pub fn context_in(&self, i: usize, section: impl Fn(usize) -> Option<usize>) -> u64 {
         let digest_of = |t: &str| if t.is_empty() { 0 } else { digest(t) };
         match self.item_of(i) {
             Some(item) => digest_of(&self.nodes[item].text),
-            None => self.section(i).map_or(0, |h| digest_of(&self.nodes[h].name)),
+            None => section(i).map_or(0, |h| digest_of(&self.nodes[h].name)),
         }
     }
 
@@ -682,6 +690,44 @@ impl PageIndex {
             (c, p) = (a, an.parent);
         }
         None
+    }
+
+    /// [`PageIndex::section`] of every node in one pass. Asking node by node
+    /// walks the siblings before each: too slow for a page view, which needs
+    /// it for every control, on a page with thousands side by side.
+    pub fn sections(&self) -> Vec<Option<usize>> {
+        let n = self.nodes.len();
+        let named = |k: usize| self.nodes[k].role == "heading" && !self.nodes[k].name.is_empty();
+        // Last named heading inside each node. Children follow their parents.
+        let mut inside: Vec<Option<usize>> = vec![None; n];
+        for k in (0..n).rev() {
+            if let Some(p) = self.nodes[k].parent {
+                let last = inside[k].or(named(k).then_some(k));
+                inside[p] = inside[p].max(last);
+            }
+        }
+        // The heading that stands before the next child of each node.
+        let mut so_far: Vec<Option<usize>> = vec![None; n];
+        let mut out: Vec<Option<usize>> = vec![None; n];
+        for k in 0..n {
+            let Some(p) = self.nodes[k].parent else { continue };
+            let pn = &self.nodes[p];
+            out[k] = if so_far[p].is_some() {
+                so_far[p]
+            } else if pn.parent.is_some() && pn.label_named && !pn.name.is_empty() {
+                Some(p)
+            } else if BOUNDARY_ROLES.contains(&pn.role.as_str()) {
+                None
+            } else {
+                out[p]
+            };
+            if named(k) {
+                so_far[p] = Some(k);
+            } else if !self.nodes[k].bulky && inside[k].is_some() {
+                so_far[p] = inside[k];
+            }
+        }
+        out
     }
 
     /// Where a node is, in words, for telling identical controls apart: its
@@ -789,6 +835,7 @@ fn node_from(n: &Value, parent: Option<usize>, depth: usize) -> AxNode {
         end: 0,
         props,
         label_named: named_by_label(n),
+        name_from: name_from(n),
         text: String::new(),
         bulky: false,
         doc: n["schlubDoc"].as_u64().unwrap_or(0) as usize,
@@ -817,6 +864,27 @@ fn number_value(v: &serde_json::Number) -> String {
 /// with a value that is not superseded.
 fn winning_source(node: &Value) -> Option<&Value> {
     node["name"]["sources"].as_array()?.iter().find(|s| s.get("value").is_some() && s["superseded"] != true)
+}
+
+/// What an accessible name is made from, as far as it matters whether the words
+/// drawn on the page are in it (the page view, S13b).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum NameFrom {
+    /// What the element contains.
+    Content,
+    /// Its `<label>` elements (or a caption or legend).
+    Label,
+    /// Its author's words, such as `aria-label` or `title`, or not known.
+    #[default]
+    Other,
+}
+
+fn name_from(node: &Value) -> NameFrom {
+    match winning_source(node) {
+        Some(s) if s["type"] == "contents" => NameFrom::Content,
+        Some(s) if s["type"] == "relatedElement" && s["nativeSource"].is_string() => NameFrom::Label,
+        _ => NameFrom::Other,
+    }
 }
 
 /// True if the accessible name comes from a label: `<label>` (for= or wrapping),
@@ -1137,6 +1205,12 @@ pub mod tests {
         assert_eq!(idx2.context(idx2.by_backend(92).unwrap()), idx.context(refresh));
         // The recycled row (no name of its own) is told apart by its content.
         assert_ne!(idx2.context(idx2.by_backend(3).unwrap()), idx.context(row));
+        // All at once says the same as one by one.
+        for idx in [&idx, &idx2] {
+            let all = idx.sections();
+            assert!((0..idx.len()).all(|i| all[i] == idx.section(i)), "{all:?}");
+            assert!(all.iter().any(Option::is_some));
+        }
         // The button's context is its row's other text, not the other rows.
         let del = idx.by_backend(8).unwrap();
         assert_eq!(idx2.by_backend(8), None);

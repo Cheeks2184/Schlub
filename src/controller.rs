@@ -36,7 +36,7 @@ use crate::policy::redact_url;
 use crate::protocol::outcome::{Cleanup, Effect, ErrorBody, ErrorCode, Outcome, Timings, Warning};
 use crate::protocol::registry;
 use crate::protocol::request::{
-    DialogArgs, EventsArgs, FileArgs, Op, Request, RequestError, RequestQuery, SessionKind, StepKind, TabArgs, parse_request,
+    DialogArgs, EventsArgs, FileArgs, Op, Request, RequestError, RequestQuery, SessionKind, StepKind, TabArgs, parse_request_as,
 };
 use crate::runtime::{self, Live, RunConfig};
 
@@ -129,6 +129,11 @@ impl Controller {
         self.cfg.grants.any()
     }
 
+    /// What this lifetime's requests may ask for beyond the default.
+    pub fn offered(&self) -> crate::protocol::request::Offered {
+        crate::protocol::request::Offered { page_view: self.cfg.experiments.page_view }
+    }
+
     /// The operator's switches (`--experiment`): the MCP adapter reads
     /// `no-single-copy` from them.
     pub fn experiments(&self) -> runtime::Experiments {
@@ -167,7 +172,7 @@ impl Controller {
     /// names an ID is not told how to pick one.
     pub async fn call_as(&self, input: &[u8], cancel: Option<watch::Receiver<bool>>, caller_id: bool) -> Outcome {
         let started = Instant::now();
-        let req = match parse_request(input) {
+        let req = match parse_request_as(input, self.offered()) {
             Ok(r) => r,
             Err(e) => return validation_failure(e, started),
         };
@@ -718,7 +723,7 @@ impl Controller {
 
     async fn describe(&self, id: &str, op: Option<&str>, started: Instant) -> Outcome {
         if let Some(name) = op {
-            return match registry::focused(name) {
+            return match registry::focused_as(name, self.offered()) {
                 Some(v) => Outcome::success(Some(id.to_string()), Effect::None, Some(v), ms(started.elapsed())),
                 None => fail(
                     id,
@@ -769,7 +774,7 @@ impl Controller {
             "contract": {"versions": crate::protocol::request::SUPPORTED_VERSIONS, "revision": registry::SCHEMA_REVISION},
             "adapter": self.adapter,
             "lifetime": match self.mode { Mode::OneShot => "one_shot", Mode::Persistent => "persistent" },
-            "operations": registry::catalog(),
+            "operations": registry::catalog_as(self.offered()),
             "grants": grants,
             "limits": {
                 "requestBytes": limits::MAX_REQUEST_BYTES,

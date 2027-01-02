@@ -99,6 +99,11 @@ pub struct FrameDoc {
     pub opaque: Option<bool>,
 }
 
+/// Is this a value of `scrolling` with which a frame does not scroll?
+pub fn never_scrolls(scrolling: &str) -> bool {
+    ["no", "off", "noscroll"].iter().any(|v| scrolling.eq_ignore_ascii_case(v))
+}
+
 /// An out-of-process frame session of this tab.
 #[derive(Debug, Clone)]
 pub struct Child {
@@ -353,7 +358,11 @@ impl Session {
     /// page cannot change the answer. Cached per document slot. When the
     /// document cannot be read (an error page, a frame going away) only the
     /// browser's report is used.
-    async fn opaque_in(&self, slot: u32, reported: &str, deadline: Instant) -> bool {
+    ///
+    /// Chrome 158 also reports `"://"` for a frame without a document of its own
+    /// (`srcdoc`, `about:blank`) that has the origin of its page. The page view
+    /// asks such a document too; the other views still take the report (#49).
+    async fn opaque_in(&self, slot: u32, url: &str, reported: &str, deadline: Instant) -> bool {
         if let Some(known) = self.state.with(|s| s.frames.doc(slot).and_then(|d| d.opaque)) {
             return known;
         }
@@ -361,17 +370,18 @@ impl Session {
         // nothing either way: the document is asked, and an answer that
         // could not be read is not cached.
         let by_report = matches!(reported, "://" | "null");
-        let opaque = if by_report {
+        let ask = self.experiments.page_view && url.starts_with("about:");
+        let opaque = if by_report && !ask {
             true
         } else {
-            let Ok(ctx) = self.world_in(slot, deadline).await else { return false };
+            let Ok(ctx) = self.world_in(slot, deadline).await else { return by_report };
             let sid = self.state.with(|s| s.frames.doc(slot).and_then(|d| d.sid.clone())).unwrap_or_else(|| self.sid.clone());
             match self
                 .page_in(&sid, "Runtime.evaluate", json!({"expression": "self.origin", "contextId": ctx, "returnByValue": true}), deadline)
                 .await
             {
                 Ok(r) => r["result"]["value"] == "null",
-                Err(_) => return false,
+                Err(_) => return by_report,
             }
         };
         self.state.quietly(|s| {
@@ -497,6 +507,37 @@ impl Session {
         Ok((offset, scale))
     }
 
+    /// The session holding the `<iframe>` of the document in `slot`, and its frame ID:
+    /// the parent of a frame session's root document, or the document's own session.
+    fn host_of(&self, slot: u32) -> Option<(String, String)> {
+        self.state.with(|s| {
+            let doc = s.frames.doc(slot)?;
+            let host = doc.sid.as_ref().map(|sid| {
+                let root = s.frames.children.iter().find(|c| &c.sid == sid && c.frame_id == doc.frame_id);
+                root.map_or(sid, |c| &c.parent_sid).clone()
+            });
+            Some((host.unwrap_or_else(|| self.sid.clone()), doc.frame_id.clone()))
+        })
+    }
+
+    /// Does the page around the document in `slot` keep it from being scrolled
+    /// (`<iframe scrolling="no">`)? The document itself does not know.
+    pub async fn kept_still(&self, slot: u32, deadline: Instant) -> Res<bool> {
+        let (host, frame) = self.host_of(slot).ok_or_else(|| BrowserError::from(gone()))?;
+        let owner = match self.page_in(&host, "DOM.getFrameOwner", json!({"frameId": frame}), deadline).await {
+            Ok(o) => o["backendNodeId"].clone(),
+            Err(CdpError::Protocol { .. }) => return Err(gone().into()),
+            Err(e) => return Err(e.into()),
+        };
+        let node = match self.page_in(&host, "DOM.describeNode", json!({"backendNodeId": owner}), deadline).await {
+            Ok(n) => n,
+            Err(CdpError::Protocol { .. }) => return Err(gone().into()),
+            Err(e) => return Err(e.into()),
+        };
+        let attrs = node["node"]["attributes"].as_array().map(Vec::as_slice).unwrap_or_default();
+        Ok(attrs.chunks_exact(2).any(|kv| kv[0] == "scrolling" && kv[1].as_str().is_some_and(never_scrolls)))
+    }
+
     /// The visible area of the frame holding node key `k`, in top viewport
     /// coordinates (`[left, top, right, bottom]`): its `<iframe>`'s content
     /// box. `None` for the top document. A point outside it is not on the
@@ -507,20 +548,8 @@ impl Session {
         if slot == 0 {
             return Ok(None);
         }
-        let Some(doc) = self.state.with(|s| s.frames.doc(slot).cloned()) else { return Err(gone().into()) };
-        // The session holding the frame's `<iframe>`: the parent of a frame
-        // session's root document, or the document's own session.
-        let host = match &doc.sid {
-            None => self.sid.clone(),
-            Some(sid) => {
-                let root = self.state.with(|s| s.frames.children.iter().find(|c| &c.sid == sid && c.frame_id == doc.frame_id).cloned());
-                match root {
-                    Some(c) => c.parent_sid,
-                    None => sid.clone(),
-                }
-            }
-        };
-        let b = self.owner_box(&host, &doc.frame_id, deadline).await?;
+        let (host, frame) = self.host_of(slot).ok_or_else(|| BrowserError::from(gone()))?;
+        let b = self.owner_box(&host, &frame, deadline).await?;
         if host == self.sid {
             return Ok(Some(b));
         }
@@ -709,7 +738,7 @@ impl Session {
                     frame_id: d.frame_id.clone(),
                     slot,
                     url: d.url.clone(),
-                    opaque: self.opaque_in(slot, &d.origin, deadline).await,
+                    opaque: self.opaque_in(slot, &d.url, &d.origin, deadline).await,
                 };
                 if last {
                     kept.push(Kept {

@@ -403,6 +403,9 @@ async fn handle(mut stream: TcpStream, ctx: Arc<Ctx>, mut shutdown: watch::Recei
     if req.path.starts_with("/s5/") {
         return crate::s5::serve(&mut stream, &req, &ctx).await;
     }
+    if req.path.starts_with("/s13b/") {
+        return crate::s13b::serve(&mut stream, &req, &ctx).await;
+    }
     if req.path.starts_with("/s3/") {
         return s3::serve(&mut stream, &req, &ctx, &mut shutdown).await;
     }

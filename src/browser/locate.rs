@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 use tokio::time::Instant;
 
 use super::index::{Held, PageIndex, Subtree};
-use super::refs::{Lookup, Retirement};
+use super::refs::{ANY_PLACE, Lookup, Retirement};
 use super::session::Session;
 use super::{BrowserError, Res};
 use crate::cdp::CdpError;
@@ -37,6 +37,9 @@ pub struct Target {
     pub node: Option<usize>,
     pub role: String,
     pub name: String,
+    /// The name to write, where `name` holds a withheld value
+    /// ([`super::refs::RefEntry::said`]).
+    pub said: Option<String>,
     /// Identity context digest of the element.
     pub ctx: u64,
     /// Document generation the element was resolved in.
@@ -55,7 +58,8 @@ pub struct Target {
 impl Target {
     /// Agent-facing description (page-derived, so tagged untrusted).
     pub fn to_json(&self) -> Value {
-        let mut v = json!({"role": self.role, "name": truncate(&self.name, 80), "source": "untrusted_page"});
+        let mut v =
+            json!({"role": self.role, "name": truncate(self.said.as_deref().unwrap_or(&self.name), 80), "source": "untrusted_page"});
         if let Some(r) = &self.r#ref {
             v["ref"] = json!(r);
         }
@@ -1215,6 +1219,8 @@ impl Session {
                 let root = idx.subtree.as_ref().map(|s| s.backend);
                 let mut refs = self.refs.lock().expect("refs poisoned");
                 let r = refs.alias(loader, own, &n.role, &n.name, ctx, root);
+                // A page view may have found a withheld value in its name.
+                let said = if let Lookup::Live(e) = refs.lookup(&r) { e.said.clone() } else { None };
                 // A part that is the target itself (a button read on its own,
                 // with no row or item around it) cannot show an action's result,
                 // so it is no `check` (benchmark: L4 s10 re-clicked after
@@ -1230,6 +1236,7 @@ impl Session {
                     node: Some(i),
                     role: n.role.clone(),
                     name: n.name.clone(),
+                    said,
                     ctx,
                     loader: loader.to_string(),
                     r#ref: Some(r),
@@ -1243,6 +1250,7 @@ impl Session {
                 node: None,
                 role: String::new(),
                 name: String::new(),
+                said: None,
                 ctx: 0,
                 loader: loader.to_string(),
                 r#ref: None,
@@ -1287,6 +1295,11 @@ impl Session {
             self.refs.lock().expect("refs poisoned").retire(r, why);
             Ok(state)
         };
+        // Told by more than its name: does its line still say the same?
+        let reworded = async || match entry.text {
+            Some(then) if !then.named => self.still_says(idx, entry.backend, then, deadline).await.map(|same| !same),
+            _ => Ok(false),
+        };
         if entry.loader != loader {
             // Its document was replaced: the element no longer exists.
             return retire(RefState::Gone);
@@ -1302,6 +1315,7 @@ impl Session {
                 node,
                 role: entry.role.clone(),
                 name: entry.name.clone(),
+                said: entry.said.clone(),
                 ctx: entry.ctx,
                 loader: loader.to_string(),
                 r#ref: Some(r.to_string()),
@@ -1319,14 +1333,25 @@ impl Session {
                 if n.ignored && n.held != Held::No && idx.covers(n.doc) {
                     return Ok(live(None));
                 }
-                if n.role != entry.role || n.name != entry.name || idx.context(i) != entry.ctx {
+                if n.role != entry.role
+                    || n.name != entry.name
+                    || (entry.ctx != ANY_PLACE && idx.context(i) != entry.ctx)
+                    || entry.to.is_some_and(|to| super::page::leads_to(n) != Some(to))
+                    || reworded().await?
+                {
                     return retire(RefState::Changed);
                 }
                 Ok(live((!n.ignored).then_some(i)))
             }
             // Not in the tree: either detached (gone) or attached but not rendered
             // (hidden). Only the DOM can tell which.
-            None if self.in_top_document(entry.backend, deadline).await? => Ok(live(None)),
+            None if self.in_top_document(entry.backend, deadline).await? => {
+                if reworded().await? {
+                    retire(RefState::Changed)
+                } else {
+                    Ok(live(None))
+                }
+            }
             None => retire(RefState::Gone),
         }
     }
@@ -1434,7 +1459,7 @@ impl Session {
     }
 }
 
-fn stale(r: &str) -> BrowserError {
+pub(super) fn stale(r: &str) -> BrowserError {
     BrowserError::new(
         ErrorCode::StaleRef,
         format!("Ref {r} no longer points at the element it was issued for (the page changed). Observe again."),

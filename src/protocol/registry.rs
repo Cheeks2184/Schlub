@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 
 use crate::limits;
 use crate::protocol::outcome::{Effect, ErrorCode};
+use crate::protocol::request::Offered;
 
 /// Contract revision. Changes whenever a schema, example or default changes.
 /// 2026-12-28: no argument added. Answers changed: table extraction
@@ -692,6 +693,61 @@ pub fn outcome_schema() -> Value {
         },
         "required": ["v", "id", "ok", "effect", "elapsedMs"]
     })
+}
+
+/// `observe`'s summary where the page view is offered (`--experiment page-view`).
+const OBSERVE_SUMMARY_PAGE: &str = "Read the page as text with refs, as records, or find a text.";
+
+/// An operation's one-line summary as this lifetime offers it.
+pub fn summary_as(s: &OpSpec, offered: Offered) -> &'static str {
+    if offered.page_view && s.name == "observe" { OBSERVE_SUMMARY_PAGE } else { s.summary }
+}
+
+/// Describe the page view in `observe`'s argument schema. The record views'
+/// guidance is shortened in exchange: the page view replaces most uses of
+/// them, and the tool list has a ceiling (docs/s13b.md).
+fn offer_page_view(schema: &mut Value) {
+    let p = &mut schema["properties"];
+    p["view"] = json!({
+        "type": "string",
+        "enum": ["page", "semantic", "structure", "text", "delta", "find"],
+        "description": "page (default): all visible text; [e5 button \"Save\"] has ref e5; [+ ...] says what is left out. semantic: controls as records. structure: plus containers. text: plain. delta: changes since `since`.",
+    });
+    if let Some(i) = p.get_mut("interactive") {
+        i["description"] = json!("semantic, structure: false adds static text.");
+    }
+    if let Some(n) = p.get_mut("maxNodes") {
+        n["description"] = json!("Most records or lines.");
+    }
+}
+
+/// [`args_schema_with`] as this lifetime offers it.
+pub fn args_schema_as(op: &str, d: Detail, offered: Offered) -> Option<Value> {
+    let mut v = args_schema_with(op, d)?;
+    if offered.page_view && op == "observe" {
+        offer_page_view(&mut v);
+    }
+    Some(v)
+}
+
+/// [`catalog`] as this lifetime offers it.
+pub fn catalog_as(offered: Offered) -> Vec<Value> {
+    let mut out = catalog();
+    for (v, s) in out.iter_mut().zip(OPS) {
+        v["summary"] = json!(summary_as(s, offered));
+    }
+    out
+}
+
+/// [`focused`] as this lifetime offers it.
+pub fn focused_as(op: &str, offered: Offered) -> Option<Value> {
+    let mut v = focused(op)?;
+    if offered.page_view && op == "observe" {
+        v["summary"] = json!(OBSERVE_SUMMARY_PAGE);
+        v["args"] = args_schema_as(op, Detail::Full, offered)?;
+        v["examples"].as_array_mut()?.insert(0, json!({"view": "page"}));
+    }
+    Some(v)
 }
 
 /// Compact catalog for `describe` without an operation.

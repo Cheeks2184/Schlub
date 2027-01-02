@@ -37,6 +37,13 @@ const MAX_LIVE_REFS: usize = 4096;
 /// report as undecided: losing the memory costs certainty, never correctness.
 const MAX_GONE_REFS: usize = 4096;
 
+/// [`RefEntry::ctx`] of a part of the page whose surroundings the browser has
+/// not laid out (`content-visibility: auto`, page view). The headings that
+/// would place it appear one by one as the page is scrolled, which says nothing
+/// about the part itself: it is known by its node alone, and its handle is
+/// offered for scrolling there.
+pub const ANY_PLACE: u64 = u64::MAX;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RefEntry {
     pub backend: i64,
@@ -49,6 +56,29 @@ pub struct RefEntry {
     /// node whose subtree was read. Resolving the ref reads that subtree again,
     /// so its identity is checked the same way it was computed (S4a scale).
     pub root: Option<i64>,
+    /// Digest of what a line of the page view says of the element beside its
+    /// role and name (`told.rs`), for one it tells by that: a clickable box has neither
+    /// a role nor a name that would change when a page reuses it for another
+    /// record. The accessibility text would not do: it leaves out what a page
+    /// hides from it, and the index keeps only its beginning. `None` when no
+    /// such line was read.
+    pub text: Option<super::told::Told>,
+    /// Digest of the address of a link, as far as answers write addresses, for
+    /// one that a line of the page view tells by it.
+    pub to: Option<u64>,
+    /// A line of the page view offered it as something that scrolls: then that is what
+    /// it means for a scroll, and no other box is moved instead.
+    pub scrolls: bool,
+    /// The name as answers may write it, where the browser made `name` with a
+    /// withheld value in it. `name` is then for comparing only.
+    pub said: Option<String>,
+}
+
+impl RefEntry {
+    /// The name to write in an answer.
+    pub fn shown_name(&self) -> &str {
+        self.said.as_deref().unwrap_or(&self.name)
+    }
 }
 
 #[derive(Debug, Default)]
@@ -86,15 +116,46 @@ pub enum Lookup<'a> {
 impl RefTable {
     /// Alias for a node, reusing an existing ref when the node and fingerprint match.
     pub fn alias(&mut self, loader: &str, backend: i64, role: &str, name: &str, ctx: u64, root: Option<i64>) -> String {
-        let key = (loader.to_string(), backend, root);
+        let e = RefEntry {
+            backend,
+            loader: loader.to_string(),
+            role: role.to_string(),
+            name: name.to_string(),
+            ctx,
+            root,
+            text: None,
+            to: None,
+            scrolls: false,
+            said: None,
+        };
+        self.alias_as(e, true)
+    }
+
+    /// [`RefTable::alias`] for a full entry. With `fresh` false the entry comes
+    /// from an earlier reading (a later part of a stored page): if the node
+    /// has a ref with another meaning by now, that one is newer and stays, and
+    /// the number given out here is a retired one, which answers `stale_ref`.
+    pub fn alias_as(&mut self, new: RefEntry, fresh: bool) -> String {
+        let key = (new.loader.clone(), new.backend, new.root);
         if let Some(&n) = self.by_node.get(&key) {
-            if let Some(e) = self.by_ref.get(&n)
-                && e.role == role
-                && e.name == name
-                && e.ctx == ctx
-                && e.root == root
+            if let Some(e) = self.by_ref.get_mut(&n)
+                && e.role == new.role
+                && e.name == new.name
+                && e.ctx == new.ctx
+                && e.text.zip(new.text).is_none_or(|(a, b)| a.same(b))
+                && (e.to.is_none() || new.to.is_none() || e.to == new.to)
             {
+                // Once an identity includes the text, it keeps it.
+                e.text = new.text.or(e.text);
+                e.to = e.to.or(new.to);
+                // Other views say nothing of it.
+                e.scrolls |= new.scrolls;
+                // And what was withheld from its name once stays out of it.
+                e.said = new.said.or(e.said.take());
                 return format!("e{n}");
+            }
+            if !fresh {
+                return format!("e{}", LAST_REF.fetch_add(1, Ordering::Relaxed) + 1);
             }
             // Same node, different semantics: retire the old alias.
             self.by_ref.remove(&n);
@@ -106,7 +167,7 @@ impl RefTable {
             self.by_node.remove(&(e.loader, e.backend, e.root));
         }
         let n = LAST_REF.fetch_add(1, Ordering::Relaxed) + 1;
-        self.by_ref.insert(n, RefEntry { backend, loader: loader.to_string(), role: role.to_string(), name: name.to_string(), ctx, root });
+        self.by_ref.insert(n, new);
         self.by_node.insert(key, n);
         format!("e{n}")
     }
@@ -121,6 +182,10 @@ impl RefTable {
             None if n >= 1 && n <= LAST_REF.load(Ordering::Relaxed) => Lookup::Retired(Retirement::Other),
             None => Lookup::Unknown,
         }
+    }
+
+    pub fn scrolls(&self, r: &str) -> bool {
+        matches!(self.lookup(r), Lookup::Live(e) if e.scrolls)
     }
 
     /// Retire one ref (its node was found detached or changed), remembering
@@ -176,6 +241,58 @@ mod tests {
         assert_ne!(a, b);
         assert_eq!(t.lookup(&a), Lookup::Retired(Retirement::Other));
         assert!(matches!(t.lookup(&b), Lookup::Live(_)));
+    }
+
+    #[test]
+    fn a_box_known_by_its_text_is_stale_once_the_text_changes() {
+        let mut t = RefTable::default();
+        let tile = |words: &str| RefEntry {
+            backend: 10,
+            loader: "L1".into(),
+            role: "generic".into(),
+            name: String::new(),
+            ctx: 0,
+            root: None,
+            text: Some(super::super::told::Told { text: super::super::index::digest(words), named: false }),
+            to: None,
+            scrolls: false,
+            said: None,
+        };
+        let a = t.alias_as(tile("Order 17"), true);
+        assert_eq!(t.alias_as(tile("Order 17"), true), a);
+        // Another view of the same node does not know the text and keeps the ref.
+        assert_eq!(t.alias("L1", 10, "generic", "", 0, None), a);
+        let b = t.alias_as(tile("Order 42"), true);
+        assert_ne!(a, b);
+        assert_eq!(t.lookup(&a), Lookup::Retired(Retirement::Other));
+        // An earlier reading never replaces a newer one: its number is dead.
+        let old = t.alias_as(tile("Order 17"), false);
+        assert_eq!(t.lookup(&old), Lookup::Retired(Retirement::Other));
+        assert!(matches!(t.lookup(&b), Lookup::Live(_)));
+    }
+
+    #[test]
+    fn a_handle_for_scrolling_stays_one() {
+        let mut t = RefTable::default();
+        let list = |scrolls| RefEntry {
+            backend: 10,
+            loader: "L1".into(),
+            role: "log".into(),
+            name: "Chat".into(),
+            ctx: 0,
+            root: None,
+            text: None,
+            to: None,
+            scrolls,
+            said: None,
+        };
+        let r = t.alias_as(list(false), true);
+        assert!(!t.scrolls(&r));
+        // The page view offers it to scroll, and then another view is read.
+        for scrolls in [true, false] {
+            assert_eq!(t.alias_as(list(scrolls), true), r);
+            assert!(t.scrolls(&r));
+        }
     }
 
     #[test]
