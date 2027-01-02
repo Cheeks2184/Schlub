@@ -127,6 +127,7 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx) -> i
         "app" => APP.to_string(),
         "movers" => MOVERS.to_string(),
         "finders" => FINDERS.to_string(),
+        "reveal" => REVEAL.to_string(),
         "inline" => INLINE.to_string(),
         "grown" => GROWN.replace("VALUE", query_param(&req.query, "value").unwrap_or("")),
         "typed" => TYPED.to_string(),
@@ -586,7 +587,7 @@ const FINDERS: &str = r##"<h1>Finders</h1><button>Older</button><p style="height
 <select size="2" aria-label="Sizes" style="overflow:hidden"><option>S<option>M<option>L<option>XL</select>
 <p style="height:1400px"></p><button>Archive</button>
 <script>onscroll = () => document.title = `at ${scrollY}`;
-chat.onscroll = () => { if (chat.scrollTop < -250 && !row.firstChild) row.innerHTML = '<button>Earlier</button>'; };
+chat.onscroll = () => { if (chat.scrollTop < -250) row.innerHTML = '<button>Earlier</button>'; };
 days.onscroll = () => { if (days.scrollLeft > 250 && !day.firstChild) day.innerHTML = '<button>Monday</button>'; }</script>
 <iframe style="position:absolute;top:0;right:0" height="200" srcdoc="<!doctype html><button onclick='document.documentElement.style.overflow = `hidden`'>Lock</button><div style=height:1200px>Events</div><button>Newer</button>"></iframe>
 <iframe style="position:absolute;top:210px;right:0" height="120" srcdoc="<!doctype html><button onclick='n.style.overflowY = `hidden`; n.onscroll = () => parent.document.title = `the notes moved`'>Hold</button><button onclick='n.style.overflow = `hidden`'>Fix</button><div id=n style=height:40px;overflow:auto><p style=height:90px>Notes</p><textarea aria-label=Note></textarea></div><script>n.scrollTop = 30</script>"></iframe>
@@ -597,7 +598,21 @@ days.onscroll = () => { if (days.scrollLeft > 250 && !day.firstChild) day.innerH
 const GROWN: &str = r##"<style>input{field-sizing:content;min-width:20px} section{overflow:auto}</style><h1>Grown</h1>
 <div style="display:flex;width:300px"><input type="password" aria-label="Code" value="VALUE"><section aria-label="Details" style="flex:1;min-width:0"><p style="width:180px">Details</p></section></div>
 <section aria-label="Review" style="width:110px"><input type="password" aria-label="Again" value="VALUE"></section><textarea aria-label="Open">Long enough to scroll</textarea>
-<iframe srcdoc="<html style=overflow:hidden><textarea aria-label=Draft></textarea>"></iframe>"##;
+<iframe srcdoc="<html style=overflow:hidden><textarea aria-label=Draft></textarea>"></iframe>
+<iframe srcdoc="<style>input{field-sizing:content;min-width:20px} section{overflow:auto;width:110px}</style><button onclick='later.innerHTML = later.dataset.next'>Open it</button><section aria-label=Later id=later data-next='<input type=password value=VALUE>'><p style=width:180px>Later</p></section>"></iframe>"##;
+
+/// A window and a pane that a person cannot scroll, with lists in them: in a frame, turned
+/// upside down, with little of a button in sight above its edge, with a row that is placed,
+/// with a part that a closed root locks, and in a frame that is itself to be scrolled to. The title says whether one was moved.
+const REVEAL: &str = r##"<style>html{overflow:hidden} [role=log]{height:60px;width:200px;overflow:auto} body{display:flex;flex-wrap:wrap;gap:8px}</style><h1>Reveal</h1>
+<div id="pane" style="height:130px;overflow:hidden"><p>Step one</p><iframe height="400" srcdoc="<!doctype html><style>div{height:50px;overflow:auto} p{height:300px}</style><div role=log aria-label=Near><button>Here</button><p></p><button>Below</button></div><p style=height:100px></p><div role=log aria-label=Deep><button>Out</button><p></p></div>"></iframe></div>
+<div role="log" aria-label="Mirrored" style="transform:scaleY(-1)"><p style="height:500px"></p><button style="transform:scaleY(-1)">Yesterday</button><p style="height:500px"></p></div>
+<div role="log" aria-label="Edged" style="border-bottom:30px solid"><p style="height:52px;margin:0"></p><button>Edge</button><p style="height:300px"></p></div>
+<div role="log" aria-label="Placed" style="will-change:transform"><button style="position:absolute;top:400px">Row</button></div>
+<div role="log" aria-label="Parts"><div id="part"><button>Locked</button></div><p style="height:300px"></p></div>
+<div style="height:60px;overflow:auto"><p style="height:300px">Further down</p><iframe height="90" srcdoc="<div role=log aria-label=Sunk style=height:60px;overflow:auto><p style=height:200px></p><button>Found</button></div>"></iframe></div>
+<script>part.attachShadow({mode: 'closed'}).innerHTML = '<div style="height:30px;overflow:hidden"><p style="height:200px">Draft</p><slot></slot></div>';
+addEventListener('scroll', () => { if (pane.scrollTop || scrollY || document.body.scrollTop) document.title = 'moved'; }, true);</script>"##;
 
 /// Frames without an address of their own: two have the origin of their page, and the
 /// last is cut off from it.

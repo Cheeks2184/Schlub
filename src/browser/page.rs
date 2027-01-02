@@ -41,7 +41,7 @@ use super::drawn::{Clip, Doc, Rect, apart};
 use super::frames::{key, slot_of};
 use super::index::{AxNode, MAX_NAME, MAX_VALUE, NameFrom, PageIndex, cap, digest};
 use super::refs::{ANY_PLACE, RefEntry, RefTable};
-use super::told::{Scrolls, Told, Words};
+use super::told::{Told, Words};
 use super::view::{self, FieldValue, INTERACTIVE, PageMarks, STATES, VALUE_ROLES};
 use crate::policy::{origin_of, redact_url};
 
@@ -127,7 +127,7 @@ pub struct Handle {
     to: Option<u64>,
     /// Its line says that the element scrolls: an action that scrolls by this handle
     /// must move the element itself.
-    scrolls: Scrolls,
+    scrolls: bool,
     /// What is written after the handle.
     body: String,
 }
@@ -2162,7 +2162,7 @@ impl<'a> Build<'a> {
             root: idx.subtree.as_ref().map(|s| s.backend),
             text: told,
             to: leads_to(n),
-            scrolls: Scrolls::No,
+            scrolls: false,
             body,
         }))
     }
@@ -2910,12 +2910,12 @@ impl<'a> Build<'a> {
         {
             return None;
         }
-        let (how, scrolls) = if cx.hush == Hush::Words || self.withheld(d).grows {
+        let how = if cx.hush == Hush::Words || self.withheld(d).grows {
             // The line of a field has a handle anyway, which scrolls it too.
             if form_field(self.doc(d).name(i)) {
                 return None;
             }
-            ("may scroll".into(), Scrolls::May)
+            "may scroll".into()
         } else {
             let dirs = match doc.scrolls_to(i) {
                 Some(to) => to,
@@ -2925,7 +2925,7 @@ impl<'a> Build<'a> {
             if dirs.is_empty() {
                 return None;
             }
-            (format!("scrolls {}", dirs.join(", ")), Scrolls::Does)
+            format!("scrolls {}", dirs.join(", "))
         };
         let page = window || doc.name(i) == "BODY";
         let what = if page || role.is_empty() || matches!(role, "generic" | "none") { "area" } else { role };
@@ -2934,7 +2934,7 @@ impl<'a> Build<'a> {
         match self.seg(d, i, format!("{what}{name} {how}"), None) {
             // Without a handle it is of no use.
             Seg::Handle(mut h) => {
-                h.scrolls = scrolls;
+                h.scrolls = true;
                 Some(Seg::Handle(h))
             }
             _ => None,
@@ -2989,7 +2989,7 @@ impl<'a> Build<'a> {
                 root: idx.subtree.as_ref().map(|s| s.backend),
                 text: None,
                 to: None,
-                scrolls: Scrolls::No,
+                scrolls: false,
                 body,
             })));
         }
@@ -3435,7 +3435,7 @@ mod tests {
             root: None,
             text: None,
             to: None,
-            scrolls: Scrolls::No,
+            scrolls: false,
             body: format!("button {}", quoted(name)),
         }))
     }

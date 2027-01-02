@@ -32,18 +32,6 @@ impl Told {
     }
 }
 
-/// Was a handle offered as something that scrolls?
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Scrolls {
-    #[default]
-    No,
-    /// Its line says that it may: whether it does would tell something of a value
-    /// that is withheld.
-    May,
-    /// Its line says to which sides.
-    Does,
-}
-
 /// A polynomial digest of words that can be put together from the digests of
 /// its parts, so the text in nested elements is digested once. Not
 /// cryptographic, like `index::digest`. Spaces count as one space between words,

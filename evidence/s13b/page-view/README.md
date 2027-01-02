@@ -91,7 +91,7 @@ The rule is written at `roleless` in `src/browser/page.rs`. It costs nothing bey
 
 ## Tests
 
-`tests/s13b_page_view.rs` (26, with Chrome) and unit tests in `browser::page`, `browser::drawn`, `browser::told`, `browser::refs` and `adapter::mcp`. Checked that they fail without the code they cover. For the first version the escape for page text, the withholding of a value without an accessibility node, the row count at a cut and the count of undrawn text were each removed. For the second review's fixes eight were: withholding by place, names made without values, the surroundings of a scoped read, the comparison of drawn words, rows that hold lines of their own, the cut at the page limit, the count of `aria-hidden` text and of repeated labels. For the third review's fixes thirteen were, one for each rule that changed, ten for the fourth's and thirteen for the fifth's, six for its re-check's, fourteen for the third look's, sixteen for the fourth's, six for the fifth's, six for the sixth's, eighteen for the seventh's, thirteen for the eighth's, eighteen for the ninth's, sixteen for the tenth's, twenty for the eleventh's, twenty-four for the twelfth's, eighteen for the thirteenth's and eighteen for the fourteenth's. Each time the matching test failed, or the check in the debug build stopped it.
+`tests/s13b_page_view.rs` (29, with Chrome) and unit tests in `browser::page`, `browser::drawn`, `browser::told`, `browser::refs` and `adapter::mcp`. Checked that they fail without the code they cover. For the first version the escape for page text, the withholding of a value without an accessibility node, the row count at a cut and the count of undrawn text were each removed. For the second review's fixes eight were: withholding by place, names made without values, the surroundings of a scoped read, the comparison of drawn words, rows that hold lines of their own, the cut at the page limit, the count of `aria-hidden` text and of repeated labels. For the third review's fixes thirteen were, one for each rule that changed, ten for the fourth's and thirteen for the fifth's, six for its re-check's, fourteen for the third look's, sixteen for the fourth's, six for the fifth's, six for the sixth's, eighteen for the seventh's, thirteen for the eighth's, eighteen for the ninth's, sixteen for the tenth's, twenty for the eleventh's, twenty-four for the twelfth's, eighteen for the thirteenth's, eighteen for the fourteenth's, eleven each for the next three. Each time the matching test failed, or the check in the debug build stopped it.
 
 `node probe.mjs <schlub>` tries ten rules on pages made by machine, in about two minutes: a withheld value in 527 combinations of field and label, pieces of marks spread over random elements, the count of what a record view leaves out, the life of a handle while the content around it changes, labels beside fields with almost the same name, cards read alone and with the whole page, captions, typed texts and choices in elements with any role and name, boxes and lists scrolled to different places, the sides to which 840 kinds of boxes scroll, and what the browser itself finds by scrolling. On the build the third review read it found 51 names with a value in them and 193 copied headings or marks, and counts that were too low. On this one it finds none.
 
@@ -476,6 +476,24 @@ The re-check of `3c3354a` confirmed the earlier fixes and found six blockers and
 That a scroll no longer says how far it went is a loss on pages without withheld fields too. It is the price of a rule without conditions.
 
 **What stays:** how long a search takes can tell how much there is to scroll. And what a page draws depends on what is typed in it. Where a long value pushes a text out of a box that cuts it off, that text is no longer read, and that tells something as well. Schlub reads the page as it is drawn, so this is not prevented.
+
+### Seventeenth look, two more and three smaller
+
+The re-check of `ba2813b` confirmed seven of the nine fixes before it and found two blockers, both where a rule still had an exception.
+
+| Defect | Now |
+| --- | --- |
+| A handle that had said `scrolls right` was still refused or not depending on a withheld choice, if it was used before the page was read again | A handle is refused only if a person can no longer scroll its box. How much is in the box is not looked at |
+| An element in a frame was always brought into view, and the browser then also moved a locked window, dialog or carousel around the frame. Some were reported as in sight that were cut off by the page around the frame | Schlub scrolls each box itself, in the pages around a frame too, and only if a person can. So there is nothing to put back |
+| In a closed component nested in the list, a locked pane was moved | The same. The element is then `not_found` |
+| A button under the border of its list counted as in sight, and so did a placed row in a list with a layer of its own | The browser is asked what is in sight (`IntersectionObserver`), and the middle of the element has to be |
+| A search without a target told how many panels and steps it took | With the page view no search does |
+
+To tell which way a box moves what is in it, Schlub scrolls it once and looks. That also serves for lists that are turned upside down or on their side, as conversations often are. The reviewer's pages with such lists failed with the first version of this change, which took every box to be upright.
+
+Two rules got shorter: a handle either scrolls or not, without a note of what its last line said, and an element that a search finds in sight is left where it is.
+
+**What stays:** a box in a closed component nested in another one cannot be asked, so what is only reached by scrolling it is `not_found`. Something that lies on top of an element, such as a heading that stays in place, does not count against its being in sight. The next click moves it.
 
 ## Found on main, not changed here
 

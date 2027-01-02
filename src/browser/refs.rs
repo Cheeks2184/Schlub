@@ -68,7 +68,7 @@ pub struct RefEntry {
     pub to: Option<u64>,
     /// A line of the page view offered it as something that scrolls: then that is what
     /// it means for a scroll, and no other box is moved instead.
-    pub scrolls: super::told::Scrolls,
+    pub scrolls: bool,
     /// The name as answers may write it, where the browser made `name` with a
     /// withheld value in it. `name` is then for comparing only.
     pub said: Option<String>,
@@ -125,7 +125,7 @@ impl RefTable {
             root,
             text: None,
             to: None,
-            scrolls: Default::default(),
+            scrolls: false,
             said: None,
         };
         self.alias_as(e, true)
@@ -148,10 +148,8 @@ impl RefTable {
                 // Once an identity includes the text, it keeps it.
                 e.text = new.text.or(e.text);
                 e.to = e.to.or(new.to);
-                // What its last line in the page view says. Other views say nothing of it.
-                if new.scrolls != Default::default() && (fresh || e.scrolls == Default::default()) {
-                    e.scrolls = new.scrolls;
-                }
+                // Other views say nothing of it.
+                e.scrolls |= new.scrolls;
                 // And what was withheld from its name once stays out of it.
                 e.said = new.said.or(e.said.take());
                 return format!("e{n}");
@@ -186,8 +184,8 @@ impl RefTable {
         }
     }
 
-    pub fn scrolls(&self, r: &str) -> super::told::Scrolls {
-        if let Lookup::Live(e) = self.lookup(r) { e.scrolls } else { Default::default() }
+    pub fn scrolls(&self, r: &str) -> bool {
+        matches!(self.lookup(r), Lookup::Live(e) if e.scrolls)
     }
 
     /// Retire one ref (its node was found detached or changed), remembering
@@ -257,7 +255,7 @@ mod tests {
             root: None,
             text: Some(super::super::told::Told { text: super::super::index::digest(words), named: false }),
             to: None,
-            scrolls: Default::default(),
+            scrolls: false,
             said: None,
         };
         let a = t.alias_as(tile("Order 17"), true);
@@ -274,8 +272,7 @@ mod tests {
     }
 
     #[test]
-    fn a_handle_scrolls_as_its_last_line_says() {
-        use super::super::told::Scrolls;
+    fn a_handle_for_scrolling_stays_one() {
         let mut t = RefTable::default();
         let list = |scrolls| RefEntry {
             backend: 10,
@@ -289,15 +286,13 @@ mod tests {
             scrolls,
             said: None,
         };
-        let r = t.alias_as(list(Scrolls::Does), true);
-        // A withheld value came into the page, then another view was read, and then a later
-        // part of the earlier reading.
-        for (scrolls, fresh) in [(Scrolls::May, true), (Scrolls::No, true), (Scrolls::Does, false)] {
-            assert_eq!(t.alias_as(list(scrolls), fresh), r);
-            assert_eq!(t.scrolls(&r), Scrolls::May);
+        let r = t.alias_as(list(false), true);
+        assert!(!t.scrolls(&r));
+        // The page view offers it to scroll, and then another view is read.
+        for scrolls in [true, false] {
+            assert_eq!(t.alias_as(list(scrolls), true), r);
+            assert!(t.scrolls(&r));
         }
-        t.alias_as(list(Scrolls::Does), true);
-        assert_eq!(t.scrolls(&r), Scrolls::Does);
     }
 
     #[test]

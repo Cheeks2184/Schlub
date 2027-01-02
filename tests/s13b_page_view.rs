@@ -1082,10 +1082,10 @@ async fn a_scroll_handle_moves_what_its_line_named() {
     h.ok("act", scroll(&inbox)).await;
     let d = h.read().await;
     assert!(text(&d).contains("area scrolls up, down]\nOldest") && text(&d).contains("log \"Inbox\" scrolls up, down]"), "{d}");
-    // The list no longer scrolls: its handle does not move the page instead.
+    // The list has no more to scroll to: its handle does not move the page instead. It is
+    // still the same list, and how much is in it could tell something of a withheld value.
     h.ok("act", json!({"kind": "click", "target": {"ref": change}})).await;
-    let o = h.call("act", scroll(&inbox)).await;
-    assert_eq!((code(&o), o.effect), ("stale_ref", Effect::None), "{}", show(&o));
+    h.ok("act", scroll(&inbox)).await;
     assert_eq!(h.read().await["title"], "S13b");
     h.ok("act", scroll(&change)).await;
     assert_eq!(h.read().await["title"], "at 150");
@@ -1159,6 +1159,39 @@ async fn a_scroll_handle_finds_what_is_in_its_box() {
     h.close().await;
 }
 
+/// What a person cannot scroll stays where it is, in the pages around a frame too. What
+/// can only be seen by moving that is not found, and all else is brought into sight.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn nothing_moves_that_a_person_could_not_move() {
+    let h = H::page_view().await;
+    h.go("reveal").await;
+    let d = h.read().await;
+    let page = text(&d);
+    let to = |list: &str, name: &str| {
+        let list = handle(page, &format!("log \"{list}\" scrolls down]")).unwrap_or_else(|| panic!("{list}: {page}"));
+        json!({"kind": "scroll", "target": {"ref": list}, "to": {"role": "button", "name": name}})
+    };
+    // The first is in sight already.
+    for (list, name) in
+        [("Near", "Here"), ("Near", "Below"), ("Mirrored", "Yesterday"), ("Edged", "Edge"), ("Placed", "Row"), ("Sunk", "Found")]
+    {
+        let o = h.call("act", to(list, name)).await;
+        assert_eq!((code(&o), o.effect == Effect::None), ("", name == "Here"), "{name}: {}", show(&o));
+    }
+    for (list, name) in [("Deep", "Out"), ("Parts", "Locked")] {
+        let o = h.call("act", to(list, name)).await;
+        assert_eq!((code(&o), o.effect), ("not_found", Effect::Unknown), "{name}: {}", show(&o));
+    }
+    let d = h.read().await;
+    assert_eq!(d["title"], "S13b", "{d}");
+    for says in
+        ["Near\" scrolls up]", "Mirrored\" scrolls up, down]", "Edged\" scrolls up, down]", "Placed\" scrolls up]", "Deep\" scrolls down]"]
+    {
+        assert!(text(&d).contains(says), "{says}: {d}");
+    }
+    h.close().await;
+}
+
 /// R4: nothing that Schlub says of boxes, or of moving one, tells how long a withheld
 /// value is.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1173,6 +1206,9 @@ async fn no_box_tells_of_a_withheld_value() {
         // A field has its own line, and a frame that is locked cannot be scrolled.
         assert_eq!(page.matches("may scroll]").count(), 2, "{page}");
         let (details, review) = (of("region \"Details\" may scroll]"), of("region \"Review\" may scroll]"));
+        // And a box that gets such a value only after its line was read.
+        let later = of("region \"Later\" scrolls right]");
+        h.ok("act", json!({"kind": "click", "target": {"ref": of("button \"Open it\"")}})).await;
         let mut all = vec![
             page.lines()
                 .filter(|l| !l.starts_with("[end of frame"))
@@ -1180,7 +1216,7 @@ async fn no_box_tells_of_a_withheld_value() {
                 .collect::<Vec<_>>()
                 .join("\n"),
         ];
-        for r in [details, review] {
+        for r in [details, review, later] {
             let o = h.call("act", json!({"kind": "scroll", "target": {"ref": r}, "dx": 120})).await;
             assert!(o.ok && o.effect == Effect::Dispatched, "{}", show(&o));
             all.push(o.evidence.as_ref().map(Value::to_string).unwrap_or_default());
@@ -1190,6 +1226,9 @@ async fn no_box_tells_of_a_withheld_value() {
             let e = o.error.as_ref().map(|e| (e.message.split(" The ID ").next().unwrap_or("").to_string(), e.detail.clone()));
             all.push(format!("{e:?} {:?}", o.effect));
         }
+        // Nor does a search through the whole page say how many boxes there were to scroll.
+        let o = h.call("act", json!({"kind": "scroll", "to": {"role": "button", "name": "Missing"}})).await;
+        assert_eq!((code(&o), o.error.as_ref().and_then(|e| e.detail.clone())), ("not_found", None), "{}", show(&o));
         said.push(all);
     }
     assert_eq!(said[0], said[1]);
