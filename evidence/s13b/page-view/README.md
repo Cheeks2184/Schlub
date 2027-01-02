@@ -91,7 +91,7 @@ The rule is written at `roleless` in `src/browser/page.rs`. It costs nothing bey
 
 ## Tests
 
-`tests/s13b_page_view.rs` (29, with Chrome) and unit tests in `browser::page`, `browser::drawn`, `browser::told`, `browser::refs` and `adapter::mcp`. Checked that they fail without the code they cover. For the first version the escape for page text, the withholding of a value without an accessibility node, the row count at a cut and the count of undrawn text were each removed. For the second review's fixes eight were: withholding by place, names made without values, the surroundings of a scoped read, the comparison of drawn words, rows that hold lines of their own, the cut at the page limit, the count of `aria-hidden` text and of repeated labels. For the third review's fixes thirteen were, one for each rule that changed, ten for the fourth's and thirteen for the fifth's, six for its re-check's, fourteen for the third look's, sixteen for the fourth's, six for the fifth's, six for the sixth's, eighteen for the seventh's, thirteen for the eighth's, eighteen for the ninth's, sixteen for the tenth's, twenty for the eleventh's, twenty-four for the twelfth's, eighteen for the thirteenth's, eighteen for the fourteenth's, eleven each for the next three. Each time the matching test failed, or the check in the debug build stopped it.
+`tests/s13b_page_view.rs` (30, with Chrome) and unit tests in `browser::page`, `browser::drawn`, `browser::told`, `browser::refs` and `adapter::mcp`. Checked that they fail without the code they cover. For the first version the escape for page text, the withholding of a value without an accessibility node, the row count at a cut and the count of undrawn text were each removed. For the second review's fixes eight were: withholding by place, names made without values, the surroundings of a scoped read, the comparison of drawn words, rows that hold lines of their own, the cut at the page limit, the count of `aria-hidden` text and of repeated labels. For the third review's fixes thirteen were, one for each rule that changed, ten for the fourth's and thirteen for the fifth's, six for its re-check's, fourteen for the third look's, sixteen for the fourth's, six for the fifth's, six for the sixth's, eighteen for the seventh's, thirteen for the eighth's, eighteen for the ninth's, sixteen for the tenth's, twenty for the eleventh's, twenty-four for the twelfth's, eighteen for the thirteenth's, eighteen for the fourteenth's, eleven each for the next three and five for the eighteenth's. Each time the matching test failed, or the check in the debug build stopped it.
 
 `node probe.mjs <schlub>` tries ten rules on pages made by machine, in about two minutes: a withheld value in 527 combinations of field and label, pieces of marks spread over random elements, the count of what a record view leaves out, the life of a handle while the content around it changes, labels beside fields with almost the same name, cards read alone and with the whole page, captions, typed texts and choices in elements with any role and name, boxes and lists scrolled to different places, the sides to which 840 kinds of boxes scroll, and what the browser itself finds by scrolling. On the build the third review read it found 51 names with a value in them and 193 copied headings or marks, and counts that were too low. On this one it finds none.
 
@@ -494,6 +494,19 @@ To tell which way a box moves what is in it, Schlub scrolls it once and looks. T
 Two rules got shorter: a handle either scrolls or not, without a note of what its last line said, and an element that a search finds in sight is left where it is.
 
 **What stays:** a box in a closed component nested in another one cannot be asked, so what is only reached by scrolling it is `not_found`. Something that lies on top of an element, such as a heading that stays in place, does not count against its being in sight. The next click moves it.
+
+### Eighteenth look, one more and three smaller
+
+The re-check of `e3ccf4a` confirmed all six fixes before it. It compared 137 pages with the build before, and all read the same.
+
+| Defect | Now |
+| --- | --- |
+| A frame that its page keeps still with `scrolling="no"` had a handle for scrolling, and moved. The page in the frame does not know of it. All builds before had this | The line and the action ask the `<iframe>`, also when the frame is of another site. A handle from before is `stale_ref` |
+| In a list that a locked pane cuts off, an element was brought to the middle of the list, below the cut, and then called `not_found` | It is brought to the middle of what is left of the list |
+| A strip that stops only at some of its cards did not move by a page, and was taken for one that does not move | It is tried as far as it goes |
+| A frame that is stretched only to one side was measured as if to both | Each side has its own measure |
+
+**What stays:** a list in a frame that is itself cut off by a locked pane is still brought to its own middle, and `not_found` if that is under the cut. A scroll by a distance reaches it.
 
 ## Found on main, not changed here
 

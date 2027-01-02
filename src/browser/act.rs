@@ -618,14 +618,19 @@ macro_rules! scroll_box_js {
   const can = (t, side) => {
     const says = (e) => e ? [getComputedStyle(e).overflowX, getComputedStyle(e).overflowY] : ['visible', 'visible'];
     const html = document.documentElement, k = side === 'X' ? 0 : 1, quiet = (o) => o.every((v) => v === 'visible');
-    // The window does as the first of `<html>` and `<body>` says that says something.
-    if (t === html) return !/hidden|clip/.test([says(html), says(document.body)].find((o) => !quiet(o))?.[k] || '');
+    // The window does as the first of `<html>` and `<body>` says that says something, if
+    // the page around it lets it (`STILL_FN`).
+    if (t === html) return !globalThis.schlubStill && !/hidden|clip/.test([says(html), says(document.body)].find((o) => !quiet(o))?.[k] || '');
     if (t === document.body && quiet(says(html))) return false;
     // A list goes to each of its choices by its keys, whatever a stylesheet hides of it.
     return t.localName === 'select' || /auto|scroll|overlay/.test(says(t)[k]);
   };"#
     };
 }
+
+/// Notes in Schlub's own world of a frame whether the page around it keeps it from being
+/// scrolled ([`Session::kept_still`]), for `can` in `scroll_box_js`.
+const STILL_FN: &str = "function(still) { globalThis.schlubStill = still; return true; }";
 
 /// Scroll position and extent of the element that scrolls (see `scroll_box_js`).
 const SCROLL_STATE_FN: &str = concat!(
@@ -692,7 +697,7 @@ const HELD_FN: &str =
 /// in the pages around a frame too. This moves only what a person can scroll, and leaves
 /// what does not take `t` along, such as the page under a fixed bar.
 ///
-/// Answers where the middle of it is then in its window, and how wide that is, for the
+/// Answers where the middle of it is then in its window, and how large that is, for the
 /// next one further out.
 const BRING_FN: &str = concat!(
     "function(t, spot) {\n  ",
@@ -703,10 +708,27 @@ const BRING_FN: &str = concat!(
   const at = () => {
     const r = t.getBoundingClientRect();
     if (!spot) return [(r.left + r.right) / 2, (r.top + r.bottom) / 2];
-    // The inside of a frame, as wide as its window.
-    const s = getComputedStyle(t), px = (v) => parseFloat(v) || 0, k = r.width / t.offsetWidth || 1;
-    const scale = (t.clientWidth - px(s.paddingLeft) - px(s.paddingRight)) * k / spot.w || 1;
-    return [r.left + (t.clientLeft + px(s.paddingLeft)) * k + spot.x * scale, r.top + (t.clientTop + px(s.paddingTop)) * k + spot.y * scale];
+    // The inside of a frame is as large as its window. It can be stretched to one side.
+    const s = getComputedStyle(t), px = (v) => parseFloat(v) || 0;
+    const along = (from, size, offset, edge, client, before, after, at, window) => {
+      const k = size / offset || 1;
+      return from + (edge + before + at * ((client - before - after) / window || 1)) * k;
+    };
+    return [
+      along(r.left, r.width, t.offsetWidth, t.clientLeft, t.clientWidth, px(s.paddingLeft), px(s.paddingRight), spot.x, spot.w),
+      along(r.top, r.height, t.offsetHeight, t.clientTop, t.clientHeight, px(s.paddingTop), px(s.paddingBottom), spot.y, spot.h),
+    ];
+  };
+  // Where a box is, without what something around it cuts off that a person cannot scroll.
+  const port = (a) => {
+    let {left, top, right, bottom} = a.getBoundingClientRect();
+    for (const o of around.slice(around.indexOf(a) + 1)) {
+      const s = getComputedStyle(o), c = o.getBoundingClientRect();
+      if (o === document.documentElement || o === document.body) continue;
+      if (s.overflowX !== 'visible' && !can(o, 'X') && c.left < right && c.right > left) [left, right] = [Math.max(left, c.left), Math.min(right, c.right)];
+      if (s.overflowY !== 'visible' && !can(o, 'Y') && c.top < bottom && c.bottom > top) [top, bottom] = [Math.max(top, c.top), Math.min(bottom, c.bottom)];
+    }
+    return {left, top, right, bottom};
   };
   for (const a of around) for (const side of ['X', 'Y']) {
     if (!can(a, side)) continue;
@@ -716,14 +738,15 @@ const BRING_FN: &str = concat!(
     // Where does `t` go when this scrolls a little? A box can be turned or mirrored, as a
     // conversation that begins at its end often is.
     const before = at();
-    go(was + e[client]);
-    if (e[pos] === was) go(was - e[client]);
+    // By a page, to one side or the other. Where a strip only stops at some of its cards
+    // that can be too little.
+    for (const by of [e[client], -e[client], 1e9, -1e9]) if (e[pos] === was) go(was + by);
     const far = e[pos] - was;
     if (!far) continue;
     const way = at().map((v, i) => (v - before[i]) / far), length = way[0] ** 2 + way[1] ** 2;
     // How far `t` is from the middle, in what this has to scroll.
     const off = () => {
-      const c = a.getBoundingClientRect(), p = at(), html = a === document.documentElement;
+      const c = port(a), p = at(), html = a === document.documentElement;
       // Its middle is not that of its borders and scroll bars.
       const aside = html ? 0 : a[edge] + a[client] / 2 - a[offset] / 2;
       const mid = html ? [e.clientWidth / 2, e.clientHeight / 2] : [(c.left + c.right) / 2 - way[0] * aside, (c.top + c.bottom) / 2 - way[1] * aside];
@@ -733,7 +756,7 @@ const BRING_FN: &str = concat!(
     for (let i = 0; i < 2; i++) go(e[pos] - off());
   }
   const [x, y] = at();
-  return {x: Math.min(Math.max(x, 0), innerWidth), y: Math.min(Math.max(y, 0), innerHeight), w: innerWidth};
+  return {x: Math.min(Math.max(x, 0), innerWidth), y: Math.min(Math.max(y, 0), innerHeight), w: innerWidth, h: innerHeight};
 }"#
 );
 
@@ -2819,6 +2842,9 @@ impl Session {
         let mut own = false;
         if let Some((t, r)) = container.as_ref().and_then(|t| Some((t, t.r#ref.as_deref()?))) {
             own = self.refs.lock().expect("refs poisoned").scrolls(r);
+            if own {
+                self.note_still(t.backend, deadline).await?;
+            }
             if own && self.call_on(t.backend, SCROLLS_FN, vec![], deadline).await? != Some(Value::Bool(true)) {
                 self.refs.lock().expect("refs poisoned").retire(r, super::refs::Retirement::Other);
                 return Err(super::locate::stale(r).phase("resolve"));
@@ -3064,9 +3090,22 @@ impl Session {
         }
     }
 
+    /// [`STILL_FN`] for the document of `in_it`, if it is that of a frame.
+    async fn note_still(&self, in_it: i64, deadline: Instant) -> Res<()> {
+        let slot = super::frames::slot_of(in_it);
+        if slot != 0 {
+            let still = self.kept_still(slot, deadline).await?;
+            self.call_on(in_it, STILL_FN, vec![json!({"value": still})], deadline).await?;
+        }
+        Ok(())
+    }
+
     /// Bring element `t` of the box `of` into sight, and the `frames` around them with it.
     /// Is it then? `None` if it is no longer in the page.
     async fn bring_held(&self, of: i64, t: i64, frames: &[i64], deadline: Instant) -> Res<Option<bool>> {
+        for f in frames {
+            self.note_still(*f, deadline).await?;
+        }
         // What only gets its size when it is drawn can be somewhere else after that.
         for _ in 0..2 {
             let Some(mut spot) = self.call_with(of, BRING_FN, t, vec![Value::Null], deadline).await? else { return Ok(None) };

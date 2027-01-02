@@ -128,6 +128,7 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx) -> i
         "movers" => MOVERS.to_string(),
         "finders" => FINDERS.to_string(),
         "reveal" => REVEAL.to_string(),
+        "still" => STILL.to_string(),
         "inline" => INLINE.to_string(),
         "grown" => GROWN.replace("VALUE", query_param(&req.query, "value").unwrap_or("")),
         "typed" => TYPED.to_string(),
@@ -613,6 +614,16 @@ const REVEAL: &str = r##"<style>html{overflow:hidden} [role=log]{height:60px;wid
 <div style="height:60px;overflow:auto"><p style="height:300px">Further down</p><iframe height="90" srcdoc="<div role=log aria-label=Sunk style=height:60px;overflow:auto><p style=height:200px></p><button>Found</button></div>"></iframe></div>
 <script>part.attachShadow({mode: 'closed'}).innerHTML = '<div style="height:30px;overflow:hidden"><p style="height:200px">Draft</p><slot></slot></div>';
 addEventListener('scroll', () => { if (pane.scrollTop || scrollY || document.body.scrollTop) document.title = 'moved'; }, true);</script>"##;
+
+/// A frame that its page does not let scroll, and one that it stops. Then lists that are
+/// cut off by a pane that does not scroll, that stop only at some of their cards, and in a
+/// frame that is stretched to one side.
+const STILL: &str = r##"<h1>Still</h1><button onclick="later.setAttribute('scrolling', 'NO')">Stop it</button>
+<iframe scrolling="no" height="60" srcdoc="<p style=height:140px>Step one</p><button>Confirm</button><div role=log aria-label=Inner style=height:40px;overflow:auto><p style=height:300px></p><button>Deeper</button></div><script>onscroll = () => parent.document.title = 'moved'</script>"></iframe>
+<iframe id="later" height="60" srcdoc="<p style=height:300px>Calendar</p>"></iframe>
+<div style="overflow:hidden;height:50px"><div role="log" aria-label="Cut" style="height:150px;width:200px;overflow:auto"><p style="height:450px"></p><button>Pay</button><p style="height:400px"></p></div></div>
+<div role="log" aria-label="Deals" style="width:250px;height:60px;display:flex;gap:8px;overflow:auto;scroll-snap-type:x mandatory"><p style="flex:none;width:250px;scroll-snap-align:start"></p><p style="flex:none;width:250px"></p><p style="flex:none;width:250px;scroll-snap-align:start"><button>Third</button></p></div>
+<div style="height:150px;overflow:auto"><iframe height="1000" style="transform:scaleY(.5);transform-origin:0 0" srcdoc="<div role=log aria-label=Items style=height:100px;overflow:auto;margin-top:800px><p style=height:300px></p><button>Last</button></div>"></iframe></div>"##;
 
 /// Frames without an address of their own: two have the origin of their page, and the
 /// last is cut off from it.

@@ -38,7 +38,7 @@ use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 use super::drawn::{Clip, Doc, Rect, apart};
-use super::frames::{key, slot_of};
+use super::frames::{key, never_scrolls, slot_of};
 use super::index::{AxNode, MAX_NAME, MAX_VALUE, NameFrom, PageIndex, cap, digest};
 use super::refs::{ANY_PLACE, RefEntry, RefTable};
 use super::told::{Told, Words};
@@ -2907,6 +2907,7 @@ impl<'a> Build<'a> {
             || !doc.seen(i, cx.clip)
             || cx.hush == Hush::All
             || self.withholds(d, i).is_some()
+            || (window && self.embedded_by(d).and_then(|(o, f)| self.doc(o).attr(f, "scrolling")).is_some_and(never_scrolls))
         {
             return None;
         }

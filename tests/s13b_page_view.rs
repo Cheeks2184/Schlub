@@ -1192,6 +1192,35 @@ async fn nothing_moves_that_a_person_could_not_move() {
     h.close().await;
 }
 
+/// A frame does not scroll if the page around it says so, whatever its own page says. And
+/// what can be reached is, where a box is cut off, stretched or stops only here and there.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_frame_stays_where_its_page_keeps_it() {
+    let h = H::page_view().await;
+    h.go("still").await;
+    let d = h.read().await;
+    let page = text(&d);
+    let of = |w: &str| handle(page, w).unwrap_or_else(|| panic!("{w}: {page}"));
+    assert_eq!(page.matches("area scrolls down]\n").count(), 2, "{page}");
+    assert!(page.contains("area scrolls down]\nCalendar") && page.contains("frame about:]\nStep one"), "{page}");
+    let to = |list: &str, name: &str| json!({"kind": "scroll", "target": {"ref": of(&format!("log \"{list}\" scrolls"))}, "to": {"role": "button", "name": name}});
+    let o = h.call("act", to("Inner", "Deeper")).await;
+    assert_eq!((code(&o), o.effect), ("not_found", Effect::Unknown), "{}", show(&o));
+    for (list, name) in [("Cut", "Pay"), ("Deals", "Third"), ("Items", "Last")] {
+        let o = h.call("act", to(list, name)).await;
+        assert!(o.ok && o.effect == Effect::Dispatched, "{name}: {}", show(&o));
+    }
+    // One that is stopped only now takes its handle with it.
+    let calendar =
+        page.split_once("area scrolls down]\nCalendar").and_then(|(before, _)| before.rsplit_once('[')).expect("a handle").1.trim();
+    h.ok("act", json!({"kind": "click", "target": {"ref": of("button \"Stop it\"")}})).await;
+    let o = h.call("act", json!({"kind": "scroll", "target": {"ref": calendar}, "dy": 100})).await;
+    assert_eq!((code(&o), o.effect), ("stale_ref", Effect::None), "{}", show(&o));
+    let d = h.read().await;
+    assert_eq!(d["title"], "S13b", "{d}");
+    h.close().await;
+}
+
 /// R4: nothing that Schlub says of boxes, or of moving one, tells how long a withheld
 /// value is.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
