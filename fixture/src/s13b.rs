@@ -457,6 +457,61 @@ const REACH: &[(&str, &str)] = &[
         r##"<style>body{overflow-x:hidden} .p{position:fixed;top:0}</style><p>In sight</p><div class="p" style="right:-300px;width:200px">UNSEEN drawer</div><div class="p" style="top:auto;bottom:-90px">UNSEEN toast</div>
 <div style="position:absolute;right:-300px;width:200px">UNSEEN menu</div><p style="margin-top:3000px">Far below</p><button onclick="scrollTo(0, scrollY ? 0 : 9999)">Move</button>"##,
     ),
+    (
+        // Both hide what is beside them, and neither keeps the page to one screen.
+        "both",
+        r##"<style>html,body{overflow-x:hidden}</style><p style="height:1400px">Order</p><p>Delivery Friday</p><button onclick="scrollTo(0, scrollY ? 0 : 9999)">Move</button>"##,
+    ),
+    (
+        // The `<html>` scrolls the window, and the `<body>` cuts off what is below it.
+        "boxed",
+        r##"<style>html{overflow:auto} body{overflow:clip;height:100vh;margin:0}</style><p>Welcome</p><button>Move</button><p style="margin-top:1200px">UNSEEN</p>"##,
+    ),
+    (
+        // A page that a dialog keeps from scrolling for a while still has its text.
+        "locked",
+        r##"<style>html{overflow-x:hidden} body{overflow:hidden;height:100vh;margin:0}</style><p>In sight</p><button>Move</button><p style="margin-top:1200px">Far below</p>"##,
+    ),
+    (
+        // The `<body>` scrolls its own, and the window what is placed by itself.
+        "two",
+        r##"<style>html{overflow:auto} body{overflow:auto;height:90px;margin:0}</style><p>Inside</p><p style="margin-top:200px">Its end</p><button style="position:fixed;right:0;top:0" onclick="scrollTo(0, scrollY ? 0 : 9999)">Move</button><p style="position:absolute;top:1500px">Far below</p>"##,
+    ),
+    (
+        // A moved page takes along what is fixed to its window.
+        "root",
+        r##"<style>html{transform:translateZ(0)}</style><p style="height:1400px">Article</p><button style="margin-bottom:90px" onclick="scrollTo(0, scrollY ? 0 : 9999)">Move</button><p style="position:fixed;bottom:0">Privacy settings</p>"##,
+    ),
+    (
+        // Drawn over the page, wherever they stand in it.
+        "over",
+        r##"<div style="overflow:hidden;width:180px;height:42px;opacity:0;transform:translateZ(0)">UNSEEN<div id="p" popover="manual" style="inset:0 0 auto auto;margin:0">Payment due <button>Confirm</button></div></div><button onclick="void 0">Move</button>
+<iframe height="200" srcdoc="<div style='overflow:hidden;height:20px;filter:blur(0)'>Menu<dialog id=d>Sure? <button>Yes</button></dialog></div><script>d.showModal()</script>"></iframe><script>p.showPopover()</script>"##,
+    ),
+    (
+        // A conversation that grows upwards, as pages turn one over, and its like.
+        "turned",
+        r##"<style>.up,.up>*{transform:scaleY(-1)} .up{display:flex;flex-direction:column}</style><div id="b" class="b up"><p>Today</p><p>Yesterday</p><p>Monday</p><button style="flex:none">Invoice</button></div>
+<button onclick="b.scrollTop = b.scrollTop ? 0 : 999">Move</button><div style="width:120px;transform:perspective(500px) rotateY(30deg)"><div class="b" style="width:90px"><p style="width:600px;text-align:right">Far side</p></div></div>"##,
+    ),
+    (
+        // The choice of a list whose value is withheld, in a form that is not upright.
+        "tilted",
+        r##"<iframe height="300" srcdoc="<div style=rotate:-20deg;margin:60px><select id=s size=2 style=overflow:hidden aria-label=Zone></select></div><button onclick='s.selectedIndex=s.selectedIndex?0:39'>Move</button><script>for(let n=0;n<40;n++)s.add(new Option('Zone '+n));s.selectedIndex=39</script>"></iframe>"##,
+    ),
+    (
+        // Parts that do not cut where their edge is.
+        "margins",
+        r##"<style>.o{overflow:clip;height:20px;width:150px;border:0 solid #ccc;margin-bottom:60px}</style><div class="o" style="border-width:60px;overflow-clip-margin:border-box"><p style="padding:30px 0;margin:0">Free delivery</p></div>
+<div class="o" style="overflow-clip-margin:40px"><p style="padding:30px 0;margin:0">Next to it</p></div><div class="o"><p style="padding:30px 0;margin:0">UNSEEN</p></div>
+<table><tr style="overflow:hidden"><td rowspan="2" style="height:90px;vertical-align:bottom"><button>Both rows</button></td><td>One</td></tr><tr><td>Two</td></tr></table><button>Move</button>"##,
+    ),
+    (
+        // In a frame nothing but these handles scrolls its window or a box in it. That a
+        // field scrolls would tell something of its value.
+        "frames",
+        r##"<iframe height="60" srcdoc="<!doctype html><p>A page</p><p style=margin-top:900px>Its end</p>"></iframe><iframe height="120" srcdoc="<!doctype html><div style=height:40px;overflow:auto><p>A box</p><p>Its end</p></div><textarea rows=2 aria-label=Note>1 2 3 4 5 6 7 8 9 1 2 3 4 5 6 7 8 9 1 2 3 4 5 6 7 8 9 1 2 3 4 5 6 7 8 9 1 2 3 4 5 6 7 8 9</textarea>"></iframe><button>Move</button>"##,
+    ),
 ];
 
 /// A page that begins at the right by its stylesheet, and so scrolls to the left.

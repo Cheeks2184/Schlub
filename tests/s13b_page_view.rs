@@ -919,7 +919,13 @@ async fn what_was_scrolled_past_is_read() {
 async fn a_page_reads_the_same_wherever_it_is_scrolled() {
     let h = H::page_view().await;
     // The lines without their handles, and how the box scrolls before and after.
-    let cases: [(&str, &[&str], [&str; 2], u64); 9] = [
+    let zones: Vec<String> = (0..40).map(|n| format!("option \"Zone {n}\"]")).collect();
+    let zones: Vec<&str> = ["listbox \"Zone\" value withheld] [option \"Zone 0\"]"]
+        .into_iter()
+        .chain(zones[1..].iter().map(String::as_str))
+        .chain(["button \"Move\"]"])
+        .collect();
+    let cases: [(&str, &[&str], [&str; 2], u64); 19] = [
         ("fromright", &["button \"Today\"]", "button \"Monday\"]", "button \"Move\"]"], ["left", "right"], 0),
         ("upward", &["Latest", "Later", "Early", "Earliest", "button \"Move\"]"], ["up", "down"], 0),
         ("wrapped", &["One", "Two", "Three", "Four", "Five", "button \"Move\"]"], ["up", "down"], 0),
@@ -942,6 +948,35 @@ async fn a_page_reads_the_same_wherever_it_is_scrolled() {
         ),
         ("placed", &["button \"Move\"]", "button \"Next\"]"], ["", ""], 0),
         ("parked", &["In sight", "Far below", "button \"Move\"]"], ["", ""], 3),
+        // Nothing that a person can see may be missing where a page is made in a way that
+        // does not say plainly what they can see.
+        ("both", &["Order", "Delivery Friday", "button \"Move\"]"], ["", ""], 0),
+        ("boxed", &["Welcome", "button \"Move\"]"], ["", ""], 1),
+        ("locked", &["In sight", "button \"Move\"]", "Far below"], ["", ""], 0),
+        ("two", &["Inside", "Its end", "button \"Move\"]", "Far below"], ["", ""], 0),
+        ("root", &["Article", "button \"Move\"]", "Privacy settings"], ["", ""], 0),
+        (
+            "over",
+            &[
+                "Payment due [button \"Confirm\"]",
+                "button \"Move\"]",
+                "Menu",
+                "dialog over the page]",
+                "Sure? [button \"Yes\"]",
+                "end of dialog]",
+            ],
+            ["", ""],
+            1,
+        ),
+        ("turned", &["Today", "Yesterday", "Monday", "button \"Invoice\"]", "button \"Move\"]", "Far side"], ["downright", "upright"], 0),
+        ("tilted", &zones, ["", ""], 0),
+        ("margins", &["Free delivery", "Next to it", "button \"Both rows\"] | One", "Two", "button \"Move\"]"], ["", ""], 1),
+        (
+            "frames",
+            &["A page", "Its end", "A box", "Its end", "textbox \"Note\" value withheld]", "button \"Move\"]"],
+            ["downdown", "downdown"],
+            0,
+        ),
     ];
     for (kind, want, ways, undrawn) in cases {
         h.go(&format!("reach?kind={kind}")).await;
@@ -955,14 +990,21 @@ async fn a_page_reads_the_same_wherever_it_is_scrolled() {
                     None => lines.push(l.to_string()),
                 }
             }
+            let is_ref = |r: &str| r.strip_prefix('e').is_some_and(|n| n.parse::<u32>().is_ok());
             let bare = |l: &String| {
-                let marks: Vec<&str> = l.split('[').map(|m| m.split_once(' ').filter(|_| m.starts_with('e')).map_or(m, |x| x.1)).collect();
+                let marks: Vec<&str> = l.split('[').map(|m| m.split_once(' ').filter(|(r, _)| is_ref(r)).map_or(m, |x| x.1)).collect();
                 marks.join("[").trim_start_matches('[').to_string()
             };
             assert_eq!(lines.iter().map(bare).collect::<Vec<_>>(), want, "{kind}: {d}");
             assert_eq!((scrolls.as_str(), d["undrawn"].as_u64().unwrap_or(0)), (way, undrawn), "{kind}: {d}");
             if kind == "placed" {
                 // No click works on a page that scrolls to the left (issue #45).
+                break;
+            }
+            if kind == "over" {
+                // Nor outside a popover as long as it is open (issue #46).
+                let confirm = handle(text(&d), "button \"Confirm\"").expect("a button");
+                h.ok("act", json!({"kind": "click", "target": {"ref": confirm}})).await;
                 break;
             }
             // The same handles too, and each is good where it was not scrolled out of.

@@ -35,7 +35,8 @@
 //  reach  boxes of every kind in one another: each overflow, position, direction, writing mode
 //         and order, and what holds placed content. The page itself scrolls to each text in
 //         many ways and asks the browser what stands at its place. The page view must have
-//         exactly the texts that were found there.
+//         exactly the texts that were found there. In every fourth page parts are turned,
+//         mirrored or cut elsewhere than at their edge: there it may have more, but not less.
 import { createServer } from "node:http";
 import { start } from "./mcp.mjs";
 
@@ -543,7 +544,7 @@ for (const display of ["block", "flex", "grid"]) for (const direction of ["ltr",
         for (const place of ["normal", "end", "center"]) for (const size of [60, 300])
           combinations.push([`display:${display};direction:${direction};writing-mode:${mode};flex-flow:${order} ${wrap};justify-content:${place};align-content:${place}`, size]);
 const unsided = wrong;
-// Schlub names the sides of at most 16 boxes on a page.
+// A few on a page, so that a mistake is easy to find.
 for (let at = 0; at < combinations.length && on("sides"); at += 16) {
   const some = combinations.slice(at, at + 16);
   const html = some.map(([style, size], k) => `<div role="region" aria-label="box ${k}" style="${style};overflow:auto;width:100px;height:100px">${`<i style="flex:none;width:${size}px;height:${size}px"></i>`.repeat(5)}</div>`).join("");
@@ -575,7 +576,8 @@ const LOOK = `(seed, tries, grid, only) => {
   const can = (e, k) => e !== document.scrollingElement && /auto|scroll/.test(getComputedStyle(e)[k]);
   // A person cannot scroll a window that hides its overflow, as a script can.
   const locked = getComputedStyle(document.documentElement).overflowY === 'hidden';
-  const shut = locked || [document.documentElement, document.body].map((e) => getComputedStyle(e).overflowX).find((o) => o !== 'visible') === 'hidden';
+  const shut = locked || /hidden|clip/.test([document.documentElement, document.body].map((e) => getComputedStyle(e).overflowX).find((o) => o !== 'visible'));
+  for (const e of document.querySelectorAll('[popover]')) e.showPopover();
   for (const t of document.querySelectorAll('b')) {
     if (only && !only.includes(t.textContent)) continue;
     let best = 0;
@@ -585,7 +587,13 @@ const LOOK = `(seed, tries, grid, only) => {
       const at = (n, room, own) => (k < 9 ? n / 2 * (room - own) : next() * (room + own) - own);
       // From the inside out, bring it to one side of each box, and of the window. Twice,
       // for boxes that are drawn at another size.
-      for (const again of [0, 1]) for (let e = t.parentElement; e; e = e.parentElement) {
+      // In a part that is turned or mirrored that leads away from it, so every other time
+      // each box is put at an offset of its own, whichever way it counts.
+      const way = (room) => (next() < .3 ? Math.round(next()) : next()) * room * (next() < .5 ? -1 : 1);
+      if (k > 8 && k % 2) for (let e = t.parentElement; e; e = e.parentElement) {
+        if (can(e, 'overflowX')) { const to = way(e.scrollWidth - e.clientWidth); e.scrollLeft = to; if (!e.scrollLeft) e.scrollLeft = -to; }
+        if (can(e, 'overflowY')) { const to = way(e.scrollHeight - e.clientHeight); e.scrollTop = to; if (!e.scrollTop) e.scrollTop = -to; }
+      } else for (const again of [0, 1]) for (let e = t.parentElement; e; e = e.parentElement) {
         const r = t.getBoundingClientRect(), b = e.getBoundingClientRect();
         if (can(e, 'overflowX')) e.scrollLeft += r.left - b.left - at(k % 3, b.width, r.width);
         if (can(e, 'overflowY')) e.scrollTop += r.top - b.top - at(k / 3 | 0, b.height, r.height);
@@ -605,9 +613,12 @@ const LOOK = `(seed, tries, grid, only) => {
   fetch('/told', {method: 'POST', body: JSON.stringify(seen)});
 }`;
 const unlooked = wrong;
-let [reached, hidden, doubtful] = [0, 0, 0];
+let [reached, hidden, doubtful, spare] = [0, 0, 0, 0];
 for (let i = 0; i < 80 && on("reach"); i++) {
   let n = 0;
+  // What is turned or mirrored, or cut elsewhere than at its edge, is shown when in doubt.
+  // On these pages nothing that can be seen may be missing, and the rest is counted.
+  const loose = i % 4 === 2;
   const px = () => upto(900) - 350;
   const text = (style = "") => `<b style="${style}">zr${i}x${n++}z</b>`;
   const placed = () => `position:${any(["absolute", "absolute", "fixed"])};${any(["left", "right"])}:${px()}px;${any(["top", "bottom"])}:${px()}px`;
@@ -617,14 +628,16 @@ for (let i = 0; i < 80 && on("reach"); i++) {
       `overflow:${any(["visible", "auto", "auto", "scroll", "clip", "hidden", "auto hidden", "hidden auto"])}`,
       any(["", "", "position:relative", "position:relative", placed()]),
       any(["", "", "", "transform:translateZ(0)", "transform:scale(.8)", "translate:9px", "will-change:transform", "will-change:opacity", "contain:paint", "filter:blur(0)", "isolation:isolate", "zoom:1.3"]),
+      loose ? any(["", "", "scale:-1 1", "scale:1 -1", "rotate:4deg", "rotate:-90deg", "rotate:180deg", "transform:rotate(30deg)", "transform:scaleY(-1)", "transform:skewX(20deg)", "transform:perspective(500px) rotateY(30deg)", "overflow:clip;overflow-clip-margin:25px", "contain:paint;overflow-clip-margin:border-box 9px"]) : "",
       any(["", "", "", "direction:rtl", "direction:ltr", "writing-mode:vertical-rl", "writing-mode:vertical-lr", "writing-mode:horizontal-tb"]),
       any(["", "", `display:flex;flex-flow:${any(["row", "row-reverse", "column", "column-reverse"])} ${any(["nowrap", "wrap", "wrap-reverse"])}`]),
       any(["", "", "border:5px solid", "padding:12px"]),
     ].join(";");
     const inside = Array.from({ length: 2 + upto(4) }, () => (depth < 3 && !upto(3) ? box(depth + 1) : text(any(["", "", `margin:${upto(300)}px`, placed()])))).join("");
-    return `<div style="${style}">${inside}</div>`;
+    return `<div${upto(12) ? "" : " popover=manual"} style="${style}">${inside}</div>`;
   };
-  const root = any(["", "", "html{direction:rtl}", "body{direction:rtl}", "body{writing-mode:vertical-rl}", "html{overflow-x:hidden}", "body{overflow-x:hidden}", "html{overflow:hidden;height:100%} body{overflow:auto;height:100%;margin:0}"]);
+  const root = any(["", "", "html{direction:rtl}", "body{direction:rtl}", "body{writing-mode:vertical-rl}", "html{overflow-x:hidden}", "body{overflow-x:hidden}", "html,body{overflow-x:hidden}", "html,body{overflow:auto}", "html{overflow:auto} body{overflow:clip;height:100vh}",
+    "html{transform:translateZ(0)}", "html{will-change:transform}", "html{filter:blur(0)}", "html{overflow:hidden;height:100%} body{overflow:auto;height:100%;margin:0}"]);
   const html = `<style>*{scrollbar-width:none} div{flex:none} b{display:block;flex:none;width:max-content;height:max-content;font:12px monospace;white-space:nowrap} ${root}</style>`
     + Array.from({ length: 4 }, () => box(0)).join("");
   const seed = 1 + upto(1e6);
@@ -635,19 +648,20 @@ for (let i = 0; i < 80 && on("reach"); i++) {
     return answer;
   };
   const at = await look(9, 5), page = await whole();
-  const differ = (best, word) => (best > 0) !== page.includes(word);
+  const differ = (best, word) => (best > 0) !== page.includes(word) && (best > 0 || !loose);
   // Where the two disagree the text may pass a gap of a few pixels, or need another
   // offset in each box. Look closer.
-  const closer = Object.keys(at).filter((w) => differ(at[w], w) && !(at[w] > 0 && at[w] < 0.5));
-  if (closer.length) Object.assign(at, await look(2000, 12, closer));
+  const closer = Object.keys(at).filter((w) => differ(at[w], w) && !(at[w] > 0 && at[w] < (loose ? 0.1 : 0.5)));
+  if (closer.length) Object.assign(at, await look(Math.ceil(2000 / Math.max(1, closer.length / 10)), 12, closer));
   for (const [word, best] of Object.entries(at)) {
     // One of which only a little can be seen may be counted either way.
-    if (best > 0 && best < 0.5) doubtful++;
+    if (best > 0 && best < (loose ? 0.1 : 0.5)) doubtful++;
+    else if (loose && !best && page.includes(word)) spare++;
     else if (differ(best, word)) say("reach:", i, word, best ? "is missing" : "is shown and cannot be seen", root);
     else if (best) reached++; else hidden++;
   }
 }
-if (on("reach")) console.log(`reach: ${reached} texts that can be seen, ${hidden} that cannot, ${doubtful} doubtful, ${wrong - unlooked} wrong`);
+if (on("reach")) console.log(`reach: ${reached} texts that can be seen, ${hidden} that cannot, ${doubtful} doubtful, ${spare} shown to be safe, ${wrong - unlooked} wrong`);
 
 await schlub.close();
 process.exit(wrong ? 1 : 0);

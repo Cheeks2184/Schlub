@@ -1647,7 +1647,7 @@ impl<'a> Build<'a> {
             out.space();
         }
         if cx.hush != Hush::All
-            && let Some(h) = self.scroller(d, i, role)
+            && let Some(h) = self.scroller(d, i, role, cx.clip)
         {
             if !cx.row {
                 out.flush();
@@ -2878,13 +2878,31 @@ impl<'a> Build<'a> {
 
     /// A box that holds more than it shows: the handle to scroll it, and the
     /// only sign that a list which draws just the rows in view has more.
-    fn scroller(&mut self, d: usize, i: usize, role: &str) -> Option<Seg> {
-        let dirs = self.src.marks.scrollers.get(&self.key(d, i)?)?;
-        let what = if role.is_empty() || matches!(role, "generic" | "none") { "area" } else { role };
-        let name = self.name_said(d, i);
+    /// The layout snapshot tells of them in every frame and shadow root.
+    fn scroller(&mut self, d: usize, i: usize, role: &str, clip: Clip) -> Option<Seg> {
+        let doc = self.doc(d);
+        let marked = || self.src.marks.scrollers.get(&self.key(d, i)?);
+        // How far a field was scrolled can tell what is in it. All the choices of a list
+        // are written anyway. And that the page itself scrolls goes without saying: an
+        // action without a target scrolls it. But it does not scroll a frame.
+        let window = matches!(doc.name(i), "HTML" | "BODY");
+        if (window && self.src.docs[d].0 == Some(0))
+            || matches!(doc.name(i), "SELECT" | "TEXTAREA" | "INPUT") && self.privacy(d, i) != Privacy::Open
+        {
+            return None;
+        }
+        let dirs = match doc.scrolls_to(i) {
+            Some(to) => to,
+            // The older views take every box to begin at its top left.
+            None => marked()?.clone(),
+        };
+        if dirs.is_empty() || !doc.seen(i, clip) {
+            return None;
+        }
+        let dirs = dirs.join(", ");
+        let what = if window || role.is_empty() || matches!(role, "generic" | "none") { "area" } else { role };
+        let name = if window { String::new() } else { self.name_said(d, i) };
         let name = if name.is_empty() { name } else { format!(" {}", quoted(&name)) };
-        // The older views take every box to begin at its top left.
-        let dirs = self.doc(d).scrolls_to(i).filter(|to| !to.is_empty()).map_or_else(|| dirs.join(", "), |to| to.join(", "));
         let body = format!("{what}{name} scrolls {dirs}");
         match self.seg(d, i, body, None) {
             // Without a handle it is of no use.
