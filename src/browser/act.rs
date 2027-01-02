@@ -601,7 +601,8 @@ const CENTER_FN: &str = "function() { this.scrollIntoView({block: 'center', inli
 /// the page. This is what a mouse wheel over the element would move, so a
 /// scroll aimed at a row, a heading or a list's wrapper still moves the list.
 /// With `own` it is `this` and nothing else (a handle that the page view offered
-/// for scrolling, `RefEntry::scrolls`), and the window for `<html>`.
+/// for scrolling, `RefEntry::scrolls`), and the window for `<html>`. `can` tells to
+/// which sides a person can scroll such a one: a script can also move what is hidden.
 macro_rules! scroll_box_js {
     () => {
         r#"const box = (t, own) => {
@@ -614,6 +615,15 @@ macro_rules! scroll_box_js {
       if ((ok(cs.overflowY) && e.scrollHeight > e.clientHeight + 1) || (ok(cs.overflowX) && e.scrollWidth > e.clientWidth + 1)) return e;
     }
     return root;
+  };
+  const can = (t, side) => {
+    const says = (e) => e ? [getComputedStyle(e).overflowX, getComputedStyle(e).overflowY] : ['visible', 'visible'];
+    const html = document.documentElement, k = side === 'X' ? 0 : 1, quiet = (o) => o.every((v) => v === 'visible');
+    // The window does as the first of `<html>` and `<body>` says that says something.
+    if (t === html) return !/hidden|clip/.test([says(html), says(document.body)].find((o) => !quiet(o))?.[k] || '');
+    if (t === document.body && quiet(says(html))) return false;
+    // A list goes to each of its choices by its keys, whatever a stylesheet hides of it.
+    return t.localName === 'select' || /auto|scroll|overlay/.test(says(t)[k]);
   };"#
     };
 }
@@ -624,7 +634,10 @@ const SCROLL_STATE_FN: &str = concat!(
     scroll_box_js!(),
     r#"
   const e = box(this, own);
-  return {top: e.scrollTop, left: e.scrollLeft, height: e.scrollHeight, width: e.scrollWidth, ch: e.clientHeight, cw: e.clientWidth};
+  // A strip that only scrolls sideways is searched that way.
+  const moves = (side, far) => own && can(this, side) && far > 1;
+  const across = !moves('Y', e.scrollHeight - e.clientHeight) && moves('X', e.scrollWidth - e.clientWidth);
+  return {top: e.scrollTop, left: e.scrollLeft, height: e.scrollHeight, width: e.scrollWidth, ch: e.clientHeight, cw: e.clientWidth, across};
 }"#
 );
 
@@ -634,29 +647,60 @@ const SCROLL_BY_FN: &str = concat!(
     r#"
   const e = box(this, own);
   const t0 = e.scrollTop, l0 = e.scrollLeft;
+  if (own && !can(this, 'X')) dx = 0;
+  if (own && !can(this, 'Y')) dy = 0;
   e.scrollBy({left: dx, top: dy, behavior: 'instant'});
   return {dx: e.scrollLeft - l0, dy: e.scrollTop - t0,
           atEnd: e.scrollTop + e.clientHeight >= e.scrollHeight - 1, atStart: e.scrollTop <= 0};
 }"#
 );
 
-/// Does `this` itself still scroll?
+/// Does `this` itself still scroll? With `may` only whether it would, if it had more in
+/// it: what its line says around a withheld value.
 const SCROLLS_FN: &str = concat!(
-    "function() {\n  ",
+    "function(may) {\n  ",
     scroll_box_js!(),
     r#"
-  const e = box(this, true), s = getComputedStyle(e);
-  const ok = (v) => this === document.documentElement || v === 'auto' || v === 'scroll' || v === 'overlay';
-  return (ok(s.overflowY) && e.scrollHeight > e.clientHeight + 1) || (ok(s.overflowX) && e.scrollWidth > e.clientWidth + 1);
+  const e = box(this, true);
+  return (can(this, 'Y') && (may || e.scrollHeight > e.clientHeight + 1)) || (can(this, 'X') && (may || e.scrollWidth > e.clientWidth + 1));
 }"#
 );
 
+/// Back to where a search begins. With `own` that is the farthest end, also where the
+/// content begins at the other one, as in a conversation that grows upwards.
 const SCROLL_TOP_FN: &str = concat!(
-    "function(own) {\n  ",
+    "function(own, across) {\n  ",
     scroll_box_js!(),
     r#"
-  const e = box(this, own);
-  e.scrollTo({top: 0, left: e.scrollLeft, behavior: 'instant'});
+  const e = box(this, own), first = own ? -1e9 : 0;
+  e.scrollTo({top: across ? e.scrollTop : first, left: across ? first : e.scrollLeft, behavior: 'instant'});
+  return true;
+}"#
+);
+
+/// Bring `t` to the middle of `this`, a box that was offered for scrolling, and of the
+/// boxes in it that `t` stands in, and move nothing around it. `false` if `t` does not
+/// stand in it. Without `move` only that is answered.
+const REVEAL_FN: &str = concat!(
+    "function(t, move) {\n  ",
+    scroll_box_js!(),
+    r#"
+  const around = [];
+  let e = t;
+  for (; e && e !== this; e = e.assignedSlot || e.parentElement || e.getRootNode().host) if (e !== t) around.push(e);
+  if (!e) return false;
+  for (const b of move ? [...around, this] : []) {
+    const whole = b === document.documentElement, x = can(b, 'X'), y = can(b, 'Y');
+    if (!x && !y) continue;
+    const to = t.getBoundingClientRect(), r = whole ? {left: 0, top: 0, width: innerWidth, height: innerHeight} : b.getBoundingClientRect();
+    // It may be drawn at another size than it measures itself.
+    const size = (drawn, own) => (whole || !own || !drawn ? 1 : drawn / own);
+    box(b, true).scrollBy({
+      left: x ? (to.left + to.width / 2 - r.left - r.width / 2) / size(r.width, b.offsetWidth) : 0,
+      top: y ? (to.top + to.height / 2 - r.top - r.height / 2) / size(r.height, b.offsetHeight) : 0,
+      behavior: 'instant',
+    });
+  }
   return true;
 }"#
 );
@@ -2701,7 +2745,10 @@ impl Session {
         let mut own = Scrolls::No;
         if let Some((t, r)) = container.as_ref().and_then(|t| Some((t, t.r#ref.as_deref()?))) {
             own = self.refs.lock().expect("refs poisoned").scrolls(r);
-            if own == Scrolls::Does && self.call_on(t.backend, SCROLLS_FN, vec![], deadline).await? != Some(Value::Bool(true)) {
+            if own != Scrolls::No
+                && self.call_on(t.backend, SCROLLS_FN, vec![json!({"value": own == Scrolls::May})], deadline).await?
+                    != Some(Value::Bool(true))
+            {
                 self.refs.lock().expect("refs poisoned").retire(r, super::refs::Retirement::Other);
                 return Err(super::locate::stale(r).phase("resolve"));
             }
@@ -2718,6 +2765,11 @@ impl Session {
                 true,
             ));
         };
+        // What a handle for scrolling can bring into view stands in the document of its box.
+        let slot = container.as_ref().filter(|_| own).and_then(|c| self.route(c.backend)).map_or(0, |r| r.slot);
+        let there = self.frame_of_slot(slot).filter(|_| slot != 0).map(|id| self.state.quietly(|s| s.frames.handle(&id)));
+        let in_it = (to.frame.is_none() && !to.is_ref() && there.is_some()).then(|| Selector { frame: there, ..to.clone() });
+        let to = in_it.as_ref().unwrap_or(to);
         // Scroll-to-find: look, then scroll by most of a screen, until the element
         // exists, the end is reached twice (once from the top), or the deadline.
         // Without a container the page goes first; once it is exhausted, each of
@@ -2735,8 +2787,24 @@ impl Session {
                 Ok(t) => {
                     let in_view = self.call_on(t.backend, IN_VIEW_FN, vec![], deadline).await? == Some(Value::Bool(true));
                     if steps > 0 || !in_view {
+                        // By a handle for scrolling only its box is moved, not the page
+                        // around it, so what is elsewhere cannot be reached.
+                        let inside = match container.as_ref().filter(|_| own) {
+                            Some(c) if !self.reveal(c.backend, t.backend, false, deadline).await? => {
+                                return Err(BrowserError::new(
+                                    ErrorCode::NotFound,
+                                    "The element is not in the box that this handle scrolls. Scroll with the element itself as the target.",
+                                )
+                                .phase("resolve")
+                                .detail(json!({"steps": steps})));
+                            }
+                            c => c,
+                        };
                         mark.cross(self, deadline).await?;
-                        let _ = self.call_on(t.backend, CENTER_FN, vec![], deadline).await?;
+                        match inside {
+                            Some(c) => _ = self.reveal(c.backend, t.backend, true, deadline).await?,
+                            None => _ = self.call_on(t.backend, CENTER_FN, vec![], deadline).await?,
+                        }
                         self.settle_input(deadline).await;
                     }
                     // Already in view without scrolling: nothing was sent.
@@ -2765,11 +2833,13 @@ impl Session {
             }
             let at = boxes[current];
             let st = self.scroll_state(at, own, deadline).await?;
-            let page = st["ch"].as_f64().unwrap_or(600.0).max(50.0);
+            let across = st["across"] == true;
+            let page = st[if across { "cw" } else { "ch" }].as_f64().unwrap_or(600.0).max(50.0);
             mark.cross(self, deadline).await?;
-            let moved = self.scroll_by(at, 0.0, (page * 0.85).round(), own, deadline).await?;
+            let step = (page * 0.85).round();
+            let moved = self.scroll_by(at, if across { step } else { 0.0 }, if across { 0.0 } else { step }, own, deadline).await?;
             steps += 1;
-            if moved["dy"].as_f64().unwrap_or(0.0).abs() < 1.0 {
+            if moved[if across { "dx" } else { "dy" }].as_f64().unwrap_or(0.0).abs() < 1.0 {
                 if wrapped {
                     // This container is exhausted: move to the next one.
                     if !looked_for_panels {
@@ -2793,7 +2863,7 @@ impl Session {
                     continue;
                 }
                 wrapped = true;
-                self.scroll_top(at, own, deadline).await?;
+                self.scroll_top(at, own, across, deadline).await?;
             }
             self.settle_input(deadline).await;
         }
@@ -2823,8 +2893,27 @@ impl Session {
         self.scroll_target(backend, SCROLL_STATE_FN, vec![json!({"value": own})], deadline).await
     }
 
-    async fn scroll_top(&self, backend: Option<i64>, own: bool, deadline: Instant) -> Res<Value> {
-        self.scroll_target(backend, SCROLL_TOP_FN, vec![json!({"value": own})], deadline).await
+    async fn scroll_top(&self, backend: Option<i64>, own: bool, across: bool, deadline: Instant) -> Res<Value> {
+        self.scroll_target(backend, SCROLL_TOP_FN, vec![json!({"value": own}), json!({"value": across})], deadline).await
+    }
+
+    /// [`REVEAL_FN`] for element `to` in the box `of`. Something in another document,
+    /// such as that of a frame in the box, does not count as in it.
+    async fn reveal(&self, of: i64, to: i64, scroll: bool, deadline: Instant) -> Res<bool> {
+        let (Some(a), Some(b)) = (self.route(of), self.route(to)) else { return Ok(false) };
+        if a.slot != b.slot {
+            return Ok(false);
+        }
+        let ctx = self.world_in(a.slot, deadline).await?;
+        let params = json!({"backendNodeId": b.raw, "executionContextId": ctx, "objectGroup": "schlub"});
+        let obj = match self.page_in(&b.sid, "DOM.resolveNode", params, deadline).await {
+            Ok(v) => v,
+            Err(CdpError::Protocol { .. }) => return Ok(false),
+            Err(e) => return Err(e.into()),
+        };
+        let Some(obj) = obj["object"]["objectId"].as_str() else { return Ok(false) };
+        let args = vec![json!({"objectId": obj}), json!({"value": scroll})];
+        Ok(self.call_on(of, REVEAL_FN, args, deadline).await? == Some(Value::Bool(true)))
     }
 
     // ---- drag ---------------------------------------------------------------------

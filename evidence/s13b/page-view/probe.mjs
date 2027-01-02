@@ -59,7 +59,8 @@ const ok = async (tool, args) => {
   if (!r.ok) throw new Error(`${tool}: ${JSON.stringify(r)}`);
   return r.data;
 };
-const open = async (path, html) => { pages.set(path, html); await ok("navigate", { kind: "go", url: origin + path }); };
+// With its frames, so that nothing is read too early.
+const open = async (path, html) => { pages.set(path, html); await ok("navigate", { kind: "go", until: "load", url: origin + path }); };
 const whole = async () => {
   let d = await ok("observe", { maxBytes: 60000 }), out = d.page + "\n";
   while (d.cursor) { d = await ok("observe", { cursor: d.cursor, maxBytes: 60000 }); out += d.page + "\n"; }
@@ -619,6 +620,9 @@ for (let i = 0; i < 80 && on("reach"); i++) {
   // What is turned or mirrored, or cut elsewhere than at its edge, is shown when in doubt.
   // On these pages nothing that can be seen may be missing, and the rest is counted.
   const loose = i % 4 === 2;
+  // A camera does nothing to what is flat, nor does depth without one. Only the two together
+  // are a turned part.
+  const near = i % 8 < 4;
   const px = () => upto(900) - 350;
   const text = (style = "") => `<b style="${style}">zr${i}x${n++}z</b>`;
   const placed = () => `position:${any(["absolute", "absolute", "fixed"])};${any(["left", "right"])}:${px()}px;${any(["top", "bottom"])}:${px()}px`;
@@ -629,7 +633,7 @@ for (let i = 0; i < 80 && on("reach"); i++) {
       `width:${60 + upto(240)}px;height:${30 + upto(140)}px`,
       `overflow:${any(["visible", "auto", "auto", "scroll", "clip", "hidden", "auto hidden", "hidden auto"])}`,
       any(["", "", "position:relative", "position:relative", placed()]),
-      any(["", "", "", "transform:translateZ(0)", "transform:scale(.8)", "rotate:0deg", "perspective:500px", "transform:translateZ(5px)", "translate:9px", "will-change:transform", "will-change:opacity", "contain:paint", "filter:blur(0)", "isolation:isolate", "zoom:1.3"]),
+      any(["", "", "", "transform:translateZ(0)", "transform:scale(.8)", "rotate:0deg", near || loose ? "perspective:500px" : "", near && !loose ? "" : `transform:translateZ(${loose ? 80 : 5}px)`, "translate:9px", "will-change:transform", "will-change:opacity", "contain:paint", "filter:blur(0)", "isolation:isolate", "zoom:1.3", any(["clip-path:inset(50%)", "clip-path:inset(0 100% 0 0)", loose ? "clip-path:inset(40% 0 0)" : ""])]),
       loose ? any(["", "", "scale:-1 1", "scale:1 -1", "rotate:4deg", "rotate:-90deg", "rotate:180deg", "transform:rotate(30deg)", "transform:scaleY(-1)", "transform:skewX(20deg)", "transform:perspective(500px) rotateY(30deg)", "overflow:clip;overflow-clip-margin:25px", "overflow:visible;contain:paint;overflow-clip-margin:border-box 9px"]) : "",
       any(["", "", "", "direction:rtl", "direction:ltr", "writing-mode:vertical-rl", "writing-mode:vertical-lr", "writing-mode:horizontal-tb"]),
       any(["", "", `display:flex;flex-flow:${any(["row", "row-reverse", "column", "column-reverse"])} ${any(["nowrap", "wrap", "wrap-reverse"])}`]),

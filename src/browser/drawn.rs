@@ -252,6 +252,9 @@ pub struct Doc<'a> {
     /// All the text of each generated element.
     parts: HashMap<u32, Vec<u32>>,
     closed_root: Vec<bool>,
+    /// Whether something in the element is moved or turned in space. Empty if nothing on
+    /// the page has a `perspective`: then that does not show.
+    deep: Vec<bool>,
     /// Nodes in a shadow tree, open or closed. Their roots are not in the
     /// snapshot: what stands in one is a child of its host.
     shadow: Vec<bool>,
@@ -289,18 +292,37 @@ fn rect(b: &Value) -> Rect {
     Rect { x: at(0), y: at(1), w: at(2), h: at(3) }
 }
 
-/// The usual ways to clip an element to nothing. Cut from two opposite sides by the
-/// whole of it, or to a circle without a size. What is cut off of it otherwise counts
-/// as seen: a panel that is half uncovered has words in that half.
-fn clipped_to_nothing(path: &str) -> bool {
-    if path.starts_with("circle(0px") {
-        return true;
+/// Does a clip path leave nothing of an element of size `w` by `h`? In the usual ways:
+/// cut from two opposite sides by the whole of it, a circle without a size, or corners
+/// that are all on one line. What is cut off of it otherwise counts as seen: a panel
+/// that is half uncovered has words in that half.
+fn clipped_to_nothing(path: &str, w: f64, h: f64) -> bool {
+    let Some((shape, rest)) = path.split_once('(') else { return false };
+    let zero = |t: Option<&str>| matches!(t, Some("0px" | "0%"));
+    let mut words = rest.split([' ', ')']);
+    match shape {
+        "circle" => zero(words.next()),
+        "ellipse" => zero(words.next()) || zero(words.next()),
+        "polygon" => {
+            let corners: Vec<&str> = rest.trim_end_matches(')').split(", ").filter(|c| c.contains(' ')).collect();
+            let on_a_line = |k: usize| {
+                let at = |c: &&str| c.split(' ').nth(k).map(str::to_string);
+                corners.first().is_some_and(|f| corners.iter().all(|c| at(c) == at(f)))
+            };
+            on_a_line(0) || on_a_line(1)
+        }
+        "inset" => {
+            // As with a margin: top, right, bottom and left, or fewer that count twice.
+            let sides: Vec<&str> = rest.split([')', 'r']).next().unwrap_or("").split_whitespace().collect();
+            let of = |k: usize, size: f64| {
+                let side = sides.get(k).or_else(|| sides.get(k.saturating_sub(2))).or_else(|| sides.first()).copied().unwrap_or("");
+                let part = side.strip_suffix('%').and_then(|n| n.parse::<f64>().ok()).map(|n| n / 100.0 * size);
+                part.or_else(|| side.strip_suffix("px")?.parse().ok()).unwrap_or(0.0)
+            };
+            of(0, h) + of(2, h) >= h - 0.01 || of(1, w) + of(3, w) >= w - 0.01
+        }
+        _ => false,
     }
-    let Some(sides) = path.strip_prefix("inset(").and_then(|p| p.split([')', 'r']).next()) else { return false };
-    let sides: Vec<Option<f64>> = sides.split_whitespace().map(|w| w.strip_suffix('%').unwrap_or("").parse().ok()).collect();
-    // As with a margin: top, right, bottom and left, or fewer that count twice.
-    let of = |k: usize| sides.get(k).or_else(|| sides.get(k.saturating_sub(2))).or_else(|| sides.first()).copied().flatten().unwrap_or(0.0);
-    of(0) + of(2) >= 100.0 || of(1) + of(3) >= 100.0
 }
 
 /// Does a style value have one of these words?
@@ -417,6 +439,7 @@ impl<'a> Doc<'a> {
             closed_root,
             shadow,
             editor: Vec::new(),
+            deep: Vec::new(),
             typed,
             framed: rare(&n["contentDocumentIndex"]).filter_map(|(i, d)| Some((i as u32, usize::try_from(d).ok()?))).collect(),
             base: 0,
@@ -438,7 +461,26 @@ impl<'a> Doc<'a> {
             doc.page = doc.whole(w);
         }
         doc.editor = doc.editors();
+        doc.deep = doc.depths();
         doc
+    }
+
+    fn depths(&self) -> Vec<bool> {
+        let word = |row: &[i32; STYLES.len()], k: usize| string(self.strings, row[k].into());
+        if !self.styles.iter().any(|row| !matches!(word(row, PERSPECTIVE), "" | "none")) {
+            return Vec::new();
+        }
+        let mut deep = vec![false; self.len()];
+        // Parents come before their children.
+        for i in (0..self.len()).rev() {
+            let Some(p) = self.parent(i) else { continue };
+            // By a third length, or around an axis.
+            deep[p] |= deep[i]
+                || self.style_word(i, TRANSFORM).starts_with("matrix3d")
+                || self.style_word(i, TRANSLATE).split(' ').count() > 2
+                || self.style_word(i, ROTATE).contains(' ');
+        }
+        deep
     }
 
     /// The outermost element of every text editor of the page's own making.
@@ -661,8 +703,10 @@ impl<'a> Doc<'a> {
         } else if let Some(edge) = self.cut(i, st, r, warped) {
             flow = Window::Only(self.part(own, edge));
         }
-        if clipped_to_nothing(st.clip_path) {
-            flow = Window::Only(Rect { w: 0.0, h: 0.0, ..r });
+        // A clip path takes all that stands in the element, also what is placed elsewhere.
+        if !from.alone && self.gone(i, st, r) {
+            let none = Window::Only(Rect { w: 0.0, h: 0.0, ..r });
+            return Clip { flow: none, abs: none, fixed: none, transparent: from.transparent, lit: false, alone: false, warped };
         }
         let all = self.holds(i, st);
         let past = |beyond: Window| if from.lit { own } else { beyond };
@@ -684,6 +728,14 @@ impl<'a> Doc<'a> {
         // A text run has its parent's styles, and is where its parent is.
         let over = !from.alone && !self.is_text(i) && self.style_word(i, OVERLAY) == "auto";
         if over { Clip { lit: from.lit, ..Clip::OPEN } } else { from }
+    }
+
+    /// Is nothing left of element `i`, which stands at `r`, by its clip path?
+    fn gone(&self, i: usize, st: Style, r: Rect) -> bool {
+        // Its own size, or that on the page if that is larger: a length in the path is
+        // in its own.
+        let own = self.scrolled.and_then(|[.., o]| o.get(self.laid[i]? as usize)).filter(|o| !list(o).is_empty()).map_or(r, rect);
+        !matches!(st.clip_path, "" | "none") && clipped_to_nothing(st.clip_path, r.w.max(own.w), r.h.max(own.h))
     }
 
     /// Where element `i`, which does not scroll, cuts its content off, if it does.
@@ -782,8 +834,10 @@ impl<'a> Doc<'a> {
         };
         // The angle comes last, after the axis. Pages leave it at zero between two moves.
         let turned = self.style_word(i, ROTATE).split(' ').next_back().and_then(|a| a.strip_suffix("deg")?.parse::<f64>().ok());
-        // `perspective` alone turns nothing: what is turned in it says so.
-        (set(ROTATE) && turned.is_none_or(|a| a % 360.0 != 0.0))
+        // `perspective` alone does nothing. But what is nearer in it moves by more than the
+        // box around it scrolls.
+        (set(PERSPECTIVE) && self.deep.get(i) == Some(&true))
+            || (set(ROTATE) && turned.is_none_or(|a| a % 360.0 != 0.0))
             || (set(SCALE) && !numbers(SCALE).iter().all(|n| *n > 0.0))
             || (set(TRANSFORM) && !upright(&numbers(TRANSFORM)))
     }
@@ -811,8 +865,10 @@ impl<'a> Doc<'a> {
         }
         let beside = roots.iter().map(|i| (self.style_word(*i, 5), self.style_word(*i, 6))).find(|o| !matches!(o.0, "" | "visible"));
         let shut = beside.is_some_and(|(x, y)| hides(x) && !hides(y));
+        // It may have been scrolled before it was shut: what is in sight is seen.
+        let (from, to) = (self.glass.x.min(0.0), (self.glass.x + self.glass.w).max(w.x + w.w));
         let side = |back: bool, end: f64, shut: bool| match (back, shut) {
-            (_, true) => (0.0, end),
+            (_, true) => (from, to - from),
             (true, _) => (-FAR, FAR + end),
             _ => (0.0, FAR),
         };
@@ -857,7 +913,8 @@ impl<'a> Doc<'a> {
             return if left + right + up + down > 0.0 { Window::All } else { Window::Only(self.part(own, r)) };
         }
         let port = self.part(own, port);
-        if port.w <= 0.0 || port.h <= 0.0 {
+        // Through a strip that is thinner than anything one can see, nothing is seen either.
+        if port.w < MIN_SEEN || port.h < MIN_SEEN {
             return none;
         }
         let (kx, ky) = scale;
@@ -996,6 +1053,9 @@ impl<'a> Doc<'a> {
         // A text run has its parent's styles in the snapshot; its parent's
         // position is already in `within`.
         let window = if self.is_text(i) { within.flow } else { self.own(st, within) };
+        if !self.is_text(i) && !within.alone && self.gone(i, st, r) {
+            return false;
+        }
         st.visible && r.w > 0.0 && r.h > 0.0 && self.shows(window, r)
     }
 }
@@ -1040,13 +1100,39 @@ mod tests {
 
     #[test]
     fn only_a_clip_of_all_of_it_hides_an_element() {
-        for p in ["inset(50%)", "inset(100%)", "inset(0% 100% 0% 0%)", "inset(0px 50%)", "inset(50% round 4px)", "circle(0px at 50% 50%)"] {
-            assert!(clipped_to_nothing(p), "{p}");
+        let hides = |p: &str| clipped_to_nothing(p, 200.0, 100.0);
+        for p in [
+            "inset(50%)",
+            "inset(100%)",
+            "inset(0% 100% 0% 0%)",
+            "inset(0px 50%)",
+            "inset(50% round 4px)",
+            "inset(0px 0px 100px)",
+            "inset(40% 0px 60px)",
+            "circle(0px at 50% 50%)",
+            "circle(0% at 0px 0px)",
+            "ellipse(50% 0px at 50% 50%)",
+            "polygon(0px 0px, 0px 0px, 0px 100%, 0px 100%)",
+            "polygon(evenodd, 0px 100%, 100% 100%, 50% 100%)",
+        ] {
+            assert!(hides(p), "{p}");
         }
-        for p in
-            ["none", "", "inset(50% 0px 0px)", "inset(50% 0px 0px 0px)", "inset(0px 0px 50%)", "inset(0px)", "inset(40%)", "circle(50%)"]
-        {
-            assert!(!clipped_to_nothing(p), "{p}");
+        for p in [
+            "none",
+            "",
+            "inset(50% 0px 0px)",
+            "inset(50% 0px 0px 0px)",
+            "inset(0px 0px 50%)",
+            "inset(0px 100px 0px 0px)",
+            "inset(0px)",
+            "inset(40%)",
+            "circle(50%)",
+            "circle(50% at 0px 0px)",
+            "ellipse(50% 40% at 0px 0px)",
+            "polygon(0px 0px, 100% 0px, 0px 100%)",
+            "url(\"#mask\")",
+        ] {
+            assert!(!hides(p), "{p}");
         }
     }
 }

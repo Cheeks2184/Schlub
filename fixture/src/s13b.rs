@@ -126,6 +126,7 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx) -> i
         ),
         "app" => APP.to_string(),
         "movers" => MOVERS.to_string(),
+        "finders" => FINDERS.to_string(),
         "typed" => TYPED.to_string(),
         "large" => large(query_param(&req.query, "kind").unwrap_or("rows")),
         _ => return respond(stream, "404 Not Found", "text/plain", "", b"not found").await,
@@ -497,13 +498,25 @@ const REACH: &[(&str, &str)] = &[
         // Turned by nothing, and a camera that looks at nothing turned.
         "zero",
         r##"<div class="b" style="rotate:0deg;overflow:hidden auto;position:relative"><p style="height:300px">Payment pending</p><p style="position:absolute;left:-260px;top:0;width:200px">UNSEEN</p></div>
-<div style="perspective:900px"><div class="b" style="transform:translateZ(5px);overflow:hidden auto;position:relative"><p style="height:300px">Sent</p><p style="position:absolute;left:-260px;top:0;width:200px">UNSEEN</p></div></div>
-<div style="clip-path:inset(50% 0 0 0)"><p>Order</p><p>Last step</p></div><p style="clip-path:inset(0 0 100%)">UNSEEN</p><button>Move</button>"##,
+<div style="perspective:900px"><div class="b" style="overflow:hidden auto;position:relative"><p style="height:300px">Sent</p><p style="position:absolute;left:-260px;top:0;width:200px">UNSEEN</p></div></div>
+<div style="clip-path:inset(50% 0 0 0)"><p>Order</p><p>Last step</p></div><div style="clip-path:inset(0 100% 0 0)"><p>UNSEEN</p><p style="position:absolute">UNSEEN</p><p style="position:fixed;top:0">UNSEEN</p></div>
+<div style="transform:translateZ(5px)"><div class="b" style="overflow:hidden auto;position:relative"><p style="height:300px">Paid</p><p style="position:absolute;left:-260px;top:0;width:200px">UNSEEN</p></div></div>
+<button style="clip-path:inset(50%)">UNSEEN</button><div style="overflow:hidden;width:90.5px"><div class="b" style="margin-left:85px;border:5px solid;width:80px">UNSEEN<p style="width:400px">UNSEEN</p></div></div><button>Move</button>"##,
+    ),
+    (
+        // What is nearer moves by more than its box scrolls.
+        "depth",
+        r##"<style>body{margin:0}</style><div class="b" style="height:100px;perspective:500px;perspective-origin:top left"><div style="height:800px;transform:translateZ(50px)">First<p style="margin-top:500px">Last</p></div></div><button onclick="document.querySelector('.b').scrollTop = 480">Move</button>"##,
+    ),
+    (
+        // Shut sideways after it was scrolled there.
+        "lockedaside",
+        r##"<style>body{margin:0}</style><div style="width:2100px;height:800px;padding:80px 0 0 1830px;box-sizing:border-box">Order <button>Move</button></div><script>scrollTo(990, 0); document.documentElement.style.overflowX = 'hidden'</script>"##,
     ),
     (
         // What a box holds of a value that is withheld says nothing of its length.
         "drafts",
-        r##"<iframe height="200" srcdoc="<!doctype html><div style=height:40px;overflow:auto><div role=textbox contenteditable aria-label=Long>One<br>Two<br>Three<br>Four<br>Five</div></div><div style=height:40px;overflow:auto><div role=textbox contenteditable aria-label=Short>One</div></div><div role=combobox aria-label=Decision style=width:60px;overflow:auto;white-space:nowrap>Not approved at all</div>"></iframe><button>Move</button>"##,
+        r##"<iframe height="200" srcdoc="<!doctype html><div style=height:40px;overflow:auto><div role=textbox contenteditable aria-label=Long>One<br>Two<br>Three<br>Four<br>Five</div></div><div style=height:40px;overflow:auto><div role=textbox contenteditable aria-label=Short>One</div></div><div role=combobox aria-label=Decision style=width:60px;overflow:auto;white-space:nowrap>Not approved at all</div><div style=width:60px;height:45px;overflow:auto><select aria-label=Answer style=field-sizing:content><option>No<option selected>Not approved at all</select></div><div style=width:60px;height:45px;overflow:auto><select aria-label=Reply style=field-sizing:content><option selected>No<option>Not approved at all</select></div><div style=width:60px;height:45px;overflow:auto><input type=range aria-label=Volume>Loud enough</div>"></iframe><button>Move</button>"##,
     ),
     (
         // A moved page takes along what is fixed to its window.
@@ -558,6 +571,21 @@ const APP: &str = r##"<style>html{overflow:hidden;height:100%} body{overflow:aut
 const MOVERS: &str = r##"<h1>Movers</h1><button onclick="inbox.firstElementChild.style.height = '40px'">Change</button>
 <div id="inbox" role="log" aria-label="Inbox" style="height:90px;overflow:auto"><div style="height:380px">Latest</div></div><p style="height:2000px">Outside</p><script>onscroll = () => document.title = `at ${scrollY}`</script>
 <iframe style="position:absolute;top:0;right:0" height="200" srcdoc="<!doctype html><style>html{overflow:hidden} body{height:100vh;margin:0;overflow:auto}</style><div style=height:1000px><p id=t>Newest</p></div><script>document.body.addEventListener('scroll', () => t.textContent = document.body.scrollTop > 100 ? 'Oldest' : 'Newest')</script>"></iframe>"##;
+
+/// Boxes with something in them that is out of sight, or that is made only on the way to
+/// it: in a page that scrolls itself, upwards, sideways, and in a frame that is locked.
+/// The title says whether the page was moved.
+const FINDERS: &str = r##"<h1>Finders</h1><p style="height:360px">Above</p>
+<div role="log" aria-label="Inbox" style="height:100px;width:240px;overflow:hidden auto"><p style="height:530px;width:660px">New</p><div style="height:60px;overflow:auto"><p style="height:300px">Thread</p><button>Older</button></div></div>
+<div role="log" aria-label="Chat" id="chat" style="height:150px;overflow:auto;display:flex;flex-direction:column-reverse"><div style="flex:none;height:950px;position:relative"><span id="row" style="position:absolute;bottom:475px"></span></div></div>
+<div role="group" aria-label="Days" id="days" style="height:60px;width:200px;overflow:auto hidden"><div style="width:1500px;position:relative"><span id="day" style="position:absolute;left:700px"></span>Today</div></div>
+<select size="2" aria-label="Sizes" style="overflow:hidden"><option>S<option>M<option>L<option>XL</select>
+<p style="height:1400px"></p><button>Archive</button>
+<script>onscroll = () => document.title = `at ${scrollY}`;
+chat.onscroll = () => { if (chat.scrollTop < -250 && !row.firstChild) row.innerHTML = '<button>Earlier</button>'; };
+days.onscroll = () => { if (days.scrollLeft > 250 && !day.firstChild) day.innerHTML = '<button>Monday</button>'; }</script>
+<iframe style="position:absolute;top:0;right:0" height="200" srcdoc="<!doctype html><button onclick='document.documentElement.style.overflow = `hidden`'>Lock</button><div style=height:1200px>Events</div><button>Newer</button>"></iframe>
+<iframe style="position:absolute;top:210px;right:0" height="120" srcdoc="<!doctype html><button onclick='n.style.overflow = `hidden`'>Fix</button><div id=n style=height:40px;overflow:auto><p style=height:90px>Notes</p><textarea aria-label=Note></textarea></div>"></iframe>"##;
 
 /// Fields that the browser says another value of than they draw, lists with one line
 /// for several choices, and choices that are not directly in their list.

@@ -925,7 +925,7 @@ async fn a_page_reads_the_same_wherever_it_is_scrolled() {
         .chain(zones[1..].iter().map(String::as_str))
         .chain(["button \"Move\"]"])
         .collect();
-    let cases: [(&str, &[&str], [&str; 2], u64); 24] = [
+    let cases: [(&str, &[&str], [&str; 2], u64); 26] = [
         ("fromright", &["button \"Today\"]", "button \"Monday\"]", "button \"Move\"]"], ["left", "right"], 0),
         ("upward", &["Latest", "Later", "Early", "Earliest", "button \"Move\"]"], ["up", "down"], 0),
         ("wrapped", &["One", "Two", "Three", "Four", "Five", "button \"Move\"]"], ["up", "down"], 0),
@@ -957,7 +957,14 @@ async fn a_page_reads_the_same_wherever_it_is_scrolled() {
         ("lockedwide", &["Data table", "Selected 3 [button \"Review\"]", "button \"Move\"]"], ["right", "right"], 0),
         ("lockedhigh", &["button \"Move\"]", "Order", "Its end"], ["", ""], 0),
         ("lockedlow", &["Inside", "In sight [button \"Move\"]"], ["", ""], 0),
-        ("zero", &["Payment pending", "Sent", "Order", "Last step", "button \"Move\"]"], ["downdown", "downdown"], 3),
+        (
+            "zero",
+            &["Payment pending", "Sent", "Order", "Last step", "Paid", "button \"Move\"]"],
+            ["downdowndownright", "downdowndownright"],
+            10,
+        ),
+        ("depth", &["First", "Last", "button \"Move\"]"], ["down, right", "up, down, right"], 0),
+        ("lockedaside", &["Order [button \"Move\"]"], ["", ""], 0),
         (
             "drafts",
             &[
@@ -967,9 +974,14 @@ async fn a_page_reads_the_same_wherever_it_is_scrolled() {
                 "area may scroll]",
                 "textbox \"Short\" value withheld]",
                 "combobox \"Decision\" value withheld]",
+                "area may scroll]",
+                "combobox \"Answer\" value withheld options (\"No\", \"Not approved at all\") collapsed]",
+                "area may scroll]",
+                "combobox \"Reply\" value withheld options (\"No\", \"Not approved at all\") collapsed]",
+                "slider \"Volume\" value withheld] Loud enough",
                 "button \"Move\"]",
             ],
-            ["", ""],
+            ["down, right", "down, right"],
             0,
         ),
         ("root", &["Article", "button \"Move\"]", "Privacy settings"], ["", ""], 0),
@@ -992,7 +1004,7 @@ async fn a_page_reads_the_same_wherever_it_is_scrolled() {
         ("margins", &["Free delivery", "Next to it", "button \"Both rows\"] | One", "Two", "button \"Move\"]"], ["", ""], 1),
         (
             "frames",
-            &["A page", "Its end", "A box", "Its end", "textbox \"Note\" value withheld]", "button \"Move\"]"],
+            &["A page", "Its end", "area may scroll]", "A box", "Its end", "textbox \"Note\" value withheld]", "button \"Move\"]"],
             ["downdown", "downdown"],
             0,
         ),
@@ -1067,6 +1079,51 @@ async fn a_scroll_handle_moves_what_its_line_named() {
     assert_eq!(h.read().await["title"], "S13b");
     h.ok("act", scroll(&change)).await;
     assert_eq!(h.read().await["title"], "at 150");
+    h.close().await;
+}
+
+/// And what it is to bring into view it brings there by itself: the page around it
+/// stays where it is, and what is elsewhere is not reached.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_scroll_handle_finds_what_is_in_its_box() {
+    let h = H::page_view().await;
+    h.go("finders").await;
+    let d = h.read().await;
+    let page = text(&d);
+    let of = |w: &str| handle(page, w).unwrap_or_else(|| panic!("{w}: {page}"));
+    let (inbox, older, archive) = (of("log \"Inbox\" scrolls down]"), of("button \"Older\""), of("button \"Archive\""));
+    let frame = page.split_once(" frame about:]").and_then(|(_, in_it)| handle(in_it, "area scrolls down]")).expect("a handle");
+    let to = |r: &str, to: Value| json!({"kind": "scroll", "target": {"ref": r}, "to": to});
+    let o = h.call("act", to(&inbox, json!({"ref": archive}))).await;
+    assert_eq!((code(&o), o.effect), ("not_found", Effect::None), "{}", show(&o));
+    // It stands in a box of its own there, which is moved too.
+    h.ok("act", to(&inbox, json!({"ref": older}))).await;
+    // A box does not scroll to a side where it hides what it has.
+    let o = h.call("act", json!({"kind": "scroll", "target": {"ref": inbox}, "dx": 100, "dy": -10})).await;
+    assert!(o.evidence.as_ref().is_some_and(|e| e["moved"] == json!({"dx": 0, "dy": -10})), "{}", show(&o));
+    // What is made on the way is found to every side.
+    h.ok("act", to(&of("log \"Chat\" scrolls up]"), json!({"role": "button", "name": "Earlier"}))).await;
+    h.ok("act", to(&of("group \"Days\" scrolls right]"), json!({"role": "button", "name": "Monday"}))).await;
+    // A list goes to all its choices, whatever its stylesheet hides.
+    let o = h.call("act", json!({"kind": "scroll", "target": {"ref": of("listbox \"Sizes\" scrolls down")}, "dy": 20})).await;
+    assert!(o.evidence.as_ref().is_some_and(|e| e["moved"]["dy"].as_f64() > Some(0.0)), "{}", show(&o));
+    // A name is looked for in the document of the box.
+    h.ok("act", to(&frame, json!({"role": "button", "name": "Newer"}))).await;
+    // Nor does a frame that is locked.
+    h.ok("act", json!({"kind": "click", "target": {"ref": of("button \"Lock\"")}})).await;
+    let o = h.call("act", json!({"kind": "scroll", "target": {"ref": frame}, "dy": 100})).await;
+    assert_eq!((code(&o), o.effect), ("stale_ref", Effect::None), "{}", show(&o));
+    // Nor one that only said that it may.
+    let note = page.rsplit_once("area may scroll]\nNotes").and_then(|(before, _)| before.rsplit_once('[')).expect("a handle").1.trim();
+    h.ok("act", json!({"kind": "click", "target": {"ref": of("button \"Fix\"")}})).await;
+    let o = h.call("act", json!({"kind": "scroll", "target": {"ref": note}, "dy": 20})).await;
+    assert_eq!((code(&o), o.effect), ("stale_ref", Effect::None), "{}", show(&o));
+    let d = h.read().await;
+    assert_eq!(d["title"], "S13b", "the page was moved: {d}");
+    let after = text(&d);
+    assert!(after.contains("log \"Inbox\" scrolls up, down]") || after.contains("log \"Inbox\" scrolls up]"), "{after}");
+    assert!(after.contains("area scrolls up]\nThread"), "{after}");
+    assert!(after.contains("button \"Earlier\"]") && after.contains("button \"Monday\"]"), "{after}");
     h.close().await;
 }
 

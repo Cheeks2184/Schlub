@@ -737,8 +737,8 @@ struct Inside {
 struct Withheld {
     /// For each node, whether it stands in such a field and is not shown there.
     within: Vec<bool>,
-    /// And whether one stands in it that grows with its value, as an editor does and
-    /// a form field does not.
+    /// And whether one stands in it whose size can depend on its value. Editors grow
+    /// with it, and so do form fields, by a style or a script.
     around: Vec<bool>,
     texts: HashSet<String>,
     /// More than are compared: then no name of the browser's is used.
@@ -1355,7 +1355,10 @@ impl<'a> Build<'a> {
                         around
                     };
                     w.within[i] = hush[i] != Hush::No;
-                    w.around[i] = own.is_some() && !form_field(doc.name(i));
+                    w.around[i] = own.is_some() && !self.open_list(d, i) && {
+                        let kind = doc.attr(i, "type").unwrap_or("").to_ascii_lowercase();
+                        doc.name(i) != "INPUT" || !matches!(kind.as_str(), "range" | "color")
+                    };
                     if own.is_some() && more {
                         let said = ["value", "aria-valuetext", "aria-valuenow"].iter().filter_map(|a| doc.attr(i, a));
                         let known = self.known(d, i).map(|n| n.value.as_str());
