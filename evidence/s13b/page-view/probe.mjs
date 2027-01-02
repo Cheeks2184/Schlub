@@ -622,13 +622,15 @@ for (let i = 0; i < 80 && on("reach"); i++) {
   const px = () => upto(900) - 350;
   const text = (style = "") => `<b style="${style}">zr${i}x${n++}z</b>`;
   const placed = () => `position:${any(["absolute", "absolute", "fixed"])};${any(["left", "right"])}:${px()}px;${any(["top", "bottom"])}:${px()}px`;
+  // A clip margin stands with what it works on. On a box that scrolls it does nothing, but
+  // Chrome says of a text in that margin that it can be hit, though it is not drawn.
   const box = (depth) => {
     const style = [
       `width:${60 + upto(240)}px;height:${30 + upto(140)}px`,
       `overflow:${any(["visible", "auto", "auto", "scroll", "clip", "hidden", "auto hidden", "hidden auto"])}`,
       any(["", "", "position:relative", "position:relative", placed()]),
-      any(["", "", "", "transform:translateZ(0)", "transform:scale(.8)", "translate:9px", "will-change:transform", "will-change:opacity", "contain:paint", "filter:blur(0)", "isolation:isolate", "zoom:1.3"]),
-      loose ? any(["", "", "scale:-1 1", "scale:1 -1", "rotate:4deg", "rotate:-90deg", "rotate:180deg", "transform:rotate(30deg)", "transform:scaleY(-1)", "transform:skewX(20deg)", "transform:perspective(500px) rotateY(30deg)", "overflow:clip;overflow-clip-margin:25px", "contain:paint;overflow-clip-margin:border-box 9px"]) : "",
+      any(["", "", "", "transform:translateZ(0)", "transform:scale(.8)", "rotate:0deg", "perspective:500px", "transform:translateZ(5px)", "translate:9px", "will-change:transform", "will-change:opacity", "contain:paint", "filter:blur(0)", "isolation:isolate", "zoom:1.3"]),
+      loose ? any(["", "", "scale:-1 1", "scale:1 -1", "rotate:4deg", "rotate:-90deg", "rotate:180deg", "transform:rotate(30deg)", "transform:scaleY(-1)", "transform:skewX(20deg)", "transform:perspective(500px) rotateY(30deg)", "overflow:clip;overflow-clip-margin:25px", "overflow:visible;contain:paint;overflow-clip-margin:border-box 9px"]) : "",
       any(["", "", "", "direction:rtl", "direction:ltr", "writing-mode:vertical-rl", "writing-mode:vertical-lr", "writing-mode:horizontal-tb"]),
       any(["", "", `display:flex;flex-flow:${any(["row", "row-reverse", "column", "column-reverse"])} ${any(["nowrap", "wrap", "wrap-reverse"])}`]),
       any(["", "", "border:5px solid", "padding:12px"]),
@@ -647,15 +649,17 @@ for (let i = 0; i < 80 && on("reach"); i++) {
     await open(`/reach-${i}`, i % 4 === 3 ? `<iframe src="/reach-in-${i}" width="800" height="500"></iframe>` : pages.get(`/reach-in-${i}`));
     return answer;
   };
-  const at = await look(9, 5), page = await whole();
+  // In what is turned only offsets of their own find a text, so more of those.
+  const at = await look(loose ? 40 : 9, 5), page = await whole();
   const differ = (best, word) => (best > 0) !== page.includes(word) && (best > 0 || !loose);
   // Where the two disagree the text may pass a gap of a few pixels, or need another
   // offset in each box. Look closer.
-  const closer = Object.keys(at).filter((w) => differ(at[w], w) && !(at[w] > 0 && at[w] < (loose ? 0.1 : 0.5)));
+  const closer = Object.keys(at).filter((w) => differ(at[w], w) && !(at[w] > 0 && at[w] < (loose ? 0.2 : 0.5)));
   if (closer.length) Object.assign(at, await look(Math.ceil(2000 / Math.max(1, closer.length / 10)), 12, closer));
   for (const [word, best] of Object.entries(at)) {
     // One of which only a little can be seen may be counted either way.
-    if (best > 0 && best < (loose ? 0.1 : 0.5)) doubtful++;
+    // Two of twelve rows of points hit a strip that is little more than a pixel high.
+    if (best > 0 && best < (loose ? 0.2 : 0.5)) doubtful++;
     else if (loose && !best && page.includes(word)) spare++;
     else if (differ(best, word)) say("reach:", i, word, best ? "is missing" : "is shown and cannot be seen", root);
     else if (best) reached++; else hidden++;

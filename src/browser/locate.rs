@@ -1459,7 +1459,7 @@ impl Session {
     }
 }
 
-fn stale(r: &str) -> BrowserError {
+pub(super) fn stale(r: &str) -> BrowserError {
     BrowserError::new(
         ErrorCode::StaleRef,
         format!("Ref {r} no longer points at the element it was issued for (the page changed). Observe again."),

@@ -925,7 +925,7 @@ async fn a_page_reads_the_same_wherever_it_is_scrolled() {
         .chain(zones[1..].iter().map(String::as_str))
         .chain(["button \"Move\"]"])
         .collect();
-    let cases: [(&str, &[&str], [&str; 2], u64); 19] = [
+    let cases: [(&str, &[&str], [&str; 2], u64); 24] = [
         ("fromright", &["button \"Today\"]", "button \"Monday\"]", "button \"Move\"]"], ["left", "right"], 0),
         ("upward", &["Latest", "Later", "Early", "Earliest", "button \"Move\"]"], ["up", "down"], 0),
         ("wrapped", &["One", "Two", "Three", "Four", "Five", "button \"Move\"]"], ["up", "down"], 0),
@@ -953,20 +953,39 @@ async fn a_page_reads_the_same_wherever_it_is_scrolled() {
         ("both", &["Order", "Delivery Friday", "button \"Move\"]"], ["", ""], 0),
         ("boxed", &["Welcome", "button \"Move\"]"], ["", ""], 1),
         ("locked", &["In sight", "button \"Move\"]", "Far below"], ["", ""], 0),
-        ("two", &["Inside", "Its end", "button \"Move\"]", "Far below"], ["", ""], 0),
+        ("two", &["Inside", "Its end", "button \"Move\"]", "Far below"], ["down", "down"], 0),
+        ("lockedwide", &["Data table", "Selected 3 [button \"Review\"]", "button \"Move\"]"], ["right", "right"], 0),
+        ("lockedhigh", &["button \"Move\"]", "Order", "Its end"], ["", ""], 0),
+        ("lockedlow", &["Inside", "In sight [button \"Move\"]"], ["", ""], 0),
+        ("zero", &["Payment pending", "Sent", "Order", "Last step", "button \"Move\"]"], ["downdown", "downdown"], 3),
+        (
+            "drafts",
+            &[
+                "area may scroll]",
+                "area may scroll]",
+                "textbox \"Long\" value withheld]",
+                "area may scroll]",
+                "textbox \"Short\" value withheld]",
+                "combobox \"Decision\" value withheld]",
+                "button \"Move\"]",
+            ],
+            ["", ""],
+            0,
+        ),
         ("root", &["Article", "button \"Move\"]", "Privacy settings"], ["", ""], 0),
         (
             "over",
             &[
                 "Payment due [button \"Confirm\"]",
                 "button \"Move\"]",
+                "Saved",
                 "Menu",
                 "dialog over the page]",
                 "Sure? [button \"Yes\"]",
                 "end of dialog]",
             ],
             ["", ""],
-            1,
+            2,
         ),
         ("turned", &["Today", "Yesterday", "Monday", "button \"Invoice\"]", "button \"Move\"]", "Far side"], ["downright", "upright"], 0),
         ("tilted", &zones, ["", ""], 0),
@@ -1014,12 +1033,40 @@ async fn a_page_reads_the_same_wherever_it_is_scrolled() {
                 h.ok("act", json!({"kind": "click", "target": {"ref": of("button \"Move\"")}})).await;
             } else {
                 assert_eq!(lines, first, "{kind}");
-                for r in first.iter().filter(|l| l.contains(" button ")).filter_map(|l| l[1..].split(' ').next()) {
+                for r in first.iter().filter_map(|l| handle(l, " button ").or_else(|| handle(l, "button "))) {
                     h.ok("act", json!({"kind": "click", "target": {"ref": r}})).await;
                 }
             }
         }
     }
+    h.close().await;
+}
+
+/// R5: a handle that was offered as something that scrolls moves that and nothing else.
+/// Other handles still move the nearest box around them.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_scroll_handle_moves_what_its_line_named() {
+    let h = H::page_view().await;
+    h.go("movers").await;
+    // Another view may have given out a handle before, for what it is and not to scroll it.
+    h.ok("observe", json!({"view": "structure"})).await;
+    let d = h.read().await;
+    let page = text(&d);
+    let of = |w: &str| handle(page, w).unwrap_or_else(|| panic!("{w}: {page}"));
+    let (change, inbox, body) = (of("button \"Change\""), of("log \"Inbox\" scrolls down"), of("area scrolls down"));
+    let scroll = |r: &str| json!({"kind": "scroll", "target": {"ref": r}, "dy": 150});
+    // A `<body>` that scrolls in a window that does not.
+    h.ok("act", scroll(&body)).await;
+    h.ok("act", scroll(&inbox)).await;
+    let d = h.read().await;
+    assert!(text(&d).contains("area scrolls up, down]\nOldest") && text(&d).contains("log \"Inbox\" scrolls up, down]"), "{d}");
+    // The list no longer scrolls: its handle does not move the page instead.
+    h.ok("act", json!({"kind": "click", "target": {"ref": change}})).await;
+    let o = h.call("act", scroll(&inbox)).await;
+    assert_eq!((code(&o), o.effect), ("stale_ref", Effect::None), "{}", show(&o));
+    assert_eq!(h.read().await["title"], "S13b");
+    h.ok("act", scroll(&change)).await;
+    assert_eq!(h.read().await["title"], "at 150");
     h.close().await;
 }
 

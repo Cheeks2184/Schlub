@@ -66,6 +66,9 @@ pub struct RefEntry {
     /// Digest of the address of a link, as far as answers write addresses, for
     /// one that a line of the page view tells by it.
     pub to: Option<u64>,
+    /// A line of the page view offered it as something that scrolls: then that is what
+    /// it means for a scroll, and no other box is moved instead.
+    pub scrolls: super::told::Scrolls,
     /// The name as answers may write it, where the browser made `name` with a
     /// withheld value in it. `name` is then for comparing only.
     pub said: Option<String>,
@@ -122,6 +125,7 @@ impl RefTable {
             root,
             text: None,
             to: None,
+            scrolls: Default::default(),
             said: None,
         };
         self.alias_as(e, true)
@@ -144,6 +148,7 @@ impl RefTable {
                 // Once an identity includes the text, it keeps it.
                 e.text = new.text.or(e.text);
                 e.to = e.to.or(new.to);
+                e.scrolls = e.scrolls.max(new.scrolls);
                 // And what was withheld from its name once stays out of it.
                 e.said = new.said.or(e.said.take());
                 return format!("e{n}");
@@ -176,6 +181,10 @@ impl RefTable {
             None if n >= 1 && n <= LAST_REF.load(Ordering::Relaxed) => Lookup::Retired(Retirement::Other),
             None => Lookup::Unknown,
         }
+    }
+
+    pub fn scrolls(&self, r: &str) -> super::told::Scrolls {
+        if let Lookup::Live(e) = self.lookup(r) { e.scrolls } else { Default::default() }
     }
 
     /// Retire one ref (its node was found detached or changed), remembering
@@ -245,6 +254,7 @@ mod tests {
             root: None,
             text: Some(super::super::told::Told { text: super::super::index::digest(words), named: false }),
             to: None,
+            scrolls: Default::default(),
             said: None,
         };
         let a = t.alias_as(tile("Order 17"), true);

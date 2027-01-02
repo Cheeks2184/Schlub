@@ -43,6 +43,7 @@ use super::keys::{Chord, KeyDef, char_key, parse_chord};
 use super::locate::{Target, quad_area, truncate};
 use super::predicate::{MAX_OBSERVED_VALUE, Sample, Tri};
 use super::session::Session;
+use super::told::Scrolls;
 use super::view::{INTERACTIVE, STRUCTURE};
 use super::{BrowserError, DispatchMark, Res};
 use crate::cdp::CdpError;
@@ -599,10 +600,13 @@ const CENTER_FN: &str = "function() { this.scrollIntoView({block: 'center', inli
 /// can scroll, else its nearest scrollable ancestor (through shadow hosts), else
 /// the page. This is what a mouse wheel over the element would move, so a
 /// scroll aimed at a row, a heading or a list's wrapper still moves the list.
+/// With `own` it is `this` and nothing else (a handle that the page view offered
+/// for scrolling, `RefEntry::scrolls`), and the window for `<html>`.
 macro_rules! scroll_box_js {
     () => {
-        r#"const box = (t) => {
+        r#"const box = (t, own) => {
     const root = document.scrollingElement || document.documentElement;
+    if (own) return t === document.documentElement ? root : t;
     const ok = (v) => v === 'auto' || v === 'scroll' || v === 'overlay';
     for (let e = t; e && e.nodeType === 1; e = e.parentElement || (e.getRootNode().host || null)) {
       if (e === document.documentElement || e === document.body) return root;
@@ -616,19 +620,19 @@ macro_rules! scroll_box_js {
 
 /// Scroll position and extent of the element that scrolls (see `scroll_box_js`).
 const SCROLL_STATE_FN: &str = concat!(
-    "function() {\n  ",
+    "function(own) {\n  ",
     scroll_box_js!(),
     r#"
-  const e = box(this);
+  const e = box(this, own);
   return {top: e.scrollTop, left: e.scrollLeft, height: e.scrollHeight, width: e.scrollWidth, ch: e.clientHeight, cw: e.clientWidth};
 }"#
 );
 
 const SCROLL_BY_FN: &str = concat!(
-    "function(dx, dy) {\n  ",
+    "function(dx, dy, own) {\n  ",
     scroll_box_js!(),
     r#"
-  const e = box(this);
+  const e = box(this, own);
   const t0 = e.scrollTop, l0 = e.scrollLeft;
   e.scrollBy({left: dx, top: dy, behavior: 'instant'});
   return {dx: e.scrollLeft - l0, dy: e.scrollTop - t0,
@@ -636,11 +640,22 @@ const SCROLL_BY_FN: &str = concat!(
 }"#
 );
 
-const SCROLL_TOP_FN: &str = concat!(
+/// Does `this` itself still scroll?
+const SCROLLS_FN: &str = concat!(
     "function() {\n  ",
     scroll_box_js!(),
     r#"
-  const e = box(this);
+  const e = box(this, true), s = getComputedStyle(e);
+  const ok = (v) => this === document.documentElement || v === 'auto' || v === 'scroll' || v === 'overlay';
+  return (ok(s.overflowY) && e.scrollHeight > e.clientHeight + 1) || (ok(s.overflowX) && e.scrollWidth > e.clientWidth + 1);
+}"#
+);
+
+const SCROLL_TOP_FN: &str = concat!(
+    "function(own) {\n  ",
+    scroll_box_js!(),
+    r#"
+  const e = box(this, own);
   e.scrollTo({top: 0, left: e.scrollLeft, behavior: 'instant'});
   return true;
 }"#
@@ -2681,11 +2696,22 @@ impl Session {
             None => None,
         };
         let on = |c: &Option<Target>| c.as_ref().map(|t| t.backend);
+        // A handle that was given out as something that scrolls moves that and no other
+        // box. If it no longer scrolls, it is not what its line said.
+        let mut own = Scrolls::No;
+        if let Some((t, r)) = container.as_ref().and_then(|t| Some((t, t.r#ref.as_deref()?))) {
+            own = self.refs.lock().expect("refs poisoned").scrolls(r);
+            if own == Scrolls::Does && self.call_on(t.backend, SCROLLS_FN, vec![], deadline).await? != Some(Value::Bool(true)) {
+                self.refs.lock().expect("refs poisoned").retire(r, super::refs::Retirement::Other);
+                return Err(super::locate::stale(r).phase("resolve"));
+            }
+        }
+        let own = own != Scrolls::No;
         let Some(to) = to else {
             // Scrolling is this action's input, so the sample precedes it and the
             // scroll itself can be its verified effect.
             mark.cross(self, deadline).await?;
-            let moved = self.scroll_by(on(&container), dx as f64, dy as f64, deadline).await?;
+            let moved = self.scroll_by(on(&container), dx as f64, dy as f64, own, deadline).await?;
             return Ok(Done::sent(
                 container,
                 json!({"kind": "scroll", "moved": {"dx": moved["dx"], "dy": moved["dy"]}, "atEnd": moved["atEnd"]}),
@@ -2738,10 +2764,10 @@ impl Session {
                 .detail(json!({"steps": steps, "containers": boxes.len(), "searched": current + 1})));
             }
             let at = boxes[current];
-            let st = self.scroll_state(at, deadline).await?;
+            let st = self.scroll_state(at, own, deadline).await?;
             let page = st["ch"].as_f64().unwrap_or(600.0).max(50.0);
             mark.cross(self, deadline).await?;
-            let moved = self.scroll_by(at, 0.0, (page * 0.85).round(), deadline).await?;
+            let moved = self.scroll_by(at, 0.0, (page * 0.85).round(), own, deadline).await?;
             steps += 1;
             if moved["dy"].as_f64().unwrap_or(0.0).abs() < 1.0 {
                 if wrapped {
@@ -2767,7 +2793,7 @@ impl Session {
                     continue;
                 }
                 wrapped = true;
-                self.scroll_top(at, deadline).await?;
+                self.scroll_top(at, own, deadline).await?;
             }
             self.settle_input(deadline).await;
         }
@@ -2789,16 +2815,16 @@ impl Session {
         }
     }
 
-    async fn scroll_by(&self, backend: Option<i64>, dx: f64, dy: f64, deadline: Instant) -> Res<Value> {
-        self.scroll_target(backend, SCROLL_BY_FN, vec![json!({"value": dx}), json!({"value": dy})], deadline).await
+    async fn scroll_by(&self, backend: Option<i64>, dx: f64, dy: f64, own: bool, deadline: Instant) -> Res<Value> {
+        self.scroll_target(backend, SCROLL_BY_FN, vec![json!({"value": dx}), json!({"value": dy}), json!({"value": own})], deadline).await
     }
 
-    async fn scroll_state(&self, backend: Option<i64>, deadline: Instant) -> Res<Value> {
-        self.scroll_target(backend, SCROLL_STATE_FN, vec![], deadline).await
+    async fn scroll_state(&self, backend: Option<i64>, own: bool, deadline: Instant) -> Res<Value> {
+        self.scroll_target(backend, SCROLL_STATE_FN, vec![json!({"value": own})], deadline).await
     }
 
-    async fn scroll_top(&self, backend: Option<i64>, deadline: Instant) -> Res<Value> {
-        self.scroll_target(backend, SCROLL_TOP_FN, vec![], deadline).await
+    async fn scroll_top(&self, backend: Option<i64>, own: bool, deadline: Instant) -> Res<Value> {
+        self.scroll_target(backend, SCROLL_TOP_FN, vec![json!({"value": own})], deadline).await
     }
 
     // ---- drag ---------------------------------------------------------------------

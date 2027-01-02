@@ -41,7 +41,7 @@ use super::drawn::{Clip, Doc, Rect, apart};
 use super::frames::{key, slot_of};
 use super::index::{AxNode, MAX_NAME, MAX_VALUE, NameFrom, PageIndex, cap, digest};
 use super::refs::{ANY_PLACE, RefEntry, RefTable};
-use super::told::{Told, Words};
+use super::told::{Scrolls, Told, Words};
 use super::view::{self, FieldValue, INTERACTIVE, PageMarks, STATES, VALUE_ROLES};
 use crate::policy::{origin_of, redact_url};
 
@@ -125,6 +125,9 @@ pub struct Handle {
     text: Option<Told>,
     /// Where a link leads ([`leads_to`]).
     to: Option<u64>,
+    /// Its line says that the element scrolls: an action that scrolls by this handle
+    /// must move the element itself.
+    scrolls: Scrolls,
     /// What is written after the handle.
     body: String,
 }
@@ -734,6 +737,9 @@ struct Inside {
 struct Withheld {
     /// For each node, whether it stands in such a field and is not shown there.
     within: Vec<bool>,
+    /// And whether one stands in it that grows with its value, as an editor does and
+    /// a form field does not.
+    around: Vec<bool>,
     texts: HashSet<String>,
     /// More than are compared: then no name of the browser's is used.
     many: bool,
@@ -1319,7 +1325,7 @@ impl<'a> Build<'a> {
         if !self.withheld.contains_key(&d) {
             let doc = self.doc(d);
             let any = self.counts(d).private.first().is_some_and(|n| *n > 0);
-            let mut w = Withheld { within: vec![false; doc.len()], ..Withheld::default() };
+            let mut w = Withheld { within: vec![false; doc.len()], around: vec![false; doc.len()], ..Withheld::default() };
             if any {
                 let mut hush = vec![Hush::No; doc.len()];
                 // One at a time, and none beyond the limit: a stylesheet can write
@@ -1349,6 +1355,7 @@ impl<'a> Build<'a> {
                         around
                     };
                     w.within[i] = hush[i] != Hush::No;
+                    w.around[i] = own.is_some() && !form_field(doc.name(i));
                     if own.is_some() && more {
                         let said = ["value", "aria-valuetext", "aria-valuenow"].iter().filter_map(|a| doc.attr(i, a));
                         let known = self.known(d, i).map(|n| n.value.as_str());
@@ -1356,6 +1363,11 @@ impl<'a> Build<'a> {
                     }
                     if w.within[i] && more && (doc.is_text(i) || doc.is_pseudo(i)) {
                         more = keep(doc.source_text(i)) && doc.text(i).is_none_or(|t| keep(&t));
+                    }
+                }
+                for i in (0..doc.len()).rev() {
+                    if let Some(p) = doc.parent(i).filter(|_| w.around[i]) {
+                        w.around[p] = true;
                     }
                 }
             }
@@ -1647,7 +1659,7 @@ impl<'a> Build<'a> {
             out.space();
         }
         if cx.hush != Hush::All
-            && let Some(h) = self.scroller(d, i, role, cx.clip)
+            && let Some(h) = self.scroller(d, i, role, cx)
         {
             if !cx.row {
                 out.flush();
@@ -2151,6 +2163,7 @@ impl<'a> Build<'a> {
             root: idx.subtree.as_ref().map(|s| s.backend),
             text: told,
             to: leads_to(n),
+            scrolls: Scrolls::No,
             body,
         }))
     }
@@ -2879,35 +2892,49 @@ impl<'a> Build<'a> {
     /// A box that holds more than it shows: the handle to scroll it, and the
     /// only sign that a list which draws just the rows in view has more.
     /// The layout snapshot tells of them in every frame and shadow root.
-    fn scroller(&mut self, d: usize, i: usize, role: &str, clip: Clip) -> Option<Seg> {
+    ///
+    /// Whether there is more, and where, can tell something of a withheld value: how
+    /// long it is, or which choice is in sight. The line of such a field has a handle
+    /// anyway. What stands around one or in one only says that it may scroll, which is
+    /// the same for every value.
+    fn scroller(&mut self, d: usize, i: usize, role: &str, cx: Cx) -> Option<Seg> {
         let doc = self.doc(d);
-        let marked = || self.src.marks.scrollers.get(&self.key(d, i)?);
-        // How far a field was scrolled can tell what is in it. All the choices of a list
-        // are written anyway. And that the page itself scrolls goes without saying: an
-        // action without a target scrolls it. But it does not scroll a frame.
-        let window = matches!(doc.name(i), "HTML" | "BODY");
-        if (window && self.src.docs[d].0 == Some(0))
-            || matches!(doc.name(i), "SELECT" | "TEXTAREA" | "INPUT") && self.privacy(d, i) != Privacy::Open
+        // That the page itself scrolls goes without saying: an action without a target
+        // scrolls it. But it scrolls neither a frame nor a `<body>` that is a box of its
+        // own.
+        let window = doc.name(i) == "HTML";
+        if !doc.may_scroll(i)
+            || (window && self.src.docs[d].0 == Some(0))
+            || !doc.seen(i, cx.clip)
+            || cx.hush == Hush::All
+            || self.withholds(d, i).is_some()
         {
             return None;
         }
-        let dirs = match doc.scrolls_to(i) {
-            Some(to) => to,
-            // The older views take every box to begin at its top left.
-            None => marked()?.clone(),
+        let (how, scrolls) = if cx.hush == Hush::Words || self.withheld(d).around.get(i) == Some(&true) {
+            ("may scroll".into(), Scrolls::May)
+        } else {
+            let dirs = match doc.scrolls_to(i) {
+                Some(to) => to,
+                // The older views take every box to begin at its top left.
+                None => self.src.marks.scrollers.get(&self.key(d, i)?)?.clone(),
+            };
+            if dirs.is_empty() {
+                return None;
+            }
+            (format!("scrolls {}", dirs.join(", ")), Scrolls::Does)
         };
-        if dirs.is_empty() || !doc.seen(i, clip) {
-            return None;
-        }
-        let dirs = dirs.join(", ");
-        let what = if window || role.is_empty() || matches!(role, "generic" | "none") { "area" } else { role };
-        let name = if window { String::new() } else { self.name_said(d, i) };
+        let page = window || doc.name(i) == "BODY";
+        let what = if page || role.is_empty() || matches!(role, "generic" | "none") { "area" } else { role };
+        let name = if page { String::new() } else { self.name_said(d, i) };
         let name = if name.is_empty() { name } else { format!(" {}", quoted(&name)) };
-        let body = format!("{what}{name} scrolls {dirs}");
-        match self.seg(d, i, body, None) {
+        match self.seg(d, i, format!("{what}{name} {how}"), None) {
             // Without a handle it is of no use.
-            Seg::Mark(_) => None,
-            h => Some(h),
+            Seg::Handle(mut h) => {
+                h.scrolls = scrolls;
+                Some(Seg::Handle(h))
+            }
+            _ => None,
         }
     }
 
@@ -2959,6 +2986,7 @@ impl<'a> Build<'a> {
                 root: idx.subtree.as_ref().map(|s| s.backend),
                 text: None,
                 to: None,
+                scrolls: Scrolls::No,
                 body,
             })));
         }
@@ -3234,6 +3262,7 @@ fn write(l: &Line, loader: &str, fresh: bool, refs: &mut RefTable) -> String {
                     loader: loader.to_string(),
                     role: h.role.clone(),
                     name: h.name.clone(),
+                    scrolls: h.scrolls,
                     said: h.said.clone(),
                     ctx: h.ctx,
                     root: h.root,
@@ -3403,6 +3432,7 @@ mod tests {
             root: None,
             text: None,
             to: None,
+            scrolls: Scrolls::No,
             body: format!("button {}", quoted(name)),
         }))
     }

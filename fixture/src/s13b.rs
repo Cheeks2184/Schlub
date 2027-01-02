@@ -125,6 +125,7 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx) -> i
             (1..=60).map(|n| format!("<p>Line {n}")).collect::<String>()
         ),
         "app" => APP.to_string(),
+        "movers" => MOVERS.to_string(),
         "typed" => TYPED.to_string(),
         "large" => large(query_param(&req.query, "kind").unwrap_or("rows")),
         _ => return respond(stream, "404 Not Found", "text/plain", "", b"not found").await,
@@ -478,6 +479,33 @@ const REACH: &[(&str, &str)] = &[
         r##"<style>html{overflow:auto} body{overflow:auto;height:90px;margin:0}</style><p>Inside</p><p style="margin-top:200px">Its end</p><button style="position:fixed;right:0;top:0" onclick="scrollTo(0, scrollY ? 0 : 9999)">Move</button><p style="position:absolute;top:1500px">Far below</p>"##,
     ),
     (
+        // The same for one that was scrolled, and has a bar for what is beside it.
+        "lockedwide",
+        r##"<style>body{overflow:auto;margin:0}</style><p style="width:1600px;height:950px">Data table</p><p>Selected 3 <button>Review</button></p><button>Move</button><script>scrollTo(0, 9999); document.documentElement.style.overflow = 'hidden'</script>"##,
+    ),
+    (
+        // And for one that was not, with its end to come back to.
+        "lockedhigh",
+        r##"<style>html{overflow:hidden} body{overflow:auto;margin:0}</style><button>Move</button><p style="height:950px">Order</p><p>Its end</p>"##,
+    ),
+    (
+        // One that is low, in a window that was scrolled beyond it.
+        "lockedlow",
+        r##"<style>body{overflow:auto;height:90px;margin:0}</style><p>Inside</p><p style="position:absolute;top:1500px">In sight <button>Move</button></p><script>scrollTo(0, 9999); document.documentElement.style.overflow = 'hidden'</script>"##,
+    ),
+    (
+        // Turned by nothing, and a camera that looks at nothing turned.
+        "zero",
+        r##"<div class="b" style="rotate:0deg;overflow:hidden auto;position:relative"><p style="height:300px">Payment pending</p><p style="position:absolute;left:-260px;top:0;width:200px">UNSEEN</p></div>
+<div style="perspective:900px"><div class="b" style="transform:translateZ(5px);overflow:hidden auto;position:relative"><p style="height:300px">Sent</p><p style="position:absolute;left:-260px;top:0;width:200px">UNSEEN</p></div></div>
+<div style="clip-path:inset(50% 0 0 0)"><p>Order</p><p>Last step</p></div><p style="clip-path:inset(0 0 100%)">UNSEEN</p><button>Move</button>"##,
+    ),
+    (
+        // What a box holds of a value that is withheld says nothing of its length.
+        "drafts",
+        r##"<iframe height="200" srcdoc="<!doctype html><div style=height:40px;overflow:auto><div role=textbox contenteditable aria-label=Long>One<br>Two<br>Three<br>Four<br>Five</div></div><div style=height:40px;overflow:auto><div role=textbox contenteditable aria-label=Short>One</div></div><div role=combobox aria-label=Decision style=width:60px;overflow:auto;white-space:nowrap>Not approved at all</div>"></iframe><button>Move</button>"##,
+    ),
+    (
         // A moved page takes along what is fixed to its window.
         "root",
         r##"<style>html{transform:translateZ(0)}</style><p style="height:1400px">Article</p><button style="margin-bottom:90px" onclick="scrollTo(0, scrollY ? 0 : 9999)">Move</button><p style="position:fixed;bottom:0">Privacy settings</p>"##,
@@ -486,7 +514,8 @@ const REACH: &[(&str, &str)] = &[
         // Drawn over the page, wherever they stand in it.
         "over",
         r##"<div style="overflow:hidden;width:180px;height:42px;opacity:0;transform:translateZ(0)">UNSEEN<div id="p" popover="manual" style="inset:0 0 auto auto;margin:0">Payment due <button>Confirm</button></div></div><button onclick="void 0">Move</button>
-<iframe height="200" srcdoc="<div style='overflow:hidden;height:20px;filter:blur(0)'>Menu<dialog id=d>Sure? <button>Yes</button></dialog></div><script>d.showModal()</script>"></iframe><script>p.showPopover()</script>"##,
+<div class="b" style="opacity:0;rotate:3deg"><p style="height:400px">UNSEEN</p><div id="q" popover="manual" style="inset:auto 0 0 auto;margin:0">Saved</div></div>
+<iframe height="200" srcdoc="<div style='overflow:hidden;height:20px;filter:blur(0)'>Menu<dialog id=d>Sure? <button>Yes</button></dialog></div><script>d.showModal()</script>"></iframe><script>q.showPopover(); p.showPopover()</script>"##,
     ),
     (
         // A conversation that grows upwards, as pages turn one over, and its like.
@@ -523,6 +552,12 @@ const RIGHT: &str = r##"<style>html{direction:rtl} .row{display:flex} .row p{fle
 const APP: &str = r##"<style>html{overflow:hidden;height:100%} body{overflow:auto;height:100%;margin:0}</style><h1>An app</h1><p>Its beginning</p><div style="height:3000px">Its middle</div>
 <div style="zoom:2"><div id="log" style="overflow:auto;height:40px"><p>Row one</p><p>Row two</p><p>Row three</p><p>Row four</p></div></div><p>Its end</p><p style="position:absolute;bottom:-200px">UNSEEN below the window</p>
 <script>log.scrollTop = 9999; document.body.scrollTop = 9999;</script>"##;
+
+/// Boxes that stop to scroll, inside a page that does, and a frame that scrolls in its
+/// `<body>`, which its window hides. The title says what was scrolled.
+const MOVERS: &str = r##"<h1>Movers</h1><button onclick="inbox.firstElementChild.style.height = '40px'">Change</button>
+<div id="inbox" role="log" aria-label="Inbox" style="height:90px;overflow:auto"><div style="height:380px">Latest</div></div><p style="height:2000px">Outside</p><script>onscroll = () => document.title = `at ${scrollY}`</script>
+<iframe style="position:absolute;top:0;right:0" height="200" srcdoc="<!doctype html><style>html{overflow:hidden} body{height:100vh;margin:0;overflow:auto}</style><div style=height:1000px><p id=t>Newest</p></div><script>document.body.addEventListener('scroll', () => t.textContent = document.body.scrollTop > 100 ? 'Oldest' : 'Newest')</script>"></iframe>"##;
 
 /// Fields that the browser says another value of than they draw, lists with one line
 /// for several choices, and choices that are not directly in their list.

@@ -91,7 +91,7 @@ The rule is written at `roleless` in `src/browser/page.rs`. It costs nothing bey
 
 ## Tests
 
-`tests/s13b_page_view.rs` (24, with Chrome) and unit tests in `browser::page`, `browser::drawn`, `browser::told`, `browser::refs` and `adapter::mcp`. Checked that they fail without the code they cover. For the first version the escape for page text, the withholding of a value without an accessibility node, the row count at a cut and the count of undrawn text were each removed. For the second review's fixes eight were: withholding by place, names made without values, the surroundings of a scoped read, the comparison of drawn words, rows that hold lines of their own, the cut at the page limit, the count of `aria-hidden` text and of repeated labels. For the third review's fixes thirteen were, one for each rule that changed, ten for the fourth's and thirteen for the fifth's, six for its re-check's, fourteen for the third look's, sixteen for the fourth's, six for the fifth's, six for the sixth's, eighteen for the seventh's, thirteen for the eighth's, eighteen for the ninth's, sixteen for the tenth's, twenty for the eleventh's and twenty-four for the twelfth's. Each time the matching test failed, or the check in the debug build stopped it.
+`tests/s13b_page_view.rs` (25, with Chrome) and unit tests in `browser::page`, `browser::drawn`, `browser::told`, `browser::refs` and `adapter::mcp`. Checked that they fail without the code they cover. For the first version the escape for page text, the withholding of a value without an accessibility node, the row count at a cut and the count of undrawn text were each removed. For the second review's fixes eight were: withholding by place, names made without values, the surroundings of a scoped read, the comparison of drawn words, rows that hold lines of their own, the cut at the page limit, the count of `aria-hidden` text and of repeated labels. For the third review's fixes thirteen were, one for each rule that changed, ten for the fourth's and thirteen for the fifth's, six for its re-check's, fourteen for the third look's, sixteen for the fourth's, six for the fifth's, six for the sixth's, eighteen for the seventh's, thirteen for the eighth's, eighteen for the ninth's, sixteen for the tenth's, twenty for the eleventh's, twenty-four for the twelfth's and eighteen for the thirteenth's. Each time the matching test failed, or the check in the debug build stopped it.
 
 `node probe.mjs <schlub>` tries ten rules on pages made by machine, in about two minutes: a withheld value in 527 combinations of field and label, pieces of marks spread over random elements, the count of what a record view leaves out, the life of a handle while the content around it changes, labels beside fields with almost the same name, cards read alone and with the whole page, captions, typed texts and choices in elements with any role and name, boxes and lists scrolled to different places, the sides to which 840 kinds of boxes scroll, and what the browser itself finds by scrolling. On the build the third review read it found 51 names with a value in them and 193 copied headings or marks, and counts that were too low. On this one it finds none.
 
@@ -398,6 +398,24 @@ Two more were found before the next look:
 That a field in a frame scrolls is not said: it would tell something of a value that is withheld. Neither is it said of a list whose value is withheld.
 
 **The judge had a gap as well.** It looked for a text by moving each box towards it. In a mirrored part that leads away from it, so it found nothing and agreed with the wrong answer. Now it also puts the boxes at offsets of their own, in both directions. And its pages have what this look was about: turned, slanted and mirrored parts, parts in space, popovers, other places to cut, and six more ways to style `<html>` and `<body>`. It found two mistakes in the first version of this correction. In a quarter of the pages, those with turned parts, it only asks that nothing is missing, and counts what is shown to be safe. On twelve seeds, 53,000 texts, none is wrong, 4,000 are shown to be safe and 1,000 are seen only by a small part and not judged. On the build before, 30 texts are missing in the first 13 pages.
+
+### Thirteenth look, seven more
+
+The eight of the twelfth look were confirmed as fixed. Seven blockers were new, three of them caused by the last correction. They are of two kinds: what a scroll mark says and does, and four layouts in which the cut was wrong.
+
+| Defect | Now |
+| --- | --- |
+| The mark of a box that scrolls told something of a withheld value: `scrolls right` beside one of two possible choices, `scrolls down` around a long note and not around a short one | A field whose value is withheld has no such mark. A box around one, or in one, only says `may scroll`, whatever the value is |
+| The handle of a `<body>` that scrolls in a window that does not moved nothing | It moves that `<body>`. On a page of its own such a `<body>` has a mark now too |
+| The handle of a list moved the page once the list had nothing more to scroll | A handle that a line offered for scrolling moves that box and no other. If it no longer scrolls, the answer is `stale_ref` and nothing is moved. Other handles still move the nearest box around them, as a wheel does |
+| A panel uncovered from one side (`clip-path: inset(50% 0 0 0)`) was missing | Only a clip of all of it, from two opposite sides together, hides it |
+| A popover in a menu that is turned, scrolls and has faded out was missing | It is read as part of the page, wherever it stands |
+| Behind a dialog that locks the window, a wide page that had been scrolled lost what was in sight | A `<body>` counts as the one that scrolls only if the window was never scrolled |
+| `rotate: 0deg` counted as turned, so a drawer parked beside its box was shown | What turns nothing does not count: a turn by zero, a move in space, a `perspective` with nothing turned in it |
+
+The smaller one stays: a frame that changes its document's title ends the handles in it. That is the same on main, and errs to the safe side.
+
+**The probe** has turns by zero, cameras and moves in space among its ordinary pages now, where the answer must be exact, and looks longer at the turned ones. On twelve seeds, 48,600 texts, none is wrong, 2,900 are shown to be safe and 1,100 are seen only by a small part and not judged. One text on the way was wrongly reported as missing. A picture showed that it is not drawn: where a box that scrolls also names another place to cut, which has no effect there, Chrome says that a text in that margin can be hit. The probe no longer makes such boxes.
 
 ## Found on main, not changed here
 

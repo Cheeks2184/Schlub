@@ -167,6 +167,8 @@ pub struct Clip {
     pub transparent: bool,
     /// The opacity of the element that stands in it does not count ([`Clip::LIT`]).
     lit: bool,
+    /// Nor does anything around it.
+    alone: bool,
     /// Something down to here is turned or mirrored ([`Doc::warps`]): the way a box
     /// scrolls is not the way its content moves on the page.
     warped: bool,
@@ -174,11 +176,12 @@ pub struct Clip {
 
 impl Clip {
     pub const OPEN: Clip =
-        Clip { flow: Window::Page, abs: Window::Page, fixed: Window::Glass, transparent: false, lit: false, warped: false };
+        Clip { flow: Window::Page, abs: Window::Page, fixed: Window::Glass, transparent: false, lit: false, alone: false, warped: false };
     /// As if the element that stands in it were in plain sight: nothing around it
     /// cuts it off, and nothing makes it transparent, itself included. What is
     /// inside it is seen or not as ever, a text put far beside it too ([`ASIDE`]).
-    pub const LIT: Clip = Clip { flow: Window::All, abs: Window::All, fixed: Window::All, transparent: false, lit: true, warped: false };
+    pub const LIT: Clip =
+        Clip { flow: Window::All, abs: Window::All, fixed: Window::All, transparent: false, lit: true, alone: true, warped: false };
 
     /// The same place, as if neither what is around it nor the element that stands in
     /// it were transparent.
@@ -284,6 +287,20 @@ pub fn documents(snap: &Value) -> Vec<Doc<'_>> {
 fn rect(b: &Value) -> Rect {
     let at = |k: usize| b[k].as_f64().unwrap_or(0.0);
     Rect { x: at(0), y: at(1), w: at(2), h: at(3) }
+}
+
+/// The usual ways to clip an element to nothing. Cut from two opposite sides by the
+/// whole of it, or to a circle without a size. What is cut off of it otherwise counts
+/// as seen: a panel that is half uncovered has words in that half.
+fn clipped_to_nothing(path: &str) -> bool {
+    if path.starts_with("circle(0px") {
+        return true;
+    }
+    let Some(sides) = path.strip_prefix("inset(").and_then(|p| p.split([')', 'r']).next()) else { return false };
+    let sides: Vec<Option<f64>> = sides.split_whitespace().map(|w| w.strip_suffix('%').unwrap_or("").parse().ok()).collect();
+    // As with a margin: top, right, bottom and left, or fewer that count twice.
+    let of = |k: usize| sides.get(k).or_else(|| sides.get(k.saturating_sub(2))).or_else(|| sides.first()).copied().flatten().unwrap_or(0.0);
+    of(0) + of(2) >= 100.0 || of(1) + of(3) >= 100.0
 }
 
 /// Does a style value have one of these words?
@@ -635,7 +652,7 @@ impl<'a> Doc<'a> {
         let from = self.on_top(i, from);
         let warped = from.warped || self.warps(i);
         let mut own = self.own(st, from);
-        if from.lit && matches!(from.flow, Window::All) {
+        if from.alone {
             own = Window::Only(r.grown(ASIDE));
         }
         let mut flow = own;
@@ -644,8 +661,7 @@ impl<'a> Doc<'a> {
         } else if let Some(edge) = self.cut(i, st, r, warped) {
             flow = Window::Only(self.part(own, edge));
         }
-        // The usual ways to clip an element to nothing.
-        if st.clip_path.starts_with("inset(50%") || st.clip_path.starts_with("inset(100%") || st.clip_path == "circle(0px at 50% 50%)" {
+        if clipped_to_nothing(st.clip_path) {
             flow = Window::Only(Rect { w: 0.0, h: 0.0, ..r });
         }
         let all = self.holds(i, st);
@@ -656,6 +672,7 @@ impl<'a> Doc<'a> {
             fixed: if all { flow } else { past(from.fixed) },
             transparent: from.transparent || (st.transparent && !from.lit),
             lit: false,
+            alone: false,
             warped,
         }
     }
@@ -665,7 +682,7 @@ impl<'a> Doc<'a> {
     /// cuts them off, moves them or makes them transparent.
     fn on_top(&self, i: usize, from: Clip) -> Clip {
         // A text run has its parent's styles, and is where its parent is.
-        let over = !matches!(from.flow, Window::All) && !self.is_text(i) && self.style_word(i, OVERLAY) == "auto";
+        let over = !from.alone && !self.is_text(i) && self.style_word(i, OVERLAY) == "auto";
         if over { Clip { lit: from.lit, ..Clip::OPEN } } else { from }
     }
 
@@ -712,6 +729,11 @@ impl<'a> Doc<'a> {
         self.parent(body).and_then(|h| self.style(h)).is_some_and(|s| s.overflow.iter().any(|o| !matches!(*o, "" | "visible")))
     }
 
+    /// May element `i` scroll, whatever is in it at the moment? For `<html>`, the window.
+    pub fn may_scroll(&self, i: usize) -> bool {
+        self.names[i] == "HTML" || self.scrolls(i)
+    }
+
     /// Is the element a box of its own that scrolls what it has no room for? What
     /// `<html>` says of this is said of the window, and what `<body>` says too,
     /// unless `<html>` says something: many an app scrolls in `<body>` that way.
@@ -745,16 +767,23 @@ impl<'a> Doc<'a> {
     }
 
     /// Does element `i` turn, slant or mirror what is in it, and not only move it or
-    /// draw it at another size? What is drawn in space counts as turned.
+    /// draw it at another size?
     fn warps(&self, i: usize) -> bool {
         let set = |k: usize| !matches!(self.style_word(i, k), "" | "none");
         let numbers = |k: usize| -> Vec<f64> {
             let word = self.style_word(i, k);
             word[word.find('(').map_or(0, |p| p + 1)..].split([',', ' ', ')']).filter_map(|n| n.parse().ok()).collect()
         };
-        let upright = |m: &[f64]| matches!(*m, [a, b, c, d, _, _] if a > 0.0 && d > 0.0 && b.abs() + c.abs() < 1e-6);
-        set(ROTATE)
-            || set(PERSPECTIVE)
+        // One in space has sixteen numbers. Those on the diagonal say how large, the last
+        // four but one where to.
+        let upright = |m: &[f64]| match *m {
+            [a, b, c, d, _, _] => a > 0.0 && d > 0.0 && b.abs() + c.abs() < 1e-6,
+            _ => m.len() == 16 && (0..16).all(|k| if k % 5 == 0 { m[k] > 0.0 } else { k > 11 || m[k].abs() < 1e-6 }),
+        };
+        // The angle comes last, after the axis. Pages leave it at zero between two moves.
+        let turned = self.style_word(i, ROTATE).split(' ').next_back().and_then(|a| a.strip_suffix("deg")?.parse::<f64>().ok());
+        // `perspective` alone turns nothing: what is turned in it says so.
+        (set(ROTATE) && turned.is_none_or(|a| a % 360.0 != 0.0))
             || (set(SCALE) && !numbers(SCALE).iter().all(|n| *n > 0.0))
             || (set(TRANSFORM) && !upright(&numbers(TRANSFORM)))
     }
@@ -768,14 +797,15 @@ impl<'a> Doc<'a> {
         // And what it does not scroll to from the first of them that says so. Pages
         // park menus beside the window that way. One that stops all scrolling does so
         // for a while, as long as a dialog is open, unless `<body>` scrolls instead. Then
-        // it has something to scroll or is no higher than the window: one that only hides
-        // what is beside it is as high as the page.
+        // it is no higher than the window, which was never scrolled itself: one that only
+        // hides what is beside it is as high as the page.
         let hides = |o: &str| matches!(o, "hidden" | "clip");
         if let [html, body] = roots[..]
             && hides(self.style_word(html, 5))
             && hides(self.style_word(html, 6))
             && self.scrolls(body)
-            && (self.scrolls_to(body).is_some_and(|to| !to.is_empty()) || self.rect(body).is_some_and(|b| b.y + b.h <= w.y + w.h + 1.0))
+            && self.rect(body).is_some_and(|b| b.y + b.h <= w.y + w.h + 1.0)
+            && self.glass == w
         {
             return w;
         }
@@ -1006,5 +1036,17 @@ mod tests {
         assert!(seen(&page(-280.0, true)) && !seen(&page(-9999.0, true)));
         // If the offsets were not to be had, nothing may depend on them.
         assert!(seen(&page(-280.0, false)) && seen(&page(-9999.0, false)));
+    }
+
+    #[test]
+    fn only_a_clip_of_all_of_it_hides_an_element() {
+        for p in ["inset(50%)", "inset(100%)", "inset(0% 100% 0% 0%)", "inset(0px 50%)", "inset(50% round 4px)", "circle(0px at 50% 50%)"] {
+            assert!(clipped_to_nothing(p), "{p}");
+        }
+        for p in
+            ["none", "", "inset(50% 0px 0px)", "inset(50% 0px 0px 0px)", "inset(0px 0px 50%)", "inset(0px)", "inset(40%)", "circle(50%)"]
+        {
+            assert!(!clipped_to_nothing(p), "{p}");
+        }
     }
 }
