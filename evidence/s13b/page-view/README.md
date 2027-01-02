@@ -22,32 +22,32 @@ The first column is the [review's own probe](../../architecture-review/README.md
 
 | Page | A0 | Page view | Answer, bytes: A0, page | Peak memory: A0, page |
 | --- | --- | --- | --- | --- |
-| booking | 1.9 / 2.8 | 2.4 / 3.4 | 739, 624 | 7 MB, 7 MB |
-| dashboard | 1.3 / 2.2 | 2 / 3.3 | 393, 502 | 6 MB, 7 MB |
-| table | 8.1 / 9.9 | 11.3 / 14.9 | 2,618, 2,173 | 10 MB, 10 MB |
-| plainTable | 1.1 / 1.9 | 1.9 / 2.7 | 334, 331 | 6 MB, 7 MB |
-| article | 4 / 4.8 | 5 / 5.9 | 2,126, 6,783 | 8 MB, 8 MB |
-| widgets | 1 / 1.6 | 1.4 / 2.8 | 347, 464 | 6 MB, 6 MB |
-| inlineError | 1.2 / 2.1 | 1.7 / 2.8 | 532, 408 | 6 MB, 7 MB |
-| inlineResult | 1.1 / 1.6 | 1.6 / 2.3 | 401, 353 | 6 MB, 6 MB |
-| toast | 1 / 1.5 | 1.9 / 3 | 450, 365 | 6 MB, 6 MB |
-| newPage | 0.7 / 1.7 | 1.5 / 2.3 | 387, 353 | 6 MB, 6 MB |
-| frame | 1.6 / 2.6 | 2 / 3.2 | 537, 460 | 6 MB, 7 MB |
-| 1,000 rows | 182.9 / 209.7 | 261.6 / 291.3 | 4,987, 7,573 | 81 MB, 79 MB |
-| 3,000 plain rows | 305.5 / 347 | 458.9 / 498.9 | 444, 7,586 | 132 MB, 134 MB |
-| 3,000 plain rows, scrolled | 312.8 / 347.3 | 455.5 / 501.3 | 454, 7,599 | 132 MB, 133 MB |
-| 50,000 nodes | 2.1 / 763.6 (refused) | 539.7 / 1302.1 | 575, 7,676 | 22 MB, 142 MB |
-| 10,000 buttons in a line | 531 / 591.2 | 730.3 / 795.7 | 4,629, 6,892 | 228 MB, 229 MB |
-| one 5 MB text | 0.2 / 2242.9 (refused) | 94 / 2337.5 | 575, 6,506 | 22 MB, 52 MB |
-| nested 400 deep | 5.6 / 13.1 | 12.5 / 23.7 | 482, 450 | 8 MB, 9 MB |
-| changes without end | 10.3 / 14.8 | 77.3 / 120 | 5,168, 7,121 | 10 MB, 14 MB |
-| 1,000 frames | 171.3 / 370.1 | 1157.5 / 1351.9 | 5,599, 7,534 | 20 MB, 45 MB |
+| booking | 1.7 / 2.7 | 2.5 / 3.3 | 739, 624 | 7 MB, 7 MB |
+| dashboard | 1.3 / 2 | 1.7 / 2.8 | 393, 502 | 6 MB, 7 MB |
+| table | 8.2 / 9.9 | 12.1 / 13.8 | 2,618, 2,173 | 10 MB, 10 MB |
+| plainTable | 0.9 / 1.6 | 1.6 / 2.6 | 334, 331 | 6 MB, 7 MB |
+| article | 4 / 4.9 | 5.6 / 7.6 | 2,126, 6,783 | 8 MB, 8 MB |
+| widgets | 1.2 / 1.9 | 1.7 / 2.7 | 347, 464 | 6 MB, 6 MB |
+| inlineError | 1.2 / 2.1 | 1.2 / 1.9 | 532, 408 | 6 MB, 7 MB |
+| inlineResult | 0.7 / 1.4 | 1.3 / 2.2 | 401, 353 | 6 MB, 6 MB |
+| toast | 0.9 / 2 | 1.3 / 2.1 | 450, 365 | 6 MB, 6 MB |
+| newPage | 0.7 / 1.3 | 1 / 1.5 | 387, 353 | 6 MB, 6 MB |
+| frame | 1.2 / 2.1 | 1.9 / 3.4 | 537, 460 | 6 MB, 7 MB |
+| 1,000 rows | 181 / 205.9 | 264.9 / 293.7 | 4,987, 7,573 | 81 MB, 79 MB |
+| 3,000 plain rows | 305.5 / 352.7 | 464.7 / 503.2 | 444, 7,586 | 132 MB, 134 MB |
+| 3,000 plain rows, scrolled | 311.6 / 358.5 | 460.6 / 536.5 | 454, 7,599 | 132 MB, 133 MB |
+| 50,000 nodes | 1.8 / 776.1 (refused) | 537.3 / 1313 | 575, 7,676 | 22 MB, 142 MB |
+| 10,000 buttons in a line | 540.2 / 596.9 | 734.9 / 926.1 | 4,629, 6,892 | 228 MB, 229 MB |
+| one 5 MB text | 0.4 / 2244.3 (refused) | 89.3 / 2340.4 | 575, 6,506 | 22 MB, 47 MB |
+| nested 400 deep | 4.8 / 13.8 | 11 / 19 | 482, 450 | 8 MB, 9 MB |
+| changes without end | 10.4 / 12.5 | 64.6 / 95.9 | 5,169, 6,571 | 10 MB, 14 MB |
+| 1,000 frames | 178.7 / 388 | 1070.9 / 1276.3 | 5,599, 7,534 | 20 MB, 45 MB |
 
-- **Slower by 4 ms or less on the eleven ordinary pages, and by 37% to 54% on the large tables and the long line.** The deeply nested page takes 6 ms more, the one that never stops changing 56 ms more. That is above the 10% at which the plan asks for a reason. The view reads two things where A0 reads one: the accessibility tree and the layout snapshot, with how far each box was scrolled. On the page that never stops changing it reads up to three times, to give as many controls a handle as it can.
+- **Slower by 4 ms or less on the eleven ordinary pages, and by 36% to 52% on the large tables and the long line.** The deeply nested page takes 6 ms more, the one that never stops changing 54 ms more. That is above the 10% at which the plan asks for a reason. The view reads two things where A0 reads one: the accessibility tree and the layout snapshot, with how far each box was scrolled. On the page that never stops changing it reads up to three times, to give as many controls a handle as it can.
 - **The scroll offsets are about half of that.** Without them the large tables took 22% longer, or 62% where a box had been scrolled, and a page could read differently for it ([eleventh look](#eleventh-look-ten-more)). Measured alone on 3,000 rows, they take Chrome 80 ms and the styles that go with them 40 ms.
-- **1,000 frames take six times as long** (1,081 ms instead of 172). Chrome checks the layout of all frames again for each element whose offset it reads: 716 ms for this snapshot instead of 58. It is the worst case found, and it does not show with one frame.
+- **1,000 frames take six times as long** (1,071 ms instead of 179). Chrome checks the layout of all frames again for each element whose offset it reads: 716 ms for this snapshot instead of 58. It is the worst case found, and it does not show with one frame.
 - **Two of the large pages were refused before** (`budget_exceeded`) and are now read, without handles. Most of their first read is the attempt to read the tree, in both builds.
-- **Memory** of Schlub's own process is A0's on ordinary pages and on large tables. It is 25 MB more with 1,000 frames and 30 to 119 MB more where A0 refuses.
+- **Memory** of Schlub's own process is A0's on ordinary pages and on large tables. It is 25 MB more with 1,000 frames and 25 to 120 MB more where A0 refuses.
 
 ## A defect found on the way
 
@@ -96,6 +96,8 @@ The rule is written at `roleless` in `src/browser/page.rs`. It costs nothing bey
 `node probe.mjs <schlub>` tries ten rules on pages made by machine, in about two minutes: a withheld value in 527 combinations of field and label, pieces of marks spread over random elements, the count of what a record view leaves out, the life of a handle while the content around it changes, labels beside fields with almost the same name, cards read alone and with the whole page, captions, typed texts and choices in elements with any role and name, boxes and lists scrolled to different places, the sides to which 840 kinds of boxes scroll, and what the browser itself finds by scrolling. On the build the third review read it found 51 names with a value in them and 193 copied headings or marks, and counts that were too low. On this one it finds none.
 
 The tool list with the switch is within its ceiling of 16,384 bytes with a file grant, and the instructions within 1,024.
+
+**Regression gates.** S1, S2, S3 and the S5 boundary gate pass on `084d032`, run one after another with nothing beside them. What was committed after that is documentation only. The workspace suite there is 443 passed, none failed and 2 ignored, which are measurements. The page view tests also pass on Chrome 158.
 
 ## Found in review
 
