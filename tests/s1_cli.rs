@@ -250,13 +250,19 @@ fn fake_engine(body: &str) -> (tempdir::Dir, PathBuf) {
 }
 
 mod tempdir {
+    use std::sync::atomic::{AtomicU64, Ordering};
+
     pub struct Dir(pub std::path::PathBuf);
     impl Dir {
         pub fn new() -> Dir {
+            // The time alone is not unique: two tests of this process can read
+            // the same clock value. The count tells them apart.
+            static COUNT: AtomicU64 = AtomicU64::new(0);
             let p = std::env::temp_dir().join(format!(
-                "schlub-fake-{}-{}",
+                "schlub-fake-{}-{}-{}",
                 std::process::id(),
-                std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+                std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos(),
+                COUNT.fetch_add(1, Ordering::Relaxed)
             ));
             std::fs::create_dir(&p).unwrap();
             Dir(p)
