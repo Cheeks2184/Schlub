@@ -437,6 +437,29 @@ The seven of the thirteenth look were confirmed as fixed. Six blockers and a sma
 
 The cost was measured again and is the same within its noise.
 
+### Fifteenth look, and a browser that CI has
+
+CI failed on `870daa0`, in one test and every time: it has Chrome 158, and the looks so far were all on 159. The page view called an ordinary frame with `srcdoc` `sandboxed`. Chrome 158 reports no origin for a frame without an address, sandboxed or not. The page view now asks the document of such a frame. The default views have the same defect, and keep it for now, because correcting them changes a default answer ([issue #49](https://github.com/Cheeks2184/Schlub/issues/49)). The tests of the page view were run on both versions from here on.
+
+The re-check of `870daa0` confirmed all earlier fixes on their own pages and found six blockers and five smaller defects, two of the blockers and most of the smaller ones new in `870daa0`. That commit had replaced the browser's way of bringing an element into view by one of its own, and most of this came from there. It is gone again.
+
+| Defect | Now |
+| --- | --- |
+| A panel clipped by something calculated, `inset(calc(100% - 60px) 0 0)`, was lost though a part of it was in sight | A clip path with something calculated in it never counts as a clip of everything |
+| A field that grows with its withheld value takes room from what is beside it, so the mark of a box beside it told of the value | One rule for a document: if it draws such a field, every box in it only says `may scroll` |
+| Scrolling such a box told how far it went, and so how long the value is | The answer says `moved: "withheld"`, and a search in it does not say how many steps it took |
+| A search in a box that was locked meanwhile put it back to its start | Each step asks again whether a person could scroll the box to that side |
+| A search in one list found a button of the same name beside it, if that was in sight | What is not in the box is not found, in sight or not |
+| A clip of all of a zoomed panel was not understood, so text that nobody sees was shown | The lengths in a clip path are compared with the panel's own size |
+| In a mirrored list, in a slot of a closed shadow root, under a wide border and for an element that is placed by the page, `scroll` with `to` went the wrong way, refused, or moved a box for nothing | The browser brings the element into view, as it does before a click. That can move the page around the box too, which the fourteenth look had taken for a defect |
+| A frame that is locked as a whole was offered for scrolling, and its handle refused at once | It has no mark |
+
+On the way, two of my own: a list that draws its rows anew while it scrolls was reported as not having the element, because the one that was read had just been replaced. It is read again now. And form fields beside a withheld one had a second line with a mark. Their own line has a handle already, which scrolls them too.
+
+**The price:** in a document with a withheld field no box says to which side it scrolls. In the page itself that means one with a password, a card number or a code, drawn. In a frame any text field is enough.
+
+**What stays:** what a page draws depends on what is typed in it. Where a long value pushes a text out of a box that cuts it off, that text is no longer read, and that tells something as well. Schlub reads the page as it is drawn, so this is not prevented.
+
 ## Found on main, not changed here
 
 Under something that lets clicks through (`pointer-events: none`), a click is refused as covered. The backdrop of an open popover is like that, so until the popover closes no click works outside it ([issue #46](https://github.com/Cheeks2184/Schlub/issues/46)). Nothing is sent.

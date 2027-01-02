@@ -737,9 +737,10 @@ struct Inside {
 struct Withheld {
     /// For each node, whether it stands in such a field and is not shown there.
     within: Vec<bool>,
-    /// And whether one stands in it whose size can depend on its value. Editors grow
-    /// with it, and so do form fields, by a style or a script.
-    around: Vec<bool>,
+    /// Whether the document draws such a field whose size can depend on its value, and
+    /// with it the room that everything else has. Editors grow with it, and so do form
+    /// fields, by a style or a script.
+    grows: bool,
     texts: HashSet<String>,
     /// More than are compared: then no name of the browser's is used.
     many: bool,
@@ -1325,7 +1326,7 @@ impl<'a> Build<'a> {
         if !self.withheld.contains_key(&d) {
             let doc = self.doc(d);
             let any = self.counts(d).private.first().is_some_and(|n| *n > 0);
-            let mut w = Withheld { within: vec![false; doc.len()], around: vec![false; doc.len()], ..Withheld::default() };
+            let mut w = Withheld { within: vec![false; doc.len()], ..Withheld::default() };
             if any {
                 let mut hush = vec![Hush::No; doc.len()];
                 // One at a time, and none beyond the limit: a stylesheet can write
@@ -1355,7 +1356,7 @@ impl<'a> Build<'a> {
                         around
                     };
                     w.within[i] = hush[i] != Hush::No;
-                    w.around[i] = own.is_some() && !self.open_list(d, i) && {
+                    w.grows |= own.is_some() && doc.style(i).is_some() && !self.open_list(d, i) && {
                         let kind = doc.attr(i, "type").unwrap_or("").to_ascii_lowercase();
                         doc.name(i) != "INPUT" || !matches!(kind.as_str(), "range" | "color")
                     };
@@ -1366,11 +1367,6 @@ impl<'a> Build<'a> {
                     }
                     if w.within[i] && more && (doc.is_text(i) || doc.is_pseudo(i)) {
                         more = keep(doc.source_text(i)) && doc.text(i).is_none_or(|t| keep(&t));
-                    }
-                }
-                for i in (0..doc.len()).rev() {
-                    if let Some(p) = doc.parent(i).filter(|_| w.around[i]) {
-                        w.around[p] = true;
                     }
                 }
             }
@@ -2898,8 +2894,8 @@ impl<'a> Build<'a> {
     ///
     /// Whether there is more, and where, can tell something of a withheld value: how
     /// long it is, or which choice is in sight. The line of such a field has a handle
-    /// anyway. What stands around one or in one only says that it may scroll, which is
-    /// the same for every value.
+    /// anyway. A box in a document with one only says that it may scroll, which is the
+    /// same for every value: a field that grows also takes room from what is beside it.
     fn scroller(&mut self, d: usize, i: usize, role: &str, cx: Cx) -> Option<Seg> {
         let doc = self.doc(d);
         // That the page itself scrolls goes without saying: an action without a target
@@ -2914,7 +2910,11 @@ impl<'a> Build<'a> {
         {
             return None;
         }
-        let (how, scrolls) = if cx.hush == Hush::Words || self.withheld(d).around.get(i) == Some(&true) {
+        let (how, scrolls) = if cx.hush == Hush::Words || self.withheld(d).grows {
+            // The line of a field has a handle anyway, which scrolls it too.
+            if form_field(self.doc(d).name(i)) {
+                return None;
+            }
             ("may scroll".into(), Scrolls::May)
         } else {
             let dirs = match doc.scrolls_to(i) {

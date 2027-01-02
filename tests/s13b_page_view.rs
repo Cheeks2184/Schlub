@@ -741,7 +741,7 @@ async fn a_caption_is_said_unless_it_is_a_secret() {
     // The choices that have no room are counted.
     let many = page.lines().find_map(|l| l.split("combobox \"Many\"").nth(1)).expect("the last list");
     assert!(many.len() < 2600, "{many}");
-    let listed = many.split(" options (").nth(1).expect("choices").matches("\", \"").count() + 1;
+    let listed = many.split(" options (").nth(1).unwrap_or_else(|| panic!("no choices: {page}")).matches("\", \"").count() + 1;
     assert!(listed < 20 && many.contains(&format!(", + {} more)", 20 - listed)), "{listed}: {many}");
     // A handle does not outlive the caption.
     let of = |w: &str| handle(page, w).unwrap_or_else(|| panic!("{w}: {page}"));
@@ -959,9 +959,9 @@ async fn a_page_reads_the_same_wherever_it_is_scrolled() {
         ("lockedlow", &["Inside", "In sight [button \"Move\"]"], ["", ""], 0),
         (
             "zero",
-            &["Payment pending", "Sent", "Order", "Last step", "Paid", "button \"Move\"]"],
+            &["Payment pending", "Sent", "Order", "Last step", "Cookies", "Paid", "button \"Move\"]"],
             ["downdowndownright", "downdowndownright"],
-            10,
+            11,
         ),
         ("depth", &["First", "Last", "button \"Move\"]"], ["down, right", "up, down, right"], 0),
         ("lockedaside", &["Order [button \"Move\"]"], ["", ""], 0),
@@ -978,10 +978,11 @@ async fn a_page_reads_the_same_wherever_it_is_scrolled() {
                 "combobox \"Answer\" value withheld options (\"No\", \"Not approved at all\") collapsed]",
                 "area may scroll]",
                 "combobox \"Reply\" value withheld options (\"No\", \"Not approved at all\") collapsed]",
+                "area may scroll]",
                 "slider \"Volume\" value withheld] Loud enough",
                 "button \"Move\"]",
             ],
-            ["down, right", "down, right"],
+            ["", ""],
             0,
         ),
         ("root", &["Article", "button \"Move\"]", "Privacy settings"], ["", ""], 0),
@@ -1004,8 +1005,17 @@ async fn a_page_reads_the_same_wherever_it_is_scrolled() {
         ("margins", &["Free delivery", "Next to it", "button \"Both rows\"] | One", "Two", "button \"Move\"]"], ["", ""], 1),
         (
             "frames",
-            &["A page", "Its end", "area may scroll]", "A box", "Its end", "textbox \"Note\" value withheld]", "button \"Move\"]"],
-            ["downdown", "downdown"],
+            &[
+                "A page",
+                "Its end",
+                "area may scroll]",
+                "area may scroll]",
+                "A box",
+                "Its end",
+                "textbox \"Note\" value withheld]",
+                "button \"Move\"]",
+            ],
+            ["down", "down"],
             0,
         ),
     ];
@@ -1082,8 +1092,8 @@ async fn a_scroll_handle_moves_what_its_line_named() {
     h.close().await;
 }
 
-/// And what it is to bring into view it brings there by itself: the page around it
-/// stays where it is, and what is elsewhere is not reached.
+/// And what it is to bring into view is found in it alone, even if something of the
+/// same name is in sight beside it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_scroll_handle_finds_what_is_in_its_box() {
     let h = H::page_view().await;
@@ -1092,18 +1102,33 @@ async fn a_scroll_handle_finds_what_is_in_its_box() {
     let page = text(&d);
     let of = |w: &str| handle(page, w).unwrap_or_else(|| panic!("{w}: {page}"));
     let (inbox, older, archive) = (of("log \"Inbox\" scrolls down]"), of("button \"Older\""), of("button \"Archive\""));
-    let frame = page.split_once(" frame about:]").and_then(|(_, in_it)| handle(in_it, "area scrolls down]")).expect("a handle");
+    let missing = json!({"role": "button", "name": "Missing"});
+    let frame = page
+        .split_once(" frame about:]")
+        .and_then(|(_, in_it)| handle(in_it, "area scrolls down]"))
+        .unwrap_or_else(|| panic!("the first frame: {page}"));
     let to = |r: &str, to: Value| json!({"kind": "scroll", "target": {"ref": r}, "to": to});
-    let o = h.call("act", to(&inbox, json!({"ref": archive}))).await;
-    assert_eq!((code(&o), o.effect), ("not_found", Effect::None), "{}", show(&o));
+    for elsewhere in [&archive, &older] {
+        let o = h.call("act", to(&inbox, json!({"ref": elsewhere}))).await;
+        assert_eq!((code(&o), o.effect), ("not_found", Effect::None), "{}", show(&o));
+    }
+    // A search leaves a box where it is that is locked at the moment.
+    let note = page.rsplit_once("area may scroll]\nNotes").and_then(|(before, _)| before.rsplit_once('[')).expect("a handle").1.trim();
+    h.ok("act", json!({"kind": "click", "target": {"ref": of("button \"Hold\"")}})).await;
+    let o = h.call("act", to(note, missing)).await;
+    assert_eq!(code(&o), "not_found", "{}", show(&o));
+    assert_eq!(h.read().await["title"], "S13b");
     // It stands in a box of its own there, which is moved too.
-    h.ok("act", to(&inbox, json!({"ref": older}))).await;
+    let d = h.ok("act", to(&inbox, json!({"role": "button", "name": "Older"}))).await;
+    assert!(d["found"].is_object() && d["found"]["nodes"][0]["ref"] != json!(older), "{d}");
     // A box does not scroll to a side where it hides what it has.
     let o = h.call("act", json!({"kind": "scroll", "target": {"ref": inbox}, "dx": 100, "dy": -10})).await;
     assert!(o.evidence.as_ref().is_some_and(|e| e["moved"] == json!({"dx": 0, "dy": -10})), "{}", show(&o));
     // What is made on the way is found to every side.
     h.ok("act", to(&of("log \"Chat\" scrolls up]"), json!({"role": "button", "name": "Earlier"}))).await;
     h.ok("act", to(&of("group \"Days\" scrolls right]"), json!({"role": "button", "name": "Monday"}))).await;
+    // What stands in a slot of a closed root too.
+    h.ok("act", to(&of("log \"Rows\" scrolls down]"), json!({"ref": of("button \"Slotted\"")}))).await;
     // A list goes to all its choices, whatever its stylesheet hides.
     let o = h.call("act", json!({"kind": "scroll", "target": {"ref": of("listbox \"Sizes\" scrolls down")}, "dy": 20})).await;
     assert!(o.evidence.as_ref().is_some_and(|e| e["moved"]["dy"].as_f64() > Some(0.0)), "{}", show(&o));
@@ -1114,16 +1139,71 @@ async fn a_scroll_handle_finds_what_is_in_its_box() {
     let o = h.call("act", json!({"kind": "scroll", "target": {"ref": frame}, "dy": 100})).await;
     assert_eq!((code(&o), o.effect), ("stale_ref", Effect::None), "{}", show(&o));
     // Nor one that only said that it may.
-    let note = page.rsplit_once("area may scroll]\nNotes").and_then(|(before, _)| before.rsplit_once('[')).expect("a handle").1.trim();
     h.ok("act", json!({"kind": "click", "target": {"ref": of("button \"Fix\"")}})).await;
     let o = h.call("act", json!({"kind": "scroll", "target": {"ref": note}, "dy": 20})).await;
     assert_eq!((code(&o), o.effect), ("stale_ref", Effect::None), "{}", show(&o));
     let d = h.read().await;
-    assert_eq!(d["title"], "S13b", "the page was moved: {d}");
     let after = text(&d);
     assert!(after.contains("log \"Inbox\" scrolls up, down]") || after.contains("log \"Inbox\" scrolls up]"), "{after}");
-    assert!(after.contains("area scrolls up]\nThread"), "{after}");
+    assert!(after.contains("area scrolls up]\nThread") && after.contains("log \"Rows\" scrolls up"), "{after}");
     assert!(after.contains("button \"Earlier\"]") && after.contains("button \"Monday\"]"), "{after}");
+    h.close().await;
+}
+
+/// R4: nothing that Schlub says of boxes, or of moving one, tells how long a withheld
+/// value is.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn no_box_tells_of_a_withheld_value() {
+    let h = H::page_view().await;
+    let mut said = Vec::new();
+    for value in ["1", "123456789012345678901234567890"] {
+        h.go(&format!("grown?value={value}")).await;
+        let d = h.read().await;
+        let page = text(&d);
+        let of = |w: &str| handle(page, w).unwrap_or_else(|| panic!("{w}: {page}"));
+        // A field has its own line, and a frame that is locked cannot be scrolled.
+        assert_eq!(page.matches("may scroll]").count(), 2, "{page}");
+        let (details, review) = (of("region \"Details\" may scroll]"), of("region \"Review\" may scroll]"));
+        let mut all = vec![
+            page.lines()
+                .filter(|l| !l.starts_with("[end of frame"))
+                .map(|l| l.split_once(' ').map_or(l, |x| x.1).to_string())
+                .collect::<Vec<_>>()
+                .join("\n"),
+        ];
+        for r in [details, review] {
+            let o = h.call("act", json!({"kind": "scroll", "target": {"ref": r}, "dx": 120})).await;
+            assert!(o.ok && o.effect == Effect::Dispatched, "{}", show(&o));
+            all.push(o.evidence.as_ref().map(Value::to_string).unwrap_or_default());
+            let o = h.call("act", json!({"kind": "scroll", "target": {"ref": r}, "to": {"role": "button", "name": "Missing"}})).await;
+            assert_eq!(code(&o), "not_found", "{}", show(&o));
+            // All but the sentence about the ID of the request.
+            let e = o.error.as_ref().map(|e| (e.message.split(" The ID ").next().unwrap_or("").to_string(), e.detail.clone()));
+            all.push(format!("{e:?} {:?}", o.effect));
+        }
+        said.push(all);
+    }
+    assert_eq!(said[0], said[1]);
+    h.close().await;
+}
+
+/// R1: a frame is called sandboxed when it is, whatever the browser reports of one that
+/// has no address (Chrome 158 reports no origin for it, Chrome 159 that of its page).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_frame_without_an_address_is_called_what_it_is() {
+    let h = H::page_view().await;
+    h.go("inline").await;
+    let d = h.read().await;
+    let page = text(&d);
+    let frames: Vec<&str> = page.lines().filter(|l| l.contains(" frame ") && !l.starts_with("[end")).collect();
+    assert_eq!(frames, ["[f1 frame about:]", "[f2 frame about:]", "[f3 frame about: sandboxed]"], "{d}");
+    assert!(page.contains("Written by its page"), "{d}");
+    for w in ["button \"Note it\"]", "button \"See it\"]"] {
+        let r = handle(page, w).unwrap_or_else(|| panic!("{w}: {page}"));
+        h.ok("act", json!({"kind": "click", "target": {"ref": r}})).await;
+    }
+    let d = h.read().await;
+    assert!(text(&d).contains("button \"Noted\"]") && text(&d).contains("button \"Seen\" focused]"), "{d}");
     h.close().await;
 }
 

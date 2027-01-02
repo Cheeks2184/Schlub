@@ -298,6 +298,10 @@ fn rect(b: &Value) -> Rect {
 /// that is half uncovered has words in that half.
 fn clipped_to_nothing(path: &str, w: f64, h: f64) -> bool {
     let Some((shape, rest)) = path.split_once('(') else { return false };
+    // Something to calculate, such as `calc(100% - 60px)`, may leave something.
+    if rest.contains('(') {
+        return false;
+    }
     let zero = |t: Option<&str>| matches!(t, Some("0px" | "0%"));
     let mut words = rest.split([' ', ')']);
     match shape {
@@ -732,10 +736,10 @@ impl<'a> Doc<'a> {
 
     /// Is nothing left of element `i`, which stands at `r`, by its clip path?
     fn gone(&self, i: usize, st: Style, r: Rect) -> bool {
-        // Its own size, or that on the page if that is larger: a length in the path is
-        // in its own.
+        // A length in the path is in its own size, not in that on the page, which may be
+        // zoomed.
         let own = self.scrolled.and_then(|[.., o]| o.get(self.laid[i]? as usize)).filter(|o| !list(o).is_empty()).map_or(r, rect);
-        !matches!(st.clip_path, "" | "none") && clipped_to_nothing(st.clip_path, r.w.max(own.w), r.h.max(own.h))
+        !matches!(st.clip_path, "" | "none") && clipped_to_nothing(st.clip_path, own.w, own.h)
     }
 
     /// Where element `i`, which does not scroll, cuts its content off, if it does.
@@ -781,9 +785,15 @@ impl<'a> Doc<'a> {
         self.parent(body).and_then(|h| self.style(h)).is_some_and(|s| s.overflow.iter().any(|o| !matches!(*o, "" | "visible")))
     }
 
-    /// May element `i` scroll, whatever is in it at the moment? For `<html>`, the window.
+    /// May element `i` scroll, whatever is in it at the moment? For `<html>`, the window,
+    /// unless the page locks it.
     pub fn may_scroll(&self, i: usize) -> bool {
-        self.names[i] == "HTML" || self.scrolls(i)
+        if self.names[i] != "HTML" {
+            return self.scrolls(i);
+        }
+        let says = self.roots().into_iter().filter_map(|r| self.style(r)).map(|s| s.overflow);
+        let first = says.into_iter().find(|o| o.iter().any(|o| !matches!(*o, "" | "visible")));
+        !first.is_some_and(|o| o.iter().all(|o| matches!(*o, "hidden" | "clip")))
     }
 
     /// Is the element a box of its own that scrolls what it has no room for? What
@@ -1118,6 +1128,9 @@ mod tests {
             assert!(hides(p), "{p}");
         }
         for p in [
+            "inset(calc(100% - 100px) 0px 0px)",
+            "inset(0px calc(100% - 240px) 0px 0px)",
+            "polygon(calc(100% - 200px) 0px, calc(100% - 10px) 0px, calc(100% - 10px) 100%)",
             "none",
             "",
             "inset(50% 0px 0px)",

@@ -127,6 +127,8 @@ pub(crate) async fn serve(stream: &mut TcpStream, req: &Request, ctx: &Ctx) -> i
         "app" => APP.to_string(),
         "movers" => MOVERS.to_string(),
         "finders" => FINDERS.to_string(),
+        "inline" => INLINE.to_string(),
+        "grown" => GROWN.replace("VALUE", query_param(&req.query, "value").unwrap_or("")),
         "typed" => TYPED.to_string(),
         "large" => large(query_param(&req.query, "kind").unwrap_or("rows")),
         _ => return respond(stream, "404 Not Found", "text/plain", "", b"not found").await,
@@ -500,6 +502,7 @@ const REACH: &[(&str, &str)] = &[
         r##"<div class="b" style="rotate:0deg;overflow:hidden auto;position:relative"><p style="height:300px">Payment pending</p><p style="position:absolute;left:-260px;top:0;width:200px">UNSEEN</p></div>
 <div style="perspective:900px"><div class="b" style="overflow:hidden auto;position:relative"><p style="height:300px">Sent</p><p style="position:absolute;left:-260px;top:0;width:200px">UNSEEN</p></div></div>
 <div style="clip-path:inset(50% 0 0 0)"><p>Order</p><p>Last step</p></div><div style="clip-path:inset(0 100% 0 0)"><p>UNSEEN</p><p style="position:absolute">UNSEEN</p><p style="position:fixed;top:0">UNSEEN</p></div>
+<div style="height:60px;clip-path:inset(calc(100% - 60px) 0 0)"><p>Cookies</p></div><div style="zoom:1.25;height:80px;clip-path:inset(0 0 80px)"><p>UNSEEN</p></div>
 <div style="transform:translateZ(5px)"><div class="b" style="overflow:hidden auto;position:relative"><p style="height:300px">Paid</p><p style="position:absolute;left:-260px;top:0;width:200px">UNSEEN</p></div></div>
 <button style="clip-path:inset(50%)">UNSEEN</button><div style="overflow:hidden;width:90.5px"><div class="b" style="margin-left:85px;border:5px solid;width:80px">UNSEEN<p style="width:400px">UNSEEN</p></div></div><button>Move</button>"##,
     ),
@@ -575,7 +578,7 @@ const MOVERS: &str = r##"<h1>Movers</h1><button onclick="inbox.firstElementChild
 /// Boxes with something in them that is out of sight, or that is made only on the way to
 /// it: in a page that scrolls itself, upwards, sideways, and in a frame that is locked.
 /// The title says whether the page was moved.
-const FINDERS: &str = r##"<h1>Finders</h1><p style="height:360px">Above</p>
+const FINDERS: &str = r##"<h1>Finders</h1><button>Older</button><p style="height:360px">Above</p>
 <div role="log" aria-label="Inbox" style="height:100px;width:240px;overflow:hidden auto"><p style="height:530px;width:660px">New</p><div style="height:60px;overflow:auto"><p style="height:300px">Thread</p><button>Older</button></div></div>
 <div role="log" aria-label="Chat" id="chat" style="height:150px;overflow:auto;display:flex;flex-direction:column-reverse"><div style="flex:none;height:950px;position:relative"><span id="row" style="position:absolute;bottom:475px"></span></div></div>
 <div role="group" aria-label="Days" id="days" style="height:60px;width:200px;overflow:auto hidden"><div style="width:1500px;position:relative"><span id="day" style="position:absolute;left:700px"></span>Today</div></div>
@@ -585,7 +588,21 @@ const FINDERS: &str = r##"<h1>Finders</h1><p style="height:360px">Above</p>
 chat.onscroll = () => { if (chat.scrollTop < -250 && !row.firstChild) row.innerHTML = '<button>Earlier</button>'; };
 days.onscroll = () => { if (days.scrollLeft > 250 && !day.firstChild) day.innerHTML = '<button>Monday</button>'; }</script>
 <iframe style="position:absolute;top:0;right:0" height="200" srcdoc="<!doctype html><button onclick='document.documentElement.style.overflow = `hidden`'>Lock</button><div style=height:1200px>Events</div><button>Newer</button>"></iframe>
-<iframe style="position:absolute;top:210px;right:0" height="120" srcdoc="<!doctype html><button onclick='n.style.overflow = `hidden`'>Fix</button><div id=n style=height:40px;overflow:auto><p style=height:90px>Notes</p><textarea aria-label=Note></textarea></div>"></iframe>"##;
+<iframe style="position:absolute;top:210px;right:0" height="120" srcdoc="<!doctype html><button onclick='n.style.overflowY = `hidden`; n.onscroll = () => parent.document.title = `the notes moved`'>Hold</button><button onclick='n.style.overflow = `hidden`'>Fix</button><div id=n style=height:40px;overflow:auto><p style=height:90px>Notes</p><textarea aria-label=Note></textarea></div><script>n.scrollTop = 30</script>"></iframe>
+<div id="host"><button style="display:block;margin-top:900px">Slotted</button></div>
+<script>host.attachShadow({mode: 'closed'}).innerHTML = '<div role="log" aria-label="Rows" style="height:60px;overflow:auto"><slot></slot></div>';</script>"##;
+
+/// A withheld value that takes room from what is beside it, and in a box of its own.
+const GROWN: &str = r##"<style>input{field-sizing:content;min-width:20px} section{overflow:auto}</style><h1>Grown</h1>
+<div style="display:flex;width:300px"><input type="password" aria-label="Code" value="VALUE"><section aria-label="Details" style="flex:1;min-width:0"><p style="width:180px">Details</p></section></div>
+<section aria-label="Review" style="width:110px"><input type="password" aria-label="Again" value="VALUE"></section><textarea aria-label="Open">Long enough to scroll</textarea>
+<iframe srcdoc="<html style=overflow:hidden><textarea aria-label=Draft></textarea>"></iframe>"##;
+
+/// Frames without an address of their own: two have the origin of their page, and the
+/// last is cut off from it.
+const INLINE: &str = r##"<h1>Inline</h1><iframe title="Note" srcdoc="<button onclick='this.textContent = `Noted`'>Note it</button>"></iframe>
+<iframe title="Blank" id="blank"></iframe><iframe title="Advert" sandbox="allow-scripts" srcdoc="<button onclick='this.textContent = `Seen`'>See it</button>"></iframe>
+<script>blank.contentDocument.body.innerHTML = '<p>Written by its page</p>';</script>"##;
 
 /// Fields that the browser says another value of than they draw, lists with one line
 /// for several choices, and choices that are not directly in their list.

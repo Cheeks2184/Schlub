@@ -353,7 +353,11 @@ impl Session {
     /// page cannot change the answer. Cached per document slot. When the
     /// document cannot be read (an error page, a frame going away) only the
     /// browser's report is used.
-    async fn opaque_in(&self, slot: u32, reported: &str, deadline: Instant) -> bool {
+    ///
+    /// Chrome 158 also reports `"://"` for a frame without a document of its own
+    /// (`srcdoc`, `about:blank`) that has the origin of its page. The page view
+    /// asks such a document too; the other views still take the report (#49).
+    async fn opaque_in(&self, slot: u32, url: &str, reported: &str, deadline: Instant) -> bool {
         if let Some(known) = self.state.with(|s| s.frames.doc(slot).and_then(|d| d.opaque)) {
             return known;
         }
@@ -361,17 +365,18 @@ impl Session {
         // nothing either way: the document is asked, and an answer that
         // could not be read is not cached.
         let by_report = matches!(reported, "://" | "null");
-        let opaque = if by_report {
+        let ask = self.experiments.page_view && url.starts_with("about:");
+        let opaque = if by_report && !ask {
             true
         } else {
-            let Ok(ctx) = self.world_in(slot, deadline).await else { return false };
+            let Ok(ctx) = self.world_in(slot, deadline).await else { return by_report };
             let sid = self.state.with(|s| s.frames.doc(slot).and_then(|d| d.sid.clone())).unwrap_or_else(|| self.sid.clone());
             match self
                 .page_in(&sid, "Runtime.evaluate", json!({"expression": "self.origin", "contextId": ctx, "returnByValue": true}), deadline)
                 .await
             {
                 Ok(r) => r["result"]["value"] == "null",
-                Err(_) => return false,
+                Err(_) => return by_report,
             }
         };
         self.state.quietly(|s| {
@@ -709,7 +714,7 @@ impl Session {
                     frame_id: d.frame_id.clone(),
                     slot,
                     url: d.url.clone(),
-                    opaque: self.opaque_in(slot, &d.origin, deadline).await,
+                    opaque: self.opaque_in(slot, &d.url, &d.origin, deadline).await,
                 };
                 if last {
                     kept.push(Kept {
