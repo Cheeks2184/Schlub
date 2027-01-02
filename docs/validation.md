@@ -36,6 +36,14 @@ Deviation: inside the namespace, the browser could still connect to the denied l
 
 For concurrency use reproducible barriers and seeded schedule permutations. Test with real clocks as well as fake time. Record the first failure and rerun only for diagnosis. Keep known flaky tests visible with owner, issue and expiry. A quarantined safety check blocks the affected release. Never suppress a failure with blanket retries, relaxed sandboxing or regenerated snapshots.
 
+## Visibility check
+
+An agent cannot use what no answer shows. [`fixture/visibility.json`](../fixture/visibility.json) lists, for every page an agent task uses, the facts the task needs and what its actions show. `tests/s13b_visibility.rs` walks the recommended path with the scripted client and requires each of them in an answer that comes by default. It needs no model and runs in CI.
+
+- **A new task needs an entry.** `bench/lib/visibility.test.mjs` fails without one. Write it from what a person sees on the page, not from what Schlub answers. The fields are described at the top of the Rust test.
+- **Misses are recorded, not skipped.** `missedToday` lists what the default view without a switch does not show, `missedByPageView` the same for the page view. The tests fail when a list is too short or too long. The second has one exception, which the [record](../evidence/s13b/visibility/README.md) explains, and may not grow.
+- `VISIBILITY_SHOW=<id> cargo test --test s13b_visibility -- --nocapture` prints the answers for one entry.
+
 ## Advancing beyond S3
 
 Use the [roadmap](roadmap.md) for mandatory counts and dependencies. Freeze inputs, maximum bytes, deadlines and expected refusals before the run. Test both a positive and a broken control for every grader. Use a separate server ledger for writes, a target graph from the fixtures for routing, known digests for transfers, a host-side traffic observer for network limits and known geometry and pixels for visual claims. Never expose those oracles to the agent.
